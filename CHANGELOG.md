@@ -1,3 +1,89 @@
+## [0.8.0](https://github.com/stefgo/my-banking-manager/compare/v0.7.0...v0.8.0) (2026-11-28)
+
+### Verbessert
+
+- **Verlauf bei Kategorien:** Auch der Kopf einer Kategorie hat jetzt **Verlauf**. Balken und
+  Linie zeigen die Summe der Kategorie je Tag, Monat, Quartal oder Jahr, „Eingänge und Ausgaben“
+  beide getrennt. Kontofilter, Richtung und Zeitraum der Liste gelten mit, und ein Klick auf einen
+  Wert springt in der Liste zu seinem Zeitraum.
+- **Konten in den Einstellungen:** Unter Einstellungen → Konten hat jedes Konto jetzt das Menü
+  aus der Seitenleiste („…“ oder Rechtsklick): umbenennen direkt in der Zeile, Symbol und Farbe
+  (auch per Klick auf das Symbol), Infos, bei Offline-Konten Anfangssaldo, Saldo abgleichen,
+  Importieren und Löschen.
+- **Betrag eingeben:** Beträge stehen in den Eingabefeldern jetzt rechtsbündig. „1“ oder „1,1“
+  ergänzt MBM beim Verlassen des Felds zu „1,00“ und „1,10“, in Buchungen, Überweisungen,
+  Anfangssaldo und Saldo-Abgleich. Beim Ändern einer Buchung oder eines Umsatzes ist auch 0,00
+  erlaubt.
+- **Kontoauswahl:** Beim Importieren von Umsätzen, in einer Buchung von Hand und in der
+  Gegenbuchung stehen die Konten in derselben Reihenfolge wie in der Seitenleiste.
+
+- **Gelöschte endgültig löschen:** Einen gelöschten Umsatz aus einem CSV-Import kannst du unter
+  Einstellungen → Gelöschte oder in seinen Details jetzt endgültig löschen. Er lässt sich dann nicht
+  mehr wiederherstellen, und ein erneuter Import derselben Datei bringt ihn als neuen Umsatz wieder.
+  Das geht auch in PayPal-Konten, solange die Buchung, die MBM für die Zahlung ergänzt hat, mit
+  gelöscht ist. Bank-Umsätze bleiben ausgenommen.
+- **Gelöschte, offene Details:** Unter Einstellungen → Gelöschte ist der Umsatz, dessen Details
+  offen sind, jetzt markiert wie in der Umsatzliste.
+
+### Behoben
+
+- **PayPal-Details:** Der Text bei „Für Zahlung“ steht jetzt linksbündig, auch wenn er
+  umbricht. Bisher stand er mittig.
+- **Gelöschte wiederherstellen:** Stellst du einen gelöschten Umsatz wieder her oder löschst ihn
+  endgültig, schließen sich seine Details, auch aus der Liste unter Einstellungen → Gelöschte.
+  Bisher blieben sie offen.
+- **Gelöschte, Spalten:** Unter Einstellungen → Gelöschte stehen Betrag, „Wiederherstellen“ und
+  „Endgültig löschen“ jetzt über alle Konten hinweg untereinander, auch wenn ein Umsatz nicht
+  endgültig gelöscht werden kann.
+
+- **Importe entfernen:** „Entfernen“ und „Rückgängig“ unter Einstellungen → Importe fragen jetzt
+  nach, wenn dabei gelöschte Umsätze des Imports endgültig verschwinden. Bisher entfernte
+  „Entfernen“ sie ohne Hinweis, und ein erneuter Import brachte sie wieder.
+
+- **Neue Umsätze:** Gelöschte Umsätze zählen nicht mehr als neu, weder in der Zahl an
+  „Umsätze“ und an den Konten noch bei der Suche `ist:neu`. Sie lassen sich auch nicht mehr als
+  neu markieren.
+
+- **Mehrere PayPal-Konten:** Ein PSD2-Zugang hält jetzt mehrere Freigaben, bei PayPal eine je
+  Konto. „Weiteres Konto freigeben“ beim Bankzugang fügt ein zweites PayPal-Konto hinzu, ohne die
+  Freigabe des ersten zu beenden. Bisher ersetzte eine neue Freigabe die alte, und das erste Konto
+  ließ sich nicht mehr abrufen. Jedes Konto zeigt, bis wann seine Freigabe gilt; ist sie
+  abgelaufen, überspringt der Abruf nur dieses Konto. Hast du ein zweites PayPal-Konto schon so
+  eingerichtet, gib nach dem Update einmal „Weiteres Konto freigeben“ und melde dich mit dem
+  ersten Konto an.
+- **Bank über PSD2:** Beim Einrichten eines weiteren PSD2-Zugangs steht jede eigene
+  Enable-Banking-Anwendung nur noch einmal zur Auswahl („Anwendung (App ••••de23)“, darunter die
+  Banken, die sie schon nutzen), statt einmal je bestehendem Zugang.
+- **CSV-Import:** Umsätze, bei denen die Bank die Gegenseite nur mit einer Kontonummer nennt (etwa
+  Darlehenszinsen), erkennt der Import jetzt als vorhanden, wenn die Kontonummern gleich sind. Er
+  liest Kontonummer und BLZ wie der Abruf von der Bank, speichert sie bei neuen Umsätzen und ergänzt
+  sie bei vorhandenen ohne IBAN. Eine BLZ gilt nicht mehr als BIC; auch bei Überweisungen muss eine
+  BIC mit sechs Buchstaben beginnen.
+
+### Features
+
+* **einstellungen:** Konten unter Einstellungen → Konten änderbar ([093e882](https://github.com/stefgo/my-banking-manager/commit/093e882384470a5cabcabe543e840d0680516025))
+* **einstellungen:** offenen Umsatz in „Gelöschte“ markieren ([913ba4b](https://github.com/stefgo/my-banking-manager/commit/913ba4b1cf73c7f71e2fdc6850813a07531b7f73))
+* **konten:** Kontoauswahl in der Reihenfolge der Seitenleiste ([05eaeec](https://github.com/stefgo/my-banking-manager/commit/05eaeecafe4d5c91c4a236133a13d3f800ec937b))
+* **psd2:** Auswahl nach Anwendung mit Liste der genutzten Banken ([f30234e](https://github.com/stefgo/my-banking-manager/commit/f30234e7a87224492cf0e85c192bb221ed02db09))
+* **psd2:** Hinweis und Aufzählung der Kontoverbindungen je Anwendung ([757a148](https://github.com/stefgo/my-banking-manager/commit/757a148312eca05ad100453122b56d0163a56964))
+* **umsätze:** Betrag 0,00 beim Ändern, rechtsbündig und mit aufgefüllten Cent ([df74633](https://github.com/stefgo/my-banking-manager/commit/df746331bf4fe7004687bd0bb1d47ea759eb3595))
+* **umsätze:** gelöschte Import-Umsätze endgültig löschen ([7520d29](https://github.com/stefgo/my-banking-manager/commit/7520d29e2b6b448e53931b20a8a69e195eb1274e))
+* **umsätze:** Verlauf auch für Kategorien ([f4e4bda](https://github.com/stefgo/my-banking-manager/commit/f4e4bda88390835831521ecd8fd293f551e30c4d))
+
+### Bug Fixes
+
+* **einstellungen:** Spalten der gelöschten Umsätze über alle Konten in einer Linie ([978484b](https://github.com/stefgo/my-banking-manager/commit/978484bf1a7438b979b678f8af12b8de9da458b9))
+* **import:** Kontonummer und BLZ wie beim Bankabruf lesen und vergleichen ([8e5b4e4](https://github.com/stefgo/my-banking-manager/commit/8e5b4e4510ca1f16b5229e7d7307fa4bf88dd6d5))
+* **psd2:** jede eigene Anwendung nur einmal zur Auswahl ([44762ce](https://github.com/stefgo/my-banking-manager/commit/44762ce796af20d4d21067c44352a7101bb1146f))
+* **psd2:** mehrere Freigaben je Zugang, etwa für ein zweites PayPal-Konto ([a8f36c6](https://github.com/stefgo/my-banking-manager/commit/a8f36c6c5dfce7985648a2847cb7ec20e41a068b))
+* **screenshots:** jede Aufnahme in eigenem Browser-Kontext ([00bcba5](https://github.com/stefgo/my-banking-manager/commit/00bcba5084f7248800f5d1b4b8a0fd39eace8bae))
+* **umsätze:** „Für Zahlung“ in den Details linksbündig ([b8363e1](https://github.com/stefgo/my-banking-manager/commit/b8363e1ff662bc4981d8854c4b384f54682e31c9))
+* **umsätze:** Details schließen nach dem endgültigen Löschen aus der Liste ([aa45588](https://github.com/stefgo/my-banking-manager/commit/aa455885d3e596af4f258c567c23465bbcd16047))
+* **umsätze:** Details schließen nach dem Wiederherstellen ([cea86fb](https://github.com/stefgo/my-banking-manager/commit/cea86fb9c66308e4787baf617237ae69d2705112))
+* **umsätze:** gelöschte Import-Umsätze auch in PayPal-Konten endgültig löschen ([25489bb](https://github.com/stefgo/my-banking-manager/commit/25489bb55aa0b4d72c55ab69687556b891906e1a))
+* **umsätze:** gelöschte Umsätze zählen nicht als neu ([0031527](https://github.com/stefgo/my-banking-manager/commit/00315271ecc514646850ac1c01d77ec441795989))
+
 ## [0.7.0](https://github.com/stefgo/my-banking-manager/compare/v0.6.0...v0.7.0) (2026-11-28)
 
 ### Neu
