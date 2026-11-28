@@ -1357,6 +1357,9 @@ body { margin: 0; }
    Fixed columns keep amount and buttons in line across all accounts. */
 .del-head { display: flex; align-items: center; gap: 8px; }
 .del-main { display: block; }
+/* The booking open in the details, marked like in the list of bookings */
+.row-item.sel { background: var(--iris-soft); border-radius: 12px; margin-inline: -10px; padding-inline: 12px; }
+.row-item.sel, .row-item.sel + .row-item { border-top-color: transparent; }
 .del-actions { display: grid; grid-template-columns: minmax(13ch, max-content) max-content 32px; align-items: center; gap: 12px; }
 .del-actions .amt { text-align: right; }
 .del-purge { width: 32px; padding: 0; justify-content: center; }
