@@ -15,8 +15,8 @@ export async function restoreTx(tx: Transaction, action: Action): Promise<void> 
     if (ok && getUi().drawerTx === tx.id) ui.openTx(null);
 }
 
-/** Asks before a deleted booking from an import goes for good; `done` runs once it is gone. */
-export function confirmPurge(tx: Transaction, action: Action, done?: () => void): void {
+/** Asks before a deleted booking from an import goes for good; its details, if open, close once it is gone. */
+export function confirmPurge(tx: Transaction, action: Action): void {
     const name = shownParty(tx) || shownPurpose(tx) || "Umsatz";
     ui.confirm({
         title: `Umsatz „${name}“ endgültig löschen?`,
@@ -25,7 +25,7 @@ export function confirmPurge(tx: Transaction, action: Action, done?: () => void)
         danger: true,
         onConfirm: async () => {
             const ok = await action.succeeds(() => call(routes.purgeTransaction, { params: { id: tx.id } }), { topics: ["transactions", "imports"], ok: "Umsatz endgültig gelöscht" });
-            if (ok) done?.();
+            if (ok && getUi().drawerTx === tx.id) ui.openTx(null);
             return ok;
         },
     });

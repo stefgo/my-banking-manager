@@ -332,7 +332,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                     Wiederherstellen
                                 </Button>
                                 {canPurge(tx) && (
-                                    <button className="btn btn-ghost btn-danger" disabled={action.pending} onClick={() => confirmPurge(tx, action, close)}>
+                                    <button className="btn btn-ghost btn-danger" disabled={action.pending} onClick={() => confirmPurge(tx, action)}>
                                         <Ic icon={Trash2} size={16} />
                                         Endgültig löschen
                                     </button>
