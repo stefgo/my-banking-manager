@@ -32,14 +32,16 @@ Nothing inside an HTML comment is published.
   mehr wiederherstellen, und ein erneuter Import derselben Datei bringt ihn als neuen Umsatz wieder.
   Das geht auch in PayPal-Konten, solange die Buchung, die MBM für die Zahlung ergänzt hat, mit
   gelöscht ist. Bank-Umsätze bleiben ausgenommen.
+- **Gelöschte, offene Details:** Unter Einstellungen → Gelöschte ist der Umsatz, dessen Details
+  offen sind, jetzt markiert wie in der Umsatzliste.
 
 ### Behoben
 
 - **PayPal-Details:** Der Text bei „Für Zahlung“ steht jetzt linksbündig, auch wenn er
   umbricht. Bisher stand er mittig.
-- **Gelöschte wiederherstellen:** Stellst du einen gelöschten Umsatz wieder her, schließen sich
-  seine Details, auch beim Wiederherstellen aus der Liste unter Einstellungen → Gelöschte. Bisher
-  blieben sie offen.
+- **Gelöschte wiederherstellen:** Stellst du einen gelöschten Umsatz wieder her oder löschst ihn
+  endgültig, schließen sich seine Details, auch aus der Liste unter Einstellungen → Gelöschte.
+  Bisher blieben sie offen.
 - **Gelöschte, Spalten:** Unter Einstellungen → Gelöschte stehen Betrag, „Wiederherstellen“ und
   „Endgültig löschen“ jetzt über alle Konten hinweg untereinander, auch wenn ein Umsatz nicht
   endgültig gelöscht werden kann.
