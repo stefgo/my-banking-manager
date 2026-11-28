@@ -5,7 +5,7 @@ import { useAccounts, useAction, useGroups, useTransactions } from "../../lib/qu
 import { dateText, dateTime, plural, shownParty, shownPurpose } from "../../lib/format";
 import { canPurge, confirmPurge, restoreTx } from "../../lib/purge";
 import { accountsInTreeOrder } from "../../lib/tree";
-import { ui } from "../../lib/ui";
+import { ui, useUi } from "../../lib/ui";
 import { Amt, Empty } from "../../components/common";
 import { SkeletonRows } from "../../components/Skeleton";
 import { Ic, Tile } from "../../components/icons";
@@ -44,6 +44,7 @@ export function DeletedTab() {
 
 function DeletedPanel({ account, items }: { account: Account | undefined; items: Transaction[] }) {
     const action = useAction();
+    const open = useUi((s) => s.drawerTx);
     const name = account?.name ?? "Unbekanntes Konto";
     return (
         <section className="panel" aria-label={`Gelöschte Umsätze in „${name}“`}>
@@ -56,7 +57,7 @@ function DeletedPanel({ account, items }: { account: Account | undefined; items:
             </div>
             <div className="row-list">
                 {items.map((tx) => (
-                    <div className="row-item" key={tx.id}>
+                    <div className={`row-item ${open === tx.id ? "sel" : ""}`} key={tx.id}>
                         <button className="cc-link del-main" onClick={() => ui.openTx(tx.id)}>
                             <b>{shownParty(tx) || shownPurpose(tx) || "Umsatz"}</b>
                             <small>

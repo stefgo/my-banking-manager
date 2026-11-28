@@ -32,6 +32,8 @@ Nothing inside an HTML comment is published.
   mehr wiederherstellen, und ein erneuter Import derselben Datei bringt ihn als neuen Umsatz wieder.
   Das geht auch in PayPal-Konten, solange die Buchung, die MBM für die Zahlung ergänzt hat, mit
   gelöscht ist. Bank-Umsätze bleiben ausgenommen.
+- **Gelöschte, offene Details:** Unter Einstellungen → Gelöschte ist der Umsatz, dessen Details
+  offen sind, jetzt markiert wie in der Umsatzliste.
 
 ### Behoben
 
