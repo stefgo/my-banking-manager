@@ -157,6 +157,7 @@ export interface TxListProps {
     balances?: ReadonlyMap<string, number>;
     accounts: Account[];
     cat: ReturnType<typeof useCategoryIndex>["index"];
+    /** Names the account of each booking; off for the list of a single account. */
     showAccount?: boolean;
     focusId?: number | null;
     selectedId?: number | null;

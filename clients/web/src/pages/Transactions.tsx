@@ -481,6 +481,7 @@ function TransactionList() {
                         balances={showsDayBalances(shownFigure) && hasBalance(accountsInScope(search.scope, groups, accounts)) ? balances : undefined}
                         accounts={accounts}
                         cat={index}
+                        showAccount={!search.scope.startsWith("account:")}
                         virtual
                         focusId={focus}
                         selectedId={drawer}

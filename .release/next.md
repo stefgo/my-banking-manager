@@ -29,5 +29,7 @@ Nothing inside an HTML comment is published.
 - **Kopf der Umsätze:** Name und Betrag beginnen oben auf gleicher Höhe, das Symbol steht mittig zum
   Namen. Verkleinert hält der Kopf zur Liste denselben Abstand wie in voller Größe, aufgeklappt hat er
   auch oben runde Ecken.
+- **Kontoname nur bei mehreren Konten:** Die Umsatzliste eines einzelnen Kontos nennt das Konto nicht
+  mehr bei jedem Umsatz. Bei Gruppen, „Alle Konten“ und Kategorien steht es weiter unter dem Betrag.
 - **Kontogruppen ohne Saldo:** Eine Gruppe, die samt Untergruppen nur aufgelöste oder gar keine Konten
   enthält, zeigt keinen Saldo mehr. Bisher stand bei einer leeren Gruppe 0,00.

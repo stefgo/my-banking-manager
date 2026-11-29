@@ -19,6 +19,9 @@ Den Saldo zeigen die Tage ohne Suche und Filter und wenn nur ein Zeitraum gewäh
 Suche, einer Kategorie oder einer Richtung steht dort nur die Tagessumme der gefundenen Umsätze, denn
 sie ergeben den Saldo nicht. Auch bei einer Kategorie gibt es keinen; ein Saldo gehört zu Konten.
 
+Unter dem Betrag eines Umsatzes steht sein Konto, etwa bei einer Gruppe, bei „Alle Konten“ oder einer
+Kategorie. Zeigt die Liste nur ein einzelnes Konto, entfällt der Name.
+
 ## Betrag im Kopf
 
 Der Betrag im Kopf folgt der Suche und den Filtern:
