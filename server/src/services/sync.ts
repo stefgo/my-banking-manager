@@ -15,7 +15,7 @@ import type { Db } from "../db/database.js";
 import { HttpError } from "../http/errors.js";
 import type { AppContext } from "../http/route.js";
 import * as bank from "./bankaccess.js";
-import { accountsInScope, requireGroup } from "./accounts.js";
+import { accountClosed, accountsInScope, isOpen, requireGroup } from "./accounts.js";
 import { applyFetch } from "./fetchimport.js";
 import { markOrdersFetched, replaceScheduledTransfers, replaceStandingOrders } from "./orders.js";
 import { resolveOrderTransfers } from "./transfers.js";
@@ -157,10 +157,10 @@ export class SyncManager {
         this.ctx.events.toUser(run.userId, { type: "sync", runs: this.list(run.userId) });
     }
 
-    /** Which logins and accounts a request covers; refuses accounts without an own login. */
+    /** Which logins and accounts a request covers, without closed accounts; refuses a closed account and one without an own login. */
     private targets(db: Db, userId: number, req: { accountId?: number; connectionId?: number; groupId?: number }): { login: bank.LoginRow; accountIds: number[] }[] {
         const linked = (loginId: number) =>
-            (db.prepare("SELECT account_id FROM bank_login_accounts WHERE login_id = ? AND missing_since IS NULL ORDER BY account_id").all(loginId) as { account_id: number }[]).map((r) => r.account_id);
+            (db.prepare("SELECT bla.account_id FROM bank_login_accounts bla JOIN accounts a ON a.id = bla.account_id WHERE bla.login_id = ? AND bla.missing_since IS NULL AND a.closed_on IS NULL ORDER BY bla.account_id").all(loginId) as { account_id: number }[]).map((r) => r.account_id);
         if (req.accountId !== undefined) {
             const row = db
                 .prepare("SELECT l.* FROM bank_login_accounts bla JOIN bank_logins l ON l.id = bla.login_id WHERE bla.account_id = ? AND l.user_id = ?")
@@ -170,6 +170,7 @@ export class SyncManager {
                 if (!conn) throw new HttpError(422, "not_bank_account", "Offline-Konten haben keinen Abruf.");
                 throw new HttpError(409, "no_own_login", `Keine eigene Anmeldung bei ${conn.name}.`);
             }
+            if (!isOpen(db, req.accountId)) throw accountClosed("Aufgelöste Konten werden nicht abgerufen.");
             return [{ login: row, accountIds: [req.accountId] }];
         }
         const logins =
@@ -266,7 +267,8 @@ export class SyncManager {
         for (const r of linkedRows) {
             const acc = accounts.find((a) => a.externalId === r.external_id);
             if (acc) bank.takeOverAccount(db(), conn.id, run.loginId, acc, { groupId: null });
-            else {
+            // That the bank no longer lists a closed account is no news
+            else if (isOpen(db(), r.account_id)) {
                 db().prepare("UPDATE bank_login_accounts SET missing_since = COALESCE(missing_since, ?) WHERE login_id = ? AND account_id = ?").run(now, run.loginId, r.account_id);
                 run.api.missingAccounts.push(r.account_id);
             }
@@ -277,7 +279,7 @@ export class SyncManager {
         this.emit(run);
 
         const targets = run.api.accountIds
-            .filter((id) => !run.api.missingAccounts.includes(id))
+            .filter((id) => !run.api.missingAccounts.includes(id) && isOpen(db(), id))
             .map((id) => {
                 const row = db().prepare("SELECT a.kind, a.external_id, bla.account_ref, bla.allowed_operations, bla.consent_until FROM accounts a JOIN bank_login_accounts bla ON bla.account_id = a.id WHERE a.id = ? AND bla.login_id = ?").get(id, run.loginId) as
                     | { kind: string; external_id: string; account_ref: string; allowed_operations: string; consent_until: string | null }
@@ -299,6 +301,8 @@ export class SyncManager {
         const balances = withBalance.length ? (await call<{ balances: ConnectorBalance[] }>("balances", { accounts: withBalance.map((t) => t.ref) })).balances : [];
 
         for (const t of run.api.ordersOnly ? [] : targets) {
+            // Closed while the run went on
+            if (!isOpen(db(), t.id)) continue;
             // The day as the bank sent it, deleted bookings included: it is about what the bank delivered
             const newest = (db().prepare("SELECT MAX(COALESCE(original_booking_date, booking_date)) AS d FROM transactions WHERE account_id = ? AND source = 'bank' AND status = 'booked' AND funding_of_id IS NULL").get(t.id) as { d: string | null }).d;
             const { f: fetchedAt, r: refetchAll } = db().prepare("SELECT transactions_fetched_at AS f, refetch_all AS r FROM accounts WHERE id = ?").get(t.id) as { f: string | null; r: number };
@@ -319,6 +323,7 @@ export class SyncManager {
             // Data that comes after an approval has not been checked against the contract yet
             const checked = ConnectorTransaction.array().safeParse(txs);
             if (!checked.success) throw new ConnectorCallError("internal", "Die Antwort des Konnektors passt nicht zum Vertrag.");
+            if (!isOpen(db(), t.id)) continue;
             const result = applyFetch(db(), t.id, checked.data, balance, run.userId, { refetchAll: !!refetchAll });
             // The start of the run: what the bank booked while it waited for an approval is not passed over
             if (fetchesBookings) db().prepare("UPDATE accounts SET transactions_fetched_at = ?, refetch_all = 0 WHERE id = ?").run(run.api.startedAt, t.id);
@@ -333,22 +338,26 @@ export class SyncManager {
                 {
                     on: !!t.caps.standingOrders && (run.api.ordersOnly || !t.caps.standingOrdersTan),
                     fetch: async () => {
-                        replaceStandingOrders(db(), t.id, (await call<{ orders: ConnectorStandingOrder[] }>("standingOrders", { account: t.ref })).orders);
+                        const { orders } = await call<{ orders: ConnectorStandingOrder[] }>("standingOrders", { account: t.ref });
+                        if (!isOpen(db(), t.id)) return;
+                        replaceStandingOrders(db(), t.id, orders);
                         resolveOrderTransfers(db(), t.id, "standing");
                     },
                 },
                 {
                     on: !!t.caps.scheduledTransfers && (run.api.ordersOnly || !t.caps.scheduledTransfersTan),
                     fetch: async () => {
-                        replaceScheduledTransfers(db(), t.id, (await call<{ orders: ConnectorScheduledTransfer[] }>("scheduledTransfers", { account: t.ref })).orders);
+                        const { orders } = await call<{ orders: ConnectorScheduledTransfer[] }>("scheduledTransfers", { account: t.ref });
+                        if (!isOpen(db(), t.id)) return;
+                        replaceScheduledTransfers(db(), t.id, orders);
                         resolveOrderTransfers(db(), t.id, "scheduled");
                     },
                 },
             ].filter((l) => l.on);
-            if (lists.length === 0) continue;
+            if (lists.length === 0 || !isOpen(db(), t.id)) continue;
             try {
                 for (const l of lists) await l.fetch();
-                markOrdersFetched(db(), t.id);
+                if (isOpen(db(), t.id)) markOrdersFetched(db(), t.id);
             } catch (e) {
                 if (e instanceof Cancelled || run.cancelled || run.api.ordersOnly) throw e;
                 failures.push(errorOf(e).message);

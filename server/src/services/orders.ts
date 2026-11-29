@@ -172,7 +172,7 @@ export function listOrders(db: Db, userId: number, scope: AccountScope, today = 
             .prepare(
                 `SELECT a.id, a.orders_fetched_at, bla.allowed_operations FROM accounts a
                  JOIN bank_login_accounts bla ON bla.account_id = a.id JOIN bank_logins l ON l.id = bla.login_id
-                 WHERE l.user_id = ? AND bla.missing_since IS NULL AND a.id IN (${inList(ids)}) ORDER BY a.id`,
+                 WHERE l.user_id = ? AND bla.missing_since IS NULL AND a.closed_on IS NULL AND a.id IN (${inList(ids)}) ORDER BY a.id`,
             )
             .all(userId, ...ids) as { id: number; orders_fetched_at: string | null; allowed_operations: string }[];
         for (const r of rows) {

@@ -259,6 +259,8 @@ body.resizing { cursor: col-resize; user-select: none; }
 .tr-txt b { font-weight: 500; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tr-txt small { color: var(--faint); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tr-a .amt { font-size: 12.5px; font-weight: 500; }
+.tr-a.closed .acc-ic { opacity: 0.5; }
+.tr-a.closed .tr-txt b { color: var(--faint); }
 .tr input.rename, .cc-acc input.rename {
     width: 100%; height: 28px; border-radius: 7px; border: 1px solid var(--iris);
     background: var(--surface); color: var(--fg); padding: 0 8px; outline: none; box-shadow: 0 0 0 3px var(--iris-soft);
@@ -379,6 +381,7 @@ button.av:hover { box-shadow: inset 0 0 0 1px var(--c); }
     background: linear-gradient(100deg, var(--fg) 35%, var(--iris) 72%, var(--glacier));
     -webkit-background-clip: text; background-clip: text; color: transparent; width: fit-content; max-width: 100%;
 }
+.hero-none { margin-top: 12px; font-size: 28px; font-weight: 300; letter-spacing: -0.02em; line-height: 1.2; color: var(--muted); }
 .hero-amount .dec { font-size: 0.46em; letter-spacing: -0.01em; font-weight: 400; }
 .hero-sub { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
 .delta { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px 0 6px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: var(--pos-soft); color: var(--pos); }
@@ -1223,6 +1226,7 @@ button.ctx-ic:hover, button.ctx-ic:focus-visible { box-shadow: inset 0 0 0 1.5px
 .cc-acc .mini { width: 26px; height: 26px; }
 .cc-acc-actions { display: flex; gap: 4px; justify-content: flex-end; }
 .cc-acc-main { min-width: 0; }
+.cc-acc small.cc-closed { font-family: inherit; }
 .cc-acc small.cc-acc-hint { display: block; font-family: inherit; }
 .cc-acc small.cc-acc-consent { display: block; font-family: inherit; }
 .cc-acc small.cc-acc-consent.attn { color: var(--warn); }

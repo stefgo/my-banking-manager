@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Copy, Eye, FileUp, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
-import { isOffline, routes } from "@mbm/shared";
+import { isClosed, isOffline, routes } from "@mbm/shared";
 import { settingsRoute } from "../router";
 import { SETTINGS_TABS } from "../lib/settingsTabs";
 import { call } from "../lib/api";
@@ -151,7 +151,8 @@ function AccountsTab() {
                                     account={a}
                                     detail={
                                         <small>
-                                            Anfangssaldo <Amt cents={a.openingBalance ?? 0} /> · {plural(a.transactionCount, "Buchung", "Buchungen")}
+                                            {!isClosed(a) && <>Anfangssaldo <Amt cents={a.openingBalance ?? 0} /> · </>}
+                                            {plural(a.transactionCount, "Buchung", "Buchungen")}
                                         </small>
                                     }
                                 />
@@ -332,6 +333,8 @@ const ACTION_LABELS: Record<string, string> = {
     device_revoked: "Gerät abgemeldet",
     account_created: "Konto angelegt",
     account_deleted: "Konto gelöscht",
+    account_closed: "Konto aufgelöst",
+    account_reopened: "Konto wieder geöffnet",
     account_detached: "Konto vom Bankzugang gelöst",
     reconcile: "Saldo abgeglichen",
     counter_booking: "Gegenbuchung angelegt",

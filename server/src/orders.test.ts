@@ -185,6 +185,20 @@ describe("orders", () => {
         expect((await api<Series>("GET", "/api/stats/series?from=2026-10-01&to=2026-11-01&forecastDays=30")).body.forecast).toEqual([]);
     });
 
+    it("drops the orders of a closed account", async () => {
+        const ids = await setUpAccess();
+        await sync();
+        expect((await api("POST", `/api/accounts/${ids.giro}/close`, { date: "2026-11-17" })).status).toBe(200);
+        expect((await api<Orders>("GET", "/api/orders")).body.orders).toEqual([]);
+        expect((await api<Orders>("GET", `/api/orders?scope=account:${ids.giro}`)).body).toEqual({ orders: [], accounts: [] });
+        await sync();
+        expect((await api<Orders>("GET", "/api/orders")).body.orders).toEqual([]);
+        // Open again, the next fetch brings them back
+        await api("POST", `/api/accounts/${ids.giro}/reopen`);
+        await sync();
+        expect((await api<Orders>("GET", "/api/orders")).body.orders.length).toBeGreaterThan(0);
+    });
+
     it("drops the orders of an account that leaves its bank access", async () => {
         const ids = await setUpAccess();
         await sync();

@@ -1,8 +1,8 @@
 // Menus of accounts and groups: the same entries in the sidebar tree (right click, "…") and in
 // the header of the transaction list.
 
-import { ArrowDown, ArrowUp, CheckCheck, Coins, FileUp, FolderPlus, MoveRight, NotebookPen, Palette, Pencil, Plus, Scale, Trash2 } from "lucide-react";
-import { isOffline, routes, type Account, type AccountGroup } from "@mbm/shared";
+import { Archive, ArchiveRestore, ArrowDown, ArrowUp, CheckCheck, Coins, FileUp, FolderPlus, MoveRight, NotebookPen, Palette, Pencil, Plus, Scale, Trash2 } from "lucide-react";
+import { isClosed, isOffline, routes, type Account, type AccountGroup } from "@mbm/shared";
 import { call } from "./api";
 import type { useAction } from "./queries";
 import { plural } from "./format";
@@ -49,6 +49,10 @@ export function orderEntries(order: TreeOrder | undefined): MenuEntry[] {
 export function accountMenu(a: Account, action: Action, openStyle: () => void, order?: TreeOrder, unread = 0, rename?: () => void): MenuEntry[] {
     const key = `account:${a.id}`;
     const offline = isOffline(a);
+    const closed = isClosed(a);
+    const close: MenuEntry = closed
+        ? { label: "Konto wieder öffnen", icon: ArchiveRestore, run: () => confirmReopenAccount(a, action) }
+        : { label: "Konto auflösen …", icon: Archive, run: () => ui.open({ kind: "closeAccount", accountId: a.id }) };
     return [
         { label: "Alle als gelesen markieren", icon: CheckCheck, disabled: unread === 0, run: () => void markAccountsRead(`account:${a.id}`, [a.id]) },
         { separator: true },
@@ -60,10 +64,11 @@ export function accountMenu(a: Account, action: Action, openStyle: () => void, o
             ? [
                   ...(order ? [{ separator: true }] : []),
                   { label: "Buchung erfassen", icon: Plus, run: () => ui.open({ kind: "booking", accountId: a.id }) },
-                  { label: "Saldo abgleichen", icon: Scale, run: () => ui.open({ kind: "reconcile", accountId: a.id }) },
+                  ...(closed ? [] : [{ label: "Saldo abgleichen", icon: Scale, run: () => ui.open({ kind: "reconcile", accountId: a.id }) }]),
                   { label: "Anfangssaldo ändern …", icon: Coins, run: () => ui.open({ kind: "openingBalance", accountId: a.id }) },
                   { label: "Importieren …", icon: FileUp, run: () => openImport(a.id) },
                   { separator: true },
+                  close,
                   {
                       label: "Konto löschen",
                       icon: Trash2,
@@ -71,8 +76,18 @@ export function accountMenu(a: Account, action: Action, openStyle: () => void, o
                       run: () => confirmDeleteAccount(a, action),
                   },
               ]
-            : [...(order ? [{ separator: true }] : []), { label: "Buchung erfassen", icon: Plus, run: () => ui.open({ kind: "booking", accountId: a.id }) }]),
+            : [...(order ? [{ separator: true }] : []), { label: "Buchung erfassen", icon: Plus, run: () => ui.open({ kind: "booking", accountId: a.id }) }, { separator: true }, close]),
     ];
+}
+
+/** Asks before a closed account counts and is fetched again. */
+export function confirmReopenAccount(a: Account, action: Action) {
+    ui.confirm({
+        title: `„${a.name}“ wieder öffnen?`,
+        text: `Das Konto hat dann wieder einen Saldo und zählt in den Summen mit.${isOffline(a) ? "" : " Der nächste Abruf holt auch dieses Konto wieder ab, so weit die Bank zurückliefert."}`,
+        confirm: "Wieder öffnen",
+        onConfirm: () => action.succeeds(() => call(routes.reopenAccount, { params: { id: a.id } }), { topics: ["accounts", "transactions", "orders", "connections"], ok: "Konto wieder geöffnet" }),
+    });
 }
 
 /** Asks before deleting an offline account with all its bookings. */

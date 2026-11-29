@@ -1,6 +1,6 @@
 // Pure helpers for the account tree (groups and accounts) and the category tree.
 
-import type { Account, AccountGroup, AccountScope, Category, ColorKey, UncategorizedSlot } from "@mbm/shared";
+import { isClosed, type Account, type AccountGroup, type AccountScope, type Category, type ColorKey, type UncategorizedSlot } from "@mbm/shared";
 
 export type TreeNode = { kind: "group"; group: AccountGroup; children: TreeNode[] } | { kind: "account"; account: Account };
 
@@ -42,7 +42,11 @@ export function accountsInScope(scope: AccountScope, groups: AccountGroup[], acc
     return accounts.filter((a) => a.groupId !== null && ids.has(a.groupId));
 }
 
-export const sumBalance = (accounts: Account[]): number => accounts.reduce((s, a) => s + a.balance, 0);
+/** Sum of the balances; closed accounts do not count. */
+export const sumBalance = (accounts: Account[]): number => accounts.reduce((s, a) => s + (isClosed(a) ? 0 : a.balance), 0);
+
+/** Whether the accounts have a balance to show: with closed accounts alone, or none at all, there is none. */
+export const hasBalance = (accounts: Account[]): boolean => accounts.some((a) => !isClosed(a));
 
 export function scopeName(scope: AccountScope, groups: AccountGroup[], accounts: Account[]): string {
     if (scope === "all") return "Alle Konten";

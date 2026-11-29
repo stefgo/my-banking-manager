@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { EyeOff, Plus, RefreshCw, Unlink } from "lucide-react";
-import { groupCardNumber, routes, type BankConnection, type BankLogin, type OfferedAccount } from "@mbm/shared";
+import { groupCardNumber, isClosed, routes, type Account, type BankConnection, type BankLogin, type OfferedAccount } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { canFetch, isActive, refreshBank, startSync, useBankDirectory, useConnections, useOfferedAccounts, useSyncRuns } from "../lib/bank";
 import { consentText, hasSeveralConsents, isPsd2, loginConsentText } from "../lib/psd2";
 import { useBankOperation } from "../lib/bankOperation";
 import { useAccounts, useAction, useGroups } from "../lib/queries";
-import { accountsInTreeOrder } from "../lib/tree";
+import { accountsInTreeOrder, hasBalance } from "../lib/tree";
 import { ui } from "../lib/ui";
 import { dateText, dateTime as formatDateTime, plural } from "../lib/format";
 import { Button, Hint, Switch } from "./common";
@@ -31,11 +31,23 @@ const statusText = (s: BankLogin["status"], kind: BankConnection["kind"]): strin
 
 const dotClass = (s: BankLogin["status"] | null) => (s === "ready" ? "dot" : s === null ? "dot off" : "dot attn");
 
+/** The approval to point out at an access; none to renew when all its accounts are closed. */
+function accessConsent(c: BankConnection, accounts: Account[]): ReturnType<typeof loginConsentText> {
+    if (!c.myLogin || allClosed(c.id, accounts)) return null;
+    return loginConsentText(c.myLogin, new Map(accounts.map((a) => [a.id, a.name])));
+}
+
+/** Whether an access has accounts in MBM, all of them closed. */
+function allClosed(connectionId: number, accounts: Account[]): boolean {
+    const own = accounts.filter((a) => a.connectionId === connectionId);
+    return own.length > 0 && !hasBalance(own);
+}
+
 /** One row per bank access in „Status der Kontoabfrage“. */
 export function BankStatusRows() {
     const connections = useConnections().data ?? [];
     const runs = useSyncRuns().data ?? [];
-    const names = new Map((useAccounts().data ?? []).map((a) => [a.id, a.name]));
+    const accounts = useAccounts().data ?? [];
     if (connections.length === 0) {
         return (
             <div className="fs-row">
@@ -56,7 +68,7 @@ export function BankStatusRows() {
                     <span className={dotClass(c.myLogin?.status ?? null)} />
                     <span className="fs-main">
                         <b>{c.name}</b>
-                        <small>{c.myLogin ? [statusText(c.myLogin.status, c.kind), loginConsentText(c.myLogin, names)?.attn ? loginConsentText(c.myLogin, names)!.text : null, c.myLogin.lastSyncAt ? `zuletzt abgerufen ${formatDateTime(c.myLogin.lastSyncAt)}` : null].filter(Boolean).join(" · ") : "Keine eigene Anmeldung"}</small>
+                        <small>{c.myLogin ? [statusText(c.myLogin.status, c.kind), accessConsent(c, accounts)?.attn ? accessConsent(c, accounts)!.text : null, c.myLogin.lastSyncAt ? `zuletzt abgerufen ${formatDateTime(c.myLogin.lastSyncAt)}` : null].filter(Boolean).join(" · ") : "Keine eigene Anmeldung"}</small>
                     </span>
                     <span className="fs-state">{plural(c.accountCount, "Konto", "Konten")}</span>
                     <ConnectionSyncButton c={c} syncing={runs.some((r) => r.connectionId === c.id && isActive(r))} />
@@ -127,12 +139,13 @@ function BankCard({ c }: { c: BankConnection }) {
     const login = c.myLogin;
     const psd2 = isPsd2(c);
     const canSync = canFetch(c);
-    const consent = psd2 && login ? loginConsentText(login, new Map(allAccounts.map((a) => [a.id, a.name]))) : null;
+    const consent = psd2 && login ? accessConsent(c, allAccounts) : null;
     // Several approvals (PayPal: one per account): each account shows when its own ends
     const ownConsent = (accountId: number) => (psd2 && hasSeveralConsents(login) ? consentText(login!.accountConsents.find((e) => e.accountId === accountId)?.until ?? null) : null);
     const atBank = useAccountsAtBank(c.id, canSync, login?.savePin ?? true);
+    const closedIds = new Set(accounts.filter((a) => isClosed(a)).map((a) => a.id));
     // Accounts in MBM the own login does not reach yet (known from the last account list): account id → bank id
-    const unlinked = new Map((atBank.list?.accounts ?? []).filter((x) => x.accountId !== null && x.supported && !x.linked).map((x) => [x.accountId!, x.externalId]));
+    const unlinked = new Map((atBank.list?.accounts ?? []).filter((x) => x.accountId !== null && x.supported && !x.linked && !closedIds.has(x.accountId)).map((x) => [x.accountId!, x.externalId]));
     const link = (accountId: number, name: string) =>
         void action.succeeds(() => call(routes.importAccounts, { params: { id: c.id }, body: { accounts: [{ externalId: unlinked.get(accountId)! }], ignore: [] } }), {
             topics: ["accounts", "connections"],
@@ -227,7 +240,7 @@ function BankCard({ c }: { c: BankConnection }) {
                                     {unlinked.has(a.id) && (
                                         <button type="button" className="btn btn-sm" disabled={action.pending} onClick={() => link(a.id, a.name)}>Verknüpfen</button>
                                     )}
-                                    {canSync && !unlinked.has(a.id) && <AccountSyncButton id={a.id} name={a.name} syncing={active.some((r) => r.accountIds.includes(a.id))} />}
+                                    {canSync && !unlinked.has(a.id) && !isClosed(a) && <AccountSyncButton id={a.id} name={a.name} syncing={active.some((r) => r.accountIds.includes(a.id))} />}
                                     <button type="button" className="mini" aria-label={`„${a.name}“ vom Bankzugang lösen`} title="Vom Bankzugang lösen …" onClick={() => ui.open({ kind: "detachAccount", accountId: a.id })}>
                                         <Ic icon={Unlink} size={14} />
                                     </button>
@@ -387,10 +400,11 @@ function AskPin({ busy, onSubmit, onCancel }: { busy: boolean; onSubmit: (pin: s
 }
 
 /** Fetches one account of the card; spins while a run covers it. */
-/** Fetches all accounts of a bank access with the own login; an empty cell without a usable login. */
+/** Fetches all accounts of a bank access with the own login; an empty cell without a usable login or open accounts. */
 function ConnectionSyncButton({ c, syncing }: { c: BankConnection; syncing: boolean }) {
+    const accounts = useAccounts().data ?? [];
     const status = c.myLogin?.status;
-    if (!status || !canFetch(c)) return <span />;
+    if (!status || !canFetch(c) || allClosed(c.id, accounts)) return <span />;
     const label = syncing ? `„${c.name}“ wird abgerufen` : `„${c.name}“ abrufen`;
     return (
         <button type="button" className="mini" aria-label={label} title={label} aria-busy={syncing || undefined} onClick={() => !syncing && void startSync({ connectionId: c.id })}>

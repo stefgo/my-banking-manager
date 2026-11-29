@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Account, AccountGroup, Category } from "@mbm/shared";
-import { accountTree, accountsInScope, accountsInTreeOrder, categoryColor, categoryPath, categorySubtree, childRows, countsInStats, dropPosition, indexCategories, inScope, isInSubtree, scopeName, subtreeHasNone } from "./tree";
+import { accountTree, accountsInScope, accountsInTreeOrder, categoryColor, categoryPath, categorySubtree, childRows, countsInStats, dropPosition, hasBalance, indexCategories, inScope, isInSubtree, scopeName, subtreeHasNone, sumBalance } from "./tree";
 
 const NO_INFO = { attributes: [], notes: "" };
 const group = (id: number, parentId: number | null, position: number, name = `G${id}`): AccountGroup => ({ id, parentId, name, icon: "folder", color: "neutral", position, info: NO_INFO });
 const account = (id: number, groupId: number | null, position: number, balance = 0): Account => ({
-    id, kind: "other", connectionId: null, name: `A${id}`, icon: "wallet", color: "green", groupId, position, hidden: false, iban: null, cardNumber: null,
+    id, kind: "other", connectionId: null, name: `A${id}`, icon: "wallet", color: "green", groupId, position, hidden: false, closedOn: null, iban: null, cardNumber: null,
     currency: "EUR", openingBalance: 0, balance, pendingSum: 0, pendingCount: 0, transactionCount: 0, createdAt: "", info: NO_INFO,
 });
 
@@ -41,6 +41,28 @@ describe("scopes", () => {
         expect(inScope("account:10", "group:1", groups, accounts)).toBe(true);
         expect(inScope("account:12", "group:1", groups, accounts)).toBe(false);
         expect(inScope("group:1", "group:1", groups, accounts)).toBe(false);
+    });
+});
+
+describe("balances", () => {
+    const closed = (a: Account): Account => ({ ...a, closedOn: "2026-11-01" });
+
+    it("sums open accounts only", () => {
+        expect(sumBalance(accounts)).toBe(750);
+        expect(sumBalance([closed(accounts[0]!), accounts[1]!])).toBe(200);
+    });
+
+    it("has none without an open account, subgroups included", () => {
+        const of = (scope: "group:1" | "group:2" | "group:3", list: Account[]) => hasBalance(accountsInScope(scope, groups, list));
+        expect(of("group:1", accounts)).toBe(true);
+        // Without accounts
+        expect(of("group:3", accounts)).toBe(false);
+        // One of two closed: the outer group still has one, the inner one none
+        const one = [closed(accounts[0]!), accounts[1]!];
+        expect(of("group:1", one)).toBe(true);
+        expect(of("group:2", one)).toBe(false);
+        // All closed, also in the subgroup
+        expect(of("group:1", one.map(closed))).toBe(false);
     });
 });
 

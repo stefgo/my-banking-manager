@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link2, Tag } from "lucide-react";
-import { isOffline, routes } from "@mbm/shared";
+import { isClosed, isOffline, routes } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useGroups, useTxById } from "../lib/queries";
 import { accountsInTreeOrder, categoryPath } from "../lib/tree";
@@ -33,7 +33,8 @@ export function CounterBookingDialog({ txId }: { txId: number }) {
 
     const preset = [...index.byId.values()].find((c) => c.counterDefault)?.id ?? null;
     const cat = picked === undefined ? preset : picked;
-    const target = offline.find((a) => a.id === accountId) ?? (offline.length === 1 ? offline[0] : undefined);
+    const open = offline.filter((a) => !isClosed(a));
+    const target = offline.find((a) => a.id === accountId) ?? (open.length === 1 ? open[0] : undefined);
     const catHint =
         cat === null
             ? "Ohne Kategorie behält dieser Umsatz seine bisherige, die Gegenbuchung bleibt ohne."

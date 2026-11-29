@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { Dialog as RDialog } from "radix-ui";
 import { AlertTriangle, Check, Info, Landmark, Plus, Search, X, type LucideIcon } from "lucide-react";
+import type { Account } from "@mbm/shared";
 import { fmt, fmtSigned, splitAmount } from "../lib/format";
+import { hasBalance, sumBalance } from "../lib/tree";
 import { ui, useUi } from "../lib/ui";
 import { badgeText, unreadLabel } from "../lib/unread";
 import { Ic } from "./icons";
@@ -20,6 +22,11 @@ export function NewBadge({ count, className = "" }: { count: number; className?:
 /** An amount; blurred while amounts are hidden (H). */
 export function Amt({ cents, signed = false, className = "", as: As = "span" }: { cents: number; signed?: boolean; className?: string; as?: "span" | "b" }) {
     return <As className={`amt ${signed && cents > 0 ? "pos" : ""} ${className}`}>{signed ? fmtSigned(cents) : fmt(cents)}</As>;
+}
+
+/** The balance of an account or of several together; nothing without an open account. */
+export function BalanceAmt({ accounts, className, as }: { accounts: Account[]; className?: string; as?: "span" | "b" }) {
+    return hasBalance(accounts) ? <Amt cents={sumBalance(accounts)} className={className} as={as} /> : null;
 }
 
 export function BigAmount({ cents, className = "" }: { cents: number; className?: string }) {

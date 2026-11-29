@@ -1,7 +1,7 @@
-import type { Account, AccountGroup, AccountScope, Info } from "@mbm/shared";
+import { addDaysIso, todayIso, type Account, type AccountGroup, type AccountScope, type Info } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
-import { badRequest, conflict, notFound } from "../http/errors.js";
+import { badRequest, conflict, HttpError, notFound } from "../http/errors.js";
 import { infoValues, readInfo, type InfoColumns } from "./info.js";
 
 // ---------- Groups ----------
@@ -151,6 +151,7 @@ interface AccountRow extends InfoColumns {
     group_id: number | null;
     position: number;
     hidden: number;
+    closed_on: string | null;
     iban: string | null;
     card_number: string | null;
     opening_balance: number | null;
@@ -187,6 +188,7 @@ const toAccount = (r: AccountRow & { balance: number; pending_sum: number; pendi
     groupId: r.group_id,
     position: r.position,
     hidden: r.hidden === 1,
+    closedOn: r.closed_on,
     iban: r.iban,
     cardNumber: r.card_number,
     currency: "EUR",
@@ -239,6 +241,29 @@ export function updateAccount(
         ...infoValues(row, input.info),
         id,
     );
+    return getAccount(db, id);
+}
+
+export const accountClosed = (message: string): HttpError => new HttpError(422, "account_closed", message);
+
+export const isOpen = (db: Db, id: number): boolean => db.prepare("SELECT 1 FROM accounts WHERE id = ? AND closed_on IS NULL").get(id) !== undefined;
+
+/**
+ * Closes an account from `date` on. Its bookings and its link to the bank stay, so it can be opened
+ * again. The stored orders are the caller's to clear.
+ */
+export function closeAccount(db: Db, id: number, date: string, today = todayIso()): Account {
+    requireAccount(db, id);
+    // The user's day may already be the next one for a server running on UTC
+    if (date > addDaysIso(today, 1)) throw badRequest("Das Datum der Auflösung liegt in der Zukunft.");
+    db.prepare("UPDATE accounts SET closed_on = ? WHERE id = ?").run(date, id);
+    return getAccount(db, id);
+}
+
+/** Opens a closed account again; the next fetch starts from its last one. */
+export function reopenAccount(db: Db, id: number): Account {
+    requireAccount(db, id);
+    db.prepare("UPDATE accounts SET closed_on = NULL WHERE id = ?").run(id);
     return getAccount(db, id);
 }
 

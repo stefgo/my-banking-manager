@@ -18,6 +18,9 @@ zusammenstellt.
 | **Demnächst** | Die nächsten Termine der Dauer- und Terminaufträge |
 | **Kategorie im Monat** | Die Summe einer Kategorie im gewählten Zeitraum, ohne zurückgegebene Lastschriften |
 
+[Aufgelöste Konten](konten.md#konto-auflösen) zählen in keinem Saldo mit. Ohne ein offenes Konto
+zeigen „Saldo mit Verlauf“ und „Kontogruppen“ keinen Betrag.
+
 **Karte hinzufügen** und **Anordnen** stehen unter den Karten. Das Menü `…` einer Karte stellt
 Konto, Zeitraum, Anzahl und Titel ein. Beim Anordnen ziehst du Karten an ihren Platz und änderst
 Breite und Höhe. „Standard wiederherstellen“ setzt die Übersicht zurück.
