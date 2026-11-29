@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 
-/** Height of the slim bar that stays of the head once it has scrolled away. */
-const PEEK = 34;
+/** Height of the slim bar (`.ctx-peek-bar`) that stays of the head once it has scrolled away; the gap above it is the padding of `.toolbar`. */
+const PEEK = 28;
 /** Scrolling this far closes a head opened by a tap. */
 const CLOSE_AFTER = 24;
 
@@ -9,8 +9,8 @@ const CLOSE_AFTER = 24;
  * Ref for the head of the transaction list. The head slides up behind the bar of search and filters
  * (`.toolbar`, the sibling before it) and sticks there, so only its last `--ctx-peek` pixels stay in
  * view, where the `.ctx-peek` bar covers it. The ref publishes the head's height as `--ctx-h`, the
- * bar's height as `--ctx-peek` on the root (the day heads stop below it), and sets `data-stuck`
- * while the head is stuck.
+ * bar's height as `--ctx-peek` and its distance to the list as `--ctx-gap` on the root (the day heads
+ * stop below both), and sets `data-stuck` while the head is stuck.
  *
  * Hovering, keyboard focus or an open menu bring the whole head in (CSS). A tap on the bar sets
  * `data-open` for devices without hover; scrolling, a tap elsewhere and Esc take it away again.
@@ -20,6 +20,7 @@ export function usePeekHead() {
         if (!head) return;
         const root = document.documentElement.style;
         root.setProperty("--ctx-peek", `${PEEK}px`);
+        root.setProperty("--ctx-gap", "var(--main-gap)");
 
         let openedAt = 0;
         const close = () => delete head.dataset.open;
@@ -37,7 +38,8 @@ export function usePeekHead() {
             if (head.dataset.open !== undefined && Math.abs(window.scrollY - openedAt) > CLOSE_AFTER) close();
         };
         const resized = new ResizeObserver(() => {
-            head.style.setProperty("--ctx-h", `${head.offsetHeight}px`);
+            // Not offsetHeight: rounded, it would push the slim bar a fraction of a pixel under the toolbar
+            head.style.setProperty("--ctx-h", `${head.getBoundingClientRect().height}px`);
             check();
         });
         const onClick = (e: MouseEvent) => {
@@ -72,6 +74,7 @@ export function usePeekHead() {
             document.removeEventListener("pointerdown", onPointerDown);
             document.removeEventListener("keydown", onKey);
             root.removeProperty("--ctx-peek");
+            root.removeProperty("--ctx-gap");
         };
     }, []);
 }
