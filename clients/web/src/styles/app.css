@@ -769,8 +769,7 @@ a.mini { text-decoration: none; }
    a tap slide it down from behind them as a sheet (transform, so it stays smooth); the bar crosses over. The delays keep a
    pass on the way to the search from opening it and a slip from closing it. */
 .ctx.peek {
-    /* 1px stays below the toolbar: heights are fractions of a pixel, and the list must not show through between them */
-    --peek-open: translateY(calc(var(--ctx-h, 0px) - var(--ctx-peek, 0px) - 1px));
+    --peek-open: translateY(calc(var(--ctx-h, 0px) - var(--ctx-peek, 0px)));
     position: sticky; z-index: 4;
     top: calc(var(--stick-top) + var(--sticky-bar, 0px) + var(--ctx-peek, 0px) - var(--ctx-h, 0px));
 }
@@ -791,7 +790,6 @@ a.mini { text-decoration: none; }
 .ctx-peek-fig { white-space: nowrap; font-weight: 500; color: var(--fg); }
 /* Closed: slides back up, the bar comes back as it arrives */
 .ctx.peek[data-stuck] {
-    border-top-left-radius: 0; border-top-right-radius: 0; border-top-color: transparent;
     transition: transform 0.22s cubic-bezier(.4,0,.2,1) 0.2s, box-shadow 0.22s ease 0.2s;
 }
 .ctx.peek[data-stuck] > .ctx-peek { visibility: visible; opacity: 1; transition: opacity 0.18s ease 0.3s; }
@@ -811,12 +809,13 @@ a.mini { text-decoration: none; }
     .ctx.peek[data-stuck]:hover > .ctx-peek { opacity: 0; pointer-events: none; transition: opacity 0.14s ease 0.12s; }
 }
 
-/* While the head is stuck the list keeps its distance from the slim bar: this covers what passes through
-   the gap and draws the panel's top edge below it. Takes no room; only gap, edge and corners catch the pointer. */
+/* While the head is stuck the list keeps its distance from the slim bar: this covers what passes behind the
+   bar and through the gap, so nothing shows at the round corners of the open head, and draws the panel's
+   top edge below. Takes no room; only the covered part, edge and corners catch the pointer. */
 .ctx.peek[data-stuck] ~ .list-panel::before {
-    --r: var(--r-lg); --g: var(--ctx-gap, 0px);
+    --r: var(--r-lg); --g: calc(var(--ctx-peek, 0px) + var(--ctx-gap, 0px));
     content: ""; display: block; position: sticky; z-index: 2;
-    top: calc(var(--stick-top) + var(--sticky-bar, 0px) + var(--ctx-peek, 0px));
+    top: calc(var(--stick-top) + var(--sticky-bar, 0px));
     height: calc(var(--g) + var(--r));
     margin: calc(-1 * (var(--g) + var(--lp-y) + 1px)) calc(-1 * (var(--lp-x) + 1px)) calc(var(--lp-y) + 1px - var(--r));
     --edge: transparent calc(var(--r) - 1.25px), var(--line-soft) calc(var(--r) - 0.75px) calc(var(--r) - 0.25px), var(--bg) calc(var(--r) + 0.25px);
