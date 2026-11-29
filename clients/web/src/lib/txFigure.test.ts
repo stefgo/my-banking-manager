@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dateBounds, parseTxQuery, type TxRange } from "@mbm/shared";
 import { DEFAULT_TX_SEARCH, type TxSearch } from "./search";
-import { txFigure, txSelection } from "./txFigure";
+import { showsDayBalances, txFigure, txSelection } from "./txFigure";
 
 const TODAY = "2026-11-29";
 
@@ -78,5 +78,25 @@ describe("txFigure", () => {
         expect(txFigure({ selection: { narrowed: true, period: october }, list, points, hasAccounts: true })).toEqual({ kind: "sum", cents: -1234, count: 3, balance: { date: "2026-10-31", cents: 250 } });
         expect(txFigure({ selection: { narrowed: true, period: october }, list, points, hasAccounts: false })).toEqual({ kind: "sum", cents: -1234, count: 3, balance: undefined });
         expect(txFigure({ selection: { narrowed: true }, points, hasAccounts: true })).toEqual({ kind: "none" });
+    });
+});
+
+describe("showsDayBalances", () => {
+    const shown = (...args: Parameters<typeof select>) =>
+        showsDayBalances(txFigure({ selection: select(...args), list: { total: -1234, count: 3 }, points: [], hasAccounts: true }));
+
+    it("shows them without search and filters and with a period alone", () => {
+        expect(shown("")).toBe(true);
+        for (const r of ["month", "last", "30", "90", "365"] as const) expect(shown("", {}, r)).toBe(true);
+        expect(shown("datum:3.2026")).toBe(true);
+    });
+
+    it("hides them with any other search or filter, also together with a period", () => {
+        expect(shown("rewe")).toBe(false);
+        expect(shown("", { cat: "3" })).toBe(false);
+        expect(shown("", { dir: "out" })).toBe(false);
+        expect(shown("", { cat: "3", ctx: "cat" })).toBe(false);
+        expect(shown("", { dir: "in" }, "month")).toBe(false);
+        expect(shown("rewe datum:3.2026")).toBe(false);
     });
 });

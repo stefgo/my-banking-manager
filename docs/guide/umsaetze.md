@@ -15,8 +15,9 @@ an, und Scrollen blendet den Kopf wieder aus.
 
 *Die Umsätze eines Kontos. Vorgemerkte stehen oben, darunter die gebuchten nach Tagen mit Tagessumme und Saldo.*
 
-Bei einer Kategorie zeigen die Tage nur die Tagessumme; ein Saldo gehört zu Konten, nicht zu
-Kategorien.
+Den Saldo zeigen die Tage ohne Suche und Filter und wenn nur ein Zeitraum gewählt ist. Mit einer
+Suche, einer Kategorie oder einer Richtung steht dort nur die Tagessumme der gefundenen Umsätze, denn
+sie ergeben den Saldo nicht. Auch bei einer Kategorie gibt es keinen; ein Saldo gehört zu Konten.
 
 ## Betrag im Kopf
 
