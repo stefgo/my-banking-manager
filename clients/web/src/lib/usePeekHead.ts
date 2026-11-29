@@ -6,10 +6,11 @@ const PEEK = 34;
 const CLOSE_AFTER = 24;
 
 /**
- * Ref for the head of the transaction list. The head sticks with a negative `top`, so only its
- * last `--ctx-peek` pixels stay in view, where the `.ctx-peek` bar covers it. The ref publishes
- * the head's height as `--ctx-h`, the bar's height as `--ctx-peek` on the root (the search bar and
- * the day heads stop below it), and sets `data-stuck` while the head is stuck.
+ * Ref for the head of the transaction list. The head slides up behind the bar of search and filters
+ * (`.toolbar`, the sibling before it) and sticks there, so only its last `--ctx-peek` pixels stay in
+ * view, where the `.ctx-peek` bar covers it. The ref publishes the head's height as `--ctx-h`, the
+ * bar's height as `--ctx-peek` on the root (the day heads stop below it), and sets `data-stuck`
+ * while the head is stuck.
  *
  * Hovering, keyboard focus or an open menu bring the whole head in (CSS). A tap on the bar sets
  * `data-open` for devices without hover; scrolling, a tap elsewhere and Esc take it away again.
@@ -55,6 +56,9 @@ export function usePeekHead() {
         };
 
         resized.observe(head);
+        // The head sticks below the bar of search and filters, whose height changes
+        const toolbar = head.parentElement?.querySelector(":scope > .toolbar");
+        if (toolbar) resized.observe(toolbar);
         window.addEventListener("scroll", check, { passive: true });
         window.addEventListener("resize", check);
         head.addEventListener("click", onClick);

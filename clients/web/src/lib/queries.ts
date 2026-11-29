@@ -111,18 +111,11 @@ export const useSeries = (scope: AccountScope, days: number, range?: TxRange, sp
         queryFn: () => call(routes.series, { query: { scope, days, range, from: span?.from, to: span?.to, forecastDays } }),
     });
 
-/** What narrows the income and expenses of `useFlows`, as the filters of the list do. */
-export type FlowFilter = { category?: string; dir?: "all" | "in" | "out" };
-
-/** Income and expenses per day over the days of the balance series, narrowed by `filter`; `enabled` false leaves it unasked. */
-export const useFlows = (scope: AccountScope, days: number, range?: TxRange, span?: TxDateBounds, filter?: FlowFilter, enabled = true) =>
+/** Income and expenses per day over the days of the balance series. */
+export const useFlows = (scope: AccountScope, days: number, range?: TxRange, span?: TxDateBounds) =>
     useQuery({
-        queryKey: ["stats", "flows", scope, days, range, span?.from, span?.to, filter?.category, filter?.dir],
-        queryFn: () =>
-            call(routes.flows, {
-                query: { scope, days, range, from: span?.from, to: span?.to, category: filter?.category, dir: filter?.dir },
-            }),
-        enabled,
+        queryKey: ["stats", "flows", scope, days, range, span?.from, span?.to],
+        queryFn: () => call(routes.flows, { query: { scope, days, range, from: span?.from, to: span?.to } }),
     });
 
 export const useOrders = (scope: AccountScope = "all") => useQuery({ queryKey: ["orders", "list", scope], queryFn: () => call(routes.listOrders, { query: { scope } }) });

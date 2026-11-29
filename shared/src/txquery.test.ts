@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateBounds, foldText, matchTxQuery, parseDateSpec, parseTxQuery, quoteTxQueryValue, toTxQueryTarget, TX_QUERY_FIELDS, TX_QUERY_FIELDS_EN, txQueryField, type TxQueryInput } from "./txquery.js";
+import { dateBounds, foldText, isDateOnly, matchTxQuery, parseDateSpec, parseTxQuery, quoteTxQueryValue, toTxQueryTarget, TX_QUERY_FIELDS, TX_QUERY_FIELDS_EN, txQueryField, type TxQueryInput } from "./txquery.js";
 
 const TODAY = "2026-11-14"; // a Saturday
 
@@ -428,5 +428,24 @@ describe("field names", () => {
         expect(txQueryField("toString")).toBeUndefined();
         expect(txQueryField("constructor")).toBeUndefined();
         expect(parseTxQuery("constructor:x")).toMatchObject({ ok: true });
+    });
+});
+
+describe("isDateOnly", () => {
+    const dateOnly = (q: string) => {
+        const r = parseTxQuery(q, { today: TODAY });
+        if (!r.ok) throw new Error(r.error);
+        return isDateOnly(r.query);
+    };
+
+    it("tells a period from a search", () => {
+        expect(dateOnly("datum:2026-03")).toBe(true);
+        expect(dateOnly("datum>=2026-01 datum<=2026-03")).toBe(true);
+        expect(dateOnly("(datum:2025 ODER datum:2026) datum:vorjahr")).toBe(true);
+        expect(dateOnly("")).toBe(false);
+        expect(dateOnly("rewe")).toBe(false);
+        expect(dateOnly("rewe datum:2026")).toBe(false);
+        expect(dateOnly("datum:2025 ODER rewe")).toBe(false);
+        expect(dateOnly("NICHT datum:2026")).toBe(false);
     });
 });
