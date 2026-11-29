@@ -18,6 +18,7 @@ import { psd2Connections } from "./0015-psd2-connections.js";
 import { paypalFunding } from "./0016-paypal-funding.js";
 import { bookingEdits } from "./0017-booking-edits.js";
 import { psd2AccountConsents } from "./0018-psd2-account-consents.js";
+import { accountClosed } from "./0019-account-closed.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -679,5 +680,15 @@ describe("0018-psd2-account-consents", () => {
 
     it("keeps the links, with no end per account yet", () => {
         expect(db.prepare("SELECT login_id, account_id, consent_until FROM bank_login_accounts").all()).toEqual([{ login_id: 1, account_id: 1, consent_until: null }]);
+    });
+});
+
+describe("0019-account-closed", () => {
+    it("leaves stored accounts open", () => {
+        const db = before(accountClosed);
+        db.exec(`INSERT INTO accounts (id, name, kind, icon, color, position, created_at) VALUES (1, 'Bar', 'other', 'wallet', 'blue', 0, '${T0}')`);
+        applyMigration(db, accountClosed);
+        expect(db.prepare("SELECT closed_on FROM accounts").get()).toEqual({ closed_on: null });
+        db.close();
     });
 });

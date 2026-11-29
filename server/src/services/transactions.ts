@@ -17,7 +17,7 @@ import {
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, conflict, notFound } from "../http/errors.js";
-import { accountsInScope, balanceAt, getAccount, keepBankBalance, requireAccount, requireOffline } from "./accounts.js";
+import { accountClosed, accountsInScope, balanceAt, getAccount, keepBankBalance, requireAccount, requireOffline } from "./accounts.js";
 import { descendantIds, getSlot } from "./categories.js";
 import { queryTargets } from "./querytarget.js";
 
@@ -551,7 +551,7 @@ export function unlinkCounter(db: Db, txId: number, deleteCounter = true): void 
 // ---------- Reconcile ----------
 
 export function reconcile(db: Db, accountId: number, date: string, counted: number, userId: number | null): { difference: number; transactionId: number | null } {
-    requireOffline(db, accountId);
+    if (requireOffline(db, accountId).closed_on !== null) throw accountClosed("Dieses Konto ist aufgelöst und hat keinen Saldo mehr.");
     const expected = balanceAt(db, accountId, date);
     const difference = counted - expected;
     if (difference === 0) return { difference, transactionId: null };
@@ -614,20 +614,38 @@ function seriesBounds(db: Db, ids: number[], days: number, range: TxRange | unde
     return { from: addDaysIso(today, -(days - 1)), to: today };
 }
 
-/** Daily end-of-day balance over the last `days` days, or over `range` when given. */
+/**
+ * Daily end-of-day balance over the last `days` days, or over `range` when given. A closed account
+ * counts until the day before it was closed; with closed accounts alone the series ends there.
+ */
 export function balanceSeries(db: Db, scope: AccountScope, days: number, range?: TxRange, today = todayIso(), span?: SeriesSpan): { date: string; balance: number }[] {
     const ids = accountsInScope(db, scope);
     const bounds = seriesBounds(db, ids, days, range, today, span);
     if (!bounds) return [];
-    const { from, to } = bounds;
-    const current = ids.reduce((s, id) => s + getAccount(db, id).balance, 0);
+    const accounts = ids.map((id) => getAccount(db, id));
+    const closed = accounts.filter((a) => a.closedOn !== null);
+    const { from } = bounds;
+    let { to } = bounds;
+    if (closed.length && closed.length === accounts.length) {
+        const last = addDaysIso(closed.map((a) => a.closedOn!).sort().at(-1)!, -1);
+        if (last < to) to = last;
+    }
+    const current = accounts.reduce((s, a) => s + (a.closedOn === null ? a.balance : 0), 0);
     // Bookings after a day lower the balance of that day when going backwards
     const deltas = new Map<string, number>();
     if (ids.length) {
         const rows = db
-            .prepare(`SELECT booking_date AS d, SUM(amount) AS s FROM transactions WHERE account_id IN (${ids.map(() => "?").join(",")}) AND ${LIVE} AND booking_date > ? GROUP BY booking_date`)
+            .prepare(
+                `SELECT t.booking_date AS d, SUM(t.amount) AS s FROM transactions t JOIN accounts a ON a.id = t.account_id
+                 WHERE t.account_id IN (${ids.map(() => "?").join(",")}) AND t.${LIVE} AND t.booking_date > ? AND (a.closed_on IS NULL OR t.booking_date < a.closed_on) GROUP BY t.booking_date`,
+            )
             .all(...ids, from) as { d: string; s: number }[];
         for (const r of rows) deltas.set(r.d, r.s);
+    }
+    // On the day it was closed, a closed account leaves with the balance of the day before
+    for (const a of closed) {
+        if (a.closedOn! <= from) continue;
+        deltas.set(a.closedOn!, (deltas.get(a.closedOn!) ?? 0) - balanceAt(db, a.id, addDaysIso(a.closedOn!, -1)));
     }
     let later = 0;
     for (const [d, s] of deltas) if (d > to) later += s;

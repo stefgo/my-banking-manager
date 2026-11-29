@@ -149,6 +149,10 @@ Anteil. Eine Kategorie, die du so wählst, zählt auch dann, wenn sie sonst nich
 zählt, etwa Umbuchungen. Mit der Richtung siehst du nur die Eingänge oder nur die Ausgaben. Der Suchtext wirkt nicht, nur ein Datum darin. **Balken**
 und **Linie** zeigen beim Konto und bei der Gruppe immer den Kontostand, ohne Filter.
 
+Ein [aufgelöstes Konto](konten.md#konto-auflösen) zählt im Kontostand bis zum Tag vor der Auflösung.
+Sind alle Konten der Ansicht aufgelöst, enden **Balken** und **Linie** dort, und die Liste zeigt keinen
+Saldo. **Eingänge und Ausgaben** zählt immer alle Umsätze.
+
 Bei einer **Kategorie** gibt es keinen Kontostand. **Balken** und **Linie** zeigen dort die
 **Summe** der Kategorie je Zeitraum, samt Unterkategorien: Eingänge plus Ausgaben, eine negative
 Summe als roten Balken. Gezählt wird wie bei **Eingänge und Ausgaben**, mit dem Kontofilter und der

@@ -4,7 +4,7 @@
 import type { BankConnection, BankLogin, ConnectorAccount, ConnectorLogin, Psd2Bank, Psd2Credentials, Psd2Login } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { HttpError, notFound } from "../http/errors.js";
-import { deleteAccount, nextPosition, requireAccount, requireGroup } from "./accounts.js";
+import { deleteAccount, isOpen, nextPosition, requireAccount, requireGroup } from "./accounts.js";
 import { openForUser, sealForUser } from "./userkey.js";
 import { clearOrders } from "./orders.js";
 
@@ -65,7 +65,13 @@ const toLogin = (db: Db, r: LoginRow): BankLogin => ({
     lastSyncAt: r.last_sync_at,
     lastError: r.last_error,
     consentUntil: r.consent_until,
-    accountConsents: db.prepare("SELECT account_id AS accountId, consent_until AS until FROM bank_login_accounts WHERE login_id = ? AND consent_until IS NOT NULL ORDER BY account_id").all(r.id) as BankLogin["accountConsents"],
+    // The approval of a closed account needs no renewing
+    accountConsents: db
+        .prepare(
+            `SELECT bla.account_id AS accountId, bla.consent_until AS until FROM bank_login_accounts bla JOIN accounts a ON a.id = bla.account_id
+             WHERE bla.login_id = ? AND bla.consent_until IS NOT NULL AND a.closed_on IS NULL ORDER BY bla.account_id`,
+        )
+        .all(r.id) as BankLogin["accountConsents"],
 });
 
 export function requireConnection(db: Db, id: number): ConnectionRow {
@@ -189,13 +195,13 @@ export function setConsent(db: Db, loginId: number, userKey: Buffer, out: { stat
     })();
 }
 
-/** Accounts of the list the login does not reach yet and that are neither hidden nor beyond MBM. */
+/** Accounts of the list the login does not reach yet and that are neither hidden, closed nor beyond MBM. */
 export function newAccountCount(db: Db, loginId: number, accounts: ConnectorAccount[]): number {
     const row = loginById(db, loginId);
     return accounts.filter((a) => {
         if (!isSupportedKind(a.kind) || isIgnored(db, row.connection_id, a.externalId)) return false;
         const accountId = accountIdOf(db, row.connection_id, a.externalId);
-        return accountId === null || !isLinked(db, loginId, accountId);
+        return accountId === null || (!isLinked(db, loginId, accountId) && isOpen(db, accountId));
     }).length;
 }
 

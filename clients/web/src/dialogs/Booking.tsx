@@ -3,7 +3,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Check, RotateCcw, Scale, Tag } from "lucide-react";
-import { centsToInput, completeAmountInput, isOffline, isValidIsoDate, parseAmount, routes, todayIso, type Topic, type Transaction, type TxEditField } from "@mbm/shared";
+import { centsToInput, completeAmountInput, isClosed, isOffline, isValidIsoDate, parseAmount, routes, todayIso, type Topic, type Transaction, type TxEditField } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useGroups, usePayees, useTxById } from "../lib/queries";
 import { accountsInTreeOrder, categoryPath } from "../lib/tree";
@@ -64,8 +64,8 @@ function ManualDialog({ accountId, txId }: { accountId?: number; txId?: number }
     const cat: number | null | undefined = picked ? picked.id : editTx?.categoryId;
     const editing = txId !== undefined;
 
-    // Without an account given, an offline one first: that is where bookings by hand belong most
-    const startAccount = accountId && accounts.some((a) => a.id === accountId) ? accountId : (accounts.find((a) => isOffline(a)) ?? accounts[0])?.id;
+    // Without an account given, an offline one first: that is where bookings by hand belong most; a closed one last
+    const startAccount = accountId && accounts.some((a) => a.id === accountId) ? accountId : (accounts.find((a) => isOffline(a) && !isClosed(a)) ?? accounts.find((a) => !isClosed(a)) ?? accounts[0])?.id;
     const form = useForm<BookingForm>({
         resolver: zodResolver(txId !== undefined ? EditBookingForm : BookingForm),
         defaultValues: { accountId: String(startAccount ?? ""), dir: "out", amount: "", date: todayIso(), name: "", purpose: "", pending: false },

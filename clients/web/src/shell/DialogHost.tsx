@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Command } from "cmdk";
-import { isOffline, parseTxQuery } from "@mbm/shared";
+import { isClosed, isOffline, parseTxQuery } from "@mbm/shared";
 import { Dialog as RDialog } from "radix-ui";
 import { CalendarDays, Eye, EyeOff, Home, Keyboard, List, Lock, LogOut, Menu, Plus, Search, Settings, Tag, Wand2, FolderOpen, Send, FileUp } from "lucide-react";
 import { useAccounts, useCategoryIndex, useGroups, useTransactions } from "../lib/queries";
@@ -19,6 +19,7 @@ import { AddAccountDialog, OpeningBalanceDialog } from "../dialogs/AddAccount";
 import { BankSetupDialog } from "../dialogs/BankSetup";
 import { Psd2SetupDialog } from "../dialogs/Psd2Setup";
 import { SyncDialog } from "../dialogs/Sync";
+import { CloseAccountDialog } from "../dialogs/CloseAccount";
 import { DetachAccountDialog } from "../dialogs/DetachAccount";
 import { ConfirmSecretDialog } from "../dialogs/ConfirmSecret";
 import { AddCardDialog, CardSettingsDialog } from "../pages/overview/CardDialogs";
@@ -57,6 +58,8 @@ export function DialogHost() {
             return <Psd2SetupDialog connectionId={d.connectionId} mode={d.mode} />;
         case "detachAccount":
             return <DetachAccountDialog accountId={d.accountId} />;
+        case "closeAccount":
+            return <CloseAccountDialog accountId={d.accountId} />;
         case "sync":
             return <SyncDialog />;
         case "openingBalance":
@@ -143,7 +146,7 @@ function Palette() {
                                 </Command.Group>
                                 <Command.Group heading="Konten">
                                     {accounts.map((a) => (
-                                        <Item key={a.id} icon={<Sym name={a.icon} size={17} />} label={a.name} hint={isOffline(a) ? "Offline-Konto" : undefined} onSelect={() => go("/transactions", { scope: `account:${a.id}` })} />
+                                        <Item key={a.id} icon={<Sym name={a.icon} size={17} />} label={a.name} hint={isClosed(a) ? "aufgelöst" : isOffline(a) ? "Offline-Konto" : undefined} onSelect={() => go("/transactions", { scope: `account:${a.id}` })} />
                                     ))}
                                     {groups.map((g) => (
                                         <Item key={`g${g.id}`} icon={<Ic icon={FolderOpen} size={17} />} label={g.name} hint="Kontogruppe" onSelect={() => go("/transactions", { scope: `group:${g.id}` })} />

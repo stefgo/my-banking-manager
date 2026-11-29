@@ -84,7 +84,7 @@ export async function startSync(target: { accountId?: number; connectionId?: num
         const runs = await call(ordersOnly ? routes.fetchOrders : routes.startSync, { body: { ...target, pins } });
         const others = (queryClient.getQueryData<SyncRun[]>(["sync"]) ?? []).filter((r) => !runs.some((n) => n.id === r.id));
         setSyncRuns([...runs, ...others]);
-        if (runs.length === 0) ui.toast("Es gibt keine Bankkonten mit eigener Anmeldung zum Abrufen.", "error");
+        if (runs.length === 0) ui.toast("Es gibt keine offenen Bankkonten mit eigener Anmeldung zum Abrufen.", "error");
     } catch (err) {
         if (err instanceof ApiFailure && err.code === "no_own_login") {
             const accountId = target.accountId;

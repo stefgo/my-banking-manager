@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { formatSignedCents, routes, todayIso } from "@mbm/shared";
 import type { Db } from "../db/database.js";
+import { conflict } from "../http/errors.js";
 import { handle, type AppContext } from "../http/route.js";
 import * as accounts from "../services/accounts.js";
 import * as categories from "../services/categories.js";
@@ -117,6 +118,29 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
         return OK;
     });
 
+    handle(app, ctx, routes.closeAccount, ({ db, actor, params, body }) => {
+        if (ctx.transfers.activeOn(params.id)) throw conflict("Von diesem Konto läuft gerade eine Überweisung oder ein Auftrag. Bitte erst abschließen oder abbrechen.", "transfer_running");
+        const account = db.transaction(() => {
+            const closed = accounts.closeAccount(db, params.id, body.date);
+            // The bank's orders would go on in the preview; a fetch after reopening brings them back
+            orders.clearOrders(db, params.id);
+            logActivity(db, actor, "account_closed", closed.name, `zum ${body.date.split("-").reverse().join(".")}`);
+            return closed;
+        })();
+        events.changed("accounts", "transactions", "orders", "connections", "activity");
+        return account;
+    });
+
+    handle(app, ctx, routes.reopenAccount, ({ db, actor, params }) => {
+        const account = db.transaction(() => {
+            const opened = accounts.reopenAccount(db, params.id);
+            logActivity(db, actor, "account_reopened", opened.name);
+            return opened;
+        })();
+        events.changed("accounts", "transactions", "orders", "connections", "activity");
+        return account;
+    });
+
     handle(app, ctx, routes.reconcile, ({ db, actor, params, body }) => {
         const result = db.transaction(() => tx.reconcile(db, params.id, body.date, body.balance, actor.userId))();
         if (result.transactionId) {
@@ -222,8 +246,8 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
         const today = todayIso();
         const points = tx.balanceSeries(db, query.scope, query.days, query.range, today, { from: query.from, to: query.to });
         const last = points.at(-1);
-        // A forecast continues the line, so only a series that ends today has one
-        const forecast = query.forecastDays > 0 && last?.date === today ? orders.forecast(db, accounts.accountsInScope(db, query.scope), last.balance, query.forecastDays, today) : [];
+        // A forecast continues the line, so only a series that ends today has one; closed accounts no longer count
+        const forecast = query.forecastDays > 0 && last?.date === today ? orders.forecast(db, accounts.accountsInScope(db, query.scope).filter((id) => accounts.isOpen(db, id)), last.balance, query.forecastDays, today) : [];
         return { points, forecast };
     });
 

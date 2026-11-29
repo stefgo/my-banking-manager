@@ -3541,6 +3541,11 @@ paths:
                       maximum: 9007199254740991
                     hidden:
                       type: boolean
+                    closedOn:
+                      description: "Closed account: the day from which it no longer counts in any balance and is not fetched; null: open"
+                      type:
+                        - string
+                        - "null"
                     iban:
                       type:
                         - string
@@ -3619,6 +3624,7 @@ paths:
                     - groupId
                     - position
                     - hidden
+                    - closedOn
                     - iban
                     - cardNumber
                     - currency
@@ -3898,6 +3904,11 @@ paths:
                     maximum: 9007199254740991
                   hidden:
                     type: boolean
+                  closedOn:
+                    description: "Closed account: the day from which it no longer counts in any balance and is not fetched; null: open"
+                    type:
+                      - string
+                      - "null"
                   iban:
                     type:
                       - string
@@ -3976,6 +3987,7 @@ paths:
                   - groupId
                   - position
                   - hidden
+                  - closedOn
                   - iban
                   - cardNumber
                   - currency
@@ -4282,6 +4294,11 @@ paths:
                     maximum: 9007199254740991
                   hidden:
                     type: boolean
+                  closedOn:
+                    description: "Closed account: the day from which it no longer counts in any balance and is not fetched; null: open"
+                    type:
+                      - string
+                      - "null"
                   iban:
                     type:
                       - string
@@ -4360,6 +4377,7 @@ paths:
                   - groupId
                   - position
                   - hidden
+                  - closedOn
                   - iban
                   - cardNumber
                   - currency
@@ -4406,6 +4424,522 @@ paths:
                     const: true
                 required:
                   - ok
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/accounts/{id}/close:
+    post:
+      operationId: closeAccount
+      summary: "Close an account: it keeps its bookings, but is not fetched and has no balance; its stored orders go"
+      tags:
+        - Accounts
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                date:
+                  type: string
+                  description: The day from which the account no longer counts; not in the future
+              required:
+                - date
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                  kind:
+                    type: string
+                    enum:
+                      - giro
+                      - savings
+                      - credit_card
+                      - loan
+                      - other
+                  connectionId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: Bank access; null for an offline account
+                  name:
+                    type: string
+                  icon:
+                    type: string
+                    enum:
+                      - wallet
+                      - wallet-cards
+                      - credit-card
+                      - banknote
+                      - coins
+                      - piggy-bank
+                      - landmark
+                      - hand-coins
+                      - percent
+                      - receipt
+                      - briefcase
+                      - euro
+                      - chart-line
+                      - arrow-left-right
+                      - undo-2
+                      - house
+                      - key-round
+                      - zap
+                      - flame
+                      - droplets
+                      - sofa
+                      - lamp
+                      - wrench
+                      - shield-check
+                      - wifi
+                      - smartphone
+                      - tv
+                      - shopping-cart
+                      - shopping-basket
+                      - croissant
+                      - utensils
+                      - coffee
+                      - pizza
+                      - wine
+                      - apple
+                      - car
+                      - car-front
+                      - fuel
+                      - train-front
+                      - bus
+                      - bike
+                      - plane
+                      - square-parking
+                      - ticket
+                      - circle-play
+                      - music
+                      - tree-palm
+                      - gift
+                      - dumbbell
+                      - book-open
+                      - gamepad-2
+                      - camera
+                      - party-popper
+                      - shopping-bag
+                      - package
+                      - shirt
+                      - pill-bottle
+                      - scissors
+                      - calendar-clock
+                      - store
+                      - heart-pulse
+                      - stethoscope
+                      - pill
+                      - users
+                      - user
+                      - baby
+                      - dog
+                      - cat
+                      - graduation-cap
+                      - folder
+                      - layers
+                      - tag
+                      - star
+                      - heart
+                  color:
+                    type: string
+                    enum:
+                      - violet
+                      - indigo
+                      - blue
+                      - sky
+                      - teal
+                      - green
+                      - lime
+                      - amber
+                      - orange
+                      - red
+                      - pink
+                      - magenta
+                      - neutral
+                  groupId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                  position:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                  hidden:
+                    type: boolean
+                  closedOn:
+                    description: "Closed account: the day from which it no longer counts in any balance and is not fetched; null: open"
+                    type:
+                      - string
+                      - "null"
+                  iban:
+                    type:
+                      - string
+                      - "null"
+                  cardNumber:
+                    description: Card number of a credit card
+                    type:
+                      - string
+                      - "null"
+                  currency:
+                    type: string
+                    const: EUR
+                  openingBalance:
+                    anyOf:
+                      - type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: Balance before the first booking (offline accounts)
+                  balance:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: Current balance, pending bookings included
+                  pendingSum:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                  pendingCount:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                  transactionCount:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                  createdAt:
+                    type: string
+                    description: ISO 8601 date and time
+                  info:
+                    type: object
+                    properties:
+                      attributes:
+                        maxItems: 50
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            key:
+                              type: string
+                              minLength: 1
+                              maxLength: 60
+                            value:
+                              type: string
+                              maxLength: 500
+                          required:
+                            - key
+                            - value
+                          additionalProperties: false
+                        description: Pairs of label and value in the user's order; a label occurs once (case ignored)
+                      notes:
+                        type: string
+                        maxLength: 10000
+                        description: Free text, line breaks kept
+                    required:
+                      - attributes
+                      - notes
+                    additionalProperties: false
+                required:
+                  - id
+                  - kind
+                  - connectionId
+                  - name
+                  - icon
+                  - color
+                  - groupId
+                  - position
+                  - hidden
+                  - closedOn
+                  - iban
+                  - cardNumber
+                  - currency
+                  - openingBalance
+                  - balance
+                  - pendingSum
+                  - pendingCount
+                  - transactionCount
+                  - createdAt
+                  - info
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/accounts/{id}/reopen:
+    post:
+      operationId: reopenAccount
+      summary: Open a closed account again
+      tags:
+        - Accounts
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                  kind:
+                    type: string
+                    enum:
+                      - giro
+                      - savings
+                      - credit_card
+                      - loan
+                      - other
+                  connectionId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: Bank access; null for an offline account
+                  name:
+                    type: string
+                  icon:
+                    type: string
+                    enum:
+                      - wallet
+                      - wallet-cards
+                      - credit-card
+                      - banknote
+                      - coins
+                      - piggy-bank
+                      - landmark
+                      - hand-coins
+                      - percent
+                      - receipt
+                      - briefcase
+                      - euro
+                      - chart-line
+                      - arrow-left-right
+                      - undo-2
+                      - house
+                      - key-round
+                      - zap
+                      - flame
+                      - droplets
+                      - sofa
+                      - lamp
+                      - wrench
+                      - shield-check
+                      - wifi
+                      - smartphone
+                      - tv
+                      - shopping-cart
+                      - shopping-basket
+                      - croissant
+                      - utensils
+                      - coffee
+                      - pizza
+                      - wine
+                      - apple
+                      - car
+                      - car-front
+                      - fuel
+                      - train-front
+                      - bus
+                      - bike
+                      - plane
+                      - square-parking
+                      - ticket
+                      - circle-play
+                      - music
+                      - tree-palm
+                      - gift
+                      - dumbbell
+                      - book-open
+                      - gamepad-2
+                      - camera
+                      - party-popper
+                      - shopping-bag
+                      - package
+                      - shirt
+                      - pill-bottle
+                      - scissors
+                      - calendar-clock
+                      - store
+                      - heart-pulse
+                      - stethoscope
+                      - pill
+                      - users
+                      - user
+                      - baby
+                      - dog
+                      - cat
+                      - graduation-cap
+                      - folder
+                      - layers
+                      - tag
+                      - star
+                      - heart
+                  color:
+                    type: string
+                    enum:
+                      - violet
+                      - indigo
+                      - blue
+                      - sky
+                      - teal
+                      - green
+                      - lime
+                      - amber
+                      - orange
+                      - red
+                      - pink
+                      - magenta
+                      - neutral
+                  groupId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                  position:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                  hidden:
+                    type: boolean
+                  closedOn:
+                    description: "Closed account: the day from which it no longer counts in any balance and is not fetched; null: open"
+                    type:
+                      - string
+                      - "null"
+                  iban:
+                    type:
+                      - string
+                      - "null"
+                  cardNumber:
+                    description: Card number of a credit card
+                    type:
+                      - string
+                      - "null"
+                  currency:
+                    type: string
+                    const: EUR
+                  openingBalance:
+                    anyOf:
+                      - type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: Balance before the first booking (offline accounts)
+                  balance:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: Current balance, pending bookings included
+                  pendingSum:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                  pendingCount:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                  transactionCount:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                  createdAt:
+                    type: string
+                    description: ISO 8601 date and time
+                  info:
+                    type: object
+                    properties:
+                      attributes:
+                        maxItems: 50
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            key:
+                              type: string
+                              minLength: 1
+                              maxLength: 60
+                            value:
+                              type: string
+                              maxLength: 500
+                          required:
+                            - key
+                            - value
+                          additionalProperties: false
+                        description: Pairs of label and value in the user's order; a label occurs once (case ignored)
+                      notes:
+                        type: string
+                        maxLength: 10000
+                        description: Free text, line breaks kept
+                    required:
+                      - attributes
+                      - notes
+                    additionalProperties: false
+                required:
+                  - id
+                  - kind
+                  - connectionId
+                  - name
+                  - icon
+                  - color
+                  - groupId
+                  - position
+                  - hidden
+                  - closedOn
+                  - iban
+                  - cardNumber
+                  - currency
+                  - openingBalance
+                  - balance
+                  - pendingSum
+                  - pendingCount
+                  - transactionCount
+                  - createdAt
+                  - info
                 additionalProperties: false
         default:
           description: Error

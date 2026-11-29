@@ -101,6 +101,22 @@ describe("transfers", () => {
         expect(body).toEqual([{ id: giro, name: "Girokonto", iban: GIRO.iban, connectionName: expect.any(String), instant: true, payeeVerification: true, pinRequired: false, transfer: true, scheduled: false, standing: false, orderRules: null }]);
     });
 
+    it("sends nothing from a closed account, and closes none with a transfer under way", async () => {
+        const { giro } = await setUpAccess();
+        fc.on("transfer", () => ({ status: "approval", operationId: OP, challenge: tanChallenge, vop: MATCH }));
+        fc.on("cancelOperation", () => ({ ok: true }));
+        const running = await api<T>("POST", "/api/transfers", request(giro));
+        await waitFor(running.body.id, (x) => x.status === "awaiting_tan");
+        expect(await api<{ error: string }>("POST", `/api/accounts/${giro}/close`, { date: "2026-11-01" })).toMatchObject({ status: 409, body: { error: "transfer_running" } });
+        await api("POST", `/api/transfers/${running.body.id}/cancel`);
+        await waitFor(running.body.id, (x) => x.status === "cancelled");
+
+        expect((await api("POST", `/api/accounts/${giro}/close`, { date: "2026-11-01" })).status).toBe(200);
+        expect((await api<unknown[]>("GET", "/api/transfers/accounts")).body).toEqual([]);
+        expect(await api<{ error: string }>("POST", "/api/transfers", request(giro))).toMatchObject({ status: 422, body: { error: "account_closed" } });
+        expect(calls("transfer")).toHaveLength(1);
+    });
+
     it("submits, shows the result of the check next to the approval, and ends executed", async () => {
         const { giro } = await setUpAccess();
         let polls = 0;

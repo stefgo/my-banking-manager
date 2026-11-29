@@ -433,6 +433,7 @@ export const accounts: Account[] = ACCOUNT_SEEDS.map((s) => {
         groupId: s.groupId,
         position: s.position,
         hidden: false,
+        closedOn: null,
         iban: s.iban,
         cardNumber: s.cardNumber,
         currency: "EUR",

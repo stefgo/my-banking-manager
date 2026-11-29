@@ -81,6 +81,7 @@ export const Account = z.object({
     groupId: Id.nullable(),
     position: z.number().int(),
     hidden: z.boolean(),
+    closedOn: IsoDate.nullable().describe("Closed account: the day from which it no longer counts in any balance and is not fetched; null: open"),
     iban: z.string().nullable(),
     cardNumber: z.string().nullable().describe("Card number of a credit card"),
     currency: z.literal("EUR"),
@@ -97,6 +98,9 @@ export type Account = z.infer<typeof Account>;
 /** An offline account has no bank access: its bookings are entered or imported, never fetched. */
 export const isOffline = (account: Pick<Account, "connectionId">): boolean => account.connectionId === null;
 
+/** A closed account keeps its bookings, but has no balance, no fetch and no transfers. */
+export const isClosed = (account: Pick<Account, "closedOn">): boolean => account.closedOn !== null;
+
 export const CreateOfflineAccountRequest = z.object({
     name: Name,
     icon: IconKey.default("banknote"),
@@ -111,6 +115,10 @@ export const UpdateAccountRequest = z.object({
     hidden: z.boolean().optional(),
     openingBalance: Cents.optional(),
     info: Info.optional().describe("Replaces the own information as a whole"),
+});
+
+export const CloseAccountRequest = z.object({
+    date: IsoDate.describe("The day from which the account no longer counts; not in the future"),
 });
 
 export const ReconcileRequest = z.object({
