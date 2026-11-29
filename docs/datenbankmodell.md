@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0018-psd2-account-consents`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0019-account-closed`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -10,7 +10,7 @@ Stand: Schema nach Migration `0018-psd2-account-consents`. Maßgeblich bleibt de
 | Datenbank | SQLite über better-sqlite3-multiple-ciphers |
 | Verschlüsselung | die ganze Datei samt WAL, SQLCipher-kompatibel (AES-256 + HMAC) |
 | Tabellen | 28, davon `migrations` für Umzug |
-| Migrationen | 17 |
+| Migrationen | 19 |
 
 ## Speicher und Schlüssel
 
@@ -299,6 +299,7 @@ Ein Konto: Girokonto, Sparkonto, Kreditkarte, Darlehen, PayPal oder ein selbst g
 | `orders_fetched_at` | TEXT |  | Letzter erfolgreicher Abruf der Aufträge; NULL: nie. |
 | `transactions_fetched_at` | TEXT |  | Letzter erfolgreicher Abruf der Buchungen; der nächste Abruf beginnt dort. *Seit 0009.* |
 | `refetch_all` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | 1: Der nächste Abruf reicht einmal so weit zurück, wie die Bank erlaubt. *Seit 0016.* |
+| `closed_on` | TEXT |  | Aufgelöst: der Tag, ab dem das Konto nicht mehr zählt und nicht mehr abgerufen wird; NULL: offen. *Seit 0019.* |
 
 **Bedingungen:**
 

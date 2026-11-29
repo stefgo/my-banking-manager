@@ -48,6 +48,7 @@ import { ConnectorCallError, type ConnectorClient } from "../connectors/client.j
 import type { Db } from "../db/database.js";
 import { HttpError, notFound } from "../http/errors.js";
 import type { AppContext } from "../http/route.js";
+import { accountClosed, isOpen } from "./accounts.js";
 import * as bank from "./bankaccess.js";
 import { orderRow, type ScheduledRow, type StandingRow } from "./orders.js";
 import { logActivity, passwordEnteredAt, type Session } from "./users.js";
@@ -265,6 +266,11 @@ export class TransferManager {
         return [...this.runs.values()].some((r) => userId === undefined || r.userId === userId);
     }
 
+    /** True while a transfer or order of any user from this account starts, waits or runs. */
+    activeOn(accountId: number): boolean {
+        return [...this.runs.values(), ...this.starting.values()].some((r) => r.accountId === accountId);
+    }
+
     /** True while a transfer through this bank connection waits or runs. */
     activeFor(f: { connectionId: number }): boolean {
         return [...this.runs.values()].some((r) => r.connectionId === f.connectionId);
@@ -295,6 +301,7 @@ export class TransferManager {
                  JOIN accounts a ON a.id = bla.account_id
                  JOIN bank_connections c ON c.id = a.connection_id
                  WHERE l.user_id = ? AND bla.missing_since IS NULL AND l.tan_method IS NOT NULL AND l.status != 'credentials_lost'
+                   AND a.closed_on IS NULL
                  ORDER BY a.hidden, a.name COLLATE NOCASE, a.id`,
             )
             .all(userId) as { id: number; name: string; iban: string | null; connection_name: string; allowed_operations: string; save_pin: number }[];
@@ -471,6 +478,7 @@ export class TransferManager {
             if (exists.connection_id === null) throw new HttpError(422, "not_bank_account", "Von Offline-Konten gibt es keine Überweisungen.");
             throw new HttpError(409, "no_own_login", "Für dieses Konto hast du keine eigene Bank-Anmeldung.");
         }
+        if (!isOpen(db, d.accountId)) throw accountClosed("Dieses Konto ist aufgelöst. Öffne es wieder, um Aufträge zu senden.");
         this.checkAllowed(JSON.parse(target.allowed_operations) as Partial<ConnectorAccountCapabilities>, d);
         if (d.action !== "delete" && target.account_iban && target.account_iban === d.payeeIban) throw new HttpError(422, "same_account", "Empfänger und Auftraggeber sind dasselbe Konto.");
         if (target.tan_method === null) throw new HttpError(409, "no_tan_method", "Bitte zuerst ein TAN-Verfahren wählen.");

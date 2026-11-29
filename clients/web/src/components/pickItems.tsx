@@ -1,7 +1,7 @@
 // Items for the pickers: the account tree and the category tree as flat, indented lists.
 
 import { useMemo, type ReactNode } from "react";
-import { isOffline, type Account, type AccountScope, type Category } from "@mbm/shared";
+import { isClosed, isOffline, type Account, type AccountScope, type Category } from "@mbm/shared";
 import { useAccounts, useCategoryIndex, useGroups } from "../lib/queries";
 import { accountTree, type TreeNode } from "../lib/tree";
 import { CatTile, Tile } from "./icons";
@@ -30,7 +30,7 @@ export function useScopeItems(withAll = true): PickItem[] {
                     out.push({ value: `group:${n.group.id}`, label: n.group.name, depth: d, top: d === 0, icon: <Tile icon={n.group.icon} color={n.group.color} size={12} className="ti-s" /> });
                     walk(n.children, d + 1);
                 } else {
-                    out.push({ value: `account:${n.account.id}`, label: n.account.name, depth: d, icon: <Tile icon={n.account.icon} color={n.account.color} size={12} className="ti-s" /> });
+                    out.push({ value: `account:${n.account.id}`, label: n.account.name, depth: d, hint: isClosed(n.account) ? "aufgelöst" : undefined, icon: <Tile icon={n.account.icon} color={n.account.color} size={12} className="ti-s" /> });
                 }
             }
         };
@@ -65,14 +65,14 @@ export function useCategoryItems(opts: { all?: boolean; none?: boolean; topOnly?
     }, [index, opts.all, opts.none, opts.topOnly]);
 }
 
-/** Single accounts as a flat list, value = account id. Offline accounts are marked in a mixed list. */
+/** Single accounts as a flat list, value = account id. Closed accounts are marked, offline ones in a mixed list. */
 export function accountPickItems(accounts: Account[]): PickItem[] {
     const mixed = accounts.some((a) => isOffline(a)) && accounts.some((a) => !isOffline(a));
     return accounts.map((a) => ({
         value: String(a.id),
         label: a.name,
         top: true,
-        hint: mixed && isOffline(a) ? "Offline-Konto" : undefined,
+        hint: isClosed(a) ? "aufgelöst" : mixed && isOffline(a) ? "Offline-Konto" : undefined,
         icon: <Tile icon={a.icon} color={a.color} size={12} className="ti-s" />,
     }));
 }

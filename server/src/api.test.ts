@@ -1106,6 +1106,50 @@ describe("transaction search", () => {
         expect((await api<Series>("GET", `/api/stats/series?scope=account:${cash.id}&from=2026-04-01&to=2026-03-31`)).body.points).toEqual([]);
     });
 
+    it("closes an offline account and opens it again", async () => {
+        const { api } = await setUpSignedIn(t);
+        const cash = (await api<Account>("POST", "/api/accounts", { name: "Bargeld", openingBalance: 10000 })).body;
+        expect(cash.closedOn).toBeNull();
+        expect((await api("POST", `/api/accounts/${cash.id}/close`, { date: "2999-01-01" })).status).toBe(400);
+        expect((await api("POST", "/api/accounts/9999/close", { date: "2026-03-15" })).status).toBe(404);
+        expect((await api<Account>("POST", `/api/accounts/${cash.id}/close`, { date: "2026-03-15" })).body).toMatchObject({ id: cash.id, closedOn: "2026-03-15" });
+        expect(await api<{ error: string }>("POST", `/api/accounts/${cash.id}/reconcile`, { date: "2026-03-20", balance: 0 })).toMatchObject({ status: 422, body: { error: "account_closed" } });
+        // The past can still be added
+        expect((await api("POST", `/api/accounts/${cash.id}/transactions`, { bookingDate: "2026-03-10", amount: -2500, counterpartyName: "A" })).status).toBe(200);
+        expect((await api<Account>("POST", `/api/accounts/${cash.id}/reopen`)).body).toMatchObject({ closedOn: null, balance: 7500 });
+        const actions = (await api<{ action: string }[]>("GET", "/api/activity?limit=20")).body.map((a) => a.action);
+        expect(actions).toEqual(expect.arrayContaining(["account_closed", "account_reopened"]));
+    });
+
+    it("counts a closed account in the daily balance until the day before it was closed", async () => {
+        const { api } = await setUpSignedIn(t);
+        const open = (await api<Account>("POST", "/api/accounts", { name: "Offen", openingBalance: 1000 })).body;
+        const gone = (await api<Account>("POST", "/api/accounts", { name: "Alt", openingBalance: 10000 })).body;
+        const book = (id: number, bookingDate: string, amount: number) => api("POST", `/api/accounts/${id}/transactions`, { bookingDate, amount, counterpartyName: "A" });
+        await book(gone.id, "2026-03-10", -2500);
+        // On and after the day it was closed: no longer counted
+        await book(gone.id, "2026-03-15", -500);
+        await book(gone.id, "2026-03-18", -100);
+        await book(open.id, "2026-03-15", 50);
+        await api("POST", `/api/accounts/${gone.id}/close`, { date: "2026-03-15" });
+        const series = async (scope: string, from: string, to: string) =>
+            (await api<{ points: { date: string; balance: number }[] }>("GET", `/api/stats/series?scope=${scope}&from=${from}&to=${to}`)).body.points.map((p) => [p.date.slice(8), p.balance]);
+
+        expect(await series("all", "2026-03-09", "2026-03-19")).toEqual([
+            ["09", 11000], ["10", 8500], ["11", 8500], ["12", 8500], ["13", 8500], ["14", 8500], ["15", 1050], ["16", 1050], ["17", 1050], ["18", 1050], ["19", 1050],
+        ]);
+        // A span that ends before, or starts on or after that day
+        expect(await series("all", "2026-03-13", "2026-03-14")).toEqual([["13", 8500], ["14", 8500]]);
+        expect(await series("all", "2026-03-15", "2026-03-16")).toEqual([["15", 1050], ["16", 1050]]);
+        // Closed accounts alone: the series ends the day before
+        expect(await series(`account:${gone.id}`, "2026-03-09", "2026-03-19")).toEqual([["09", 10000], ["10", 7500], ["11", 7500], ["12", 7500], ["13", 7500], ["14", 7500]]);
+        expect(await series(`account:${gone.id}`, "2026-03-16", "2026-03-19")).toEqual([]);
+
+        // Two closed ones: until the later of both
+        await api("POST", `/api/accounts/${open.id}/close`, { date: "2026-03-17" });
+        expect(await series("all", "2026-03-14", "2026-03-19")).toEqual([["14", 8500], ["15", 1050], ["16", 1050]]);
+    });
+
     it("sums income and expenses per day over the days of the balance series, without own transfers", async () => {
         const { api } = await setUpSignedIn(t);
         const transfer = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.name === "Umbuchung")!;

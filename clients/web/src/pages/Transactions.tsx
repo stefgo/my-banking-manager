@@ -2,19 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowDownUp, BarChart3, CalendarDays, ChartColumn, ChartLine, ChartNoAxesCombined, Check, CheckCheck, ChevronDown, CircleDot, Folder, Landmark, Plus, RefreshCw, Search, Send, Tag, Wand2, X } from "lucide-react";
 import { isActive, startSync, useConnections, useSyncRuns } from "../lib/bank";
-import { addDaysIso, dateBounds, groupCardNumber, groupIban, isOffline, isValidIsoDate, parseTxQuery, routes, todayIso, TxRange, type AccountScope, type Transaction, type TxDateBounds } from "@mbm/shared";
+import { addDaysIso, dateBounds, groupCardNumber, groupIban, isClosed, isOffline, isValidIsoDate, parseTxQuery, routes, todayIso, TxRange, type AccountScope, type Transaction, type TxDateBounds } from "@mbm/shared";
 import { transactionsRoute } from "../router";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useGroups, useRules, useSeries, useTransactions, useTransferAccounts, type FlowFilter } from "../lib/queries";
 import { useStartTransfer } from "../lib/transfer";
 import { readLocalSetting, useLocalSetting, writeLocalSetting } from "../lib/localSettings";
-import { accountsInScope, categoryColor, categoryPath, categorySubtree, scopeName, sumBalance } from "../lib/tree";
+import { accountsInScope, categoryColor, categoryPath, categorySubtree, hasBalance, scopeName } from "../lib/tree";
 import { dateText, plural } from "../lib/format";
 import { withDateRange, withoutDate } from "../lib/dateQuery";
 import { fieldProps, focusFirstError, type FieldErrors } from "../lib/fields";
 import { catList, catParam, filterOf, isCategoryView, keepsFilters, parseTxSearch, RANGE_LABELS, txViewOf, withFilter, type TxSearch } from "../lib/search";
 import { getUi, ui, useUi } from "../lib/ui";
-import { Amt, Button, Empty, Kbd, Modal, NoBankAccess } from "../components/common";
+import { Amt, BalanceAmt, Button, Empty, Kbd, Modal, NoBankAccess } from "../components/common";
 import { Field } from "../components/form";
 import { Ic, Sym } from "../components/icons";
 import { Choice, Picker, PickerButton, StylePicker } from "../components/pickers";
@@ -89,6 +89,7 @@ function TransactionList() {
     const navigate = useNavigate();
     const range: TxRange = search.range ?? DEFAULT_RANGE;
     const accounts = useAccounts().data ?? [];
+    const groups = useGroups().data ?? [];
     const { index } = useCategoryIndex();
     // The search text lives in memory, never in the URL (see `ui.search`)
     const searchText = useUi((s) => s.search);
@@ -452,7 +453,7 @@ function TransactionList() {
                 {items.length ? (
                     <TxList
                         items={items}
-                        balances={catView ? undefined : balances}
+                        balances={catView || !hasBalance(accountsInScope(search.scope, groups, accounts)) ? undefined : balances}
                         accounts={accounts}
                         cat={index}
                         virtual
@@ -693,20 +694,23 @@ function ContextHeader({
     const ids = accountsInScope(scope, groups, accounts);
     const account = scope.startsWith("account:") ? accounts.find((a) => a.id === Number(scope.slice(8))) : undefined;
     const group = scope.startsWith("group:") ? groups.find((g) => g.id === Number(scope.slice(6))) : undefined;
-    const pendingN = ids.reduce((s, a) => s + a.pendingCount, 0);
-    const pendingSum = ids.reduce((s, a) => s + a.pendingSum, 0);
+    // Closed accounts have no balance and are not fetched
+    const openIds = ids.filter((a) => !isClosed(a));
+    const pendingN = openIds.reduce((s, a) => s + a.pendingCount, 0);
+    const pendingSum = openIds.reduce((s, a) => s + a.pendingSum, 0);
+    const closedNote = ids.length === 0 || openIds.length > 0 ? null : account ? `Aufgelöst am ${dateText(account.closedOn!)}` : "Alle Konten aufgelöst";
     const node = account ?? group;
     const offline = !!account && isOffline(account);
     const connection = account?.connectionId != null ? connections?.find((c) => c.id === account.connectionId) : undefined;
     const bankName = connection?.bankName;
     // A group is fetched when it holds at least one bank account, in it or in a subgroup
-    const bankIds = account ? (offline ? [] : [account.id]) : group ? ids.filter((a) => !isOffline(a)).map((a) => a.id) : [];
+    const bankIds = account ? (offline || isClosed(account) ? [] : [account.id]) : group ? openIds.filter((a) => !isOffline(a)).map((a) => a.id) : [];
     const syncing = (syncRuns ?? []).some((r) => isActive(r) && r.accountIds.some((id) => bankIds.includes(id)));
 
     return (
         <section className="hero ctx peek" ref={peekHead}>
             <HeadPeek icon={node ? <Sym name={node.icon} size={13} /> : <Ic icon={Folder} size={13} />} color={node?.color} name={scopeName(scope, groups, accounts)}>
-                <Amt cents={sumBalance(ids)} />
+                {closedNote ?? <BalanceAmt accounts={ids} />}
             </HeadPeek>
             <div className="ctx-top" ref={stackedHead}>
                 {node ? (
@@ -750,7 +754,7 @@ function ContextHeader({
                             {account ? (
                                 <>
                                     Offline-Konto
-                                    {!!account.openingBalance && (
+                                    {!!account.openingBalance && !isClosed(account) && (
                                         <>
                                             {" · "}
                                             <button className="link" title="Anfangssaldo ändern" onClick={() => ui.open({ kind: "openingBalance", accountId: account.id })}>
@@ -766,8 +770,8 @@ function ContextHeader({
                     )}
                 </div>
                 <div className="ctx-fig">
-                    <span className="label">{account ? "Kontostand" : "Saldo"}</span>
-                    <Amt cents={sumBalance(ids)} as="b" />
+                    {(closedNote ?? hasBalance(ids)) && <span className="label">{closedNote ?? (account ? "Kontostand" : "Saldo")}</span>}
+                    <BalanceAmt accounts={ids} as="b" />
                     {pendingN > 0 && (
                         <small>
                             davon vorgemerkt <Amt cents={pendingSum} signed /> · {plural(pendingN, "Buchung", "Buchungen")}
@@ -776,7 +780,7 @@ function ContextHeader({
                 </div>
             </div>
             <div className="ctx-actions">
-                {account && offline && (
+                {account && offline && !isClosed(account) && (
                     <button className="btn btn-sm btn-primary" onClick={() => openBooking(account.id)}>
                         <Ic icon={Plus} size={14} />
                         Buchung erfassen
@@ -805,7 +809,7 @@ function ContextHeader({
                     />
                 )}
             </div>
-            {chart && <ChartRow scope={scope} range={range} span={span} filter={{ category: search.cat, dir: search.dir }} measure="balance" onPick={onPickPeriod} />}
+            {chart && ids.length > 0 && <ChartRow scope={scope} range={range} span={span} filter={{ category: search.cat, dir: search.dir }} measure="balance" onPick={onPickPeriod} />}
             {node && infoOpen && <InfoPanel info={node.info} onEdit={() => ui.open({ kind: "info", target: account ? "account" : "group", id: node.id })} />}
         </section>
     );

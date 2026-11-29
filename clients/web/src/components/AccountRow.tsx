@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { isOffline, routes, type Account } from "@mbm/shared";
+import { isClosed, isOffline, routes, type Account } from "@mbm/shared";
 import { call } from "../lib/api";
+import { dateText } from "../lib/format";
 import { accountMenu } from "../lib/menus";
 import { useAction } from "../lib/queries";
 import { useUnreadByAccount } from "../lib/unread";
@@ -51,7 +52,7 @@ export function AccountRow({ account: a, detail, actions }: { account: Account; 
                         {detail}
                     </button>
                 )}
-                <Amt cents={a.balance} />
+                {isClosed(a) ? <small className="cc-closed" title={`Aufgelöst am ${dateText(a.closedOn!)}`}>aufgelöst</small> : <Amt cents={a.balance} />}
                 <span className="cc-acc-actions">
                     {actions}
                     <MenuButton items={items} label={`Aktionen für „${a.name}“`} />
