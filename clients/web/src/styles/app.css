@@ -736,9 +736,9 @@ a.mini { text-decoration: none; }
 .ctx { padding: 20px 22px; }
 .ctx-top { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 16px; align-items: center; }
 .ctx-ic { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; color: var(--iris); background: var(--iris-soft); }
-.ctx-title { min-width: 0; }
+.ctx-title { min-width: 0; align-self: start; }
 .ctx-title h1 { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; margin-top: 2px; }
-.ctx-fig { text-align: right; }
+.ctx-fig { text-align: right; align-self: start; }
 .ctx-fig b { display: block; font-size: clamp(26px, 3.6vw, 36px); font-weight: 300; letter-spacing: -0.03em; line-height: 1.1; margin-top: 4px; }
 .ctx-fig small { display: block; margin-top: 4px; font-size: 12.5px; color: var(--muted); }
 .ctx-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 16px; }

@@ -25,5 +25,7 @@ Nothing inside an HTML comment is published.
   Kategorie oder einer Richtung siehst du Summe und Anzahl der gefundenen Umsätze, und das Diagramm
   zählt genau diese, auch Umbuchungen. Mit einem Zeitraum steht dort „Saldo zum …“ mit dem Stand an
   seinem Ende.
+- **Kopf der Umsätze:** Name und Betrag beginnen oben auf gleicher Höhe. Verkleinert hält der Kopf zur
+  Liste denselben Abstand wie in voller Größe, aufgeklappt hat er auch oben runde Ecken.
 - **Kontogruppen ohne Saldo:** Eine Gruppe, die samt Untergruppen nur aufgelöste oder gar keine Konten
   enthält, zeigt keinen Saldo mehr. Bisher stand bei einer leeren Gruppe 0,00.
