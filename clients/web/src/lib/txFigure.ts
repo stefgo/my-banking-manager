@@ -59,3 +59,11 @@ export function txFigure(p: {
     if (!period) return { kind: "balance" };
     return balance ? { kind: "balanceOn", ...balance } : { kind: "none" };
 }
+
+/**
+ * Whether the days of the list show their balance: not once search or filters pick bookings, which
+ * do not add up to it. A period alone leaves every booking of its days in the list.
+ */
+export function showsDayBalances(figure: TxFigure): boolean {
+    return figure.kind === "balance" || figure.kind === "balanceOn";
+}

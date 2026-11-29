@@ -13,7 +13,7 @@ import { dateText, plural } from "../lib/format";
 import { withDateRange, withoutDate } from "../lib/dateQuery";
 import { fieldProps, focusFirstError, type FieldErrors } from "../lib/fields";
 import { catList, catParam, filterOf, isCategoryView, keepsFilters, parseTxSearch, RANGE_LABELS, txViewOf, withFilter, type TxSearch } from "../lib/search";
-import { txFigure, txSelection, type TxFigure } from "../lib/txFigure";
+import { showsDayBalances, txFigure, txSelection, type TxFigure } from "../lib/txFigure";
 import { listFlows } from "../lib/listFlows";
 import { getUi, ui, useUi } from "../lib/ui";
 import { Amt, BalanceAmt, Button, Empty, Kbd, Modal, NoBankAccess } from "../components/common";
@@ -478,7 +478,7 @@ function TransactionList() {
                 {items.length ? (
                     <TxList
                         items={items}
-                        balances={catView || !hasBalance(accountsInScope(search.scope, groups, accounts)) ? undefined : balances}
+                        balances={showsDayBalances(shownFigure) && hasBalance(accountsInScope(search.scope, groups, accounts)) ? balances : undefined}
                         accounts={accounts}
                         cat={index}
                         virtual

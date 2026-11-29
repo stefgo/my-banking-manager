@@ -24,7 +24,8 @@ Nothing inside an HTML comment is published.
   beim Scrollen stehen. Betrag und Verlauf im Kopf richten sich nach ihnen: Mit einer Suche, einer
   Kategorie oder einer Richtung siehst du Summe und Anzahl der gefundenen Umsätze, und das Diagramm
   zählt genau diese, auch Umbuchungen. Mit einem Zeitraum steht dort „Saldo zum …“ mit dem Stand an
-  seinem Ende.
+  seinem Ende. Die Tage der Liste zeigen ihren Saldo nur noch ohne Suche und Filter oder mit einem
+  Zeitraum allein.
 - **Kopf der Umsätze:** Name und Betrag beginnen oben auf gleicher Höhe, das Symbol steht mittig zum
   Namen. Verkleinert hält der Kopf zur Liste denselben Abstand wie in voller Größe, aufgeklappt hat er
   auch oben runde Ecken.
