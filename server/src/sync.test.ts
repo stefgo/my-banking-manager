@@ -511,6 +511,52 @@ describe("fetching", () => {
         expect((await api("POST", "/api/sync", { groupId: 9999 })).status).toBe(404);
     });
 
+    it("leaves closed accounts out of every fetch", async () => {
+        const { id, ids } = await setUpAccess();
+        const group = (await api<{ id: number }>("POST", "/api/account-groups", { name: "Sparen" })).body.id;
+        t.vault.database.prepare("UPDATE accounts SET group_id = ? WHERE id = ?").run(group, ids.savings);
+        await api("POST", `/api/accounts/${ids.savings}/close`, { date: "2026-11-01" });
+        // Closed and no longer listed by the bank: not reported as missing
+        accountsAtBank = [GIRO, CARD];
+
+        type Started = (Run & { accountIds: number[] })[];
+        const rest = [ids.giro, ids.card].sort((a, b) => a! - b!);
+        for (const req of [{}, { connectionId: id }]) {
+            expect((await api<Started>("POST", "/api/sync", req)).body.map((r) => r.accountIds)).toEqual([rest]);
+            const runs = await waitFor((r) => r.every((x) => x.status === "done"));
+            expect(runs.map((r) => r.missingAccounts)).toEqual(runs.map(() => []));
+        }
+        expect(txsOf(ids.savings!)).toEqual([]);
+        expect((await api<Started>("POST", "/api/sync", { groupId: group })).body).toEqual([]);
+        expect(await api<{ error: string }>("POST", "/api/sync", { accountId: ids.savings })).toMatchObject({ status: 422, body: { error: "account_closed" } });
+
+        // All of them closed: the login is not asked at all
+        for (const x of rest) await api("POST", `/api/accounts/${x}/close`, { date: "2026-11-01" });
+        const asked = fc.received.length;
+        expect((await api<Started>("POST", "/api/sync", {})).body).toEqual([]);
+        expect(fc.received.length).toBe(asked);
+
+        // Open again: fetched as before
+        accountsAtBank = [GIRO, SAVINGS, CARD];
+        await api("POST", `/api/accounts/${ids.savings}/reopen`);
+        expect((await api<Started>("POST", "/api/sync", {})).body.map((r) => r.accountIds)).toEqual([[ids.savings]]);
+        await waitFor((r) => r.every((x) => x.status === "done"));
+        expect(txsOf(ids.savings!)).toHaveLength(1);
+    });
+
+    it("skips an account closed while the fetch waits", async () => {
+        const { ids } = await setUpAccess();
+        fc.on("balances", () => ({ status: "approval", operationId: "00000000-0000-4000-8000-000000000001", challenge: challenge(false) }));
+        fc.on("operationTan", () => ({ status: "done", data: { balances: [] }, state: "S2" }));
+        await api("POST", "/api/sync", {});
+        const [waiting] = await waitFor((r) => r[0]?.status === "approval");
+        await api("POST", `/api/accounts/${ids.giro}/close`, { date: "2026-11-01" });
+        await api("POST", `/api/sync/${waiting!.id}/tan`, { tan: "123456" });
+        await waitFor((r) => r[0]?.status === "done");
+        expect(txsOf(ids.giro!)).toEqual([]);
+        expect(txsOf(ids.savings!)).toHaveLength(1);
+    });
+
     it("needs the PIN of a login that does not store it, and refuses accounts without own login", async () => {
         const { id, ids } = await setUpAccess(false);
         await api("POST", "/api/sync", { accountId: ids.giro });

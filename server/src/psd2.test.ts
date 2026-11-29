@@ -264,6 +264,12 @@ describe("several approvals at one PSD2 access", () => {
         const ended = login.accountConsents.find((c) => c.accountId === first)!;
         expect(Date.parse(ended.until)).toBeLessThanOrEqual(Date.now());
 
+        // A closed account needs no approval: neither pointed out nor missed by the fetch
+        await api("POST", `/api/accounts/${first}/close`, { date: "2026-11-01" });
+        expect(await syncDone({ connectionId: id })).toMatchObject({ status: "done", consentEndedAccounts: [], missingAccounts: [] });
+        expect((await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]!.myLogin!.accountConsents.map((c) => c.accountId)).toEqual([second]);
+        await api("POST", `/api/accounts/${first}/reopen`);
+
         // Approved again with the first account: both are fetched again
         await approveMore(id, [0]);
         expect((await syncDone({ connectionId: id })).consentEndedAccounts).toEqual([]);

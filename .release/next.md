@@ -9,3 +9,16 @@ dev keeps the text; the stable release from main empties this file again.
 
 Nothing inside an HTML comment is published.
 -->
+
+### Neu
+
+- **Konto auflösen:** Im Menü eines Kontos löst du ein Bank- oder Offline-Konto jetzt auf, das es nicht
+  mehr gibt. Es bleibt mit allen Umsätzen in MBM, wird bei keinem Abruf mehr berücksichtigt, zeigt
+  keinen Saldo mehr und zählt in keiner Summe mit. Der Verlauf davor bleibt richtig.
+  Überweisungen gehen von ihm nicht mehr, seine Dauer- und Terminaufträge verschwinden aus MBM; bei
+  der Bank ändert sich nichts. „Konto wieder öffnen“ macht es rückgängig.
+
+### Verbessert
+
+- **Kontogruppen ohne Saldo:** Eine Gruppe, die samt Untergruppen nur aufgelöste oder gar keine Konten
+  enthält, zeigt keinen Saldo mehr. Bisher stand bei einer leeren Gruppe 0,00.

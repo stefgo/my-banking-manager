@@ -236,7 +236,7 @@ Gruppe und einen **Anfangssaldo**: den Kontostand vor der ersten Buchung.
 Im Kontenbaum ordnest du Konten in **Gruppen** und Untergruppen, unabhängig von der Bank. Das
 Stift-Symbol über dem Baum schaltet in den Bearbeitungsmodus; dort ziehst du Konten und Gruppen
 an ihren Platz. Das Menü eines Kontos (Rechtsklick, am Handy langes Drücken) bietet unter anderem
-Umbenennen, Symbol und Farbe, Infos, Verschieben und Löschen.
+Umbenennen, Symbol und Farbe, Infos, Verschieben, [Auflösen](#konto-auflösen) und Löschen.
 
 Dasselbe Menü hat jedes Konto unter **Einstellungen → Konten**: „…“ am Ende der Zeile oder
 Rechtsklick. Dort benennst du ein Konto direkt in der Zeile um; ein Klick auf sein Symbol wählt
@@ -248,3 +248,29 @@ Kontoinhaber oder Ansprechpartner.
 **Vom Bankzugang lösen** (unter **Einstellungen → Konten**, Symbol in der Zeile des Kontos) macht
 aus einem Bankkonto ein Offline-Konto mit allen Buchungen oder löscht es; die Bank meldet es dann
 nicht mehr als neu.
+
+## Konto auflösen
+
+Ein Konto, das es bei der Bank nicht mehr gibt oder das du nicht mehr führst, löst du im Menü des
+Kontos mit **Konto auflösen …** auf. Du gibst an, ab welchem Tag es nicht mehr zählt. Das geht bei
+Bankkonten und Offline-Konten und gilt für alle Benutzer.
+
+- **Umsätze** bleiben sichtbar, durchsuchbar und in den Auswertungen. Du kannst auch weiter
+  Buchungen nachtragen oder importieren.
+- **Kein Saldo:** Das Konto zeigt nirgends mehr einen Kontostand, auch nicht an den Tagen der
+  Umsatzliste. Eine Gruppe und „Alle Konten“ summieren nur offene Konten. Enthält eine Gruppe samt
+  Untergruppen nur aufgelöste oder gar keine Konten, zeigt auch sie keinen Saldo.
+- **Kein Abruf:** MBM lässt das Konto bei jedem Abruf aus, meldet es nicht als fehlend und weist
+  nicht mehr auf seine Freigabe hin.
+- **Keine Überweisungen und Aufträge** von diesem Konto. Seine Dauer- und Terminaufträge
+  verschwinden aus MBM. Bei der Bank ändert sich nichts: Kündige das Konto und seine Aufträge dort
+  selbst. Während eine Überweisung von dem Konto läuft, lässt es sich nicht auflösen.
+
+Der [Verlauf](umsaetze.md#verlauf) bleibt als Rückblick: Das Konto zählt bis zum Tag vor der
+Auflösung. Steht dann noch ein Betrag auf dem Konto, fehlt er ab diesem Tag in allen Summen.
+
+**Konto wieder öffnen** im selben Menü macht die Auflösung rückgängig. Der nächste Abruf holt die Zeit
+seit dem letzten Abruf nach, so weit die Bank zurückliefert.
+
+Anders als beim Auflösen trennt **Vom Bankzugang lösen** das Konto von der Bank: Es wird zum
+Offline-Konto und führt weiter einen Saldo.

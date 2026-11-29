@@ -1,15 +1,15 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, Check, ChevronRight, Folder, GripVertical, List, Minus, MoveDiagonal2, Pencil, Plus, RotateCcw } from "lucide-react";
-import { CARD_LABELS, clampCardSize, isOffline, routes, todayIso, toIsoDate, type AccountScope, type Card } from "@mbm/shared";
+import { CARD_LABELS, clampCardSize, isClosed, isOffline, routes, todayIso, toIsoDate, type AccountScope, type Card } from "@mbm/shared";
 import { call } from "../lib/api";
 import { setCardsInCache, useAccounts, useAction, useCashflow, useCategoryIndex, useCategorySums, useGroups, useProfile, useSeries, useTransactions, useUpcomingOrders } from "../lib/queries";
-import { accountTree, accountsInScope, categorySubtree, childRows, scopeName, subtreeHasNone, sumBalance, type TreeNode } from "../lib/tree";
-import { plural } from "../lib/format";
+import { accountTree, accountsInScope, categorySubtree, childRows, hasBalance, scopeName, subtreeHasNone, sumBalance, type TreeNode } from "../lib/tree";
+import { dateText, plural } from "../lib/format";
 import { ui, useUi } from "../lib/ui";
 import { useMedia } from "../lib/media";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
-import { Amt, BigAmount, Empty, Kbd, NoBankAccess } from "../components/common";
+import { Amt, BalanceAmt, BigAmount, Empty, Kbd, NoBankAccess } from "../components/common";
 import { CatTile, Ic, Tile } from "../components/icons";
 import { BalanceChart } from "../components/BalanceChart";
 import { OrderRow } from "../components/OrderRow";
@@ -362,7 +362,10 @@ function BalanceCard({ card, fixed }: { card: Card; fixed: boolean }) {
     const cards = useProfile().data?.cards ?? [];
     const cfg = card.config as { scope: AccountScope; days: 30 | 90; forecast: boolean };
     const { label, ids } = useScopeLabel(cfg.scope);
+    const accountsLoaded = useAccounts().isSuccess;
     const total = sumBalance(ids);
+    // Closed accounts alone, or none at all, have no balance
+    const balance = hasBalance(ids);
     const series = useSeries(cfg.scope, cfg.days);
     const today = todayIso();
     const monthStart = toIsoDate(new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, 1));
@@ -387,25 +390,31 @@ function BalanceCard({ card, fixed }: { card: Card; fixed: boolean }) {
                     <MenuButton items={cardMenu(card, action, cards)} label="Karte einstellen" />
                 </span>
             </div>
-            <BigAmount cents={total} className="hero-amount" />
+            {balance ? <BigAmount cents={total} className="hero-amount" /> : accountsLoaded && <p className="hero-none">{ids.length ? "Aufgelöst" : "Keine Konten"}</p>}
             <div className="hero-sub">
                 <span className="muted">
-                    <span className={`delta ${delta >= 0 ? "" : "down"}`}>
-                        <Ic icon={delta >= 0 ? ArrowUpRight : ArrowDownRight} size={14} strokeWidth={2.2} />
-                        <Amt cents={delta} signed />
-                    </span>
-                    &nbsp; seit Monatsbeginn
+                    {balance && (
+                        <>
+                            <span className={`delta ${delta >= 0 ? "" : "down"}`}>
+                                <Ic icon={delta >= 0 ? ArrowUpRight : ArrowDownRight} size={14} strokeWidth={2.2} />
+                                <Amt cents={delta} signed />
+                            </span>
+                            &nbsp; seit Monatsbeginn
+                        </>
+                    )}
                 </span>
                 <div className="seg" role="group" aria-label="Zeitraum">
                     <button aria-pressed={cfg.days === 30} onClick={() => setDays(30)}>30 Tage</button>
                     <button aria-pressed={cfg.days === 90} onClick={() => setDays(90)}>90 Tage</button>
                 </div>
             </div>
-            <BalanceChart scope={cfg.scope} days={cfg.days} height={fixed ? "fill" : 210} forecastDays={cfg.forecast ? cfg.days : 0} />
-            <div className="legend">
-                <span><i className="lg-line" />Verlauf</span>
-                {cfg.forecast && <span title="Zieht nur die bekannten Dauer- und Terminaufträge ab; Lastschriften und Eingänge fehlen"><i className="lg-line dashed" />Vorschau aus Aufträgen</span>}
-            </div>
+            {ids.length > 0 && <BalanceChart scope={cfg.scope} days={cfg.days} height={fixed ? "fill" : 210} forecastDays={cfg.forecast ? cfg.days : 0} />}
+            {ids.length > 0 && (
+                <div className="legend">
+                    <span><i className="lg-line" />Verlauf</span>
+                    {cfg.forecast && balance && <span title="Zieht nur die bekannten Dauer- und Terminaufträge ab; Lastschriften und Eingänge fehlen"><i className="lg-line dashed" />Vorschau aus Aufträgen</span>}
+                </div>
+            )}
         </section>
     );
 }
@@ -461,7 +470,7 @@ function GroupsCard({ card }: { card: Card }) {
                             <b>{n.group.name}</b>
                             <small>{plural(ids.length, "Konto", "Konten")}</small>
                         </span>
-                        <Amt cents={sumBalance(ids)} />
+                        <BalanceAmt accounts={ids} />
                     </button>,
                 );
                 if (d + 1 < cfg.depth) walk(n.children, d + 1);
@@ -472,9 +481,9 @@ function GroupsCard({ card }: { card: Card }) {
                         <Tile icon={a.icon} color={a.color} size={15} />
                         <span>
                             <b>{a.name}</b>
-                            <small>{isOffline(a) ? "Offline-Konto" : (a.iban ?? "")}</small>
+                            <small>{isClosed(a) ? `Aufgelöst am ${dateText(a.closedOn!)}` : isOffline(a) ? "Offline-Konto" : (a.iban ?? "")}</small>
                         </span>
-                        <Amt cents={a.balance} />
+                        <BalanceAmt accounts={[a]} />
                     </button>,
                 );
             }

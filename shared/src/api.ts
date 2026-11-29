@@ -88,6 +88,8 @@ export const routes = {
     createOfflineAccount: r({ method: "POST", path: "/api/accounts", summary: "Add an offline account", tag: "Accounts", access: "user", body: B.CreateOfflineAccountRequest, response: B.Account }),
     updateAccount: r({ method: "PATCH", path: "/api/accounts/:id", summary: "Change an account", tag: "Accounts", access: "user", params: IdParam, body: B.UpdateAccountRequest, response: B.Account }),
     deleteAccount: r({ method: "DELETE", path: "/api/accounts/:id", summary: "Remove an offline account with its bookings", tag: "Accounts", access: "user", params: IdParam, response: Ok }),
+    closeAccount: r({ method: "POST", path: "/api/accounts/:id/close", summary: "Close an account: it keeps its bookings, but is not fetched and has no balance; its stored orders go", tag: "Accounts", access: "user", params: IdParam, body: B.CloseAccountRequest, response: B.Account }),
+    reopenAccount: r({ method: "POST", path: "/api/accounts/:id/reopen", summary: "Open a closed account again", tag: "Accounts", access: "user", params: IdParam, response: B.Account }),
     reconcile: r({ method: "POST", path: "/api/accounts/:id/reconcile", summary: "Book the difference to a counted balance", tag: "Accounts", access: "user", params: IdParam, body: B.ReconcileRequest, response: B.ReconcileResponse }),
 
     // ---------- Transactions ----------

@@ -5,7 +5,7 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { ContextMenu, DropdownMenu } from "radix-ui";
 import { Check, ChevronDown, GripVertical, MoreHorizontal, NotebookPen, Palette, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { isOffline, routes, type Account, type AccountGroup, type AccountScope, type Category } from "@mbm/shared";
+import { isClosed, isOffline, routes, type Account, type AccountGroup, type AccountScope, type Category } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useIsSyncing } from "../lib/bank";
 import { useAction } from "../lib/queries";
@@ -22,7 +22,6 @@ import {
     MAX_INDENT,
     childRows,
     subtreeHasNone,
-    sumBalance,
     type CategoryIndex,
     type TreeNode,
 } from "../lib/tree";
@@ -30,12 +29,12 @@ import { isCategoryView, type TxSearch } from "../lib/search";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
 import { ui, useUi } from "../lib/ui";
 import { CatTile, Ic, Tile } from "../components/icons";
-import { Amt, NewBadge } from "../components/common";
+import { BalanceAmt, NewBadge } from "../components/common";
 import { useUnreadByAccount } from "../lib/unread";
 import { Picker, StylePicker } from "../components/pickers";
 import { useCategoryItems, useScopeItems } from "../components/pickItems";
 import { useCategoryMove } from "../lib/categoryMove";
-import { plural } from "../lib/format";
+import { dateText, plural } from "../lib/format";
 import { createCategoryAndRename } from "../lib/treeCreate";
 import { accountMenu, groupMenu, orderEntries, type MenuEntry, type TreeOrder } from "../lib/menus";
 import { treeRowProps } from "../lib/treeKeys";
@@ -348,7 +347,7 @@ function GroupRow({ node, depth, index, count, parentId, groups, accounts, searc
                     </span>
                     <span className="tr-end">
                         {syncing && <SyncingMark label="Konten werden aktualisiert" />}
-                        <Amt cents={sumBalance(accountsInScope(key, groups, accounts))} className="tr-sum" />
+                        <BalanceAmt accounts={accountsInScope(key, groups, accounts)} className="tr-sum" />
                         {moveOpen && <MoveTreePicker kind="group" id={g.id} name={g.name} parentId={parentId} groups={groups} onClose={() => setMoveOpen(false)} />}
                         {editing && <MenuButton items={items} tabIndex={-1} />}
                     </span>
@@ -392,7 +391,7 @@ function AccountRow({ account: a, depth, index, count, parentId, groups, account
         <WithContextMenu items={items}>
             <div
                 {...treeRowProps({ key, tree: "acc", level: depth + 1, selected: picked === key, pick: () => select.account(key) })}
-                className={`tr tr-a ${editing ? "edit" : ""} ${picked === key ? "current" : inScope(key, picked, groups, accounts) ? "inscope" : ""} ${drop.cls}`}
+                className={`tr tr-a ${isClosed(a) ? "closed" : ""} ${editing ? "edit" : ""} ${picked === key ? "current" : inScope(key, picked, groups, accounts) ? "inscope" : ""} ${drop.cls}`}
                 style={{ "--d": Math.min(depth, MAX_INDENT) } as React.CSSProperties}
                 draggable={editing && !renaming}
                 onDragStart={(e) => e.dataTransfer.setData("mbm/acc", JSON.stringify({ kind: "account", id: a.id, parentId, index } satisfies DragNode))}
@@ -406,7 +405,7 @@ function AccountRow({ account: a, depth, index, count, parentId, groups, account
                         side="right"
                         open={styleOpen}
                         onOpenChange={setStyleOpen}
-                        trigger={<span role="button" tabIndex={-1} title={isOffline(a) ? "Offline-Konto, ohne Abruf" : undefined} style={{ display: "grid" }}><Tile icon={a.icon} color={a.color} /></span>}
+                        trigger={<span role="button" tabIndex={-1} title={isClosed(a) ? `Aufgelöst am ${dateText(a.closedOn!)}` : isOffline(a) ? "Offline-Konto, ohne Abruf" : undefined} style={{ display: "grid" }}><Tile icon={a.icon} color={a.color} /></span>}
                         name={a.name}
                         kindName={isOffline(a) ? "Offline-Konto" : "Konto"}
                         icon={a.icon}
@@ -426,6 +425,7 @@ function AccountRow({ account: a, depth, index, count, parentId, groups, account
                         >
                             <span className="tr-txt">
                                 <b>{a.name}</b>
+                                {isClosed(a) && <span className="sr-only">, aufgelöst</span>}
                             </span>
                         </a>
                     )}
@@ -433,7 +433,7 @@ function AccountRow({ account: a, depth, index, count, parentId, groups, account
                 <span className="tr-end">
                     {syncing && <SyncingMark label="Konto wird aktualisiert" />}
                     {!editing && <NewBadge count={unread} />}
-                    <Amt cents={a.balance} />
+                    <BalanceAmt accounts={[a]} />
                     {moveOpen && <MoveTreePicker kind="account" id={a.id} name={a.name} parentId={parentId} groups={groups} onClose={() => setMoveOpen(false)} />}
                     {editing && <MenuButton items={items} tabIndex={-1} />}
                 </span>
