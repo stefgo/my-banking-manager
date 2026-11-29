@@ -1,12 +1,13 @@
 # Umsätze und Suche
 
 Unter **Umsätze** stehen alle Buchungen. Links wählst du im **Kontenbaum** ein Konto oder eine
-Gruppe, im **Kategorienbaum** eine Kategorie. Der Kopf zeigt dann Kontostand, IBAN und die
+Gruppe, im **Kategorienbaum** eine Kategorie. Oben stehen das [Suchfeld](#suche) und die
+[Filter](#filter), darunter der Kopf und die Liste. Der Kopf zeigt Kontostand, IBAN und die
 Aktionen dazu: Abrufen, Überweisen, Verlauf und Infos. Passt die IBAN oder Kontonummer nicht mehr in
 eine Zeile, entfällt das Symbol, und Kontodaten und Kontostand stehen untereinander.
 
-Scrollst du die Liste nach unten, bleibt vom Kopf oben eine schmale Leiste mit Symbol, Name und
-Kontostand (bei einer Kategorie die Summe). Fährst du mit der Maus darüber, gleitet der ganze Kopf
+Scrollst du die Liste nach unten, bleiben Suchfeld und Filter oben stehen. Vom Kopf bleibt darunter
+eine schmale Leiste mit Symbol, Name und Betrag. Fährst du mit der Maus darüber, gleitet der ganze Kopf
 mit seinen Aktionen herein. Verlässt du ihn, gleitet er wieder hinaus. Am Handy tippst du die Leiste
 an, und Scrollen blendet den Kopf wieder aus.
 
@@ -16,6 +17,26 @@ an, und Scrollen blendet den Kopf wieder aus.
 
 Bei einer Kategorie zeigen die Tage nur die Tagessumme; ein Saldo gehört zu Konten, nicht zu
 Kategorien.
+
+## Betrag im Kopf
+
+Der Betrag im Kopf folgt der Suche und den Filtern:
+
+| Aktiv | Der Kopf zeigt |
+|---|---|
+| nichts | den **Kontostand**, bei einer Gruppe den **Saldo** |
+| nur ein Zeitraum | **Saldo zum …**: den Stand am Ende des Zeitraums |
+| Suche, Kategorie oder Richtung | die **Summe** und Anzahl der gefundenen Umsätze |
+| Suche, Kategorie oder Richtung mit Zeitraum | die **Summe** und Anzahl, klein darunter **Saldo zum …** |
+
+Einen Zeitraum wählst du im Filter oder mit einem Datum in der Suche, etwa `datum:3.2026`. Er endet
+hier höchstens heute: „Dieser Monat“ zeigt den Saldo zum heutigen Tag, „Letzter Monat“ den zum
+Monatsletzten. Liegt er ganz in der Zukunft, zeigt der Kopf keinen Betrag. `NICHT datum:…` zählt als
+Suche, nicht als Zeitraum.
+
+Bei einer **Kategorie** steht immer die Summe. Ein
+[aufgelöstes Konto](konten.md#konto-auflösen) zeigt „Saldo zum …“ nur, wenn der Zeitraum vor der
+Auflösung endet.
 
 ## Neue Umsätze
 
@@ -124,10 +145,10 @@ einem Import kannst du dort auch [endgültig löschen](einstellungen.md#endgült
 
 ## Filter
 
-Über der Liste stehen drei Filter: **Kategorien**, **Eingänge und Ausgaben** und **Zeitraum**
+Unter dem Suchfeld stehen drei Filter: **Kategorien**, **Eingänge und Ausgaben** und **Zeitraum**
 (dieser Monat, Vormonat, 30, 90 oder 365 Tage, alle). Gelöschte Umsätze zeigt die Liste nie; sie
 stehen unter [Einstellungen → Gelöschte](einstellungen.md#gelöschte).
-Scrollst du die Liste, bleiben Suchfeld und Filter am oberen Rand stehen.
+Betrag und Diagramm im Kopf richten sich nach ihnen.
 
 ## Verlauf
 
@@ -143,21 +164,24 @@ die Darstellung und gruppierst nach **T**ag, **M**onat, **Q**uartal oder **J**ah
   Übersicht: ohne Umbuchungen und andere Kategorien, die [nicht in Auswertungen](kategorien-regeln.md) zählen, ohne
   zurückgegebene Lastschriften, eine aufgeteilte Buchung mit jedem Anteil.
 
-**Eingänge und Ausgaben** folgt den Filtern der Liste: Mit einer Kategorie zählen nur die Anteile in
-dieser Kategorie und ihren Unterkategorien, bei einer aufgeteilten Buchung also nur der passende
-Anteil. Eine Kategorie, die du so wählst, zählt auch dann, wenn sie sonst nicht in Auswertungen
-zählt, etwa Umbuchungen. Mit der Richtung siehst du nur die Eingänge oder nur die Ausgaben. Der Suchtext wirkt nicht, nur ein Datum darin. **Balken**
-und **Linie** zeigen beim Konto und bei der Gruppe immer den Kontostand, ohne Filter.
+Mit einer **Suche**, einer Kategorie oder einer Richtung zählt das Diagramm genau die Umsätze, die in
+der Liste stehen, jeden mit seinem ganzen Betrag und auch Umbuchungen:
+
+- **Balken** und **Linie** zeigen ihre **Summe** je Zeitraum, eine negative Summe als roten Balken.
+  Zusammen ergeben die Werte die Summe im Kopf. Der Wert eines Monats, Quartals oder Jahres ist hier
+  die Summe seiner Tage, nicht ihr Durchschnitt; deshalb fehlt das Ø.
+- **Eingänge und Ausgaben** zeigt ihre Eingänge und Ausgaben, ohne zurückgegebene Lastschriften und
+  deren Rückbuchungen.
+
+Ein Zeitraum allein ändert daran nichts: **Balken** und **Linie** zeigen dann den Kontostand an seinen
+Tagen.
+
+Bei einer **Kategorie** gibt es keinen Kontostand. Das Diagramm zählt dort immer die Umsätze der Liste,
+samt Unterkategorien.
 
 Ein [aufgelöstes Konto](konten.md#konto-auflösen) zählt im Kontostand bis zum Tag vor der Auflösung.
 Sind alle Konten der Ansicht aufgelöst, enden **Balken** und **Linie** dort, und die Liste zeigt keinen
-Saldo. **Eingänge und Ausgaben** zählt immer alle Umsätze.
-
-Bei einer **Kategorie** gibt es keinen Kontostand. **Balken** und **Linie** zeigen dort die
-**Summe** der Kategorie je Zeitraum, samt Unterkategorien: Eingänge plus Ausgaben, eine negative
-Summe als roten Balken. Gezählt wird wie bei **Eingänge und Ausgaben**, mit dem Kontofilter und der
-Richtung der Liste. Der Wert eines Monats, Quartals oder Jahres ist hier die Summe seiner Tage,
-nicht ihr Durchschnitt; deshalb fehlt das Ø.
+Saldo. **Eingänge und Ausgaben** zählt auch die Umsätze danach.
 
 Ein Zeitraum, den der Filter anschneidet (etwa der laufende Monat), ist blasser. Fährst du über
 einen Wert, zeigt MBM die Beträge.

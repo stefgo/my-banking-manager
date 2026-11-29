@@ -20,5 +20,10 @@ Nothing inside an HTML comment is published.
 
 ### Verbessert
 
+- **Umsätze mit Suche und Filtern oben:** Suchfeld und Filter stehen jetzt über dem Kopf und bleiben
+  beim Scrollen stehen. Betrag und Verlauf im Kopf richten sich nach ihnen: Mit einer Suche, einer
+  Kategorie oder einer Richtung siehst du Summe und Anzahl der gefundenen Umsätze, und das Diagramm
+  zählt genau diese, auch Umbuchungen. Mit einem Zeitraum steht dort „Saldo zum …“ mit dem Stand an
+  seinem Ende.
 - **Kontogruppen ohne Saldo:** Eine Gruppe, die samt Untergruppen nur aufgelöste oder gar keine Konten
   enthält, zeigt keinen Saldo mehr. Bisher stand bei einer leeren Gruppe 0,00.

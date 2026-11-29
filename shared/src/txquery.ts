@@ -236,6 +236,12 @@ export function dateBounds(node: TxQueryNode | null): TxDateBounds {
     }
 }
 
+/** Whether a query holds nothing but dates, joined by UND or ODER: it then picks a period, no bookings within it. */
+export function isDateOnly(node: TxQueryNode | null): boolean {
+    if (!node) return false;
+    return node.k === "and" || node.k === "or" ? node.items.every(isDateOnly) : node.k === "date";
+}
+
 // ---------- Dates ----------
 
 const pad = (n: number) => String(n).padStart(2, "0");
