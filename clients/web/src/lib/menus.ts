@@ -119,7 +119,7 @@ export function groupMenu(g: AccountGroup, action: Action, openStyle: () => void
                     title: `„${g.name}“ auflösen?`,
                     text: "Die Konten und Untergruppen rücken eine Ebene nach oben. Es geht nichts verloren.",
                     confirm: "Auflösen",
-                    onConfirm: () => action.succeeds(() => call(routes.deleteGroup, { params: { id: g.id } }), { topics: ["groups", "accounts"], ok: "Gruppe aufgelöst" }),
+                    onConfirm: () => action.succeeds(() => call(routes.deleteGroup, { params: { id: g.id } }), { topics: ["groups", "accounts", "rules"], ok: "Gruppe aufgelöst" }),
                 }),
         },
     ];

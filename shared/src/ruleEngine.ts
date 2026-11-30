@@ -19,6 +19,8 @@ const RESERVED = new Set<string>([...RULE_BUILTIN_VALUES, REST_PART]);
 /** The bank's values of a booking, as conditions and extracts read them. */
 export interface RuleBooking {
     accountId: number;
+    /** The group of the account and every group above it. */
+    groupIds: readonly number[];
     counterpartyName: string;
     ultimateParty: string;
     remittance: string;
@@ -33,8 +35,10 @@ export interface RuleDefinition {
     id: number;
     query: string;
     categoryId: number | null;
-    /** null: every account. */
+    /** null: every account; then there are no groups either. */
     accountIds: readonly number[] | null;
+    /** Groups the rule applies in as well, each with the groups below it. */
+    groupIds: readonly number[];
     extracts: readonly RuleExtract[];
     edits: readonly RuleEdit[];
 }
@@ -49,6 +53,7 @@ export interface CompiledRule<R extends RuleDefinition = RuleDefinition> {
     rule: R;
     node: TxQueryNode;
     accounts: ReadonlySet<number> | null;
+    groups: ReadonlySet<number>;
     extracts: readonly CompiledExtract[];
     edits: readonly CompiledEdit[];
     /** Pieces a later step or a template reads; the others stay in the rest of their step. */
@@ -141,7 +146,7 @@ export function compileRule<R extends RuleDefinition>(rule: R): CompiledRule<R> 
     const used = new Set<string>();
     for (const n of needed) if (stepOf.has(n)) used.add(partKey(stepOf.get(n)!, n));
     for (const e of extracts) if ("step" in e.input && e.input.part !== REST_PART) used.add(partKey(e.input.step, e.input.part));
-    return { rule, node: query.query, accounts: rule.accountIds ? new Set(rule.accountIds) : null, extracts, edits, used, needed };
+    return { rule, node: query.query, accounts: rule.accountIds ? new Set(rule.accountIds) : null, groups: new Set(rule.groupIds), extracts, edits, used, needed };
 }
 
 export const compileRules = <R extends RuleDefinition>(rules: readonly R[]): CompiledRule<R>[] => rules.flatMap((r) => compileRule(r) ?? []);
@@ -225,8 +230,10 @@ function applyEdits(c: CompiledRule, field: RuleEdit["field"], bank: string, val
     return current;
 }
 
+const accountFits = (c: CompiledRule, b: RuleBooking): boolean => !c.accounts || c.accounts.has(b.accountId) || b.groupIds.some((id) => c.groups.has(id));
+
 /** Does a rule's account and query fit this booking? */
-export const ruleConditionHits = (c: CompiledRule, b: RuleBooking): boolean => (!c.accounts || c.accounts.has(b.accountId)) && matchTxQuery(c.node, b.target);
+export const ruleConditionHits = (c: CompiledRule, b: RuleBooking): boolean => accountFits(c, b) && matchTxQuery(c.node, b.target);
 
 /** The result of one rule; null when it does not hit. */
 export function evaluateRule<R extends RuleDefinition>(c: CompiledRule<R>, b: RuleBooking): RuleResult<R> | null {

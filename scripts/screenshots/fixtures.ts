@@ -511,6 +511,7 @@ export const rules: Rule[] = parsedRules.map((r, i) => ({
     query: r.query,
     categoryId: cat(r.category),
     accountIds: null,
+    groupIds: [],
     extracts: [],
     edits: [],
     position: i,
