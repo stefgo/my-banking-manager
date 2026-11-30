@@ -20,6 +20,8 @@ Nothing inside an HTML comment is published.
 - **Regeln für Kontogruppen:** „Gilt für“ einer Regel nimmt neben einzelnen Konten auch Kontogruppen an,
   beliebig gemischt. Eine Gruppe steht immer für alle Konten, die gerade in ihr und ihren Untergruppen
   liegen. Löst du sie auf, gilt die Regel weiter für dieselben Konten.
+- **Filter „Auswertung“:** Die Umsatzliste zeigt auf Wunsch nur die Umsätze, die in Auswertungen zählen
+  („Auswertbar“), oder nur die anderen („Intern“), etwa Umbuchungen und zurückgegebene Lastschriften.
 
 ### Verbessert
 
@@ -52,3 +54,6 @@ Nothing inside an HTML comment is published.
   nicht mehr für ihre Unterkategorien. Umsätze ohne Kategorie zählen immer. Unterkategorien einer
   ausgenommenen Kategorie zählen nach dem Update wieder mit, auch in früheren Zeiträumen; schalte sie bei
   Bedarf einzeln ab.
+- **Von der Übersicht zu den Umsätzen:** In der Karte „Eingänge und Ausgaben“ („Dieser Monat“) öffnet ein
+  Klick auf einen Betrag oder auf „Umsätze“ genau die Umsätze, die sie zählt. „Kategorie im Monat“ öffnet
+  ihre Kategorie jetzt mit dem Zeitraum und dem Konto der Karte.

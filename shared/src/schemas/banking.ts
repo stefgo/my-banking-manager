@@ -200,6 +200,10 @@ export type Transaction = z.infer<typeof Transaction>;
 
 const TxCategoryFilter = z.string().regex(/^(all|(none|\d+)(,(none|\d+)){0,99})$/).default("all").describe("all, or a comma-separated list of category ids and none");
 const TxDirFilter = z.enum(["all", "in", "out"]).default("all");
+const TxStatsFilter = z
+    .enum(["all", "reportable", "internal"])
+    .default("all")
+    .describe("reportable: only bookings that count in figures, as the cashflow counts them (no returns, no categories left out of figures); internal: only the others");
 const TxDeletedFilter = z.enum(["true", "false"]).transform((v) => v === "true").optional().describe("true: only deleted bookings, which are left out otherwise");
 
 export const TransactionQuery = z.object({
@@ -223,6 +227,7 @@ export const TransactionQuery = z.object({
         ),
     category: TxCategoryFilter,
     dir: TxDirFilter,
+    stats: TxStatsFilter,
     pending: z.enum(["true", "false"]).transform((v) => v === "true").optional(),
     deleted: TxDeletedFilter,
     limit: z.coerce.number().int().min(1).max(20000).default(5000),

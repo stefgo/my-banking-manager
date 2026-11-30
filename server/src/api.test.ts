@@ -1333,6 +1333,23 @@ describe("split bookings", () => {
         expect((await api("GET", `/api/stats/cashflow?${q}`)).body).toEqual({ income: 500, expenses: -300, count: 2 });
     });
 
+    it("lists the bookings that count in figures, or only the others", async () => {
+        const { api, a, b, split } = await setUpSplit();
+        const ids = async (stats: string) => (await api<TransactionList>("GET", `/api/transactions?range=all&stats=${stats}`)).body.items.map((x) => x.id);
+        const all = await ids("all");
+        expect(await ids("reportable")).toEqual(all);
+        expect(await ids("internal")).toEqual([]);
+        // One share that counts is enough
+        const exclude = (id: number) => api("PATCH", `/api/categories/${id}`, { excludedFromStats: true });
+        await exclude(b);
+        expect(await ids("reportable")).toEqual(all);
+        await exclude(a);
+        // Bookings without a category always count
+        expect(await ids("reportable")).toEqual(all.filter((id) => id !== split.id));
+        expect(await ids("internal")).toEqual([split.id]);
+        expect((await api("GET", "/api/transactions?stats=maybe")).status).toBe(400);
+    });
+
     it("joins the shares that meet in the category they move to", async () => {
         const { api, a, b, shares } = await setUpSplit();
         expect((await api("DELETE", `/api/categories/${a}?moveTo=${b}`)).status).toBe(200);

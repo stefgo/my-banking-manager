@@ -598,6 +598,7 @@ export function listTransactions(f: TxQuery) {
     }
     if (f.dir === "in") rows = rows.filter((t) => t.amount > 0);
     if (f.dir === "out") rows = rows.filter((t) => t.amount < 0);
+    if (f.stats !== "all") rows = rows.filter((t) => counts(t) === (f.stats === "reportable"));
     if (f.pending) rows = rows.filter((t) => t.status === "pending");
     if (f.q) {
         const parsed = parseTxQuery(f.q.trim());

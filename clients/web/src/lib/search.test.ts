@@ -3,15 +3,15 @@ import { catList, catParam, cleanFilter, compactTxSearch, filterOf, isCategoryVi
 
 describe("transaction filters in the URL", () => {
     it("falls back to defaults for anything unknown", () => {
-        expect(parseTxSearch({ scope: "nonsense", cat: "x", dir: "sideways", range: "7" })).toEqual({
-            scope: "all", cat: "all", dir: "all", range: undefined, ctx: "acc",
+        expect(parseTxSearch({ scope: "nonsense", cat: "x", dir: "sideways", stats: "maybe", range: "7" })).toEqual({
+            scope: "all", cat: "all", dir: "all", stats: "all", range: undefined, ctx: "acc",
         });
     });
 
     it("keeps only what differs from the defaults", () => {
-        const s = parseTxSearch({ scope: "group:3", cat: "12", q: "rewe", dir: "out", range: "month", ctx: "cat" });
+        const s = parseTxSearch({ scope: "group:3", cat: "12", q: "rewe", dir: "out", stats: "reportable", range: "month", ctx: "cat" });
         // The search text never goes into the URL, not even from an old link
-        expect(compactTxSearch(s)).toEqual({ scope: "group:3", cat: "12", dir: "out", range: "month", ctx: "cat" });
+        expect(compactTxSearch(s)).toEqual({ scope: "group:3", cat: "12", dir: "out", stats: "reportable", range: "month", ctx: "cat" });
         expect(compactTxSearch({ ...s, q: "DE89 3704" } as Parameters<typeof compactTxSearch>[0])).not.toHaveProperty("q");
         expect(compactTxSearch(parseTxSearch({}))).toEqual({});
     });
@@ -41,8 +41,8 @@ describe("transaction filters in the URL", () => {
 });
 
 describe("filters kept per view", () => {
-    it("takes category, direction and range, never the search text", () => {
-        expect(filterOf(parseTxSearch({ scope: "account:2", cat: "12,none", q: "rewe", dir: "out", range: "month" }))).toEqual({ cat: "12,none", dir: "out", range: "month" });
+    it("takes category, direction, statistics and range, never the search text", () => {
+        expect(filterOf(parseTxSearch({ scope: "account:2", cat: "12,none", q: "rewe", dir: "out", stats: "internal", range: "month" }))).toEqual({ cat: "12,none", dir: "out", stats: "internal", range: "month" });
         expect(filterOf(parseTxSearch({ scope: "account:2", q: "rewe" }))).toBeUndefined();
     });
 
@@ -65,6 +65,7 @@ describe("filters kept per view", () => {
         const one: TxFilters = { "account:1": { dir: "in" } };
         expect(withFilter(one, "account:1", { dir: "in" })).toBe(one);
         expect(withFilter(one, "account:1", undefined)).toEqual({});
+        expect(withFilter(one, "account:1", { dir: "in", stats: "reportable" })).toEqual({ "account:1": { dir: "in", stats: "reportable" } });
         expect(withFilter(one, "all", { range: "30" })).toEqual({ "account:1": { dir: "in" }, all: { range: "30" } });
         expect(Object.keys(withFilter({ "account:1": { dir: "in" }, all: { range: "30" } }, "account:1", { dir: "out" }))).toEqual(["all", "account:1"]);
         expect(withFilter({ "category:7": { scope: "account:1" } }, "category:7", { scope: "account:2" })).toEqual({ "category:7": { scope: "account:2" } });
@@ -92,6 +93,8 @@ describe("ways into the list", () => {
         expect(txEntry({ kind: "show", search: { scope: "account:1", cat: "7", range: "all" } }, kept)).toEqual({ search: { scope: "account:1", cat: "7", range: "all" }, q: "" });
         expect(txEntry({ kind: "show", search: { cat: "7", ctx: "cat" } }, kept)).toEqual({ search: { cat: "7", ctx: "cat" }, q: "" });
         expect(txEntry({ kind: "show", search: { cat: "12", ctx: "cat" } }, kept)).toEqual({ search: { cat: "12", ctx: "cat", scope: "account:1", dir: "out" }, q: "" });
+        // A card of the overview shows exactly what it adds up
+        expect(txEntry({ kind: "show", search: { scope: "account:1", range: "last", stats: "reportable", dir: undefined } }, kept)).toEqual({ search: { scope: "account:1", range: "last", stats: "reportable" }, q: "" });
         expect(txEntry({ kind: "show" })).toEqual({ search: {}, q: "" });
     });
 

@@ -5073,6 +5073,17 @@ paths:
               - all
               - in
               - out
+        - name: stats
+          in: query
+          required: false
+          schema:
+            default: all
+            description: "reportable: only bookings that count in figures, as the cashflow counts them (no returns, no categories left out of figures); internal: only the others"
+            type: string
+            enum:
+              - all
+              - reportable
+              - internal
         - name: pending
           in: query
           required: false

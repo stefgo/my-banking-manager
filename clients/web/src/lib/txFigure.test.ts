@@ -37,10 +37,11 @@ describe("txSelection", () => {
         expect(select("datum:3.2026", {}, "last").period?.end).toBe("2026-03-31");
     });
 
-    it("narrows with a search, a category or a direction, also together with a period", () => {
+    it("narrows with a search, a category, a direction or statistics, also together with a period", () => {
         expect(select("rewe")).toEqual({ period: undefined, narrowed: true });
         expect(select("", { cat: "3,4" }).narrowed).toBe(true);
         expect(select("", { dir: "in" }).narrowed).toBe(true);
+        expect(select("", { stats: "reportable" }, "month")).toEqual({ period: { end: TODAY }, narrowed: true });
         expect(select("", { cat: "3", ctx: "cat" }).narrowed).toBe(true);
         expect(select("rewe", {}, "last")).toEqual({ period: { end: "2026-10-31" }, narrowed: true });
         expect(select("rewe datum:3.2026")).toEqual({ period: { from: "2026-03-01", end: "2026-03-31" }, narrowed: true });
