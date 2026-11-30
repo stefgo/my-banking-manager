@@ -169,6 +169,12 @@ export const categorySubtree = descendantIds;
 /** Categories that do not count in figures. Each category's own setting decides; subcategories do not inherit it. */
 const EXCLUDED_CATEGORIES = "SELECT id FROM categories WHERE excluded_from_stats = 1";
 
+/** A share (`tc`) that counts in figures. Bookings without a category always count, wherever "Ohne Kategorie" sits in the tree. */
+const REPORTABLE_SHARE = `(tc.category_id IS NULL OR tc.category_id NOT IN (${EXCLUDED_CATEGORIES}))`;
+
+/** A booking (`t`) that counts in figures with at least one share. */
+const REPORTABLE = `(${NOT_RETURNED} AND t.id IN (SELECT x.id FROM transactions x LEFT JOIN transaction_categories tc ON tc.transaction_id = x.id WHERE ${REPORTABLE_SHARE}))`;
+
 /**
  * The categories a category filter ("none" or ids, comma-separated, not "all") picks: each with its subcategories,
  * and whether bookings without a category belong to it.
@@ -189,6 +195,8 @@ export interface TxFilter {
     q?: string;
     category: string;
     dir: "all" | "in" | "out";
+    /** Only the bookings that count in figures, or only the others. */
+    stats?: "all" | "reportable" | "internal";
     pending?: boolean;
     /** Only the deleted bookings, which are left out otherwise. */
     deleted?: boolean;
@@ -223,6 +231,8 @@ export function listTransactions(db: Db, f: TxFilter, userId: number): Transacti
     }
     if (f.dir === "in") where.push("t.amount > 0");
     if (f.dir === "out") where.push("t.amount < 0");
+    if (f.stats === "reportable") where.push(REPORTABLE);
+    if (f.stats === "internal") where.push(`NOT ${REPORTABLE}`);
     if (f.pending) where.push("t.status = 'pending'");
     let rows = db.prepare(`${TX_SELECT_FOR_USER} WHERE ${where.join(" AND ")} ORDER BY t.booking_date DESC, t.id DESC`).all(userId, ...args) as TxRow[];
 
@@ -665,8 +675,7 @@ function flowQuery(db: Db, ids: number[], select: string, tail = "", filter: Flo
         where.push(parts.length ? `(${parts.join(" OR ")})` : "0");
         args.push(...picked.ids);
     } else {
-        // Bookings without a category always count, wherever "Ohne Kategorie" sits in the tree
-        where.push(`(tc.category_id IS NULL OR tc.category_id NOT IN (${EXCLUDED_CATEGORIES}))`);
+        where.push(REPORTABLE_SHARE);
     }
     if (filter.dir === "in") where.push("t.amount > 0");
     if (filter.dir === "out") where.push("t.amount < 0");

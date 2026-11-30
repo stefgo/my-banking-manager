@@ -220,8 +220,8 @@ Abfrage höchstens passen kann.
 
 - **Server:**
   - `services/querytarget.ts` baut die Targets und lädt Kategorie- und Kontopfade einmal je Vorgang.
-  - `listTransactions` filtert erst per SQL (Konto, Zeitraum, Kategorie, Richtung) und wertet die Suche
-    danach in JS aus.
+  - `listTransactions` filtert erst per SQL (Konto, Zeitraum, Kategorie, Richtung, Auswertung) und wertet
+    die Suche danach in JS aus. `stats` nutzt dieselben Bedingungen wie `flowQuery`.
   - Ungültige Suchen weist das Schema `TransactionQuery.q` mit 400 ab.
 - **Regeln** (`rules.query`) nutzen dieselbe Syntax im Modus `rule`: ohne `kategorie:`, ohne
   `ist:`, ohne relative Daten, mit mindestens einem Suchbegriff.

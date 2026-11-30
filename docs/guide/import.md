@@ -199,7 +199,6 @@ wie viele Kategorien der Import ersetzt.
   In den Details entscheidest du getrennt über **Kategorie ersetzen** und **Angaben ergänzen**.
 - Fehlt die Kategorie der Datei noch, wird sie nur übernommen, wenn du auch **Fehlende Kategorien
   anlegen** wählst.
-- Aufgeteilte Buchungen bleiben, wie sie sind („aufgeteilt, bleibt“).
 - Zeilen ohne Kategorie in der Datei ändern nichts.
 
 ## Rückgängig machen

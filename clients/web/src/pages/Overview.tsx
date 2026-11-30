@@ -18,7 +18,7 @@ import { TxList } from "../components/TxList";
 import { SkeletonCard, SkeletonRows } from "../components/Skeleton";
 import { MenuButton } from "../shell/Trees";
 import type { MenuEntry } from "../lib/menus";
-import { PERIOD_LABELS, periodBounds, type Period } from "./overview/period";
+import { PERIOD_LABELS, PERIOD_RANGES, periodBounds, type Period } from "./overview/period";
 import { dragSize, FULL_GRID_QUERY, pxToRows, rowsToPx, sizeLabel, spanOfSix, unitSpan } from "./overview/grid";
 
 interface Size {
@@ -495,19 +495,30 @@ function CashflowCard({ card }: { card: Card }) {
     const { from, to } = periodBounds(cfg.period);
     const flow = useCashflow(cfg.scope, from, to);
     const { label } = useScopeLabel(cfg.scope);
+    const open = useOpenTransactions();
+    // The bookings the card adds up
+    const show = (dir?: "in" | "out") => void open({ kind: "show", search: { scope: cfg.scope, range: PERIOD_RANGES[cfg.period], stats: "reportable", dir } });
     return (
         <section className="panel" aria-label="Eingänge und Ausgaben">
-            <CardHead card={card} title={PERIOD_LABELS[cfg.period]} />
+            <CardHead
+                card={card}
+                title={PERIOD_LABELS[cfg.period]}
+                extra={
+                    <button className="link" onClick={() => show()}>
+                        Umsätze <Ic icon={ChevronRight} size={14} />
+                    </button>
+                }
+            />
             <div className="card-body">
                 <div className="io">
-                    <div>
+                    <button title="Eingänge anzeigen" onClick={() => show("in")}>
                         <span className="label">Eingänge</span>
                         <Amt cents={flow.data?.income ?? 0} signed as="b" />
-                    </div>
-                    <div>
+                    </button>
+                    <button title="Ausgaben anzeigen" onClick={() => show("out")}>
                         <span className="label">Ausgaben</span>
                         <Amt cents={flow.data?.expenses ?? 0} as="b" />
-                    </div>
+                    </button>
                 </div>
                 <p className="muted small" style={{ marginTop: 10 }}>
                     {label} · ohne Umbuchungen
@@ -600,7 +611,7 @@ function CategoryCard({ card }: { card: Card }) {
         <section className="panel">
             <CardHead card={card} title={c.name} />
             <div className="card-body">
-                <button className="grp-row" onClick={() => void open({ kind: "show", search: { cat: String(c.id), ctx: "cat" } })}>
+                <button className="grp-row" onClick={() => void open({ kind: "show", search: { cat: String(c.id), ctx: "cat", scope: cfg.scope, range: PERIOD_RANGES[cfg.period] } })}>
                     <CatTile idx={index} id={c.id} size={15} />
                     <span>
                         <b>{PERIOD_LABELS[cfg.period]}</b>

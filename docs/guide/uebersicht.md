@@ -14,12 +14,16 @@ zusammenstellt.
 | **Saldo mit Verlauf** | Saldo eines Kontos, einer Gruppe oder aller Konten, die Änderung seit Monatsbeginn und den Verlauf über 30 oder 90 Tage. Die gestrichelte Linie ist die Vorschau aus den Dauer- und Terminaufträgen. |
 | **Kontogruppen** | Die Kontogruppen mit ihren Summen, bis zu vier Ebenen tief, ohne die einzelnen Konten |
 | **Letzte Umsätze** | Die neuesten Umsätze, auf Wunsch nur eines Kontos, einer Kategorie oder nur vorgemerkte |
-| **Eingänge und Ausgaben** | Summen im Monat, Vormonat oder in 30 bzw. 90 Tagen, ohne Umbuchungen zwischen eigenen Konten und ohne [zurückgegebene Lastschriften](umsaetze.md#details-eines-umsatzes) |
+| **Eingänge und Ausgaben** | Summen im Monat, Vormonat oder in 30 bzw. 90 Tagen, ohne Umbuchungen zwischen eigenen Konten und ohne [zurückgegebene Lastschriften](umsaetze.md#details-eines-umsatzes). Ein Klick auf einen Betrag oder auf **Umsätze** zeigt, was darin steckt. |
 | **Demnächst** | Die nächsten Termine der Dauer- und Terminaufträge |
-| **Kategorie im Monat** | Die Summe einer Kategorie im gewählten Zeitraum, ohne zurückgegebene Lastschriften |
+| **Kategorie im Monat** | Die Summe einer Kategorie im gewählten Zeitraum, ohne zurückgegebene Lastschriften. Ein Klick darauf zeigt die Umsätze der Kategorie in diesem Zeitraum. |
 
 [Aufgelöste Konten](konten.md#konto-auflösen) zählen in keinem Saldo mit. Ohne ein offenes Konto
 zeigen „Saldo mit Verlauf“ und „Kontogruppen“ keinen Betrag.
+
+Von „Eingänge und Ausgaben“ kommst du mit dem [Filter](umsaetze.md#filter) **Auswertbar** in die Umsätze,
+damit die Summe dort zur Karte passt. Abweichen kann sie nur durch Buchungen mit einem Datum in der Zukunft:
+Die Karte zählt bis heute, die Liste zeigt sie mit.
 
 Bei „Kontogruppen“ legst du für Gruppen ohne Konten und für Gruppen mit nur aufgelösten Konten getrennt
 fest, ob die Karte sie anzeigt, ausblendet oder nur diese zeigt. Untergruppen zählen dabei mit. Steht

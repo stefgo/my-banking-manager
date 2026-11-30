@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowDownUp, BarChart3, CalendarDays, ChartColumn, ChartLine, ChartNoAxesCombined, Check, CheckCheck, ChevronDown, CircleDot, Folder, Landmark, Plus, RefreshCw, Search, Send, Tag, Wand2, X } from "lucide-react";
+import { ArrowDownUp, BarChart3, CalendarDays, ChartColumn, ChartLine, ChartNoAxesCombined, ChartPie, Check, CheckCheck, ChevronDown, CircleDot, Folder, Landmark, Plus, RefreshCw, Search, Send, Tag, Wand2, X } from "lucide-react";
 import { isActive, startSync, useConnections, useSyncRuns } from "../lib/bank";
 import { addDaysIso, dateBounds, groupCardNumber, groupIban, isClosed, isOffline, isValidIsoDate, parseTxQuery, routes, todayIso, TxRange, type AccountScope, type Transaction, type TxDateBounds } from "@mbm/shared";
 import { transactionsRoute } from "../router";
@@ -46,6 +46,12 @@ const DIR_OPTIONS: { value: TxSearch["dir"]; label: string }[] = [
     { value: "all", label: "Eingänge und Ausgaben" },
     { value: "in", label: "Eingänge" },
     { value: "out", label: "Ausgaben" },
+];
+
+const STATS_OPTIONS: { value: TxSearch["stats"]; label: string }[] = [
+    { value: "all", label: "Alle Umsätze" },
+    { value: "reportable", label: "Auswertbar" },
+    { value: "internal", label: "Intern" },
 ];
 
 /** Range of the list while neither the URL nor the kept filters of the view set one. */
@@ -173,6 +179,7 @@ function TransactionList() {
         q: validQ || undefined,
         category: search.cat,
         dir: search.dir,
+        stats: search.stats,
         limit: 20000,
     });
     const items = useMemo(() => list.data?.items ?? [], [list.data]);
@@ -200,7 +207,7 @@ function TransactionList() {
     const selection = useMemo(
         () => txSelection({ search, query: valid.ok ? valid.query : null, dateInSearch, span, range, today: todayIso() }),
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [search.scope, search.cat, search.dir, search.ctx, valid, dateInSearch, span, range],
+        [search.scope, search.cat, search.dir, search.stats, search.ctx, valid, dateInSearch, span, range],
     );
     const hasAccounts = !catView && accountsInScope(search.scope, groups, accounts).length > 0;
     const figure = useMemo(() => txFigure({ selection, list: list.data, points: series.data?.points, hasAccounts }), [selection, list.data, series.data, hasAccounts]);
@@ -217,14 +224,14 @@ function TransactionList() {
     );
 
     const rangeSet = !dateInSearch && range !== DEFAULT_RANGE;
-    const filtersSet = (catView ? search.scope !== "all" : search.cat !== "all") || search.dir !== "all" || rangeSet;
+    const filtersSet = (catView ? search.scope !== "all" : search.cat !== "all") || search.dir !== "all" || search.stats !== "all" || rangeSet;
     // The search counts as soon as something is typed, also a period of own choice
     const searching = q.trim() !== "" || searchText.trim() !== "";
     const [customRange, setCustomRange] = useState(false);
     // Back to the view alone: the account (or category) stays, search and filters go
     const resetAll = () => {
         if (searching) replaceSearch("");
-        if (filtersSet) setFilters(catView ? { scope: undefined, dir: undefined, range: undefined } : { cat: undefined, dir: undefined, range: undefined });
+        if (filtersSet) setFilters({ ...(catView ? { scope: undefined } : { cat: undefined }), dir: undefined, stats: undefined, range: undefined });
     };
     const pickRange = (v: TxRange | "custom") => {
         if (v === "custom") return setCustomRange(true);
@@ -237,6 +244,7 @@ function TransactionList() {
         searching && "Suche",
         catView ? search.scope !== "all" && "Konto" : search.cat !== "all" && "Kategorie",
         search.dir !== "all" && "Richtung",
+        search.stats !== "all" && "Auswertung",
         !dateInSearch && listRange !== "all" && `Zeitraum „${RANGE_LABELS[range]}“`,
     ].filter((x): x is string => !!x);
     const order = useMemo(() => listOrder(items), [items]);
@@ -260,12 +268,12 @@ function TransactionList() {
     }
 
     useEffect(() => () => ui.clearPick(), []);
-    useEffect(() => ui.clearPick(), [search.scope, search.cat, validQ, search.dir, listRange]);
+    useEffect(() => ui.clearPick(), [search.scope, search.cat, validQ, search.dir, search.stats, listRange]);
 
     // A new view or filter whose loaded list lacks the open booking ends its details. Within one
     // view they stay: a counter booking is not in the list, and a booking that just left it by a
     // new category still shows the offer of a rule.
-    const listView = JSON.stringify([search.scope, search.cat, validQ, search.dir, listRange]);
+    const listView = JSON.stringify([search.scope, search.cat, validQ, search.dir, search.stats, listRange]);
 
     // A period clicked in the chart scrolls the list to its newest day; a new view does not scroll again
     const [jump, setJump] = useState<{ to: string; n: number } | null>(null);
@@ -447,6 +455,16 @@ function TransactionList() {
                             <CategoryFilter value={search.cat} onChange={(cat) => setFilters({ cat, ctx: undefined })} />
                         </Removable>
                     )}
+                    <Removable label="Auswertungsfilter" onClear={search.stats !== "all" ? () => setFilters({ stats: undefined }) : undefined}>
+                        <Choice
+                            icon={ChartPie}
+                            label="Auswertung"
+                            options={STATS_OPTIONS}
+                            value={search.stats}
+                            set={search.stats !== "all"}
+                            onPick={(v) => setFilters({ stats: v === "all" ? undefined : v })}
+                        />
+                    </Removable>
                     <Removable label="Richtungsfilter" onClear={search.dir !== "all" ? () => setFilters({ dir: undefined }) : undefined}>
                         <Choice
                             icon={ArrowDownUp}
