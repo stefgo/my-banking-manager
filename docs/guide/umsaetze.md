@@ -16,8 +16,8 @@ an, und Scrollen blendet den Kopf wieder aus.
 *Die Umsätze eines Kontos. Vorgemerkte stehen oben, darunter die gebuchten nach Tagen mit Tagessumme und Saldo.*
 
 Den Saldo zeigen die Tage ohne Suche und Filter und wenn nur ein Zeitraum gewählt ist. Mit einer
-Suche, einer Kategorie oder einer Richtung steht dort nur die Tagessumme der gefundenen Umsätze, denn
-sie ergeben den Saldo nicht. Auch bei einer Kategorie gibt es keinen; ein Saldo gehört zu Konten.
+Suche, einer Kategorie, einer Richtung oder einer Auswertung steht dort nur die Tagessumme der
+gefundenen Umsätze, denn sie ergeben den Saldo nicht. Auch bei einer Kategorie gibt es keinen; ein Saldo gehört zu Konten.
 
 Unter dem Betrag eines Umsatzes steht sein Konto, etwa bei einer Gruppe, bei „Alle Konten“ oder einer
 Kategorie. Zeigt die Liste nur ein einzelnes Konto, entfällt der Name.
@@ -30,8 +30,8 @@ Der Betrag im Kopf folgt der Suche und den Filtern:
 |---|---|
 | nichts | den **Kontostand**, bei einer Gruppe den **Saldo** |
 | nur ein Zeitraum | **Saldo zum …**: den Stand am Ende des Zeitraums |
-| Suche, Kategorie oder Richtung | die **Summe** und Anzahl der gefundenen Umsätze |
-| Suche, Kategorie oder Richtung mit Zeitraum | die **Summe** und Anzahl, klein darunter **Saldo zum …** |
+| Suche, Kategorie, Richtung oder Auswertung | die **Summe** und Anzahl der gefundenen Umsätze |
+| Suche, Kategorie, Richtung oder Auswertung mit Zeitraum | die **Summe** und Anzahl, klein darunter **Saldo zum …** |
 
 Einen Zeitraum wählst du im Filter oder mit einem Datum in der Suche, etwa `datum:3.2026`. Er endet
 hier höchstens heute: „Dieser Monat“ zeigt den Saldo zum heutigen Tag, „Letzter Monat“ den zum
@@ -149,11 +149,16 @@ einem Import kannst du dort auch [endgültig löschen](einstellungen.md#endgült
 
 ## Filter
 
-Unter dem Suchfeld stehen drei Filter: **Kategorien**, **Eingänge und Ausgaben** und **Zeitraum**
-(dieser Monat, Vormonat, 30, 90 oder 365 Tage, alle). Gelöschte Umsätze zeigt die Liste nie; sie
+Unter dem Suchfeld stehen vier Filter: **Kategorien**, **Auswertung**, **Eingänge und Ausgaben** und
+**Zeitraum** (dieser Monat, Vormonat, 30, 90 oder 365 Tage, alle). Gelöschte Umsätze zeigt die Liste nie; sie
 stehen unter [Einstellungen → Gelöschte](einstellungen.md#gelöschte).
 Betrag und Diagramm im Kopf richten sich nach ihnen. In der Ansicht einer Kategorie wählst du statt der
 Kategorien das **Konto**.
+
+**Auswertung** steht anfangs auf „Alle Umsätze“. **Auswertbar** zeigt nur, was die Karte „Eingänge und
+Ausgaben“ der [Übersicht](uebersicht.md#die-karten) zählt. **Intern** zeigt den Rest: Umsätze in
+Kategorien, die [nicht in Auswertungen](kategorien-regeln.md) zählen, etwa Umbuchungen, sowie zurückgegebene
+Lastschriften samt Rückbuchung.
 
 ## Eigene Anzeige je Konto, Gruppe und Kategorie
 
@@ -178,10 +183,10 @@ die Darstellung und gruppierst nach **T**ag, **M**onat, **Q**uartal oder **J**ah
   und die Summe der Ausgaben als roten Balken nach unten. Die Linie ist der Saldo des Zeitraums,
   also Eingänge minus Ausgaben. Gezählt wird wie bei der Karte „Eingänge und Ausgaben“ der
   Übersicht: ohne Umbuchungen und andere Kategorien, die [nicht in Auswertungen](kategorien-regeln.md) zählen, ohne
-  zurückgegebene Lastschriften, eine aufgeteilte Buchung mit jedem Anteil.
+  zurückgegebene Lastschriften.
 
-Mit einer **Suche**, einer Kategorie oder einer Richtung zählt das Diagramm genau die Umsätze, die in
-der Liste stehen, jeden mit seinem ganzen Betrag und auch Umbuchungen:
+Mit einer **Suche**, einer Kategorie, einer Richtung oder einer Auswertung zählt das Diagramm genau die
+Umsätze, die in der Liste stehen, auch Umbuchungen:
 
 - **Balken** und **Linie** zeigen ihre **Summe** je Zeitraum, eine negative Summe als roten Balken.
   Zusammen ergeben die Werte die Summe im Kopf. Der Wert eines Monats, Quartals oder Jahres ist hier

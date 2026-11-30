@@ -200,6 +200,10 @@ export type Transaction = z.infer<typeof Transaction>;
 
 const TxCategoryFilter = z.string().regex(/^(all|(none|\d+)(,(none|\d+)){0,99})$/).default("all").describe("all, or a comma-separated list of category ids and none");
 const TxDirFilter = z.enum(["all", "in", "out"]).default("all");
+const TxStatsFilter = z
+    .enum(["all", "reportable", "internal"])
+    .default("all")
+    .describe("reportable: only bookings that count in figures, as the cashflow counts them (no returns, no categories left out of figures); internal: only the others");
 const TxDeletedFilter = z.enum(["true", "false"]).transform((v) => v === "true").optional().describe("true: only deleted bookings, which are left out otherwise");
 
 export const TransactionQuery = z.object({
@@ -223,6 +227,7 @@ export const TransactionQuery = z.object({
         ),
     category: TxCategoryFilter,
     dir: TxDirFilter,
+    stats: TxStatsFilter,
     pending: z.enum(["true", "false"]).transform((v) => v === "true").optional(),
     deleted: TxDeletedFilter,
     limit: z.coerce.number().int().min(1).max(20000).default(5000),
@@ -434,14 +439,16 @@ export const RuleEdit = z
 export type RuleEdit = z.infer<typeof RuleEdit>;
 
 const RuleName = z.string().trim().max(80, "Name: höchstens 80 Zeichen");
-const RuleAccounts = z.array(Id).min(1, "Bitte mindestens ein Konto wählen").max(500).nullable();
+const RuleAccounts = z.array(Id).max(500).nullable();
+const RuleGroups = z.array(Id).max(500);
 
 export const Rule = z.object({
     id: Id,
     name: z.string(),
     query: z.string().describe("Search syntax of the transaction list"),
     categoryId: Id.nullable(),
-    accountIds: z.array(Id).nullable().describe("null: all accounts. Empty only when every chosen account was deleted"),
+    accountIds: z.array(Id).nullable().describe("null: all accounts. Empty together with groupIds only when everything chosen was deleted"),
+    groupIds: z.array(Id).describe("Account groups the rule applies in as well, each with the groups below it"),
     extracts: z.array(RuleExtract),
     edits: z.array(RuleEdit),
     position: z.number().int(),
@@ -451,7 +458,14 @@ export const Rule = z.object({
 });
 export type Rule = z.infer<typeof Rule>;
 
-const checkRule = (v: { categoryId?: number | null; extracts?: RuleExtract[]; edits?: RuleEdit[] }, ctx: z.RefinementCtx) => {
+const checkRuleScope = (v: { accountIds?: number[] | null; groupIds?: number[] }, ctx: z.RefinementCtx) => {
+    if (v.accountIds === undefined || v.groupIds === undefined) return;
+    if (v.accountIds === null && v.groupIds.length) ctx.addIssue({ code: "custom", path: ["groupIds"], message: "Alle Konten und einzelne Gruppen schließen sich aus" });
+    if (v.accountIds?.length === 0 && !v.groupIds.length) ctx.addIssue({ code: "custom", path: ["accountIds"], message: "Bitte mindestens ein Konto oder eine Gruppe wählen" });
+};
+
+const checkRule = (v: { categoryId?: number | null; accountIds?: number[] | null; groupIds?: number[]; extracts?: RuleExtract[]; edits?: RuleEdit[] }, ctx: z.RefinementCtx) => {
+    checkRuleScope(v, ctx);
     if (!v.extracts || !v.edits) return;
     for (const message of ruleIssues({ categoryId: v.categoryId, extracts: v.extracts, edits: v.edits })) ctx.addIssue({ code: "custom", message });
 };
@@ -461,23 +475,27 @@ const RuleDraftFields = {
     query: RuleQuery,
     categoryId: Id.nullable().default(null),
     accountIds: RuleAccounts.default(null),
+    groupIds: RuleGroups.default([]),
     extracts: z.array(RuleExtract).max(RULE_MAX_EXTRACTS).default([]),
     edits: z.array(RuleEdit).max(RULE_MAX_EDITS).default([]),
 };
 
 export const CreateRuleRequest = z.object(RuleDraftFields).superRefine(checkRule);
-/** Extracts and actions are sent together, since one reads the other. */
+/** Extracts and actions are sent together, since one reads the other; so are accounts and groups. */
 export const UpdateRuleRequest = z
     .object({
         name: RuleName.optional(),
         query: RuleQuery.optional(),
         categoryId: Id.nullable().optional(),
         accountIds: RuleAccounts.optional(),
+        groupIds: RuleGroups.optional(),
         extracts: z.array(RuleExtract).max(RULE_MAX_EXTRACTS).optional(),
         edits: z.array(RuleEdit).max(RULE_MAX_EDITS).optional(),
         active: z.boolean().optional(),
     })
-    .refine((v) => (v.extracts === undefined) === (v.edits === undefined), "Ausschnitte und Aktionen gehören zusammen");
+    .refine((v) => (v.extracts === undefined) === (v.edits === undefined), "Ausschnitte und Aktionen gehören zusammen")
+    .refine((v) => (v.accountIds === undefined) === (v.groupIds === undefined), "Konten und Gruppen gehören zusammen")
+    .superRefine(checkRuleScope);
 export const OrderRulesRequest = z.object({ ids: z.array(Id) });
 
 export const TestRuleRequest = z

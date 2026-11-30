@@ -306,7 +306,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                 <button
                                     className="btn btn-sm btn-primary"
                                     onClick={async () => {
-                                        const r = await action.run(() => call(routes.createRule, { body: { name: "", query: `gegenseite:${quoteTxQueryValue(bankParty)}`, categoryId: offer, accountIds: null, extracts: [], edits: [] } }), { topics: ["rules"] });
+                                        const r = await action.run(() => call(routes.createRule, { body: { name: "", query: `gegenseite:${quoteTxQueryValue(bankParty)}`, categoryId: offer, accountIds: null, groupIds: [], extracts: [], edits: [] } }), { topics: ["rules"] });
                                         setOffer(null);
                                         if (r) {
                                             ui.openTx(null);

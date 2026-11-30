@@ -101,6 +101,81 @@ describe("rules on new bookings", () => {
     });
 });
 
+describe("rules limited to account groups", () => {
+    const addGroup = async (name: string, parentId: number | null = null) => (await api<{ id: number }>("POST", "/api/account-groups", { parentId, name, icon: "wallet", color: "blue" })).body.id;
+    const move = (kind: "group" | "account", id: number, parentId: number | null) => api("POST", "/api/account-tree/move", { kind, id, parentId, index: 0 });
+    const stored = async (id: number) => (await api<Rule[]>("GET", "/api/rules")).body.find((r) => r.id === id)!;
+
+    it("reads the accounts of a group and its subgroups at the time of use", async () => {
+        const top = await addGroup("Alltag");
+        const sub = await addGroup("Karten", top);
+        const rule = await addRule({ query: "zweck:einkauf", categoryId: cat, accountIds: [], groupIds: [top] });
+        expect(rule).toMatchObject({ accountIds: [], groupIds: [top], hits: 0 });
+        fetched([bank()]);
+        expect((await one()).categoryId).toBeNull();
+        expect((await preview()).items).toEqual([]);
+
+        expect((await move("account", accountId, sub)).status).toBe(200);
+        expect(await stored(rule.id)).toMatchObject({ hits: 1 });
+        // Moving changes no booking by itself
+        expect((await one()).categoryId).toBeNull();
+        const draft = { query: "zweck:einkauf", categoryId: cat, accountIds: [], groupIds: [top] };
+        expect((await api<RuleTestResult>("POST", "/api/rules/test", draft)).body.hits).toBe(1);
+        fetched([bank(), bank({ bookingDate: "2026-11-02", valueDate: "2026-11-02" })]);
+        expect((await list()).map((x) => x.categoryId)).toEqual([null, cat]);
+
+        // A plan checked before the account left is refused
+        const plan = await preview();
+        expect(plan.items).toHaveLength(1);
+        await move("account", accountId, null);
+        expect((await apply(plan, "empty")).status).toBe(409);
+        expect(await stored(rule.id)).toMatchObject({ hits: 0 });
+    });
+
+    it("keeps hitting the same accounts when a group is dissolved", async () => {
+        const top = await addGroup("Alltag");
+        const sub = await addGroup("Karten", top);
+        const card = (await api<Account>("POST", "/api/accounts", { name: "Karte", groupId: sub })).body.id;
+        await move("account", accountId, top);
+        const rule = await addRule({ query: "zweck:einkauf", categoryId: cat, accountIds: [accountId], groupIds: [top] });
+        const unrelated = await addRule({ query: "zweck:einkauf", categoryId: cat });
+        expect((await api("DELETE", `/api/account-groups/${top}`)).status).toBe(200);
+        expect(await stored(rule.id)).toMatchObject({ accountIds: [accountId], groupIds: [sub] });
+        await api("DELETE", `/api/account-groups/${sub}`);
+        expect(await stored(rule.id)).toMatchObject({ accountIds: [accountId, card].sort((a, b) => a - b), groupIds: [] });
+        expect(await stored(unrelated.id)).toMatchObject({ accountIds: null, groupIds: [] });
+    });
+
+    it("never widens when its only group was empty and is dissolved", async () => {
+        const group = await addGroup("Leer");
+        const rule = await addRule({ query: "zweck:einkauf", categoryId: cat, accountIds: [], groupIds: [group] });
+        await api("DELETE", `/api/account-groups/${group}`);
+        fetched([bank()]);
+        expect(await stored(rule.id)).toMatchObject({ accountIds: [], groupIds: [], hits: 0 });
+        expect((await one()).categoryId).toBeNull();
+    });
+
+    it("changes accounts and groups together and refuses what does not fit", async () => {
+        const group = await addGroup("Alltag");
+        const base = { query: "zweck:einkauf", categoryId: cat };
+        for (const body of [{ accountIds: [], groupIds: [] }, { accountIds: null, groupIds: [group] }, { accountIds: [], groupIds: [9999] }]) {
+            expect((await api("POST", "/api/rules", { ...base, ...body })).status, JSON.stringify(body)).toBe(400);
+            expect((await api("POST", "/api/rules/test", { ...base, ...body })).status, JSON.stringify(body)).toBe(400);
+        }
+        const rule = await addRule(base);
+        const patch = (body: object) => api("PATCH", `/api/rules/${rule.id}`, body);
+        expect((await patch({ accountIds: [], groupIds: [group] })).status).toBe(200);
+        expect(await stored(rule.id)).toMatchObject({ accountIds: [], groupIds: [group] });
+        for (const body of [{ accountIds: [accountId] }, { groupIds: [group] }, { accountIds: [], groupIds: [] }, { accountIds: null, groupIds: [group] }, { accountIds: [], groupIds: [9999] }]) {
+            expect((await patch(body)).status, JSON.stringify(body)).toBe(400);
+        }
+        expect((await patch({ active: false })).status).toBe(200);
+        expect(await stored(rule.id)).toMatchObject({ accountIds: [], groupIds: [group], active: false });
+        await patch({ accountIds: null, groupIds: [] });
+        expect(await stored(rule.id)).toMatchObject({ accountIds: null, groupIds: [] });
+    });
+});
+
 describe("running rules", () => {
     it("changes nothing until a checked plan is taken over", async () => {
         fetched([bank()]);

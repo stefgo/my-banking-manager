@@ -71,6 +71,22 @@ export function groupSubtree(db: Db, id: number): number[] {
     return out;
 }
 
+/** The ids of an account's group and of every group above it; accounts and groups are loaded once. */
+export function accountGroupPaths(db: Db): (accountId: number) => number[] {
+    const parents = new Map((db.prepare("SELECT id, parent_id FROM account_groups").all() as { id: number; parent_id: number | null }[]).map((g) => [g.id, g.parent_id]));
+    const groups = new Map((db.prepare("SELECT id, group_id FROM accounts").all() as { id: number; group_id: number | null }[]).map((a) => [a.id, a.group_id]));
+    const paths = new Map<number, number[]>();
+    return (accountId) => {
+        let path = paths.get(accountId);
+        if (!path) {
+            path = [];
+            for (let id = groups.get(accountId) ?? null; id !== null && !path.includes(id); id = parents.get(id) ?? null) path.push(id);
+            paths.set(accountId, path);
+        }
+        return path;
+    };
+}
+
 const MAX_GROUP_DEPTH = 4;
 
 export function createGroup(db: Db, input: { parentId: number | null; name: string; icon: string; color: string }): AccountGroup {
@@ -100,7 +116,7 @@ export function updateGroup(db: Db, id: number, input: { name?: string; icon?: s
     return toGroup(requireGroup(db, id));
 }
 
-/** Dissolves a group: what it holds takes its place in the parent. */
+/** Dissolves a group: what it holds takes its place in the parent and in the rules limited to the group. */
 export function deleteGroup(db: Db, id: number): void {
     const row = requireGroup(db, id);
     const parentOrder = siblings(db, row.parent_id);
@@ -108,6 +124,9 @@ export function deleteGroup(db: Db, id: number): void {
     const content = siblings(db, id);
     parentOrder.splice(at, 1, ...content);
     renumber(db, row.parent_id, parentOrder);
+    const ruleAccount = db.prepare("INSERT OR IGNORE INTO rule_accounts (rule_id, account_id) SELECT rule_id, ? FROM rule_groups WHERE group_id = ?");
+    const ruleGroup = db.prepare("INSERT OR IGNORE INTO rule_groups (rule_id, group_id) SELECT rule_id, ? FROM rule_groups WHERE group_id = ?");
+    for (const n of content) (n.kind === "group" ? ruleGroup : ruleAccount).run(n.id, id);
     db.prepare("DELETE FROM account_groups WHERE id = ?").run(id);
 }
 
