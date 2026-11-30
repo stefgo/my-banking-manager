@@ -20,6 +20,7 @@ import { bookingEdits } from "./0017-booking-edits.js";
 import { psd2AccountConsents } from "./0018-psd2-account-consents.js";
 import { accountClosed } from "./0019-account-closed.js";
 import { stableIds } from "./0020-stable-ids.js";
+import { ruleGroups } from "./0021-rule-groups.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -820,5 +821,31 @@ describe("0020-stable-ids", () => {
         const missing = tables(empty).filter((t) => /\bid INTEGER PRIMARY KEY/.test(sqlOf(empty, t)) && !sqlOf(empty, t).includes("AUTOINCREMENT") && !REUSABLE.has(t));
         expect(missing).toEqual([]);
         empty.close();
+    });
+});
+
+describe("0021-rule-groups", () => {
+    it("leaves the rules as they are and ties a group to its rule and its group", () => {
+        const db = before(ruleGroups);
+        db.exec(`
+            INSERT INTO account_groups (id, name, icon, color, position) VALUES (1, 'A', 'wallet', 'blue', 0), (2, 'B', 'wallet', 'blue', 1);
+            INSERT INTO accounts (id, name, kind, icon, color, position, created_at) VALUES (1, 'Giro', 'giro', 'x', 'x', 0, 'x');
+            INSERT INTO rules (id, query, all_accounts, position, created_at) VALUES (1, 'rewe', 1, 0, 'x'), (2, 'edeka', 0, 1, 'x');
+            INSERT INTO rule_accounts (rule_id, account_id) VALUES (2, 1);
+        `);
+        const stored = () => [db.prepare("SELECT * FROM rules ORDER BY id").all(), db.prepare("SELECT * FROM rule_accounts").all()];
+        const old = stored();
+        applyMigration(db, ruleGroups);
+        expect(stored()).toEqual(old);
+        const groups = () => db.prepare("SELECT rule_id AS r, group_id AS g FROM rule_groups ORDER BY r, g").all();
+        expect(groups()).toEqual([]);
+        db.exec("INSERT INTO rule_groups (rule_id, group_id) VALUES (1, 1), (2, 1), (2, 2)");
+        expect(() => db.exec("INSERT INTO rule_groups (rule_id, group_id) VALUES (2, 2)")).toThrow();
+        expect(() => db.exec("INSERT INTO rule_groups (rule_id, group_id) VALUES (2, 99)")).toThrow();
+        db.exec("DELETE FROM account_groups WHERE id = 1");
+        expect(groups()).toEqual([{ r: 2, g: 2 }]);
+        db.exec("DELETE FROM rules WHERE id = 2");
+        expect(groups()).toEqual([]);
+        db.close();
     });
 });

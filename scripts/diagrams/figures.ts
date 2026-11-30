@@ -45,6 +45,7 @@ const tables: Box[] = [
     table("uncategorized_slot", 6, R1, "d-cat"),
     table("rules", 6, R3, "d-cat"),
     table("rule_accounts", 6, R4, "d-cat", ["→ accounts"]),
+    table("rule_groups", 5, R4, "d-cat", ["→ account_groups"]),
 
     table("transfers", 3, R3, "d-ord", ["→ users, bank_logins,", "transactions"]),
     table("standing_orders", 3, R4, "d-ord", ["→ accounts"]),
@@ -84,6 +85,7 @@ const references: Edge[] = [
     { from: "rules", to: "categories", style: "setnull" },
     { from: "uncategorized_slot", to: "categories", style: "setnull" },
     { from: "rule_accounts", to: "rules" },
+    { from: "rule_groups", to: "rules" },
 ];
 
 export const overview: Diagram = {

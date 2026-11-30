@@ -85,13 +85,15 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     handle(app, ctx, routes.deleteGroup, ({ db, params }) => {
         db.transaction(() => accounts.deleteGroup(db, params.id))();
-        events.changed("groups", "accounts");
+        // What it held took its place in the rules
+        events.changed("groups", "accounts", "rules");
         return OK;
     });
 
     handle(app, ctx, routes.moveTreeNode, ({ db, body }) => {
         db.transaction(() => accounts.moveTreeNode(db, body))();
-        events.changed("groups", "accounts");
+        // Rules limited to a group may hit other bookings now
+        events.changed("groups", "accounts", "rules");
         return OK;
     });
 

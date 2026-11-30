@@ -8810,7 +8810,14 @@ paths:
                             exclusiveMinimum: 0
                             maximum: 9007199254740991
                         - type: "null"
-                      description: "null: all accounts. Empty only when every chosen account was deleted"
+                      description: "null: all accounts. Empty together with groupIds only when everything chosen was deleted"
+                    groupIds:
+                      type: array
+                      items:
+                        type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      description: Account groups the rule applies in as well, each with the groups below it
                     extracts:
                       type: array
                       items:
@@ -8841,6 +8848,7 @@ paths:
                     - query
                     - categoryId
                     - accountIds
+                    - groupIds
                     - extracts
                     - edits
                     - position
@@ -8887,14 +8895,21 @@ paths:
                 accountIds:
                   default: null
                   anyOf:
-                    - minItems: 1
-                      maxItems: 500
+                    - maxItems: 500
                       type: array
                       items:
                         type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                     - type: "null"
+                groupIds:
+                  default: []
+                  maxItems: 500
+                  type: array
+                  items:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
                 extracts:
                   default: []
                   maxItems: 5
@@ -8940,7 +8955,14 @@ paths:
                           exclusiveMinimum: 0
                           maximum: 9007199254740991
                       - type: "null"
-                    description: "null: all accounts. Empty only when every chosen account was deleted"
+                    description: "null: all accounts. Empty together with groupIds only when everything chosen was deleted"
+                  groupIds:
+                    type: array
+                    items:
+                      type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                    description: Account groups the rule applies in as well, each with the groups below it
                   extracts:
                     type: array
                     items:
@@ -8971,6 +8993,7 @@ paths:
                   - query
                   - categoryId
                   - accountIds
+                  - groupIds
                   - extracts
                   - edits
                   - position
@@ -9023,14 +9046,20 @@ paths:
                     - type: "null"
                 accountIds:
                   anyOf:
-                    - minItems: 1
-                      maxItems: 500
+                    - maxItems: 500
                       type: array
                       items:
                         type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                     - type: "null"
+                groupIds:
+                  maxItems: 500
+                  type: array
+                  items:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
                 extracts:
                   maxItems: 5
                   type: array
@@ -9074,7 +9103,14 @@ paths:
                           exclusiveMinimum: 0
                           maximum: 9007199254740991
                       - type: "null"
-                    description: "null: all accounts. Empty only when every chosen account was deleted"
+                    description: "null: all accounts. Empty together with groupIds only when everything chosen was deleted"
+                  groupIds:
+                    type: array
+                    items:
+                      type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                    description: Account groups the rule applies in as well, each with the groups below it
                   extracts:
                     type: array
                     items:
@@ -9105,6 +9141,7 @@ paths:
                   - query
                   - categoryId
                   - accountIds
+                  - groupIds
                   - extracts
                   - edits
                   - position
@@ -9232,14 +9269,21 @@ paths:
                 accountIds:
                   default: null
                   anyOf:
-                    - minItems: 1
-                      maxItems: 500
+                    - maxItems: 500
                       type: array
                       items:
                         type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                     - type: "null"
+                groupIds:
+                  default: []
+                  maxItems: 500
+                  type: array
+                  items:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
                 extracts:
                   default: []
                   maxItems: 5

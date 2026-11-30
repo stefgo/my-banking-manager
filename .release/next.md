@@ -17,6 +17,9 @@ Nothing inside an HTML comment is published.
   keinen Saldo mehr und zählt in keiner Summe mit. Der Verlauf davor bleibt richtig.
   Überweisungen gehen von ihm nicht mehr, seine Dauer- und Terminaufträge verschwinden aus MBM; bei
   der Bank ändert sich nichts. „Konto wieder öffnen“ macht es rückgängig.
+- **Regeln für Kontogruppen:** „Gilt für“ einer Regel nimmt neben einzelnen Konten auch Kontogruppen an,
+  beliebig gemischt. Eine Gruppe steht immer für alle Konten, die gerade in ihr und ihren Untergruppen
+  liegen. Löst du sie auf, gilt die Regel weiter für dieselben Konten.
 
 ### Verbessert
 

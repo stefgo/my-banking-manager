@@ -7,9 +7,14 @@ export function ruleBooking(tx: Transaction, accounts: Account[], groups: Accoun
     const account = accounts.find((a) => a.id === tx.accountId);
     const byId = new Map(groups.map((g) => [g.id, g]));
     const path: string[] = account ? [account.name] : [];
-    for (let g = account?.groupId != null ? byId.get(account.groupId) : undefined; g && path.length < 100; g = g.parentId != null ? byId.get(g.parentId) : undefined) path.push(g.name);
+    const groupIds: number[] = [];
+    for (let g = account?.groupId != null ? byId.get(account.groupId) : undefined; g && path.length < 100; g = g.parentId != null ? byId.get(g.parentId) : undefined) {
+        path.push(g.name);
+        groupIds.push(g.id);
+    }
     return {
         accountId: tx.accountId,
+        groupIds,
         counterpartyName: tx.counterpartyName,
         ultimateParty: tx.ultimateParty,
         remittance: tx.remittance,
