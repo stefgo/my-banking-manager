@@ -29,6 +29,7 @@ import {
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, conflict, notFound } from "../http/errors.js";
+import { accountGroupPaths } from "./accounts.js";
 import { queryTargets, type QueryRow } from "./querytarget.js";
 
 export interface StoredRule extends RuleDefinition {
@@ -38,6 +39,7 @@ export interface StoredRule extends RuleDefinition {
     extracts: RuleExtract[];
     edits: RuleEdit[];
     accountIds: number[] | null;
+    groupIds: number[];
 }
 
 export type StoredResult = RuleResult<StoredRule>;
@@ -60,13 +62,18 @@ function loadRules(db: Db, activeOnly = false): StoredRule[] {
     for (const r of db.prepare("SELECT rule_id, account_id FROM rule_accounts ORDER BY account_id").all() as { rule_id: number; account_id: number }[]) {
         chosen.set(r.rule_id, [...(chosen.get(r.rule_id) ?? []), r.account_id]);
     }
+    const groups = new Map<number, number[]>();
+    for (const r of db.prepare("SELECT rule_id, group_id FROM rule_groups ORDER BY group_id").all() as { rule_id: number; group_id: number }[]) {
+        groups.set(r.rule_id, [...(groups.get(r.rule_id) ?? []), r.group_id]);
+    }
     return rows.map((r) => ({
         id: r.id,
         name: r.name,
         query: r.query,
         categoryId: r.category_id,
-        // Without accounts left the rule hits nothing; it never turns into "all accounts"
+        // Without accounts or groups left the rule hits nothing; it never turns into "all accounts"
         accountIds: r.all_accounts === 1 ? null : (chosen.get(r.id) ?? []),
+        groupIds: r.all_accounts === 1 ? [] : (groups.get(r.id) ?? []),
         extracts: JSON.parse(r.extracts) as RuleExtract[],
         edits: JSON.parse(r.edits) as RuleEdit[],
         position: r.position,
@@ -97,11 +104,13 @@ const RUN_SELECT = `SELECT t.id, t.account_id, t.booking_date, t.amount, t.count
     t.booking_text, t.reference, t.mandate_id, t.creditor_id, t.source, t.status, t.fingerprint, t.return_of_id,
     json_extract(t.raw, '$.transfer') AS transfer, NULL AS category_id FROM transactions t`;
 
-/** Prepares bookings for the rules; account and category names are loaded once. */
+/** Prepares bookings for the rules; accounts, groups and categories are loaded once. */
 export function ruleBookings(db: Db): (row: BookingRow) => RuleBooking {
     const target = queryTargets(db);
+    const groupsOf = accountGroupPaths(db);
     return (r) => ({
         accountId: r.account_id,
+        groupIds: groupsOf(r.account_id),
         counterpartyName: r.counterparty_name,
         ultimateParty: r.ultimate_party,
         remittance: r.remittance,
@@ -159,11 +168,20 @@ function requireAccounts(db: Db, ids: readonly number[] | null | undefined): voi
     for (const id of ids ?? []) if (!known.get(id)) throw badRequest("Dieses Konto gibt es nicht.");
 }
 
-function setAccounts(db: Db, ruleId: number, accountIds: readonly number[] | null): void {
+function requireGroups(db: Db, ids: readonly number[] | undefined): void {
+    const known = db.prepare("SELECT id FROM account_groups WHERE id = ?");
+    for (const id of ids ?? []) if (!known.get(id)) throw badRequest("Diese Gruppe gibt es nicht.");
+}
+
+/** Where a rule applies; without accounts (null) everywhere. */
+function setScope(db: Db, ruleId: number, accountIds: readonly number[] | null, groupIds: readonly number[]): void {
     db.prepare("UPDATE rules SET all_accounts = ? WHERE id = ?").run(accountIds ? 0 : 1, ruleId);
     db.prepare("DELETE FROM rule_accounts WHERE rule_id = ?").run(ruleId);
     const add = db.prepare("INSERT INTO rule_accounts (rule_id, account_id) VALUES (?, ?)");
     for (const id of new Set(accountIds ?? [])) add.run(ruleId, id);
+    db.prepare("DELETE FROM rule_groups WHERE rule_id = ?").run(ruleId);
+    const addGroup = db.prepare("INSERT INTO rule_groups (rule_id, group_id) VALUES (?, ?)");
+    for (const id of new Set(accountIds ? groupIds : [])) addGroup.run(ruleId, id);
 }
 
 export interface RuleInput {
@@ -171,6 +189,7 @@ export interface RuleInput {
     query: string;
     categoryId: number | null;
     accountIds: number[] | null;
+    groupIds: number[];
     extracts: RuleExtract[];
     edits: RuleEdit[];
 }
@@ -178,13 +197,14 @@ export interface RuleInput {
 export function createRule(db: Db, input: RuleInput): number {
     requireCategory(db, input.categoryId);
     requireAccounts(db, input.accountIds);
+    requireGroups(db, input.groupIds);
     const pos = (db.prepare("SELECT COALESCE(MAX(position), -1) + 1 AS p FROM rules").get() as { p: number }).p;
     const id = Number(
         db
             .prepare("INSERT INTO rules (name, query, category_id, extracts, edits, position, active, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)")
             .run(input.name, input.query, input.categoryId, JSON.stringify(input.extracts), JSON.stringify(input.edits), pos, nowIso()).lastInsertRowid,
     );
-    setAccounts(db, id, input.accountIds);
+    setScope(db, id, input.accountIds, input.groupIds);
     return id;
 }
 
@@ -192,6 +212,7 @@ export function updateRule(db: Db, id: number, input: Partial<RuleInput> & { act
     const rule = requireRule(db, id);
     requireCategory(db, input.categoryId);
     requireAccounts(db, input.accountIds);
+    requireGroups(db, input.groupIds);
     const next = {
         name: input.name ?? rule.name,
         query: input.query ?? rule.query,
@@ -211,7 +232,7 @@ export function updateRule(db: Db, id: number, input: Partial<RuleInput> & { act
         input.active === undefined ? (rule.active ? 1 : 0) : input.active ? 1 : 0,
         id,
     );
-    if (input.accountIds !== undefined) setAccounts(db, id, input.accountIds);
+    if (input.accountIds !== undefined) setScope(db, id, input.accountIds, input.groupIds ?? []);
 }
 
 export function deleteRule(db: Db, id: number): void {
@@ -235,6 +256,7 @@ const MISSED_SAMPLES = 5;
 /** What a draft would hit. Rules further up only count on the draft's hits. Writes nothing. */
 export function testRule(db: Db, draft: RuleInput & { ruleId?: number | undefined }): RuleTestResult {
     requireAccounts(db, draft.accountIds);
+    requireGroups(db, draft.groupIds);
     const all = loadRules(db);
     const own = draft.ruleId === undefined ? -1 : all.findIndex((r) => r.id === draft.ruleId);
     if (draft.ruleId !== undefined && own < 0) throw notFound("Regel");

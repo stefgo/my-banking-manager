@@ -1,6 +1,6 @@
 // Pure helpers for the account tree (groups and accounts) and the category tree.
 
-import { isClosed, type Account, type AccountGroup, type AccountScope, type Category, type ColorKey, type UncategorizedSlot } from "@mbm/shared";
+import { isClosed, type Account, type AccountGroup, type AccountScope, type CardGroupFilter, type Category, type ColorKey, type UncategorizedSlot } from "@mbm/shared";
 
 export type TreeNode = { kind: "group"; group: AccountGroup; children: TreeNode[] } | { kind: "account"; account: Account };
 
@@ -47,6 +47,38 @@ export const sumBalance = (accounts: Account[]): number => accounts.reduce((s, a
 
 /** Whether the accounts have a balance to show: with closed accounts alone, or none at all, there is none. */
 export const hasBalance = (accounts: Account[]): boolean => accounts.some((a) => !isClosed(a));
+
+export interface GroupRow {
+    group: AccountGroup;
+    /** Accounts of the group and its subgroups. */
+    accounts: Account[];
+    /** Indent: the number of shown groups above it. */
+    depth: number;
+}
+
+/** Groups below `rootId` (`null` = top level) in tree order, at most `depth` shown levels. `empty` and
+ *  `closed` filter groups without accounts and groups with closed accounts alone; with "only" for one or
+ *  both, just those kinds remain. Shown groups below a left-out one move up to its level. */
+export function groupRows(groups: AccountGroup[], accounts: Account[], cfg: { rootGroupId: number | null; depth: number; empty: CardGroupFilter; closed: CardGroupFilter }): GroupRow[] {
+    const wanted = cfg.empty === "only" || cfg.closed === "only" ? "only" : "show";
+    const shows = (accs: Account[]) => {
+        const filter = accs.length === 0 ? cfg.empty : hasBalance(accs) ? "show" : cfg.closed;
+        return filter === wanted;
+    };
+    const rows: GroupRow[] = [];
+    const walk = (nodes: TreeNode[], depth: number) => {
+        for (const n of nodes) {
+            if (n.kind !== "group") continue;
+            const accs = accountsInScope(`group:${n.group.id}`, groups, accounts);
+            const shown = shows(accs);
+            if (shown) rows.push({ group: n.group, accounts: accs, depth });
+            const next = shown ? depth + 1 : depth;
+            if (next < cfg.depth) walk(n.children, next);
+        }
+    };
+    walk(accountTree(groups, accounts, cfg.rootGroupId), 0);
+    return rows;
+}
 
 export function scopeName(scope: AccountScope, groups: AccountGroup[], accounts: Account[]): string {
     if (scope === "all") return "Alle Konten";
@@ -151,15 +183,6 @@ export function categorySubtree(idx: CategoryIndex, id: number): number[] {
 
 /** Is `id` the category `root` itself or one of its descendants? */
 export const isInSubtree = (idx: CategoryIndex, root: number, id: number): boolean => id === root || categoryAncestors(idx, id).some((a) => a.id === root);
-
-/** Is a category counted in figures (not an own transfer)? Excluding a category excludes all below it. */
-export function countsInStats(idx: CategoryIndex, id: number | null): boolean {
-    // Bookings without a category count unless "Ohne Kategorie" sits below an excluded category
-    if (id === null) return idx.none.parentId === null || countsInStats(idx, idx.none.parentId);
-    const c = idx.byId.get(id);
-    if (!c) return true;
-    return !c.excludedFromStats && !categoryAncestors(idx, id).some((a) => a.excludedFromStats);
-}
 
 /** Where a dragged node lands relative to a target row: into it, or before it. */
 export function dropPosition(offsetY: number, height: number, canInto: boolean): "into" | "before" | "after" {

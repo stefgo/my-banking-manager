@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Account, AccountGroup, Category } from "@mbm/shared";
-import { accountTree, accountsInScope, accountsInTreeOrder, categoryColor, categoryPath, categorySubtree, childRows, countsInStats, dropPosition, hasBalance, indexCategories, inScope, isInSubtree, scopeName, subtreeHasNone, sumBalance } from "./tree";
+import { accountTree, accountsInScope, accountsInTreeOrder, categoryColor, categoryPath, categorySubtree, childRows, dropPosition, groupRows, hasBalance, indexCategories, inScope, isInSubtree, scopeName, subtreeHasNone, sumBalance } from "./tree";
 
 const NO_INFO = { attributes: [], notes: "" };
 const group = (id: number, parentId: number | null, position: number, name = `G${id}`): AccountGroup => ({ id, parentId, name, icon: "folder", color: "neutral", position, info: NO_INFO });
@@ -66,11 +66,40 @@ describe("balances", () => {
     });
 });
 
-describe("categories", () => {
-    const cat = (id: number, parentId: number | null, color: string | null, excluded = false): Category => ({
-        id, parentId, name: `C${id}`, icon: "tag", color, position: id, excludedFromStats: excluded, counterDefault: false, count: 0, info: NO_INFO,
+describe("groupRows", () => {
+    // 1 open ( 2 open, 3 empty, 4 closed ( 5 empty ) ), 6 empty, 7 closed
+    const gs = [group(1, null, 0), group(2, 1, 0), group(3, 1, 1), group(4, 1, 2), group(5, 4, 0), group(6, null, 1), group(7, null, 2)];
+    const gone = (id: number, groupId: number) => ({ ...account(id, groupId, 0), closedOn: "2026-11-01" });
+    const as = [account(10, 2, 0, 500), gone(11, 4), gone(12, 7), account(13, null, 9, 50)];
+    const rows = (cfg: Partial<Parameters<typeof groupRows>[2]> = {}) =>
+        groupRows(gs, as, { rootGroupId: null, depth: 4, empty: "show", closed: "show", ...cfg }).map((r) => `${r.group.id}@${r.depth}`);
+
+    it("lists groups alone, down to the depth", () => {
+        expect(rows()).toEqual(["1@0", "2@1", "3@1", "4@1", "5@2", "6@0", "7@0"]);
+        expect(rows({ depth: 2 })).toEqual(["1@0", "2@1", "3@1", "4@1", "6@0", "7@0"]);
+        expect(rows({ rootGroupId: 4 })).toEqual(["5@0"]);
     });
-    const idx = indexCategories([cat(1, null, "amber"), cat(2, 1, null), cat(3, 1, "red"), cat(4, null, "neutral", true), cat(5, 4, null)]);
+
+    it("hides empty groups and groups with closed accounts alone", () => {
+        expect(rows({ empty: "hide" })).toEqual(["1@0", "2@1", "4@1", "7@0"]);
+        // The empty group below the closed one moves up
+        expect(rows({ closed: "hide" })).toEqual(["1@0", "2@1", "3@1", "5@1", "6@0"]);
+        expect(rows({ empty: "hide", closed: "hide" })).toEqual(["1@0", "2@1"]);
+    });
+
+    it("shows just one kind, or both", () => {
+        expect(rows({ empty: "only" })).toEqual(["3@0", "5@0", "6@0"]);
+        expect(rows({ closed: "only" })).toEqual(["4@0", "7@0"]);
+        expect(rows({ closed: "only", empty: "hide", depth: 1 })).toEqual(["4@0", "7@0"]);
+        expect(rows({ empty: "only", closed: "only" })).toEqual(["3@0", "4@0", "5@1", "6@0", "7@0"]);
+    });
+});
+
+describe("categories", () => {
+    const cat = (id: number, parentId: number | null, color: string | null): Category => ({
+        id, parentId, name: `C${id}`, icon: "tag", color, position: id, excludedFromStats: false, counterDefault: false, count: 0, info: NO_INFO,
+    });
+    const idx = indexCategories([cat(1, null, "amber"), cat(2, 1, null), cat(3, 1, "red"), cat(4, null, "neutral"), cat(5, 4, null)]);
 
     it("takes the parent's colour until a subcategory has its own", () => {
         expect(categoryColor(idx, 2)).toBe("amber");
@@ -78,16 +107,14 @@ describe("categories", () => {
         expect(categoryColor(idx, null)).toBe("neutral");
     });
 
-    it("names the path and leaves own transfers out of figures", () => {
+    it("names the path", () => {
         expect(categoryPath(idx, 2)).toBe("C1 › C2");
-        expect(countsInStats(idx, 5)).toBe(false);
-        expect(countsInStats(idx, 2)).toBe(true);
     });
 
     describe("at any depth", () => {
-        // 1 › 2 › 6 › 7, and 4 (excluded) › 5 › 8
+        // 1 › 2 › 6 › 7, and 4 › 5 › 8
         const deep = indexCategories([
-            cat(1, null, "amber"), cat(2, 1, null), cat(3, 1, "red"), cat(4, null, "neutral", true), cat(5, 4, null),
+            cat(1, null, "amber"), cat(2, 1, null), cat(3, 1, "red"), cat(4, null, "neutral"), cat(5, 4, null),
             cat(6, 2, null), cat(7, 6, null), cat(8, 5, "blue"),
         ]);
 
@@ -106,11 +133,6 @@ describe("categories", () => {
             expect(isInSubtree(deep, 2, 2)).toBe(true);
             expect(isInSubtree(deep, 2, 3)).toBe(false);
         });
-
-        it("leaves every level below an excluded category out of figures", () => {
-            expect(countsInStats(deep, 8)).toBe(false);
-            expect(countsInStats(deep, 7)).toBe(true);
-        });
     });
 });
 
@@ -124,18 +146,17 @@ describe("dropPosition", () => {
 });
 
 describe("Ohne Kategorie in the tree", () => {
-    const cat = (id: number, parentId: number | null, position: number, excluded = false): Category => ({
-        id, parentId, name: `C${id}`, icon: "tag", color: "green", position, excludedFromStats: excluded, counterDefault: false, count: 0, info: NO_INFO,
+    const cat = (id: number, parentId: number | null, position: number): Category => ({
+        id, parentId, name: `C${id}`, icon: "tag", color: "green", position, excludedFromStats: false, counterDefault: false, count: 0, info: NO_INFO,
     });
-    // 1 › (2, 3), 4 (excluded) › 5
-    const items = [cat(1, null, 0), cat(2, 1, 0), cat(3, 1, 2), cat(4, null, 1, true), cat(5, 4, 0)];
+    // 1 › (2, 3), 4 › 5
+    const items = [cat(1, null, 0), cat(2, 1, 0), cat(3, 1, 2), cat(4, null, 1), cat(5, 4, 0)];
     const ids = (rows: ReturnType<typeof childRows>) => rows.map((r) => (r === "none" ? r : r.id));
 
     it("sits last on the top level by default", () => {
         const idx = indexCategories(items);
         expect(ids(childRows(idx, null))).toEqual([1, 4, "none"]);
         expect(ids(childRows(idx, 1))).toEqual([2, 3]);
-        expect(countsInStats(idx, null)).toBe(true);
     });
 
     it("sits at its position below a parent and belongs to its ancestors", () => {
@@ -147,11 +168,6 @@ describe("Ohne Kategorie in the tree", () => {
         expect(subtreeHasNone(idx, 1)).toBe(true);
         expect(subtreeHasNone(idx, 2)).toBe(false);
         expect(subtreeHasNone(idx, 4)).toBe(false);
-    });
-
-    it("leaves its bookings out of figures below an excluded category", () => {
-        expect(countsInStats(indexCategories(items, { parentId: 5, position: null }), null)).toBe(false);
-        expect(countsInStats(indexCategories(items, { parentId: 2, position: null }), null)).toBe(true);
     });
 
     it("falls back to the top level when its parent is unknown", () => {

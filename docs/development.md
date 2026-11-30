@@ -220,8 +220,8 @@ Abfrage höchstens passen kann.
 
 - **Server:**
   - `services/querytarget.ts` baut die Targets und lädt Kategorie- und Kontopfade einmal je Vorgang.
-  - `listTransactions` filtert erst per SQL (Konto, Zeitraum, Kategorie, Richtung) und wertet die Suche
-    danach in JS aus.
+  - `listTransactions` filtert erst per SQL (Konto, Zeitraum, Kategorie, Richtung, Auswertung) und wertet
+    die Suche danach in JS aus. `stats` nutzt dieselben Bedingungen wie `flowQuery`.
   - Ungültige Suchen weist das Schema `TransactionQuery.q` mit 400 ab.
 - **Regeln** (`rules.query`) nutzen dieselbe Syntax im Modus `rule`: ohne `kategorie:`, ohne
   `ist:`, ohne relative Daten, mit mindestens einem Suchbegriff.
@@ -357,7 +357,7 @@ Neue Oberflächen folgen diesen Bausteinen, damit sich alles gleich bedient (Pla
 - **Bäume** sind `role="tree"` mit einem Tab-Stopp (`useTreeKeys`, `treeRowProps` in
   `lib/treeKeys.ts`); Knöpfe in einer Zeile haben `tabIndex={-1}`.
 - **Laden:** `SkeletonRows` / `SkeletonCard` beim ersten Laden, nicht bei jedem Neuladen.
-- **Seitenleiste:** Logo, Suchfeld (öffnet die Palette) und Navigation stehen fest, nur die Bäume
+- **Seitenleiste:** Logo, Navigation und Suchfeld (öffnet die Palette) stehen fest, nur die Bäume
   scrollen (`.sb-scroll`); in niedrigen Fenstern (bis 620 px Höhe) scrollt die ganze Leiste, der Fuß
   bleibt unten stehen. Im Fuß der Benutzerknopf mit Menü (Einstellungen, Darstellung,
   Tastenkürzel, Abmelden, „MBM für alle sperren“) und das Auge „Beträge ausblenden“.

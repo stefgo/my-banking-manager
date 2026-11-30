@@ -15,7 +15,7 @@ npm run diagrams
 ## Warum SVG und nicht Mermaid
 
 MkDocs Material lädt Mermaid von einem CDN nach; MBM und seine Dokumentation laden nichts von
-Dritten. Außerdem ordnet Mermaid 28 Tabellen selbst an, und das Bild wird unübersichtlich. Die SVG-Dateien
+Dritten. Außerdem ordnet Mermaid 29 Tabellen selbst an, und das Bild wird unübersichtlich. Die SVG-Dateien
 sind fertige Bilder ohne JavaScript, auf GitHub und auf der Site gleich.
 
 ## Wie ein Diagramm entsteht

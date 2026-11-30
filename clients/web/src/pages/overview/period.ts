@@ -1,4 +1,4 @@
-import { addDaysIso, todayIso, toIsoDate } from "@mbm/shared";
+import { addDaysIso, todayIso, toIsoDate, type TxRange } from "@mbm/shared";
 
 export type Period = "month" | "lastMonth" | "30" | "90";
 
@@ -8,6 +8,9 @@ export const PERIOD_LABELS: Record<Period, string> = {
     "30": "Letzte 30 Tage",
     "90": "Letzte 90 Tage",
 };
+
+/** A card's period as the range filter of the transaction list. */
+export const PERIOD_RANGES: Record<Period, TxRange> = { month: "month", lastMonth: "last", "30": "30", "90": "90" };
 
 /** First and last day of a card's period. */
 export function periodBounds(p: Period, today = todayIso()): { from: string; to: string } {

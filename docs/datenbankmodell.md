@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0019-account-closed`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0021-rule-groups`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -9,8 +9,8 @@ Stand: Schema nach Migration `0019-account-closed`. Maßgeblich bleibt der Code 
 | --- | --- |
 | Datenbank | SQLite über better-sqlite3-multiple-ciphers |
 | Verschlüsselung | die ganze Datei samt WAL, SQLCipher-kompatibel (AES-256 + HMAC) |
-| Tabellen | 28, davon `migrations` für Umzug |
-| Migrationen | 20 |
+| Tabellen | 29, davon `migrations` für Umzug |
+| Migrationen | 21 |
 
 ## Speicher und Schlüssel
 
@@ -492,7 +492,7 @@ Regel: Suchanfrage, dazu Kategorie, Textauszüge und Textänderungen. Bis 0007 h
 | `category_id` | INTEGER | `→ categories SET NULL` | Zu setzende Kategorie; NULL: keine. |
 | `extracts` | TEXT | `NOT NULL` `DEFAULT []` | JSON: Auszüge aus Textfeldern (pattern, separator, keywords) mit benannten Teilen. |
 | `edits` | TEXT | `NOT NULL` `DEFAULT []` | JSON: Änderungen an Gegenseite oder Verwendungszweck (set, remove, replace), mit Platzhaltern aus den Auszügen. |
-| `all_accounts` | INTEGER | `NOT NULL` `DEFAULT 1` | 1: gilt für alle Konten; 0: nur für die in rule_accounts. |
+| `all_accounts` | INTEGER | `NOT NULL` `DEFAULT 1` | 1: gilt für alle Konten; 0: nur für die in rule_accounts und die Gruppen in rule_groups. |
 | `position` | INTEGER | `NOT NULL` | Reihenfolge; frühere Regeln gehen vor. |
 | `active` | INTEGER | `NOT NULL` `DEFAULT 1` |  |
 | `created_at` | TEXT | `NOT NULL` |  |
@@ -509,6 +509,19 @@ Die Konten, für die eine Regel gilt, wenn all_accounts = 0. Seit Migration 0007
 **Indizes:**
 
 - `rule_accounts_account (account_id)`
+
+#### `rule_groups`
+
+Die Kontogruppen, für die eine Regel gilt, wenn all_accounts = 0. Eine Gruppe steht für alle Konten, die gerade in ihr und ihren Untergruppen liegen. Seit Migration 0021.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `rule_id` | INTEGER | `PK` `→ rules CASCADE` |  |
+| `group_id` | INTEGER | `PK` `→ account_groups CASCADE` |  |
+
+**Indizes:**
+
+- `rule_groups_group (group_id)`
 
 #### `uncategorized_slot`
 
@@ -713,8 +726,8 @@ Die Löschregeln der Fremdschlüssel, nach dem Gelöschten geordnet. SQLite prü
 | Buchung, endgültig | `transaction_categories`, `transaction_edits`, `transaction_unread`, PayPal-Finanzierungsbuchungen (`funding_of_id`) | `counter_transaction_id` und `return_of_id` anderer Buchungen, `transfers.transaction_id` | Buchungen von Bank, Import und PayPal-Ergänzung löscht MBM nur weich (`deleted_at`); endgültig die von Hand angelegten und, auf Wunsch, weich gelöschte Import-Buchungen (nicht in PayPal-Konten). |
 | Import | – | `transactions.import_id` | Die Buchungen bleiben. „Import rückgängig“ löscht sie im Dienst ausdrücklich. |
 | Kategorie | Unterkategorien, `transaction_categories` | `rules.category_id`, `uncategorized_slot.parent_id` | Betroffene Buchungen stehen danach unter „Ohne Kategorie“. |
-| Regel | `rule_accounts` | `transaction_categories.rule_id` | Gesetzte Kategorien und Texte bleiben. |
-| Kontogruppe | – | `accounts.group_id`, `account_groups.parent_id` | Konten stehen danach ohne Gruppe, Untergruppen auf der obersten Ebene. |
+| Regel | `rule_accounts`, `rule_groups` | `transaction_categories.rule_id` | Gesetzte Kategorien und Texte bleiben. |
+| Kontogruppe | `rule_groups` | `accounts.group_id`, `account_groups.parent_id` | Konten stehen danach ohne Gruppe, Untergruppen auf der obersten Ebene. `deleteGroup` rückt den Inhalt vorher eine Ebene nach oben und trägt ihn in den Regeln der Gruppe ein. |
 | Gerät oder Sitzung | – | `activity_log.device_id` | Normal wird eine Sitzung nur widerrufen (`revoked_at`). |
 
 ## Migrationen
@@ -746,6 +759,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0018-psd2-account-consents` | bank_login_accounts.consent_until: mehrere Zustimmungen je PSD2-Zugang, jede mit eigenem Ende. |
 | `0019-account-closed` | accounts.closed_on: aufgelöste Konten. |
 | `0020-stable-ids` | 15 Tabellen mit `AUTOINCREMENT` neu gebaut; Spalten, Regeln, Indizes und Zeilen bleiben. |
+| `0021-rule-groups` | rule_groups: Regeln gelten auch für Kontogruppen. |
 
 ## Diese Seite pflegen
 

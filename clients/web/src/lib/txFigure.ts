@@ -8,7 +8,7 @@ import { isCategoryView, type TxSearch } from "./search";
 export interface TxSelection {
     /** The first day, when one is known, and the last day with a balance: at most today. */
     period?: { from?: string; end: string };
-    /** More than a period: a search, a category or a direction; always in the view of a category. */
+    /** More than a period: a search, a category, a direction or statistics; always in the view of a category. */
     narrowed: boolean;
 }
 
@@ -26,7 +26,7 @@ export function txSelection(p: { search: TxSearch; query: TxQueryNode | null; da
         : !dateInSearch && range !== "all"
           ? { end: range === "last" ? addDaysIso(`${today.slice(0, 8)}01`, -1) : today }
           : undefined;
-    return { period, narrowed: searched || search.cat !== "all" || search.dir !== "all" || isCategoryView(search) };
+    return { period, narrowed: searched || search.cat !== "all" || search.dir !== "all" || search.stats !== "all" || isCategoryView(search) };
 }
 
 type BalanceOn = { date: string; cents: number | undefined };

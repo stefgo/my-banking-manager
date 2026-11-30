@@ -18,7 +18,9 @@ Diagramm ein (siehe [Verlauf](umsaetze.md#verlauf)).
   Kategorie. Auch „Ohne Kategorie“ lässt sich an einen anderen Platz im Baum ziehen.
 - **Symbol und Farbe:** Eine Unterkategorie ohne eigene Farbe nimmt die ihrer Oberkategorie.
 - **Nicht in Auswertungen:** Eine Kategorie wie „Umbuchung“ zählt nicht zu Eingängen und
-  Ausgaben. So zählt Geld, das du zwischen eigenen Konten verschiebst, nicht als Ausgabe.
+  Ausgaben. So zählt Geld, das du zwischen eigenen Konten verschiebst, nicht als Ausgabe. Die
+  Einstellung gilt nur für die Kategorie selbst, jede Unterkategorie hat ihre eigene. Umsätze ohne
+  Kategorie zählen immer.
 - **Löschen:** Die Umsätze wandern in eine andere Kategorie oder werden „Ohne Kategorie“.
 
 ## Regeln
@@ -38,9 +40,13 @@ Buchungen von Hand durchlaufen sie nie von selbst.
 - **Anlegen:** „Regel hinzufügen“ oben rechts, Suche eingeben, Aktionen wählen, „Speichern“. Schneller geht es in den
   Details eines Umsatzes: Setzt du dort eine Kategorie, bietet MBM an, sie für alle Umsätze
   dieser Gegenseite zu merken. „Daraus eine Regel machen“ füllt das Formular mit den Werten des Umsatzes.
-- **Gilt für:** alle Konten oder einzelne Konten. Die Wahl bleibt auch nach dem Umbenennen oder
-  Verschieben eines Kontos gültig. Ist das letzte gewählte Konto gelöscht, zeigt die Regel „Konto
-  fehlt“ und trifft nichts mehr.
+- **Gilt für:** alle Konten oder eine Auswahl aus Konten und Kontogruppen. Eine Gruppe steht für alle
+  Konten, die gerade in ihr und ihren Untergruppen liegen: Verschiebst du ein Konto hinein oder heraus,
+  gilt die Regel dort ab dann auch oder nicht mehr. Vorhandene Umsätze ändern sich dadurch nicht. Was in
+  einer gewählten Gruppe liegt, trägt in der Liste den Hinweis „über Gruppe“. Die Wahl bleibt nach dem
+  Umbenennen und Verschieben gültig. Löst du eine Gruppe auf, nehmen ihre Konten und Untergruppen in der
+  Regel ihren Platz ein. Ist nichts Gewähltes mehr da, zeigt die Regel „Konto oder Gruppe fehlt“ und
+  trifft nichts mehr.
 - **Reihenfolge:** Die erste passende Regel gewinnt. Ziehe genauere Regeln nach oben. Die Liste zeigt
   je Regel ihre Treffer und wie viele davon eine Regel weiter oben erfasst.
 - **Ändern:** Im Menü „…“ auf „Bearbeiten“, dann „Speichern“. Das ändert nur die Regel. Mit

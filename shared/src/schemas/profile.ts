@@ -67,6 +67,10 @@ export const CARD_LABELS: Record<CardType, string> = {
 
 export const CardPeriod = z.enum(["month", "lastMonth", "30", "90"]);
 
+/** Whether a card shows a kind of group along with the others, alone, or not at all. */
+export const CardGroupFilter = z.enum(["show", "only", "hide"]);
+export type CardGroupFilter = z.infer<typeof CardGroupFilter>;
+
 export const CARD_CONFIGS = {
     balance: z.object({
         scope: AccountScope.default("all"),
@@ -82,6 +86,10 @@ export const CARD_CONFIGS = {
     groups: z.object({
         rootGroupId: Id.nullable().default(null),
         depth: z.number().int().min(1).max(4).default(3),
+        /** Groups without any account, subgroups included. */
+        empty: CardGroupFilter.default("show"),
+        /** Groups whose accounts, subgroups included, are all closed. */
+        closed: CardGroupFilter.default("show"),
     }),
     cashflow: z.object({
         scope: AccountScope.default("all"),

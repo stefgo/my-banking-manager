@@ -161,6 +161,8 @@ p { margin: 0; }
 }
 .rail > .mark { margin-block: 2px 8px; }
 .rail-nav { display: grid; gap: 2px; }
+/* Search is set off from the navigation above it, as in the full sidebar */
+.rail-search { margin-top: 6px; }
 .rail-foot { margin-top: auto; display: grid; justify-items: center; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
 .rail-btn {
     width: 36px; height: 36px; border-radius: 10px; border: 0; background: transparent; color: var(--muted);
@@ -184,7 +186,7 @@ body.resizing { cursor: col-resize; user-select: none; }
     box-shadow: 0 6px 18px -8px var(--iris);
 }
 .mark-lg { width: 56px; height: 56px; border-radius: 16px; }
-.sb-nav { display: grid; gap: 10px; }
+.sb-nav { display: grid; gap: 16px; }
 .sb-search {
     display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 6px 0 10px; width: 100%;
     border: 1px solid var(--line-soft); border-radius: 9px; background: var(--surface); color: var(--faint);
@@ -192,7 +194,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 }
 .sb-search:hover { border-color: var(--line); color: var(--muted); }
 .sb-search .kbd { margin-left: auto; }
-/* Only the trees scroll; logo, search, navigation and the foot stay in place */
+/* Only the trees scroll; logo, navigation, search and the foot stay in place */
 .sb-scroll {
     flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin;
     display: grid; align-content: start; gap: 18px; margin-inline: -4px; padding: 2px 4px;
@@ -396,10 +398,11 @@ button.av:hover { box-shadow: inset 0 0 0 1px var(--c); }
 .grp-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 8px 8px 8px calc(8px + var(--d, 0) * 16px); border-radius: 11px; text-decoration: none; border: 0; background: transparent; text-align: left; width: 100%; }
 .grp-row:hover { background: var(--surface-2); }
 .grp-row b { font-weight: 600; font-size: 13px; }
-.grp-row.acc b { font-weight: 500; }
 .grp-row small { display: block; color: var(--faint); font-size: 11.5px; }
 .grp-row .amt { font-weight: 500; }
 .io { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.io button { margin: -6px -8px; padding: 6px 8px; border: 0; border-radius: 11px; background: transparent; color: inherit; font: inherit; text-align: left; min-width: 0; }
+.io button:hover { background: var(--surface-2); }
 .io b { display: block; font-size: 20px; font-weight: 500; letter-spacing: -0.02em; margin-top: 2px; }
 .up-list { display: grid; gap: 4px; margin-inline: -8px; }
 .up { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 6px 8px; border-radius: 12px; border: 0; background: transparent; text-align: left; width: 100%; }

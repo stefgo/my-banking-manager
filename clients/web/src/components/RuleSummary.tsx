@@ -1,6 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import type { Rule, RuleEdit } from "@mbm/shared";
-import { useAccounts, useCategoryIndex } from "../lib/queries";
+import { useAccounts, useCategoryIndex, useGroups } from "../lib/queries";
+import { scopeMissing, scopeText } from "../lib/ruleScope";
 import { categoryPath } from "../lib/tree";
 import { CatTile, Ic } from "./icons";
 
@@ -12,15 +13,16 @@ const editText = (e: RuleEdit): string => {
     return `${FIELD_NAME[e.field]}: „${e.text}“ → „${e.with}“`;
 };
 
-/** What a rule does: its name, accounts, condition and actions. */
+/** What a rule does: its name, accounts and groups, condition and actions. */
 export function RuleSummary({ rule }: { rule: Rule }) {
     const { index: cats } = useCategoryIndex();
     const accounts = useAccounts().data ?? [];
-    const accountText = rule.accountIds === null ? "" : rule.accountIds.length === 0 ? "Konto fehlt" : rule.accountIds.map((id) => accounts.find((a) => a.id === id)?.name ?? "Konto").join(", ");
+    const groups = useGroups().data ?? [];
+    const accountText = scopeText(rule, groups, accounts);
     return (
         <span className="r-txt">
             {rule.name && <b className="r-name">{rule.name}</b>}
-            {accountText && <span className={`pill ${rule.accountIds?.length === 0 ? "warn" : ""}`}>{accountText}</span>}
+            {accountText && <span className={`pill ${scopeMissing(rule) ? "warn" : ""}`}>{accountText}</span>}
             Wenn <code>{rule.query}</code>
             <Ic icon={ChevronRight} size={14} />
             {rule.edits.map((e, i) => <span key={i} className="r-edit">{editText(e)}</span>)}

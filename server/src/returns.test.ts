@@ -96,6 +96,8 @@ describe("returned bookings", () => {
         expect(await flow("2026-11-01", "2026-11-30")).toMatchObject({ income: 0, expenses: 0, count: 0 });
         const sums = (await api<{ sums: { categoryId: number | null }[] }>("GET", `/api/stats/categories?scope=account:${accountId}&from=2026-10-01&to=2026-11-30`)).body.sums;
         expect(sums.find((s) => s.categoryId === category)).toBeUndefined();
+        const stats = async (v: string) => (await api<{ count: number }>("GET", `/api/transactions?range=all&stats=${v}`)).body.count;
+        expect([await stats("all"), await stats("reportable"), await stats("internal")]).toEqual([2, 0, 2]);
         const account = (await api<{ id: number; balance: number; transactionCount: number }[]>("GET", "/api/accounts")).body.find((a) => a.id === accountId);
         expect(account).toMatchObject({ balance: 100000, transactionCount: 2 });
     });

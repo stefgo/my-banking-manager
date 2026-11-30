@@ -9,6 +9,8 @@ export interface TxSearch {
     /** "all", or a comma-separated list of category ids and "none". */
     cat: string;
     dir: "all" | "in" | "out";
+    /** "reportable": only bookings that count in figures (as on the overview), "internal": only the others. */
+    stats: "all" | "reportable" | "internal";
     range?: TxRange;
     /** Which header shows: the account node or the category node. */
     ctx: "acc" | "cat";
@@ -46,18 +48,20 @@ export function viewKeyOf(s: TxSearch): TxViewKey {
     return isCategoryView(s) ? `category:${s.cat}` : s.scope;
 }
 
-export const DEFAULT_TX_SEARCH: TxSearch = { scope: "all", cat: "all", dir: "all", ctx: "acc" };
+export const DEFAULT_TX_SEARCH: TxSearch = { scope: "all", cat: "all", dir: "all", stats: "all", ctx: "acc" };
 
 export function parseTxSearch(raw: Record<string, unknown>): TxSearch {
     const s = (v: unknown) => (typeof v === "string" ? v : typeof v === "number" ? String(v) : "");
     const scope = s(raw.scope);
     const cat = s(raw.cat);
     const dir = s(raw.dir);
+    const stats = s(raw.stats);
     const range = TxRange.safeParse(s(raw.range));
     return {
         scope: /^(all|group:\d+|account:\d+)$/.test(scope) ? (scope as AccountScope) : "all",
         cat: CAT_LIST.test(cat) ? cat : "all",
         dir: dir === "in" || dir === "out" ? dir : "all",
+        stats: stats === "reportable" || stats === "internal" ? stats : "all",
         range: range.success ? range.data : undefined,
         ctx: raw.ctx === "cat" ? "cat" : "acc",
         view: raw.view === "none" ? "none" : undefined,
@@ -70,6 +74,7 @@ export function compactTxSearch(s: Partial<TxSearch>): Partial<TxSearch> {
     if (s.scope && s.scope !== "all") out.scope = s.scope;
     if (s.cat && s.cat !== "all") out.cat = s.cat;
     if (s.dir && s.dir !== "all") out.dir = s.dir;
+    if (s.stats && s.stats !== "all") out.stats = s.stats;
     if (s.range) out.range = s.range;
     if (s.ctx === "cat") out.ctx = "cat";
     if (s.view === "none") out.view = "none";
@@ -157,13 +162,14 @@ export function txHome(last: TxView | null, known: KnownNodes, kept: TxFilters =
 
 /**
  * The filters this browser keeps per view: category (view of an account, a group or "all"), account
- * (view of a category), direction and range. Never the search text: it often holds bank data
- * (counterparty, amount, IBAN).
+ * (view of a category), direction, statistics and range. Never the search text: it often
+ * holds bank data (counterparty, amount, IBAN).
  */
 export const TxFilter = z.object({
     cat: z.string().regex(CAT_LIST).refine((c) => c !== "all").optional(),
     scope: AccountScope.refine((s) => s !== "all").optional(),
     dir: z.enum(["in", "out"]).optional(),
+    stats: z.enum(["reportable", "internal"]).optional(),
     range: TxRange.optional(),
 });
 export type TxFilter = z.infer<typeof TxFilter>;
@@ -182,12 +188,13 @@ export function filterOf(s: TxSearch): TxFilter | undefined {
         if (s.scope !== "all") f.scope = s.scope;
     } else if (s.cat !== "all") f.cat = s.cat;
     if (s.dir !== "all") f.dir = s.dir;
+    if (s.stats !== "all") f.stats = s.stats;
     if (s.range) f.range = s.range;
     return Object.keys(f).length ? f : undefined;
 }
 
 const sameFilter = (a: TxFilter | undefined, b: TxFilter | undefined) =>
-    a?.cat === b?.cat && a?.scope === b?.scope && a?.dir === b?.dir && a?.range === b?.range;
+    a?.cat === b?.cat && a?.scope === b?.scope && a?.dir === b?.dir && a?.stats === b?.stats && a?.range === b?.range;
 
 /** The entries with that of one view replaced (newest last) or removed; beyond the limit the oldest go. */
 export function withView<T>(all: Record<TxViewKey, T>, view: TxViewKey, value: T | undefined): Record<TxViewKey, T> {

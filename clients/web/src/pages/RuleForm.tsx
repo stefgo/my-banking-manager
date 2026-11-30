@@ -2,8 +2,9 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowRight, Plus, Tag, Wallet, X } from "lucide-react";
 import { parsePattern, parseTemplate, parseTxQuery, routes, RULE_MAX_EDITS, RULE_MAX_EXTRACTS, ruleIssues, type RuleEdit, type RuleExtract, type RuleSourceField, type RuleTestResult, type TxEditField } from "@mbm/shared";
 import { call } from "../lib/api";
-import { useAccounts, useCategoryIndex, useRules } from "../lib/queries";
+import { useAccounts, useCategoryIndex, useGroups, useRules } from "../lib/queries";
 import { plural } from "../lib/format";
+import { ALL_ACCOUNTS, coveredValues, scopeMissing, scopeText, scopeValues, toggleScope, type RuleScope } from "../lib/ruleScope";
 import { categoryPath } from "../lib/tree";
 import { useSuggest } from "../lib/useSuggest";
 import { Button, Hint } from "../components/common";
@@ -13,11 +14,10 @@ import { useCategoryItems, useScopeItems } from "../components/pickItems";
 import { QueryHelp } from "../components/QueryHelp";
 import { SuggestList } from "../components/SuggestList";
 
-export interface RuleValues {
+export interface RuleValues extends RuleScope {
     name: string;
     query: string;
     categoryId: number | null;
-    accountIds: number[] | null;
     extracts: RuleExtract[];
     edits: RuleEdit[];
 }
@@ -72,7 +72,7 @@ function retypeEdit(e: RuleEdit, op: RuleEdit["op"]): RuleEdit {
 
 /** What keeps the extracts and actions from being evaluated yet; null when they can be tried. */
 function draftProblem(v: RuleValues): string | null {
-    if (v.accountIds?.length === 0) return "Bitte mindestens ein Konto wählen.";
+    if (scopeMissing(v)) return "Bitte mindestens ein Konto oder eine Gruppe wählen.";
     for (const e of v.extracts) {
         if (e.type === "pattern" && !e.pattern.trim()) return "Bitte ein Muster eingeben.";
         if (e.type === "separator" && (!e.separator || !e.parts.length)) return "Bitte Trennzeichen und Namen der Teile eingeben.";
@@ -235,15 +235,15 @@ export function RuleForm({
 }) {
     const { index } = useCategoryIndex();
     const accounts = useAccounts().data ?? [];
+    const groups = useGroups().data ?? [];
     const rules = useRules().data ?? [];
     const scopeItems = useScopeItems(true);
-    const accountItems = useMemo(() => scopeItems.filter((x) => x.value === "all" || x.value.startsWith("account:")).map((x) => ({ ...x, depth: 0 })), [scopeItems]);
     const catBase = useCategoryItems({ none: true });
     const catItems = useMemo(() => catBase.map((x) => (x.value === "none" ? { ...x, label: "Keine Kategorie setzen" } : x)), [catBase]);
     const [name, setName] = useState(initial?.name ?? "");
     const [query, setQuery] = useState(initial?.query ?? "");
     const [cat, setCat] = useState<number | null>(initial?.categoryId ?? null);
-    const [accountIds, setAccountIds] = useState<number[] | null>(initial?.accountIds === undefined ? null : initial.accountIds);
+    const [scope, setScope] = useState<RuleScope>(initial?.accountIds === undefined ? ALL_ACCOUNTS : { accountIds: initial.accountIds, groupIds: initial.groupIds ?? [] });
     const [extracts, setExtracts] = useState<RuleExtract[]>(initial?.extracts ?? []);
     const [edits, setEdits] = useState<RuleEdit[]>(initial?.edits ?? []);
     const [error, setError] = useState("");
@@ -253,7 +253,7 @@ export function RuleForm({
     const hints = useSuggest({ value: query, onChange: setQuery, inputRef: queryRef, mode: "rule" });
     const ids = useId();
 
-    const values: RuleValues = { name: name.trim(), query: query.trim(), categoryId: cat, accountIds, extracts, edits };
+    const values: RuleValues = { name: name.trim(), query: query.trim(), categoryId: cat, ...scope, extracts, edits };
     const check = parseTxQuery(values.query, { mode: "rule" });
     const structural = draftProblem(values);
     const canTry = !!values.query && check.ok && !structural;
@@ -279,14 +279,9 @@ export function RuleForm({
         return r ? r.name || r.query : "Regel";
     };
 
-    const toggleAccount = (v: string) => {
-        if (v === "all") return setAccountIds(null);
-        const id = Number(v.slice("account:".length));
-        const now = accountIds ?? [];
-        const next = now.includes(id) ? now.filter((x) => x !== id) : [...now, id];
-        setAccountIds(next.length ? next : null);
-    };
-    const accountText = accountIds === null ? "Alle Konten" : accountIds.length === 0 ? "Konto fehlt" : accountIds.map((id) => accounts.find((a) => a.id === id)?.name ?? "Konto").join(", ");
+    const covered = coveredValues(scope, groups, accounts);
+    const accountItems = scopeItems.map((x) => (covered.has(x.value) ? { ...x, hint: x.hint ? <>{x.hint} · über Gruppe</> : "über Gruppe" } : x));
+    const accountText = scopeText(scope, groups, accounts) || "Alle Konten";
 
     const save = async (run: boolean) => {
         if (busy) return;
@@ -323,11 +318,11 @@ export function RuleForm({
                 <span>Gilt für</span>
                 <Picker
                     items={accountItems}
-                    selected={accountIds === null ? ["all"] : accountIds.map((id) => `account:${id}`)}
-                    onPick={toggleAccount}
-                    placeholder="Konto suchen …"
+                    selected={scopeValues(scope)}
+                    onPick={(v) => setScope(toggleScope(scope, v, groups, accounts))}
+                    placeholder="Konto oder Gruppe suchen …"
                     trigger={
-                        <PickerButton aria-label="Konten der Regel" set={accountIds !== null} icon={<Ic icon={Wallet} size={14} />}>
+                        <PickerButton aria-label="Konten und Gruppen der Regel" set={scope.accountIds !== null} icon={<Ic icon={Wallet} size={14} />}>
                             <span className="picker-text" title={accountText}>{accountText}</span>
                         </PickerButton>
                     }

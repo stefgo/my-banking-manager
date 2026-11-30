@@ -69,6 +69,7 @@ text { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "L
 <path class="edge setnull" d="M1200,404 L1200,340.5" marker-end="url(#head-plain)"/>
 <path class="edge setnull" d="M1200,238 L1200,295.5" marker-end="url(#head-plain)"/>
 <path class="edge cascade" d="M1200,492.5 L1200,436" marker-end="url(#head-plain)"/>
+<path class="edge cascade" d="M1032.1,492.5 L1162.9,436" marker-end="url(#head-plain)"/>
 <g class="d-user">
 <rect class="box" x="11" y="25.5" width="178" height="45" rx="7"/>
 <rect class="stripe" x="11" y="25.5" width="5" height="45" rx="2"/>
@@ -200,6 +201,12 @@ text { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "L
 <rect class="stripe" x="1111" y="492.5" width="5" height="45" rx="2"/>
 <text class="name" x="1202" y="513" text-anchor="middle">rule_accounts</text>
 <text class="sub" x="1202" y="527" text-anchor="middle">→ accounts</text>
+</g>
+<g class="d-cat">
+<rect class="box" x="891" y="492.5" width="178" height="45" rx="7"/>
+<rect class="stripe" x="891" y="492.5" width="5" height="45" rx="2"/>
+<text class="name" x="982" y="513" text-anchor="middle">rule_groups</text>
+<text class="sub" x="982" y="527" text-anchor="middle">→ account_groups</text>
 </g>
 <g class="d-ord">
 <rect class="box" x="451" y="391" width="178" height="58" rx="7"/>
