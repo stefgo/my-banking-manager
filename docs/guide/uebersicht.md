@@ -12,7 +12,7 @@ zusammenstellt.
 | Karte | Zeigt |
 |---|---|
 | **Saldo mit Verlauf** | Saldo eines Kontos, einer Gruppe oder aller Konten, die Änderung seit Monatsbeginn und den Verlauf über 30 oder 90 Tage. Die gestrichelte Linie ist die Vorschau aus den Dauer- und Terminaufträgen. |
-| **Kontogruppen** | Den Kontenbaum mit den Summen je Gruppe, bis zu vier Ebenen tief |
+| **Kontogruppen** | Die Kontogruppen mit ihren Summen, bis zu vier Ebenen tief, ohne die einzelnen Konten |
 | **Letzte Umsätze** | Die neuesten Umsätze, auf Wunsch nur eines Kontos, einer Kategorie oder nur vorgemerkte |
 | **Eingänge und Ausgaben** | Summen im Monat, Vormonat oder in 30 bzw. 90 Tagen, ohne Umbuchungen zwischen eigenen Konten und ohne [zurückgegebene Lastschriften](umsaetze.md#details-eines-umsatzes) |
 | **Demnächst** | Die nächsten Termine der Dauer- und Terminaufträge |
@@ -20,6 +20,11 @@ zusammenstellt.
 
 [Aufgelöste Konten](konten.md#konto-auflösen) zählen in keinem Saldo mit. Ohne ein offenes Konto
 zeigen „Saldo mit Verlauf“ und „Kontogruppen“ keinen Betrag.
+
+Bei „Kontogruppen“ legst du für Gruppen ohne Konten und für Gruppen mit nur aufgelösten Konten getrennt
+fest, ob die Karte sie anzeigt, ausblendet oder nur diese zeigt. Untergruppen zählen dabei mit. Steht
+beides auf „Nur diese“, zeigt die Karte beide Arten. Fehlt eine übergeordnete Gruppe in der Karte, rücken
+ihre Untergruppen auf.
 
 **Karte hinzufügen** und **Anordnen** stehen unter den Karten. Das Menü `…` einer Karte stellt
 Konto, Zeitraum, Anzahl und Titel ein. Beim Anordnen ziehst du Karten an ihren Platz und änderst

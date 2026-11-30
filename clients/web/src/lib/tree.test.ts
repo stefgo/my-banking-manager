@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Account, AccountGroup, Category } from "@mbm/shared";
-import { accountTree, accountsInScope, accountsInTreeOrder, categoryColor, categoryPath, categorySubtree, childRows, countsInStats, dropPosition, hasBalance, indexCategories, inScope, isInSubtree, scopeName, subtreeHasNone, sumBalance } from "./tree";
+import { accountTree, accountsInScope, accountsInTreeOrder, categoryColor, categoryPath, categorySubtree, childRows, countsInStats, dropPosition, groupRows, hasBalance, indexCategories, inScope, isInSubtree, scopeName, subtreeHasNone, sumBalance } from "./tree";
 
 const NO_INFO = { attributes: [], notes: "" };
 const group = (id: number, parentId: number | null, position: number, name = `G${id}`): AccountGroup => ({ id, parentId, name, icon: "folder", color: "neutral", position, info: NO_INFO });
@@ -63,6 +63,35 @@ describe("balances", () => {
         expect(of("group:2", one)).toBe(false);
         // All closed, also in the subgroup
         expect(of("group:1", one.map(closed))).toBe(false);
+    });
+});
+
+describe("groupRows", () => {
+    // 1 open ( 2 open, 3 empty, 4 closed ( 5 empty ) ), 6 empty, 7 closed
+    const gs = [group(1, null, 0), group(2, 1, 0), group(3, 1, 1), group(4, 1, 2), group(5, 4, 0), group(6, null, 1), group(7, null, 2)];
+    const gone = (id: number, groupId: number) => ({ ...account(id, groupId, 0), closedOn: "2026-11-01" });
+    const as = [account(10, 2, 0, 500), gone(11, 4), gone(12, 7), account(13, null, 9, 50)];
+    const rows = (cfg: Partial<Parameters<typeof groupRows>[2]> = {}) =>
+        groupRows(gs, as, { rootGroupId: null, depth: 4, empty: "show", closed: "show", ...cfg }).map((r) => `${r.group.id}@${r.depth}`);
+
+    it("lists groups alone, down to the depth", () => {
+        expect(rows()).toEqual(["1@0", "2@1", "3@1", "4@1", "5@2", "6@0", "7@0"]);
+        expect(rows({ depth: 2 })).toEqual(["1@0", "2@1", "3@1", "4@1", "6@0", "7@0"]);
+        expect(rows({ rootGroupId: 4 })).toEqual(["5@0"]);
+    });
+
+    it("hides empty groups and groups with closed accounts alone", () => {
+        expect(rows({ empty: "hide" })).toEqual(["1@0", "2@1", "4@1", "7@0"]);
+        // The empty group below the closed one moves up
+        expect(rows({ closed: "hide" })).toEqual(["1@0", "2@1", "3@1", "5@1", "6@0"]);
+        expect(rows({ empty: "hide", closed: "hide" })).toEqual(["1@0", "2@1"]);
+    });
+
+    it("shows just one kind, or both", () => {
+        expect(rows({ empty: "only" })).toEqual(["3@0", "5@0", "6@0"]);
+        expect(rows({ closed: "only" })).toEqual(["4@0", "7@0"]);
+        expect(rows({ closed: "only", empty: "hide", depth: 1 })).toEqual(["4@0", "7@0"]);
+        expect(rows({ empty: "only", closed: "only" })).toEqual(["3@0", "4@0", "5@1", "6@0", "7@0"]);
     });
 });
 
