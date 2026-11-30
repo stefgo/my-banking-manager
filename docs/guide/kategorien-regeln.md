@@ -18,7 +18,9 @@ Diagramm ein (siehe [Verlauf](umsaetze.md#verlauf)).
   Kategorie. Auch „Ohne Kategorie“ lässt sich an einen anderen Platz im Baum ziehen.
 - **Symbol und Farbe:** Eine Unterkategorie ohne eigene Farbe nimmt die ihrer Oberkategorie.
 - **Nicht in Auswertungen:** Eine Kategorie wie „Umbuchung“ zählt nicht zu Eingängen und
-  Ausgaben. So zählt Geld, das du zwischen eigenen Konten verschiebst, nicht als Ausgabe.
+  Ausgaben. So zählt Geld, das du zwischen eigenen Konten verschiebst, nicht als Ausgabe. Die
+  Einstellung gilt nur für die Kategorie selbst, jede Unterkategorie hat ihre eigene. Umsätze ohne
+  Kategorie zählen immer.
 - **Löschen:** Die Umsätze wandern in eine andere Kategorie oder werden „Ohne Kategorie“.
 
 ## Regeln
