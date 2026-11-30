@@ -57,3 +57,5 @@ Nothing inside an HTML comment is published.
 - **Von der Übersicht zu den Umsätzen:** In der Karte „Eingänge und Ausgaben“ („Dieser Monat“) öffnet ein
   Klick auf einen Betrag oder auf „Umsätze“ genau die Umsätze, die sie zählt. „Kategorie im Monat“ öffnet
   ihre Kategorie jetzt mit dem Zeitraum und dem Konto der Karte.
+- **Reihenfolge in der Seitenleiste:** „Suchen“ steht jetzt etwas abgesetzt unter der Navigation:
+  Übersicht, Umsätze, Überweisen, Aufträge, Suchen. Das gilt auch für die eingeklappte Symbolleiste.

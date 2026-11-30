@@ -53,9 +53,6 @@ export function Sidebar({ me, collapsed }: { me: Me; collapsed: boolean }) {
                 <aside id="sidebar" className="rail" aria-label="Navigation">
                     <SidebarToggle collapsed />
                     <span className="mark" aria-hidden="true"><Mark size={17} /></span>
-                    <button type="button" className="rail-btn" onClick={() => ui.open({ kind: "palette" })} aria-label="Suchen" title={withKeys("Konten, Umsätze und Befehle suchen", "palette")}>
-                        <Ic icon={Search} size={17} />
-                    </button>
                     <nav className="rail-nav">
                         {NAV.map(([to, label, icon, key]) => (
                             <Link key={to} to={to} search={searchFor(to)} className={`rail-btn${dotFor(to)}${badgeFor(to) ? " has-badge" : ""}`} aria-label={railLabel(to, label)} title={withKeys(label, key)} aria-current={path === to ? "page" : undefined} activeOptions={{ exact: true }}>
@@ -64,6 +61,9 @@ export function Sidebar({ me, collapsed }: { me: Me; collapsed: boolean }) {
                             </Link>
                         ))}
                     </nav>
+                    <button type="button" className="rail-btn rail-search" onClick={() => ui.open({ kind: "palette" })} aria-label="Suchen" title={withKeys("Konten, Umsätze und Befehle suchen", "palette")}>
+                        <Ic icon={Search} size={17} />
+                    </button>
                     <div className="rail-foot">
                         <SyncAllButton className="rail-btn" size={17} />
                         <PrivacyButton privacy={privacy} className="rail-btn" />
@@ -92,7 +92,6 @@ export function Sidebar({ me, collapsed }: { me: Me; collapsed: boolean }) {
                 </Link>
             </div>
             <div className="sb-nav">
-                <SearchButton />
                 <nav className="nav">
                     {NAV.map(([to, label, icon, key]) => (
                         <Link key={to} to={to} search={searchFor(to)} className={[dotFor(to).trim(), badgeFor(to) ? "has-badge" : ""].filter(Boolean).join(" ") || undefined} aria-current={path === to ? "page" : undefined} activeOptions={{ exact: true }}>
@@ -104,6 +103,7 @@ export function Sidebar({ me, collapsed }: { me: Me; collapsed: boolean }) {
                         </Link>
                     ))}
                 </nav>
+                <SearchButton />
             </div>
 
             <div className="sb-scroll">
