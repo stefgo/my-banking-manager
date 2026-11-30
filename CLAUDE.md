@@ -14,8 +14,9 @@ Maßgeblich für das Design ist der Web-Client selbst. Antworten an den Nutzer a
 - **Alle lokal gespeicherten Daten sind verschlüsselt.** Nichts Unverschlüsseltes auf die Platte,
   keine Bankdaten oder Geheimnisse in Logs. Clients speichern keine Bankdaten (auch nicht im
   Browser-Speicher). Einzige Ausnahme: reine Ansichtswerte ohne Bank- oder Personenbezug (IDs, feste
-  Auswahlwerte, Ja/Nein: Breite und Klappzustände der Seitenleiste, „Verlauf“, Filter der Umsatzliste
-  je Konto, zuletzt gezeigte Ansicht der Umsätze) liegen unverschlüsselt im `localStorage` des Browsers. Nie Namen, Beträge oder Suchtexte.
+  Auswahlwerte, Ja/Nein: Breite und Klappzustände der Seitenleiste, „Verlauf“, „Infos“ und Filter der
+  Umsatzliste je Konto, Gruppe und Kategorie, zuletzt gezeigte Ansicht der Umsätze) liegen unverschlüsselt
+  im `localStorage` des Browsers. Nie Namen, Beträge oder Suchtexte.
   Öffentliche Verzeichnisse ohne Bank- oder Personenbezug (BLZ-Verzeichnis der Bundesbank,
   `<dataDir>/blz.json`) liegen unverschlüsselt, lesbar formatiert.
 - **Trennung:** Nur der Server speichert, nur Konnektoren sprechen mit Banken, Clients sprechen nur
@@ -47,7 +48,8 @@ npm run screenshots              # Bilder in docs/assets/screenshots/ (scripts/s
   Client → `npm run contracts`.
 - Neue Migration: Tabellen und Spalten in `docs/datenbankmodell.md` nachtragen (prüft
   `server/src/db/schemaDocs.test.ts`); neue Tabelle oder Fremdschlüssel auch in
-  `scripts/diagrams/figures.ts`, dann `npm run diagrams`.
+  `scripts/diagrams/figures.ts`, dann `npm run diagrams`. Neue Tabelle mit eigener `id`:
+  `INTEGER PRIMARY KEY AUTOINCREMENT` (IDs nie neu vergeben; Ausnahmen prüft `migrations.test.ts`).
 - Änderungen meldet der Server per `events.changed(<topics>)`; der Client lädt diese Themen neu.
 - Beträge in Cent, Daten als `JJJJ-MM-TT`. UI-Texte Deutsch, Code und Kommentare Englisch.
 - Commits: Conventional Commits mit deutschem Betreff (`feat: …`, `fix(umsätze): …`), Bruch nur

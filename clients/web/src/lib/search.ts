@@ -1,5 +1,5 @@
 // Filters of the transaction view live in the URL: back/forward and bookmarks work. The search
-// text does not: it often holds bank data and stays in memory (`ui.search`).
+// text does not: it often holds bank data and stays in memory (`ui.searches`).
 
 import { z } from "zod";
 import { AccountScope, TxRange } from "@mbm/shared";
@@ -32,6 +32,18 @@ export function catParam(list: string[]): string | undefined {
 /** Shows the view of one category (picked in the sidebar) instead of the account view. */
 export function isCategoryView(s: TxSearch): boolean {
     return s.ctx === "cat" && /^(none|\d+)$/.test(s.cat);
+}
+
+/**
+ * The view a search shows, as the key of everything that belongs to one view alone: "all", an
+ * account, a group or a category ("category:none" is "Ohne Kategorie"). The filters, the search
+ * text and the head of one view never change another one.
+ */
+export const TxViewKey = z.string().regex(/^(all|account:\d+|group:\d+|category:(\d+|none))$/);
+export type TxViewKey = z.infer<typeof TxViewKey>;
+
+export function viewKeyOf(s: TxSearch): TxViewKey {
+    return isCategoryView(s) ? `category:${s.cat}` : s.scope;
 }
 
 export const DEFAULT_TX_SEARCH: TxSearch = { scope: "all", cat: "all", dir: "all", ctx: "acc" };
@@ -68,12 +80,11 @@ export function compactTxSearch(s: Partial<TxSearch>): Partial<TxSearch> {
 
 /**
  * How the list is entered; every place that opens it says which kind it is:
- * - `account` / `category`: picked in the sidebar. The search stays (look up "rewe" in several
- *   accounts); an account brings its kept filters, a category starts without filters.
- * - `show`: from outside the list (overview, settings, new account). The search is cleared, the
- *   list shows what was asked for, an account without filters its kept ones.
- * - `query`: with a search of its own (palette, rule). It replaces the search, and the list shows
- *   what that search looked through: all accounts, all dates, no other filters.
+ * - `account` / `category`: picked in the sidebar. The view shows its own search and kept filters.
+ * - `show`: from outside the list (overview, settings, new account). The search of the view is
+ *   cleared, the list shows what was asked for, a view without filters its kept ones.
+ * - `query`: with a search of its own (palette, rule). It replaces the search of "Alle Konten", and
+ *   the list shows what that search looked through: all accounts, all dates, no other filters.
  */
 export type TxEntry =
     | { kind: "account"; scope: AccountScope }
@@ -82,20 +93,20 @@ export type TxEntry =
     | { kind: "query"; q: string };
 
 /**
- * The URL filters of an entry and the new search text (undefined: the search stays). `kept` are
- * the filters this browser keeps per account; an entry never changes them.
+ * The URL filters of an entry and the new search text of its view (undefined: its own stays).
+ * `kept` are the filters this browser keeps per view; an entry never changes them.
  */
 export function txEntry(e: TxEntry, kept: TxFilters = {}): { search: Partial<TxSearch>; q?: string } {
-    // An account view without filters of its own shows the kept ones
+    // A view entered without filters shows the kept ones
     const withKept = (s: Partial<TxSearch>) => {
         const full = parseTxSearch(s as Record<string, unknown>);
-        return compactTxSearch(keepsFilters(full) && !filterOf(full) ? { ...full, ...kept[full.scope] } : full);
+        return compactTxSearch(filterOf(full) ? full : { ...full, ...kept[viewKeyOf(full)] });
     };
     switch (e.kind) {
         case "account":
             return { search: withKept({ scope: e.scope }) };
         case "category":
-            return { search: compactTxSearch({ cat: e.cat, ctx: "cat" }) };
+            return { search: withKept({ cat: e.cat, ctx: "cat" }) };
         case "show":
             return { search: withKept(e.search ?? {}), q: "" };
         case "query":
@@ -128,9 +139,9 @@ export interface KnownNodes {
 }
 
 /**
- * Where "Umsätze" leads: the last view, entered as from the sidebar (an account with its kept
- * filters, the search stays), or the hint to pick one when there is none or it is gone. A view
- * whose list is still loading counts as there.
+ * Where "Umsätze" leads: the last view, entered as from the sidebar (with its kept filters and its
+ * search), or the hint to pick one when there is none or it is gone. A view whose list is still
+ * loading counts as there.
  */
 export function txHome(last: TxView | null, known: KnownNodes, kept: TxFilters = {}): Partial<TxSearch> {
     const m = last ? /^(account|group|category):(\d+|none)$/.exec(last) : null;
@@ -139,56 +150,100 @@ export function txHome(last: TxView | null, known: KnownNodes, kept: TxFilters =
     const set = kind === "account" ? known.accounts : kind === "group" ? known.groups : known.categories;
     const exists = id === "none" ? kind === "category" : !set || set.has(Number(id));
     if (!exists) return { view: "none" };
-    return kind === "category" ? txEntry({ kind: "category", cat: id }).search : txEntry({ kind: "account", scope: `${kind}:${id}` as AccountScope }, kept).search;
+    return txEntry(kind === "category" ? { kind, cat: id } : { kind: "account", scope: `${kind}:${id}` }, kept).search;
 }
 
-// ---------- Filters kept per account ----------
+// ---------- Filters kept per view ----------
 
 /**
- * The filters of the account view that this browser keeps per account, group or "all": category,
- * direction and range. Never the search text: it often holds bank data (counterparty, amount, IBAN).
+ * The filters this browser keeps per view: category (view of an account, a group or "all"), account
+ * (view of a category), direction and range. Never the search text: it often holds bank data
+ * (counterparty, amount, IBAN).
  */
 export const TxFilter = z.object({
     cat: z.string().regex(CAT_LIST).refine((c) => c !== "all").optional(),
+    scope: AccountScope.refine((s) => s !== "all").optional(),
     dir: z.enum(["in", "out"]).optional(),
     range: TxRange.optional(),
 });
 export type TxFilter = z.infer<typeof TxFilter>;
 
-export const MAX_KEPT_FILTERS = 500;
+/** Most views this browser keeps something for. */
+export const MAX_KEPT_VIEWS = 500;
 export const TxFilters = z
-    .record(AccountScope, TxFilter)
-    .refine((r) => Object.keys(r).length <= MAX_KEPT_FILTERS);
+    .record(TxViewKey, TxFilter)
+    .refine((r) => Object.keys(r).length <= MAX_KEPT_VIEWS);
 export type TxFilters = z.infer<typeof TxFilters>;
 
-/** Only the account view keeps filters; the view of a category does not. */
-export function keepsFilters(s: TxSearch): boolean {
-    return s.ctx === "acc";
-}
-
-/** The kept filters of a view; undefined when none is set. */
+/** The filters a search sets in its view, without what the view itself is; undefined when none is set. */
 export function filterOf(s: TxSearch): TxFilter | undefined {
     const f: TxFilter = {};
-    if (s.cat !== "all") f.cat = s.cat;
+    if (isCategoryView(s)) {
+        if (s.scope !== "all") f.scope = s.scope;
+    } else if (s.cat !== "all") f.cat = s.cat;
     if (s.dir !== "all") f.dir = s.dir;
     if (s.range) f.range = s.range;
     return Object.keys(f).length ? f : undefined;
 }
 
 const sameFilter = (a: TxFilter | undefined, b: TxFilter | undefined) =>
-    a?.cat === b?.cat && a?.dir === b?.dir && a?.range === b?.range;
+    a?.cat === b?.cat && a?.scope === b?.scope && a?.dir === b?.dir && a?.range === b?.range;
 
-/**
- * The kept filters with those of one scope replaced (newest last) or removed when none is set;
- * beyond the limit the oldest entries go. The same object when nothing changes.
- */
-export function withFilter(all: TxFilters, scope: AccountScope, f: TxFilter | undefined): TxFilters {
-    if (sameFilter(all[scope], f)) return all;
-    const next = Object.fromEntries(Object.entries(all).filter(([k]) => k !== scope)) as TxFilters;
-    if (!f) return next;
-    next[scope] = f;
-    const keys = Object.keys(next);
-    return keys.length > MAX_KEPT_FILTERS ? Object.fromEntries(keys.slice(-MAX_KEPT_FILTERS).map((k) => [k, next[k as AccountScope]!])) : next;
+/** The entries with that of one view replaced (newest last) or removed; beyond the limit the oldest go. */
+export function withView<T>(all: Record<TxViewKey, T>, view: TxViewKey, value: T | undefined): Record<TxViewKey, T> {
+    const entries = Object.entries(all).filter(([k]) => k !== view);
+    if (value !== undefined) entries.push([view, value]);
+    return Object.fromEntries(entries.slice(-MAX_KEPT_VIEWS));
+}
+
+/** The kept filters with those of one view replaced or removed; the same object when nothing changes. */
+export function withFilter(all: TxFilters, view: TxViewKey, f: TxFilter | undefined): TxFilters {
+    return sameFilter(all[view], f) ? all : withView(all, view, f);
+}
+
+// ---------- What no longer exists ----------
+
+/** Every account, group and category there is; all three lists must be loaded. */
+export type AllNodes = Required<KnownNodes>;
+
+const scopeExists = (scope: AccountScope, known: AllNodes): boolean => {
+    const [kind, id] = scope.split(":");
+    return kind === "all" || (kind === "account" ? known.accounts : known.groups).has(Number(id));
+};
+
+const categoryExists = (cat: string, known: AllNodes): boolean => cat === "none" || known.categories.has(Number(cat));
+
+/** Does the account, group or category of a view still exist? */
+export function viewExists(view: TxViewKey, known: AllNodes): boolean {
+    return view.startsWith("category:") ? categoryExists(view.slice("category:".length), known) : scopeExists(view, known);
+}
+
+/** The entries of views that still exist; the same object when all do. */
+export function pruneViews<T>(all: Readonly<Record<TxViewKey, T>>, known: AllNodes): Readonly<Record<TxViewKey, T>> {
+    const entries = Object.entries(all);
+    const kept = entries.filter(([view]) => viewExists(view, known));
+    return kept.length === entries.length ? all : Object.fromEntries(kept);
+}
+
+/** Filters without accounts, groups and categories that no longer exist; the same object when all do. */
+export function cleanFilter(f: TxFilter, known: AllNodes): TxFilter {
+    const list = catList(f.cat ?? "all");
+    const cats = list.filter((c) => categoryExists(c, known));
+    const scopeGone = f.scope !== undefined && !scopeExists(f.scope, known);
+    if (cats.length === list.length && !scopeGone) return f;
+    const { cat: _cat, scope, ...rest } = f;
+    const cat = catParam(cats);
+    return { ...rest, ...(cat !== undefined && { cat }), ...(scope !== undefined && !scopeGone && { scope }) };
+}
+
+/** The kept filters of views and nodes that still exist; the same object when all do. */
+export function pruneFilters(all: TxFilters, known: AllNodes): TxFilters {
+    let out: TxFilters = pruneViews(all, known);
+    for (const [view, f] of Object.entries(out)) {
+        const clean = cleanFilter(f, known);
+        if (clean !== f) out = withFilter(out, view, Object.keys(clean).length ? clean : undefined);
+    }
+    return out;
 }
 
 export const RANGE_LABELS: Record<TxRange, string> = {

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { z } from "zod";
 import { AccountScope, Id } from "@mbm/shared";
 import { TxFilters, TxView } from "./search";
-import { CHART_STYLE_IDS, SERIES_GROUP_IDS } from "./seriesGroups";
+import { TxHeads } from "./txHead";
 
 /**
  * Settings this browser keeps for itself in localStorage. Only operating values without any bank
@@ -18,17 +18,11 @@ export const LOCAL_SETTINGS = {
     collapsedGroups: { schema: z.array(Id).max(1000), default: [] as number[] },
     /** Categories unfolded in the sidebar. */
     expandedCategories: { schema: z.array(Id).max(1000), default: [] as number[] },
-    /** "Verlauf" (balance chart) in the header of the transaction list. */
-    showBalanceChart: { schema: z.boolean(), default: false },
-    /** Grouping of that chart: daily balances or averages per month, quarter or year. */
-    balanceChartGroup: { schema: z.enum(SERIES_GROUP_IDS), default: "day" as (typeof SERIES_GROUP_IDS)[number] },
-    /** That chart as bars or as a line. */
-    balanceChartStyle: { schema: z.enum(CHART_STYLE_IDS), default: "bar" as (typeof CHART_STYLE_IDS)[number] },
-    /** "Infos" (own information of the node) in the header of the transaction list. */
-    showInfo: { schema: z.boolean(), default: false },
+    /** "Verlauf" and "Infos" in the head of the transaction list per account, group, category or "all". */
+    txHeads: { schema: TxHeads, default: {} as TxHeads },
     /** Account, group or "all" shown on the orders page. */
     ordersScope: { schema: AccountScope, default: "all" },
-    /** Filters of the transaction list per account, group or "all" (no search text). */
+    /** Filters of the transaction list per account, group, category or "all" (no search text). */
     txFilters: { schema: TxFilters, default: {} as TxFilters },
     /** The last account, group or category shown in the transaction list (see `txHome`). */
     lastTxView: { schema: TxView.nullable(), default: null as TxView | null },
@@ -38,6 +32,8 @@ export type LocalSettingKey = keyof typeof LOCAL_SETTINGS;
 export type LocalSettings = { [K in LocalSettingKey]: z.infer<(typeof LOCAL_SETTINGS)[K]["schema"]> };
 
 const PREFIX = "mbm.";
+/** Keys of earlier versions: one head for every view; `txHeads` replaced them. */
+const OBSOLETE = ["showBalanceChart", "balanceChartGroup", "balanceChartStyle", "showInfo"];
 const listeners = new Set<() => void>();
 const cache = new Map<LocalSettingKey, unknown>();
 
@@ -77,6 +73,15 @@ export function writeLocalSetting<K extends LocalSettingKey>(key: K, value: Loca
         // full or blocked storage: the value lasts until the page reloads
     }
     for (const l of listeners) l();
+}
+
+/** Removes what earlier versions stored and nothing reads any more. */
+export function dropObsoleteSettings(): void {
+    try {
+        for (const key of OBSOLETE) storage()?.removeItem(PREFIX + key);
+    } catch {
+        // blocked storage: nothing to remove
+    }
 }
 
 function subscribe(listener: () => void): () => void {

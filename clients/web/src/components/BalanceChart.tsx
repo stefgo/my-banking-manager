@@ -1,7 +1,8 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type MouseHandlerDataParam } from "recharts";
 import type { AccountScope, TxDateBounds, TxRange } from "@mbm/shared";
-import { useFlows, useSeries, type FlowFilter } from "../lib/queries";
+import type { FlowDay } from "../lib/listFlows";
+import { useFlows, useSeries } from "../lib/queries";
 import { dateText, dayLabel, fmt, monthYear, shortDate, shortEuro } from "../lib/format";
 import { axisLayout, groupFlows, groupPointLabel, groupSeries, groupSums, niceScale, periodLabel, periodOf, type ChartStyle, type FlowGroupPoint, type GroupPoint, type SeriesGroup } from "../lib/seriesGroups";
 
@@ -9,8 +10,8 @@ type ChartPoint = { date: string; balance?: number; forecast?: number; group?: G
 /** The days a picked value covers. */
 export type ChartPeriod = { from: string; to: string };
 type PickHandler = (period: ChartPeriod) => void;
-/** What bars and line show: the balance of the accounts, or the sum of the bookings `filter` keeps (a category). */
-export type ChartMeasure = "balance" | "sum";
+/** What bars and line show: the balance of the accounts, or the sum of the bookings found. */
+type ChartMeasure = "balance" | "sum";
 
 const AXIS_WIDTH = 64;
 const MARGIN = { top: 8, right: 0, bottom: 0, left: 0 };
@@ -22,9 +23,10 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
  * `height: "fill"` takes the room left in a flex column (a card of fixed height).
  * With `group` every value has its own place, as a bar or a point of the line (`chartStyle`): daily balances
  * or averages per month, quarter or year; when they do not fit, the plot scrolls sideways under a fixed amount axis.
- * `chartStyle` "flow" shows instead the income and expenses of each period as bars, their total as a line; only these
- * follow `filter`, the balance stays the account's.
- * With `measure` "sum" bars and line show instead the total of the bookings `filter` keeps per day, month, quarter or year.
+ * `chartStyle` "flow" shows instead the income and expenses of each period as bars, their total as a line, counted as
+ * the cashflow does.
+ * `flows` are the bookings of a list that search or filters narrow (or of a category): bars and line then show their
+ * total per day, month, quarter or year, "flow" their income and expenses.
  * `onPick` gets the days of the value clicked, anywhere in its column; a value of the forecast is not picked.
  */
 export function BalanceChart(props: {
@@ -32,25 +34,25 @@ export function BalanceChart(props: {
     days?: number;
     range?: TxRange;
     span?: TxDateBounds;
-    filter?: FlowFilter;
+    flows?: readonly FlowDay[];
     height?: number | "fill";
     forecastDays?: number;
     group?: SeriesGroup;
     chartStyle?: ChartStyle;
-    measure?: ChartMeasure;
     onPick?: PickHandler;
 }) {
-    if (props.chartStyle === "flow") return <FlowChart {...props} group={props.group ?? "day"} />;
-    return props.measure === "sum" ? <SumChart {...props} group={props.group ?? "day"} /> : <BalanceSeriesChart {...props} />;
+    const { flows, group = "day", chartStyle = "bar", height = 210, onPick } = props;
+    if (flows) return <FlowsChart flows={flows} group={group} chartStyle={chartStyle} height={height} onPick={onPick} />;
+    if (chartStyle === "flow") return <CashflowChart {...props} group={group} />;
+    return <BalanceSeriesChart {...props} />;
 }
 
-/** Income and expenses per period as bars up and down, the total of each period as a line; own transfers left out unless `filter` picks them. */
-function FlowChart({
+/** Income and expenses of the accounts per period; own transfers left out. */
+function CashflowChart({
     scope,
     days = 90,
     range,
     span,
-    filter,
     height = 210,
     group,
     onPick,
@@ -59,50 +61,26 @@ function FlowChart({
     days?: number;
     range?: TxRange;
     span?: TxDateBounds;
-    filter?: FlowFilter;
     height?: number | "fill";
     group: SeriesGroup;
     onPick?: PickHandler;
 }) {
-    const flows = useFlows(scope, days, range, span, filter);
+    const flows = useFlows(scope, days, range, span);
+    return <FlowsChart flows={flows.data?.points ?? NO_FLOWS} group={group} chartStyle="flow" height={height} onPick={onPick} />;
+}
+
+const NO_FLOWS: readonly FlowDay[] = [];
+
+/** Per period income and expenses as bars up and down with their total as a line ("flow"), or the total alone as bars or a line. */
+function FlowsChart({ flows, group, chartStyle, height, onPick }: { flows: readonly FlowDay[]; group: SeriesGroup; chartStyle: ChartStyle; height: number | "fill"; onPick?: PickHandler }) {
     const id = useId().replace(/:/g, "");
     const points = useMemo<ChartPoint[]>(
-        () => groupFlows(flows.data?.points ?? [], group).map((f) => ({ date: f.date, income: f.income, expenses: f.expenses, net: f.net, flow: f })),
-        [flows.data, group],
+        () =>
+            chartStyle === "flow"
+                ? groupFlows(flows, group).map((f) => ({ date: f.date, income: f.income, expenses: f.expenses, net: f.net, flow: f }))
+                : groupSums(flows, group).map((g) => ({ date: g.date, balance: g.balance, group: g })),
+        [flows, group, chartStyle],
     );
-    const style = height === "fill" ? undefined : ({ "--ch": `${height}px` } as React.CSSProperties);
-    return (
-        <div className={`chart-wrap amt ${onPick ? "pick" : ""}`} style={style}>
-            {points.length > 0 && <ScrollingChart id={id} points={points} group={group} chartStyle="flow" hasForecast={false} onPick={onPick} />}
-        </div>
-    );
-}
-
-/** Total of the bookings `filter` keeps per period, as bars or a line; own transfers left out unless `filter` picks them. */
-function SumChart({
-    scope,
-    days = 90,
-    range,
-    span,
-    filter,
-    height = 210,
-    group,
-    chartStyle = "bar",
-    onPick,
-}: {
-    scope: AccountScope;
-    days?: number;
-    range?: TxRange;
-    span?: TxDateBounds;
-    filter?: FlowFilter;
-    height?: number | "fill";
-    group: SeriesGroup;
-    chartStyle?: ChartStyle;
-    onPick?: PickHandler;
-}) {
-    const flows = useFlows(scope, days, range, span, filter);
-    const id = useId().replace(/:/g, "");
-    const points = useMemo<ChartPoint[]>(() => groupSums(flows.data?.points ?? [], group).map((g) => ({ date: g.date, balance: g.balance, group: g })), [flows.data, group]);
     const style = height === "fill" ? undefined : ({ "--ch": `${height}px` } as React.CSSProperties);
     return (
         <div className={`chart-wrap amt ${onPick ? "pick" : ""}`} style={style}>

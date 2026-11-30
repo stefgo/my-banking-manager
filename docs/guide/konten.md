@@ -243,7 +243,8 @@ Rechtsklick. Dort benennst du ein Konto direkt in der Zeile um; ein Klick auf se
 Symbol und Farbe. Nur verschieben kannst du es dort nicht, das geht im Kontenbaum.
 
 **Infos** sind eigene Merkmale und Notizen zu einem Konto, einer Gruppe oder Kategorie, etwa
-Kontoinhaber oder Ansprechpartner.
+Kontoinhaber oder Ansprechpartner. Ob der Kopf der Umsätze sie zeigt, wählst du
+[je Ansicht](umsaetze.md#eigene-anzeige-je-konto-gruppe-und-kategorie).
 
 **Vom Bankzugang lösen** (unter **Einstellungen → Konten**, Symbol in der Zeile des Kontos) macht
 aus einem Bankkonto ein Offline-Konto mit allen Buchungen oder löscht es; die Bank meldet es dann

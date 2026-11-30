@@ -19,6 +19,7 @@ import { paypalFunding } from "./0016-paypal-funding.js";
 import { bookingEdits } from "./0017-booking-edits.js";
 import { psd2AccountConsents } from "./0018-psd2-account-consents.js";
 import { accountClosed } from "./0019-account-closed.js";
+import { stableIds } from "./0020-stable-ids.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -690,5 +691,134 @@ describe("0019-account-closed", () => {
         applyMigration(db, accountClosed);
         expect(db.prepare("SELECT closed_on FROM accounts").get()).toEqual({ closed_on: null });
         db.close();
+    });
+});
+
+describe("0020-stable-ids", () => {
+    const REBUILT = ["users", "devices", "dashboard_cards", "bank_connections", "bank_logins", "sync_runs", "account_groups", "accounts", "imports", "categories", "rules", "standing_orders", "scheduled_transfers", "transfers", "payees"];
+    // Tables with an id that may stay without AUTOINCREMENT
+    const REUSABLE = new Set([
+        "activity_log", // rows never go
+        "uncategorized_slot", // one row with a fixed id
+    ]);
+
+    type Row = Record<string, unknown>;
+    const tables = (db: Database.Database) => (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as { name: string }[]).map((r) => r.name);
+    const sqlOf = (db: Database.Database, table: string) => (db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) as { sql: string }).sql;
+    const maxId = (db: Database.Database, table: string) => (db.prepare(`SELECT max(id) AS id FROM ${table}`).get() as { id: number | null }).id;
+
+    /** Columns, foreign keys, indexes and definition of every table, without AUTOINCREMENT. */
+    const shape = (db: Database.Database) =>
+        Object.fromEntries(
+            tables(db).map((t) => [
+                t,
+                {
+                    columns: db.pragma(`table_xinfo(${t})`),
+                    foreignKeys: db.pragma(`foreign_key_list(${t})`),
+                    indexes: (db.pragma(`index_list(${t})`) as Row[])
+                        .map((i) => ({ name: i.name as string, unique: i.unique, origin: i.origin, partial: i.partial, columns: db.pragma(`index_xinfo("${i.name as string}")`), sql: db.prepare("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?").get(i.name) }))
+                        .sort((a, b) => a.name.localeCompare(b.name)),
+                    sql: sqlOf(db, t).slice(sqlOf(db, t).indexOf("(")).replace(" AUTOINCREMENT", ""),
+                },
+            ]),
+        );
+    const rows = (db: Database.Database) => Object.fromEntries(tables(db).map((t) => [t, db.prepare(`SELECT * FROM ${t}`).all().map((r) => JSON.stringify(r)).sort()]));
+
+    let db: Database.Database;
+    beforeEach(() => {
+        db = before(stableIds);
+        db.exec(`
+            INSERT INTO users (id, name, created_at) VALUES (1, 'Anna', '${T0}'), (2, 'Ben', '${T0}'), (7, 'Cora', '${T0}');
+            INSERT INTO devices (id, user_id, name, kind, token_hash, created_at) VALUES (1, 1, 'Mac', 'web', 'h1', '${T0}'), (4, 2, 'Mac', 'web', 'h2', '${T0}');
+            INSERT INTO dashboard_cards (id, user_id, position, type, width, config) VALUES (1, 1, 0, 'balance', 6, '{}'), (3, 1, 1, 'balance', 6, '{}');
+            INSERT INTO bank_connections (id, name, bank_name, blz, fints_url, icon, color, created_at) VALUES (3, 'Sparkasse', 'Sparkasse', '70054306', 'https://x.invalid', 'landmark', 'red', '${T0}');
+            INSERT INTO bank_logins (id, connection_id, user_id, login_hint, created_at) VALUES (2, 3, 1, '••••7731', '${T0}');
+            INSERT INTO account_groups (id, parent_id, name, icon, color, position) VALUES (1, NULL, 'A', 'wallet', 'blue', 0), (2, 1, 'B', 'wallet', 'blue', 0), (5, 2, 'C', 'wallet', 'blue', 0);
+            INSERT INTO accounts (id, connection_id, external_id, name, kind, reference_account_id, group_id, icon, color, position, created_at, refetch_all, closed_on) VALUES
+                (1, 3, 'DE02', 'Giro', 'giro', NULL, 5, 'landmark', 'blue', 0, '${T0}', 1, NULL),
+                (2, NULL, NULL, 'Visa', 'credit_card', 1, 1, 'credit-card', 'violet', 1, '${T0}', 0, '2026-01-01'),
+                (6, NULL, NULL, 'Bargeld', 'other', NULL, NULL, 'banknote', 'green', 2, '${T0}', 0, NULL);
+            INSERT INTO imports (id, account_id, file_name, imported_at, user_id, rows, imported, skipped, column_map) VALUES (3, 6, 'a.csv', '${T0}', 1, 1, 1, 0, '{}');
+            INSERT INTO categories (id, parent_id, name, icon, color, position) VALUES (11, NULL, 'A', 'tag', NULL, 0), (12, 11, 'B', 'tag', NULL, 0), (15, 12, 'C', 'tag', NULL, 0);
+            INSERT INTO rules (id, query, category_id, position, created_at) VALUES (4, 'rewe', 12, 0, '${T0}');
+            INSERT INTO rule_accounts (rule_id, account_id) VALUES (4, 1);
+            INSERT INTO transactions (id, account_id, booking_date, amount, status, first_seen_at, source, import_id) VALUES (1, 6, '2026-01-02', -100, 'booked', '${T0}', 'import', 3), (2, 1, '2026-01-02', -100, 'booked', '${T0}', 'bank', NULL);
+            INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) VALUES (1, 15, -100, 'rule', 4);
+            INSERT INTO transaction_unread (user_id, transaction_id) VALUES (1, 1);
+            INSERT INTO sync_runs (id, connection_id, login_id, user_id, account_id, started_at, trigger) VALUES (9, 3, 2, 1, 1, '${T0}', 'manual');
+            INSERT INTO standing_orders (id, account_id, payee_name, payee_iban, amount, remittance, unit, every, execution_day, first_date, fetched_at, end_to_end_id) VALUES (3, 1, 'Erika', 'DE89', 100, '', 'month', 1, 1, '2026-01-01', '${T0}', 'E2E');
+            INSERT INTO scheduled_transfers (id, account_id, payee_name, payee_iban, amount, remittance, execution_date, fetched_at) VALUES (8, 1, 'Erika', 'DE89', 100, '', '2026-01-01', '${T0}');
+            INSERT INTO transfers (id, request_id, account_id, login_id, created_by, created_by_name, payee_name, payee_iban, amount, remittance, end_to_end_id, status, transaction_id, created_at, updated_at)
+            VALUES (5, 'r1', 1, 2, 1, 'Anna', 'Erika', 'DE89', 100, '', 'MBM-1', 'executed', 2, '${T0}', '${T0}');
+            INSERT INTO payees (id, name, iban, created_at) VALUES (2, 'Erika', 'DE89', '${T0}');
+            INSERT INTO activity_log (created_at, user_id, device_id, action) VALUES ('${T0}', 1, 4, 'x');
+        `);
+    });
+    afterEach(() => db.close());
+
+    it("changes nothing but AUTOINCREMENT: every definition, index, foreign key and row stays", () => {
+        const before = { shape: shape(db), rows: rows(db) };
+        for (const t of REBUILT) expect(before.rows[t]!.length, t).toBeGreaterThan(0);
+        applyMigration(db, stableIds);
+        expect(shape(db)).toEqual(before.shape);
+        expect(rows(db)).toEqual(before.rows);
+        expect(db.pragma("integrity_check", { simple: true })).toBe("ok");
+        expect(db.pragma("foreign_key_check")).toEqual([]);
+        expect(db.pragma("foreign_keys", { simple: true })).toBe(1);
+        for (const t of REBUILT) expect(sqlOf(db, t), t).toContain("id INTEGER PRIMARY KEY AUTOINCREMENT,");
+    });
+
+    it("counts on from the highest id of each table", () => {
+        applyMigration(db, stableIds);
+        for (const t of REBUILT) expect(db.prepare("SELECT seq FROM sqlite_sequence WHERE name = ?").get(t), t).toEqual({ seq: maxId(db, t) });
+        expect(db.prepare("SELECT name FROM sqlite_sequence WHERE name LIKE '%_new'").all()).toEqual([]);
+    });
+
+    it("never hands out the highest id again", () => {
+        applyMigration(db, stableIds);
+        db.exec(`
+            DELETE FROM accounts WHERE id = 6;
+            INSERT INTO accounts (name, kind, icon, color, position, created_at) VALUES ('Neu', 'other', 'x', 'x', 0, '${T0}');
+            DELETE FROM account_groups WHERE id = 5;
+            INSERT INTO account_groups (name, icon, color, position) VALUES ('Neu', 'x', 'x', 0);
+            DELETE FROM scheduled_transfers WHERE id = 8;
+            INSERT INTO scheduled_transfers (account_id, payee_name, payee_iban, amount, remittance, execution_date, fetched_at) VALUES (1, 'x', 'x', 1, '', '2026-01-01', '${T0}');
+            DELETE FROM users WHERE id = 7;
+            INSERT INTO users (name, created_at) VALUES ('Neu', '${T0}');
+        `);
+        expect({ accounts: maxId(db, "accounts"), groups: maxId(db, "account_groups"), orders: maxId(db, "scheduled_transfers"), users: maxId(db, "users") }).toEqual({ accounts: 7, groups: 6, orders: 9, users: 8 });
+    });
+
+    it("keeps the rules of deletion", () => {
+        applyMigration(db, stableIds);
+        const count = (table: string) => (db.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
+        db.exec("DELETE FROM categories WHERE id = 11");
+        expect({ categories: count("categories WHERE id IN (11, 12, 15)"), shares: count("transaction_categories") }).toEqual({ categories: 0, shares: 0 });
+        db.exec("DELETE FROM account_groups WHERE id = 5");
+        expect(db.prepare("SELECT group_id AS g FROM accounts WHERE id = 1").get()).toEqual({ g: null });
+        expect(() => db.exec("DELETE FROM bank_connections WHERE id = 3")).toThrow();
+        db.exec("DELETE FROM accounts WHERE id = 1");
+        expect(db.prepare("SELECT reference_account_id AS r FROM accounts WHERE id = 2").get()).toEqual({ r: null });
+        expect({ transfers: count("transfers"), standing: count("standing_orders"), scheduled: count("scheduled_transfers") }).toEqual({ transfers: 0, standing: 0, scheduled: 0 });
+        db.exec("DELETE FROM users WHERE id = 1");
+        expect({ logins: count("bank_logins"), cards: count("dashboard_cards"), devices: count("devices") }).toEqual({ logins: 0, cards: 0, devices: 1 });
+    });
+
+    it("leaves everything as it was when a definition is not the expected one", () => {
+        // The last table of the list: all others are rebuilt by then
+        db.exec("DROP TABLE payees; CREATE TABLE payees (id INTEGER NOT NULL, name TEXT)");
+        const before = { shape: shape(db), rows: rows(db), sql: tables(db).map((t) => sqlOf(db, t)) };
+        expect(() => applyMigration(db, stableIds)).toThrow("payees");
+        expect({ shape: shape(db), rows: rows(db), sql: tables(db).map((t) => sqlOf(db, t)) }).toEqual(before);
+        expect(db.pragma("foreign_keys", { simple: true })).toBe(1);
+    });
+
+    it("works on an empty database, and every table with an id has AUTOINCREMENT apart from the list above", () => {
+        const empty = new Database(":memory:");
+        empty.pragma("foreign_keys = ON");
+        for (const m of migrations) applyMigration(empty, m);
+        const missing = tables(empty).filter((t) => /\bid INTEGER PRIMARY KEY/.test(sqlOf(empty, t)) && !sqlOf(empty, t).includes("AUTOINCREMENT") && !REUSABLE.has(t));
+        expect(missing).toEqual([]);
+        empty.close();
     });
 });

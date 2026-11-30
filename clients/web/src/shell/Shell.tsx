@@ -7,6 +7,7 @@ import { useProfile } from "../lib/queries";
 import { useTxHome } from "../lib/useTxHome";
 import { badgeText, unreadLabel, useUnreadTotal } from "../lib/unread";
 import { useLocalSetting, writeLocalSetting } from "../lib/localSettings";
+import { usePruneViews } from "../lib/usePruneViews";
 import { useServerEvents } from "../lib/socket";
 import { useIdleLock } from "./idle";
 import { ui, useUi } from "../lib/ui";
@@ -24,6 +25,7 @@ import { TransferDrawer } from "../pages/TransferDrawer";
 export function Shell({ me }: { me: Me }) {
     useServerEvents(true);
     useIdleLock(me.sessionIdleMinutes);
+    usePruneViews();
     const profile = useProfile();
     const settings = profile.data?.settings;
     const router = useRouter();
