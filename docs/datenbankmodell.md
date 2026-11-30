@@ -10,7 +10,7 @@ Stand: Schema nach Migration `0019-account-closed`. Maßgeblich bleibt der Code 
 | Datenbank | SQLite über better-sqlite3-multiple-ciphers |
 | Verschlüsselung | die ganze Datei samt WAL, SQLCipher-kompatibel (AES-256 + HMAC) |
 | Tabellen | 28, davon `migrations` für Umzug |
-| Migrationen | 19 |
+| Migrationen | 20 |
 
 ## Speicher und Schlüssel
 
@@ -66,7 +66,7 @@ Klick auf das Bild öffnet es in voller Größe.
 | Leer oder NULL | Neue Textspalten sind `NOT NULL DEFAULT ''`. NULL nur, wo „fehlt“ und „leer“ etwas anderes bedeuten; das steht dann in der Beschreibung. |
 | Symbole und Farben | `icon` und `color` sind Namen aus `shared/src/symbols.ts` bzw. der Palette (`violet`, `teal`, `neutral` …), keine Farbwerte. |
 | Reihenfolge | `position` ordnet Geschwister in Bäumen und Listen (Gruppen, Konten, Kategorien, Regeln, Karten). |
-| Kennungen | `INTEGER PRIMARY KEY`; `transactions` und `import_formats` mit `AUTOINCREMENT`, damit gelöschte Kennungen nie wiederkommen. |
+| Kennungen | `INTEGER PRIMARY KEY AUTOINCREMENT`: Die Kennung einer gelöschten Zeile kommt nie wieder, auch nicht für einen Client, der sie noch kennt. Ausnahmen: `activity_log` (dort wird nie gelöscht) und `uncategorized_slot` (feste Kennung); geprüft in `migrations.test.ts`. |
 
 ## Tabellen
 
@@ -84,7 +84,7 @@ Ein Benutzer der Instanz. Es gibt keinen Passwort-Hash: Ein Passwort ist richtig
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
-| `id` | INTEGER | `PK` | Kennung; in keystore.json als userId des Schlüsselplatzes. |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` | Kennung; in keystore.json als userId des Schlüsselplatzes. |
 | `name` | TEXT | `NOT NULL` `UNIQUE` `NOCASE` | Anmeldename, Groß- und Kleinschreibung zählen nicht. |
 | `totp_secret` | TEXT |  | TOTP-Geheimnis, mit dem Feldschlüssel versiegelt (v1.iv.tag.daten). NULL: kein zweiter Faktor eingerichtet. |
 | `totp_last_step` | INTEGER |  | Zuletzt verbrauchter 30-Sekunden-Schritt; derselbe Code gilt nicht zweimal. |
@@ -98,7 +98,7 @@ Sitzungen: eine Anmeldung im Browser (web) oder ein eingerichtetes Gerät (devic
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
-| `id` | INTEGER | `PK` |  |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `user_id` | INTEGER | `NOT NULL` `→ users CASCADE` | Besitzer der Sitzung. |
 | `name` | TEXT | `NOT NULL` | Anzeigename, etwa Browser und System. |
 | `kind` | TEXT | `NOT NULL` `CHECK web / device` | Browser-Sitzung oder eingerichtetes Gerät. |
@@ -128,7 +128,7 @@ Die Karten der Übersicht eines Benutzers, auf einem Raster mit 12 Spalten.
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
-| `id` | INTEGER | `PK` |  |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `user_id` | INTEGER | `NOT NULL` `→ users CASCADE` |  |
 | `position` | INTEGER | `NOT NULL` | Reihenfolge. |
 | `type` | TEXT | `NOT NULL` | balance, recent, groups, cashflow, upcoming oder category (geprüft im Schema von shared, nicht per CHECK). |
@@ -166,7 +166,7 @@ Eine Bank, über FinTS (Bankleitzahl und FinTS-Adresse) oder über PSD2 bei Enab
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
-| `id` | INTEGER | `PK` |  |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `name` | TEXT | `NOT NULL` | Anzeigename des Zugangs. |
 | `connector` | TEXT | `NOT NULL` `DEFAULT fints` `CHECK fints / enablebanking` | Welcher Konnektor mit der Bank spricht. |
 | `bank_name` | TEXT | `NOT NULL` | Name der Bank. |
@@ -195,7 +195,7 @@ Die Anmeldung eines Benutzers an einem Bankzugang: Zugangsdaten, TAN-Verfahren u
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
-| `id` | INTEGER | `PK` |  |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `connection_id` | INTEGER | `NOT NULL` `→ bank_connections CASCADE` |  |
 | `user_id` | INTEGER | `NOT NULL` `→ users CASCADE` | Besitzer der Anmeldung. |
 | `login_hint` | TEXT | `NOT NULL` | Angezeigt statt des Anmeldenamens, z. B. »••••7731«. |
@@ -249,7 +249,7 @@ Ein Abruf bei der Bank: wann, durch wen, mit welchem Ergebnis.
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
-| `id` | INTEGER | `PK` |  |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `connection_id` | INTEGER | `→ bank_connections CASCADE` |  |
 | `login_id` | INTEGER | `→ bank_logins SET NULL` |  |
 | `user_id` | INTEGER | `→ users SET NULL` |  |
@@ -277,7 +277,7 @@ Ein Konto: Girokonto, Sparkonto, Kreditkarte, Darlehen, PayPal oder ein selbst g
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
-| `id` | INTEGER | `PK` |  |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `connection_id` | INTEGER | `→ bank_connections sperrt` | Bankzugang; NULL: Offline-Konto. Ohne Löschregel: Ein Zugang lässt sich nicht löschen, solange Konten daran hängen (der Dienst löst oder löscht sie vorher). |
 | `external_id` | TEXT |  | Kennung des Kontos beim Konnektor. |
 | `iban` | TEXT |  |  |
@@ -315,7 +315,7 @@ Baum der Kontogruppen in der Seitenleiste, beliebig tief.
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
-| `id` | INTEGER | `PK` |  |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `parent_id` | INTEGER | `→ account_groups SET NULL` | Übergeordnete Gruppe; NULL: oberste Ebene. Wird sie gelöscht, rücken die Untergruppen nach oben. |
 | `name` | TEXT | `NOT NULL` |  |
 | `icon` | TEXT | `NOT NULL` |  |
@@ -400,7 +400,7 @@ Ein CSV-Import in ein Konto: Datei, Zuordnung der Spalten, Zahlen. Er lässt sic
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
-| `id` | INTEGER | `PK` |  |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `account_id` | INTEGER | `NOT NULL` `→ accounts CASCADE` |  |
 | `file_name` | TEXT | `NOT NULL` |  |
 | `imported_at` | TEXT | `NOT NULL` |  |
@@ -452,7 +452,7 @@ Baum der Kategorien.
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
-| `id` | INTEGER | `PK` |  |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `parent_id` | INTEGER | `→ categories CASCADE` | Übergeordnete Kategorie; NULL: oberste Ebene. Wird sie gelöscht, gehen die Unterkategorien mit. |
 | `name` | TEXT | `NOT NULL` |  |
 | `icon` | TEXT | `NOT NULL` |  |
@@ -486,7 +486,7 @@ Regel: Suchanfrage, dazu Kategorie, Textauszüge und Textänderungen. Bis 0007 h
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
-| `id` | INTEGER | `PK` |  |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `name` | TEXT | `NOT NULL` `DEFAULT ''` |  |
 | `query` | TEXT | `NOT NULL` | Suchanfrage in der Syntax der Umsatzliste. |
 | `category_id` | INTEGER | `→ categories SET NULL` | Zu setzende Kategorie; NULL: keine. |
@@ -530,7 +530,7 @@ Ein Auftrag von MBM an die Bank: eine Überweisung (execution now), ein Termin (
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
-| `id` | INTEGER | `PK` |  |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `request_id` | TEXT | `NOT NULL` `UNIQUE` | Vom Client; eine zweite Anfrage damit ist derselbe Auftrag. |
 | `account_id` | INTEGER | `NOT NULL` `→ accounts CASCADE` |  |
 | `login_id` | INTEGER | `→ bank_logins SET NULL` | Mit welcher Anmeldung gesendet. |
@@ -587,7 +587,7 @@ Daueraufträge, wie die Bank sie meldet.
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
-| `id` | INTEGER | `PK` |  |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `account_id` | INTEGER | `NOT NULL` `→ accounts CASCADE` |  |
 | `bank_order_id` | TEXT |  | Kennung der Bank. |
 | `payee_name` | TEXT | `NOT NULL` |  |
@@ -615,7 +615,7 @@ Terminüberweisungen, wie die Bank sie meldet.
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
-| `id` | INTEGER | `PK` |  |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `account_id` | INTEGER | `NOT NULL` `→ accounts CASCADE` |  |
 | `bank_order_id` | TEXT |  |  |
 | `payee_name` | TEXT | `NOT NULL` |  |
@@ -639,7 +639,7 @@ Liste der Empfänger für die Auswahl beim Überweisen; eine Zeile je IBAN. Ohne
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
-| `id` | INTEGER | `PK` |  |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `name` | TEXT | `NOT NULL` |  |
 | `iban` | TEXT | `NOT NULL` `UNIQUE` |  |
 | `bic` | TEXT |  |  |
@@ -744,6 +744,8 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0016-paypal-funding` | transactions.funding_of_id und accounts.refetch_all für PayPal. |
 | `0017-booking-edits` | Weiches Löschen (deleted_at) und geänderte Beträge und Daten mit Originalwert. |
 | `0018-psd2-account-consents` | bank_login_accounts.consent_until: mehrere Zustimmungen je PSD2-Zugang, jede mit eigenem Ende. |
+| `0019-account-closed` | accounts.closed_on: aufgelöste Konten. |
+| `0020-stable-ids` | 15 Tabellen mit `AUTOINCREMENT` neu gebaut; Spalten, Regeln, Indizes und Zeilen bleiben. |
 
 ## Diese Seite pflegen
 
