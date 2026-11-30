@@ -1,3 +1,54 @@
+## [0.9.0](https://github.com/stefgo/my-banking-manager/compare/v0.8.0...v0.9.0) (2026-11-30)
+
+### Neu
+
+- **Konto auflösen:** Im Menü eines Kontos löst du ein Bank- oder Offline-Konto jetzt auf, das es nicht
+  mehr gibt. Es bleibt mit allen Umsätzen in MBM, wird bei keinem Abruf mehr berücksichtigt, zeigt
+  keinen Saldo mehr und zählt in keiner Summe mit. Der Verlauf davor bleibt richtig.
+  Überweisungen gehen von ihm nicht mehr, seine Dauer- und Terminaufträge verschwinden aus MBM; bei
+  der Bank ändert sich nichts. „Konto wieder öffnen“ macht es rückgängig.
+
+### Verbessert
+
+- **Umsätze mit Suche und Filtern oben:** Suchfeld und Filter stehen jetzt über dem Kopf und bleiben
+  beim Scrollen stehen. Betrag und Verlauf im Kopf richten sich nach ihnen: Mit einer Suche, einer
+  Kategorie oder einer Richtung siehst du Summe und Anzahl der gefundenen Umsätze, und das Diagramm
+  zählt genau diese, auch Umbuchungen. Mit einem Zeitraum steht dort „Saldo zum …“ mit dem Stand an
+  seinem Ende. Die Tage der Liste zeigen ihren Saldo nur noch ohne Suche und Filter oder mit einem
+  Zeitraum allein.
+- **Eigene Anzeige je Konto, Gruppe und Kategorie:** Suche, Filter, „Verlauf“ (mit Darstellung und
+  Gruppierung) und „Infos“ gelten jetzt nur für die Ansicht, in der du sie einstellst. Auch Kategorien
+  merken sich ihre Filter. Die Suche geht beim Wechsel des Kontos nicht mehr mit. „Verlauf“ und „Infos“
+  beginnen nach dem Update überall ausgeblendet. Ein Filter auf eine gelöschte Kategorie oder ein gelöschtes
+  Konto fällt von selbst weg.
+- **Kopf der Umsätze:** Name und Betrag beginnen oben auf gleicher Höhe, das Symbol steht mittig zum
+  Namen. Verkleinert hält der Kopf zur Liste denselben Abstand wie in voller Größe, aufgeklappt hat er
+  auch oben runde Ecken.
+- **Kontoname nur bei mehreren Konten:** Die Umsatzliste eines einzelnen Kontos nennt das Konto nicht
+  mehr bei jedem Umsatz. Bei Gruppen, „Alle Konten“ und Kategorien steht es weiter unter dem Betrag.
+- **Kennungen kommen nie wieder:** Die interne Nummer eines gelöschten Kontos, Auftrags, Imports usw. wird
+  nicht mehr neu vergeben. Ein noch offenes Fenster oder ein Lesezeichen trifft so nie etwas anderes. Beim
+  ersten Entsperren nach dem Update baut MBM dafür einmalig die Datenbank um; mach vorher ein
+  [Backup](https://stefgo.github.io/my-banking-manager/updates/#backup).
+- **Kontogruppen ohne Saldo:** Eine Gruppe, die samt Untergruppen nur aufgelöste oder gar keine Konten
+  enthält, zeigt keinen Saldo mehr. Bisher stand bei einer leeren Gruppe 0,00.
+
+### Features
+
+* **datenbank:** Kennungen gelöschter Zeilen nie neu vergeben ([f7a767d](https://github.com/stefgo/my-banking-manager/commit/f7a767d00166b783b3d9b614e1d18f9be4ff3b16))
+* **konten:** Konten auflösen, ohne Abruf und Saldo ([3f8fd9f](https://github.com/stefgo/my-banking-manager/commit/3f8fd9f21a546e5c604cb02e3a570ebc9d4e8227))
+* **umsätze:** eigene Anzeige je Konto, Gruppe und Kategorie ([4c58fe8](https://github.com/stefgo/my-banking-manager/commit/4c58fe82fb6e18eb25361ffcece5559d2e42b96c))
+* **umsätze:** Kontoname nur in Listen mit mehreren Konten ([8d421a7](https://github.com/stefgo/my-banking-manager/commit/8d421a7c1d9bd0a16854278340f7fc01163d0c92))
+* **umsätze:** Suche und Filter oben, Kopf folgt Suche und Filter ([1d04458](https://github.com/stefgo/my-banking-manager/commit/1d04458b5e86ce0025856d2e3ad207973b8512da))
+* **umsätze:** Tagessaldo nur ohne Filter oder mit Zeitraum allein ([554a2d2](https://github.com/stefgo/my-banking-manager/commit/554a2d2fdc8edb1102404f8acef8058a4200b1b8))
+
+### Bug Fixes
+
+* **umsätze:** Abstände um den verkleinerten Kopf ([cd5c6e7](https://github.com/stefgo/my-banking-manager/commit/cd5c6e709a857cd9118635a109a05d1f621a4975))
+* **umsätze:** Name und Betrag im Kopf oben bündig ([c32f3f6](https://github.com/stefgo/my-banking-manager/commit/c32f3f6f26ec3f96e19e7264f0966134c3046c08))
+* **umsätze:** runde Ecken am aufgeklappten Kopf ([437a119](https://github.com/stefgo/my-banking-manager/commit/437a1190488b42c9697f45a0cc2d8be1315df8b2))
+* **umsätze:** Symbol im Kopf mittig zum Namen ([636c8d7](https://github.com/stefgo/my-banking-manager/commit/636c8d71223ab6ba69473cfdf07630ef07ae637c))
+
 ## [0.8.0](https://github.com/stefgo/my-banking-manager/compare/v0.7.0...v0.8.0) (2026-11-28)
 
 ### Verbessert
