@@ -608,7 +608,7 @@ describe("categories and rules", () => {
         expect((await api<Rule[]>("GET", "/api/rules")).body.find((r) => r.id === rule.id)!.categoryId).toBe(food.id);
     });
 
-    it("leaves every level below an excluded category out of the figures", async () => {
+    it("leaves only an excluded category itself out of the figures, not those below it", async () => {
         const { api } = await setUpSignedIn(t);
         const transfer = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.name === "Umbuchung")!;
         const own = (await api<{ id: number }>("POST", "/api/categories", { parentId: null, name: "Eigene" })).body;
@@ -618,16 +618,22 @@ describe("categories and rules", () => {
         const post = (amount: number, categoryId: number | null) =>
             api("POST", `/api/accounts/${cash.id}/transactions`, { bookingDate: "2026-02-01", amount, counterpartyName: "X", categoryId });
         await post(-1000, subsub.id);
+        await post(-200, own.id);
         await post(-300, null);
         await post(5000, transfer.id);
         const flow = async () => (await api<{ income: number; expenses: number }>("GET", `/api/stats/cashflow?scope=account:${cash.id}&from=2026-02-01&to=2026-02-28`)).body;
-        expect(await flow()).toMatchObject({ income: 0, expenses: -1300 });
+        expect(await flow()).toMatchObject({ income: 0, expenses: -1500 });
         await api("PATCH", `/api/categories/${own.id}`, { excludedFromStats: true });
-        expect(await flow()).toMatchObject({ income: 0, expenses: -300 });
+        expect(await flow()).toMatchObject({ income: 0, expenses: -1300 });
 
-        // "Ohne Kategorie" below an excluded category is left out as well
-        await api("POST", "/api/categories/uncategorized/move", { parentId: sub.id, index: 0 });
-        expect(await flow()).toMatchObject({ income: 0, expenses: 0 });
+        // "Ohne Kategorie" has no setting of its own and counts below an excluded category as well
+        await api("POST", "/api/categories/uncategorized/move", { parentId: own.id, index: 0 });
+        expect(await flow()).toMatchObject({ income: 0, expenses: -1300 });
+
+        // A subcategory is left out by its own setting, whatever its parent says
+        await api("PATCH", `/api/categories/${subsub.id}`, { excludedFromStats: true });
+        await api("PATCH", `/api/categories/${own.id}`, { excludedFromStats: false });
+        expect(await flow()).toMatchObject({ income: 0, expenses: -500 });
     });
 
     it("places Ohne Kategorie in the tree, where its bookings belong to the parent", async () => {

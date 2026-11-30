@@ -184,15 +184,6 @@ export function categorySubtree(idx: CategoryIndex, id: number): number[] {
 /** Is `id` the category `root` itself or one of its descendants? */
 export const isInSubtree = (idx: CategoryIndex, root: number, id: number): boolean => id === root || categoryAncestors(idx, id).some((a) => a.id === root);
 
-/** Is a category counted in figures (not an own transfer)? Excluding a category excludes all below it. */
-export function countsInStats(idx: CategoryIndex, id: number | null): boolean {
-    // Bookings without a category count unless "Ohne Kategorie" sits below an excluded category
-    if (id === null) return idx.none.parentId === null || countsInStats(idx, idx.none.parentId);
-    const c = idx.byId.get(id);
-    if (!c) return true;
-    return !c.excludedFromStats && !categoryAncestors(idx, id).some((a) => a.excludedFromStats);
-}
-
 /** Where a dragged node lands relative to a target row: into it, or before it. */
 export function dropPosition(offsetY: number, height: number, canInto: boolean): "into" | "before" | "after" {
     const f = offsetY / height;

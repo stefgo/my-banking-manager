@@ -166,18 +166,8 @@ export function rangeBounds(range: TxRange, today = todayIso()): { from: string 
 /** Ids of a category and all its descendants. */
 export const categorySubtree = descendantIds;
 
-/** Categories that do not count in figures: excluded ones and everything below them. */
-const EXCLUDED_CATEGORIES = `WITH RECURSIVE ex(id) AS (
-    SELECT id FROM categories WHERE excluded_from_stats = 1
-    UNION SELECT c.id FROM categories c JOIN ex ON c.parent_id = ex.id
-) SELECT id FROM ex`;
-
-/** Do bookings without a category count in figures? Not when "Ohne Kategorie" sits below an excluded category. */
-function uncategorizedCounts(db: Db): boolean {
-    const parent = getSlot(db).parentId;
-    if (parent === null) return true;
-    return !(db.prepare(`SELECT 1 FROM (${EXCLUDED_CATEGORIES}) WHERE id = ?`).get(parent) as unknown);
-}
+/** Categories that do not count in figures. Each category's own setting decides; subcategories do not inherit it. */
+const EXCLUDED_CATEGORIES = "SELECT id FROM categories WHERE excluded_from_stats = 1";
 
 /**
  * The categories a category filter ("none" or ids, comma-separated, not "all") picks: each with its subcategories,
@@ -675,8 +665,8 @@ function flowQuery(db: Db, ids: number[], select: string, tail = "", filter: Flo
         where.push(parts.length ? `(${parts.join(" OR ")})` : "0");
         args.push(...picked.ids);
     } else {
-        const none = uncategorizedCounts(db) ? "tc.category_id IS NULL OR " : "";
-        where.push(`(${none}tc.category_id NOT IN (${EXCLUDED_CATEGORIES}))`);
+        // Bookings without a category always count, wherever "Ohne Kategorie" sits in the tree
+        where.push(`(tc.category_id IS NULL OR tc.category_id NOT IN (${EXCLUDED_CATEGORIES}))`);
     }
     if (filter.dir === "in") where.push("t.amount > 0");
     if (filter.dir === "out") where.push("t.amount < 0");
