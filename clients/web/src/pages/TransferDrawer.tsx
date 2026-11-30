@@ -99,7 +99,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                 onClick={() => {
                                     close();
                                     // Without search and kept filters, so the list holds the booking
-                                    ui.setSearch("");
+                                    ui.setSearch(`account:${t.accountId}`, "");
                                     void navigate({ to: "/transactions", search: { scope: `account:${t.accountId}`, range: "all" } }).then(() => ui.openTx(t.transactionId));
                                 }}
                             >

@@ -5,21 +5,26 @@ import { isActive, startSync, useConnections, useSyncRuns } from "../lib/bank";
 import { addDaysIso, dateBounds, groupCardNumber, groupIban, isClosed, isOffline, isValidIsoDate, parseTxQuery, routes, todayIso, TxRange, type AccountScope, type Transaction, type TxDateBounds } from "@mbm/shared";
 import { transactionsRoute } from "../router";
 import { call } from "../lib/api";
-import { useAccounts, useAction, useCategoryIndex, useGroups, useRules, useSeries, useTransactions, useTransferAccounts, type FlowFilter } from "../lib/queries";
+import { useAccounts, useAction, useCategoryIndex, useGroups, useRules, useSeries, useTransactions, useTransferAccounts } from "../lib/queries";
 import { useStartTransfer } from "../lib/transfer";
-import { readLocalSetting, useLocalSetting, writeLocalSetting } from "../lib/localSettings";
+import { readLocalSetting, writeLocalSetting } from "../lib/localSettings";
 import { accountsInScope, categoryColor, categoryPath, categorySubtree, hasBalance, scopeName } from "../lib/tree";
 import { dateText, plural } from "../lib/format";
 import { withDateRange, withoutDate } from "../lib/dateQuery";
 import { fieldProps, focusFirstError, type FieldErrors } from "../lib/fields";
-import { catList, catParam, filterOf, isCategoryView, keepsFilters, parseTxSearch, RANGE_LABELS, txViewOf, withFilter, type TxSearch } from "../lib/search";
+import { catList, catParam, cleanFilter, filterOf, isCategoryView, parseTxSearch, RANGE_LABELS, txViewOf, viewKeyOf, withFilter, type TxSearch } from "../lib/search";
+import { showsDayBalances, txFigure, txSelection, type TxFigure } from "../lib/txFigure";
+import { useAllNodes } from "../lib/usePruneViews";
+import { useTxHead } from "../lib/useTxHead";
+import type { TxHead } from "../lib/txHead";
+import { listFlows } from "../lib/listFlows";
 import { getUi, ui, useUi } from "../lib/ui";
 import { Amt, BalanceAmt, Button, Empty, Kbd, Modal, NoBankAccess } from "../components/common";
 import { Field } from "../components/form";
 import { Ic, Sym } from "../components/icons";
 import { Choice, Picker, PickerButton, StylePicker } from "../components/pickers";
 import { useCategoryItems, useScopeItems } from "../components/pickItems";
-import { BalanceChart, type ChartMeasure, type ChartPeriod } from "../components/BalanceChart";
+import { BalanceChart, type ChartPeriod } from "../components/BalanceChart";
 import { CHART_STYLE_IDS, CHART_STYLES, SERIES_GROUP_IDS, SERIES_GROUPS, type ChartStyle } from "../lib/seriesGroups";
 import { InfoPanel, InfoToggle } from "../components/InfoPanel";
 import { QueryHelp } from "../components/QueryHelp";
@@ -43,7 +48,7 @@ const DIR_OPTIONS: { value: TxSearch["dir"]; label: string }[] = [
     { value: "out", label: "Ausgaben" },
 ];
 
-/** Range of the list while neither the URL nor the kept filters of the account set one. */
+/** Range of the list while neither the URL nor the kept filters of the view set one. */
 const DEFAULT_RANGE: TxRange = "all";
 const RANGE_CHOICES: { value: TxRange | "custom"; label: string }[] = [
     ...TxRange.options.map((value) => ({ value, label: RANGE_LABELS[value] })),
@@ -91,13 +96,16 @@ function TransactionList() {
     const accounts = useAccounts().data ?? [];
     const groups = useGroups().data ?? [];
     const { index } = useCategoryIndex();
-    // The search text lives in memory, never in the URL (see `ui.search`)
-    const searchText = useUi((s) => s.search);
+    // Filters, search text and head belong to the view shown; other views keep theirs
+    const viewKey = viewKeyOf(search);
+    // The search text lives in memory, never in the URL (see `ui.searches`)
+    const searchText = useUi((s) => s.searches[viewKey] ?? "");
     const [q, setQ] = useState(searchText);
-    const [seenQ, setSeenQ] = useState(searchText);
-    // Set from elsewhere (palette, rules): take it into the field
-    if (searchText !== seenQ) {
-        setSeenQ(searchText);
+    const [seenQ, setSeenQ] = useState({ viewKey, searchText });
+    const viewChanged = seenQ.viewKey !== viewKey;
+    // Another view, or set from elsewhere (palette, rules): take it into the field
+    if (viewChanged || seenQ.searchText !== searchText) {
+        setSeenQ({ viewKey, searchText });
         setQ(searchText);
     }
 
@@ -107,33 +115,30 @@ function TransactionList() {
     /** Replaces the search at once, without waiting for the typing delay. */
     const replaceSearch = (text: string) => {
         setQ(text);
-        ui.setSearch(text);
+        ui.setSearch(viewKey, text);
     };
 
-    // Filters per account: only a change in the filter bar is kept, never the filters an entry
+    // Filters per view: only a change in the filter bar is kept, never the filters an entry
     // (rule, overview, link) brings along
     const setFilters = (patch: Partial<TxSearch>) => {
         const next = parseTxSearch({ ...search, ...patch } as Record<string, unknown>);
-        if (keepsFilters(next)) {
-            const kept = readLocalSetting("txFilters");
-            const merged = withFilter(kept, next.scope, filterOf(next));
-            if (merged !== kept) writeLocalSetting("txFilters", merged);
-        }
+        const kept = readLocalSetting("txFilters");
+        const merged = withFilter(kept, viewKeyOf(next), filterOf(next));
+        if (merged !== kept) writeLocalSetting("txFilters", merged);
         void navigate({ to: "/transactions", search: (s) => ({ ...s, ...patch }) });
     };
 
-    // Coming to an account without filters in the URL (bookmark, back, "/transactions") brings
-    // back the ones this browser kept for it; the ways into the list bring them along already
-    const keptScope = useRef<string | null>(null);
-    const viewScope = keepsFilters(search) ? search.scope : null;
+    // Coming to a view without filters in the URL (bookmark, back, palette) brings back the ones
+    // this browser kept for it; the ways into the list bring them along already
+    const keptView = useRef<string | null>(null);
     const hasFilter = !!filterOf(search);
     useEffect(() => {
-        if (viewScope === keptScope.current) return;
-        keptScope.current = viewScope;
-        const stored = viewScope === null ? undefined : readLocalSetting("txFilters")[viewScope];
+        if (viewKey === keptView.current) return;
+        keptView.current = viewKey;
+        const stored = readLocalSetting("txFilters")[viewKey];
         if (!hasFilter && stored) void navigate({ to: "/transactions", search: (s) => ({ ...s, ...stored }), replace: true });
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [viewScope]);
+    }, [viewKey]);
 
     // "Umsätze" in the navigation returns to the last view the sidebar marks (see `txHome`)
     const view = txViewOf(search);
@@ -144,15 +149,17 @@ function TransactionList() {
     // Typing waits a moment before it becomes a request
     useEffect(() => {
         if (q === searchText) return;
-        const t = setTimeout(() => ui.setSearch(q), 220);
+        const t = setTimeout(() => ui.setSearch(viewKey, q), 220);
         return () => clearTimeout(t);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [q]);
+    }, [q, viewKey]);
 
     // An invalid search is not sent; the last valid one stays in effect
     const parsed = useMemo(() => parseTxQuery(searchText), [searchText]);
     const [validQ, setValidQ] = useState(parsed.ok ? searchText : "");
     if (parsed.ok && validQ !== searchText) setValidQ(searchText);
+    // An invalid search the view came with has no last valid one
+    else if (!parsed.ok && viewChanged && validQ !== "") setValidQ("");
     const valid = useMemo(() => parseTxQuery(validQ), [validQ]);
     // A date condition in the search replaces the range filter
     const dateInSearch = valid.ok && valid.hasDate;
@@ -170,12 +177,45 @@ function TransactionList() {
     });
     const items = useMemo(() => list.data?.items ?? [], [list.data]);
     // Balance at the end of each day for the headers of the days; same request as the daily balance chart
-    const series = useSeries(search.scope, 90, range, span);
+    const series = useSeries(search.scope, 90, listRange, span);
     const balances = useMemo(() => new Map(series.data?.points.map((p) => [p.date, p.balance])), [series.data]);
 
     // ---------- Filters ----------
 
     const catView = isCategoryView(search);
+    // A filter in the URL (bookmark, back, deleted meanwhile) loses accounts and categories that are gone
+    const known = useAllNodes();
+    const filter = filterOf(search);
+    const clean = known && filter && cleanFilter(filter, known);
+    const gone = !!clean && (clean.cat !== filter.cat || clean.scope !== filter.scope);
+    useEffect(() => {
+        if (!gone) return;
+        const patch: Partial<TxSearch> = catView ? { scope: clean.scope } : { cat: clean.cat, ctx: undefined };
+        void navigate({ to: "/transactions", search: (s) => ({ ...s, ...patch }), replace: true });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [gone]);
+
+    // ---------- Figure and chart of the head ----------
+
+    const selection = useMemo(
+        () => txSelection({ search, query: valid.ok ? valid.query : null, dateInSearch, span, range, today: todayIso() }),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [search.scope, search.cat, search.dir, search.ctx, valid, dateInSearch, span, range],
+    );
+    const hasAccounts = !catView && accountsInScope(search.scope, groups, accounts).length > 0;
+    const figure = useMemo(() => txFigure({ selection, list: list.data, points: series.data?.points, hasAccounts }), [selection, list.data, series.data, hasAccounts]);
+    // While a new search loads, the list shows the old one, and the head with it; not across accounts or categories
+    const headView = catView ? `${search.scope}|${search.cat}` : search.scope;
+    const [held, setHeld] = useState({ view: headView, figure });
+    if (!list.isPlaceholderData && (held.figure !== figure || held.view !== headView)) setHeld({ view: headView, figure });
+    const shownFigure: TxFigure = !list.isPlaceholderData ? figure : held.view === headView ? held.figure : { kind: "none" };
+    const seriesPoints = series.data?.points;
+    // With a sum in the head the chart shows the bookings it adds up
+    const listed = useMemo(
+        () => (shownFigure.kind === "sum" ? { items, from: seriesPoints?.[0]?.date, to: seriesPoints?.at(-1)?.date } : undefined),
+        [shownFigure.kind, items, seriesPoints],
+    );
+
     const rangeSet = !dateInSearch && range !== DEFAULT_RANGE;
     const filtersSet = (catView ? search.scope !== "all" : search.cat !== "all") || search.dir !== "all" || rangeSet;
     // The search counts as soon as something is typed, also a period of own choice
@@ -347,14 +387,6 @@ function TransactionList() {
 
     return (
         <>
-            <ContextHeader
-                search={search}
-                range={range}
-                span={span}
-                rangeLabel={dateInSearch ? "Zeitraum aus Suche" : RANGE_LABELS[range]}
-                total={list.data?.total ?? 0}
-                onPickPeriod={jumpToPeriod}
-            />
             <div className="toolbar" ref={toolbar}>
                 <label className="search">
                     <Ic icon={Search} />
@@ -449,13 +481,23 @@ function TransactionList() {
                     />
                 )}
             </div>
+            <ContextHeader
+                search={search}
+                range={listRange}
+                span={span}
+                rangeLabel={dateInSearch ? "Zeitraum aus Suche" : RANGE_LABELS[range]}
+                figure={shownFigure}
+                listed={listed}
+                onPickPeriod={jumpToPeriod}
+            />
             <section className="panel list-panel" aria-label="Umsatzliste" aria-busy={list.isFetching}>
                 {items.length ? (
                     <TxList
                         items={items}
-                        balances={catView || !hasBalance(accountsInScope(search.scope, groups, accounts)) ? undefined : balances}
+                        balances={showsDayBalances(shownFigure) && hasBalance(accountsInScope(search.scope, groups, accounts)) ? balances : undefined}
                         accounts={accounts}
                         cat={index}
+                        showAccount={!search.scope.startsWith("account:")}
                         virtual
                         focusId={focus}
                         selectedId={drawer}
@@ -585,19 +627,24 @@ function CategoryFilter({ value, onChange }: { value: string; onChange: (cat: st
 
 // ---------- Header of the selected node ----------
 
+/** The bookings the chart shows instead of the balance, and the days it covers. */
+type Listed = { items: readonly Transaction[]; from?: string; to?: string };
+
 function ContextHeader({
     search,
     range,
     span,
     rangeLabel,
-    total,
+    figure,
+    listed,
     onPickPeriod,
 }: {
     search: TxSearch;
     range: TxRange;
     span?: TxDateBounds;
     rangeLabel: string;
-    total: number;
+    figure: TxFigure;
+    listed?: Listed;
     onPickPeriod: (period: ChartPeriod) => void;
 }) {
     const groups = useGroups().data ?? [];
@@ -606,10 +653,10 @@ function ContextHeader({
     const rules = useRules().data ?? [];
     const action = useAction();
     const navigate = useNavigate();
-    const chart = useLocalSetting("showBalanceChart");
-    const setChart = (on: boolean) => writeLocalSetting("showBalanceChart", on);
-    const infoOpen = useLocalSetting("showInfo");
-    const toggleInfo = () => writeLocalSetting("showInfo", !infoOpen);
+    const [head, setHead] = useTxHead(viewKeyOf(search));
+    const { chart, info: infoOpen } = head;
+    const setChart = (on: boolean) => setHead({ chart: on });
+    const toggleInfo = () => setHead({ info: !infoOpen });
     const [styleOpen, setStyleOpen] = useState(false);
     const syncRuns = useSyncRuns().data;
     const connections = useConnections().data;
@@ -636,7 +683,7 @@ function ContextHeader({
                     color={c ? color : undefined}
                     name={none ? "Ohne Kategorie" : (c?.name ?? "")}
                 >
-                    <Amt cents={total} signed />
+                    {figure.kind === "sum" && <Amt cents={figure.cents} signed />}
                 </HeadPeek>
                 <div className="ctx-top">
                     {c ? (
@@ -666,8 +713,14 @@ function ContextHeader({
                         </p>
                     </div>
                     <div className="ctx-fig">
-                        <span className="label">Summe</span>
-                        <Amt cents={total} signed as="b" />
+                        {figure.kind === "sum" ? (
+                            <SumFigure {...figure} />
+                        ) : (
+                            <>
+                                <span className="label">Summe</span>
+                                <b>&nbsp;</b>
+                            </>
+                        )}
                     </div>
                 </div>
                 <div className="ctx-actions">
@@ -684,7 +737,7 @@ function ContextHeader({
                     <ChartToggle on={chart} onToggle={setChart} />
                     {c && <InfoToggle info={c.info} open={infoOpen} onToggle={toggleInfo} />}
                 </div>
-                {chart && <ChartRow scope={search.scope} range={range} span={span} filter={{ category: search.cat, dir: search.dir }} measure="sum" onPick={onPickPeriod} />}
+                {chart && <ChartRow head={head} onHead={setHead} scope={search.scope} range={range} span={span} listed={listed} onPick={onPickPeriod} />}
                 {c && infoOpen && <InfoPanel info={c.info} onEdit={() => ui.open({ kind: "info", target: "category", id: c.id })} />}
             </section>
         );
@@ -710,7 +763,13 @@ function ContextHeader({
     return (
         <section className="hero ctx peek" ref={peekHead}>
             <HeadPeek icon={node ? <Sym name={node.icon} size={13} /> : <Ic icon={Folder} size={13} />} color={node?.color} name={scopeName(scope, groups, accounts)}>
-                {closedNote ?? <BalanceAmt accounts={ids} />}
+                {figure.kind === "sum" ? (
+                    <Amt cents={figure.cents} signed />
+                ) : figure.kind === "balanceOn" && (figure.cents !== undefined || !closedNote) ? (
+                    figure.cents !== undefined && <Amt cents={figure.cents} />
+                ) : (
+                    figure.kind !== "none" && (closedNote ?? <BalanceAmt accounts={ids} />)
+                )}
             </HeadPeek>
             <div className="ctx-top" ref={stackedHead}>
                 {node ? (
@@ -770,12 +829,25 @@ function ContextHeader({
                     )}
                 </div>
                 <div className="ctx-fig">
-                    {(closedNote ?? hasBalance(ids)) && <span className="label">{closedNote ?? (account ? "Kontostand" : "Saldo")}</span>}
-                    <BalanceAmt accounts={ids} as="b" />
-                    {pendingN > 0 && (
-                        <small>
-                            davon vorgemerkt <Amt cents={pendingSum} signed /> · {plural(pendingN, "Buchung", "Buchungen")}
-                        </small>
+                    {figure.kind === "sum" ? (
+                        <SumFigure {...figure} />
+                    ) : figure.kind === "balanceOn" && (figure.cents !== undefined || !closedNote) ? (
+                        <>
+                            <span className="label">Saldo zum {dateText(figure.date)}</span>
+                            {figure.cents === undefined ? <b>&nbsp;</b> : <Amt cents={figure.cents} as="b" />}
+                        </>
+                    ) : (
+                        figure.kind !== "none" && (
+                            <>
+                                {(closedNote ?? hasBalance(ids)) && <span className="label">{closedNote ?? (account ? "Kontostand" : "Saldo")}</span>}
+                                <BalanceAmt accounts={ids} as="b" />
+                                {pendingN > 0 && (
+                                    <small>
+                                        davon vorgemerkt <Amt cents={pendingSum} signed /> · {plural(pendingN, "Buchung", "Buchungen")}
+                                    </small>
+                                )}
+                            </>
+                        )
                     )}
                 </div>
             </div>
@@ -809,7 +881,7 @@ function ContextHeader({
                     />
                 )}
             </div>
-            {chart && ids.length > 0 && <ChartRow scope={scope} range={range} span={span} filter={{ category: search.cat, dir: search.dir }} measure="balance" onPick={onPickPeriod} />}
+            {chart && ids.length > 0 && <ChartRow head={head} onHead={setHead} scope={scope} range={range} span={span} listed={listed} onPick={onPickPeriod} />}
             {node && infoOpen && <InfoPanel info={node.info} onEdit={() => ui.open({ kind: "info", target: account ? "account" : "group", id: node.id })} />}
         </section>
     );
@@ -834,6 +906,22 @@ function HeadPeek({ icon, color, name, children }: { icon: React.ReactNode; colo
     );
 }
 
+/** The sum of the bookings found with their number, below it the balance at the end of a period. */
+function SumFigure({ cents, count, balance }: Extract<TxFigure, { kind: "sum" }>) {
+    return (
+        <>
+            <span className="label">Summe</span>
+            <Amt cents={cents} signed as="b" />
+            <small>{plural(count, "Umsatz", "Umsätze")}</small>
+            {balance?.cents !== undefined && (
+                <small>
+                    Saldo zum {dateText(balance.date)} <Amt cents={balance.cents} />
+                </small>
+            )}
+        </>
+    );
+}
+
 /** Symbol of each way to draw the chart in the switch above it. */
 const STYLE_ICON: Record<ChartStyle, typeof ChartLine> = { bar: ChartColumn, line: ChartLine, flow: ChartNoAxesCombined };
 
@@ -848,31 +936,48 @@ function ChartToggle({ on, onToggle }: { on: boolean; onToggle: (on: boolean) =>
 }
 
 /**
- * The chart of the head with its switches for style and grouping: the balance of an account or group, or the sum of a
- * category (`measure` "sum"); "Eingänge und Ausgaben" follows `filter` in both.
+ * The chart of the head with its switches for style and grouping: the balance of an account or group and its income
+ * and expenses, or with `listed` the sum, income and expenses of these bookings.
  */
-function ChartRow({ scope, range, span, filter, measure, onPick }: { scope: AccountScope; range: TxRange; span?: TxDateBounds; filter: FlowFilter; measure: ChartMeasure; onPick: (period: ChartPeriod) => void }) {
-    const chartGroup = useLocalSetting("balanceChartGroup");
-    const chartStyle = useLocalSetting("balanceChartStyle");
+function ChartRow({
+    head: { chartGroup, chartStyle },
+    onHead,
+    scope,
+    range,
+    span,
+    listed,
+    onPick,
+}: {
+    head: TxHead;
+    onHead: (patch: Partial<TxHead>) => void;
+    scope: AccountScope;
+    range: TxRange;
+    span?: TxDateBounds;
+    listed?: Listed;
+    onPick: (period: ChartPeriod) => void;
+}) {
+    // Income and expenses leave out returned debits; in the sum they cancel out
+    const returns = chartStyle !== "flow";
+    const flows = useMemo(() => listed && listFlows(listed.items, listed, returns), [listed, returns]);
     return (
         <div className="chart-row">
             <div className="chart-head">
                 <div className="seg" role="group" aria-label="Verlauf darstellen">
                     {CHART_STYLE_IDS.map((s) => (
-                        <button key={s} className="seg-icon" aria-pressed={chartStyle === s} aria-label={CHART_STYLES[s]} title={CHART_STYLES[s]} onClick={() => writeLocalSetting("balanceChartStyle", s)}>
+                        <button key={s} className="seg-icon" aria-pressed={chartStyle === s} aria-label={CHART_STYLES[s]} title={CHART_STYLES[s]} onClick={() => onHead({ chartStyle: s })}>
                             <Ic icon={STYLE_ICON[s]} size={15} />
                         </button>
                     ))}
                 </div>
                 <div className="seg" role="group" aria-label="Verlauf gruppieren">
                     {SERIES_GROUP_IDS.map((g) => (
-                        <button key={g} aria-pressed={chartGroup === g} aria-label={SERIES_GROUPS[g].label} title={SERIES_GROUPS[g].label} onClick={() => writeLocalSetting("balanceChartGroup", g)}>
+                        <button key={g} aria-pressed={chartGroup === g} aria-label={SERIES_GROUPS[g].label} title={SERIES_GROUPS[g].label} onClick={() => onHead({ chartGroup: g })}>
                             {SERIES_GROUPS[g].short}
                         </button>
                     ))}
                 </div>
             </div>
-            <BalanceChart scope={scope} range={range} span={span} filter={filter} group={chartGroup} chartStyle={chartStyle} measure={measure} onPick={onPick} />
+            <BalanceChart scope={scope} range={range} span={span} flows={flows} group={chartGroup} chartStyle={chartStyle} onPick={onPick} />
         </div>
     );
 }

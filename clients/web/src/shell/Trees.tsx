@@ -257,7 +257,7 @@ function sidebarScope(search: TxSearch): AccountScope {
     return isCategoryView(search) ? "all" : search.scope;
 }
 
-/** Picking an account clears the category and vice versa; the search stays (see `txEntry`). */
+/** Picking an account clears the category and vice versa; each brings its own search and filters (see `txEntry`). */
 function useSelect() {
     const open = useOpenTransactions();
     return {
