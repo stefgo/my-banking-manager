@@ -36,5 +36,9 @@ Nothing inside an HTML comment is published.
   auch oben runde Ecken.
 - **Kontoname nur bei mehreren Konten:** Die Umsatzliste eines einzelnen Kontos nennt das Konto nicht
   mehr bei jedem Umsatz. Bei Gruppen, „Alle Konten“ und Kategorien steht es weiter unter dem Betrag.
+- **Kennungen kommen nie wieder:** Die interne Nummer eines gelöschten Kontos, Auftrags, Imports usw. wird
+  nicht mehr neu vergeben. Ein noch offenes Fenster oder ein Lesezeichen trifft so nie etwas anderes. Beim
+  ersten Entsperren nach dem Update baut MBM dafür einmalig die Datenbank um; mach vorher ein
+  [Backup](https://stefgo.github.io/my-banking-manager/updates/#backup).
 - **Kontogruppen ohne Saldo:** Eine Gruppe, die samt Untergruppen nur aufgelöste oder gar keine Konten
   enthält, zeigt keinen Saldo mehr. Bisher stand bei einer leeren Gruppe 0,00.

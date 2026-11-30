@@ -386,6 +386,25 @@ describe("offline accounts", () => {
     });
 });
 
+describe("ids of deleted rows", () => {
+    it("are not handed out again: accounts, groups and categories", async () => {
+        const { api } = await setUpSignedIn(t);
+        const cases = [
+            { url: "/api/accounts", body: { name: "Bargeld" } },
+            { url: "/api/account-groups", body: { parentId: null, name: "Reise" } },
+            { url: "/api/categories", body: { parentId: null, name: "Reise" } },
+        ];
+        for (const { url, body } of cases) {
+            const first = await api<{ id: number }>("POST", url, body);
+            expect(first.status, url).toBe(200);
+            expect((await api("DELETE", `${url}/${first.body.id}`)).status, url).toBe(200);
+            const second = await api<{ id: number }>("POST", url, body);
+            expect(second.body.id, url).toBe(first.body.id + 1);
+            expect((await api("DELETE", `${url}/${first.body.id}`)).status, url).toBe(404);
+        }
+    });
+});
+
 describe("own information", () => {
     const info = {
         attributes: [

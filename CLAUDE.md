@@ -48,7 +48,8 @@ npm run screenshots              # Bilder in docs/assets/screenshots/ (scripts/s
   Client → `npm run contracts`.
 - Neue Migration: Tabellen und Spalten in `docs/datenbankmodell.md` nachtragen (prüft
   `server/src/db/schemaDocs.test.ts`); neue Tabelle oder Fremdschlüssel auch in
-  `scripts/diagrams/figures.ts`, dann `npm run diagrams`.
+  `scripts/diagrams/figures.ts`, dann `npm run diagrams`. Neue Tabelle mit eigener `id`:
+  `INTEGER PRIMARY KEY AUTOINCREMENT` (IDs nie neu vergeben; Ausnahmen prüft `migrations.test.ts`).
 - Änderungen meldet der Server per `events.changed(<topics>)`; der Client lädt diese Themen neu.
 - Beträge in Cent, Daten als `JJJJ-MM-TT`. UI-Texte Deutsch, Code und Kommentare Englisch.
 - Commits: Conventional Commits mit deutschem Betreff (`feat: …`, `fix(umsätze): …`), Bruch nur
