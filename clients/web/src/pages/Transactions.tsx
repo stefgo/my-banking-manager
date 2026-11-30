@@ -7,13 +7,16 @@ import { transactionsRoute } from "../router";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useGroups, useRules, useSeries, useTransactions, useTransferAccounts } from "../lib/queries";
 import { useStartTransfer } from "../lib/transfer";
-import { readLocalSetting, useLocalSetting, writeLocalSetting } from "../lib/localSettings";
+import { readLocalSetting, writeLocalSetting } from "../lib/localSettings";
 import { accountsInScope, categoryColor, categoryPath, categorySubtree, hasBalance, scopeName } from "../lib/tree";
 import { dateText, plural } from "../lib/format";
 import { withDateRange, withoutDate } from "../lib/dateQuery";
 import { fieldProps, focusFirstError, type FieldErrors } from "../lib/fields";
-import { catList, catParam, filterOf, isCategoryView, keepsFilters, parseTxSearch, RANGE_LABELS, txViewOf, withFilter, type TxSearch } from "../lib/search";
+import { catList, catParam, cleanFilter, filterOf, isCategoryView, parseTxSearch, RANGE_LABELS, txViewOf, viewKeyOf, withFilter, type TxSearch } from "../lib/search";
 import { showsDayBalances, txFigure, txSelection, type TxFigure } from "../lib/txFigure";
+import { useAllNodes } from "../lib/usePruneViews";
+import { useTxHead } from "../lib/useTxHead";
+import type { TxHead } from "../lib/txHead";
 import { listFlows } from "../lib/listFlows";
 import { getUi, ui, useUi } from "../lib/ui";
 import { Amt, BalanceAmt, Button, Empty, Kbd, Modal, NoBankAccess } from "../components/common";
@@ -45,7 +48,7 @@ const DIR_OPTIONS: { value: TxSearch["dir"]; label: string }[] = [
     { value: "out", label: "Ausgaben" },
 ];
 
-/** Range of the list while neither the URL nor the kept filters of the account set one. */
+/** Range of the list while neither the URL nor the kept filters of the view set one. */
 const DEFAULT_RANGE: TxRange = "all";
 const RANGE_CHOICES: { value: TxRange | "custom"; label: string }[] = [
     ...TxRange.options.map((value) => ({ value, label: RANGE_LABELS[value] })),
@@ -93,13 +96,16 @@ function TransactionList() {
     const accounts = useAccounts().data ?? [];
     const groups = useGroups().data ?? [];
     const { index } = useCategoryIndex();
-    // The search text lives in memory, never in the URL (see `ui.search`)
-    const searchText = useUi((s) => s.search);
+    // Filters, search text and head belong to the view shown; other views keep theirs
+    const viewKey = viewKeyOf(search);
+    // The search text lives in memory, never in the URL (see `ui.searches`)
+    const searchText = useUi((s) => s.searches[viewKey] ?? "");
     const [q, setQ] = useState(searchText);
-    const [seenQ, setSeenQ] = useState(searchText);
-    // Set from elsewhere (palette, rules): take it into the field
-    if (searchText !== seenQ) {
-        setSeenQ(searchText);
+    const [seenQ, setSeenQ] = useState({ viewKey, searchText });
+    const viewChanged = seenQ.viewKey !== viewKey;
+    // Another view, or set from elsewhere (palette, rules): take it into the field
+    if (viewChanged || seenQ.searchText !== searchText) {
+        setSeenQ({ viewKey, searchText });
         setQ(searchText);
     }
 
@@ -109,33 +115,30 @@ function TransactionList() {
     /** Replaces the search at once, without waiting for the typing delay. */
     const replaceSearch = (text: string) => {
         setQ(text);
-        ui.setSearch(text);
+        ui.setSearch(viewKey, text);
     };
 
-    // Filters per account: only a change in the filter bar is kept, never the filters an entry
+    // Filters per view: only a change in the filter bar is kept, never the filters an entry
     // (rule, overview, link) brings along
     const setFilters = (patch: Partial<TxSearch>) => {
         const next = parseTxSearch({ ...search, ...patch } as Record<string, unknown>);
-        if (keepsFilters(next)) {
-            const kept = readLocalSetting("txFilters");
-            const merged = withFilter(kept, next.scope, filterOf(next));
-            if (merged !== kept) writeLocalSetting("txFilters", merged);
-        }
+        const kept = readLocalSetting("txFilters");
+        const merged = withFilter(kept, viewKeyOf(next), filterOf(next));
+        if (merged !== kept) writeLocalSetting("txFilters", merged);
         void navigate({ to: "/transactions", search: (s) => ({ ...s, ...patch }) });
     };
 
-    // Coming to an account without filters in the URL (bookmark, back, "/transactions") brings
-    // back the ones this browser kept for it; the ways into the list bring them along already
-    const keptScope = useRef<string | null>(null);
-    const viewScope = keepsFilters(search) ? search.scope : null;
+    // Coming to a view without filters in the URL (bookmark, back, palette) brings back the ones
+    // this browser kept for it; the ways into the list bring them along already
+    const keptView = useRef<string | null>(null);
     const hasFilter = !!filterOf(search);
     useEffect(() => {
-        if (viewScope === keptScope.current) return;
-        keptScope.current = viewScope;
-        const stored = viewScope === null ? undefined : readLocalSetting("txFilters")[viewScope];
+        if (viewKey === keptView.current) return;
+        keptView.current = viewKey;
+        const stored = readLocalSetting("txFilters")[viewKey];
         if (!hasFilter && stored) void navigate({ to: "/transactions", search: (s) => ({ ...s, ...stored }), replace: true });
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [viewScope]);
+    }, [viewKey]);
 
     // "Umsätze" in the navigation returns to the last view the sidebar marks (see `txHome`)
     const view = txViewOf(search);
@@ -146,15 +149,17 @@ function TransactionList() {
     // Typing waits a moment before it becomes a request
     useEffect(() => {
         if (q === searchText) return;
-        const t = setTimeout(() => ui.setSearch(q), 220);
+        const t = setTimeout(() => ui.setSearch(viewKey, q), 220);
         return () => clearTimeout(t);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [q]);
+    }, [q, viewKey]);
 
     // An invalid search is not sent; the last valid one stays in effect
     const parsed = useMemo(() => parseTxQuery(searchText), [searchText]);
     const [validQ, setValidQ] = useState(parsed.ok ? searchText : "");
     if (parsed.ok && validQ !== searchText) setValidQ(searchText);
+    // An invalid search the view came with has no last valid one
+    else if (!parsed.ok && viewChanged && validQ !== "") setValidQ("");
     const valid = useMemo(() => parseTxQuery(validQ), [validQ]);
     // A date condition in the search replaces the range filter
     const dateInSearch = valid.ok && valid.hasDate;
@@ -178,6 +183,17 @@ function TransactionList() {
     // ---------- Filters ----------
 
     const catView = isCategoryView(search);
+    // A filter in the URL (bookmark, back, deleted meanwhile) loses accounts and categories that are gone
+    const known = useAllNodes();
+    const filter = filterOf(search);
+    const clean = known && filter && cleanFilter(filter, known);
+    const gone = !!clean && (clean.cat !== filter.cat || clean.scope !== filter.scope);
+    useEffect(() => {
+        if (!gone) return;
+        const patch: Partial<TxSearch> = catView ? { scope: clean.scope } : { cat: clean.cat, ctx: undefined };
+        void navigate({ to: "/transactions", search: (s) => ({ ...s, ...patch }), replace: true });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [gone]);
 
     // ---------- Figure and chart of the head ----------
 
@@ -637,10 +653,10 @@ function ContextHeader({
     const rules = useRules().data ?? [];
     const action = useAction();
     const navigate = useNavigate();
-    const chart = useLocalSetting("showBalanceChart");
-    const setChart = (on: boolean) => writeLocalSetting("showBalanceChart", on);
-    const infoOpen = useLocalSetting("showInfo");
-    const toggleInfo = () => writeLocalSetting("showInfo", !infoOpen);
+    const [head, setHead] = useTxHead(viewKeyOf(search));
+    const { chart, info: infoOpen } = head;
+    const setChart = (on: boolean) => setHead({ chart: on });
+    const toggleInfo = () => setHead({ info: !infoOpen });
     const [styleOpen, setStyleOpen] = useState(false);
     const syncRuns = useSyncRuns().data;
     const connections = useConnections().data;
@@ -721,7 +737,7 @@ function ContextHeader({
                     <ChartToggle on={chart} onToggle={setChart} />
                     {c && <InfoToggle info={c.info} open={infoOpen} onToggle={toggleInfo} />}
                 </div>
-                {chart && <ChartRow scope={search.scope} range={range} span={span} listed={listed} onPick={onPickPeriod} />}
+                {chart && <ChartRow head={head} onHead={setHead} scope={search.scope} range={range} span={span} listed={listed} onPick={onPickPeriod} />}
                 {c && infoOpen && <InfoPanel info={c.info} onEdit={() => ui.open({ kind: "info", target: "category", id: c.id })} />}
             </section>
         );
@@ -865,7 +881,7 @@ function ContextHeader({
                     />
                 )}
             </div>
-            {chart && ids.length > 0 && <ChartRow scope={scope} range={range} span={span} listed={listed} onPick={onPickPeriod} />}
+            {chart && ids.length > 0 && <ChartRow head={head} onHead={setHead} scope={scope} range={range} span={span} listed={listed} onPick={onPickPeriod} />}
             {node && infoOpen && <InfoPanel info={node.info} onEdit={() => ui.open({ kind: "info", target: account ? "account" : "group", id: node.id })} />}
         </section>
     );
@@ -923,9 +939,23 @@ function ChartToggle({ on, onToggle }: { on: boolean; onToggle: (on: boolean) =>
  * The chart of the head with its switches for style and grouping: the balance of an account or group and its income
  * and expenses, or with `listed` the sum, income and expenses of these bookings.
  */
-function ChartRow({ scope, range, span, listed, onPick }: { scope: AccountScope; range: TxRange; span?: TxDateBounds; listed?: Listed; onPick: (period: ChartPeriod) => void }) {
-    const chartGroup = useLocalSetting("balanceChartGroup");
-    const chartStyle = useLocalSetting("balanceChartStyle");
+function ChartRow({
+    head: { chartGroup, chartStyle },
+    onHead,
+    scope,
+    range,
+    span,
+    listed,
+    onPick,
+}: {
+    head: TxHead;
+    onHead: (patch: Partial<TxHead>) => void;
+    scope: AccountScope;
+    range: TxRange;
+    span?: TxDateBounds;
+    listed?: Listed;
+    onPick: (period: ChartPeriod) => void;
+}) {
     // Income and expenses leave out returned debits; in the sum they cancel out
     const returns = chartStyle !== "flow";
     const flows = useMemo(() => listed && listFlows(listed.items, listed, returns), [listed, returns]);
@@ -934,14 +964,14 @@ function ChartRow({ scope, range, span, listed, onPick }: { scope: AccountScope;
             <div className="chart-head">
                 <div className="seg" role="group" aria-label="Verlauf darstellen">
                     {CHART_STYLE_IDS.map((s) => (
-                        <button key={s} className="seg-icon" aria-pressed={chartStyle === s} aria-label={CHART_STYLES[s]} title={CHART_STYLES[s]} onClick={() => writeLocalSetting("balanceChartStyle", s)}>
+                        <button key={s} className="seg-icon" aria-pressed={chartStyle === s} aria-label={CHART_STYLES[s]} title={CHART_STYLES[s]} onClick={() => onHead({ chartStyle: s })}>
                             <Ic icon={STYLE_ICON[s]} size={15} />
                         </button>
                     ))}
                 </div>
                 <div className="seg" role="group" aria-label="Verlauf gruppieren">
                     {SERIES_GROUP_IDS.map((g) => (
-                        <button key={g} aria-pressed={chartGroup === g} aria-label={SERIES_GROUPS[g].label} title={SERIES_GROUPS[g].label} onClick={() => writeLocalSetting("balanceChartGroup", g)}>
+                        <button key={g} aria-pressed={chartGroup === g} aria-label={SERIES_GROUPS[g].label} title={SERIES_GROUPS[g].label} onClick={() => onHead({ chartGroup: g })}>
                             {SERIES_GROUPS[g].short}
                         </button>
                     ))}

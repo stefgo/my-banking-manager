@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catList, catParam, compactTxSearch, filterOf, isCategoryView, keepsFilters, MAX_KEPT_FILTERS, parseTxSearch, txEntry, txHome, TxView, txViewOf, withFilter, type TxFilters } from "./search";
+import { catList, catParam, cleanFilter, compactTxSearch, filterOf, isCategoryView, MAX_KEPT_VIEWS, parseTxSearch, pruneFilters, pruneViews, txEntry, txHome, TxView, txViewOf, viewExists, viewKeyOf, withFilter, type TxFilters } from "./search";
 
 describe("transaction filters in the URL", () => {
     it("falls back to defaults for anything unknown", () => {
@@ -40,15 +40,25 @@ describe("transaction filters in the URL", () => {
     });
 });
 
-describe("filters kept per account", () => {
+describe("filters kept per view", () => {
     it("takes category, direction and range, never the search text", () => {
         expect(filterOf(parseTxSearch({ scope: "account:2", cat: "12,none", q: "rewe", dir: "out", range: "month" }))).toEqual({ cat: "12,none", dir: "out", range: "month" });
         expect(filterOf(parseTxSearch({ scope: "account:2", q: "rewe" }))).toBeUndefined();
     });
 
-    it("keeps them only in the account view", () => {
-        expect(keepsFilters(parseTxSearch({ scope: "group:1" }))).toBe(true);
-        expect(keepsFilters(parseTxSearch({ cat: "12", ctx: "cat" }))).toBe(false);
+    it("knows the view a search belongs to", () => {
+        expect(viewKeyOf(parseTxSearch({}))).toBe("all");
+        expect(viewKeyOf(parseTxSearch({ scope: "group:1", cat: "12" }))).toBe("group:1");
+        expect(viewKeyOf(parseTxSearch({ scope: "account:2", cat: "12", ctx: "cat" }))).toBe("category:12");
+        expect(viewKeyOf(parseTxSearch({ cat: "none", ctx: "cat" }))).toBe("category:none");
+        // Several categories are a filter of the account view
+        expect(viewKeyOf(parseTxSearch({ scope: "account:2", cat: "12,13", ctx: "cat" }))).toBe("account:2");
+    });
+
+    it("leaves out what the view itself is", () => {
+        expect(filterOf(parseTxSearch({ scope: "account:2" }))).toBeUndefined();
+        expect(filterOf(parseTxSearch({ cat: "12", ctx: "cat" }))).toBeUndefined();
+        expect(filterOf(parseTxSearch({ cat: "12", ctx: "cat", scope: "account:2", dir: "in" }))).toEqual({ scope: "account:2", dir: "in" });
     });
 
     it("replaces, removes and limits the entries", () => {
@@ -57,28 +67,31 @@ describe("filters kept per account", () => {
         expect(withFilter(one, "account:1", undefined)).toEqual({});
         expect(withFilter(one, "all", { range: "30" })).toEqual({ "account:1": { dir: "in" }, all: { range: "30" } });
         expect(Object.keys(withFilter({ "account:1": { dir: "in" }, all: { range: "30" } }, "account:1", { dir: "out" }))).toEqual(["all", "account:1"]);
-        const full = Object.fromEntries(Array.from({ length: MAX_KEPT_FILTERS }, (_, i) => [`account:${i + 1}`, { dir: "in" as const }])) as TxFilters;
+        expect(withFilter({ "category:7": { scope: "account:1" } }, "category:7", { scope: "account:2" })).toEqual({ "category:7": { scope: "account:2" } });
+        const full = Object.fromEntries(Array.from({ length: MAX_KEPT_VIEWS }, (_, i) => [`account:${i + 1}`, { dir: "in" as const }])) as TxFilters;
         const next = withFilter(full, "group:9", { dir: "out" });
-        expect(Object.keys(next)).toHaveLength(MAX_KEPT_FILTERS);
+        expect(Object.keys(next)).toHaveLength(MAX_KEPT_VIEWS);
         expect(next["account:1"]).toBeUndefined();
         expect(next["group:9"]).toEqual({ dir: "out" });
     });
 });
 
 describe("ways into the list", () => {
-    const kept: TxFilters = { "account:1": { dir: "in", range: "30" }, all: { cat: "5" } };
+    const kept: TxFilters = { "account:1": { dir: "in", range: "30" }, all: { cat: "5" }, "category:12": { scope: "account:1", dir: "out" } };
 
-    it("keeps the search in the sidebar; an account brings its kept filters, a category none", () => {
+    it("leaves every view its own search and filters in the sidebar", () => {
         expect(txEntry({ kind: "account", scope: "account:1" }, kept)).toEqual({ search: { scope: "account:1", dir: "in", range: "30" } });
         expect(txEntry({ kind: "account", scope: "all" }, kept)).toEqual({ search: { cat: "5" } });
         expect(txEntry({ kind: "account", scope: "group:2" }, kept)).toEqual({ search: { scope: "group:2" } });
-        expect(txEntry({ kind: "category", cat: "12" }, kept)).toEqual({ search: { cat: "12", ctx: "cat" } });
+        expect(txEntry({ kind: "category", cat: "12" }, kept)).toEqual({ search: { cat: "12", ctx: "cat", scope: "account:1", dir: "out" } });
+        expect(txEntry({ kind: "category", cat: "13" }, kept)).toEqual({ search: { cat: "13", ctx: "cat" } });
     });
 
     it("clears the search when coming from outside; filters of its own win over the kept ones", () => {
         expect(txEntry({ kind: "show", search: { scope: "account:1" } }, kept)).toEqual({ search: { scope: "account:1", dir: "in", range: "30" }, q: "" });
         expect(txEntry({ kind: "show", search: { scope: "account:1", cat: "7", range: "all" } }, kept)).toEqual({ search: { scope: "account:1", cat: "7", range: "all" }, q: "" });
         expect(txEntry({ kind: "show", search: { cat: "7", ctx: "cat" } }, kept)).toEqual({ search: { cat: "7", ctx: "cat" }, q: "" });
+        expect(txEntry({ kind: "show", search: { cat: "12", ctx: "cat" } }, kept)).toEqual({ search: { cat: "12", ctx: "cat", scope: "account:1", dir: "out" }, q: "" });
         expect(txEntry({ kind: "show" })).toEqual({ search: {}, q: "" });
     });
 
@@ -113,11 +126,11 @@ describe("last view", () => {
 
     it("leads to the last view, entered as from the sidebar", () => {
         const known = { accounts: new Set([3]), groups: new Set([2]), categories: new Set([7]) };
-        const kept: TxFilters = { "account:3": { dir: "out", range: "month" } };
+        const kept: TxFilters = { "account:3": { dir: "out", range: "month" }, "category:none": { range: "30" } };
         expect(txHome("account:3", known, kept)).toEqual({ scope: "account:3", dir: "out", range: "month" });
         expect(txHome("group:2", known, kept)).toEqual({ scope: "group:2" });
         expect(txHome("category:7", known, kept)).toEqual({ cat: "7", ctx: "cat" });
-        expect(txHome("category:none", known, kept)).toEqual({ cat: "none", ctx: "cat" });
+        expect(txHome("category:none", known, kept)).toEqual({ cat: "none", ctx: "cat", range: "30" });
     });
 
     it("asks to pick a view when there is none or it is gone", () => {
@@ -130,5 +143,36 @@ describe("last view", () => {
 
     it("trusts the last view while the lists still load", () => {
         expect(txHome("account:4", {})).toEqual({ scope: "account:4" });
+    });
+});
+
+describe("what no longer exists", () => {
+    const known = { accounts: new Set([1]), groups: new Set([2]), categories: new Set([3, 4]) };
+
+    it("knows which views are still there", () => {
+        for (const there of ["all", "account:1", "group:2", "category:3", "category:none"]) expect(viewExists(there, known)).toBe(true);
+        // The id of one kind says nothing about another
+        for (const gone of ["account:2", "group:1", "category:1"]) expect(viewExists(gone, known)).toBe(false);
+    });
+
+    it("drops the views that are gone and touches nothing otherwise", () => {
+        const all = { all: 1, "account:1": 2, "category:none": 3 };
+        expect(pruneViews(all, known)).toBe(all);
+        expect(pruneViews({ ...all, "account:9": 4, "category:9": 5 }, known)).toEqual(all);
+    });
+
+    it("drops single categories and accounts from a filter", () => {
+        const kept = { cat: "3,none", dir: "in" as const };
+        expect(cleanFilter(kept, known)).toBe(kept);
+        expect(cleanFilter({ cat: "3,9,none", range: "30" }, known)).toEqual({ cat: "3,none", range: "30" });
+        expect(cleanFilter({ cat: "9", dir: "in" }, known)).toEqual({ dir: "in" });
+        expect(cleanFilter({ scope: "account:9", dir: "out" }, known)).toEqual({ dir: "out" });
+        expect(cleanFilter({ scope: "group:2" }, known)).toEqual({ scope: "group:2" });
+    });
+
+    it("prunes the kept filters", () => {
+        const all: TxFilters = { "account:1": { cat: "3" }, "category:3": { scope: "account:1" } };
+        expect(pruneFilters(all, known)).toBe(all);
+        expect(pruneFilters({ ...all, "group:9": { dir: "in" }, "group:2": { cat: "9" }, "category:4": { scope: "account:9", dir: "in" } }, known)).toEqual({ ...all, "category:4": { dir: "in" } });
     });
 });

@@ -152,7 +152,19 @@ einem Import kannst du dort auch [endgültig löschen](einstellungen.md#endgült
 Unter dem Suchfeld stehen drei Filter: **Kategorien**, **Eingänge und Ausgaben** und **Zeitraum**
 (dieser Monat, Vormonat, 30, 90 oder 365 Tage, alle). Gelöschte Umsätze zeigt die Liste nie; sie
 stehen unter [Einstellungen → Gelöschte](einstellungen.md#gelöschte).
-Betrag und Diagramm im Kopf richten sich nach ihnen.
+Betrag und Diagramm im Kopf richten sich nach ihnen. In der Ansicht einer Kategorie wählst du statt der
+Kategorien das **Konto**.
+
+## Eigene Anzeige je Konto, Gruppe und Kategorie
+
+Jedes Konto, jede Kontogruppe und jede Kategorie hat ihre eigene Anzeige: Suche, Filter, **Verlauf** mit
+Darstellung und Gruppierung und **Infos**. Was du in einer Ansicht änderst, ändert keine andere. „Alle
+Konten“ und „Ohne Kategorie“ sind eigene Ansichten.
+
+Kommst du zurück, steht alles wie zuletzt. Filter, Verlauf und Infos merkt sich der Browser auch über das
+Neuladen hinaus. Den Suchtext, auch einen Zeitraum über „Benutzerdefiniert …“, behält er nur bis zum
+Neuladen oder Abmelden. Öffnest du eine Ansicht aus der Übersicht, beginnt sie ohne Suche.
+Löschst du ein Konto, eine Gruppe oder eine Kategorie, verschwindet sie auch aus den gemerkten Filtern.
 
 ## Verlauf
 

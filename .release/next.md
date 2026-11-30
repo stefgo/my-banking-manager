@@ -26,6 +26,11 @@ Nothing inside an HTML comment is published.
   zählt genau diese, auch Umbuchungen. Mit einem Zeitraum steht dort „Saldo zum …“ mit dem Stand an
   seinem Ende. Die Tage der Liste zeigen ihren Saldo nur noch ohne Suche und Filter oder mit einem
   Zeitraum allein.
+- **Eigene Anzeige je Konto, Gruppe und Kategorie:** Suche, Filter, „Verlauf“ (mit Darstellung und
+  Gruppierung) und „Infos“ gelten jetzt nur für die Ansicht, in der du sie einstellst. Auch Kategorien
+  merken sich ihre Filter. Die Suche geht beim Wechsel des Kontos nicht mehr mit. „Verlauf“ und „Infos“
+  beginnen nach dem Update überall ausgeblendet. Ein Filter auf eine gelöschte Kategorie oder ein gelöschtes
+  Konto fällt von selbst weg.
 - **Kopf der Umsätze:** Name und Betrag beginnen oben auf gleicher Höhe, das Symbol steht mittig zum
   Namen. Verkleinert hält der Kopf zur Liste denselben Abstand wie in voller Größe, aufgeklappt hat er
   auch oben runde Ecken.
