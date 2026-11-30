@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from "react";
 import type { ConnectorRecurrence, OrderSnapshot, TransferExecution } from "@mbm/shared";
 import type { InfoTarget } from "./info";
+import { pruneViews, type AllNodes, type TxViewKey } from "./search";
 
 export type Dialog =
     | { kind: "booking"; accountId?: number; txId?: number }
@@ -112,10 +113,10 @@ interface UiState {
     /** Tree node being renamed inline, e.g. "group:3" or "category:12". */
     renaming: string | null;
     /**
-     * Search text of the transaction view. It often holds bank data (counterparty, amount, IBAN),
-     * so it lives here and never in the URL, where the browser history would keep it on disk.
+     * Search text of the transaction list per view. It often holds bank data (counterparty, amount,
+     * IBAN), so it lives here and never in the URL, where the browser history would keep it on disk.
      */
-    search: string;
+    searches: Readonly<Record<TxViewKey, string>>;
 }
 
 let state: UiState = {
@@ -131,7 +132,7 @@ let state: UiState = {
     editing: { acc: false, cat: false },
     cardsEditing: false,
     renaming: null,
-    search: "",
+    searches: {},
 };
 
 /** Longest search text kept. */
@@ -230,9 +231,19 @@ export const ui = {
     setCardsEditing(on: boolean) {
         set({ cardsEditing: on });
     },
-    setSearch(text: string) {
+    /** The search text of one view; the other views keep theirs. */
+    setSearch(view: TxViewKey, text: string) {
         const search = text.slice(0, MAX_SEARCH);
-        if (search !== state.search) set({ search });
+        if (search !== (state.searches[view] ?? "")) set({ searches: { ...state.searches, [view]: search } });
+    },
+    /** Forgets the search texts of views that no longer exist. */
+    pruneSearches(known: AllNodes) {
+        const searches = pruneViews(state.searches, known);
+        if (searches !== state.searches) set({ searches });
+    },
+    /** Signed out: nothing searched for is left. */
+    clearSearches() {
+        set({ searches: {} });
     },
     /** Shows a message; errors stay until closed, others go after a few seconds. */
     toast(text: string, tone: Toast["tone"] = "ok") {

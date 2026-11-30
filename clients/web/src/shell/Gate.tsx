@@ -3,6 +3,7 @@ import { onAuthProblem } from "../lib/api";
 import { queryClient, useMe, useStatus } from "../lib/queries";
 import { LoginScreen, SetupScreen } from "../screens/Access";
 import { markSessionLocked } from "../lib/socket";
+import { ui } from "../lib/ui";
 import { Mark } from "../components/icons";
 import { Toasts } from "../components/common";
 import { isOutdated, nothingTyped, OWN_BUILD } from "../lib/build";
@@ -45,6 +46,12 @@ export function Gate() {
             document.documentElement.classList.remove("private");
         }
     }, [ready, me.data, sessionLocked]);
+
+    // The next user of this window must not see what was searched for
+    const left = me.data === null;
+    useEffect(() => {
+        if (left) ui.clearSearches();
+    }, [left]);
 
     // A new web client on the server: before sign-in a reload loses nothing; in the app (and in a
     // locked session, which keeps its user only in memory) a notice offers it

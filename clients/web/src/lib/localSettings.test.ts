@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readLocalSetting, resetLocalSettingsCache, writeLocalSetting } from "./localSettings";
+import { dropObsoleteSettings, readLocalSetting, resetLocalSettingsCache, writeLocalSetting } from "./localSettings";
 
 function memoryStorage(initial: Record<string, string> = {}): Storage {
     const data = new Map(Object.entries(initial));
@@ -23,9 +23,7 @@ describe("local settings", () => {
         vi.stubGlobal("localStorage", memoryStorage());
         expect(readLocalSetting("sidebarWidth")).toBe(272);
         expect(readLocalSetting("sidebarCollapsed")).toBe(false);
-        expect(readLocalSetting("showBalanceChart")).toBe(false);
-        expect(readLocalSetting("balanceChartGroup")).toBe("day");
-        expect(readLocalSetting("balanceChartStyle")).toBe("bar");
+        expect(readLocalSetting("txHeads")).toEqual({});
         expect(readLocalSetting("txFilters")).toEqual({});
     });
 
@@ -35,18 +33,16 @@ describe("local settings", () => {
             "mbm.sidebarCollapsed": "true",
             "mbm.collapsedGroups": "[3,4]",
             "mbm.expandedCategories": "[0]",
-            "mbm.balanceChartGroup": "\"quarter\"",
-            "mbm.balanceChartStyle": "\"line\"",
-            "mbm.txFilters": JSON.stringify({ "account:2": { dir: "out" }, "group:1": { q: "rewe" } }),
+            "mbm.txHeads": JSON.stringify({ "account:2": { chart: true, chartGroup: "quarter" }, "category:none": { info: true, name: "Miete" } }),
+            "mbm.txFilters": JSON.stringify({ "account:2": { dir: "out" }, "group:1": { q: "rewe" }, "category:7": { scope: "account:2" } }),
         }));
         expect(readLocalSetting("sidebarWidth")).toBe(300);
         expect(readLocalSetting("sidebarCollapsed")).toBe(true);
         expect(readLocalSetting("collapsedGroups")).toEqual([3, 4]);
         expect(readLocalSetting("expandedCategories")).toEqual([]);
-        expect(readLocalSetting("balanceChartGroup")).toBe("quarter");
-        expect(readLocalSetting("balanceChartStyle")).toBe("line");
         // Unknown fields such as a search text are dropped
-        expect(readLocalSetting("txFilters")).toEqual({ "account:2": { dir: "out" }, "group:1": {} });
+        expect(readLocalSetting("txFilters")).toEqual({ "account:2": { dir: "out" }, "group:1": {}, "category:7": { scope: "account:2" } });
+        expect(readLocalSetting("txHeads")).toEqual({ "account:2": { chart: true, chartGroup: "quarter" }, "category:none": { info: true } });
         resetLocalSettingsCache();
         vi.stubGlobal("localStorage", memoryStorage({ "mbm.sidebarWidth": "{kaputt", "mbm.sidebarCollapsed": "\"ja\"" }));
         expect(readLocalSetting("sidebarWidth")).toBe(272);
@@ -56,18 +52,25 @@ describe("local settings", () => {
     it("stores valid values and rejects invalid ones", () => {
         const storage = memoryStorage();
         vi.stubGlobal("localStorage", storage);
-        writeLocalSetting("showBalanceChart", true);
+        writeLocalSetting("sidebarCollapsed", true);
         writeLocalSetting("sidebarWidth", 5000);
-        writeLocalSetting("balanceChartGroup", "week" as never);
-        writeLocalSetting("balanceChartStyle", "pie" as never);
+        writeLocalSetting("txHeads", { "account:1": { chartGroup: "week" } } as never);
+        writeLocalSetting("txHeads", { Girokonto: { chart: true } });
         writeLocalSetting("txFilters", { "konto:1": { dir: "in" } } as never);
-        expect(storage.getItem("mbm.showBalanceChart")).toBe("true");
+        expect(storage.getItem("mbm.sidebarCollapsed")).toBe("true");
         expect(storage.getItem("mbm.sidebarWidth")).toBeNull();
-        expect(storage.getItem("mbm.balanceChartGroup")).toBeNull();
-        expect(storage.getItem("mbm.balanceChartStyle")).toBeNull();
+        expect(storage.getItem("mbm.txHeads")).toBeNull();
         expect(storage.getItem("mbm.txFilters")).toBeNull();
         resetLocalSettingsCache();
-        expect(readLocalSetting("showBalanceChart")).toBe(true);
+        expect(readLocalSetting("sidebarCollapsed")).toBe(true);
+    });
+
+    it("removes the one head of earlier versions, nothing else", () => {
+        const storage = memoryStorage({ "mbm.showBalanceChart": "true", "mbm.balanceChartGroup": "\"month\"", "mbm.balanceChartStyle": "\"line\"", "mbm.showInfo": "true", "mbm.sidebarWidth": "300" });
+        vi.stubGlobal("localStorage", storage);
+        dropObsoleteSettings();
+        expect(storage.length).toBe(1);
+        expect(storage.getItem("mbm.sidebarWidth")).toBe("300");
     });
 
     it("keeps working when the storage throws", () => {

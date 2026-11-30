@@ -237,6 +237,9 @@ Abfrage höchstens passen kann.
   - Er prüft Eingaben selbst und sendet nur gültige Suchen.
   - Enthält die Suche eine Datumsbedingung, sendet er `range=all`, und der Verlauf nutzt `dateBounds`
     (`SeriesQuery.from`/`to`, höchstens 730 Tage).
+  - Suchtext (`ui.searches`, nur im Arbeitsspeicher), Filter (`txFilters`) und Kopf (`txHeads`, beide im
+    `localStorage`) gehören je einer Ansicht; den Schlüssel liefert `viewKeyOf` in `lib/search.ts`.
+    `usePruneViews` entfernt, was zu gelöschten Konten, Gruppen und Kategorien gehört.
   - Das Info-Popover mit der Syntax ist `components/QueryHelp.tsx`.
 - Hintergrund: `plans/suchsyntax-plan.md`, `plans/suche-regeln-plan.md` und
   `plans/regelbasierte-anpassungen.md`.
