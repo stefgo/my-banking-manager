@@ -45,3 +45,6 @@ Nothing inside an HTML comment is published.
   [Backup](https://stefgo.github.io/my-banking-manager/updates/#backup).
 - **Kontogruppen ohne Saldo:** Eine Gruppe, die samt Untergruppen nur aufgelöste oder gar keine Konten
   enthält, zeigt keinen Saldo mehr. Bisher stand bei einer leeren Gruppe 0,00.
+- **Karte „Kontogruppen“:** Sie zeigt nur noch Gruppen und Untergruppen mit ihren Summen. Einzelne Konten
+  stehen nicht mehr darin. In den Einstellungen der Karte legst du fest, ob sie Gruppen ohne Konten und
+  Gruppen mit nur aufgelösten Konten anzeigt, ausblendet oder nur diese zeigt.

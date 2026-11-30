@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Folder, Tag } from "lucide-react";
-import { CARD_LABELS, CARD_TYPES, routes, type Card, type CardType } from "@mbm/shared";
+import { CARD_LABELS, CARD_TYPES, routes, type Card, type CardGroupFilter, type CardType } from "@mbm/shared";
 import { call } from "../../lib/api";
 import { setCardsInCache, useAction, useProfile } from "../../lib/queries";
 import { ui } from "../../lib/ui";
@@ -19,6 +19,13 @@ const CARD_HINTS: Record<CardType, string> = {
     upcoming: "Anstehende Termin- und Daueraufträge",
     category: "Summe einer Kategorie im Zeitraum, aufgeteilt nach Unterkategorien",
 };
+
+const GROUP_FILTER_LABELS: Record<CardGroupFilter, string> = { show: "Anzeigen", only: "Nur diese", hide: "Ausblenden" };
+
+const GROUP_FILTERS = [
+    { key: "empty", label: "Gruppen ohne Konten" },
+    { key: "closed", label: "Gruppen mit nur aufgelösten Konten" },
+] as const;
 
 export function AddCardDialog() {
     const action = useAction();
@@ -154,6 +161,16 @@ function CardForm({ card }: { card: Card }) {
                                 {[1, 2, 3, 4].map((d) => <option key={d} value={d}>{d} {d === 1 ? "Ebene" : "Ebenen"}</option>)}
                             </select>
                         </div>
+                        {GROUP_FILTERS.map(({ key, label }) => (
+                            <div className="field" key={key}>
+                                <span className="flabel">{label}</span>
+                                <div className="seg" role="group" aria-label={label} style={{ justifySelf: "start" }}>
+                                    {(Object.keys(GROUP_FILTER_LABELS) as CardGroupFilter[]).map((f) => (
+                                        <button key={f} type="button" aria-pressed={cfg[key] === f} onClick={() => set(key, f)}>{GROUP_FILTER_LABELS[f]}</button>
+                                    ))}
+                                </div>
+                            </div>
+                        ))}
                     </>
                 )}
                 {has("period") && (

@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, Check, ChevronRight, Folder, GripVertical, List, Minus, MoveDiagonal2, Pencil, Plus, RotateCcw } from "lucide-react";
-import { CARD_LABELS, clampCardSize, isClosed, isOffline, routes, todayIso, toIsoDate, type AccountScope, type Card } from "@mbm/shared";
+import { CARD_LABELS, clampCardSize, routes, todayIso, toIsoDate, type AccountScope, type Card, type CardGroupFilter } from "@mbm/shared";
 import { call } from "../lib/api";
 import { setCardsInCache, useAccounts, useAction, useCashflow, useCategoryIndex, useCategorySums, useGroups, useProfile, useSeries, useTransactions, useUpcomingOrders } from "../lib/queries";
-import { accountTree, accountsInScope, categorySubtree, childRows, hasBalance, scopeName, subtreeHasNone, sumBalance, type TreeNode } from "../lib/tree";
-import { dateText, plural } from "../lib/format";
+import { accountsInScope, categorySubtree, childRows, groupRows, hasBalance, scopeName, subtreeHasNone, sumBalance } from "../lib/tree";
+import { plural } from "../lib/format";
 import { ui, useUi } from "../lib/ui";
 import { useMedia } from "../lib/media";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
@@ -452,48 +452,40 @@ function RecentCard({ card }: { card: Card }) {
 }
 
 function GroupsCard({ card }: { card: Card }) {
-    const cfg = card.config as { rootGroupId: number | null; depth: number };
-    const groups = useGroups().data ?? [];
-    const accounts = useAccounts().data ?? [];
+    const cfg = card.config as { rootGroupId: number | null; depth: number; empty: CardGroupFilter; closed: CardGroupFilter };
+    const groups = useGroups().data;
+    const accounts = useAccounts().data;
     const open = useOpenTransactions();
-    const root = cfg.rootGroupId ? groups.find((g) => g.id === cfg.rootGroupId) : undefined;
-    const nodes = accountTree(groups, accounts, root?.id ?? null);
-    const rows: React.ReactNode[] = [];
-    const walk = (ns: TreeNode[], d: number) => {
-        for (const n of ns) {
-            if (n.kind === "group") {
-                const ids = accountsInScope(`group:${n.group.id}`, groups, accounts);
-                rows.push(
-                    <button key={`g${n.group.id}`} className="grp-row" style={{ "--d": d } as React.CSSProperties} onClick={() => void open({ kind: "show", search: { scope: `group:${n.group.id}` } })}>
-                        <Tile icon={n.group.icon} color={n.group.color} size={15} />
-                        <span>
-                            <b>{n.group.name}</b>
-                            <small>{plural(ids.length, "Konto", "Konten")}</small>
-                        </span>
-                        <BalanceAmt accounts={ids} />
-                    </button>,
-                );
-                if (d + 1 < cfg.depth) walk(n.children, d + 1);
-            } else {
-                const a = n.account;
-                rows.push(
-                    <button key={`a${a.id}`} className="grp-row acc" style={{ "--d": d } as React.CSSProperties} onClick={() => void open({ kind: "show", search: { scope: `account:${a.id}` } })}>
-                        <Tile icon={a.icon} color={a.color} size={15} />
-                        <span>
-                            <b>{a.name}</b>
-                            <small>{isClosed(a) ? `Aufgelöst am ${dateText(a.closedOn!)}` : isOffline(a) ? "Offline-Konto" : (a.iban ?? "")}</small>
-                        </span>
-                        <BalanceAmt accounts={[a]} />
-                    </button>,
-                );
-            }
-        }
+    const root = cfg.rootGroupId ? groups?.find((g) => g.id === cfg.rootGroupId) : undefined;
+    // Not before the accounts are there: until then every group would count as empty
+    const rows = groups && accounts ? groupRows(groups, accounts, { ...cfg, rootGroupId: root?.id ?? null }) : null;
+    const none = () => {
+        if (groups?.some((g) => g.parentId === (root?.id ?? null))) return "Keine passenden Kontogruppen.";
+        return root ? "Keine Untergruppen." : "Noch keine Kontogruppen.";
     };
-    walk(nodes, 0);
     return (
         <section className="panel" aria-label="Kontogruppen">
             <CardHead card={card} title={root ? root.name : CARD_LABELS.groups} />
-            <div className="card-body">{rows.length ? <div className="grp-rows">{rows}</div> : <p className="muted small">Noch keine Konten.</p>}</div>
+            <div className="card-body">
+                {!rows ? (
+                    <SkeletonRows rows={3} />
+                ) : rows.length > 0 ? (
+                    <div className="grp-rows">
+                        {rows.map(({ group: g, accounts: accs, depth }) => (
+                            <button key={g.id} className="grp-row" style={{ "--d": depth } as React.CSSProperties} onClick={() => void open({ kind: "show", search: { scope: `group:${g.id}` } })}>
+                                <Tile icon={g.icon} color={g.color} size={15} />
+                                <span>
+                                    <b>{g.name}</b>
+                                    <small>{plural(accs.length, "Konto", "Konten")}</small>
+                                </span>
+                                <BalanceAmt accounts={accs} />
+                            </button>
+                        ))}
+                    </div>
+                ) : (
+                    <p className="muted small">{none()}</p>
+                )}
+            </div>
         </section>
     );
 }
