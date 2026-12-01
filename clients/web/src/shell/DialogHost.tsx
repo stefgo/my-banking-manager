@@ -23,6 +23,7 @@ import { CloseAccountDialog } from "../dialogs/CloseAccount";
 import { DetachAccountDialog } from "../dialogs/DetachAccount";
 import { ConfirmSecretDialog } from "../dialogs/ConfirmSecret";
 import { AddCardDialog, CardSettingsDialog } from "../pages/overview/CardDialogs";
+import { ForecastDialog } from "../pages/overview/ForecastDialog";
 import { KEYS, keyText } from "../lib/keys";
 import { lockServer, signOut } from "./session";
 import { SettingsSheet } from "./SettingsSheet";
@@ -68,6 +69,8 @@ export function DialogHost() {
             return <AddCardDialog />;
         case "cardSettings":
             return <CardSettingsDialog cardId={d.cardId} />;
+        case "forecast":
+            return <ForecastDialog scope={d.scope} />;
         case "info":
             return <InfoDialog target={d.target} id={d.id} />;
         case "confirmSecret":
