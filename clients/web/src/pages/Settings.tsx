@@ -340,6 +340,7 @@ const ACTION_LABELS: Record<string, string> = {
     counter_booking: "Gegenbuchung angelegt",
     counter_linked: "Umsätze verknüpft",
     counter_unlinked: "Verknüpfung gelöst",
+    counter_links: "Vorhandene Umsätze verknüpft",
     transaction_deleted: "Umsatz gelöscht",
     transaction_restored: "Umsatz wiederhergestellt",
     transaction_purged: "Umsatz endgültig gelöscht",

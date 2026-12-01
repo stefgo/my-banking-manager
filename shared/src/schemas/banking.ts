@@ -301,6 +301,59 @@ export const LinkCounterRequest = z.object({
     transactionId: Id.describe("The booking of another account with the opposite amount"),
 });
 
+// ---------- Links among stored bookings ----------
+
+export const CounterLinkSummary = z.object({
+    auto: z.number().int().describe("Pairs MBM linked itself"),
+    manual: z.number().int().describe("Pairs linked by hand"),
+    created: z.number().int().describe("Pairs with a counter booking MBM made"),
+});
+export type CounterLinkSummary = z.infer<typeof CounterLinkSummary>;
+
+export const CounterLinkFeature = z
+    .enum(["reference", "iban", "paypal"])
+    .describe("reference: same end-to-end reference, and one side names the other's IBAN; iban: one side names the other's IBAN; paypal: an added debit or a payout, and the bank says PayPal");
+export type CounterLinkFeature = z.infer<typeof CounterLinkFeature>;
+
+export const CounterLinkSide = z.object({
+    transactionId: Id,
+    accountId: Id,
+    bookingDate: IsoDate,
+    amount: Cents,
+    counterparty: z.string().describe("As shown in the list"),
+    remittance: z.string().describe("As shown in the list"),
+});
+export type CounterLinkSide = z.infer<typeof CounterLinkSide>;
+
+export const CounterLinkPair = z.object({
+    key: z.string(),
+    out: CounterLinkSide,
+    in: CounterLinkSide,
+    feature: CounterLinkFeature,
+    sure: z.boolean().describe("The only pair for both bookings: selected by default. Otherwise one of them fits other bookings as well"),
+});
+export type CounterLinkPair = z.infer<typeof CounterLinkPair>;
+
+/** One side of a pair must be in the selection; what fits is judged among all bookings. */
+export const CounterLinkQuery = z.object({
+    scope: AccountScope.default("all"),
+    from: IsoDate.optional(),
+    to: IsoDate.optional(),
+});
+export const CounterLinkPreview = z.object({
+    pairs: z.array(CounterLinkPair).describe("Newest first"),
+    planHash: z.string().describe("Sent back with applyCounterLinks; a different result is refused"),
+});
+export type CounterLinkPreview = z.infer<typeof CounterLinkPreview>;
+export const ApplyCounterLinksRequest = z.object({
+    scope: AccountScope.default("all"),
+    from: IsoDate.optional(),
+    to: IsoDate.optional(),
+    planHash: z.string().min(1).max(128),
+    deviations: z.array(z.object({ key: z.string().max(50), selected: z.boolean() })).max(1_000_000).default([]).describe("Pairs whose choice differs from the one the preview made"),
+});
+export const ApplyCounterLinksResponse = z.object({ linked: z.number().int() });
+
 /** No default: nothing is deleted without a decision. */
 export const DeleteCounterQuery = z.object({
     mode: z

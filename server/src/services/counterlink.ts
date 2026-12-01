@@ -6,8 +6,11 @@
 //   says it is from PayPal. PayPal names no IBAN and no source of the money.
 // What fits more than one booking is left to the user.
 
-import { foldText } from "@mbm/shared";
+import { createHash } from "node:crypto";
+import { foldText, type AccountScope, type CounterLinkPair, type CounterLinkPreview, type CounterLinkSide, type CounterLinkSummary } from "@mbm/shared";
 import type { Db } from "../db/database.js";
+import { badRequest, conflict } from "../http/errors.js";
+import { accountsInScope } from "./accounts.js";
 import { cleanIban } from "./returns.js";
 import { BALANCE_ADJUSTMENT, linkCounter, LIVE, NOT_RETURNED, separateCounter } from "./transactions.js";
 
@@ -341,5 +344,83 @@ export function autoLinkCounters(db: Db, ids: readonly number[]): number {
     // All of these amounts take part, so that a stored booking that fits better is not passed over
     const pairs = findPairs(linkableBookings(db, amounts), ownIbans(db)).sure.filter((p) => asked.has(p.outId) || asked.has(p.inId));
     for (const p of pairs) linkCounter(db, p.outId, p.inId, true);
+    return pairs.length;
+}
+
+// ---------- A run over the stored bookings ----------
+
+export function counterLinkSummary(db: Db): CounterLinkSummary {
+    // Each pair once, by its older booking
+    const row = db
+        .prepare(
+            `SELECT COALESCE(SUM(t.counter_created OR o.counter_created), 0) AS created,
+                    COALESCE(SUM(t.counter_auto AND NOT (t.counter_created OR o.counter_created)), 0) AS auto, count(*) AS total
+             FROM transactions t JOIN transactions o ON o.id = t.counter_transaction_id WHERE t.id < o.id AND t.${LIVE}`,
+        )
+        .get() as { created: number; auto: number; total: number };
+    return { auto: row.auto, created: row.created, manual: row.total - row.auto - row.created };
+}
+
+export interface LinkSelection {
+    scope: AccountScope;
+    from?: string | undefined;
+    to?: string | undefined;
+}
+
+interface SideRow {
+    id: number;
+    account_id: number;
+    booking_date: string;
+    amount: number;
+    counterparty: string;
+    remittance: string;
+}
+
+/** The pairs among all stored bookings with at least one side in the selection; writes nothing. */
+export function planCounterLinks(db: Db, selection: LinkSelection): CounterLinkPreview {
+    const { sure, ambiguous } = findPairs(linkableBookings(db), ownIbans(db));
+    const found = [...sure.map((p) => ({ ...p, sure: true })), ...ambiguous.map((p) => ({ ...p, sure: false }))];
+    const rows = db
+        .prepare(
+            `SELECT t.id, t.account_id, t.booking_date, t.amount, COALESCE(ec.value, NULLIF(t.ultimate_party, ''), t.counterparty_name) AS counterparty, COALESCE(er.value, t.remittance) AS remittance
+             FROM transactions t
+             LEFT JOIN transaction_edits ec ON ec.transaction_id = t.id AND ec.field = 'counterparty'
+             LEFT JOIN transaction_edits er ON er.transaction_id = t.id AND er.field = 'remittance'
+             WHERE t.id IN (SELECT value FROM json_each(?))`,
+        )
+        .all(JSON.stringify(found.flatMap((p) => [p.outId, p.inId]))) as SideRow[];
+    const sides = new Map(
+        rows.map((r): [number, CounterLinkSide] => [r.id, { transactionId: r.id, accountId: r.account_id, bookingDate: r.booking_date, amount: r.amount, counterparty: r.counterparty, remittance: r.remittance }]),
+    );
+    const accounts = new Set(accountsInScope(db, selection.scope));
+    const chosen = (s: CounterLinkSide) => accounts.has(s.accountId) && (!selection.from || s.bookingDate >= selection.from) && (!selection.to || s.bookingDate <= selection.to);
+    const pairs = found
+        .map((p): CounterLinkPair => ({ key: `${p.outId}-${p.inId}`, out: sides.get(p.outId)!, in: sides.get(p.inId)!, feature: p.feature, sure: p.sure }))
+        .filter((p) => chosen(p.out) || chosen(p.in))
+        .sort((a, b) => (b.out.bookingDate < a.out.bookingDate ? -1 : b.out.bookingDate > a.out.bookingDate ? 1 : b.out.transactionId - a.out.transactionId || b.in.transactionId - a.in.transactionId));
+    const lines = pairs.map((p) => JSON.stringify([p.key, p.feature, p.sure])).sort();
+    const planHash = createHash("sha256").update(JSON.stringify([selection.scope, selection.from ?? null, selection.to ?? null, lines])).digest("hex");
+    return { pairs, planHash };
+}
+
+export interface ApplyLinks extends LinkSelection {
+    planHash: string;
+    deviations: { key: string; selected: boolean }[];
+}
+
+/** Links the chosen pairs of a checked plan; call inside a transaction. */
+export function commitCounterLinks(db: Db, input: ApplyLinks): number {
+    const plan = planCounterLinks(db, input);
+    if (plan.planHash !== input.planHash) throw conflict("Die Umsätze haben sich seit der Prüfung geändert. Bitte prüfe sie erneut.", "link_plan_stale");
+    const choice = new Map(input.deviations.map((d) => [d.key, d.selected]));
+    const known = new Set(plan.pairs.map((p) => p.key));
+    for (const key of choice.keys()) if (!known.has(key)) throw badRequest("Die Auswahl passt nicht zur Prüfung.");
+    const pairs = plan.pairs.filter((p) => choice.get(p.key) ?? p.sure);
+    const used = new Set<number>();
+    for (const id of pairs.flatMap((p) => [p.out.transactionId, p.in.transactionId])) {
+        if (used.has(id)) throw badRequest("Ein Umsatz steht in mehreren gewählten Paaren.");
+        used.add(id);
+    }
+    for (const p of pairs) linkCounter(db, p.out.transactionId, p.in.transactionId, true);
     return pairs.length;
 }
