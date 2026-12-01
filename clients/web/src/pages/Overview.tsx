@@ -3,9 +3,10 @@ import { useNavigate } from "@tanstack/react-router";
 import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, Check, ChevronRight, Folder, GripVertical, List, Minus, MoveDiagonal2, Pencil, Plus, RotateCcw } from "lucide-react";
 import { CARD_LABELS, clampCardSize, routes, todayIso, toIsoDate, type AccountScope, type Card, type CardGroupFilter } from "@mbm/shared";
 import { call } from "../lib/api";
-import { setCardsInCache, useAccounts, useAction, useCashflow, useCategoryIndex, useCategorySums, useGroups, useProfile, useSeries, useTransactions, useUpcomingOrders } from "../lib/queries";
+import { setCardsInCache, useAccounts, useAction, useCashflow, useCategoryIndex, useCategorySums, useForecast, useGroups, useProfile, useSeries, useTransactions, useUpcomingOrders } from "../lib/queries";
 import { accountsInScope, categorySubtree, childRows, groupRows, hasBalance, scopeName, subtreeHasNone, sumBalance } from "../lib/tree";
-import { plural } from "../lib/format";
+import { dateText, plural } from "../lib/format";
+import { forecastFlags, lowestAmount, lowestLabel } from "./overview/forecast";
 import { ui, useUi } from "../lib/ui";
 import { useMedia } from "../lib/media";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
@@ -283,11 +284,12 @@ function shiftCard(cards: Card[], id: number, delta: number, action: ReturnType<
     void action.run(() => call(routes.orderCards, { body: { ids } }));
 }
 
-function cardMenu(card: Card, action: ReturnType<typeof useAction>, cards: Card[]): MenuEntry[] {
+function cardMenu(card: Card, action: ReturnType<typeof useAction>, cards: Card[], extra: MenuEntry[] = []): MenuEntry[] {
     const title = card.title || CARD_LABELS[card.type];
     const at = cards.findIndex((c) => c.id === card.id);
     return [
         { label: "Einstellen …", run: () => ui.open({ kind: "cardSettings", cardId: card.id }) },
+        ...extra,
         { separator: true },
         { label: "Nach vorne", icon: ArrowUp, disabled: at <= 0, run: () => shiftCard(cards, card.id, -1, action) },
         { label: "Nach hinten", icon: ArrowDown, disabled: at < 0 || at >= cards.length - 1, run: () => shiftCard(cards, card.id, 1, action) },
@@ -367,6 +369,9 @@ function BalanceCard({ card, fixed }: { card: Card; fixed: boolean }) {
     // Closed accounts alone, or none at all, have no balance
     const balance = hasBalance(ids);
     const series = useSeries(cfg.scope, cfg.days);
+    const forecast = useForecast(cfg.scope, cfg.forecast && balance).data;
+    const flags = cfg.forecast && balance && forecast?.points.length ? forecastFlags(forecast) : null;
+    const showForecast = () => ui.open({ kind: "forecast", scope: cfg.scope });
     const today = todayIso();
     const monthStart = toIsoDate(new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, 1));
     const before = series.data?.points.find((p) => p.date >= monthStart);
@@ -387,7 +392,7 @@ function BalanceCard({ card, fixed }: { card: Card; fixed: boolean }) {
                 </button>
                 <span className="card-tools">
                     <span className="status">{plural(ids.length, "Konto", "Konten")}</span>
-                    <MenuButton items={cardMenu(card, action, cards)} label="Karte einstellen" />
+                    <MenuButton items={cardMenu(card, action, cards, flags ? [{ label: "So entsteht die Prognose", run: showForecast }] : [])} label="Karte einstellen" />
                 </span>
             </div>
             {balance ? <BigAmount cents={total} className="hero-amount" /> : accountsLoaded && <p className="hero-none">{ids.length ? "Aufgelöst" : "Keine Konten"}</p>}
@@ -408,11 +413,21 @@ function BalanceCard({ card, fixed }: { card: Card; fixed: boolean }) {
                     <button aria-pressed={cfg.days === 90} onClick={() => setDays(90)}>90 Tage</button>
                 </div>
             </div>
-            {ids.length > 0 && <BalanceChart scope={cfg.scope} days={cfg.days} height={fixed ? "fill" : 210} forecastDays={cfg.forecast ? cfg.days : 0} />}
+            {ids.length > 0 && <BalanceChart scope={cfg.scope} days={cfg.days} height={fixed ? "fill" : 210} forecast={cfg.forecast} />}
             {ids.length > 0 && (
                 <div className="legend">
                     <span><i className="lg-line" />Verlauf</span>
-                    {cfg.forecast && balance && <span title="Zieht nur die bekannten Dauer- und Terminaufträge ab; Lastschriften und Eingänge fehlen"><i className="lg-line dashed" />Vorschau aus Aufträgen</span>}
+                    {flags && <span><i className="lg-line dashed" />Prognose{flags.withoutRest && " ohne Alltag"}</span>}
+                    {flags?.tolerance && <span><i className="lg-area" />Fehlertoleranz</span>}
+                </div>
+            )}
+            {flags && forecast && (
+                <div className="fc-low">
+                    <button type="button" className="fc-link" onClick={showForecast}>
+                        {lowestLabel(forecast)} <span className="amt">{lowestAmount(forecast)}</span>
+                        <Ic icon={ChevronRight} size={13} />
+                    </button>
+                    {flags.stale && <span className="muted">Letzter Abruf am {dateText(flags.stale)}</span>}
                 </div>
             )}
         </section>

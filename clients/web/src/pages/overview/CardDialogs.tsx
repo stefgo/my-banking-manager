@@ -139,7 +139,7 @@ function CardForm({ card }: { card: Card }) {
                         </div>
                         <label className="check-row">
                             <input type="checkbox" checked={!!cfg.forecast} onChange={(e) => set("forecast", e.target.checked)} />
-                            <span>Vorschau aus Aufträgen</span>
+                            <span>Prognose</span>
                         </label>
                     </>
                 )}
