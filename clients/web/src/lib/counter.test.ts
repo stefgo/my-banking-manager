@@ -1,6 +1,6 @@
 import type { Transaction } from "@mbm/shared";
 import { describe, expect, it } from "vitest";
-import { canLinkPair, counterDeleteText, counterToDelete, deleteText } from "./counter";
+import { canLinkPair, counterDeleteText, counterToDelete, deleteText, linkTitle } from "./counter";
 
 const tx = (over: Partial<Transaction> = {}) =>
     ({ id: 1, accountId: 1, amount: -5000, status: "booked", source: "bank", deletedAt: null, counterTransactionId: null, counterRole: null, returnOfId: null, returnedById: null, fundedById: null, categoryId: null, categorySource: null, ...over }) as Transaction;
@@ -12,6 +12,15 @@ describe("linking two bookings", () => {
         for (const bad of [{ accountId: 1 }, { amount: 4999 }, { amount: -5000 }, { status: "pending" as const }, { deletedAt: "x" }, { counterTransactionId: 9 }, { returnOfId: 9 }, { returnedById: 9 }])
             expect(canLinkPair(tx(), other(bad))).toBe(false);
         expect(canLinkPair(tx({ amount: 0 }), other({ amount: 0 }))).toBe(false);
+    });
+});
+
+describe("the link symbol", () => {
+    it("says what kind of link it is and names the other account", () => {
+        expect(linkTitle(tx({ counterRole: "linked" }), "Tagesgeld")).toBe("Verknüpft mit Tagesgeld");
+        expect(linkTitle(tx({ counterRole: "origin" }), "Bargeld")).toBe("Gegenbuchung in Bargeld");
+        expect(linkTitle(tx({ counterRole: "created" }), "Giro")).toBe("Gegenbuchung zu Giro");
+        expect(linkTitle(tx({ counterRole: "linked" }), undefined)).toBe("Verknüpft mit einem anderen Konto");
     });
 });
 

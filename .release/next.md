@@ -28,7 +28,8 @@ Nothing inside an HTML comment is published.
   („Auswertbar“), oder nur die anderen („Intern“), etwa Umbuchungen und zurückgegebene Lastschriften.
 - **Umsätze verknüpfen:** Zwei vorhandene Umsätze auf verschiedenen eigenen Konten lassen sich als Gegenbuchung
   verknüpfen, auch zwischen zwei Bankkonten oder mit einer ergänzten PayPal-Abbuchung. „Mit Umsatz verknüpfen“
-  in den Details schlägt Umsätze mit genau entgegengesetztem Betrag vor. Kategorien ändert das nicht. Sind in der Liste genau zwei passende Umsätze ausgewählt, geht es auch über die Auswahlleiste.
+  in den Details schlägt Umsätze mit genau entgegengesetztem Betrag vor. Kategorien ändert das nicht. Sind in der Liste genau zwei passende Umsätze ausgewählt, geht es auch über die Auswahlleiste. Umsätze mit Gegenbuchung
+  tragen in der Liste ein Symbol, `ist:verknüpft` in der Suche findet sie.
 
 ### Verbessert
 

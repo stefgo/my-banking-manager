@@ -28,6 +28,7 @@ const HELP: Block[] = [
             ["kategorie:Haushalt  ·  kat:", "Kategorie samt Unterkategorien", "search"],
             ["kat:-", "ohne Kategorie", "search"],
             ["ist:neu", "nur neue Umsätze", "search"],
+            ["ist:verknüpft", "nur Umsätze mit Gegenbuchung", "search"],
         ],
     },
     {

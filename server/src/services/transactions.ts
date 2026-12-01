@@ -48,6 +48,8 @@ interface TxRow {
     counter_created: number;
     /** counter_created of the other side; null without one. */
     partner_created: number | null;
+    /** Account of the other side; null without one. */
+    partner_account_id: number | null;
     is_return: number;
     return_reason: string;
     return_of_id: number | null;
@@ -72,7 +74,9 @@ const RETURNED_BY = "(SELECT rb.id FROM transactions rb WHERE rb.return_of_id = 
 /** The booking MBM added for where the money of a PayPal payment came from. */
 const FUNDED_BY = "(SELECT fb.id FROM transactions fb WHERE fb.funding_of_id = t.id AND fb.deleted_at IS NULL ORDER BY fb.id LIMIT 1) AS funded_by_id";
 
-const PARTNER_CREATED = "(SELECT cp.counter_created FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_created";
+/** The other side of a move between own accounts. */
+const PARTNER =
+    "(SELECT cp.counter_created FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_created, (SELECT cp.account_id FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_account_id";
 
 /** Counterparty of the bookings that set the balance of an offline account. */
 export const BALANCE_ADJUSTMENT = "Saldo-Abgleich";
@@ -96,12 +100,12 @@ const TX_JOINS = `transactions t
     LEFT JOIN transaction_edits er ON er.transaction_id = t.id AND er.field = 'remittance'`;
 
 const TX_SELECT = `
-    SELECT t.*, ${RETURNED_BY}, ${FUNDED_BY}, ${PARTNER_CREATED}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS}
+    SELECT t.*, ${RETURNED_BY}, ${FUNDED_BY}, ${PARTNER}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS}
     FROM ${TX_JOINS}`;
 
 /** Like TX_SELECT, with `unread` for the user given as the first parameter; a deleted booking is never new. */
 const TX_SELECT_FOR_USER = `
-    SELECT t.*, ${RETURNED_BY}, ${FUNDED_BY}, ${PARTNER_CREATED}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS},
+    SELECT t.*, ${RETURNED_BY}, ${FUNDED_BY}, ${PARTNER}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS},
            (t.deleted_at IS NULL AND EXISTS (SELECT 1 FROM transaction_unread u WHERE u.transaction_id = t.id AND u.user_id = ?)) AS unread
     FROM ${TX_JOINS}`;
 
@@ -136,6 +140,7 @@ export const toTransaction = (r: TxRow): Transaction => ({
     importId: r.import_id,
     counterTransactionId: r.counter_transaction_id,
     counterRole: counterRole(r),
+    counterAccountId: r.partner_account_id,
     isReturn: r.is_return === 1,
     returnReason: r.return_reason,
     returnOfId: r.return_of_id,

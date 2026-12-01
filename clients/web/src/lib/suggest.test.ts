@@ -22,7 +22,7 @@ describe("suggestions while typing", () => {
     it("offers names after English fields too", () => {
         expect(at("category:leb")?.items.map((i) => i.label)).toEqual(["Lebensmittel", "Lebensversicherung"]);
         expect(at("Account:geld")?.items.map((i) => i.insert)).toEqual(["Account:Bargeld "]);
-        expect(at("is:")?.items.map((i) => i.insert)).toEqual(["is:neu "]);
+        expect(at("is:")?.items.map((i) => i.insert)).toEqual(["is:neu ", "is:verknüpft "]);
     });
 
     it("stays quiet for operators, numbers and other words", () => {
@@ -40,8 +40,9 @@ describe("suggestions while typing", () => {
 
     it("offers the values of ist:", () => {
         expect(at("is")?.items.map((i) => i.label)).toEqual(["ist:"]);
-        expect(at("ist:")?.items.map((i) => i.insert)).toEqual(["ist:neu "]);
-        expect(at("ist:n")?.items.map((i) => i.label)).toEqual(["neu"]);
+        expect(at("ist:")?.items.map((i) => i.insert)).toEqual(["ist:neu ", "ist:verknüpft "]);
+        expect(at("ist:verkn")?.items.map((i) => i.label)).toEqual(["verknüpft"]);
+        expect(at("ist:ne")?.items.map((i) => i.label)).toEqual(["neu"]);
     });
 
     it("quotes names with spaces", () => {
