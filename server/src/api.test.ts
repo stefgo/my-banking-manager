@@ -240,6 +240,11 @@ describe("profile", () => {
         expect(card.body.config).toEqual({ scope: "group:1", days: 90, forecast: true });
         expect((await api("POST", "/api/profile/cards", { type: "balance", config: { days: 45 } })).status).toBe(400);
         expect((await api("PATCH", `/api/profile/cards/${card.body.id}`, { config: { scope: "nonsense" } })).status).toBe(400);
+        const groups = await api<Card>("POST", "/api/profile/cards", { type: "groups" });
+        expect(groups.body.config.groupIds).toBeNull();
+        const picked = await api<Card>("PATCH", `/api/profile/cards/${groups.body.id}`, { config: { groupIds: [2, 1] } });
+        expect(picked.body.config).toMatchObject({ groupIds: [2, 1], depth: 3 });
+        expect((await api("PATCH", `/api/profile/cards/${groups.body.id}`, { config: { groupIds: ["x"] } })).status).toBe(400);
         const reset = await api<Card[]>("POST", "/api/profile/cards/reset");
         expect(reset.body).toHaveLength(5);
     });

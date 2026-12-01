@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, usePlotArea, useYAxisDomain, type MouseHandlerDataParam } from "recharts";
 import type { AccountScope, TxDateBounds, TxRange } from "@mbm/shared";
 import type { FlowDay } from "../lib/listFlows";
@@ -112,7 +112,16 @@ function BalanceSeriesChart({
     onPick?: PickHandler;
 }) {
     const series = useSeries(scope, days, range, span);
-    const expected = useForecast(scope, forecast && !group).data;
+    const forecastQuery = useForecast(scope, forecast && !group);
+    const expected = forecastQuery.data;
+    // Past and forecast are drawn in one sweep: the past waits for its forecast, but not for one that fails
+    const waiting = forecast && !group && forecastQuery.isPending && forecastQuery.failureCount === 0;
+    // Once drawn, new data and a new size show at once: animated one by one, past and forecast would part where they meet
+    const drawKey = [scope, days, range, span?.from, span?.to].join("|");
+    const [drawnKey, setDrawnKey] = useState<string>();
+    // A new function would start the animation over
+    const onDrawn = useCallback(() => setDrawnKey(drawKey), [drawKey]);
+    const animate = drawnKey !== drawKey && !reducedMotion();
     const id = useId().replace(/:/g, "");
     const points = useMemo<ChartPoint[]>(() => {
         const past = series.data?.points ?? [];
@@ -143,18 +152,18 @@ function BalanceSeriesChart({
     const tick = points.length > 400 ? monthYear : shortDate;
     return (
         <div className={`chart-wrap amt ${height === "fill" ? "fill" : ""} ${onPick ? "pick" : ""}`} style={style}>
-            {points.length > 0 && (
+            {points.length > 0 && !waiting && (
                 <ResponsiveContainer width="100%" height="100%">
                     {/* No accessibility layer: it makes the chart a tab stop (tabIndex 0) that takes focus on click */}
-                    <AreaChart data={points} margin={MARGIN} accessibilityLayer={false} onClick={onPick && pickFrom(points, "day", onPick)}>
+                    <AreaChart key={drawKey} data={points} margin={MARGIN} accessibilityLayer={false} onClick={onPick && pickFrom(points, "day", onPick)}>
                         {chartDefs(id)}
                         <ZeroGradient id={id} />
                         <XAxis dataKey="date" tickFormatter={tick} tickLine={false} axisLine={false} minTickGap={40} tick={TICK} />
                         <YAxis orientation="right" tickFormatter={shortEuro} tickLine={false} axisLine={false} width={AXIS_WIDTH} domain={["auto", "auto"]} tick={TICK} />
                         {chartTooltip("day", { stroke: "var(--faint)" })}
-                        {balanceArea(id, "day", "z")}
-                        {hasForecast && toleranceArea(id)}
-                        {hasForecast && forecastArea(id)}
+                        {balanceArea(id, "day", "z", animate, onDrawn)}
+                        {hasForecast && toleranceArea(id, animate)}
+                        {hasForecast && forecastArea(id, animate)}
                         {/* Where the balance turns negative, if it does */}
                         <ReferenceLine y={0} ifOverflow="discard" stroke="var(--faint)" strokeOpacity={0.6} strokeWidth={1} />
                         {hasForecast && <ReferenceLine x={series.data?.points.at(-1)?.date} stroke="var(--line)" strokeWidth={1} />}
@@ -403,7 +412,7 @@ function flowTooltip(group: SeriesGroup) {
 }
 
 /** `fill`: the gradient of the area; it always reaches to the zero line, or to the edge next to it. */
-function balanceArea(id: string, group: SeriesGroup, fill = "f") {
+function balanceArea(id: string, group: SeriesGroup, fill = "f", animate = !reducedMotion(), onDrawn?: () => void) {
     return (
         <Area
             type="monotone"
@@ -412,7 +421,8 @@ function balanceArea(id: string, group: SeriesGroup, fill = "f") {
             strokeWidth={2.4}
             fill={`url(#${fill}${id})`}
             fillOpacity={fill === "f" ? undefined : 1}
-            isAnimationActive={!reducedMotion()}
+            isAnimationActive={animate}
+            onAnimationEnd={onDrawn}
             // Averages are few: each one gets a visible point
             dot={group === "day" ? false : { r: 3, fill: "var(--glacier)", stroke: "var(--surface)", strokeWidth: 1.5 }}
             activeDot={{ r: 5, fill: "var(--glacier)", stroke: "var(--surface)", strokeWidth: 2 }}
@@ -420,8 +430,11 @@ function balanceArea(id: string, group: SeriesGroup, fill = "f") {
     );
 }
 
+// Every area spans all days, the past ones of the forecast without a value. Revealed with the same timing (the default),
+// they are uncovered by one edge that moves from the first day to the last.
+
 /** The tolerance of the forecast: an even tint between two dim dashed lines. */
-function toleranceArea(id: string) {
+function toleranceArea(id: string, animate: boolean) {
     return (
         <Area
             type="monotone"
@@ -432,14 +445,14 @@ function toleranceArea(id: string) {
             strokeDasharray="3 4"
             fill="var(--iris)"
             fillOpacity={TOLERANCE_TINT}
-            isAnimationActive={false}
+            isAnimationActive={animate}
             activeDot={false}
         />
     );
 }
 
 /** Continues the balance in its colors and its fill, through the balance of every day and without swinging beyond it. */
-function forecastArea(id: string) {
+function forecastArea(id: string, animate: boolean) {
     return (
         <Area
             type="monotone"
@@ -449,7 +462,7 @@ function forecastArea(id: string) {
             strokeDasharray="6 5"
             fill={`url(#z${id})`}
             fillOpacity={1}
-            isAnimationActive={false}
+            isAnimationActive={animate}
             activeDot={{ r: 5, fill: "var(--glacier)", stroke: "var(--surface)", strokeWidth: 2 }}
         />
     );
