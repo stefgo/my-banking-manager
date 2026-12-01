@@ -21,6 +21,7 @@ import { psd2AccountConsents } from "./0018-psd2-account-consents.js";
 import { accountClosed } from "./0019-account-closed.js";
 import { stableIds } from "./0020-stable-ids.js";
 import { ruleGroups } from "./0021-rule-groups.js";
+import { counterCreated } from "./0022-counter-created.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -846,6 +847,25 @@ describe("0021-rule-groups", () => {
         expect(groups()).toEqual([{ r: 2, g: 2 }]);
         db.exec("DELETE FROM rules WHERE id = 2");
         expect(groups()).toEqual([]);
+        db.close();
+    });
+});
+
+describe("0022-counter-created", () => {
+    it("marks the younger booking of each pair stored so far", () => {
+        const db = before(counterCreated);
+        db.exec(`
+            INSERT INTO accounts (id, name, kind, icon, color, position, created_at) VALUES (1, 'Giro', 'giro', 'x', 'x', 0, 'x'), (2, 'Bargeld', 'other', 'x', 'x', 1, 'x');
+            INSERT INTO transactions (id, account_id, booking_date, amount, status, first_seen_at, source) VALUES
+                (1, 1, '2026-01-02', -100, 'booked', 'x', 'bank'), (2, 2, '2026-01-02', 100, 'booked', 'x', 'manual'), (3, 2, '2026-01-03', 100, 'booked', 'x', 'manual');
+            UPDATE transactions SET counter_transaction_id = 3 - id WHERE id < 3;
+        `);
+        applyMigration(db, counterCreated);
+        expect(db.prepare("SELECT id, counter_transaction_id AS other, counter_created AS made FROM transactions ORDER BY id").all()).toEqual([
+            { id: 1, other: 2, made: 0 },
+            { id: 2, other: 1, made: 1 },
+            { id: 3, other: null, made: 0 },
+        ]);
         db.close();
     });
 });

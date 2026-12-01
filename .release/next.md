@@ -26,9 +26,16 @@ Nothing inside an HTML comment is published.
   liegen. Löst du sie auf, gilt die Regel weiter für dieselben Konten.
 - **Filter „Auswertung“:** Die Umsatzliste zeigt auf Wunsch nur die Umsätze, die in Auswertungen zählen
   („Auswertbar“), oder nur die anderen („Intern“), etwa Umbuchungen und zurückgegebene Lastschriften.
+- **Umsätze verknüpfen:** Zwei vorhandene Umsätze auf verschiedenen eigenen Konten lassen sich als Gegenbuchung
+  verknüpfen, auch zwischen zwei Bankkonten oder mit einer ergänzten PayPal-Abbuchung. „Mit Umsatz verknüpfen“
+  in den Details schlägt Umsätze mit genau entgegengesetztem Betrag vor und setzt auf Wunsch eine Kategorie für
+  beide. Sind in der Liste genau zwei passende Umsätze ausgewählt, geht es auch über die Auswahlleiste.
 
 ### Verbessert
 
+- **Gegenbuchung lösen:** „Lösen“ fragt jetzt immer, ob nur die Verbindung getrennt oder die Gegenbuchung gelöscht
+  werden soll; bisher löschte es sie sofort. Wer die API selbst nutzt: `DELETE /api/transactions/:id/counter`
+  braucht jetzt `mode=keep` oder `mode=delete`.
 - **Karte „Kontogruppen“:** Sie zeigt nur noch Gruppen und Untergruppen mit ihren Summen. Einzelne Konten
   stehen nicht mehr darin. In den Einstellungen der Karte legst du fest, ob sie Gruppen ohne Konten und
   Gruppen mit nur aufgelösten Konten anzeigt, ausblendet oder nur diese zeigt. Mit „Einzeln“ wählst du

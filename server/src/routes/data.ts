@@ -237,9 +237,26 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
         return t;
     });
 
-    handle(app, ctx, routes.deleteCounterBooking, ({ db, params }) => {
-        db.transaction(() => tx.unlinkCounter(db, params.id))();
-        events.changed("accounts", "transactions", "categories");
+    handle(app, ctx, routes.counterCandidates, ({ db, session, params }) => tx.counterCandidates(db, params.id, session.userId));
+
+    handle(app, ctx, routes.linkCounterBooking, ({ db, actor, params, body }) => {
+        const t = db.transaction(() => {
+            const linked = tx.linkCounter(db, params.id, body.transactionId, body.categoryId);
+            logActivity(db, actor, "counter_linked", ...describe(db, linked));
+            return linked;
+        })();
+        events.changed("accounts", "transactions", "categories", "activity");
+        return t;
+    });
+
+    handle(app, ctx, routes.deleteCounterBooking, ({ db, actor, params, query }) => {
+        db.transaction(() => {
+            const t = tx.getTransaction(db, params.id);
+            const deleted = tx.unlinkCounter(db, params.id, query.mode);
+            logActivity(db, actor, "counter_unlinked", ...describe(db, t));
+            if (deleted) logActivity(db, actor, "transaction_deleted", ...describe(db, deleted));
+        })();
+        events.changed("accounts", "transactions", "categories", "activity", "unread");
         return OK;
     });
 

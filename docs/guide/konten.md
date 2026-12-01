@@ -229,6 +229,7 @@ Gruppe und einen **Anfangssaldo**: den Kontostand vor der ersten Buchung.
 - **Gegenbuchung:** In den Details eines Umsatzes, etwa einer Abhebung am Geldautomaten, legt
   „Gegenbuchung in Offline-Konto“ denselben Betrag mit umgekehrtem Vorzeichen im Offline-Konto
   an. Beide Buchungen stehen dann unter „Umbuchung“ und zählen nicht als Einnahme oder Ausgabe.
+  Gibt es die andere Seite schon, [verknüpfst du beide](umsaetze.md#umsätze-verknüpfen) stattdessen.
 - **Importieren:** siehe [CSV-Import](import.md).
 
 ## Konten ordnen

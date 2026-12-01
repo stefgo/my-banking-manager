@@ -276,6 +276,7 @@ function book(b: Booking): Transaction | null {
         source: bank ? "bank" : "manual",
         importId: null,
         counterTransactionId: b.counterOf ?? null,
+        counterRole: b.counterOf ? "created" : null,
         isReturn: false,
         returnReason: "",
         returnOfId: null,

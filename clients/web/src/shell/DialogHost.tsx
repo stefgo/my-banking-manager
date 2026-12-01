@@ -13,6 +13,8 @@ import { ConfirmDialog, Kbd, Modal } from "../components/common";
 import { Ic, Sym } from "../components/icons";
 import { BookingDialog, ReconcileDialog } from "../dialogs/Booking";
 import { CounterBookingDialog } from "../dialogs/CounterBooking";
+import { LinkCounterDialog } from "../dialogs/LinkCounter";
+import { UnlinkCounterDialog } from "../dialogs/UnlinkCounter";
 import { openImport } from "../lib/importNav";
 import { InfoDialog } from "../dialogs/InfoDialog";
 import { AddAccountDialog, OpeningBalanceDialog } from "../dialogs/AddAccount";
@@ -51,6 +53,10 @@ export function DialogHost() {
             return <ReconcileDialog accountId={d.accountId} />;
         case "counterBooking":
             return <CounterBookingDialog txId={d.txId} />;
+        case "linkCounter":
+            return <LinkCounterDialog txId={d.txId} otherId={d.otherId} />;
+        case "unlinkCounter":
+            return <UnlinkCounterDialog txId={d.txId} />;
         case "addAccount":
             return <AddAccountDialog offline={d.offline} />;
         case "bankSetup":

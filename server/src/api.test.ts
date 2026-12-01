@@ -294,7 +294,7 @@ describe("offline accounts", () => {
         expect(transfer.name).toBe("Umbuchung");
         const list = await api<TransactionList>("GET", "/api/transactions?scope=all&range=all");
         expect(list.body.items.every((x) => x.categoryId === transfer.id)).toBe(true);
-        expect((await api("DELETE", `/api/transactions/${spent.body.id}/counter`)).status).toBe(200);
+        expect((await api("DELETE", `/api/transactions/${spent.body.id}/counter?mode=delete`)).status).toBe(200);
         const unlinked = await api<TransactionList>("GET", "/api/transactions?scope=all&range=all");
         expect(unlinked.body.items).toHaveLength(1);
         expect(unlinked.body.items[0]!.categoryId).toBeNull();
@@ -332,7 +332,7 @@ describe("offline accounts", () => {
         const ca = (await api<Transaction>("POST", `/api/transactions/${a.id}/counter`, { accountId: box.id, categoryId: saving.id })).body;
         expect(await categoryOf(a.id)).toBe(saving.id);
         expect(await categoryOf(ca.id)).toBe(saving.id);
-        await api("DELETE", `/api/transactions/${a.id}/counter`);
+        await api("DELETE", `/api/transactions/${a.id}/counter?mode=delete`);
         expect(await categoryOf(a.id)).toBeNull();
         expect(await categoryOf(ca.id)).toBeUndefined();
 
@@ -341,7 +341,7 @@ describe("offline accounts", () => {
         const cb = (await api<Transaction>("POST", `/api/transactions/${b.id}/counter`, { accountId: box.id, categoryId: null })).body;
         expect(await categoryOf(b.id)).toBe(food.id);
         expect(await categoryOf(cb.id)).toBeNull();
-        await api("DELETE", `/api/transactions/${b.id}/counter`);
+        await api("DELETE", `/api/transactions/${b.id}/counter?mode=delete`);
         expect(await categoryOf(b.id)).toBe(food.id);
 
         // Recategorised by hand after the counter booking: unlinking leaves it alone
@@ -349,7 +349,7 @@ describe("offline accounts", () => {
         await api("POST", `/api/transactions/${c.id}/counter`, { accountId: box.id });
         expect(await categoryOf(c.id)).toBe(preset.id);
         await api("PUT", "/api/transactions/category", { ids: [c.id], categoryId: food.id });
-        await api("DELETE", `/api/transactions/${c.id}/counter`);
+        await api("DELETE", `/api/transactions/${c.id}/counter?mode=delete`);
         expect(await categoryOf(c.id)).toBe(food.id);
 
         // The preset moves to another category, and only one has it

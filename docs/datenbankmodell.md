@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0021-rule-groups`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0022-counter-created`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -384,6 +384,7 @@ Eine Buchung, von der Bank abgerufen (bank), aus einer CSV-Datei (import) oder v
 | `deleted_at` | TEXT |  | Gelöscht. Die Zeile bleibt mit ihrem Fingerprint, damit kein Abruf und kein Import sie zurückbringt; sie lässt sich wiederherstellen. Von Hand angelegte Buchungen werden endgültig gelöscht. *Seit 0017.* |
 | `original_amount` | INTEGER |  | Betrag der Bank oder Datei, wenn ein Benutzer ihn geändert hat; NULL: unverändert. Der Abgleich mit Abrufen geht über diesen Wert. *Seit 0017.* |
 | `original_booking_date` | TEXT |  | Ebenso für den Buchungstag. *Seit 0017.* |
+| `counter_created` | INTEGER | `NOT NULL` `DEFAULT 0` | 1: Diese Buchung hat MBM als Gegenbuchung angelegt. 0 bei beiden Seiten: von Hand verknüpft. *Seit 0022.* |
 
 **Indizes:**
 
@@ -698,9 +699,10 @@ und Bearbeiten sicherstellt:
   bleiben mit Fingerprint stehen, damit sie nicht wiederkommen. Listen, Salden und Auswertungen
   lassen sie aus.
 - **Drei Selbstverweise:** `counter_transaction_id` verbindet eine Umbuchung zwischen eigenen
-  Konten (beide Seiten zeigen aufeinander). `return_of_id` zeigt von einer Rücklastschrift auf die
-  zurückgegebene Buchung, jede höchstens einmal. `funding_of_id` zeigt von der
-  Finanzierungsbuchung, die MBM für PayPal ergänzt, auf die Zahlung und verschwindet mit ihr.
+  Konten (beide Seiten zeigen aufeinander). `counter_created` sagt, ob MBM eine Seite als
+  Gegenbuchung angelegt hat: Nur diese folgt der anderen und geht mit ihr. `return_of_id` zeigt von
+  einer Rücklastschrift auf die zurückgegebene Buchung, jede höchstens einmal. `funding_of_id` zeigt
+  von der Finanzierungsbuchung, die MBM für PayPal ergänzt, auf die Zahlung und verschwindet mit ihr.
 - **Kategorie als Anteil:** Auswertungen summieren `transaction_categories.amount`. Erkannte
   Umbuchungen bekommen automatisch (`source = 'auto'`) die Kategorie mit `counter_default = 1`.
 - **Überweisung und Buchung:** Eine Zeile in `transfers` trägt eine von MBM vergebene
@@ -760,6 +762,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0019-account-closed` | accounts.closed_on: aufgelöste Konten. |
 | `0020-stable-ids` | 15 Tabellen mit `AUTOINCREMENT` neu gebaut; Spalten, Regeln, Indizes und Zeilen bleiben. |
 | `0021-rule-groups` | rule_groups: Regeln gelten auch für Kontogruppen. |
+| `0022-counter-created` | transactions.counter_created: angelegte Gegenbuchungen von verknüpften Umsätzen unterscheiden. |
 
 ## Diese Seite pflegen
 
