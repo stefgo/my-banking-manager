@@ -268,8 +268,8 @@ nichts bearbeitet. Anlegen, ändern und löschen schickt MBM an die Bank und ruf
   - Der Abruf (`services/sync.ts`) holt die Aufträge nach den Umsätzen. Verlangt die Bank dafür immer
     eine Freigabe, kommen sie nur über `fetchOrders` (ein Abruf mit `ordersOnly`). Schlägt nur der
     Auftragsteil fehl, gilt der Abruf als erfolgreich und trägt `ordersMessage`.
-  - `listOrders`, `upcomingOrders` und die Vorschau in `series` (`forecastDays`) rechnen aus den
-    gespeicherten Aufträgen. Ein Auftrag an ein eigenes Konto belastet das eine und erhöht das andere.
+  - `listOrders`, `upcomingOrders` und die Prognose (`knownRuns`) rechnen aus den gespeicherten
+    Aufträgen. Ein Auftrag an ein eigenes Konto belastet das eine und erhöht das andere.
   - Schreiben läuft durch den `TransferManager` (siehe Überweisungen): `transfers.execution` =
     `date` | `standing`, `transfers.action` = `create` | `change` | `delete`, Routen `createTransfer`
     (mit `execution`), `changeOrder`, `deleteOrder`. Danach startet er einen Abruf „nur Aufträge“
@@ -281,7 +281,7 @@ nichts bearbeitet. Anlegen, ändern und löschen schickt MBM an die Bank und ruf
   TARGET-Feiertage. Ein Termin rückt auf den nächsten Bankarbeitstag, am Monatsende auf den
   vorherigen.
 - **Web-Client:** Seite `pages/Orders.tsx` mit den Details in `pages/OrderDrawer.tsx`, Karte
-  „Demnächst“ und die gestrichelte Vorschau in `components/BalanceChart.tsx`. Neue, geänderte und
+  „Demnächst“ und die gestrichelte Prognose in `components/BalanceChart.tsx`. Neue, geänderte und
   gelöschte Aufträge gehen durch den Dialog aus `pages/Transfer.tsx` (`TransferDialog`, Entwurf mit
   `change` bzw. `remove`); die Formular-Logik steht in `lib/transfer.ts`.
 - Die simulierte Bank spielt das Schreiben mit `orderWrites` (`testing/personal-bank.ts`), mit
