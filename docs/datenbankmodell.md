@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0023-counter-auto`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0024-drop-counter-default`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -461,7 +461,6 @@ Baum der Kategorien.
 | `color` | TEXT |  | Farbname; NULL bei Unterkategorien (sie erben). |
 | `position` | INTEGER | `NOT NULL` |  |
 | `excluded_from_stats` | INTEGER | `NOT NULL` `DEFAULT 0` | 1: zählt nicht in Auswertungen (z. B. Umbuchungen). |
-| `counter_default` | INTEGER | `NOT NULL` `DEFAULT 0` | Nicht mehr verwendet (früher: Vorbelegung für Gegenbuchungen). |
 | `info_attributes` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, value }]. |
 | `info_notes` | TEXT | `NOT NULL` `DEFAULT ''` |  |
 
@@ -765,6 +764,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0021-rule-groups` | rule_groups: Regeln gelten auch für Kontogruppen. |
 | `0022-counter-created` | transactions.counter_created: angelegte Gegenbuchungen von verknüpften Umsätzen unterscheiden. |
 | `0023-counter-auto` | transactions.counter_auto: automatisch verknüpfte Paare. |
+| `0024-drop-counter-default` | categories.counter_default entfällt. |
 
 ## Diese Seite pflegen
 
