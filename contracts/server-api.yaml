@@ -8158,6 +8158,251 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /api/counter-links/summary:
+    get:
+      operationId: counterLinkSummary
+      summary: Number of linked pairs of each kind
+      tags:
+        - Transactions
+      security:
+        - session: []
+        - device: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  auto:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: Pairs MBM linked itself
+                  manual:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: Pairs linked by hand
+                  created:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: Pairs with a counter booking MBM made
+                required:
+                  - auto
+                  - manual
+                  - created
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/counter-links/preview:
+    get:
+      operationId: previewCounterLinks
+      summary: Pairs among the stored bookings that can be linked; writes nothing
+      tags:
+        - Transactions
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: scope
+          in: query
+          required: false
+          schema:
+            default: all
+            type: string
+            pattern: ^(all|group:\d+|account:\d+)$
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  pairs:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key:
+                          type: string
+                        out:
+                          type: object
+                          properties:
+                            transactionId:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            accountId:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            bookingDate:
+                              type: string
+                            amount:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            counterparty:
+                              type: string
+                              description: As shown in the list
+                            remittance:
+                              type: string
+                              description: As shown in the list
+                          required:
+                            - transactionId
+                            - accountId
+                            - bookingDate
+                            - amount
+                            - counterparty
+                            - remittance
+                          additionalProperties: false
+                        in:
+                          type: object
+                          properties:
+                            transactionId:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            accountId:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            bookingDate:
+                              type: string
+                            amount:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            counterparty:
+                              type: string
+                              description: As shown in the list
+                            remittance:
+                              type: string
+                              description: As shown in the list
+                          required:
+                            - transactionId
+                            - accountId
+                            - bookingDate
+                            - amount
+                            - counterparty
+                            - remittance
+                          additionalProperties: false
+                        feature:
+                          type: string
+                          enum:
+                            - reference
+                            - iban
+                            - paypal
+                          description: "reference: same end-to-end reference, and one side names the other's IBAN; iban: one side names the other's IBAN; paypal: an added debit or a payout, and the bank says PayPal"
+                        sure:
+                          type: boolean
+                          description: "The only pair for both bookings: selected by default. Otherwise one of them fits other bookings as well"
+                      required:
+                        - key
+                        - out
+                        - in
+                        - feature
+                        - sure
+                      additionalProperties: false
+                    description: Newest first
+                  planHash:
+                    type: string
+                    description: Sent back with applyCounterLinks; a different result is refused
+                required:
+                  - pairs
+                  - planHash
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/counter-links/apply:
+    post:
+      operationId: applyCounterLinks
+      summary: Link the chosen pairs of a checked preview
+      tags:
+        - Transactions
+      security:
+        - session: []
+        - device: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                scope:
+                  default: all
+                  type: string
+                  pattern: ^(all|group:\d+|account:\d+)$
+                from:
+                  type: string
+                to:
+                  type: string
+                planHash:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                deviations:
+                  default: []
+                  description: Pairs whose choice differs from the one the preview made
+                  maxItems: 1000000
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      key:
+                        type: string
+                        maxLength: 50
+                      selected:
+                        type: boolean
+                    required:
+                      - key
+                      - selected
+              required:
+                - planHash
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  linked:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                required:
+                  - linked
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/payees:
     get:
       operationId: payees

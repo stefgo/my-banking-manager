@@ -5,6 +5,7 @@ import { conflict } from "../http/errors.js";
 import { handle, type AppContext } from "../http/route.js";
 import * as accounts from "../services/accounts.js";
 import * as categories from "../services/categories.js";
+import * as counterlink from "../services/counterlink.js";
 import { forecast } from "../services/forecast.js";
 import * as importFormats from "../services/importFormats.js";
 import * as imports from "../services/imports.js";
@@ -258,6 +259,20 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
         })();
         events.changed("accounts", "transactions", "categories", "activity", "unread");
         return OK;
+    });
+
+    handle(app, ctx, routes.counterLinkSummary, ({ db }) => counterlink.counterLinkSummary(db));
+
+    handle(app, ctx, routes.previewCounterLinks, ({ db, query }) => counterlink.planCounterLinks(db, query));
+
+    handle(app, ctx, routes.applyCounterLinks, ({ db, actor, body }) => {
+        const linked = db.transaction(() => {
+            const n = counterlink.commitCounterLinks(db, body);
+            if (n) logActivity(db, actor, "counter_links", null, `${n} ${n === 1 ? "Paar" : "Paare"}`);
+            return n;
+        })();
+        if (linked) events.changed("transactions", "activity");
+        return { linked };
     });
 
     handle(app, ctx, routes.payees, ({ db, query }) => tx.payees(db, query.accountId));
