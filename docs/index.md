@@ -22,7 +22,8 @@ nichts von fremden Servern.
 - **Offline-Konten** für Bargeld, Sparbuch, Depot und alles ohne Online-Zugang: Buchungen von Hand,
   Saldo abgleichen, Gegenbuchungen zu Abhebungen und Umbuchungen.
 - **Umsätze** mit Konten- und Kategorienbaum, Saldoverlauf, Filtern und einer Suche, die auch
-  Beträge, Zeiträume und Verknüpfungen versteht. Neue Umsätze sind markiert und gezählt.
+  Beträge, Zeiträume und Verknüpfungen versteht. Neue Umsätze sind markiert und gezählt. Umsätze
+  zweier eigener Konten verknüpfst du miteinander.
 - **Kategorien und Regeln:** Regeln ordnen neue Umsätze automatisch zu.
 - **CSV-Import in jedes Konto**, mit Vorschau, Erkennung von Doppelten und Rückgängig.
 - **Überweisen** mit Empfängerüberprüfung, Echtzeitüberweisung, Empfängerliste und Verlauf.

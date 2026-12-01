@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Dialog as RDialog } from "radix-ui";
-import { CheckCheck, CircleDot, Copy, Link2, Pencil, RotateCcw, Send, Tag, Trash2, Unlink, Wand2, X } from "lucide-react";
-import { groupIban, isOffline, quoteTxQueryValue, returnReasonText, routes, type RuleEdit, type Transaction } from "@mbm/shared";
+import { ArrowLeftRight, CheckCheck, CircleDot, Copy, Link2, Pencil, RotateCcw, Send, Tag, Trash2, Unlink, Wand2, X } from "lucide-react";
+import { groupIban, isOffline, quoteTxQueryValue, returnReasonText, routes, type RuleEdit } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useGroups, useRules, useTransferAccounts, useTxById } from "../lib/queries";
 import { useStartTransfer } from "../lib/transfer";
+import { deleteText, isLinkable } from "../lib/counter";
 import { firstRuleFor } from "../lib/querytarget";
 import { categoryAncestors, categoryColor, categoryPath } from "../lib/tree";
 import { dateText, fmtSigned, partyName, shownParty, shownPurpose } from "../lib/format";
@@ -269,7 +270,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                     <button
                                         className="link"
                                         style={{ marginLeft: 10 }}
-                                        onClick={() => void action.run(() => call(routes.deleteCounterBooking, { params: { id: tx.id } }), { topics: ["accounts", "transactions", "categories"], ok: "Gegenbuchung entfernt" })}
+                                        onClick={() => ui.open({ kind: "unlinkCounter", txId: tx.id })}
                                     >
                                         <Ic icon={Unlink} size={13} />
                                         lösen
@@ -368,12 +369,18 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                         Gegenbuchung in Offline-Konto …
                                     </button>
                                 )}
+                                {isLinkable(tx) && accounts.length > 1 && (
+                                    <button className="btn" onClick={() => ui.open({ kind: "linkCounter", txId: tx.id })}>
+                                        <Ic icon={ArrowLeftRight} size={16} />
+                                        Mit Umsatz verknüpfen …
+                                    </button>
+                                )}
                                 <button
                                     className="btn btn-ghost btn-danger"
                                     onClick={() =>
                                         ui.confirm({
                                             title: `${tx.source === "manual" ? "Buchung" : "Umsatz"} „${name}“ löschen?`,
-                                            text: deleteText(tx, fmtSigned(tx.amount)),
+                                            text: deleteText(tx),
                                             confirm: "Löschen",
                                             danger: true,
                                             onConfirm: async () => {
@@ -405,11 +412,4 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
             </RDialog.Portal>
         </RDialog.Root>
     );
-}
-
-/** What deleting a booking does, for the question before it. */
-function deleteText(tx: Transaction, amount: string): string {
-    if (tx.source === "manual") return `Die Buchung über ${amount} wird gelöscht.${tx.counterTransactionId ? " Die Verknüpfung zur Gegenbuchung wird gelöst." : ""} Das lässt sich nicht rückgängig machen.`;
-    const along = [tx.fundedById !== null && "Die von MBM ergänzte Buchung dazu wird mit gelöscht.", tx.counterTransactionId && "Die Gegenbuchung wird entfernt."].filter(Boolean).join(" ");
-    return `Der Umsatz über ${amount} verschwindet aus Liste und Auswertungen und kommt auch beim nächsten Abruf nicht wieder.${along ? ` ${along}` : ""} Unter Einstellungen → Gelöschte kannst du ihn wiederherstellen.`;
 }

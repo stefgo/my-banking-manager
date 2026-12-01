@@ -134,6 +134,8 @@ export const ReconcileResponse = z.object({
 
 export const TxStatus = z.enum(["booked", "pending"]);
 export const TxSource = z.enum(["bank", "manual", "import"]);
+export const CounterRole = z.enum(["origin", "created", "linked"]);
+export type CounterRole = z.infer<typeof CounterRole>;
 export const CategorySource = z.enum(["rule", "manual", "auto"]);
 
 export const TxEditField = z.enum(["counterparty", "remittance"]);
@@ -176,7 +178,8 @@ export const Transaction = z.object({
     status: TxStatus,
     source: TxSource,
     importId: Id.nullable(),
-    counterTransactionId: Id.nullable(),
+    counterTransactionId: Id.nullable().describe("The other side of a move between own accounts; both sides name each other"),
+    counterRole: CounterRole.nullable().describe("origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"),
     isReturn: z.boolean().describe("Gives back an earlier booking (return debit, cancellation)"),
     returnReason: z.string().describe("Reason code of the return as the bank sends it; \"\" if none"),
     returnOfId: Id.nullable().describe("The booking this return gives back"),
@@ -290,6 +293,18 @@ export const MarkReadResponse = z.object({ changed: z.number().int() });
 export const CounterBookingRequest = z.object({
     accountId: Id,
     categoryId: Id.nullable().optional().describe("Category of both bookings. Missing: the preset category, if any. Null: none"),
+});
+
+export const LinkCounterRequest = z.object({
+    transactionId: Id.describe("The booking of another account with the opposite amount"),
+    categoryId: Id.nullable().describe("Category of both bookings. Null: both keep theirs"),
+});
+
+/** No default: nothing is deleted without a decision. */
+export const DeleteCounterQuery = z.object({
+    mode: z
+        .enum(["keep", "delete"])
+        .describe("keep: only separates the two, both stay; delete: also deletes the counter booking (of a pair MBM made always that one, of a linked pair the other booking)"),
 });
 
 export const Payee = z.object({ name: z.string(), iban: z.string().nullable(), uses: z.number().int() });

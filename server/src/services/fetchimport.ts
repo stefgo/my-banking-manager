@@ -32,7 +32,7 @@ import type { Db } from "../db/database.js";
 import { alignBankBalance, isPaypalAccount } from "./accounts.js";
 import { evaluateNew, writeRuleCategories, writeRuleTexts } from "./rules.js";
 import { cleanIban, inheritReturnCategories, linkReturns } from "./returns.js";
-import { counterDefaultCategoryId } from "./transactions.js";
+import { counterDefaultCategoryId, getTransaction, releaseCounter } from "./transactions.js";
 import { deriveFunding } from "./paypalfunding.js";
 import { linkBookedTransfers } from "./transfers.js";
 import { markNew, markNewFor } from "./unread.js";
@@ -156,6 +156,7 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         const markDeleted = db.prepare("UPDATE transactions SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL");
         const carryDeleted = (id: number, from: OldPending | undefined) => {
             if (!from?.deleted_at) return;
+            releaseCounter(db, getTransaction(db, id));
             markDeleted.run(from.deleted_at, id);
             deletedIds.add(id);
         };
@@ -198,13 +199,13 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         };
 
         // Bookings from a CSV import or entered by hand, by day and amount (as the file gave them);
-        // each one stands for one booking of the bank. Counter bookings and balance checks stand for none.
+        // each one stands for one booking of the bank. Counter bookings MBM made and balance checks stand for none.
         // A deleted one is taken over as well and stays deleted.
         const imported = new Map<string, { id: number; iban: string | null; name: string; purpose: string }[]>();
         const importedRows = db
             .prepare(
                 `SELECT id, COALESCE(original_booking_date, booking_date) AS booking_date, COALESCE(original_amount, amount) AS amount, counterparty_iban AS iban, counterparty_name AS name, remittance AS purpose
-                 FROM transactions WHERE account_id = ? AND (source = 'import' OR (source = 'manual' AND counter_transaction_id IS NULL AND counterparty_name <> 'Saldo-Abgleich')) ORDER BY id`,
+                 FROM transactions WHERE account_id = ? AND (source = 'import' OR (source = 'manual' AND NOT (counter_created = 1 AND counter_transaction_id IS NOT NULL) AND counterparty_name <> 'Saldo-Abgleich')) ORDER BY id`,
             )
             .all(accountId) as { id: number; booking_date: string; amount: number; iban: string | null; name: string; purpose: string }[];
         for (const r of importedRows) {

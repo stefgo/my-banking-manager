@@ -98,7 +98,7 @@ Forderung ist damit meist nicht erledigt: Zieht der Gläubiger erneut ein, zähl
 
 ![Die Details eines Umsatzes neben der Liste](../assets/screenshots/umsatz-details-dark.png)
 
-*Die Details: Kategorie ändern, bearbeiten, löschen, als neu markieren, kopieren oder eine Gegenbuchung in einem Offline-Konto anlegen.*
+*Die Details: Kategorie ändern, bearbeiten, löschen, als neu markieren, kopieren oder eine Gegenbuchung in einem Offline-Konto anlegen und mit einem anderen Umsatz verknüpfen.*
 
 **Mehrere Umsätze** wählst du mit ++x++, ++cmd++-Klick oder ++shift++-Klick aus. Dann weist ++c++
 ihnen eine Kategorie zu. Mit ++j++ und ++k++ gehst du durch die Liste, ++enter++ öffnet einen
@@ -135,7 +135,8 @@ Den Betrag darfst du unvollständig eingeben: Aus „1“ wird beim Verlassen de
 anderen blendet MBM nur aus: Sie verschwinden aus Liste und Auswertungen, kommen aber auch beim
 nächsten Abruf oder Import nicht wieder. Das gilt auch für einen vorgemerkten Umsatz, sobald die
 Bank ihn bucht. Löschst du eine PayPal-Zahlung, verschwindet die Abbuchung, die MBM dazu ergänzt
-hat, mit ihr. Eine Gegenbuchung im Offline-Konto entfernt MBM. Unter
+hat, mit ihr. Eine Gegenbuchung, die MBM zu ihr angelegt hat, entfernt MBM; ein von Hand
+[verknüpfter](#umsätze-verknüpfen) Umsatz bleibt. Unter
 [Einstellungen → Gelöschte](einstellungen.md#gelöschte) findest du ausgeblendete Umsätze wieder,
 **Wiederherstellen** dort oder in ihren Details holt sie zurück. Einen gelöschten Umsatz aus
 einem Import kannst du dort auch [endgültig löschen](einstellungen.md#endgültig-löschen). Das
@@ -146,6 +147,35 @@ einem Import kannst du dort auch [endgültig löschen](einstellungen.md#endgült
     Bei einem Bankkonto ändern Erfassen, Ändern und Löschen den Kontostand nicht, denn den meldet die
     Bank. Die Differenz geht in den Anfangssaldo und verschiebt den Saldoverlauf vor dem Umsatz. Bei
     einem Offline-Konto ändert sich der Kontostand wie erwartet.
+
+## Umsätze verknüpfen
+
+Überweist du Geld von einem eigenen Konto auf ein anderes, gibt es zwei Umsätze. **Mit Umsatz
+verknüpfen** in den Details verbindet sie als Gegenbuchung, auch zwischen zwei Bankkonten oder mit
+einer Abbuchung, die MBM für PayPal ergänzt hat. In den Details beider Umsätze springst du dann unter
+„Gegenbuchung“ zur anderen Seite.
+
+MBM schlägt Umsätze deiner anderen Konten vor, deren Betrag **genau entgegengesetzt** ist: zuerst die,
+bei denen die IBAN zum anderen Konto passt, dann die mit dem nächsten Datum. Vorgemerkte Umsätze,
+solche mit einer Gegenbuchung und Rückbuchungen lassen sich nicht verknüpfen. Hast du in der Liste
+genau zwei passende Umsätze ausgewählt, verknüpfst du sie auch über die Auswahlleiste.
+
+Im selben Dialog wählst du eine **Kategorie für beide**. Mit „Unverändert“ behält jeder seine. Ob ein
+Umsatz in Auswertungen zählt, entscheidet weiter nur seine [Kategorie](kategorien-regeln.md), nicht die
+Verknüpfung. Änderst du später Betrag oder Datum eines verknüpften Umsatzes, bleibt der andere, wie er
+ist.
+
+**Lösen** neben der Gegenbuchung fragt immer, was geschehen soll:
+
+- **Nur die Verbindung trennen:** Beide Umsätze bleiben mit Betrag, Datum und Kategorie. Eine
+  Gegenbuchung, die MBM in einem [Offline-Konto](konten.md#offline-konten) angelegt hat, ist danach eine
+  Buchung wie von Hand erfasst.
+- **Gegenbuchung löschen:** Der Dialog nennt den Umsatz, der gelöscht wird. Hat MBM eine Seite angelegt,
+  ist es immer diese, sonst der andere Umsatz, nicht der geöffnete. Eine von Hand erfasste Buchung ist
+  danach weg, alle anderen stehen unter [Einstellungen → Gelöschte](einstellungen.md#gelöschte).
+  Wiederherstellen verknüpft nicht wieder.
+
+Verknüpfen und Lösen hält das [Protokoll](einstellungen.md#protokoll) fest.
 
 ## Filter
 

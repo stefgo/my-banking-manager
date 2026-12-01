@@ -338,6 +338,8 @@ const ACTION_LABELS: Record<string, string> = {
     account_detached: "Konto vom Bankzugang gelöst",
     reconcile: "Saldo abgeglichen",
     counter_booking: "Gegenbuchung angelegt",
+    counter_linked: "Umsätze verknüpft",
+    counter_unlinked: "Verknüpfung gelöst",
     transaction_deleted: "Umsatz gelöscht",
     transaction_restored: "Umsatz wiederhergestellt",
     transaction_purged: "Umsatz endgültig gelöscht",
