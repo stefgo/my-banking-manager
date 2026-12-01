@@ -16,7 +16,8 @@ Nothing inside an HTML comment is published.
   nächsten 30 Tage (bisher nur die Dauer- und Terminaufträge, in der 90-Tage-Ansicht 90 Tage). Sie enthält
   Aufträge, gebuchte Umsätze mit späterem Datum, gesendete Überweisungen, erkannte monatliche Zahlungen wie
   Gehalt und Verträge und für alles andere einen Betrag je Tag aus den letzten zwölf Monaten und dem Vorjahr.
-  Eine Fläche zeigt die Fehlertoleranz, darunter steht der tiefste Stand. „So entsteht die Prognose“ zeigt
+  Eine Fläche zeigt die Fehlertoleranz, darunter steht der tiefste Stand. Verlauf und Prognose sind zur
+  Nulllinie hin eingefärbt, auch bei negativem Saldo; liegt sie im Ausschnitt, ist sie eingezeichnet. „So entsteht die Prognose“ zeigt
   jeden Posten. Für den Betrag je Tag und die Fehlertoleranz braucht MBM 13 Wochen Umsätze. Berechnet wird
   alles auf deinem Server, gespeichert wird nichts davon.
 - **Regeln für Kontogruppen:** „Gilt für“ einer Regel nimmt neben einzelnen Konten auch Kontogruppen an,

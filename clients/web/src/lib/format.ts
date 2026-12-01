@@ -35,9 +35,9 @@ export function dayLabel(iso: string, today = todayIso()): string {
     return d.getFullYear() === new Date().getFullYear() ? fDay.format(d) : fDayYear.format(d);
 }
 
-/** Cents as "1.234" (whole euros, for chart axes). */
+/** Cents as "1.234 €" (whole euros, for chart axes), in one piece. */
 export const shortEuro = (cents: number): string =>
-    (cents < 0 ? "−" : "") + new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 }).format(Math.abs(Math.round(cents / 100))) + " €";
+    (cents < 0 ? "−" : "") + new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 }).format(Math.abs(Math.round(cents / 100))) + "\u00a0€";
 
 /** An estimate: "870 €", rounded to ten euros, small ones to one. */
 export function roughly(cents: number): string {

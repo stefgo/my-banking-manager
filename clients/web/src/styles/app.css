@@ -393,8 +393,8 @@ button.av:hover { box-shadow: inset 0 0 0 1px var(--c); }
 .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 11.5px; color: var(--faint); margin-top: 8px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .lg-line { width: 16px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--iris), var(--glacier)); }
-.lg-line.dashed { background: repeating-linear-gradient(90deg, var(--muted) 0 5px, transparent 5px 8px); }
-.lg-area { width: 16px; height: 9px; border-radius: 2px; border-block: 1px solid color-mix(in srgb, var(--muted) 45%, transparent); background: color-mix(in srgb, var(--iris) 18%, transparent); }
+.lg-line.dashed { background: repeating-linear-gradient(90deg, var(--glacier) 0 5px, transparent 5px 8px); }
+.lg-area { width: 16px; height: 9px; border-radius: 2px; border-block: 1px solid color-mix(in srgb, var(--glacier) 45%, transparent); background: color-mix(in srgb, var(--iris) 14%, transparent); }
 .fc-low { display: flex; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap; margin-top: 8px; font-size: 12.5px; }
 .fc-link { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; padding: 2px 0; border: 0; background: none; color: var(--muted); font: inherit; text-align: left; cursor: pointer; }
 .fc-link:hover { color: var(--fg); }
