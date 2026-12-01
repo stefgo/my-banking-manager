@@ -90,11 +90,10 @@ const added = (accountId: number) => rows(accountId).filter((r) => r.of !== null
 const byText = (accountId: number, text: string) => rows(accountId).find((r) => r.text === text)!;
 
 describe("where the money of PayPal payments came from", () => {
-    it("adds debits and credits from the balance, marks PayPal's own moves and counts them nowhere", async () => {
-        const cats = (await api<CategoryList>("GET", "/api/categories")).body.items;
-        const shopping = cats.find((c) => c.name === "Supermarkt")!;
-        // A rule that would take PayPal's own bookings: they keep the preset category all the same
-        expect((await api<Rule>("POST", "/api/rules", { query: "gegenseite:paypal", categoryId: shopping.id })).status).toBe(200);
+    it("adds debits and credits from the balance; rules give them and PayPal's own moves their category, which then count nowhere", async () => {
+        const transfer = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.name === "Umbuchung")!;
+        for (const query of ['gegenseite:"Bankkonto oder Karte" ODER umsatzart:"später bezahlen"', 'umsatzart:auszahlung ODER umsatzart:"erstattung zu abgelehnter"'])
+            expect((await api<Rule>("POST", "/api/rules", { query, categoryId: transfer.id })).status).toBe(200);
         account.transactions = [
             booking("R10", 20, "50.00", "DBIT", "LOAN", PP), // repayment of B
             booking("R9", 29, "12.00", "DBIT", "MONEY_TRANSFER", {}), // payout to the bank account
@@ -113,12 +112,12 @@ describe("where the money of PayPal payments came from", () => {
         const purchaseB = rows(accountId).find((r) => r.amount === -5000 && r.text === "Zahlung")!;
         const repayment = byText(accountId, "Rückzahlung Später bezahlen");
         expect(added(accountId).map(({ d, amount, party, text, of, cat, src }) => ({ d, amount, party, text, of, cat, src }))).toEqual([
-            { d: ago(60), amount: 1999, party: "Bankkonto oder Karte", text: "Abbuchung", of: purchaseA.id, cat: "Umbuchung", src: "auto" },
-            { d: ago(50), amount: 5000, party: "PayPal Später bezahlen", text: "Später bezahlen", of: purchaseB.id, cat: "Umbuchung", src: "auto" },
+            { d: ago(60), amount: 1999, party: "Bankkonto oder Karte", text: "Abbuchung", of: purchaseA.id, cat: "Umbuchung", src: "rule" },
+            { d: ago(50), amount: 5000, party: "PayPal Später bezahlen", text: "Später bezahlen", of: purchaseB.id, cat: "Umbuchung", src: "rule" },
             // 15 + 5 − 3 + 12 − 12 = 17 in the balance, the rest of the repayment from outside
-            { d: ago(20), amount: 3300, party: "Bankkonto oder Karte", text: "Abbuchung", of: repayment.id, cat: "Umbuchung", src: "auto" },
+            { d: ago(20), amount: 3300, party: "Bankkonto oder Karte", text: "Abbuchung", of: repayment.id, cat: "Umbuchung", src: "rule" },
         ]);
-        expect(repayment).toMatchObject({ cat: "Umbuchung", src: "auto", party: PP.name });
+        expect(repayment).toMatchObject({ cat: "Umbuchung", src: "rule", party: PP.name });
         expect(byText(accountId, "Auszahlung auf Bankkonto")).toMatchObject({ party: "Bankkonto", cat: "Umbuchung" });
         expect(byText(accountId, "Erstattung zu abgelehnter Zahlung")).toMatchObject({ amount: 1500, cat: "Umbuchung" });
         // The balance of 0 needs no opening balance any more
@@ -134,11 +133,54 @@ describe("where the money of PayPal payments came from", () => {
         expect(debitA.unread).toBe(false);
         expect(list.body.items.find((x) => x.id === purchaseA.id)!.fundedById).toBe(debitA.id);
 
-        // A rule run over everything proposes nothing for added bookings or PayPal's own moves
-        const preview = await api<{ items: { transactionId: number }[] }>("GET", "/api/rules/preview?mode=all");
-        expect(preview.status).toBe(200);
-        const proposed = new Set(preview.body.items.map((i) => i.transactionId));
-        for (const r of [...added(accountId), repayment]) expect(proposed.has(r.id), r.text).toBe(false);
+    });
+
+    it("leaves added bookings and PayPal's own moves without a category until a rule run gives them one; one by hand stays", async () => {
+        account.transactions = [
+            booking("L", 10, "40.00", "DBIT", "LOAN", PP),
+            booking("M", 12, "5.00", "DBIT", "MONEY_TRANSFER", {}),
+            booking("P", 40, "40.00", "DBIT", "PAYMENT", { name: "Möbel Muster" }),
+            booking("Q", 45, "7.00", "DBIT", "PAYMENT", { name: "Shop A" }),
+        ];
+        const accountId = await paypal();
+        await sync();
+        expect(rows(accountId).every((r) => r.cat === null)).toBe(true);
+
+        const cats = (await api<CategoryList>("GET", "/api/categories")).body.items;
+        const [transfer, shopping] = ["Umbuchung", "Supermarkt"].map((n) => cats.find((c) => c.name === n)!);
+        const forQ = added(accountId)[0]!;
+        await api("PUT", "/api/transactions/category", { ids: [forQ.id], categoryId: shopping!.id });
+        await api<Rule>("POST", "/api/rules", { query: 'gegenseite:Bankkonto ODER umsatzart:"später bezahlen"', categoryId: transfer!.id });
+        const preview = (await api<{ planHash: string; items: { transactionId: number }[] }>("GET", "/api/rules/preview?mode=empty")).body;
+        const loan = byText(accountId, "Rückzahlung Später bezahlen");
+        for (const r of [...added(accountId).filter((x) => x.id !== forQ.id), loan, byText(accountId, "Auszahlung auf Bankkonto")])
+            expect(preview.items.some((i) => i.transactionId === r.id), r.text).toBe(true);
+        await api("POST", "/api/rules/apply", { mode: "empty", planHash: preview.planHash, deviations: [] });
+        const [first, ...others] = added(accountId);
+        expect(first).toMatchObject({ id: forQ.id, cat: "Supermarkt", src: "manual" });
+        expect(others.length).toBeGreaterThan(0);
+        for (const r of [...others, byText(accountId, "Rückzahlung Später bezahlen")]) expect(r, r.text).toMatchObject({ cat: "Umbuchung", src: "rule" });
+    });
+
+    it("takes the rule anew when a debit turns into Pay in 30 days, keeping a category by hand", async () => {
+        const cats = (await api<CategoryList>("GET", "/api/categories")).body.items;
+        const [transfer, shopping, fuel] = ["Umbuchung", "Supermarkt", "Tanken"].map((n) => cats.find((c) => c.name === n)!);
+        await api<Rule>("POST", "/api/rules", { query: "umsatzart:abbuchung", categoryId: transfer!.id });
+        await api<Rule>("POST", "/api/rules", { query: 'umsatzart:"später bezahlen"', categoryId: shopping!.id });
+        account.transactions = [booking("P", 30, "40.00", "DBIT", "PAYMENT", { name: "Möbel Muster" }), booking("O", 31, "60.00", "DBIT", "PAYMENT", { name: "Sofa Muster" })];
+        const accountId = await paypal();
+        await sync();
+        expect(added(accountId).map((r) => [r.amount, r.cat, r.src])).toEqual([
+            [6000, "Umbuchung", "rule"],
+            [4000, "Umbuchung", "rule"],
+        ]);
+        await api("PUT", "/api/transactions/category", { ids: [added(accountId)[0]!.id], categoryId: fuel!.id });
+        account.transactions.unshift(booking("L", 0, "40.00", "DBIT", "LOAN", PP), booking("K", 1, "60.00", "DBIT", "LOAN", PP));
+        await sync();
+        expect(added(accountId).slice(0, 2).map((r) => [r.amount, r.text, r.cat, r.src])).toEqual([
+            [6000, "Später bezahlen", "Tanken", "manual"],
+            [4000, "Später bezahlen", "Supermarkt", "rule"],
+        ]);
     });
 
     it("turns the debit of a purchase into Pay in 30 days once its repayment comes, keeping the others", async () => {
@@ -200,8 +242,8 @@ describe("where the money of PayPal payments came from", () => {
         expect(db.prepare("SELECT refetch_all AS r FROM accounts WHERE id = ?").get(accountId)).toEqual({ r: 0 });
         const loan = rows(accountId).find((r) => r.id === loanId)!;
         const payout = rows(accountId).find((r) => r.id === payoutId)!;
-        // The rule's category gives way, the user's stays
-        expect(loan).toMatchObject({ text: "Rückzahlung Später bezahlen", cat: "Umbuchung", src: "auto" });
+        // Categories stay, the rule's and the user's
+        expect(loan).toMatchObject({ text: "Rückzahlung Später bezahlen", cat: "Supermarkt", src: "rule" });
         expect(payout).toMatchObject({ text: "Auszahlung auf Bankkonto", party: "Bankkonto", cat: "Supermarkt", src: "manual" });
         // Nothing came twice; the purchase got its credit, the repayment its debit
         expect(added(accountId).map((r) => r.text)).toEqual(["Später bezahlen", "Abbuchung"]);

@@ -231,7 +231,7 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
     });
 
     handle(app, ctx, routes.createCounterBooking, ({ db, actor, params, body }) => {
-        const t = db.transaction(() => tx.createCounter(db, params.id, body.accountId, actor.userId, body.categoryId))();
+        const t = db.transaction(() => tx.createCounter(db, params.id, body.accountId, actor.userId, body.categoryId ?? null))();
         logActivity(db, actor, "counter_booking", accounts.getAccount(db, body.accountId).name, formatSignedCents(t.amount));
         events.changed("accounts", "transactions", "categories", "activity");
         return t;

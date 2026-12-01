@@ -286,12 +286,10 @@ describe("offline accounts", () => {
         const after = (await api<Account[]>("GET", "/api/accounts")).body.find((a) => a.id === cash.id)!;
         expect(after.balance).toBe(4750);
 
-        // Counter booking: from cash into the money box, both get the preset category
-        const counter = await api<Transaction>("POST", `/api/transactions/${spent.body.id}/counter`, { accountId: box.id });
+        // Counter booking: from cash into the money box, both get the chosen category
+        const transfer = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.name === "Umbuchung")!;
+        const counter = await api<Transaction>("POST", `/api/transactions/${spent.body.id}/counter`, { accountId: box.id, categoryId: transfer.id });
         expect(counter.body).toMatchObject({ accountId: box.id, amount: 1250, counterTransactionId: spent.body.id });
-        const cats = await api<CategoryList>("GET", "/api/categories");
-        const transfer = cats.body.items.find((c) => c.counterDefault)!;
-        expect(transfer.name).toBe("Umbuchung");
         const list = await api<TransactionList>("GET", "/api/transactions?scope=all&range=all");
         expect(list.body.items.every((x) => x.categoryId === transfer.id)).toBe(true);
         expect((await api("DELETE", `/api/transactions/${spent.body.id}/counter?mode=delete`)).status).toBe(200);
@@ -314,15 +312,15 @@ describe("offline accounts", () => {
         expect((await api<Account[]>("GET", "/api/accounts")).body.every((a) => a.groupId === daily.parentId)).toBe(true);
     });
 
-    it("gives a counter booking the chosen category, the preset or none", async () => {
+    it("gives a counter booking the chosen category or none", async () => {
         const { api } = await setUpSignedIn(t);
         const cash = (await api<Account>("POST", "/api/accounts", { name: "Bargeld" })).body;
         const box = (await api<Account>("POST", "/api/accounts", { name: "Spardose" })).body;
         const cats = (await api<CategoryList>("GET", "/api/categories")).body.items;
-        const preset = cats.find((c) => c.counterDefault)!;
+        const transfer = cats.find((c) => c.name === "Umbuchung")!;
         const food = cats.find((c) => c.name === "Lebensmittel")!;
         // A second transfer category, below another one
-        const saving = (await api<{ id: number }>("POST", "/api/categories", { parentId: preset.id, name: "Sparen" })).body;
+        const saving = (await api<{ id: number }>("POST", "/api/categories", { parentId: transfer.id, name: "Sparen" })).body;
         const book = async (categoryId: number | null) =>
             (await api<Transaction>("POST", `/api/accounts/${cash.id}/transactions`, { bookingDate: "2026-11-02", amount: -1000, counterpartyName: "Spardose", categoryId })).body;
         const categoryOf = async (id: number) => (await api<TransactionList>("GET", "/api/transactions?scope=all&range=all")).body.items.find((x) => x.id === id)?.categoryId;
@@ -346,22 +344,13 @@ describe("offline accounts", () => {
 
         // Recategorised by hand after the counter booking: unlinking leaves it alone
         const c = await book(null);
-        await api("POST", `/api/transactions/${c.id}/counter`, { accountId: box.id });
-        expect(await categoryOf(c.id)).toBe(preset.id);
+        await api("POST", `/api/transactions/${c.id}/counter`, { accountId: box.id, categoryId: transfer.id });
+        expect(await categoryOf(c.id)).toBe(transfer.id);
         await api("PUT", "/api/transactions/category", { ids: [c.id], categoryId: food.id });
         await api("DELETE", `/api/transactions/${c.id}/counter?mode=delete`);
         expect(await categoryOf(c.id)).toBe(food.id);
 
-        // The preset moves to another category, and only one has it
-        expect((await api("PATCH", `/api/categories/${saving.id}`, { counterDefault: true })).status).toBe(200);
-        const moved = (await api<CategoryList>("GET", "/api/categories")).body.items.filter((x) => x.counterDefault);
-        expect(moved.map((x) => x.id)).toEqual([saving.id]);
-        const d = await book(null);
-        await api("POST", `/api/transactions/${d.id}/counter`, { accountId: box.id });
-        expect(await categoryOf(d.id)).toBe(saving.id);
-
-        // Without a preset a counter booking has no category
-        await api("PATCH", `/api/categories/${saving.id}`, { counterDefault: false });
+        // Without a chosen category there is none
         const e = await book(null);
         const ce = (await api<Transaction>("POST", `/api/transactions/${e.id}/counter`, { accountId: box.id })).body;
         expect(await categoryOf(e.id)).toBeNull();
@@ -573,12 +562,10 @@ describe("categories and rules", () => {
         expect((await api("POST", "/api/categories/move", { id: food.id, parentId: deeper.id, index: 0 })).status).toBe(400);
         expect((await api("POST", "/api/categories/move", { id: sub.id, parentId: home.id, index: 0 })).status).toBe(400);
 
-        // The preset category of counter bookings is a category like any other
-        expect(transfer.counterDefault).toBe(true);
+        // "Umbuchung" is a category like any other
         expect((await api("POST", "/api/categories", { parentId: transfer.id, name: "Unter Umbuchung" })).status).toBe(200);
         expect((await api("POST", "/api/categories/move", { id: transfer.id, parentId: food.id, index: 0 })).status).toBe(200);
         expect((await api("DELETE", `/api/categories/${transfer.id}`)).status).toBe(200);
-        expect((await api<CategoryList>("GET", "/api/categories")).body.items.some((c) => c.counterDefault)).toBe(false);
 
         // Back to the top: it keeps the colour it showed, inherited from the nearest ancestor
         await api("POST", "/api/categories/move", { id: deeper.id, parentId: null, index: 0 });
@@ -1472,8 +1459,9 @@ describe("races, limits and headers", () => {
         const giro = (await api<Account>("POST", "/api/accounts", { name: "Girokonto" })).body;
         const cash = (await api<Account>("POST", "/api/accounts", { name: "Bargeld" })).body;
         await api("POST", `/api/accounts/${giro.id}/import`, { fileName: "a.csv", content: "Datum;Betrag;Name\n01.02.2026;-50,00;Geldautomat\n" });
+        const cats = (await api<CategoryList>("GET", "/api/categories")).body.items;
         const withdrawal = (await api<TransactionList>("GET", `/api/transactions?scope=account:${giro.id}&range=all`)).body.items[0]!;
-        const counter = (await api<Transaction>("POST", `/api/transactions/${withdrawal.id}/counter`, { accountId: cash.id })).body;
+        const counter = (await api<Transaction>("POST", `/api/transactions/${withdrawal.id}/counter`, { accountId: cash.id, categoryId: cats[0]!.id })).body;
         expect((await api("PATCH", `/api/transactions/${counter.id}`, { amount: 3000 })).status).toBe(200);
         const shares = t.vault.database.prepare("SELECT amount FROM transaction_categories WHERE transaction_id = ?").all(withdrawal.id) as { amount: number }[];
         expect(shares).toEqual([{ amount: -5000 }]);

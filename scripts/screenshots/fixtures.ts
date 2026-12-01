@@ -195,8 +195,8 @@ const baseCategories: Omit<Category, "count">[] = [];
     let id = 0;
     DEFAULT_CATEGORIES.forEach((c, i) => {
         const parentId = ++id;
-        baseCategories.push({ id: parentId, parentId: null, name: c.name, icon: c.icon, color: c.color ?? null, position: i, excludedFromStats: !!c.excludedFromStats, counterDefault: !!c.counterDefault, info: NO_INFO });
-        c.children?.forEach((ch, j) => baseCategories.push({ id: ++id, parentId, name: ch.name, icon: ch.icon, color: null, position: j, excludedFromStats: false, counterDefault: false, info: NO_INFO }));
+        baseCategories.push({ id: parentId, parentId: null, name: c.name, icon: c.icon, color: c.color ?? null, position: i, excludedFromStats: !!c.excludedFromStats, info: NO_INFO });
+        c.children?.forEach((ch, j) => baseCategories.push({ id: ++id, parentId, name: ch.name, icon: ch.icon, color: null, position: j, excludedFromStats: false, info: NO_INFO }));
     });
 }
 
@@ -231,8 +231,6 @@ interface Booking {
     counterOf?: number;
     /** Added by MBM (PayPal): the payment whose money this booking says where it came from. */
     fundingOf?: number;
-    /** The category came by itself (a move between own pockets), not by a rule. */
-    auto?: boolean;
     /** Booking text of the bank; by default guessed from the booking. */
     bookingText?: string;
     /** References the bank sent; none by default. */
@@ -284,7 +282,7 @@ function book(b: Booking): Transaction | null {
         fundingOfId: b.fundingOf ?? null,
         fundedById: null,
         categoryId: b.category ? cat(b.category) : null,
-        categorySource: b.category ? (b.auto ? "auto" : bank ? "rule" : "manual") : null,
+        categorySource: b.category ? (bank ? "rule" : "manual") : null,
         createdAt: at(b.date, "09:29:12"),
         // What the last fetches brought is new for Alex; what MBM added is never new
         unread: bank && b.date >= "2026-11-18" && !b.fundingOf,
@@ -376,7 +374,7 @@ paypal("2026-10-05", -8900, "Möbelhaus Eichenhain", "kontakt@eichenhain.example
 paypal("2026-10-12", -2750, "Gartenwelt Online", "shop@gartenwelt.example", "Online-Handel", "Zahlung", "3CD45678EF901234G");
 paypal("2026-10-20", 2750, "Gartenwelt Online", "shop@gartenwelt.example", "Erstattungen", "Erstattung", "4DE56789FA012345H");
 // The purchase at Eichenhain with "Pay in 30 days": its repayment, a move between own pockets
-book({ account: PAYPAL, date: "2026-11-04", amount: -8900, name: "PayPal (Europe) S.à r.l. et Cie, S.C.A.", remittance: "", category: "Umbuchung", auto: true, bookingText: "Rückzahlung Später bezahlen", refs: { bankReference: "7AB89012CD345678L" } });
+book({ account: PAYPAL, date: "2026-11-04", amount: -8900, name: "PayPal (Europe) S.à r.l. et Cie, S.C.A.", remittance: "", category: "Umbuchung", bookingText: "Rückzahlung Später bezahlen", refs: { bankReference: "7AB89012CD345678L" } });
 paypal("2026-11-15", -1290, "Rösterei Bohnenglück", "hallo@bohnenglueck.example", "Freizeit", "Zahlung", "5EF67890AB123456J");
 // What PayPal does not report, worked out as the server does it (services/paypalfunding.ts)
 {
@@ -395,8 +393,8 @@ paypal("2026-11-15", -1290, "Rösterei Bohnenglück", "hallo@bohnenglueck.exampl
         if (amount <= 0) return;
         const purpose = i.repayment ? "für Rückzahlung Später bezahlen" : `für Zahlung an ${i.t.counterpartyName}`;
         const added = payLater
-            ? book({ account: PAYPAL, date: i.date, amount, name: "PayPal Später bezahlen", remittance: purpose, category: "Umbuchung", auto: true, bookingText: "Später bezahlen", fundingOf: i.t.id })
-            : book({ account: PAYPAL, date: i.date, amount, name: "Bankkonto oder Karte", remittance: purpose, category: "Umbuchung", auto: true, bookingText: "Abbuchung", fundingOf: i.t.id });
+            ? book({ account: PAYPAL, date: i.date, amount, name: "PayPal Später bezahlen", remittance: purpose, category: "Umbuchung", bookingText: "Später bezahlen", fundingOf: i.t.id })
+            : book({ account: PAYPAL, date: i.date, amount, name: "Bankkonto oder Karte", remittance: purpose, category: "Umbuchung", bookingText: "Abbuchung", fundingOf: i.t.id });
         if (added) i.t.fundedById = added.id;
     });
 }

@@ -292,7 +292,7 @@ export const MarkReadResponse = z.object({ changed: z.number().int() });
 
 export const CounterBookingRequest = z.object({
     accountId: Id,
-    categoryId: Id.nullable().optional().describe("Category of both bookings. Missing: the preset category, if any. Null: none"),
+    categoryId: Id.nullable().optional().describe("Category of both bookings. Missing or null: none, the booking keeps its own"),
 });
 
 export const LinkCounterRequest = z.object({
@@ -392,7 +392,6 @@ export const Category = z.object({
     color: ColorKey.nullable().describe("Empty for a subcategory: it takes the colour of its nearest ancestor with one"),
     position: z.number().int(),
     excludedFromStats: z.boolean(),
-    counterDefault: z.boolean().describe("Preset category of counter bookings; at most one category has it"),
     count: z.number().int().describe("Bookings in this category itself"),
     info: Info,
 });
@@ -423,7 +422,6 @@ export const UpdateCategoryRequest = z.object({
     icon: IconKey.optional(),
     color: ColorKey.nullable().optional(),
     excludedFromStats: z.boolean().optional(),
-    counterDefault: z.boolean().optional().describe("True makes this the preset of counter bookings and takes it from any other category"),
     info: Info.optional().describe("Replaces the own information as a whole"),
 });
 export const MoveCategoryRequest = z.object({

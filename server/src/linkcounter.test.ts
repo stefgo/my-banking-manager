@@ -165,7 +165,7 @@ describe("taking a pair apart", () => {
     it("keep: a counter booking MBM made becomes an ordinary one by hand", async () => {
         const transfer = await category("Umbuchung");
         const a = book(giro, "2026-11-10", -5000);
-        const made = (await api<Transaction>("POST", `/api/transactions/${a}/counter`, { accountId: cash })).body;
+        const made = (await api<Transaction>("POST", `/api/transactions/${a}/counter`, { accountId: cash, categoryId: transfer })).body;
         expect([(await one(a))!.counterRole, made.counterRole]).toEqual(["origin", "created"]);
         await unlink(a, "keep");
         for (const id of [a, made.id]) expect(await one(id)).toMatchObject({ counterRole: null, categoryId: transfer });
@@ -180,7 +180,7 @@ describe("taking a pair apart", () => {
 
     it.each(["origin", "created"] as const)("delete, asked at the %s side: the counter booking MBM made goes", async (side) => {
         const a = book(giro, "2026-11-10", -5000);
-        const made = (await api<Transaction>("POST", `/api/transactions/${a}/counter`, { accountId: cash })).body;
+        const made = (await api<Transaction>("POST", `/api/transactions/${a}/counter`, { accountId: cash, categoryId: await category("Umbuchung") })).body;
         expect((await unlink(side === "origin" ? a : made.id, "delete")).status).toBe(200);
         expect((await all()).map((x) => x.id)).toEqual([a]);
         expect(await one(a)).toMatchObject({ counterTransactionId: null, categoryId: null });
