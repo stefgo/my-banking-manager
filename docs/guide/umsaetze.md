@@ -195,7 +195,8 @@ gleich nah, verknüpft MBM keinen. Bei PayPal muss es genau einer sein; sonst en
 Bank im Text nennt. Vorgemerkte Umsätze prüft MBM, sobald sie gebucht sind. Jeder Umsatz wird einmal
 geprüft: Ein Paar, das du löst, verknüpft kein Abruf wieder. Kategorien ändert auch das nicht.
 
-In den Details steht „automatisch verknüpft“, `ist:autoverknüpft` in der [Suche](#suche) findet diese Umsätze.
+Vorhandene Umsätze verknüpfst du unter [Einstellungen → Verknüpfungen](einstellungen.md#verknüpfungen). In den
+Details steht „automatisch verknüpft“, `ist:autoverknüpft` in der [Suche](#suche) findet diese Umsätze.
 
 ## Filter
 
