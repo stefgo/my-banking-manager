@@ -29,7 +29,8 @@ const byHand = async (accountId: number, amount: number, over: Record<string, un
 const all = async (query = "") => (await api<TransactionList>("GET", `/api/transactions?scope=all&range=all${query}`)).body.items;
 const one = async (id: number) => (await all()).find((x) => x.id === id);
 const candidates = async (id: number) => (await api<Transaction[]>("GET", `/api/transactions/${id}/counter/candidates`)).body.map((x) => x.id);
-const link = (id: number, transactionId: number, categoryId: number | null = null) => api<Transaction>("POST", `/api/transactions/${id}/counter/link`, { transactionId, categoryId });
+const link = (id: number, transactionId: number) => api<Transaction>("POST", `/api/transactions/${id}/counter/link`, { transactionId });
+const setCategory = (id: number, categoryId: number) => api("PUT", "/api/transactions/category", { ids: [id], categoryId });
 const unlink = (id: number, mode: string) => api("DELETE", `/api/transactions/${id}/counter?mode=${mode}`);
 const balanceOf = async (id: number) => (await api<Account[]>("GET", "/api/accounts")).body.find((a) => a.id === id)!.balance;
 const category = async (name: string) => (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.name === name)!.id;
@@ -90,16 +91,20 @@ describe("candidates", () => {
 });
 
 describe("linking", () => {
-    it("ties both sides, with a category for both or none", async () => {
-        const [a, b, c, d] = [book(giro, "2026-11-10", -5000), book(savings, "2026-11-11", 5000), book(giro, "2026-11-12", -700), book(savings, "2026-11-12", 700)];
-        const transfer = await category("Umbuchung");
-        expect((await link(a!, b!, transfer)).body).toMatchObject({ id: a, counterTransactionId: b, counterRole: "linked", categoryId: transfer, categorySource: "manual" });
-        expect(await one(b!)).toMatchObject({ counterTransactionId: a, counterRole: "linked", categoryId: transfer, categorySource: "manual" });
-
+    it("ties both sides and changes no category, neither a missing one nor one of a rule or by hand", async () => {
         const food = await category("Lebensmittel");
-        await api("PUT", "/api/transactions/category", { ids: [d], categoryId: food });
-        await link(c!, d!);
-        expect([(await one(c!))!.categoryId, (await one(d!))!.categoryId]).toEqual([null, food]);
+        const [a, b, c] = [book(giro, "2026-11-10", -5000), book(savings, "2026-11-11", 5000), book(giro, "2026-11-12", -700)];
+        const d = book(savings, "2026-11-12", 700);
+        await setCategory(c, food);
+        db().prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source) VALUES (?, ?, 700, 'rule')").run(d, food);
+        expect((await link(a, b)).body).toMatchObject({ id: a, counterTransactionId: b, counterRole: "linked", categoryId: null });
+        expect(await one(b)).toMatchObject({ counterTransactionId: a, counterRole: "linked", categoryId: null });
+        await link(c, d);
+        for (let i = 0; i < 2; i++) {
+            expect(await one(c)).toMatchObject({ categoryId: food, categorySource: "manual" });
+            expect(await one(d)).toMatchObject({ categoryId: food, categorySource: "rule" });
+            await unlink(c, "keep");
+        }
         expect((await actions()).filter((x) => x === "counter_linked")).toHaveLength(2);
     });
 
@@ -116,7 +121,6 @@ describe("linking", () => {
         book(savings, "2026-11-10", -5000, { is_return: 1, return_of_id: returned });
         expect(await refused(returned)).toBe(409);
         const good = book(savings, "2026-11-10", 5000);
-        expect((await link(out, good, 99999)).status).toBe(400);
         expect((await one(out))!.counterTransactionId).toBeNull();
         expect((await link(out, good)).status).toBe(200);
         expect(await refused(book(savings, "2026-11-10", 5000))).toBe(409);
@@ -149,7 +153,8 @@ describe("taking a pair apart", () => {
         const transfer = await category("Umbuchung");
         const a = book(giro, "2026-11-10", -5000);
         const b = book(savings, "2026-11-10", 5000);
-        await link(a, b, transfer);
+        await link(a, b);
+        for (const id of [a, b]) await setCategory(id, transfer);
         await unlink(b, "keep");
         for (const id of [a, b]) expect(await one(id)).toMatchObject({ counterTransactionId: null, counterRole: null, categoryId: transfer });
         expect((await link(a, b)).status).toBe(200);
@@ -191,7 +196,8 @@ describe("taking a pair apart", () => {
         const b = book(savings, "2026-11-10", 5000);
         db().prepare("INSERT INTO balances (account_id, amount, currency, booked_at, fetched_at) VALUES (?, 80000, 'EUR', '2026-11-20', '2026-11-20T00:00:00Z')").run(savings);
         const before = await balanceOf(savings);
-        await link(a, b, transfer);
+        await setCategory(a, transfer);
+        await link(a, b);
         await unlink(a, "delete");
         expect(await one(a)).toMatchObject({ counterTransactionId: null, categoryId: transfer });
         expect((await all("&deleted=true")).map((x) => x.id)).toEqual([b]);

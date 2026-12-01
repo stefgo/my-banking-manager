@@ -241,11 +241,11 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     handle(app, ctx, routes.linkCounterBooking, ({ db, actor, params, body }) => {
         const t = db.transaction(() => {
-            const linked = tx.linkCounter(db, params.id, body.transactionId, body.categoryId);
+            const linked = tx.linkCounter(db, params.id, body.transactionId);
             logActivity(db, actor, "counter_linked", ...describe(db, linked));
             return linked;
         })();
-        events.changed("accounts", "transactions", "categories", "activity");
+        events.changed("transactions", "activity");
         return t;
     });
 

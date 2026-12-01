@@ -160,9 +160,9 @@ bei denen die IBAN zum anderen Konto passt, dann die mit dem nächsten Datum. Vo
 solche mit einer Gegenbuchung und Rückbuchungen lassen sich nicht verknüpfen. Hast du in der Liste
 genau zwei passende Umsätze ausgewählt, verknüpfst du sie auch über die Auswahlleiste.
 
-Im selben Dialog wählst du eine **Kategorie für beide**. Mit „Unverändert“ behält jeder seine. Ob ein
-Umsatz in Auswertungen zählt, entscheidet weiter nur seine [Kategorie](kategorien-regeln.md), nicht die
-Verknüpfung. Änderst du später Betrag oder Datum eines verknüpften Umsatzes, bleibt der andere, wie er
+Verknüpfen ändert **keine Kategorie**. Ob ein Umsatz in Auswertungen zählt, entscheidet weiter nur seine
+[Kategorie](kategorien-regeln.md); für Umbuchungen legst du dafür [Regeln](kategorien-regeln.md#regeln) an,
+etwa mit der IBAN deines anderen Kontos. Änderst du später Betrag oder Datum eines verknüpften Umsatzes, bleibt der andere, wie er
 ist.
 
 **Lösen** neben der Gegenbuchung fragt immer, was geschehen soll:

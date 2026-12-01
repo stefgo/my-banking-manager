@@ -579,22 +579,17 @@ function requireLinkable(db: Db, tx: Transaction): void {
     if (!db.prepare(`SELECT 1 FROM transactions t WHERE t.id = ? AND ${NOT_RETURNED}`).get(tx.id)) throw conflict("Dieser Umsatz gehört zu einer Rückbuchung.", "returned");
 }
 
-/**
- * Links two existing bookings of different accounts with opposite amounts. With `categoryId` both get
- * that category as chosen by hand, so no rule and no separating takes it back; null leaves both as they are.
- */
-export function linkCounter(db: Db, txId: number, otherId: number, categoryId: number | null): Transaction {
+/** Links two existing bookings of different accounts with opposite amounts. Their categories stay: those are a matter of the rules. */
+export function linkCounter(db: Db, txId: number, otherId: number): Transaction {
     const tx = getTransaction(db, txId);
     const other = getTransaction(db, otherId);
     requireLinkable(db, tx);
     requireLinkable(db, other);
     if (tx.accountId === other.accountId) throw badRequest("Verknüpfen lassen sich nur Umsätze verschiedener Konten.");
     if (tx.amount !== -other.amount) throw badRequest("Verknüpfen lassen sich nur Umsätze mit genau entgegengesetztem Betrag.");
-    if (categoryId !== null) requireCategory(db, categoryId);
     const link = db.prepare("UPDATE transactions SET counter_transaction_id = ?, counter_created = 0 WHERE id = ?");
     link.run(other.id, tx.id);
     link.run(tx.id, other.id);
-    if (categoryId !== null) for (const id of [tx.id, other.id]) setCategory(db, id, categoryId, "manual");
     return getTransaction(db, tx.id);
 }
 
