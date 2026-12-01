@@ -56,10 +56,23 @@ export interface GroupRow {
     depth: number;
 }
 
-/** Groups below `rootId` (`null` = top level) in tree order, at most `depth` shown levels. `empty` and
+/** What the card "Kontogruppen" shows. */
+export interface GroupCardConfig {
+    /** Just these groups, regardless of the other settings; `null` follows the other settings. */
+    groupIds: number[] | null;
+    rootGroupId: number | null;
+    depth: number;
+    empty: CardGroupFilter;
+    closed: CardGroupFilter;
+}
+
+/** Groups below `rootGroupId` (`null` = top level) in tree order, at most `depth` shown levels. `empty` and
  *  `closed` filter groups without accounts and groups with closed accounts alone; with "only" for one or
- *  both, just those kinds remain. Shown groups below a left-out one move up to its level. */
-export function groupRows(groups: AccountGroup[], accounts: Account[], cfg: { rootGroupId: number | null; depth: number; empty: CardGroupFilter; closed: CardGroupFilter }): GroupRow[] {
+ *  both, just those kinds remain. With `groupIds` exactly those groups, from the whole tree. Shown groups
+ *  below a left-out one move up to its level. */
+export function groupRows(groups: AccountGroup[], accounts: Account[], cfg: GroupCardConfig): GroupRow[] {
+    const picked = cfg.groupIds && new Set(cfg.groupIds);
+    const maxDepth = picked ? Infinity : cfg.depth;
     const wanted = cfg.empty === "only" || cfg.closed === "only" ? "only" : "show";
     const shows = (accs: Account[]) => {
         const filter = accs.length === 0 ? cfg.empty : hasBalance(accs) ? "show" : cfg.closed;
@@ -70,13 +83,13 @@ export function groupRows(groups: AccountGroup[], accounts: Account[], cfg: { ro
         for (const n of nodes) {
             if (n.kind !== "group") continue;
             const accs = accountsInScope(`group:${n.group.id}`, groups, accounts);
-            const shown = shows(accs);
+            const shown = picked ? picked.has(n.group.id) : shows(accs);
             if (shown) rows.push({ group: n.group, accounts: accs, depth });
             const next = shown ? depth + 1 : depth;
-            if (next < cfg.depth) walk(n.children, next);
+            if (next < maxDepth) walk(n.children, next);
         }
     };
-    walk(accountTree(groups, accounts, cfg.rootGroupId), 0);
+    walk(accountTree(groups, accounts, picked ? null : cfg.rootGroupId), 0);
     return rows;
 }
 

@@ -72,7 +72,7 @@ describe("groupRows", () => {
     const gone = (id: number, groupId: number) => ({ ...account(id, groupId, 0), closedOn: "2026-11-01" });
     const as = [account(10, 2, 0, 500), gone(11, 4), gone(12, 7), account(13, null, 9, 50)];
     const rows = (cfg: Partial<Parameters<typeof groupRows>[2]> = {}) =>
-        groupRows(gs, as, { rootGroupId: null, depth: 4, empty: "show", closed: "show", ...cfg }).map((r) => `${r.group.id}@${r.depth}`);
+        groupRows(gs, as, { groupIds: null, rootGroupId: null, depth: 4, empty: "show", closed: "show", ...cfg }).map((r) => `${r.group.id}@${r.depth}`);
 
     it("lists groups alone, down to the depth", () => {
         expect(rows()).toEqual(["1@0", "2@1", "3@1", "4@1", "5@2", "6@0", "7@0"]);
@@ -92,6 +92,14 @@ describe("groupRows", () => {
         expect(rows({ closed: "only" })).toEqual(["4@0", "7@0"]);
         expect(rows({ closed: "only", empty: "hide", depth: 1 })).toEqual(["4@0", "7@0"]);
         expect(rows({ empty: "only", closed: "only" })).toEqual(["3@0", "4@0", "5@1", "6@0", "7@0"]);
+    });
+
+    it("shows just the picked groups, in tree order and whatever the other settings say", () => {
+        expect(rows({ groupIds: [7, 5, 1] })).toEqual(["1@0", "5@1", "7@0"]);
+        expect(rows({ groupIds: [5, 6], rootGroupId: 1, depth: 1, empty: "hide" })).toEqual(["5@0", "6@0"]);
+        // Dissolved groups are left out
+        expect(rows({ groupIds: [2, 99] })).toEqual(["2@0"]);
+        expect(rows({ groupIds: [] })).toEqual([]);
     });
 });
 

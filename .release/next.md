@@ -16,7 +16,8 @@ Nothing inside an HTML comment is published.
   nächsten 30 Tage (bisher nur die Dauer- und Terminaufträge, in der 90-Tage-Ansicht 90 Tage). Sie enthält
   Aufträge, gebuchte Umsätze mit späterem Datum, gesendete Überweisungen, erkannte monatliche Zahlungen wie
   Gehalt und Verträge und für alles andere einen Betrag je Tag aus den letzten zwölf Monaten und dem Vorjahr.
-  Zwei gestrichelte Linien zeigen die Fehlertoleranz, darunter steht der tiefste Stand. Verlauf und Prognose sind zur
+  Zwei gestrichelte Linien zeigen die Fehlertoleranz, darunter steht der tiefste Stand. Verlauf und Prognose
+  zeichnen sich beim Öffnen und beim Wechsel des Zeitraums in einem Zug. Verlauf und Prognose sind zur
   Nulllinie hin eingefärbt, auch bei negativem Saldo; liegt sie im Ausschnitt, ist sie eingezeichnet. „So entsteht die Prognose“ zeigt
   jeden Posten. Für den Betrag je Tag und die Fehlertoleranz braucht MBM 13 Wochen Umsätze. Berechnet wird
   alles auf deinem Server, gespeichert wird nichts davon.
@@ -30,7 +31,8 @@ Nothing inside an HTML comment is published.
 
 - **Karte „Kontogruppen“:** Sie zeigt nur noch Gruppen und Untergruppen mit ihren Summen. Einzelne Konten
   stehen nicht mehr darin. In den Einstellungen der Karte legst du fest, ob sie Gruppen ohne Konten und
-  Gruppen mit nur aufgelösten Konten anzeigt, ausblendet oder nur diese zeigt.
+  Gruppen mit nur aufgelösten Konten anzeigt, ausblendet oder nur diese zeigt. Mit „Einzeln“ wählst du
+  stattdessen jede Gruppe und Untergruppe, die in der Karte stehen soll, selbst aus.
 - **„Zählt in Auswertungen“ je Kategorie:** Die Einstellung gilt nur noch für die Kategorie selbst und
   nicht mehr für ihre Unterkategorien. Umsätze ohne Kategorie zählen immer. Unterkategorien einer
   ausgenommenen Kategorie zählen nach dem Update wieder mit, auch in früheren Zeiträumen; schalte sie bei
