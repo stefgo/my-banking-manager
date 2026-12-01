@@ -1,18 +1,37 @@
 # Einstellungen
 
-Die Einstellungen (++g++ dann ++e++) haben neun Bereiche.
+Die Einstellungen (++g++ dann ++e++) haben zehn Bereiche.
 
 | Bereich | Inhalt |
 |---|---|
 | **Konten** | Status der Kontoabfrage, Bankzugänge mit den Anmeldungen, Offline-Konten, BLZ-Verzeichnis. Siehe [Konten](konten.md). |
 | **Regeln** | Die Regeln für Kategorien. Siehe [Kategorien und Regeln](kategorien-regeln.md#regeln). |
 | **Importe** | Importformate anlegen und bearbeiten, alle CSV-Importe mit Rückgängig und **CSV importieren** für einen neuen Import. Siehe [CSV-Import](import.md). |
+| **Verknüpfungen** | Wie viele Umsätze verknüpft sind, und **Umsätze verknüpfen** für vorhandene. Siehe [Verknüpfungen](#verknüpfungen). |
 | **Gelöschte** | Alle gelöschten Umsätze nach Konto, mit **Wiederherstellen** und bei Importen **Endgültig löschen** |
 | **Profil** | Was nur dich betrifft: Passwort, Authenticator, deine Geräte, Darstellung |
 | **Benutzer** | Was andere betrifft: Benutzer anlegen und entfernen, ihnen beim Zugang helfen, ihre Geräte abmelden |
 | **System** | Was alle betrifft: Wiederherstellungsschlüssel, MBM für alle sperren |
 | **Protokoll** | Wer wann was getan hat |
 | **Versionen** | Versionen aller Module, Zustand der Konnektoren, Laufzeit und Datenbankschema |
+
+## Verknüpfungen
+
+Der Reiter zeigt, wie viele Paare automatisch verknüpft, von Hand verknüpft und als Gegenbuchung angelegt sind.
+„Umsätze“ öffnet sie in der Liste. Was eine Verknüpfung ist und was der Abruf selbst verknüpft, steht unter
+[Umsätze verknüpfen](umsaetze.md#umsätze-verknüpfen).
+
+**Umsätze verknüpfen** sucht unter den schon vorhandenen Umsätzen, mit denselben Merkmalen wie der Abruf:
+
+1. **Auswahl:** Konten und Zeitraum. Es genügt, wenn eine Seite eines Paars darin liegt.
+2. **Prüfen:** Alle gefundenen Paare, noch ist nichts verknüpft. Ein Klick auf eine Zeile zeigt beide Umsätze und
+   das Merkmal. **Eindeutige** Paare sind vorausgewählt. Bei **mehrdeutigen** passen mehrere Umsätze; du wählst das
+   richtige Paar. Wählst du ein Paar, das einen Umsatz mit einem anderen gewählten teilt, wird das andere
+   abgewählt, denn jeder Umsatz steht nur in einem.
+3. **Verknüpfen:** Kategorien und „neu“ ändern sich dadurch nicht. Hat sich seit der Prüfung etwas geändert,
+   speichert MBM nichts und zeigt den neuen Stand.
+
+Paare, die du früher gelöst hast, schlägt die Suche wieder vor.
 
 ## Gelöschte
 
