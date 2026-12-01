@@ -46,6 +46,7 @@ interface TxRow {
     import_id: number | null;
     counter_transaction_id: number | null;
     counter_created: number;
+    counter_auto: number;
     /** counter_created of the other side; null without one. */
     partner_created: number | null;
     /** Account of the other side; null without one. */
@@ -141,6 +142,7 @@ export const toTransaction = (r: TxRow): Transaction => ({
     counterTransactionId: r.counter_transaction_id,
     counterRole: counterRole(r),
     counterAccountId: r.partner_account_id,
+    counterAuto: r.counter_transaction_id !== null && r.counter_auto === 1,
     isReturn: r.is_return === 1,
     returnReason: r.return_reason,
     returnOfId: r.return_of_id,
@@ -540,7 +542,7 @@ export function createCounter(db: Db, txId: number, offlineId: number, userId: n
              VALUES (?, ?, ?, ?, ?, ?, 'booked', ?, 'manual', ?, 1, ?)`,
         ).run(target.id, tx.bookingDate, tx.bookingDate, -tx.amount, source.name, tx.remittance || tx.counterpartyName, nowIso(), tx.id, userId).lastInsertRowid,
     );
-    db.prepare("UPDATE transactions SET counter_transaction_id = ?, counter_created = 0 WHERE id = ?").run(id, tx.id);
+    db.prepare("UPDATE transactions SET counter_transaction_id = ?, counter_created = 0, counter_auto = 0 WHERE id = ?").run(id, tx.id);
     if (categoryId !== null) {
         setCategory(db, id, categoryId, "auto");
         setCategory(db, tx.id, categoryId, "auto");
@@ -578,23 +580,26 @@ function requireLinkable(db: Db, tx: Transaction): void {
     if (!db.prepare(`SELECT 1 FROM transactions t WHERE t.id = ? AND ${NOT_RETURNED}`).get(tx.id)) throw conflict("Dieser Umsatz gehört zu einer Rückbuchung.", "returned");
 }
 
-/** Links two existing bookings of different accounts with opposite amounts. Their categories stay: those are a matter of the rules. */
-export function linkCounter(db: Db, txId: number, otherId: number): Transaction {
+/**
+ * Links two existing bookings of different accounts with opposite amounts. Their categories stay: those
+ * are a matter of the rules. `auto`: MBM found the pair itself.
+ */
+export function linkCounter(db: Db, txId: number, otherId: number, auto = false): Transaction {
     const tx = getTransaction(db, txId);
     const other = getTransaction(db, otherId);
     requireLinkable(db, tx);
     requireLinkable(db, other);
     if (tx.accountId === other.accountId) throw badRequest("Verknüpfen lassen sich nur Umsätze verschiedener Konten.");
     if (tx.amount !== -other.amount) throw badRequest("Verknüpfen lassen sich nur Umsätze mit genau entgegengesetztem Betrag.");
-    const link = db.prepare("UPDATE transactions SET counter_transaction_id = ?, counter_created = 0 WHERE id = ?");
-    link.run(other.id, tx.id);
-    link.run(tx.id, other.id);
+    const link = db.prepare("UPDATE transactions SET counter_transaction_id = ?, counter_created = 0, counter_auto = ? WHERE id = ?");
+    link.run(other.id, auto ? 1 : 0, tx.id);
+    link.run(tx.id, auto ? 1 : 0, other.id);
     return getTransaction(db, tx.id);
 }
 
 /** Takes away the link of a booking and its other side; both stay as they are. */
 function separateCounter(db: Db, id: number): void {
-    db.prepare("UPDATE transactions SET counter_transaction_id = NULL, counter_created = 0 WHERE id = ? OR counter_transaction_id = ?").run(id, id);
+    db.prepare("UPDATE transactions SET counter_transaction_id = NULL, counter_created = 0, counter_auto = 0 WHERE id = ? OR counter_transaction_id = ?").run(id, id);
 }
 
 /**

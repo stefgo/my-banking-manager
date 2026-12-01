@@ -38,7 +38,8 @@ export type TxQueryNode =
     | { k: "date"; op: Cmp | ":"; from: string; to: string }
     | { k: "nocat" }
     | { k: "unread" }
-    | { k: "linked" };
+    | { k: "linked" }
+    | { k: "autolinked" };
 
 export interface TxQueryOptions {
     /** The day relative dates count from; default: today in local time. */
@@ -71,6 +72,7 @@ export interface TxQueryTarget {
     bookingDate: string;
     unread: boolean;
     linked: boolean;
+    autoLinked: boolean;
 }
 
 export interface TxQueryInput {
@@ -100,6 +102,8 @@ export interface TxQueryInput {
     unread?: boolean;
     /** Has a counter booking (for `ist:verknüpft`); rules never see it. */
     linked?: boolean;
+    /** MBM linked the counter booking itself (for `ist:autoverknüpft`); rules never see it. */
+    autoLinked?: boolean;
 }
 
 const compact = (s: string | null) => foldText(s ?? "").replace(/ /g, "");
@@ -122,6 +126,7 @@ export function toTxQueryTarget(t: TxQueryInput): TxQueryTarget {
         bookingDate: t.bookingDate,
         unread: t.unread ?? false,
         linked: t.linked ?? false,
+        autoLinked: t.autoLinked ?? false,
     };
 }
 
@@ -140,6 +145,8 @@ export function matchTxQuery(node: TxQueryNode | null, t: TxQueryTarget): boolea
             return t.unread;
         case "linked":
             return t.linked;
+        case "autolinked":
+            return t.autoLinked;
         case "amount": {
             const v = node.signed ? t.amount : Math.abs(t.amount);
             return compare(v, node.op, node.cents);
@@ -394,14 +401,17 @@ const FIELDS_EN: Record<string, TextField | "date" | "flag"> = {
 const ALL_FIELDS: Record<string, TextField | "date" | "flag"> = { ...FIELDS, ...FIELDS_EN };
 
 /** German values of `ist:`; for suggestions while typing. */
-export const TX_QUERY_FLAGS = ["neu", "verknüpft"] as const;
+export const TX_QUERY_FLAGS = ["neu", "verknüpft", "autoverknüpft"] as const;
 /** All values of `ist:`, folded, in every spelling and in English. */
-const FLAG_VALUES = new Map<string, "unread" | "linked">([
+const FLAG_VALUES = new Map<string, "unread" | "linked" | "autolinked">([
     ["neu", "unread"],
     ["new", "unread"],
     ["verknupft", "linked"],
     ["verknuepft", "linked"],
     ["linked", "linked"],
+    ["autoverknupft", "autolinked"],
+    ["autoverknuepft", "autolinked"],
+    ["autolinked", "autolinked"],
 ]);
 const FLAG_LIST = TX_QUERY_FLAGS.map((f) => `ist:${f}`).join(", ").replace(/, ([^,]*)$/, " und $1");
 

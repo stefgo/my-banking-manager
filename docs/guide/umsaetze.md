@@ -176,7 +176,24 @@ ist.
   danach weg, alle anderen stehen unter [Einstellungen → Gelöschte](einstellungen.md#gelöschte).
   Wiederherstellen verknüpft nicht wieder.
 
-Verknüpfen und Lösen hält das [Protokoll](einstellungen.md#protokoll) fest.
+Verknüpfen und Lösen von Hand hält das [Protokoll](einstellungen.md#protokoll) fest.
+
+### Automatisch beim Abruf
+
+Bringt ein [Abruf](konten.md#abrufen) einen gebuchten Umsatz, sucht MBM die andere Seite auf deinen anderen Konten
+und verknüpft beide, wenn die Zuordnung sicher ist. Der Betrag muss genau entgegengesetzt sein, dazu braucht es
+eines dieser Merkmale:
+
+| Merkmal | Abstand der Buchungstage |
+|---|---|
+| Einer der beiden nennt die IBAN des anderen Kontos, der andere nennt keine fremde | höchstens 5 Tage |
+| Dazu tragen beide dieselbe Referenz | höchstens 10 Tage |
+
+Gleicher Betrag und Tag allein genügen nie. Passen mehrere Umsätze, gewinnt der mit dem nächsten Tag; sind zwei
+gleich nah, verknüpft MBM keinen. Vorgemerkte Umsätze prüft MBM, sobald sie gebucht sind. Jeder Umsatz wird einmal
+geprüft: Ein Paar, das du löst, verknüpft kein Abruf wieder. Kategorien ändert auch das nicht.
+
+In den Details steht „automatisch verknüpft“, `ist:autoverknüpft` in der [Suche](#suche) findet diese Umsätze.
 
 ## Filter
 
@@ -268,6 +285,7 @@ Das ⓘ daneben zeigt die ganze Syntax.
 | `konto:giro` · `kategorie:Wohnen` | Konto oder Gruppe, Kategorie samt Unterkategorien |
 | `ist:neu` | nur neue Umsätze |
 | `ist:verknüpft` | nur Umsätze mit [Gegenbuchung](#umsätze-verknüpfen) |
+| `ist:autoverknüpft` | nur Umsätze, die MBM [selbst verknüpft](#automatisch-beim-abruf) hat |
 | `>50` · `<=12,99` · `<-100` | Betrag; negativ heißt Ausgabe |
 | `datum:3.2026` · `datum>=1.3.2026` | im März 2026, ab dem 1. März 2026 |
 | `datum:-30t` · `-2w` · `-3m` · `-1j` | letzte 30 Tage, 2 Wochen, 3 Monate, 1 Jahr |
@@ -275,7 +293,8 @@ Das ⓘ daneben zeigt die ganze Syntax.
 
 `UND`, `ODER` und `NICHT` (oder `AND`, `OR`, `NOT`) schreibst du in Großbuchstaben; Klammern
 gruppieren. Die Felder gibt es auch mit englischen Namen: `counterparty:`, `purpose:`,
-`type:`, `account:`, `category:` (`cat:`), `amount:`, `date:`, `is:new` und `is:linked`. Ebenso die Zeiträume: `today`,
+`type:`, `account:`, `category:` (`cat:`), `amount:`, `date:`, `is:new`, `is:linked` und
+`is:autolinked`. Ebenso die Zeiträume: `today`,
 `yesterday`, `week`, `month`, `quarter`, `year`, mit `last…` davor (`lastmonth`), und `-30d`, `-1y`. Ein Datum in der Suche ersetzt den Zeitraum-Filter. ++esc++ leert das Feld.
 
 ## Am Handy

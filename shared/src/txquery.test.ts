@@ -162,12 +162,21 @@ describe("fields", () => {
         expect(error("ist:verknüpft", "rule")).toMatch(/^ist: geht in Regeln nicht/);
     });
 
+    it("finds bookings MBM linked itself with ist:autoverknüpft", () => {
+        const auto = { ...base, linked: true, autoLinked: true };
+        for (const q of ["ist:autoverknüpft", "ist:autoverknuepft", "is:autolinked"]) {
+            expect(matches(q, { ...base, linked: true }), q).toBe(false);
+            expect(matches(q, auto), q).toBe(true);
+        }
+        expect(matches("ist:verknüpft -ist:autoverknüpft", auto)).toBe(false);
+    });
+
     it("finds new bookings with ist:neu", () => {
         expect(matches("ist:neu")).toBe(false);
         expect(matches("ist:neu", { ...base, unread: true })).toBe(true);
         expect(matches("Ist:Neu rewe", { ...base, unread: true })).toBe(true);
         expect(matches("-ist:neu", { ...base, unread: true })).toBe(false);
-        expect(error("ist:alt")).toBe("„alt“ gibt es bei ist: nicht – möglich sind ist:neu und ist:verknüpft");
+        expect(error("ist:alt")).toBe("„alt“ gibt es bei ist: nicht – möglich sind ist:neu, ist:verknüpft und ist:autoverknüpft");
         expect(error("ist:")).toBe("Nach „ist:“ fehlt ein Wert");
     });
 

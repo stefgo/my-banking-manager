@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0022-counter-created`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0023-counter-auto`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -384,7 +384,8 @@ Eine Buchung, von der Bank abgerufen (bank), aus einer CSV-Datei (import) oder v
 | `deleted_at` | TEXT |  | Gelöscht. Die Zeile bleibt mit ihrem Fingerprint, damit kein Abruf und kein Import sie zurückbringt; sie lässt sich wiederherstellen. Von Hand angelegte Buchungen werden endgültig gelöscht. *Seit 0017.* |
 | `original_amount` | INTEGER |  | Betrag der Bank oder Datei, wenn ein Benutzer ihn geändert hat; NULL: unverändert. Der Abgleich mit Abrufen geht über diesen Wert. *Seit 0017.* |
 | `original_booking_date` | TEXT |  | Ebenso für den Buchungstag. *Seit 0017.* |
-| `counter_created` | INTEGER | `NOT NULL` `DEFAULT 0` | 1: Diese Buchung hat MBM als Gegenbuchung angelegt. 0 bei beiden Seiten: von Hand verknüpft. *Seit 0022.* |
+| `counter_created` | INTEGER | `NOT NULL` `DEFAULT 0` | 1: Diese Buchung hat MBM als Gegenbuchung angelegt. 0 bei beiden Seiten: von Hand oder automatisch verknüpft. *Seit 0022.* |
+| `counter_auto` | INTEGER | `NOT NULL` `DEFAULT 0` | 1 an beiden Seiten: MBM hat das Paar selbst verknüpft. *Seit 0023.* |
 
 **Indizes:**
 
@@ -763,6 +764,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0020-stable-ids` | 15 Tabellen mit `AUTOINCREMENT` neu gebaut; Spalten, Regeln, Indizes und Zeilen bleiben. |
 | `0021-rule-groups` | rule_groups: Regeln gelten auch für Kontogruppen. |
 | `0022-counter-created` | transactions.counter_created: angelegte Gegenbuchungen von verknüpften Umsätzen unterscheiden. |
+| `0023-counter-auto` | transactions.counter_auto: automatisch verknüpfte Paare. |
 
 ## Diese Seite pflegen
 

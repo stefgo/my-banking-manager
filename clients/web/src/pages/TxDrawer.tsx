@@ -275,6 +275,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                         <Ic icon={Unlink} size={13} />
                                         lösen
                                     </button>
+                                    {tx.counterAuto && <span className="muted small" style={{ display: "block" }}>automatisch verknüpft</span>}
                                 </>,
                             )}
                     </dl>

@@ -22,6 +22,7 @@ import { accountClosed } from "./0019-account-closed.js";
 import { stableIds } from "./0020-stable-ids.js";
 import { ruleGroups } from "./0021-rule-groups.js";
 import { counterCreated } from "./0022-counter-created.js";
+import { counterAuto } from "./0023-counter-auto.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -865,6 +866,24 @@ describe("0022-counter-created", () => {
             { id: 1, other: 2, made: 0 },
             { id: 2, other: 1, made: 1 },
             { id: 3, other: null, made: 0 },
+        ]);
+        db.close();
+    });
+});
+
+describe("0023-counter-auto", () => {
+    it("takes no pair stored so far for one MBM linked", () => {
+        const db = before(counterAuto);
+        db.exec(`
+            INSERT INTO accounts (id, name, kind, icon, color, position, created_at) VALUES (1, 'Giro', 'giro', 'x', 'x', 0, 'x'), (2, 'Bargeld', 'other', 'x', 'x', 1, 'x');
+            INSERT INTO transactions (id, account_id, booking_date, amount, status, first_seen_at, source) VALUES
+                (1, 1, '2026-01-02', -100, 'booked', 'x', 'bank'), (2, 2, '2026-01-02', 100, 'booked', 'x', 'manual');
+            UPDATE transactions SET counter_transaction_id = 3 - id;
+        `);
+        applyMigration(db, counterAuto);
+        expect(db.prepare("SELECT counter_transaction_id AS other, counter_auto AS auto FROM transactions ORDER BY id").all()).toEqual([
+            { other: 2, auto: 0 },
+            { other: 1, auto: 0 },
         ]);
         db.close();
     });

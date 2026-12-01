@@ -6,6 +6,8 @@
 //   pending booking goes over to its successor (the same pending booking again, or the booked one).
 // - New bookings run through the rules, which fill only what is empty; a pending booking that
 //   merely comes back keeps its values and skips them. Nothing else sets a category.
+// - Moves between own accounts: what came as booked is linked to its other side where that is sure
+//   (counterlink.ts), whichever of the two accounts is fetched first.
 // - New bookings are new (unread) for every user; the successor of a pending booking stays read
 //   for whoever had read that one.
 // - Imported or by hand: a booked booking the bank delivers for the first time takes over an equal
@@ -33,6 +35,7 @@ import { evaluateNew, writeRuleCategories, writeRuleTexts } from "./rules.js";
 import { cleanIban, inheritReturnCategories, linkReturns } from "./returns.js";
 import { getTransaction, releaseCounter } from "./transactions.js";
 import { deriveFunding } from "./paypalfunding.js";
+import { autoLinkCounters } from "./counterlink.js";
 import { linkBookedTransfers } from "./transfers.js";
 import { markNew, markNewFor } from "./unread.js";
 
@@ -150,6 +153,8 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         };
 
         const newIds: number[] = [];
+        // Stored before by hand or from a file, now delivered by the bank
+        const adoptedIds: number[] = [];
         // Successors of a deleted pending booking: deleted too, so no rules, not new
         const deletedIds = new Set<number>();
         const markDeleted = db.prepare("UPDATE transactions SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL");
@@ -320,6 +325,7 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
                 if (carried && !hasCategory.get(importedId)) carryCategories(importedId, carried, t.amount);
                 if (carried) carryEdits(importedId, carried);
                 carryDeleted(importedId, carried);
+                adoptedIds.push(importedId);
                 return;
             }
             const carried = successorOf(t);
@@ -354,6 +360,8 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
             ).run(accountId, balance.booked, balance.currency, balance.date, balance.pending, balance.available, balance.creditLine, now);
             alignBankBalance(db, accountId, balance.booked);
         }
+        // Each booking is checked once, when a fetch brings it as booked
+        autoLinkCounters(db, [...newIds, ...adoptedIds]);
         return { newTransactions: newBooked, newIds };
     })();
 }

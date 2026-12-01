@@ -29,6 +29,7 @@ const HELP: Block[] = [
             ["kat:-", "ohne Kategorie", "search"],
             ["ist:neu", "nur neue Umsätze", "search"],
             ["ist:verknüpft", "nur Umsätze mit Gegenbuchung", "search"],
+            ["ist:autoverknüpft", "nur automatisch verknüpfte", "search"],
         ],
     },
     {
