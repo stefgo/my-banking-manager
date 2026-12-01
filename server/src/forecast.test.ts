@@ -1,0 +1,166 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { addDaysIso, type ForecastResponse } from "@mbm/shared";
+import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+
+const TODAY = "2026-11-17";
+let t: TestApp;
+let api: Awaited<ReturnType<typeof setUpSignedIn>>["api"];
+
+beforeEach(async () => {
+    // Only the clock is faked: "today" is Tuesday, 17 November 2026
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 17, 12));
+    t = await createTestApp();
+    ({ api } = await setUpSignedIn(t));
+});
+
+afterEach(async () => {
+    await t.close();
+    vi.useRealTimers();
+});
+
+const db = () => t.vault.database;
+const forecast = async (scope = "all") => (await api<ForecastResponse>("GET", `/api/stats/forecast?scope=${scope}`)).body;
+const brief = (f: ForecastResponse) => f.items.map((i) => `${i.date} ${i.amount} ${i.name} ${i.source}`);
+const account = async (name: string, openingBalance = 100000): Promise<number> => (await api<{ id: number }>("POST", "/api/accounts", { name, openingBalance })).body.id;
+const setIban = (id: number, iban: string) => db().prepare("UPDATE accounts SET iban = ? WHERE id = ?").run(iban, id);
+
+/** Columns not given take what a fetched booking without details has. */
+function book(accountId: number, date: string, amount: number, name: string, over: Record<string, string | number | null> = {}): number {
+    const row: Record<string, string | number | null> = { account_id: accountId, booking_date: date, amount, counterparty_name: name, status: "booked", first_seen_at: `${date}T10:00:00.000Z`, source: "import", ...over };
+    const keys = Object.keys(row);
+    return Number(db().prepare(`INSERT INTO transactions (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")})`).run(...Object.values(row)).lastInsertRowid);
+}
+const monthly = (accountId: number, day: string, amount: number, name: string, over: Record<string, string | number | null> = {}, months = ["2026-08", "2026-09", "2026-10", "2026-11"]) =>
+    months.map((m) => book(accountId, `${m}-${day}`, amount, name, over));
+
+describe("GET /api/stats/forecast", () => {
+    it("starts where the balance series ends, without bookings dated later", async () => {
+        const giro = await account("Giro");
+        book(giro, "2026-11-16", -1000, "Markt", { status: "pending" });
+        book(giro, "2026-11-24", -2500, "Später");
+        const f = await forecast();
+        const { points } = (await api<{ points: { date: string; balance: number }[] }>("GET", "/api/stats/series?days=30")).body;
+        expect(f.start).toEqual(points.at(-1));
+        expect(f.start).toEqual({ date: TODAY, balance: 99000 });
+        expect(brief(f)).toEqual(["2026-11-24 -2500 Später booking"]);
+        expect(f.points.map((p) => p.date)).toEqual(Array.from({ length: 30 }, (_, i) => addDaysIso(TODAY, i + 1)));
+        expect(f.lowest).toEqual({ date: "2026-11-24", balance: 96500 });
+        expect(f).toMatchObject({ weekly: null, asOf: null, rest: { perDay: 0, total: 0, missing: [giro] } });
+    });
+
+    it("expects what comes every month, named as shown", async () => {
+        const giro = await account("Giro");
+        const ids = monthly(giro, "10", -4990, "STADTWERKE 4711", { creditor_id: "DE98ZZZ1", mandate_id: "M-1" });
+        db().prepare("INSERT INTO transaction_edits (transaction_id, field, value, source) VALUES (?, 'counterparty', 'Strom', 'rule')").run(ids.at(-1)!);
+        expect(brief(await forecast())).toEqual(["2026-12-10 -4990 Strom series"]);
+    });
+
+    it("takes the final merchant rather than the payment service", async () => {
+        const giro = await account("Giro");
+        monthly(giro, "10", -999, "PayPal", { ultimate_party: "Musikdienst" });
+        monthly(giro, "10", -1999, "PayPal", { ultimate_party: "Filmdienst" });
+        expect(brief(await forecast())).toEqual(["2026-12-10 -1999 Filmdienst series", "2026-12-10 -999 Musikdienst series"]);
+    });
+
+    it("leaves out deleted bookings, returns with what they gave back and balance adjustments", async () => {
+        const giro = await account("Giro");
+        const deleted = monthly(giro, "10", -4990, "Gelöscht");
+        db().prepare("UPDATE transactions SET deleted_at = '2026-11-17T10:00:00Z' WHERE id = ?").run(deleted[1]!);
+        for (const id of monthly(giro, "11", -3000, "Zurück")) book(giro, "2026-11-12", 3000, "Zurück", { is_return: 1, return_of_id: id });
+        monthly(giro, "12", -100, "Saldo-Abgleich", { source: "manual" });
+        expect((await forecast()).items).toEqual([]);
+    });
+
+    it("counts a transfer between accounts only for one of them", async () => {
+        const giro = await account("Giro");
+        const savings = await account("Sparen");
+        setIban(giro, "DE02700543060001234567");
+        setIban(savings, "DE02700543060009876543");
+        monthly(giro, "10", -20000, "Anna", { counterparty_iban: "DE02 7005 4306 0009 8765 43" });
+        monthly(savings, "10", 20000, "Anna", { counterparty_iban: "DE02700543060001234567" });
+        expect((await forecast()).items).toEqual([]);
+        expect(brief(await forecast(`account:${giro}`))).toEqual(["2026-12-10 -20000 Anna series"]);
+        expect(brief(await forecast(`account:${savings}`))).toEqual(["2026-12-10 20000 Anna series"]);
+    });
+
+    it("counts a linked counter booking as a transfer", async () => {
+        const giro = await account("Giro");
+        const cash = await account("Bargeld");
+        for (const id of monthly(giro, "10", -20000, "Automat")) {
+            const date = (db().prepare("SELECT booking_date AS d FROM transactions WHERE id = ?").get(id) as { d: string }).d;
+            const other = book(cash, date, 20000, "Giro", { source: "manual", counter_transaction_id: id });
+            db().prepare("UPDATE transactions SET counter_transaction_id = ? WHERE id = ?").run(other, id);
+        }
+        expect((await forecast()).items).toEqual([]);
+        expect(brief(await forecast(`account:${giro}`))).toEqual(["2026-12-10 -20000 Automat series"]);
+    });
+
+    it("leaves closed accounts out; without an open one there is no forecast", async () => {
+        const giro = await account("Giro");
+        const old = await account("Alt", 5000);
+        expect((await api("POST", `/api/accounts/${old}/close`, { date: TODAY })).status).toBe(200);
+        expect((await forecast()).start.balance).toBe(100000);
+        expect(await forecast(`account:${old}`)).toMatchObject({ points: [], items: [], asOf: null });
+        expect((await forecast(`account:${giro}`)).points).toHaveLength(30);
+    });
+
+    it("expects a sent transfer until it is booked", async () => {
+        const giro = await account("Giro");
+        const other = await account("Sparen");
+        setIban(giro, "DE02700543060001234567");
+        setIban(other, "DE02700543060009876543");
+        const send = (n: number, iban: string, over: Record<string, string | number | null> = {}) => {
+            const row: Record<string, string | number | null> = { request_id: `r${n}`, account_id: giro, created_by_name: "Anna", payee_name: `P${n}`, payee_iban: iban, amount: 1000 * n, remittance: "", end_to_end_id: `e${n}`, status: "executed", created_at: "2026-11-16T09:00:00.000Z", updated_at: "2026-11-16T09:00:00.000Z", finished_at: "2026-11-16T09:00:00.000Z", ...over };
+            const keys = Object.keys(row);
+            db().prepare(`INSERT INTO transfers (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")})`).run(...Object.values(row));
+        };
+        send(1, "DE89370400440532013000");
+        send(2, "DE89370400440532013000", { status: "failed" });
+        send(3, "DE89370400440532013000", { transaction_id: book(giro, "2026-11-16", -3000, "P3") });
+        send(4, "DE89370400440532013000", { finished_at: "2026-11-10T09:00:00.000Z" });
+        send(5, "DE89370400440532013000", { execution: "standing", first_date: "2026-12-01", unit: "month", every: 1, execution_day: 1 });
+        send(6, "DE02700543060009876543");
+        // Booked, though the bank did not return the reference
+        send(7, "DE89370400440532013000");
+        book(giro, "2026-11-17", -7000, "P7", { counterparty_iban: "DE89370400440532013000" });
+        expect(brief(await forecast(`account:${giro}`))).toEqual(["2026-11-18 -6000 P6 transfer", "2026-11-18 -1000 P1 transfer"]);
+        expect(brief(await forecast(`account:${other}`))).toEqual(["2026-11-18 6000 P6 transfer"]);
+        expect(brief(await forecast())).toEqual(["2026-11-18 -1000 P1 transfer"]);
+    });
+
+    it("works out the rest, the tolerance and how old the fetch is", async () => {
+        const giro = await account("Giro");
+        for (let i = 0; i < 400; i += 2) book(giro, addDaysIso(TODAY, -i), i % 14 < 8 ? -3000 : -1000, `Markt ${i}`, { counterparty_name: "Markt" });
+        const f = await forecast();
+        expect(f.items).toEqual([]);
+        expect(f.rest.perDay).toBeLessThan(-900);
+        expect(f.rest.pastYear).not.toBeNull();
+        expect(f.weekly).toBeGreaterThan(0);
+        expect(f.points.every((p) => p.low! < p.balance && p.high! > p.balance)).toBe(true);
+        expect(f.points.at(-1)!.balance).toBeCloseTo(f.start.balance + f.rest.total, -1);
+
+        // As a bank account, fetched four days ago: these days are made up for
+        const conn = db().prepare("INSERT INTO bank_connections (name, bank_name, blz, fints_url, icon, color, created_at) VALUES ('B', 'B', '70054306', 'https://bank.example.invalid/fints', 'landmark', 'violet', '2026-01-01T00:00:00Z')").run().lastInsertRowid;
+        db().prepare("UPDATE accounts SET external_id = 'X1', connection_id = ?, transactions_fetched_at = ? WHERE id = ?").run(conn, new Date(2026, 10, 13, 8).toISOString(), giro);
+        const stale = await forecast();
+        expect(stale.asOf).toBe("2026-11-13");
+        expect(stale.rest.total / stale.rest.perDay).toBeCloseTo(34, 0);
+    });
+
+    it("leaves the bookings of PayPal and where their money came from to cancel out", async () => {
+        const paypal = await account("PayPal", 0);
+        for (let i = 0; i < 200; i += 5) {
+            const id = book(paypal, addDaysIso(TODAY, -i), -1500 - i, "Händler");
+            book(paypal, addDaysIso(TODAY, -i), 1500 + i, "Bankkonto oder Karte", { funding_of_id: id });
+        }
+        const f = await forecast();
+        expect(f.start.balance).toBe(0);
+        expect(Math.abs(f.rest.perDay)).toBeLessThanOrEqual(1);
+    });
+
+    it("needs a session and knows its scope", async () => {
+        expect((await t.app.inject({ method: "GET", url: "/api/stats/forecast" })).statusCode).toBe(401);
+        expect((await api("GET", "/api/stats/forecast?scope=foo")).status).toBe(400);
+    });
+});

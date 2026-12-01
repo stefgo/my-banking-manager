@@ -23,6 +23,10 @@ import {
     DEFAULT_CATEGORIES,
     nextStandingOrderDate,
     parseTxQuery,
+    forecast as workForecast,
+    FORECAST_DAYS,
+    seriesKey,
+    type ForecastKnown,
     standingOrderDates,
     toTxQueryTarget,
     matchTxQuery,
@@ -615,7 +619,7 @@ export function unreadCounts() {
 
 const SERIES_MAX_DAYS = 730;
 
-export function series(q: { scope: string; days: number; range?: TxRange; from?: string; to?: string; forecastDays: number }) {
+export function series(q: { scope: string; days: number; range?: TxRange; from?: string; to?: string }) {
     const ids = new Set(accountsInScope(q.scope));
     const own = transactions.filter((t) => ids.has(t.accountId));
     const first = own.reduce<string | null>((m, t) => (m === null || t.bookingDate < m ? t.bookingDate : m), null);
@@ -634,8 +638,7 @@ export function series(q: { scope: string; days: number; range?: TxRange; from?:
     const balanceAt = (date: string) => [...ids].reduce((s, id) => s + startOf(id), 0) + sumOf(own.filter((t) => t.bookingDate <= date));
     const points: { date: string; balance: number }[] = [];
     for (let d = from; d <= to; d = addDaysIso(d, 1)) points.push({ date: d, balance: balanceAt(d) });
-    const last = points.at(-1);
-    return { points, forecast: q.forecastDays > 0 && last?.date === TODAY ? forecast([...ids], last.balance, q.forecastDays) : [] };
+    return { points };
 }
 
 /** Income and expenses without own transfers (categories excluded from figures). */
@@ -660,7 +663,7 @@ export function flows(q: { scope: string; days: number; range?: TxRange; from?: 
     if (q.dir === "in") rows = rows.filter((t) => t.amount > 0);
     if (q.dir === "out") rows = rows.filter((t) => t.amount < 0);
     return {
-        points: series({ ...q, forecastDays: 0 }).points.map(({ date }) => {
+        points: series(q).points.map(({ date }) => {
             const day = rows.filter((t) => t.bookingDate === date);
             return { date, income: sumOf(day.filter((t) => t.amount > 0)), expenses: sumOf(day.filter((t) => t.amount < 0)) };
         }),
@@ -780,23 +783,43 @@ export function upcoming(q: { scope: string; days: number; count: number }) {
     return { items: items.slice(0, q.count) };
 }
 
-function forecast(ids: number[], balance: number, days: number) {
-    const inScope = new Set(ids);
-    const deltas = new Map<string, number>();
-    let any = false;
-    for (const { date, order: o } of runsOf(addDaysIso(TODAY, 1), addDaysIso(TODAY, days))) {
-        const payee = o.payeeAccountId;
-        const delta = (inScope.has(o.accountId) ? -o.amount : 0) + (payee !== null && inScope.has(payee) ? o.amount : 0);
-        if (inScope.has(o.accountId) || (payee !== null && inScope.has(payee))) any = true;
-        deltas.set(date, (deltas.get(date) ?? 0) + delta);
-    }
-    if (!any) return [];
-    const points: { date: string; balance: number }[] = [];
-    for (let d = addDaysIso(TODAY, 1); d <= addDaysIso(TODAY, days); d = addDaysIso(d, 1)) {
-        balance += deltas.get(d) ?? 0;
-        points.push({ date: d, balance });
-    }
-    return points;
+export function forecast(q: { scope: string }) {
+    const ids = accountsInScope(q.scope).filter((id) => accounts.some((a) => a.id === id && a.closedOn === null));
+    const own = new Map(accounts.flatMap((a) => (a.iban ? [[a.iban, a.id] as const] : [])));
+    const ibanOf = (id: number) => accounts.find((a) => a.id === id)?.iban ?? null;
+    const bookings = transactions.filter((t) => ids.includes(t.accountId));
+    const known = runsOf(TODAY, addDaysIso(TODAY, FORECAST_DAYS)).flatMap(({ date, order: o }): ForecastKnown[] => {
+        const base = { date, name: o.payeeName, source: o.kind };
+        const out: ForecastKnown[] = [{ ...base, accountId: o.accountId, amount: -o.amount, iban: o.payeeIban, ownAccountId: o.payeeAccountId }];
+        if (o.payeeAccountId !== null) out.push({ ...base, accountId: o.payeeAccountId, amount: o.amount, iban: ibanOf(o.accountId), ownAccountId: o.accountId });
+        return out;
+    });
+    const f = workForecast({
+        today: TODAY,
+        accounts: ids.map((id) => {
+            const dates = bookings.filter((t) => t.accountId === id).map((t) => t.bookingDate).sort();
+            return { id, balance: startOf(id) + sumOf(bookings.filter((t) => t.accountId === id && t.bookingDate <= TODAY)), asOf: TODAY, first: dates[0] ?? null };
+        }),
+        bookings: bookings.map((t) => ({
+            id: t.id,
+            accountId: t.accountId,
+            date: t.bookingDate,
+            amount: t.amount,
+            key: seriesKey({ creditorId: t.creditorId, mandateId: t.mandateId, iban: t.counterpartyIban, name: t.counterpartyName }),
+            iban: t.counterpartyIban,
+            name: t.counterpartyName,
+            ownAccountId: transactions.find((c) => c.id === t.counterTransactionId)?.accountId ?? (t.counterpartyIban ? (own.get(t.counterpartyIban) ?? null) : null),
+        })),
+        known,
+    });
+    const cents = (v: number | null) => (v === null ? null : Math.round(v));
+    const { rest } = f;
+    return {
+        ...f,
+        rest: { ...rest, perDay: Math.round(rest.perDay), mean: Math.round(rest.mean), pastYear: cents(rest.pastYear), pastYearPlain: cents(rest.pastYearPlain), total: Math.round(rest.total) },
+        weekly: cents(f.weekly),
+        asOf: null,
+    };
 }
 
 export function ordersInScope(scope: string) {

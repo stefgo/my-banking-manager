@@ -5,6 +5,7 @@ import { conflict } from "../http/errors.js";
 import { handle, type AppContext } from "../http/route.js";
 import * as accounts from "../services/accounts.js";
 import * as categories from "../services/categories.js";
+import { forecast } from "../services/forecast.js";
 import * as importFormats from "../services/importFormats.js";
 import * as imports from "../services/imports.js";
 import * as orders from "../services/orders.js";
@@ -244,14 +245,11 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     handle(app, ctx, routes.payees, ({ db, query }) => tx.payees(db, query.accountId));
 
-    handle(app, ctx, routes.series, ({ db, query }) => {
-        const today = todayIso();
-        const points = tx.balanceSeries(db, query.scope, query.days, query.range, today, { from: query.from, to: query.to });
-        const last = points.at(-1);
-        // A forecast continues the line, so only a series that ends today has one; closed accounts no longer count
-        const forecast = query.forecastDays > 0 && last?.date === today ? orders.forecast(db, accounts.accountsInScope(db, query.scope).filter((id) => accounts.isOpen(db, id)), last.balance, query.forecastDays, today) : [];
-        return { points, forecast };
-    });
+    handle(app, ctx, routes.series, ({ db, query }) => ({
+        points: tx.balanceSeries(db, query.scope, query.days, query.range, todayIso(), { from: query.from, to: query.to }),
+    }));
+
+    handle(app, ctx, routes.forecast, ({ db, query }) => forecast(db, query.scope));
 
     handle(app, ctx, routes.flows, ({ db, query }) => ({
         points: tx.flowSeries(db, query.scope, query.days, query.range, todayIso(), { from: query.from, to: query.to }, { category: query.category, dir: query.dir }),

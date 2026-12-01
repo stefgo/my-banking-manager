@@ -7487,15 +7487,6 @@ paths:
           schema:
             description: "Takes precedence over range and days; missing with from: today"
             type: string
-        - name: forecastDays
-          in: query
-          required: false
-          schema:
-            default: 0
-            description: Days after today to forecast from standing orders and scheduled transfers
-            type: integer
-            minimum: 0
-            maximum: 90
       responses:
         "200":
           description: OK
@@ -7519,7 +7510,55 @@ paths:
                         - date
                         - balance
                       additionalProperties: false
-                  forecast:
+                required:
+                  - points
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/stats/forecast:
+    get:
+      operationId: forecast
+      summary: Expected balance of the next 30 days
+      tags:
+        - Transactions
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: scope
+          in: query
+          required: false
+          schema:
+            default: all
+            type: string
+            pattern: ^(all|group:\d+|account:\d+)$
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  start:
+                    type: object
+                    properties:
+                      date:
+                        type: string
+                      balance:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                    required:
+                      - date
+                      - balance
+                    additionalProperties: false
+                    description: The balance today the forecast starts from, without bookings dated later
+                  points:
                     type: array
                     items:
                       type: object
@@ -7530,13 +7569,139 @@ paths:
                           type: integer
                           minimum: -9007199254740991
                           maximum: 9007199254740991
+                        low:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
+                        high:
+                          anyOf:
+                            - type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            - type: "null"
                       required:
                         - date
                         - balance
+                        - low
+                        - high
                       additionalProperties: false
+                    description: One per day after today; low and high are the tolerance, null with less than 13 weeks of bookings. Empty without an open account
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        accountId:
+                          type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        date:
+                          type: string
+                        amount:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        name:
+                          type: string
+                        source:
+                          type: string
+                          enum:
+                            - booking
+                            - transfer
+                            - scheduled
+                            - standing
+                            - series
+                          description: "booking: dated later; transfer: sent with MBM and not booked yet; series: comes every month"
+                      required:
+                        - accountId
+                        - date
+                        - amount
+                        - name
+                        - source
+                      additionalProperties: false
+                    description: Payments on their day
+                  rest:
+                    type: object
+                    properties:
+                      perDay:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      mean:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Mean of the last twelve months
+                      pastYear:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: The same days of the past year, with the growth of a year; null with less than a year of bookings
+                      pastYearPlain:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: The same without the growth
+                      total:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Over all days, with those since the last fetch
+                      missing:
+                        type: array
+                        items:
+                          type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        description: Accounts with less than 13 weeks of bookings, which have no rest
+                    required:
+                      - perDay
+                      - mean
+                      - pastYear
+                      - pastYearPlain
+                      - total
+                      - missing
+                    additionalProperties: false
+                    description: Everything else, as an amount per day
+                  weekly:
+                    anyOf:
+                      - type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: How much the rest differs from week to week; the tolerance follows from it
+                  lowest:
+                    type: object
+                    properties:
+                      date:
+                        type: string
+                      balance:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                    required:
+                      - date
+                      - balance
+                    additionalProperties: false
+                  asOf:
+                    description: Day of the oldest last fetch; null when all accounts are up to date
+                    type:
+                      - string
+                      - "null"
                 required:
+                  - start
                   - points
-                  - forecast
+                  - items
+                  - rest
+                  - weekly
+                  - lowest
+                  - asOf
                 additionalProperties: false
         default:
           description: Error

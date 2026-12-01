@@ -68,6 +68,9 @@ const RETURNED_BY = "(SELECT rb.id FROM transactions rb WHERE rb.return_of_id = 
 /** The booking MBM added for where the money of a PayPal payment came from. */
 const FUNDED_BY = "(SELECT fb.id FROM transactions fb WHERE fb.funding_of_id = t.id AND fb.deleted_at IS NULL ORDER BY fb.id LIMIT 1) AS funded_by_id";
 
+/** Counterparty of the bookings that set the balance of an offline account. */
+export const BALANCE_ADJUSTMENT = "Saldo-Abgleich";
+
 /** Bookings left out of lists and figures: those the user deleted. */
 export const LIVE = "deleted_at IS NULL";
 
@@ -75,7 +78,7 @@ export const LIVE = "deleted_at IS NULL";
  * Bookings that count in figures: neither a linked return nor the booking it gave back. A pair
  * whose other half was deleted counts again.
  */
-const NOT_RETURNED =
+export const NOT_RETURNED =
     "NOT EXISTS (SELECT 1 FROM transactions ro WHERE ro.id = t.return_of_id AND ro.deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM transactions rb WHERE rb.return_of_id = t.id AND rb.deleted_at IS NULL)";
 
 const EDIT_COLUMNS = "ec.value AS edit_counterparty, ec.source AS edit_counterparty_source, er.value AS edit_remittance, er.source AS edit_remittance_source";
@@ -561,7 +564,7 @@ export function reconcile(db: Db, accountId: number, date: string, counted: numb
         {
             bookingDate: date,
             amount: difference,
-            counterpartyName: "Saldo-Abgleich",
+            counterpartyName: BALANCE_ADJUSTMENT,
             remittance: `Gezählt ${formatCents(counted)}, erwartet ${formatCents(expected)}`,
             status: "booked",
             categoryId: null,
@@ -577,7 +580,7 @@ export function payees(db: Db, accountId?: number): { name: string; iban: string
     const rows = db
         .prepare(
             `SELECT counterparty_name AS name, MAX(counterparty_iban) AS iban, count(*) AS uses, MAX(booking_date) AS last
-             FROM transactions WHERE ${LIVE} AND counterparty_name <> '' AND counterparty_name <> 'Saldo-Abgleich' ${accountId ? "AND account_id = ?" : ""}
+             FROM transactions WHERE ${LIVE} AND counterparty_name <> '' AND counterparty_name <> '${BALANCE_ADJUSTMENT}' ${accountId ? "AND account_id = ?" : ""}
              GROUP BY counterparty_name COLLATE NOCASE ORDER BY uses DESC, last DESC LIMIT 200`,
         )
         .all(...(accountId ? [accountId] : [])) as { name: string; iban: string | null; uses: number }[];

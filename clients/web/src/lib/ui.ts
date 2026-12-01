@@ -2,7 +2,7 @@
 // Kept in memory only; nothing goes to browser storage.
 
 import { useSyncExternalStore } from "react";
-import type { ConnectorRecurrence, OrderSnapshot, TransferExecution } from "@mbm/shared";
+import type { AccountScope, ConnectorRecurrence, OrderSnapshot, TransferExecution } from "@mbm/shared";
 import type { InfoTarget } from "./info";
 import { pruneViews, type AllNodes, type TxViewKey } from "./search";
 
@@ -24,6 +24,7 @@ export type Dialog =
     | { kind: "palette" }
     | { kind: "cardSettings"; cardId: number }
     | { kind: "addCard" }
+    | { kind: "forecast"; scope: AccountScope }
     | { kind: "info"; target: InfoTarget; id: number }
     /**
      * A step confirmed with the code from the authenticator app or the password: `run` gets the

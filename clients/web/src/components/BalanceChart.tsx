@@ -1,12 +1,12 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type MouseHandlerDataParam } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, usePlotArea, useYAxisDomain, type MouseHandlerDataParam } from "recharts";
 import type { AccountScope, TxDateBounds, TxRange } from "@mbm/shared";
 import type { FlowDay } from "../lib/listFlows";
-import { useFlows, useSeries } from "../lib/queries";
-import { dateText, dayLabel, fmt, monthYear, shortDate, shortEuro } from "../lib/format";
+import { useFlows, useForecast, useSeries } from "../lib/queries";
+import { dateText, dayLabel, fmt, monthYear, roughly, shortDate, shortEuro } from "../lib/format";
 import { axisLayout, groupFlows, groupPointLabel, groupSeries, groupSums, niceScale, periodLabel, periodOf, type ChartStyle, type FlowGroupPoint, type GroupPoint, type SeriesGroup } from "../lib/seriesGroups";
 
-type ChartPoint = { date: string; balance?: number; forecast?: number; group?: GroupPoint; income?: number; expenses?: number; net?: number; flow?: FlowGroupPoint };
+type ChartPoint = { date: string; balance?: number; forecast?: number; range?: [low: number, high: number]; group?: GroupPoint; income?: number; expenses?: number; net?: number; flow?: FlowGroupPoint };
 /** The days a picked value covers. */
 export type ChartPeriod = { from: string; to: string };
 type PickHandler = (period: ChartPeriod) => void;
@@ -27,6 +27,7 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
  * the cashflow does.
  * `flows` are the bookings of a list that search or filters narrow (or of a category): bars and line then show their
  * total per day, month, quarter or year, "flow" their income and expenses.
+ * `forecast` continues the line without `group` with the expected balance of the next 30 days and its tolerance.
  * `onPick` gets the days of the value clicked, anywhere in its column; a value of the forecast is not picked.
  */
 export function BalanceChart(props: {
@@ -36,7 +37,7 @@ export function BalanceChart(props: {
     span?: TxDateBounds;
     flows?: readonly FlowDay[];
     height?: number | "fill";
-    forecastDays?: number;
+    forecast?: boolean;
     group?: SeriesGroup;
     chartStyle?: ChartStyle;
     onPick?: PickHandler;
@@ -84,7 +85,7 @@ function FlowsChart({ flows, group, chartStyle, height, onPick }: { flows: reado
     const style = height === "fill" ? undefined : ({ "--ch": `${height}px` } as React.CSSProperties);
     return (
         <div className={`chart-wrap amt ${onPick ? "pick" : ""}`} style={style}>
-            {points.length > 0 && <ScrollingChart id={id} points={points} group={group} chartStyle={chartStyle} measure="sum" hasForecast={false} onPick={onPick} />}
+            {points.length > 0 && <ScrollingChart id={id} points={points} group={group} chartStyle={chartStyle} measure="sum" onPick={onPick} />}
         </div>
     );
 }
@@ -95,7 +96,7 @@ function BalanceSeriesChart({
     range,
     span,
     height = 210,
-    forecastDays = 0,
+    forecast = false,
     group,
     chartStyle = "bar",
     onPick,
@@ -105,30 +106,35 @@ function BalanceSeriesChart({
     range?: TxRange;
     span?: TxDateBounds;
     height?: number | "fill";
-    forecastDays?: number;
+    forecast?: boolean;
     group?: SeriesGroup;
     chartStyle?: ChartStyle;
     onPick?: PickHandler;
 }) {
-    // Averages leave out the forecast: it would mix into the running period
-    const series = useSeries(scope, days, range, span, group && group !== "day" ? 0 : forecastDays);
+    const series = useSeries(scope, days, range, span);
+    const expected = useForecast(scope, forecast && !group).data;
     const id = useId().replace(/:/g, "");
     const points = useMemo<ChartPoint[]>(() => {
         const past = series.data?.points ?? [];
         if (group && group !== "day") return groupSeries(past, group).map((g) => ({ date: g.date, balance: g.balance, group: g }));
-        const future = series.data?.forecast ?? [];
-        // As bars the forecast gets its own places after the past
-        if (group && chartStyle === "bar") return [...past, ...future.map((p) => ({ date: p.date, forecast: p.balance }))];
-        // The forecast continues the line: its first point is the last day of the past
-        return future.length === 0 ? past : [...past.slice(0, -1), ...past.slice(-1).map((p) => ({ ...p, forecast: p.balance })), ...future.map((p) => ({ date: p.date, forecast: p.balance }))];
-    }, [series.data, group, chartStyle]);
+        const last = past.at(-1);
+        // Only a forecast that starts where the line ends: after a fetch one of the two may be newer
+        if (group || !forecast || !expected?.points.length || last?.date !== expected.start.date || last.balance !== expected.start.balance) return past;
+        // It continues the line: its first point is the last day of the past
+        const tolerance = expected.points.some((p) => p.low !== null);
+        return [
+            ...past.slice(0, -1),
+            { ...last, forecast: last.balance, range: tolerance ? [last.balance, last.balance] : undefined },
+            ...expected.points.map((p): ChartPoint => ({ date: p.date, forecast: p.balance, range: p.low === null || p.high === null ? undefined : [p.low, p.high] })),
+        ];
+    }, [series.data, expected, forecast, group]);
     const hasForecast = points.some((p) => p.forecast !== undefined);
     const style = height === "fill" ? undefined : ({ "--ch": `${height}px` } as React.CSSProperties);
 
     if (group) {
         return (
             <div className={`chart-wrap amt ${onPick ? "pick" : ""}`} style={style}>
-                {points.length > 0 && <ScrollingChart id={id} points={points} group={group} chartStyle={chartStyle} hasForecast={hasForecast} onPick={onPick} />}
+                {points.length > 0 && <ScrollingChart id={id} points={points} group={group} chartStyle={chartStyle} onPick={onPick} />}
             </div>
         );
     }
@@ -142,11 +148,17 @@ function BalanceSeriesChart({
                     {/* No accessibility layer: it makes the chart a tab stop (tabIndex 0) that takes focus on click */}
                     <AreaChart data={points} margin={MARGIN} accessibilityLayer={false} onClick={onPick && pickFrom(points, "day", onPick)}>
                         {chartDefs(id)}
+                        <ForecastGradients id={id} points={points} />
                         <XAxis dataKey="date" tickFormatter={tick} tickLine={false} axisLine={false} minTickGap={40} tick={TICK} />
                         <YAxis orientation="right" tickFormatter={shortEuro} tickLine={false} axisLine={false} width={AXIS_WIDTH} domain={["auto", "auto"]} tick={TICK} />
                         {chartTooltip("day", { stroke: "var(--faint)" })}
-                        {balanceArea(id, "day")}
-                        {hasForecast && forecastArea()}
+                        {balanceArea(id, "day", "z")}
+                        {hasForecast && forecastFill(id)}
+                        {hasForecast && toleranceArea(id)}
+                        {hasForecast && forecastArea(id)}
+                        {/* Where the balance turns negative, if it does */}
+                        <ReferenceLine y={0} ifOverflow="discard" stroke="var(--faint)" strokeOpacity={0.6} strokeWidth={1} />
+                        {hasForecast && <ReferenceLine x={series.data?.points.at(-1)?.date} stroke="var(--line)" strokeWidth={1} />}
                     </AreaChart>
                 </ResponsiveContainer>
             )}
@@ -161,7 +173,6 @@ function ScrollingChart({
     group,
     chartStyle,
     measure = "balance",
-    hasForecast,
     onPick,
 }: {
     id: string;
@@ -169,7 +180,6 @@ function ScrollingChart({
     group: SeriesGroup;
     chartStyle: ChartStyle;
     measure?: ChartMeasure;
-    hasForecast: boolean;
     onPick?: PickHandler;
 }) {
     const scroller = useRef<HTMLDivElement>(null);
@@ -190,7 +200,7 @@ function ScrollingChart({
     const radius: [number, number, number, number] = sparse ? [2, 2, 0, 0] : [4, 4, 0, 0];
     const width = Math.max(box.width, points.length * slot + 2 * edge);
     const scale = useMemo(() => {
-        const values = points.flatMap((p) => [p.balance, p.forecast, p.income, p.expenses, p.net]).filter((v): v is number => v !== undefined);
+        const values = points.flatMap((p) => [p.balance, p.income, p.expenses, p.net]).filter((v): v is number => v !== undefined);
         // Bars stand on zero: their scale always holds it
         return chartStyle === "line" ? niceScale(Math.min(...values), Math.max(...values)) : niceScale(Math.min(0, ...values), Math.max(0, ...values));
     }, [points, chartStyle]);
@@ -224,7 +234,6 @@ function ScrollingChart({
                         {chartTooltip(group, { stroke: "var(--faint)" }, measure)}
                         {zero}
                         {balanceArea(id, group)}
-                        {hasForecast && forecastArea()}
                     </AreaChart>
                 )}
                 {ready && chartHeight > 0 && chartStyle === "flow" && (
@@ -268,9 +277,6 @@ function ScrollingChart({
                                 <Cell key={p.date} fill={(p.balance ?? 0) < 0 ? "var(--neg)" : `url(#s${id})`} fillOpacity={p.group?.partial ? 0.5 : 1} />
                             ))}
                         </Bar>
-                        {hasForecast && (
-                            <Bar dataKey="forecast" stackId="b" radius={radius} fill="var(--muted)" fillOpacity={0.35} isAnimationActive={false} />
-                        )}
                     </BarChart>
                 )}
             </div>
@@ -299,6 +305,50 @@ function pickFrom(points: readonly ChartPoint[], group: SeriesGroup, onPick: Pic
     };
 }
 
+/** Strongest tint of the fill. */
+const TINT = 0.34;
+
+/** Where the fill of a day of the forecast ends: at the limit of the tolerance next to zero, without tolerance at the balance. */
+function fillEnd(p: ChartPoint): number | undefined {
+    if (!p.range) return p.forecast;
+    const [low, high] = p.range;
+    return low > 0 ? low : high < 0 ? high : 0;
+}
+
+/**
+ * `z`: the fill between a line and zero, transparent at zero, shared by past and forecast so that they meet.
+ * `b`: the tint of the tolerance, each day the color `z` has at the limit next to zero.
+ */
+function ForecastGradients({ id, points }: { id: string; points: readonly ChartPoint[] }) {
+    const plot = usePlotArea();
+    const domain = useYAxisDomain();
+    if (!plot || !domain) return null;
+    const [low, high] = [Number(domain[0]), Number(domain.at(-1))];
+    if (!(high > low)) return null;
+    // Outside the plot, the edge next to zero stands for it
+    const zero = Math.min(1, Math.max(0, high / (high - low)));
+    // The same amount above and below zero is equally strong
+    const tintAt = (part: number) => (TINT * Math.abs(part - zero)) / Math.max(zero, 1 - zero);
+    const days = points.flatMap((p, i) => {
+        const end = p.range && fillEnd(p);
+        return end === undefined ? [] : [{ at: i / (points.length - 1), tint: tintAt((high - end) / (high - low)) }];
+    });
+    return (
+        <defs>
+            <linearGradient id={`z${id}`} gradientUnits="userSpaceOnUse" x1={0} x2={0} y1={plot.y} y2={plot.y + plot.height}>
+                {[0, zero, 1].map((part, i) => (
+                    <stop key={i} offset={part} stopColor="var(--iris)" stopOpacity={tintAt(part)} />
+                ))}
+            </linearGradient>
+            <linearGradient id={`b${id}`} gradientUnits="userSpaceOnUse" x1={plot.x} x2={plot.x + plot.width} y1={0} y2={0}>
+                {days.map((d) => (
+                    <stop key={d.at} offset={d.at} stopColor="var(--iris)" stopOpacity={d.tint} />
+                ))}
+            </linearGradient>
+        </defs>
+    );
+}
+
 // Plain functions, not components: Recharts reads its own elements among the chart's children
 
 function chartDefs(id: string) {
@@ -325,11 +375,16 @@ function chartTooltip(group: SeriesGroup, cursor: React.SVGProps<SVGElement>, me
             content={({ active, payload }) => {
                 const p = active ? (payload?.[0]?.payload as ChartPoint | undefined) : undefined;
                 if (!p) return null;
-                const label = p.group && group !== "day" ? (measure === "sum" ? periodLabel(p.group, group) : groupPointLabel(p.group, group)) : p.balance === undefined ? `${dateText(p.date)} · Vorschau` : dayLabel(p.date);
+                const label = p.group && group !== "day" ? (measure === "sum" ? periodLabel(p.group, group) : groupPointLabel(p.group, group)) : p.balance === undefined ? `${dateText(p.date)} · Prognose` : dayLabel(p.date);
                 return (
                     <div className="chart-tip">
                         <span className="muted">{label}</span>
-                        <b className="amt">{fmt(p.balance ?? p.forecast ?? 0)}</b>
+                        <b className="amt">{p.balance === undefined && p.forecast !== undefined ? `ca. ${roughly(p.forecast)}` : fmt(p.balance ?? 0)}</b>
+                        {p.balance === undefined && p.range && (
+                            <span className="muted amt">
+                                zwischen {roughly(p.range[0])} und {roughly(p.range[1])}
+                            </span>
+                        )}
                     </div>
                 );
             }}
@@ -364,14 +419,16 @@ function flowTooltip(group: SeriesGroup) {
     );
 }
 
-function balanceArea(id: string, group: SeriesGroup) {
+/** `fill`: the gradient of the area; it always reaches to the zero line, or to the edge next to it. */
+function balanceArea(id: string, group: SeriesGroup, fill = "f") {
     return (
         <Area
             type="monotone"
             dataKey="balance"
             stroke={`url(#s${id})`}
             strokeWidth={2.4}
-            fill={`url(#f${id})`}
+            fill={`url(#${fill}${id})`}
+            fillOpacity={fill === "f" ? undefined : 1}
             isAnimationActive={!reducedMotion()}
             // Averages are few: each one gets a visible point
             dot={group === "day" ? false : { r: 3, fill: "var(--glacier)", stroke: "var(--surface)", strokeWidth: 1.5 }}
@@ -380,17 +437,40 @@ function balanceArea(id: string, group: SeriesGroup) {
     );
 }
 
-function forecastArea() {
+/** Between zero and the limit of the tolerance next to it. */
+function forecastFill(id: string) {
+    return <Area type="monotone" dataKey={fillEnd} stroke="none" fill={`url(#z${id})`} fillOpacity={1} isAnimationActive={false} activeDot={false} />;
+}
+
+/** The tolerance of the forecast: a tint between two dim lines. */
+function toleranceArea(id: string) {
     return (
         <Area
-            type="stepAfter"
+            type="monotone"
+            dataKey="range"
+            stroke={`url(#s${id})`}
+            strokeOpacity={0.32}
+            strokeWidth={1}
+            fill={`url(#b${id})`}
+            fillOpacity={1}
+            isAnimationActive={false}
+            activeDot={false}
+        />
+    );
+}
+
+/** Continues the balance in its colors, through the balance of every day and without swinging beyond it. */
+function forecastArea(id: string) {
+    return (
+        <Area
+            type="monotone"
             dataKey="forecast"
-            stroke="var(--muted)"
-            strokeWidth={1.8}
-            strokeDasharray="5 4"
+            stroke={`url(#s${id})`}
+            strokeWidth={2}
+            strokeDasharray="6 5"
             fill="none"
             isAnimationActive={false}
-            activeDot={{ r: 4, fill: "var(--muted)", stroke: "var(--surface)", strokeWidth: 2 }}
+            activeDot={{ r: 5, fill: "var(--glacier)", stroke: "var(--surface)", strokeWidth: 2 }}
         />
     );
 }
