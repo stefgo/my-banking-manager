@@ -22,6 +22,7 @@ export interface QueryRow {
     unread?: number;
     /** The counter booking, if any. Rules never pass it. */
     counter_transaction_id?: number | null;
+    counter_auto?: number;
 }
 
 interface Node {
@@ -81,5 +82,6 @@ export function queryTargets(db: Db): (row: QueryRow) => TxQueryTarget {
             bookingDate: r.booking_date,
             unread: r.unread === 1,
             linked: r.counter_transaction_id != null,
+            autoLinked: r.counter_transaction_id != null && r.counter_auto === 1,
         });
 }

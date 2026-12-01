@@ -15,7 +15,7 @@ export function linkTitle(tx: Transaction, account: string | undefined): string 
     const name = account ?? "einem anderen Konto";
     if (tx.counterRole === "origin") return `Gegenbuchung in ${name}`;
     if (tx.counterRole === "created") return `Gegenbuchung zu ${name}`;
-    return `Verknüpft mit ${name}`;
+    return `${tx.counterAuto ? "Automatisch verknüpft" : "Verknüpft"} mit ${name}`;
 }
 
 /** The booking that "Gegenbuchung löschen" deletes: the one MBM made, or of linked ones the other. */

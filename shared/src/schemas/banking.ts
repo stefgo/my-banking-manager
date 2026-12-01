@@ -181,6 +181,7 @@ export const Transaction = z.object({
     counterTransactionId: Id.nullable().describe("The other side of a move between own accounts; both sides name each other"),
     counterRole: CounterRole.nullable().describe("origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"),
     counterAccountId: Id.nullable().describe("Account of the other side; null without one"),
+    counterAuto: z.boolean().describe("MBM found and linked the other side itself"),
     isReturn: z.boolean().describe("Gives back an earlier booking (return debit, cancellation)"),
     returnReason: z.string().describe("Reason code of the return as the bank sends it; \"\" if none"),
     returnOfId: Id.nullable().describe("The booking this return gives back"),
@@ -227,7 +228,7 @@ export const TransactionQuery = z.object({
         .describe(
             "Search: words (space = AND), \"phrases\", wildcards * and ?, UND/ODER/NICHT (or AND/OR/NOT, -word), parentheses, " +
                 "fields gegenseite: zweck: iban: konto: kategorie: betrag: datum: (or counterparty: purpose: account: category: amount: date:), " +
-                "comparisons > >= < <= = for amounts and dates, ist:neu (or is:new) for new bookings, ist:verknüpft (or is:linked) for those with a counter booking",
+                "comparisons > >= < <= = for amounts and dates, ist:neu (or is:new) for new bookings, ist:verknüpft (or is:linked) for those with a counter booking, ist:autoverknüpft (or is:autolinked) for those MBM linked itself",
         ),
     category: TxCategoryFilter,
     dir: TxDirFilter,

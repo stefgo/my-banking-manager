@@ -192,7 +192,8 @@ Diese Buchungen sind weder Einnahme noch Ausgabe. Gib ihnen über eine
 MBM ruft **nur ab, wenn du es auslöst**: im Kopf eines Kontos, einer Gruppe oder mit dem Knopf
 unten links für alle Konten. Verlangt die Bank eine Freigabe, zeigt MBM ihren Text, und du gibst
 den Abruf in der Banking-App frei. Neue Umsätze bekommen ihre Kategorie über die
-[Regeln](kategorien-regeln.md) und sind als [neu](umsaetze.md#neue-umsätze) markiert. Zusammen mit
+[Regeln](kategorien-regeln.md) und sind als [neu](umsaetze.md#neue-umsätze) markiert. Umsätze zwischen deinen
+Konten [verknüpft](umsaetze.md#automatisch-beim-abruf) MBM, wenn die Zuordnung sicher ist. Zusammen mit
 den Umsätzen holt MBM auch die [Aufträge](auftraege.md).
 
 Der erste Abruf eines Kontos holt alle Umsätze, die die Bank herausgibt. Danach beginnt jeder Abruf

@@ -18,6 +18,7 @@ describe("linking two bookings", () => {
 describe("the link symbol", () => {
     it("says what kind of link it is and names the other account", () => {
         expect(linkTitle(tx({ counterRole: "linked" }), "Tagesgeld")).toBe("Verknüpft mit Tagesgeld");
+        expect(linkTitle(tx({ counterRole: "linked", counterAuto: true }), "Tagesgeld")).toBe("Automatisch verknüpft mit Tagesgeld");
         expect(linkTitle(tx({ counterRole: "origin" }), "Bargeld")).toBe("Gegenbuchung in Bargeld");
         expect(linkTitle(tx({ counterRole: "created" }), "Giro")).toBe("Gegenbuchung zu Giro");
         expect(linkTitle(tx({ counterRole: "linked" }), undefined)).toBe("Verknüpft mit einem anderen Konto");

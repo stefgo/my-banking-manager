@@ -7,7 +7,9 @@
 // What fits more than one booking is left to the user.
 
 import { foldText } from "@mbm/shared";
+import type { Db } from "../db/database.js";
 import { cleanIban } from "./returns.js";
+import { BALANCE_ADJUSTMENT, linkCounter, LIVE, NOT_RETURNED } from "./transactions.js";
 
 export type LinkFeature = "reference" | "iban" | "paypal";
 
@@ -246,4 +248,68 @@ export function findPairs(bookings: readonly LinkBooking[], ownIbans: ReadonlySe
         }
     }
     return { sure, ambiguous };
+}
+
+// ---------- Stored bookings ----------
+
+interface Row {
+    id: number;
+    account_id: number;
+    account_iban: string | null;
+    amount: number;
+    date: string;
+    counterparty_name: string;
+    ultimate_party: string;
+    remittance: string;
+    counterparty_iban: string | null;
+    reference: string;
+    is_paypal: number;
+}
+
+/**
+ * The bookings that can be linked, as `linkCounter` accepts them, without returns and balance checks;
+ * with `amounts` only those of these amounts, whatever their direction.
+ */
+export function linkableBookings(db: Db, amounts?: readonly number[]): LinkBooking[] {
+    const rows = db
+        .prepare(
+            `SELECT t.id, t.account_id, a.iban AS account_iban, t.amount, COALESCE(t.original_booking_date, t.booking_date) AS date,
+                    t.counterparty_name, t.ultimate_party, t.remittance, t.counterparty_iban, t.reference,
+                    (c.connector = 'enablebanking' AND lower(c.aspsp) = 'paypal') AS is_paypal
+             FROM transactions t JOIN accounts a ON a.id = t.account_id LEFT JOIN bank_connections c ON c.id = a.connection_id
+             WHERE t.counter_transaction_id IS NULL AND t.status = 'booked' AND t.amount <> 0 AND t.${LIVE} AND t.is_return = 0
+               AND NOT (t.source = 'manual' AND t.counterparty_name = ?) AND ${NOT_RETURNED}
+               ${amounts ? "AND abs(t.amount) IN (SELECT value FROM json_each(?))" : ""}
+             ORDER BY t.id`,
+        )
+        .all(BALANCE_ADJUSTMENT, ...(amounts ? [JSON.stringify(amounts)] : [])) as Row[];
+    return rows.map((r) => ({
+        id: r.id,
+        accountId: r.account_id,
+        accountIban: r.account_iban,
+        amount: r.amount,
+        date: r.date,
+        counterparty: r.counterparty_name,
+        ultimateParty: r.ultimate_party,
+        remittance: r.remittance,
+        iban: r.counterparty_iban,
+        reference: r.reference,
+        paypal: r.is_paypal ? "other" : null,
+        merchant: "",
+    }));
+}
+
+export function ownIbans(db: Db): Set<string> {
+    return new Set((db.prepare("SELECT iban FROM accounts WHERE iban IS NOT NULL").all() as { iban: string }[]).map((a) => cleanIban(a.iban)));
+}
+
+/** Links each of these bookings to its other side where that is sure; returns the number of pairs. */
+export function autoLinkCounters(db: Db, ids: readonly number[]): number {
+    if (!ids.length) return 0;
+    const amounts = (db.prepare("SELECT DISTINCT abs(amount) AS a FROM transactions WHERE id IN (SELECT value FROM json_each(?))").all(JSON.stringify(ids)) as { a: number }[]).map((r) => r.a);
+    const asked = new Set(ids);
+    // All of these amounts take part, so that a stored booking that fits better is not passed over
+    const pairs = findPairs(linkableBookings(db, amounts), ownIbans(db)).sure.filter((p) => asked.has(p.outId) || asked.has(p.inId));
+    for (const p of pairs) linkCounter(db, p.outId, p.inId, true);
+    return pairs.length;
 }

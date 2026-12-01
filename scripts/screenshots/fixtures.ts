@@ -276,6 +276,7 @@ function book(b: Booking): Transaction | null {
         counterTransactionId: b.counterOf ?? null,
         counterRole: b.counterOf ? "created" : null,
         counterAccountId: b.counterOf ? transactions.find((x) => x.id === b.counterOf)!.accountId : null,
+        counterAuto: false,
         isReturn: false,
         returnReason: "",
         returnOfId: null,
@@ -300,7 +301,13 @@ function book(b: Booking): Transaction | null {
 /** A booking and its counter booking in another own account. */
 function transfer(from: number, to: number, date: string, amount: number, remittance: string, fromName: string, toName: string) {
     const out = book({ account: from, date, amount: -amount, name: toName, remittance, category: "Umbuchung" });
-    if (out) book({ account: to, date, amount, name: fromName, remittance, category: "Umbuchung", counterOf: ACCOUNT_SEEDS.find((a) => a.id === to)!.connectionId === null ? out.id : undefined });
+    if (!out) return;
+    const offline = ACCOUNT_SEEDS.find((a) => a.id === to)!.connectionId === null;
+    const back = book({ account: to, date, amount, name: fromName, remittance, category: "Umbuchung", counterOf: offline ? out.id : undefined });
+    // Between two accounts of a bank the fetch links them
+    if (!back || offline) return;
+    Object.assign(out, { counterTransactionId: back.id, counterRole: "linked", counterAccountId: to, counterAuto: true });
+    Object.assign(back, { counterTransactionId: out.id, counterRole: "linked", counterAccountId: from, counterAuto: true });
 }
 
 const IBAN = {
@@ -492,6 +499,7 @@ function targetOf(t: Transaction) {
         bookingDate: t.bookingDate,
         unread: t.unread,
         linked: t.counterTransactionId !== null,
+        autoLinked: t.counterAuto,
     });
 }
 
