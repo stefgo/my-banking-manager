@@ -304,17 +304,47 @@ export const SeriesQuery = z.object({
     range: TxRange.optional(),
     from: IsoDate.optional().describe("Takes precedence over range and days; missing with to: the first booking"),
     to: IsoDate.optional().describe("Takes precedence over range and days; missing with from: today"),
-    forecastDays: z.coerce.number().int().min(0).max(90).default(0).describe("Days after today to forecast from standing orders and scheduled transfers"),
 });
 export const SeriesPoint = z.object({ date: IsoDate, balance: Cents });
 export const SeriesResponse = z.object({
     points: z.array(SeriesPoint),
-    /** Balance of the days after today if only the known orders run; empty unless asked for, the series ends today and an order falls into the days. */
-    forecast: z.array(SeriesPoint),
 });
 
-/** The days of a balance series, without a forecast; optionally only the bookings the filters of the list keep. */
-export const FlowsQuery = SeriesQuery.omit({ forecastDays: true }).extend({
+export const ForecastQuery = z.object({ scope: AccountScope.default("all") });
+export const ForecastResponse = z.object({
+    start: SeriesPoint.describe("The balance today the forecast starts from, without bookings dated later"),
+    points: z
+        .array(SeriesPoint.extend({ low: Cents.nullable(), high: Cents.nullable() }))
+        .describe("One per day after today; low and high are the tolerance, null with less than 13 weeks of bookings. Empty without an open account"),
+    items: z
+        .array(
+            z.object({
+                accountId: Id,
+                date: IsoDate,
+                amount: Cents,
+                name: z.string(),
+                source: z.enum(["booking", "transfer", "scheduled", "standing", "series"]).describe("booking: dated later; transfer: sent with MBM and not booked yet; series: comes every month"),
+            }),
+        )
+        .describe("Payments on their day"),
+    rest: z
+        .object({
+            perDay: Cents,
+            mean: Cents.describe("Mean of the last twelve months"),
+            pastYear: Cents.nullable().describe("The same days of the past year, with the growth of a year; null with less than a year of bookings"),
+            pastYearPlain: Cents.nullable().describe("The same without the growth"),
+            total: Cents.describe("Over all days, with those since the last fetch"),
+            missing: z.array(Id).describe("Accounts with less than 13 weeks of bookings, which have no rest"),
+        })
+        .describe("Everything else, as an amount per day"),
+    weekly: Cents.nullable().describe("How much the rest differs from week to week; the tolerance follows from it"),
+    lowest: SeriesPoint,
+    asOf: IsoDate.nullable().describe("Day of the oldest last fetch; null when all accounts are up to date"),
+});
+export type ForecastResponse = z.infer<typeof ForecastResponse>;
+
+/** The days of a balance series; optionally only the bookings the filters of the list keep. */
+export const FlowsQuery = SeriesQuery.extend({
     category: TxCategoryFilter.describe("all, or a comma-separated list of category ids and none: only the shares in these categories, which then count even if left out of figures otherwise"),
     dir: TxDirFilter.describe("in or out: only bookings with a positive or negative amount"),
 });
