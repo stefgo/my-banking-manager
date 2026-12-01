@@ -460,7 +460,7 @@ Baum der Kategorien.
 | `color` | TEXT |  | Farbname; NULL bei Unterkategorien (sie erben). |
 | `position` | INTEGER | `NOT NULL` |  |
 | `excluded_from_stats` | INTEGER | `NOT NULL` `DEFAULT 0` | 1: zählt nicht in Auswertungen (z. B. Umbuchungen). |
-| `counter_default` | INTEGER | `NOT NULL` `DEFAULT 0` | 1: voreingestellte Kategorie für Gegenbuchungen und erkannte Umbuchungen. |
+| `counter_default` | INTEGER | `NOT NULL` `DEFAULT 0` | Nicht mehr verwendet (früher: Vorbelegung für Gegenbuchungen). |
 | `info_attributes` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, value }]. |
 | `info_notes` | TEXT | `NOT NULL` `DEFAULT ''` |  |
 
@@ -473,7 +473,7 @@ Anteil einer Buchung an einer Kategorie. Auswertungen summieren diese Anteile, n
 | `transaction_id` | INTEGER | `PK` `→ transactions CASCADE` |  |
 | `category_id` | INTEGER | `PK` `→ categories CASCADE` |  |
 | `amount` | INTEGER | `NOT NULL` | Anteil in Cent; bei nur einem Anteil der volle Betrag der Buchung. |
-| `source` | TEXT | `NOT NULL` `CHECK rule / manual / auto` | Von einer Regel, von Hand oder automatisch (erkannte Umbuchung zwischen eigenen Konten). |
+| `source` | TEXT | `NOT NULL` `CHECK rule / manual / auto` | Von einer Regel, von Hand oder automatisch (beim Anlegen einer Gegenbuchung gewählt, aus einer Importdatei; früher auch erkannte Umbuchungen). |
 | `rule_id` | INTEGER | `→ rules SET NULL` | Die Regel, die den Anteil gesetzt hat. |
 
 **Indizes:**
@@ -703,8 +703,8 @@ und Bearbeiten sicherstellt:
   Gegenbuchung angelegt hat: Nur diese folgt der anderen und geht mit ihr. `return_of_id` zeigt von
   einer Rücklastschrift auf die zurückgegebene Buchung, jede höchstens einmal. `funding_of_id` zeigt
   von der Finanzierungsbuchung, die MBM für PayPal ergänzt, auf die Zahlung und verschwindet mit ihr.
-- **Kategorie als Anteil:** Auswertungen summieren `transaction_categories.amount`. Erkannte
-  Umbuchungen bekommen automatisch (`source = 'auto'`) die Kategorie mit `counter_default = 1`.
+- **Kategorie als Anteil:** Auswertungen summieren `transaction_categories.amount`. Beim
+  Abruf vergeben nur Regeln Kategorien, auch für ergänzte PayPal-Buchungen.
 - **Überweisung und Buchung:** Eine Zeile in `transfers` trägt eine von MBM vergebene
   `end_to_end_id`. Bringt ein Abruf die Buchung mit dieser ID, setzt MBM `transfers.transaction_id`.
 

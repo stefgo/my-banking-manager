@@ -81,6 +81,21 @@ die Schreibweise. `{gegenseite}`, `{zweck}` und `{umsatzart}` stehen immer berei
 Ausschnitt, den eine Aktion braucht, trifft die Regel nicht**, und die nächste wird geprüft. Die Probe
 im Formular zeigt das an echten Umsätzen, ohne etwas zu speichern.
 
+### Umbuchungen
+
+MBM vergibt Kategorien nur über Regeln, auch für Geld, das du zwischen eigenen Konten verschiebst. Lege
+dafür Regeln mit einer Kategorie an, die nicht in Auswertungen zählt, etwa „Umbuchung“. Sonst zählt jede
+Überweisung auf ein eigenes Konto als Ausgabe und als Einnahme.
+
+| Suche der Regel | Trifft |
+|---|---|
+| `iban:DE89370400440532013000` | Überweisungen auf oder von diesem eigenen Konto; je Konto eine Regel |
+| `gegenseite:paypal` | Lastschriften und Auszahlungen von PayPal auf deinem Bankkonto, wenn du dein PayPal-Konto in MBM hast |
+| `gegenseite:"Bankkonto oder Karte" ODER umsatzart:"später bezahlen" ODER umsatzart:"auszahlung auf bankkonto" ODER umsatzart:"erstattung zu abgelehnter"` | [Buchungen des PayPal-Kontos](konten.md#was-bei-paypal-nicht-zählen-soll), die nur Geld zwischen deinen Töpfen bewegen |
+
+Allgemeinere Regeln, die dieselben Umsätze treffen, gehören darunter. Nennt die Bank auf einer Seite keine
+IBAN, braucht diese Seite eine Regel mit Gegenseite oder Zweck.
+
 ### Regeln ausführen
 
 Eine neue oder geänderte Regel ändert **keinen vorhandenen Umsatz von selbst**. Starte eine aktive

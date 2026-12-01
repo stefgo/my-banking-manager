@@ -6,8 +6,8 @@
 // - A purchase with "Pay in 30 days" (its repayment 25–35 days later, the only one of that amount)
 //   gets the credit "Später bezahlen" instead; the repayment is what PayPal fetches from outside.
 // - A payout to the bank account never gets one.
-// Added bookings point to their payment (funding_of_id), carry the preset category of counter
-// bookings (neither income nor expense), are read, and go with their payment.
+// Added bookings point to their payment (funding_of_id), are read, and go with their payment. Rules
+// give them their category, as any other booking; without one they count as income.
 // The first time, all bookings are worked out, from the smallest start balance that ends at
 // PayPal's balance. After that, from 40 days before the oldest new booking: whether a purchase was
 // one with "Pay in 30 days" shows only with its repayment. Added bookings that stay the same keep
@@ -20,7 +20,7 @@
 
 import { fundingOrder, minimalStart, payLaterPairs, runFunding, type FundingItem } from "@mbm/shared";
 import type { Db } from "../db/database.js";
-import { counterDefaultCategoryId, followAmount } from "./transactions.js";
+import { followAmount } from "./transactions.js";
 
 /** Days before the oldest new booking that are worked out again (repayment comes after at most 35). */
 export const FUNDING_WINDOW_DAYS = 40;
@@ -53,6 +53,8 @@ const addDays = (date: string, days: number): string => new Date(Date.parse(`${d
 export interface FundingResult {
     added: number;
     removed: number;
+    /** Bookings the rules are to run over: those added now and those that now stand for something else. */
+    toRule: number[];
 }
 
 /**
@@ -109,6 +111,10 @@ export function deriveFunding(db: Db, accountId: number, balance: number, newIds
         purpose: w.of.transfer === "repayment" ? "für Rückzahlung Später bezahlen" : w.of.counterparty_name ? `für Zahlung an ${w.of.counterparty_name}` : "für Zahlung",
     });
     let removed = 0;
+    const toRule: number[] = [];
+    // What a rule gave the booking as a debit does not go for the credit (and the other way round)
+    const dropRuleCategory = db.prepare("DELETE FROM transaction_categories WHERE transaction_id = ? AND source = 'rule'");
+    const dropRuleTexts = db.prepare("DELETE FROM transaction_edits WHERE transaction_id = ? AND source = 'rule'");
     const remove = db.prepare("DELETE FROM transactions WHERE id = ?");
     const update = db.prepare("UPDATE transactions SET amount = ?, booking_date = ?, original_amount = ?, original_booking_date = ? WHERE id = ?");
     const retext = db.prepare("UPDATE transactions SET counterparty_name = ?, remittance = ?, booking_text = ?, raw = json_set(COALESCE(raw, '{}'), '$.derived', ?) WHERE id = ?");
@@ -123,6 +129,9 @@ export function deriveFunding(db: Db, accountId: number, balance: number, newIds
         if (a.derived !== w.kind) {
             const t = texts(w);
             retext.run(t.party, t.purpose, t.bookingText, w.kind, a.id);
+            dropRuleCategory.run(a.id);
+            dropRuleTexts.run(a.id);
+            toRule.push(a.id);
         }
         // The amount the user changed stays; the day follows the payment unless the user gave it its own
         const amount = a.original_amount !== null && a.counting_amount !== a.original_amount ? a.counting_amount : w.amount;
@@ -136,8 +145,6 @@ export function deriveFunding(db: Db, accountId: number, balance: number, newIds
         `INSERT INTO transactions (account_id, booking_date, amount, counterparty_name, remittance, booking_text, status, raw, first_seen_at, source, funding_of_id, original_amount, original_booking_date, deleted_at)
          VALUES (?, ?, ?, ?, ?, ?, 'booked', ?, ?, 'bank', ?, ?, ?, ?)`,
     );
-    const category = counterDefaultCategoryId(db);
-    const insertCat = db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) VALUES (?, ?, ?, 'auto', NULL)");
     const now = new Date().toISOString();
     for (const w of wanted.values()) {
         const t = texts(w);
@@ -147,7 +154,7 @@ export function deriveFunding(db: Db, accountId: number, balance: number, newIds
             insert.run(accountId, w.of.counting_date, w.amount, t.party, t.purpose, t.bookingText, JSON.stringify({ derived: w.kind }), now, w.of.id, moved ? w.amount : null, moved ? w.of.booking_date : null, w.of.deleted_at)
                 .lastInsertRowid,
         );
-        if (category !== null) insertCat.run(id, category, w.amount);
+        toRule.push(id);
     }
-    return { added: wanted.size, removed };
+    return { added: wanted.size, removed, toRule };
 }

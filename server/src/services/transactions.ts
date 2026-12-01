@@ -292,11 +292,6 @@ function requireCategory(db: Db, id: number): void {
     if (!db.prepare("SELECT id FROM categories WHERE id = ?").get(id)) throw badRequest("Diese Kategorie gibt es nicht.");
 }
 
-/** The preset category of counter bookings, if the user keeps one. */
-export function counterDefaultCategoryId(db: Db): number | null {
-    return (db.prepare("SELECT id FROM categories WHERE counter_default = 1 ORDER BY id LIMIT 1").get() as { id: number } | undefined)?.id ?? null;
-}
-
 /**
  * Books by hand. On an account with a bank balance the balance stays the bank's: the booking only
  * changes the history before it (as an import does). A fetch later takes it over when the bank
@@ -523,10 +518,10 @@ const HAS_COUNTER = "Dieser Umsatz hat schon eine Gegenbuchung.";
 
 /**
  * Books the opposite amount of `txId` in the offline account `offlineId` (e.g. a cash withdrawal
- * from the current account → cash). Both get `categoryId`; left out, that is the preset category
- * of counter bookings. Without a category the booking keeps its own and the counter booking has none.
+ * from the current account → cash). Both get `categoryId`; without one the booking keeps its own
+ * and the counter booking has none.
  */
-export function createCounter(db: Db, txId: number, offlineId: number, userId: number | null, categoryId?: number | null): Transaction {
+export function createCounter(db: Db, txId: number, offlineId: number, userId: number | null, categoryId: number | null): Transaction {
     const tx = getTransaction(db, txId);
     requireLive(tx);
     const target = requireOffline(db, offlineId);
@@ -534,7 +529,6 @@ export function createCounter(db: Db, txId: number, offlineId: number, userId: n
     if (tx.counterTransactionId) throw conflict(HAS_COUNTER, "has_counter");
     const source = requireAccount(db, tx.accountId);
     if (categoryId) requireCategory(db, categoryId);
-    const category = categoryId === undefined ? counterDefaultCategoryId(db) : categoryId;
     const id = Number(
         db.prepare(
             `INSERT INTO transactions (account_id, booking_date, value_date, amount, counterparty_name, remittance, status, first_seen_at, source, counter_transaction_id, counter_created, created_by)
@@ -542,9 +536,9 @@ export function createCounter(db: Db, txId: number, offlineId: number, userId: n
         ).run(target.id, tx.bookingDate, tx.bookingDate, -tx.amount, source.name, tx.remittance || tx.counterpartyName, nowIso(), tx.id, userId).lastInsertRowid,
     );
     db.prepare("UPDATE transactions SET counter_transaction_id = ?, counter_created = 0 WHERE id = ?").run(id, tx.id);
-    if (category !== null) {
-        setCategory(db, id, category, "auto");
-        setCategory(db, tx.id, category, "auto");
+    if (categoryId !== null) {
+        setCategory(db, id, categoryId, "auto");
+        setCategory(db, tx.id, categoryId, "auto");
     }
     return getTransaction(db, id);
 }

@@ -4,8 +4,6 @@ export interface DefaultCategory {
     name: string;
     icon: IconKey;
     color?: ColorKey;
-    /** Starts as the preset category of counter bookings; the user can move the preset or drop it. */
-    counterDefault?: boolean;
     excludedFromStats?: boolean;
     children?: { name: string; icon: IconKey }[];
 }
@@ -76,7 +74,7 @@ export const DEFAULT_CATEGORIES: DefaultCategory[] = [
         ],
     },
     { name: "Bargeld", icon: "banknote", color: "neutral" },
-    { name: "Umbuchung", icon: "arrow-left-right", color: "neutral", counterDefault: true, excludedFromStats: true },
+    { name: "Umbuchung", icon: "arrow-left-right", color: "neutral", excludedFromStats: true },
 ];
 
 /** The account groups a new installation starts with. */

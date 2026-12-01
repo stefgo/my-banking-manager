@@ -161,8 +161,8 @@ solche mit einer Gegenbuchung und Rückbuchungen lassen sich nicht verknüpfen. 
 genau zwei passende Umsätze ausgewählt, verknüpfst du sie auch über die Auswahlleiste.
 
 Verknüpfen ändert **keine Kategorie**. Ob ein Umsatz in Auswertungen zählt, entscheidet weiter nur seine
-[Kategorie](kategorien-regeln.md); für Umbuchungen legst du dafür [Regeln](kategorien-regeln.md#regeln) an,
-etwa mit der IBAN deines anderen Kontos. Änderst du später Betrag oder Datum eines verknüpften Umsatzes, bleibt der andere, wie er
+[Kategorie](kategorien-regeln.md); für [Umbuchungen](kategorien-regeln.md#umbuchungen) legst du
+dafür Regeln an. Änderst du später Betrag oder Datum eines verknüpften Umsatzes, bleibt der andere, wie er
 ist.
 
 **Lösen** neben der Gegenbuchung fragt immer, was geschehen soll:

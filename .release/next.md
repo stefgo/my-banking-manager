@@ -32,6 +32,13 @@ Nothing inside an HTML comment is published.
 
 ### Verbessert
 
+- **Kategorien nur noch über Regeln:** Der Abruf gibt Überweisungen zwischen eigenen Konten und Buchungen bei PayPal
+  keine Kategorie mehr von selbst; die Einstellung „Vorbelegung für Gegenbuchungen“ an den Kategorien entfällt. Regeln
+  gelten dafür jetzt auch für Buchungen, die MBM bei PayPal ergänzt, und für PayPals Rückzahlungen, Auszahlungen und
+  Erstattungen zu abgelehnten Zahlungen. Vergebene Kategorien bleiben. **Vor dem Update:** Lege je eigenem Konto eine
+  Regel mit seiner IBAN und der Kategorie „Umbuchung“ an, sonst zählen neue Überweisungen als Einnahme und Ausgabe. Für
+  PayPal brauchst du danach eine Regel wie `gegenseite:"Bankkonto oder Karte" ODER umsatzart:"später bezahlen" ODER
+  umsatzart:"auszahlung auf bankkonto" ODER umsatzart:"erstattung zu abgelehnter"`. Prüfe, ob eine allgemeinere Regel diese Buchungen nun trifft.
 - **Gegenbuchung lösen:** „Lösen“ fragt jetzt immer, ob nur die Verbindung getrennt oder die Gegenbuchung gelöscht
   werden soll; bisher löschte es sie sofort. Wer die API selbst nutzt: `DELETE /api/transactions/:id/counter`
   braucht jetzt `mode=keep` oder `mode=delete`.

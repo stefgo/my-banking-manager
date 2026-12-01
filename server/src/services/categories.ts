@@ -11,7 +11,6 @@ interface CategoryRow extends InfoColumns {
     color: string | null;
     position: number;
     excluded_from_stats: number;
-    counter_default: number;
     count: number;
 }
 
@@ -23,7 +22,6 @@ const toCategory = (r: CategoryRow): Category => ({
     color: r.color,
     position: r.position,
     excludedFromStats: r.excluded_from_stats === 1,
-    counterDefault: r.counter_default === 1,
     count: r.count,
     info: readInfo(r),
 });
@@ -150,7 +148,7 @@ export function createCategory(db: Db, input: { parentId: number | null; name: s
     return getCategory(db, id);
 }
 
-export function updateCategory(db: Db, id: number, input: { name?: string; icon?: string; color?: string | null; excludedFromStats?: boolean; counterDefault?: boolean; info?: Info },
+export function updateCategory(db: Db, id: number, input: { name?: string; icon?: string; color?: string | null; excludedFromStats?: boolean; info?: Info },
 ): Category {
     const row = db.prepare("SELECT info_attributes, info_notes FROM categories WHERE id = ?").get(id) as InfoColumns | undefined;
     if (!row) throw notFound("Kategorie");
@@ -164,11 +162,6 @@ export function updateCategory(db: Db, id: number, input: { name?: string; icon?
         ...infoValues(row, input.info),
         id,
     );
-    if (input.counterDefault !== undefined) {
-        // Only one category is the preset of counter bookings
-        if (input.counterDefault) db.prepare("UPDATE categories SET counter_default = 0 WHERE counter_default = 1 AND id <> ?").run(id);
-        db.prepare("UPDATE categories SET counter_default = ? WHERE id = ?").run(input.counterDefault ? 1 : 0, id);
-    }
     return getCategory(db, id);
 }
 
