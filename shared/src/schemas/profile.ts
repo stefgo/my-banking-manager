@@ -84,6 +84,8 @@ export const CARD_CONFIGS = {
         count: z.number().int().min(3).max(25).default(8),
     }),
     groups: z.object({
+        /** Just these groups, whatever the other settings say; `null` follows the other settings. */
+        groupIds: z.array(Id).max(500).nullable().default(null),
         rootGroupId: Id.nullable().default(null),
         depth: z.number().int().min(1).max(4).default(3),
         /** Groups without any account, subgroups included. */
