@@ -7786,16 +7786,8 @@ paths:
                   exclusiveMinimum: 0
                   maximum: 9007199254740991
                   description: The booking of another account with the opposite amount
-                categoryId:
-                  anyOf:
-                    - type: integer
-                      exclusiveMinimum: 0
-                      maximum: 9007199254740991
-                    - type: "null"
-                  description: "Category of both bookings. Null: both keep theirs"
               required:
                 - transactionId
-                - categoryId
       responses:
         "200":
           description: OK

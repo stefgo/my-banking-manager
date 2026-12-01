@@ -1,11 +1,10 @@
-import type { Category, Transaction } from "@mbm/shared";
+import type { Transaction } from "@mbm/shared";
 import { describe, expect, it } from "vitest";
-import { canLinkPair, counterDeleteText, counterToDelete, deleteText, linkPreset } from "./counter";
+import { canLinkPair, counterDeleteText, counterToDelete, deleteText } from "./counter";
 
 const tx = (over: Partial<Transaction> = {}) =>
     ({ id: 1, accountId: 1, amount: -5000, status: "booked", source: "bank", deletedAt: null, counterTransactionId: null, counterRole: null, returnOfId: null, returnedById: null, fundedById: null, categoryId: null, categorySource: null, ...over }) as Transaction;
 const other = (over: Partial<Transaction> = {}) => tx({ id: 2, accountId: 2, amount: 5000, ...over });
-const categories = (...cs: Partial<Category>[]) => new Map(cs.map((c) => [c.id!, { excludedFromStats: false, counterDefault: false, ...c } as Category]));
 
 describe("linking two bookings", () => {
     it("is offered for opposite amounts on two accounts only", () => {
@@ -13,15 +12,6 @@ describe("linking two bookings", () => {
         for (const bad of [{ accountId: 1 }, { amount: 4999 }, { amount: -5000 }, { status: "pending" as const }, { deletedAt: "x" }, { counterTransactionId: 9 }, { returnOfId: 9 }, { returnedById: 9 }])
             expect(canLinkPair(tx(), other(bad))).toBe(false);
         expect(canLinkPair(tx({ amount: 0 }), other({ amount: 0 }))).toBe(false);
-    });
-
-    it("starts with the preset, or unchanged when both already count in no figures", () => {
-        const cats = categories({ id: 1, counterDefault: true, excludedFromStats: true }, { id: 2, excludedFromStats: true }, { id: 3 });
-        expect(linkPreset(tx(), other(), cats)).toBe(1);
-        expect(linkPreset(tx({ categoryId: 2 }), other({ categoryId: 1 }), cats)).toBeNull();
-        expect(linkPreset(tx({ categoryId: 2 }), other({ categoryId: 3 }), cats)).toBe(1);
-        expect(linkPreset(tx({ categoryId: 2 }), undefined, cats)).toBe(1);
-        expect(linkPreset(tx(), other(), categories({ id: 3 }))).toBeNull();
     });
 });
 

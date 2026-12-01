@@ -1,6 +1,6 @@
 // Pairs of bookings on two own accounts: which can be linked, and what separating or deleting does.
 
-import type { Category, Transaction } from "@mbm/shared";
+import type { Transaction } from "@mbm/shared";
 import { fmtSigned } from "./format";
 
 /** A booking that can be linked to one of another account (the server checks it again). */
@@ -9,16 +9,6 @@ export const isLinkable = (tx: Transaction): boolean =>
 
 /** Two bookings that can be linked to each other. */
 export const canLinkPair = (a: Transaction, b: Transaction): boolean => isLinkable(a) && isLinkable(b) && a.accountId !== b.accountId && a.amount === -b.amount;
-
-/**
- * The category the link dialog starts with: none (both keep theirs) when both are in one that does
- * not count in figures already, otherwise the preset of counter bookings, if there is one.
- */
-export function linkPreset(a: Transaction, b: Transaction | undefined, categories: ReadonlyMap<number, Category>): number | null {
-    const internal = (tx: Transaction | undefined) => !!tx && tx.categoryId !== null && !!categories.get(tx.categoryId)?.excludedFromStats;
-    if (internal(a) && internal(b)) return null;
-    return [...categories.values()].find((c) => c.counterDefault)?.id ?? null;
-}
 
 /** The booking that "Gegenbuchung löschen" deletes: the one MBM made, or of linked ones the other. */
 export const counterToDelete = (tx: Transaction, partner: Transaction): Transaction => (tx.counterRole === "created" ? tx : partner);

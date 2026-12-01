@@ -297,7 +297,6 @@ export const CounterBookingRequest = z.object({
 
 export const LinkCounterRequest = z.object({
     transactionId: Id.describe("The booking of another account with the opposite amount"),
-    categoryId: Id.nullable().describe("Category of both bookings. Null: both keep theirs"),
 });
 
 /** No default: nothing is deleted without a decision. */
