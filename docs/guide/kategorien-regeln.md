@@ -55,7 +55,7 @@ Buchungen von Hand durchlaufen sie nie von selbst.
 - **Menü „…“:** In jeder Zeile stehen dort alle Aktionen der Regel: bearbeiten, in den Umsätzen
   zeigen, ausführen, verschieben und löschen.
 
-In Regeln gibt es kein `kategorie:`, kein `ist:neu` und keine relativen Daten wie `-30t`, denn Regeln
+In Regeln gibt es kein `kategorie:`, kein `ist:` und keine relativen Daten wie `-30t`, denn Regeln
 lesen nur die Werte der Bank.
 
 ### Ausschnitte aus Texten

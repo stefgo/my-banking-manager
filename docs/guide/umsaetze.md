@@ -153,7 +153,8 @@ einem Import kannst du dort auch [endgültig löschen](einstellungen.md#endgült
 Überweist du Geld von einem eigenen Konto auf ein anderes, gibt es zwei Umsätze. **Mit Umsatz
 verknüpfen** in den Details verbindet sie als Gegenbuchung, auch zwischen zwei Bankkonten oder mit
 einer Abbuchung, die MBM für PayPal ergänzt hat. In den Details beider Umsätze springst du dann unter
-„Gegenbuchung“ zur anderen Seite.
+„Gegenbuchung“ zur anderen Seite. In der Liste tragen Umsätze mit Gegenbuchung ein **Verknüpfungssymbol**,
+sein Hinweis nennt das andere Konto. `ist:verknüpft` in der [Suche](#suche) findet sie alle.
 
 MBM schlägt Umsätze deiner anderen Konten vor, deren Betrag **genau entgegengesetzt** ist: zuerst die,
 bei denen die IBAN zum anderen Konto passt, dann die mit dem nächsten Datum. Vorgemerkte Umsätze,
@@ -266,6 +267,7 @@ Das ⓘ daneben zeigt die ganze Syntax.
 | `umsatzart:lastschrift` · `art:karten*` | nur in der Umsatzart der Bank; ohne Feld sucht MBM nicht darin |
 | `konto:giro` · `kategorie:Wohnen` | Konto oder Gruppe, Kategorie samt Unterkategorien |
 | `ist:neu` | nur neue Umsätze |
+| `ist:verknüpft` | nur Umsätze mit [Gegenbuchung](#umsätze-verknüpfen) |
 | `>50` · `<=12,99` · `<-100` | Betrag; negativ heißt Ausgabe |
 | `datum:3.2026` · `datum>=1.3.2026` | im März 2026, ab dem 1. März 2026 |
 | `datum:-30t` · `-2w` · `-3m` · `-1j` | letzte 30 Tage, 2 Wochen, 3 Monate, 1 Jahr |
@@ -273,7 +275,7 @@ Das ⓘ daneben zeigt die ganze Syntax.
 
 `UND`, `ODER` und `NICHT` (oder `AND`, `OR`, `NOT`) schreibst du in Großbuchstaben; Klammern
 gruppieren. Die Felder gibt es auch mit englischen Namen: `counterparty:`, `purpose:`,
-`type:`, `account:`, `category:` (`cat:`), `amount:`, `date:` und `is:new`. Ebenso die Zeiträume: `today`,
+`type:`, `account:`, `category:` (`cat:`), `amount:`, `date:`, `is:new` und `is:linked`. Ebenso die Zeiträume: `today`,
 `yesterday`, `week`, `month`, `quarter`, `year`, mit `last…` davor (`lastmonth`), und `-30d`, `-1y`. Ein Datum in der Suche ersetzt den Zeitraum-Filter. ++esc++ leert das Feld.
 
 ## Am Handy

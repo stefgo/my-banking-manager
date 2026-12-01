@@ -137,6 +137,26 @@ describe("linking", () => {
     });
 });
 
+describe("the list", () => {
+    it("names the account of the other side and finds linked bookings of every kind, as long as they are linked", async () => {
+        const a = book(giro, "2026-11-10", -5000);
+        const b = book(savings, "2026-11-10", 5000);
+        const atm = book(giro, "2026-11-11", -2000);
+        book(giro, "2026-11-12", -10);
+        await link(a, b);
+        const made = (await api<Transaction>("POST", `/api/transactions/${atm}/counter`, { accountId: cash })).body;
+        const found = async () => (await all("&q=" + encodeURIComponent("ist:verknüpft"))).map((x) => [x.id, x.counterAccountId]).sort((x, y) => x[0]! - y[0]!);
+        expect(await found()).toEqual([[a, savings], [b, giro], [atm, cash], [made.id, giro]]);
+        // Being new does not change with a link
+        db().prepare("INSERT INTO transaction_unread (user_id, transaction_id) VALUES (1, ?)").run(a);
+        expect((await all("&q=" + encodeURIComponent("ist:neu ist:verknüpft"))).map((x) => x.id)).toEqual([a]);
+        await unlink(a, "keep");
+        expect((await found()).map((x) => x[0])).toEqual([atm, made.id]);
+        expect(await one(a)).toMatchObject({ counterAccountId: null, unread: true });
+        expect((await all("&q=" + encodeURIComponent("-ist:verknüpft")))).toHaveLength(3);
+    });
+});
+
 describe("taking a pair apart", () => {
     it("needs a decision", async () => {
         const a = book(giro, "2026-11-10", -5000);

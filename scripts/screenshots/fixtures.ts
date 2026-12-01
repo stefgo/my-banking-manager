@@ -275,6 +275,7 @@ function book(b: Booking): Transaction | null {
         importId: null,
         counterTransactionId: b.counterOf ?? null,
         counterRole: b.counterOf ? "created" : null,
+        counterAccountId: b.counterOf ? transactions.find((x) => x.id === b.counterOf)!.accountId : null,
         isReturn: false,
         returnReason: "",
         returnOfId: null,
@@ -291,6 +292,8 @@ function book(b: Booking): Transaction | null {
         deletedAt: null,
     };
     transactions.push(t);
+    const origin = transactions.find((x) => x.id === b.counterOf);
+    if (origin) Object.assign(origin, { counterTransactionId: t.id, counterRole: "origin", counterAccountId: t.accountId });
     return t;
 }
 
@@ -488,6 +491,7 @@ function targetOf(t: Transaction) {
         accountIban: a.iban,
         bookingDate: t.bookingDate,
         unread: t.unread,
+        linked: t.counterTransactionId !== null,
     });
 }
 

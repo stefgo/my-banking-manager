@@ -1631,4 +1631,9 @@ label.bank-item input[type="checkbox"] { width: 16px; height: 16px; accent-color
     display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%;
     background: var(--iris); vertical-align: 1px;
 }
+/* A long name is cut, never the link symbol behind it */
+.tx-name.has-link { display: flex; align-items: center; }
+.tx-name.has-link > * { flex: none; }
+.tx-name.has-link > .tx-name-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tx-name .tx-link { display: inline-flex; margin-left: 7px; color: var(--faint); }
 .tx.is-new .tx-name { font-weight: 650; }

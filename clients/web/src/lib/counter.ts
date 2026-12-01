@@ -10,6 +10,14 @@ export const isLinkable = (tx: Transaction): boolean =>
 /** Two bookings that can be linked to each other. */
 export const canLinkPair = (a: Transaction, b: Transaction): boolean => isLinkable(a) && isLinkable(b) && a.accountId !== b.accountId && a.amount === -b.amount;
 
+/** What the link symbol of a booking says; `account` is the name of the other side's account. */
+export function linkTitle(tx: Transaction, account: string | undefined): string {
+    const name = account ?? "einem anderen Konto";
+    if (tx.counterRole === "origin") return `Gegenbuchung in ${name}`;
+    if (tx.counterRole === "created") return `Gegenbuchung zu ${name}`;
+    return `Verknüpft mit ${name}`;
+}
+
 /** The booking that "Gegenbuchung löschen" deletes: the one MBM made, or of linked ones the other. */
 export const counterToDelete = (tx: Transaction, partner: Transaction): Transaction => (tx.counterRole === "created" ? tx : partner);
 
