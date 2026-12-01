@@ -188,9 +188,11 @@ eines dieser Merkmale:
 |---|---|
 | Einer der beiden nennt die IBAN des anderen Kontos, der andere nennt keine fremde | höchstens 5 Tage |
 | Dazu tragen beide dieselbe Referenz | höchstens 10 Tage |
+| [PayPal](konten.md#abbuchungen-die-mbm-ergänzt): eine ergänzte Abbuchung oder eine Auszahlung, und der andere Umsatz nennt „PayPal“ in Gegenseite oder Zweck | Bank 0 bis 8 Tage nach PayPal |
 
 Gleicher Betrag und Tag allein genügen nie. Passen mehrere Umsätze, gewinnt der mit dem nächsten Tag; sind zwei
-gleich nah, verknüpft MBM keinen. Vorgemerkte Umsätze prüft MBM, sobald sie gebucht sind. Jeder Umsatz wird einmal
+gleich nah, verknüpft MBM keinen. Bei PayPal muss es genau einer sein; sonst entscheidet der Händler, wenn ihn die
+Bank im Text nennt. Vorgemerkte Umsätze prüft MBM, sobald sie gebucht sind. Jeder Umsatz wird einmal
 geprüft: Ein Paar, das du löst, verknüpft kein Abruf wieder. Kategorien ändert auch das nicht.
 
 In den Details steht „automatisch verknüpft“, `ist:autoverknüpft` in der [Suche](#suche) findet diese Umsätze.

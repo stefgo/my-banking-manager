@@ -35,7 +35,7 @@ import { evaluateNew, writeRuleCategories, writeRuleTexts } from "./rules.js";
 import { cleanIban, inheritReturnCategories, linkReturns } from "./returns.js";
 import { getTransaction, releaseCounter } from "./transactions.js";
 import { deriveFunding } from "./paypalfunding.js";
-import { autoLinkCounters } from "./counterlink.js";
+import { autoLinkCounters, releaseOutdated } from "./counterlink.js";
 import { linkBookedTransfers } from "./transfers.js";
 import { markNew, markNewFor } from "./unread.js";
 
@@ -346,13 +346,15 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         // Transfers from MBM find their booking by the end-to-end ID
         linkBookedTransfers(db, accountId);
 
+        const toCheck = [...newIds, ...adoptedIds];
         if (balance) {
             if (isPaypalAccount(db, accountId)) {
                 // Rules run over the bookings MBM adds as over those of the bank
-                const { toRule } = deriveFunding(db, accountId, balance.booked, newIds);
+                const { toRule, toLink } = deriveFunding(db, accountId, balance.booked, newIds);
                 const added = evaluateNew(db, toRule);
                 writeRuleCategories(db, added);
                 writeRuleTexts(db, added);
+                toCheck.push(...toLink, ...releaseOutdated(db, toLink));
             }
             db.prepare(
                 `INSERT INTO balances (account_id, amount, currency, booked_at, pending, available, credit_line, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -361,7 +363,7 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
             alignBankBalance(db, accountId, balance.booked);
         }
         // Each booking is checked once, when a fetch brings it as booked
-        autoLinkCounters(db, [...newIds, ...adoptedIds]);
+        autoLinkCounters(db, toCheck);
         return { newTransactions: newBooked, newIds };
     })();
 }

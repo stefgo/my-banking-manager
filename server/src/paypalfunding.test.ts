@@ -5,7 +5,8 @@ import { generateKeyPairSync, randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createEmbeddedConnector } from "@mbm/connector-enablebanking/embedded";
 import { fakeEnableBanking, PAYPAL, paypalAccount, type FakeAccount, type FakeEnableBanking } from "@mbm/connector-enablebanking/testing";
-import type { BankConnection, CategoryList, OfferedAccount, Rule, SyncRun } from "@mbm/shared";
+import { ConnectorTransaction, type BankConnection, type CategoryList, type OfferedAccount, type Rule, type SyncRun } from "@mbm/shared";
+import { applyFetch } from "./services/fetchimport.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
 type Api = Awaited<ReturnType<typeof setUpSignedIn>>["api"];
@@ -314,5 +315,130 @@ describe("where the money of PayPal payments came from", () => {
         const accountId = await paypal();
         await sync();
         expect(added(accountId)).toEqual([]);
+    });
+});
+
+describe("linking with the bank account", () => {
+    const giro = () =>
+        Number(
+            t.vault.database.prepare("INSERT INTO accounts (kind, name, icon, color, position, created_at, iban) VALUES ('giro', 'Giro', 'landmark', 'blue', 0, '2026-01-01T00:00:00Z', 'DE02700543060001234567')").run().lastInsertRowid,
+        );
+    const atBank = (days: number, amount: number, over: Record<string, unknown> = {}) => ({
+        bookingDate: ago(days), valueDate: ago(days), amount, currency: "EUR", status: "booked", counterpartyName: "PayPal Europe S.a.r.l. et Cie S.C.A", ultimateParty: "", counterpartyIban: "LU89751000135104200E",
+        counterpartyBic: null, remittance: "", endToEndId: null, mandateId: null, creditorId: null, bookingText: "", bankReference: null, isReturn: false, returnReason: "", ...over,
+    });
+    const fetched = (id: number, ...txs: unknown[]) => applyFetch(t.vault.database, id, ConnectorTransaction.array().parse(txs), null, null);
+    /** The pairs, as the amount on the bank account and the kind of booking at PayPal. */
+    const pairs = (bankAccount: number) =>
+        t.vault.database
+            .prepare(
+                `SELECT g.amount, p.booking_text AS kind, p.amount AS back, g.counter_auto AS auto FROM transactions g JOIN transactions p ON p.id = g.counter_transaction_id
+                 WHERE g.account_id = ? AND p.counter_transaction_id = g.id ORDER BY g.booking_date, g.id`,
+            )
+            .all(bankAccount) as { amount: number; kind: string; back: number; auto: number }[];
+    const PAYMENT = () => booking("A", 10, "19.99", "DBIT", "PAYMENT", { name: "Spotify AB" });
+
+    it.each(["PayPal first", "bank first"])("links an added debit with the bank's debit, %s", async (order) => {
+        account.transactions = [PAYMENT()];
+        const id = await paypal();
+        const bank = giro();
+        if (order === "PayPal first") await sync();
+        fetched(bank, atBank(8, -1999));
+        if (order !== "PayPal first") await sync();
+        expect(pairs(bank)).toEqual([{ amount: -1999, kind: "Abbuchung", back: 1999, auto: 1 }]);
+        // The payment itself stays what it is
+        expect(t.vault.database.prepare("SELECT counter_transaction_id AS c FROM transactions WHERE account_id = ? AND amount = -1999").get(id)).toEqual({ c: null });
+    });
+
+    it("waits for the debit of PayPal: another booking of the same amount does not count", async () => {
+        account.transactions = [PAYMENT()];
+        await paypal();
+        await sync();
+        const bank = giro();
+        fetched(bank, atBank(9, -1999, { counterpartyName: "Supermarkt", counterpartyIban: null }));
+        expect(pairs(bank)).toEqual([]);
+        fetched(bank, atBank(9, -1999, { counterpartyName: "Supermarkt", counterpartyIban: null }), atBank(8, -1999));
+        expect(pairs(bank)).toHaveLength(1);
+    });
+
+    it("links a payout and the debit of a repayment, but no credit of Pay in 30 days", async () => {
+        account.transactions = [
+            booking("L", 5, "40.00", "DBIT", "LOAN", PP),
+            booking("M", 7, "12.00", "DBIT", "MONEY_TRANSFER", {}),
+            booking("N", 8, "12.00", "CRDT", "PAYMENT", { name: "Freundin Fiktiv" }),
+            booking("P", 35, "40.00", "DBIT", "PAYMENT", { name: "Möbel Muster" }),
+        ];
+        await paypal();
+        await sync();
+        const bank = giro();
+        fetched(bank, atBank(33, -4000), atBank(6, 1200), atBank(3, -4000, { remittance: "Rückzahlung" }));
+        expect(pairs(bank)).toEqual([
+            { amount: 1200, kind: "Auszahlung auf Bankkonto", back: -1200, auto: 1 },
+            { amount: -4000, kind: "Abbuchung", back: 4000, auto: 1 },
+        ]);
+    });
+
+    it("lets the shop decide between two payments of one amount", async () => {
+        account.transactions = [booking("B", 9, "9.99", "DBIT", "PAYMENT", { name: "Netflix B.V." }), booking("A", 10, "9.99", "DBIT", "PAYMENT", { name: "Spotify AB" })];
+        await paypal();
+        await sync();
+        const bank = giro();
+        fetched(bank, atBank(7, -999, { remittance: "Ihr Einkauf bei NETFLIX" }));
+        const partner = t.vault.database
+            .prepare("SELECT pay.counterparty_name AS shop FROM transactions g JOIN transactions p ON p.id = g.counter_transaction_id JOIN transactions pay ON pay.id = p.funding_of_id WHERE g.account_id = ?")
+            .all(bank);
+        expect(partner).toEqual([{ shop: "Netflix B.V." }]);
+        // Without a shop the two stay open
+        fetched(bank, atBank(7, -999, { remittance: "Ihr Einkauf bei NETFLIX" }), atBank(6, -999));
+        expect(pairs(bank)).toHaveLength(2);
+    });
+
+    it("takes a pair apart when the debit turns into Pay in 30 days, and links the debit of the repayment", async () => {
+        account.transactions = [booking("P", 33, "40.00", "DBIT", "PAYMENT", { name: "Möbel Muster" })];
+        await paypal();
+        await sync();
+        const bank = giro();
+        // MBM could not know better yet: PayPal's debit of the same amount from another purchase
+        fetched(bank, atBank(31, -4000));
+        expect(pairs(bank)).toHaveLength(1);
+        account.transactions.unshift(booking("L", 3, "40.00", "DBIT", "LOAN", PP));
+        await sync();
+        expect(pairs(bank)).toEqual([]);
+        fetched(bank, atBank(31, -4000), atBank(1, -4000, { remittance: "Rückzahlung" }));
+        expect(pairs(bank).map((p) => [p.amount, p.kind])).toEqual([[-4000, "Abbuchung"]]);
+    });
+
+    it("keeps a pair linked by hand when PayPal is worked out anew, and loses one whose debit goes", async () => {
+        account.transactions = [booking("P", 33, "40.00", "DBIT", "PAYMENT", { name: "Möbel Muster" })];
+        const id = await paypal();
+        await sync();
+        const bank = giro();
+        fetched(bank, atBank(20, -4000)); // too late for MBM
+        expect(pairs(bank)).toEqual([]);
+        const debit = added(id)[0]!;
+        const own = (t.vault.database.prepare("SELECT id FROM transactions WHERE account_id = ?").get(bank) as { id: number }).id;
+        expect((await api("POST", `/api/transactions/${own}/counter/link`, { transactionId: debit.id })).status).toBe(200);
+        account.transactions.unshift(booking("L", 3, "40.00", "DBIT", "LOAN", PP));
+        await sync();
+        expect(pairs(bank)).toEqual([{ amount: -4000, kind: "Später bezahlen", back: 4000, auto: 0 }]);
+        t.vault.database.prepare("DELETE FROM transactions WHERE id = ?").run(debit.id);
+        const list = (await api<{ items: { counterTransactionId: number | null; counterRole: string | null }[] }>("GET", `/api/transactions?scope=account:${bank}&range=all`)).body.items;
+        expect(list).toMatchObject([{ counterTransactionId: null, counterRole: null }]);
+    });
+
+    it("looks for a new other side when the amount of a debit changes", async () => {
+        // 5.00 are in the balance once the refund is known: the debit shrinks from 19.99 to 14.99
+        account.transactions = [PAYMENT()];
+        const id = await paypal();
+        await sync();
+        const bank = giro();
+        fetched(bank, atBank(8, -1999));
+        expect(pairs(bank)).toHaveLength(1);
+        account.transactions.push(booking("R", 12, "5.00", "CRDT", "REFUND", { name: "Shop A" }));
+        await sync();
+        expect(added(id).map((r) => r.amount)).toEqual([1499]);
+        expect(pairs(bank)).toEqual([]);
+        fetched(bank, atBank(8, -1999), atBank(7, -1499));
+        expect(pairs(bank).map((p) => [p.amount, p.back, p.auto])).toEqual([[-1499, 1499, 1]]);
     });
 });

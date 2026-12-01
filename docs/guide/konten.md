@@ -156,6 +156,8 @@ Saldo nach:
 - **Auszahlungen** aufs Bankkonto bekommen nie eine Abbuchung.
 - Ergänzte Buchungen stehen als normale Zeilen in der Liste und sind nie neu. In den Details steht
   „von MBM ergänzt“ und der Link zur Zahlung, bei der Zahlung der Link zu ihrer Abbuchung.
+- Die passende Lastschrift auf deinem Bankkonto oder deiner Karte [verknüpft](umsaetze.md#automatisch-beim-abruf)
+  MBM damit, ebenso eine Auszahlung mit ihrer Gutschrift.
 - Du kannst sie wie jeden Umsatz [löschen oder in Datum und Betrag
   ändern](umsaetze.md#buchungen-erfassen-ändern-und-löschen). Rechnet MBM nach einem Abruf neu,
   bleibt dein Betrag, eine gelöschte bleibt gelöscht. Das Datum folgt ihrer Zahlung, solange du ihm
