@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type MouseHandlerDataParam } from "recharts";
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, usePlotArea, useYAxisDomain, type MouseHandlerDataParam } from "recharts";
 import type { AccountScope, TxDateBounds, TxRange } from "@mbm/shared";
 import type { FlowDay } from "../lib/listFlows";
 import { useFlows, useForecast, useSeries } from "../lib/queries";
@@ -148,12 +148,17 @@ function BalanceSeriesChart({
                     {/* No accessibility layer: it makes the chart a tab stop (tabIndex 0) that takes focus on click */}
                     <AreaChart data={points} margin={MARGIN} accessibilityLayer={false} onClick={onPick && pickFrom(points, "day", onPick)}>
                         {chartDefs(id)}
+                        <ForecastGradients id={id} points={points} />
                         <XAxis dataKey="date" tickFormatter={tick} tickLine={false} axisLine={false} minTickGap={40} tick={TICK} />
                         <YAxis orientation="right" tickFormatter={shortEuro} tickLine={false} axisLine={false} width={AXIS_WIDTH} domain={["auto", "auto"]} tick={TICK} />
                         {chartTooltip("day", { stroke: "var(--faint)" })}
-                        {hasForecast && toleranceArea()}
-                        {balanceArea(id, "day")}
-                        {hasForecast && forecastArea()}
+                        {balanceArea(id, "day", "z")}
+                        {hasForecast && forecastFill(id)}
+                        {hasForecast && toleranceArea(id)}
+                        {hasForecast && forecastArea(id)}
+                        {/* Where the balance turns negative, if it does */}
+                        <ReferenceLine y={0} ifOverflow="discard" stroke="var(--faint)" strokeOpacity={0.6} strokeWidth={1} />
+                        {hasForecast && <ReferenceLine x={series.data?.points.at(-1)?.date} stroke="var(--line)" strokeWidth={1} />}
                     </AreaChart>
                 </ResponsiveContainer>
             )}
@@ -300,6 +305,50 @@ function pickFrom(points: readonly ChartPoint[], group: SeriesGroup, onPick: Pic
     };
 }
 
+/** Strongest tint of the fill. */
+const TINT = 0.34;
+
+/** Where the fill of a day of the forecast ends: at the limit of the tolerance next to zero, without tolerance at the balance. */
+function fillEnd(p: ChartPoint): number | undefined {
+    if (!p.range) return p.forecast;
+    const [low, high] = p.range;
+    return low > 0 ? low : high < 0 ? high : 0;
+}
+
+/**
+ * `z`: the fill between a line and zero, transparent at zero, shared by past and forecast so that they meet.
+ * `b`: the tint of the tolerance, each day the color `z` has at the limit next to zero.
+ */
+function ForecastGradients({ id, points }: { id: string; points: readonly ChartPoint[] }) {
+    const plot = usePlotArea();
+    const domain = useYAxisDomain();
+    if (!plot || !domain) return null;
+    const [low, high] = [Number(domain[0]), Number(domain.at(-1))];
+    if (!(high > low)) return null;
+    // Outside the plot, the edge next to zero stands for it
+    const zero = Math.min(1, Math.max(0, high / (high - low)));
+    // The same amount above and below zero is equally strong
+    const tintAt = (part: number) => (TINT * Math.abs(part - zero)) / Math.max(zero, 1 - zero);
+    const days = points.flatMap((p, i) => {
+        const end = p.range && fillEnd(p);
+        return end === undefined ? [] : [{ at: i / (points.length - 1), tint: tintAt((high - end) / (high - low)) }];
+    });
+    return (
+        <defs>
+            <linearGradient id={`z${id}`} gradientUnits="userSpaceOnUse" x1={0} x2={0} y1={plot.y} y2={plot.y + plot.height}>
+                {[0, zero, 1].map((part, i) => (
+                    <stop key={i} offset={part} stopColor="var(--iris)" stopOpacity={tintAt(part)} />
+                ))}
+            </linearGradient>
+            <linearGradient id={`b${id}`} gradientUnits="userSpaceOnUse" x1={plot.x} x2={plot.x + plot.width} y1={0} y2={0}>
+                {days.map((d) => (
+                    <stop key={d.at} offset={d.at} stopColor="var(--iris)" stopOpacity={d.tint} />
+                ))}
+            </linearGradient>
+        </defs>
+    );
+}
+
 // Plain functions, not components: Recharts reads its own elements among the chart's children
 
 function chartDefs(id: string) {
@@ -370,14 +419,16 @@ function flowTooltip(group: SeriesGroup) {
     );
 }
 
-function balanceArea(id: string, group: SeriesGroup) {
+/** `fill`: the gradient of the area; it always reaches to the zero line, or to the edge next to it. */
+function balanceArea(id: string, group: SeriesGroup, fill = "f") {
     return (
         <Area
             type="monotone"
             dataKey="balance"
             stroke={`url(#s${id})`}
             strokeWidth={2.4}
-            fill={`url(#f${id})`}
+            fill={`url(#${fill}${id})`}
+            fillOpacity={fill === "f" ? undefined : 1}
             isAnimationActive={!reducedMotion()}
             // Averages are few: each one gets a visible point
             dot={group === "day" ? false : { r: 3, fill: "var(--glacier)", stroke: "var(--surface)", strokeWidth: 1.5 }}
@@ -386,35 +437,40 @@ function balanceArea(id: string, group: SeriesGroup) {
     );
 }
 
+/** Between zero and the limit of the tolerance next to it. */
+function forecastFill(id: string) {
+    return <Area type="monotone" dataKey={fillEnd} stroke="none" fill={`url(#z${id})`} fillOpacity={1} isAnimationActive={false} activeDot={false} />;
+}
+
 /** The tolerance of the forecast: a tint between two dim lines. */
-function toleranceArea() {
+function toleranceArea(id: string) {
     return (
         <Area
             type="monotone"
             dataKey="range"
-            stroke="var(--muted)"
-            strokeOpacity={0.45}
+            stroke={`url(#s${id})`}
+            strokeOpacity={0.32}
             strokeWidth={1}
-            fill="var(--iris)"
-            fillOpacity={0.14}
+            fill={`url(#b${id})`}
+            fillOpacity={1}
             isAnimationActive={false}
             activeDot={false}
         />
     );
 }
 
-/** Through the balance of every day, without swinging beyond it. */
-function forecastArea() {
+/** Continues the balance in its colors, through the balance of every day and without swinging beyond it. */
+function forecastArea(id: string) {
     return (
         <Area
             type="monotone"
             dataKey="forecast"
-            stroke="var(--muted)"
-            strokeWidth={1.8}
-            strokeDasharray="5 4"
+            stroke={`url(#s${id})`}
+            strokeWidth={2}
+            strokeDasharray="6 5"
             fill="none"
             isAnimationActive={false}
-            activeDot={{ r: 4, fill: "var(--muted)", stroke: "var(--surface)", strokeWidth: 2 }}
+            activeDot={{ r: 5, fill: "var(--glacier)", stroke: "var(--surface)", strokeWidth: 2 }}
         />
     );
 }

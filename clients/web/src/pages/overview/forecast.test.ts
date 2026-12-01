@@ -15,7 +15,7 @@ const base: ForecastResponse = {
 
 describe("forecast texts", () => {
     it("names the lowest balance, exactly only if it is today's", () => {
-        expect([lowestLabel(base), lowestAmount(base)]).toEqual(["Tiefster Stand am 18.11. ca.", "870 €"]);
+        expect([lowestLabel(base), lowestAmount(base)]).toEqual(["Tiefster Stand am 18.11. ca.", "870\u00a0€"]);
         const rising = { ...base, lowest: base.start };
         expect([lowestLabel(rising), lowestAmount(rising)]).toEqual(["Tiefster Stand heute,", fmt(214_012)]);
     });
