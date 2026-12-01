@@ -55,6 +55,8 @@ export interface FundingResult {
     removed: number;
     /** Bookings the rules are to run over: those added now and those that now stand for something else. */
     toRule: number[];
+    /** Bookings that may have a new other side on another account: those added now and those with another amount or meaning. */
+    toLink: number[];
 }
 
 /**
@@ -112,6 +114,7 @@ export function deriveFunding(db: Db, accountId: number, balance: number, newIds
     });
     let removed = 0;
     const toRule: number[] = [];
+    const toLink: number[] = [];
     // What a rule gave the booking as a debit does not go for the credit (and the other way round)
     const dropRuleCategory = db.prepare("DELETE FROM transaction_categories WHERE transaction_id = ? AND source = 'rule'");
     const dropRuleTexts = db.prepare("DELETE FROM transaction_edits WHERE transaction_id = ? AND source = 'rule'");
@@ -139,6 +142,7 @@ export function deriveFunding(db: Db, accountId: number, balance: number, newIds
         const same = amount === w.amount && date === w.of.booking_date;
         update.run(amount, date, same ? null : w.amount, same ? null : w.of.booking_date, a.id);
         if (amount !== a.counting_amount) followAmount(db, a.id, amount);
+        if (amount !== a.counting_amount || a.derived !== w.kind) toLink.push(a.id);
     }
 
     const insert = db.prepare(
@@ -155,6 +159,7 @@ export function deriveFunding(db: Db, accountId: number, balance: number, newIds
                 .lastInsertRowid,
         );
         toRule.push(id);
+        toLink.push(id);
     }
-    return { added: wanted.size, removed, toRule };
+    return { added: wanted.size, removed, toRule, toLink };
 }

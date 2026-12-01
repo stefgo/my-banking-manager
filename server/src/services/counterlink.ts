@@ -9,7 +9,7 @@
 import { foldText } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { cleanIban } from "./returns.js";
-import { BALANCE_ADJUSTMENT, linkCounter, LIVE, NOT_RETURNED } from "./transactions.js";
+import { BALANCE_ADJUSTMENT, linkCounter, LIVE, NOT_RETURNED, separateCounter } from "./transactions.js";
 
 export type LinkFeature = "reference" | "iban" | "paypal";
 
@@ -264,6 +264,12 @@ interface Row {
     counterparty_iban: string | null;
     reference: string;
     is_paypal: number;
+    /** What MBM added the booking for (PayPal). */
+    derived: string | null;
+    /** The connector's mark of a move of PayPal's own. */
+    transfer: string | null;
+    /** The payment an added booking belongs to: its shop, unless it is a move of PayPal's own. */
+    merchant: string | null;
 }
 
 /**
@@ -275,7 +281,9 @@ export function linkableBookings(db: Db, amounts?: readonly number[]): LinkBooki
         .prepare(
             `SELECT t.id, t.account_id, a.iban AS account_iban, t.amount, COALESCE(t.original_booking_date, t.booking_date) AS date,
                     t.counterparty_name, t.ultimate_party, t.remittance, t.counterparty_iban, t.reference,
-                    (c.connector = 'enablebanking' AND lower(c.aspsp) = 'paypal') AS is_paypal
+                    (c.connector = 'enablebanking' AND lower(c.aspsp) = 'paypal') AS is_paypal, json_extract(t.raw, '$.transfer') AS transfer,
+                    CASE WHEN t.funding_of_id IS NOT NULL THEN json_extract(t.raw, '$.derived') END AS derived,
+                    (SELECT CASE WHEN json_extract(p.raw, '$.transfer') IS NULL THEN p.counterparty_name END FROM transactions p WHERE p.id = t.funding_of_id) AS merchant
              FROM transactions t JOIN accounts a ON a.id = t.account_id LEFT JOIN bank_connections c ON c.id = a.connection_id
              WHERE t.counter_transaction_id IS NULL AND t.status = 'booked' AND t.amount <> 0 AND t.${LIVE} AND t.is_return = 0
                AND NOT (t.source = 'manual' AND t.counterparty_name = ?) AND ${NOT_RETURNED}
@@ -294,9 +302,31 @@ export function linkableBookings(db: Db, amounts?: readonly number[]): LinkBooki
         remittance: r.remittance,
         iban: r.counterparty_iban,
         reference: r.reference,
-        paypal: r.is_paypal ? "other" : null,
-        merchant: "",
+        paypal: paypalKind(r),
+        merchant: r.merchant ?? "",
     }));
+}
+
+/** Also in an account that is no longer fetched: what MBM added tells it. */
+function paypalKind(r: Row): LinkBooking["paypal"] {
+    if (r.derived === "funding") return "funding";
+    if (r.transfer === "payout") return "payout";
+    return r.is_paypal || r.derived !== null || r.transfer !== null ? "other" : null;
+}
+
+/**
+ * Takes apart the pairs MBM linked whose added PayPal booking (one of `ids`) has got another amount or
+ * meaning since; returns the other sides, which then look for a new one. Pairs linked by hand stay.
+ */
+export function releaseOutdated(db: Db, ids: readonly number[]): number[] {
+    const rows = db
+        .prepare(
+            `SELECT t.id, o.id AS other FROM transactions t JOIN transactions o ON o.id = t.counter_transaction_id
+             WHERE t.counter_auto = 1 AND t.id IN (SELECT value FROM json_each(?)) AND (t.amount <> -o.amount OR json_extract(t.raw, '$.derived') <> 'funding')`,
+        )
+        .all(JSON.stringify(ids)) as { id: number; other: number }[];
+    for (const r of rows) separateCounter(db, r.id);
+    return rows.map((r) => r.other);
 }
 
 export function ownIbans(db: Db): Set<string> {

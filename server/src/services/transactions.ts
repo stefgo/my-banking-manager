@@ -598,7 +598,7 @@ export function linkCounter(db: Db, txId: number, otherId: number, auto = false)
 }
 
 /** Takes away the link of a booking and its other side; both stay as they are. */
-function separateCounter(db: Db, id: number): void {
+export function separateCounter(db: Db, id: number): void {
     db.prepare("UPDATE transactions SET counter_transaction_id = NULL, counter_created = 0, counter_auto = 0 WHERE id = ? OR counter_transaction_id = ?").run(id, id);
 }
 
