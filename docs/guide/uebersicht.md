@@ -25,7 +25,15 @@ Von „Eingänge und Ausgaben“ kommst du mit dem [Filter](umsaetze.md#filter) 
 damit die Summe dort zur Karte passt. Abweichen kann sie nur durch Buchungen mit einem Datum in der Zukunft:
 Die Karte zählt bis heute, die Liste zeigt sie mit.
 
-Bei „Kontogruppen“ legst du für Gruppen ohne Konten und für Gruppen mit nur aufgelösten Konten getrennt
+Bei „Kontogruppen“ bestimmst du unter **Auswahl**, welche Gruppen die Karte zeigt:
+
+- **Nach Ebenen:** alle Gruppen ab einem Startknoten bis zur gewählten Tiefe. Neue Gruppen kommen von
+  selbst dazu.
+- **Einzeln:** genau die Gruppen und Untergruppen, die du anhakst, in der Reihenfolge der Seitenleiste.
+  Beim Umschalten sind die bisher gezeigten schon angehakt. Die Summe einer Gruppe enthält weiter alle
+  ihre Untergruppen, auch nicht angehakte.
+
+Mit „Nach Ebenen“ legst du für Gruppen ohne Konten und für Gruppen mit nur aufgelösten Konten getrennt
 fest, ob die Karte sie anzeigt, ausblendet oder nur diese zeigt. Untergruppen zählen dabei mit. Steht
 beides auf „Nur diese“, zeigt die Karte beide Arten. Fehlt eine übergeordnete Gruppe in der Karte, rücken
 ihre Untergruppen auf.

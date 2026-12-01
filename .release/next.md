@@ -31,7 +31,8 @@ Nothing inside an HTML comment is published.
 
 - **Karte „Kontogruppen“:** Sie zeigt nur noch Gruppen und Untergruppen mit ihren Summen. Einzelne Konten
   stehen nicht mehr darin. In den Einstellungen der Karte legst du fest, ob sie Gruppen ohne Konten und
-  Gruppen mit nur aufgelösten Konten anzeigt, ausblendet oder nur diese zeigt.
+  Gruppen mit nur aufgelösten Konten anzeigt, ausblendet oder nur diese zeigt. Mit „Einzeln“ wählst du
+  stattdessen jede Gruppe und Untergruppe, die in der Karte stehen soll, selbst aus.
 - **„Zählt in Auswertungen“ je Kategorie:** Die Einstellung gilt nur noch für die Kategorie selbst und
   nicht mehr für ihre Unterkategorien. Umsätze ohne Kategorie zählen immer. Unterkategorien einer
   ausgenommenen Kategorie zählen nach dem Update wieder mit, auch in früheren Zeiträumen; schalte sie bei

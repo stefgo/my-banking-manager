@@ -2,7 +2,8 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Folder, Tag } from "lucide-react";
 import { CARD_LABELS, CARD_TYPES, routes, type Card, type CardGroupFilter, type CardType } from "@mbm/shared";
 import { call } from "../../lib/api";
-import { setCardsInCache, useAction, useProfile } from "../../lib/queries";
+import { setCardsInCache, useAccounts, useAction, useGroups, useProfile } from "../../lib/queries";
+import { groupRows, type GroupCardConfig } from "../../lib/tree";
 import { ui } from "../../lib/ui";
 import { Modal, Button } from "../../components/common";
 import { Ic } from "../../components/icons";
@@ -65,7 +66,8 @@ function CardForm({ card }: { card: Card }) {
     const [title, setTitle] = useState(card.title ?? "");
     const [cfg, setCfg] = useState<Record<string, unknown>>(card.config);
     const scopes = useScopeItems();
-    const groupItems = useMemo(() => [{ value: "top", label: "Oberste Ebene", top: true }, ...scopes.filter((x) => x.value.startsWith("group:"))], [scopes]);
+    const groupItems = useMemo(() => scopes.filter((x) => x.value.startsWith("group:")), [scopes]);
+    const rootItems = useMemo(() => [{ value: "top", label: "Oberste Ebene", top: true }, ...groupItems], [groupItems]);
     const cats = useCategoryItems();
     const allCats = useCategoryItems({ all: true });
     const action = useAction();
@@ -145,32 +147,37 @@ function CardForm({ card }: { card: Card }) {
                 )}
                 {card.type === "groups" && (
                     <>
-                        <Field id="cd-root" label="Startknoten">
-                            <ItemPicker
-                                id="cd-root"
-                                items={groupItems}
-                                value={cfg.rootGroupId == null ? "top" : `group:${String(cfg.rootGroupId)}`}
-                                onPick={(v) => set("rootGroupId", v === "top" ? null : Number(v.slice(6)))}
-                                placeholder="Gruppe suchen …"
-                                fallback={<Ic icon={Folder} size={14} />}
-                            />
-                        </Field>
-                        <div className="field">
-                            <label className="flabel" htmlFor="cd-depth">Tiefe</label>
-                            <select className="inp inp-sm" id="cd-depth" value={Number(cfg.depth)} onChange={(e) => set("depth", Number(e.target.value))}>
-                                {[1, 2, 3, 4].map((d) => <option key={d} value={d}>{d} {d === 1 ? "Ebene" : "Ebenen"}</option>)}
-                            </select>
-                        </div>
-                        {GROUP_FILTERS.map(({ key, label }) => (
-                            <div className="field" key={key}>
-                                <span className="flabel">{label}</span>
-                                <div className="seg" role="group" aria-label={label} style={{ justifySelf: "start" }}>
-                                    {(Object.keys(GROUP_FILTER_LABELS) as CardGroupFilter[]).map((f) => (
-                                        <button key={f} type="button" aria-pressed={cfg[key] === f} onClick={() => set(key, f)}>{GROUP_FILTER_LABELS[f]}</button>
-                                    ))}
+                        <GroupSelection items={groupItems} cfg={cfg as unknown as GroupCardConfig} onChange={(ids) => set("groupIds", ids)} />
+                        {cfg.groupIds === null && (
+                            <>
+                                <Field id="cd-root" label="Startknoten">
+                                    <ItemPicker
+                                        id="cd-root"
+                                        items={rootItems}
+                                        value={cfg.rootGroupId == null ? "top" : `group:${String(cfg.rootGroupId)}`}
+                                        onPick={(v) => set("rootGroupId", v === "top" ? null : Number(v.slice(6)))}
+                                        placeholder="Gruppe suchen …"
+                                        fallback={<Ic icon={Folder} size={14} />}
+                                    />
+                                </Field>
+                                <div className="field">
+                                    <label className="flabel" htmlFor="cd-depth">Tiefe</label>
+                                    <select className="inp inp-sm" id="cd-depth" value={Number(cfg.depth)} onChange={(e) => set("depth", Number(e.target.value))}>
+                                        {[1, 2, 3, 4].map((d) => <option key={d} value={d}>{d} {d === 1 ? "Ebene" : "Ebenen"}</option>)}
+                                    </select>
                                 </div>
-                            </div>
-                        ))}
+                                {GROUP_FILTERS.map(({ key, label }) => (
+                                    <div className="field" key={key}>
+                                        <span className="flabel">{label}</span>
+                                        <div className="seg" role="group" aria-label={label} style={{ justifySelf: "start" }}>
+                                            {(Object.keys(GROUP_FILTER_LABELS) as CardGroupFilter[]).map((f) => (
+                                                <button key={f} type="button" aria-pressed={cfg[key] === f} onClick={() => set(key, f)}>{GROUP_FILTER_LABELS[f]}</button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                ))}
+                            </>
+                        )}
                     </>
                 )}
                 {has("period") && (
@@ -195,6 +202,65 @@ function CardForm({ card }: { card: Card }) {
                 </div>
             </form>
         </Modal>
+    );
+}
+
+/**
+ * Whether the card follows the levels of the tree (`null`) or shows just picked groups. Picking starts
+ * with the groups the card shows so far, and a choice survives switching back and forth.
+ */
+function GroupSelection({ items, cfg, onChange }: { items: PickItem[]; cfg: GroupCardConfig; onChange: (ids: number[] | null) => void }) {
+    const groups = useGroups().data;
+    const accounts = useAccounts().data;
+    const [last, setLast] = useState(cfg.groupIds);
+    const ids = cfg.groupIds;
+    // Dissolved groups do not count and are dropped with the next change
+    const values = (ids ?? []).map((id) => `group:${id}`).filter((v) => items.some((x) => x.value === v));
+    const pick = (next: number[]) => {
+        setLast(next);
+        onChange(next);
+    };
+    const start = () => {
+        if (ids !== null || !groups || !accounts) return;
+        // Like the card: a dissolved start node counts as the top level
+        const rootGroupId = groups.some((g) => g.id === cfg.rootGroupId) ? cfg.rootGroupId : null;
+        pick(last ?? groupRows(groups, accounts, { ...cfg, rootGroupId }).map((r) => r.group.id));
+    };
+    const toggle = (v: string) => pick((values.includes(v) ? values.filter((x) => x !== v) : [...values, v]).map((x) => Number(x.slice(6))));
+    const names = items.filter((x) => values.includes(x.value)).map((x) => x.label);
+    return (
+        <>
+            <div className="field">
+                <span className="flabel">Auswahl</span>
+                <div className="seg" role="group" aria-label="Auswahl" style={{ justifySelf: "start" }}>
+                    <button type="button" aria-pressed={ids === null} onClick={() => onChange(null)}>Nach Ebenen</button>
+                    <button
+                        type="button"
+                        aria-pressed={ids !== null}
+                        // The groups shown so far are known only with the accounts
+                        disabled={!groups || !accounts}
+                        onClick={start}
+                    >
+                        Einzeln
+                    </button>
+                </div>
+            </div>
+            {ids !== null && (
+                <Field id="cd-groups" label="Kontogruppen">
+                    <Picker
+                        items={items}
+                        selected={values}
+                        onPick={toggle}
+                        placeholder="Gruppe suchen …"
+                        trigger={
+                            <PickerButton id="cd-groups" set={names.length > 0} icon={<Ic icon={Folder} size={14} />}>
+                                {names.length === 0 ? "Gruppen wählen" : names.length === 1 ? names[0] : `${names.length} Gruppen`}
+                            </PickerButton>
+                        }
+                    />
+                </Field>
+            )}
+        </>
     );
 }
 
