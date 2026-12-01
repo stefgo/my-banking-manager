@@ -1,10 +1,10 @@
 // Standing orders and scheduled transfers as last fetched from the banks. The bank is the
 // source: a fetch replaces the orders of an account, nothing is edited here. From them come the
-// list, the single runs of the coming days and the forecast of the balance.
+// list, the single runs of the coming days and those the forecast of the balance counts on.
 
 import {
     addDaysIso, nextStandingOrderDate, standingOrderDates, toBankingDay, todayIso,
-    type AccountScope, type ConnectorAccountCapabilities, type ConnectorScheduledTransfer, type ConnectorStandingOrder, type Order, type OrderAccount, type Recurrence, type UpcomingOrder,
+    type AccountScope, type ConnectorAccountCapabilities, type ConnectorScheduledTransfer, type ConnectorStandingOrder, type ForecastKnown, type Order, type OrderAccount, type Recurrence, type UpcomingOrder,
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { accountsInScope } from "./accounts.js";
@@ -112,10 +112,10 @@ export function orderRow(db: Db, kind: "standing" | "scheduled", id: number): St
     return db.prepare(`SELECT * FROM ${kind === "standing" ? "standing_orders" : "scheduled_transfers"} WHERE id = ?`).get(id) as StandingRow | ScheduledRow | undefined;
 }
 
-const normIban = (s: string): string => s.replace(/\s/g, "").toUpperCase();
+export const normIban = (s: string): string => s.replace(/\s/g, "").toUpperCase();
 
 /** IBAN → account id of the accounts in MBM. */
-function ownIbans(db: Db): Map<string, number> {
+export function ownIbans(db: Db): Map<string, number> {
     const rows = db.prepare("SELECT id, iban FROM accounts WHERE iban IS NOT NULL AND iban <> ''").all() as { id: number; iban: string }[];
     return new Map(rows.map((r) => [normIban(r.iban), r.id]));
 }
@@ -215,36 +215,21 @@ export function upcomingOrders(db: Db, scope: AccountScope, days: number, count:
 }
 
 /**
- * The balance of the accounts `ids` on the `days` days after today, if only the known orders
- * run. An order debits its account and credits the payee if that is an account in MBM, so an
- * order between two accounts of `ids` changes nothing. Empty if no order falls into the days.
+ * The runs of all orders between `from` and `to` for the forecast, with their sign. An order debits its account and
+ * credits the payee if that is an account in MBM, so it may stand for two payments.
  */
-export function forecast(db: Db, ids: number[], balance: number, days: number, today = todayIso()): { date: string; balance: number }[] {
-    if (ids.length === 0 || days < 1) return [];
-    const inScope = new Set(ids);
+export function knownRuns(db: Db, from: string, to: string): ForecastKnown[] {
     const own = ownIbans(db);
-    const from = addDaysIso(today, 1);
-    const to = addDaysIso(today, days);
-    const deltas = new Map<string, number>();
-    let any = false;
-    const add = (r: BaseRow, date: string) => {
-        const payee = own.get(normIban(r.payee_iban));
-        const delta = (inScope.has(r.account_id) ? -r.amount : 0) + (payee !== undefined && payee !== r.account_id && inScope.has(payee) ? r.amount : 0);
-        if (inScope.has(r.account_id) || (payee !== undefined && inScope.has(payee))) any = true;
-        deltas.set(date, (deltas.get(date) ?? 0) + delta);
-    };
-    // All orders, not only those of `ids`: an order of another account may pay into one of them
+    const ibans = new Map([...own].map(([iban, id]) => [id, iban]));
     const { standing, scheduled } = rowsOf(db);
-    for (const r of standing) for (const d of standingOrderDates(recurrence(r), from, to)) add(r, d);
-    for (const r of scheduled) {
-        const d = scheduledDate(r);
-        if (d >= from && d <= to) add(r, d);
-    }
-    if (!any) return [];
-    const points: { date: string; balance: number }[] = [];
-    for (let date = from; date <= to; date = addDaysIso(date, 1)) {
-        balance += deltas.get(date) ?? 0;
-        points.push({ date, balance });
-    }
-    return points;
+    const runs = (r: BaseRow, source: "standing" | "scheduled", date: string): ForecastKnown[] => {
+        const { accountId, payeeAccountId, payeeIban, payeeName } = baseOf(r, own);
+        const out: ForecastKnown[] = [{ accountId, date, amount: -r.amount, iban: normIban(payeeIban), name: payeeName, ownAccountId: payeeAccountId, source }];
+        if (payeeAccountId !== null) out.push({ accountId: payeeAccountId, date, amount: r.amount, iban: ibans.get(accountId) ?? null, name: payeeName, ownAccountId: accountId, source });
+        return out;
+    };
+    return [
+        ...standing.flatMap((r) => standingOrderDates(recurrence(r), from, to).flatMap((d) => runs(r, "standing", d))),
+        ...scheduled.map((r) => ({ r, date: scheduledDate(r) })).filter(({ date }) => date >= from && date <= to).flatMap(({ r, date }) => runs(r, "scheduled", date)),
+    ];
 }

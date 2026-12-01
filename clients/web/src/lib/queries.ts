@@ -44,9 +44,9 @@ const TOPIC_KEYS: Record<Topic, string[][]> = {
     devices: [["devices"]],
     activity: [["activity"]],
     connections: [["connections"], ["transfers", "accounts"]],
-    // The forecast of the balance series is made from the orders
-    orders: [["orders"], ["stats", "series"]],
-    transfers: [["transfers"]],
+    // The forecast counts on orders and on transfers that are not booked yet
+    orders: [["orders"], ["stats", "forecast"]],
+    transfers: [["transfers"], ["stats", "forecast"]],
     payees: [["transfer-payees"]],
     bankDirectory: [["bank-directory"], ["banks"], ["bank-of"]],
     // Marked on another device of this user: the counts and the marks in the lists
@@ -104,12 +104,15 @@ export const useTransactions = (q: TransactionQuery, enabled = true) =>
         enabled,
     });
 
-/** `forecastDays`: also the balance of that many days after today, from the known orders. */
-export const useSeries = (scope: AccountScope, days: number, range?: TxRange, span?: TxDateBounds, forecastDays = 0) =>
+export const useSeries = (scope: AccountScope, days: number, range?: TxRange, span?: TxDateBounds) =>
     useQuery({
-        queryKey: ["stats", "series", scope, days, range, span?.from, span?.to, forecastDays],
-        queryFn: () => call(routes.series, { query: { scope, days, range, from: span?.from, to: span?.to, forecastDays } }),
+        queryKey: ["stats", "series", scope, days, range, span?.from, span?.to],
+        queryFn: () => call(routes.series, { query: { scope, days, range, from: span?.from, to: span?.to } }),
     });
+
+/** The expected balance of the next 30 days. */
+export const useForecast = (scope: AccountScope, enabled = true) =>
+    useQuery({ queryKey: ["stats", "forecast", scope], queryFn: () => call(routes.forecast, { query: { scope } }), enabled });
 
 /** Income and expenses per day over the days of the balance series. */
 export const useFlows = (scope: AccountScope, days: number, range?: TxRange, span?: TxDateBounds) =>

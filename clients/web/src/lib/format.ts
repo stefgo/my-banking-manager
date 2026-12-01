@@ -39,6 +39,12 @@ export function dayLabel(iso: string, today = todayIso()): string {
 export const shortEuro = (cents: number): string =>
     (cents < 0 ? "−" : "") + new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 }).format(Math.abs(Math.round(cents / 100))) + " €";
 
+/** An estimate: "870 €", rounded to ten euros, small ones to one. */
+export function roughly(cents: number): string {
+    const step = Math.abs(cents) < 10_000 ? 100 : 1000;
+    return shortEuro(Math.round(cents / step) * step + 0);
+}
+
 /** Big amount with smaller decimals: ["4.812", ",37 €"]. */
 export function splitAmount(cents: number): [string, string] {
     const s = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(cents) / 100);

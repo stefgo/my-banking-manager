@@ -166,23 +166,22 @@ describe("orders", () => {
         expect(upcoming[0]).toMatchObject({ kind: "standing", payeeAccountId: ids.savings });
         expect((await api<{ items: unknown[] }>("GET", "/api/orders/upcoming?days=50&count=2")).body.items).toHaveLength(2);
 
-        type Series = { points: { date: string; balance: number }[]; forecast: { date: string; balance: number }[] };
-        const at = (s: Series, date: string) => s.forecast.find((p) => p.date === date)?.balance;
+        type Forecast = { start: { date: string; balance: number }; points: { date: string; balance: number }[]; lowest: { date: string; balance: number } };
+        const at = (f: Forecast, date: string) => f.points.find((p) => p.date === date)?.balance;
         // All accounts: the transfer to the own savings account changes nothing
-        const all = (await api<Series>("GET", "/api/stats/series?days=30&forecastDays=30")).body;
-        expect(all.points.at(-1)).toEqual({ date: "2026-11-17", balance: 250000 });
-        expect(all.forecast[0]!.date).toBe("2026-11-18");
-        expect(all.forecast).toHaveLength(30);
+        const all = (await api<Forecast>("GET", "/api/stats/forecast")).body;
+        expect(all.start).toEqual({ date: "2026-11-17", balance: 250000 });
+        expect(all.points[0]!.date).toBe("2026-11-18");
+        expect(all.points).toHaveLength(30);
         expect([at(all, "2026-11-30"), at(all, "2026-12-01"), at(all, "2026-12-07"), at(all, "2026-12-17")]).toEqual([250000, 165000, 121880, 121880]);
+        expect(all.lowest).toEqual({ date: "2026-12-07", balance: 121880 });
         // The paying account alone loses the transfer, the savings account gains it
-        const giro = (await api<Series>("GET", `/api/stats/series?scope=account:${ids.giro}&days=30&forecastDays=30`)).body;
+        const giro = (await api<Forecast>("GET", `/api/stats/forecast?scope=account:${ids.giro}`)).body;
         expect([at(giro, "2026-11-29"), at(giro, "2026-11-30"), at(giro, "2026-12-07")]).toEqual([200000, 180000, 51880]);
-        const savings = (await api<Series>("GET", `/api/stats/series?scope=account:${ids.savings}&days=30&forecastDays=30`)).body;
+        const savings = (await api<Forecast>("GET", `/api/stats/forecast?scope=account:${ids.savings}`)).body;
         expect([at(savings, "2026-11-29"), at(savings, "2026-11-30")]).toEqual([50000, 70000]);
-
-        // No forecast unless asked for, or when the series does not end today
-        expect((await api<Series>("GET", "/api/stats/series?days=30")).body.forecast).toEqual([]);
-        expect((await api<Series>("GET", "/api/stats/series?from=2026-10-01&to=2026-11-01&forecastDays=30")).body.forecast).toEqual([]);
+        // The balance series has none of it
+        expect(Object.keys((await api<object>("GET", "/api/stats/series?days=30")).body)).toEqual(["points"]);
     });
 
     it("drops the orders of a closed account", async () => {

@@ -224,6 +224,7 @@ const ANSWERS: Partial<Record<keyof typeof routes, Answer>> = {
     unreadCounts: () => fx.unreadCounts(),
     markRead: () => ({ changed: 0 }),
     series: (r) => fx.series(r.query as Parameters<typeof fx.series>[0]),
+    forecast: (r) => fx.forecast(r.query as Parameters<typeof fx.forecast>[0]),
     cashflow: (r) => fx.cashflow(r.query as Parameters<typeof fx.cashflow>[0]),
     flows: (r) => fx.flows(r.query as Parameters<typeof fx.flows>[0]),
     categorySums: (r) => fx.categorySums(r.query as Parameters<typeof fx.categorySums>[0]),
