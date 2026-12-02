@@ -1,7 +1,7 @@
 // Holds what exists only while the server is unlocked: the open database, the data key and the
 // field key. A user's password opens it; there is no separate passphrase.
 
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import type { FastifyBaseLogger as Logger } from "fastify";
 import type { ServerState } from "@mbm/shared";
@@ -49,6 +49,12 @@ export class Vault {
         readonly kdf: KdfParams = STRONG_KDF,
     ) {
         mkdirSync(config.dataDir, { recursive: true, mode: 0o700 });
+        // mkdir leaves an existing directory as it is (the Docker volume, an older install)
+        try {
+            chmodSync(config.dataDir, 0o700);
+        } catch {
+            log.warn("Could not restrict the data directory to its owner (chmod 700)");
+        }
         this.keyFile = path.join(config.dataDir, "keystore.json");
         this.keystore = new KeyStore(this.keyFile, kdf);
         this.keystore.check();

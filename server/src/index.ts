@@ -4,6 +4,9 @@ import { loadConfig } from "./config.js";
 import { createPrettyOutput } from "./logFormat.js";
 import { Vault } from "./vault.js";
 
+// Everything the server creates (database, WAL, key store, bank directory) is for its own user only
+process.umask(0o077);
+
 const config = loadConfig();
 const prettyOutput = process.stdout.isTTY ? await createPrettyOutput() : undefined;
 const logger = pino(

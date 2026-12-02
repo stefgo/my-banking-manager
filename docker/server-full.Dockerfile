@@ -63,7 +63,7 @@ COPY --from=build /app/connectors/fints/dist connectors/fints/dist
 COPY --from=build /app/connectors/enablebanking/package.json connectors/enablebanking/
 COPY --from=build /app/connectors/enablebanking/dist connectors/enablebanking/dist
 COPY --from=build /app/clients/web/dist clients/web/dist
-RUN mkdir -p /data && chown node:node /data
+RUN mkdir -p /data && chown node:node /data && chmod 700 /data
 USER node
 VOLUME /data
 EXPOSE 3040

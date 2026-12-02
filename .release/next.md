@@ -63,5 +63,9 @@ Nothing inside an HTML comment is published.
 - **Von der Übersicht zu den Umsätzen:** In der Karte „Eingänge und Ausgaben“ („Dieser Monat“) öffnet ein
   Klick auf einen Betrag oder auf „Umsätze“ genau die Umsätze, die sie zählt. „Kategorie im Monat“ öffnet
   ihre Kategorie jetzt mit dem Zeitraum und dem Konto der Karte.
+- **Dateirechte im Datenverzeichnis:** Der Server legt Datenbank, WAL-Dateien und BLZ-Verzeichnis jetzt nur
+  für seinen eigenen Benutzer an (`600`) und schränkt beim Start das Datenverzeichnis auf `700` ein, auch ein
+  schon vorhandenes. Bisher waren sie je nach System für andere Benutzer lesbar. Kann er die Rechte nicht
+  ändern, steht eine Warnung im Log. Siehe Technische Details → Dateirechte.
 - **Reihenfolge in der Seitenleiste:** „Suchen“ steht jetzt etwas abgesetzt unter der Navigation:
   Übersicht, Umsätze, Überweisen, Aufträge, Suchen. Das gilt auch für die eingeklappte Symbolleiste.
