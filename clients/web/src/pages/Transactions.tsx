@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowDownUp, BarChart3, CalendarDays, ChartColumn, ChartLine, ChartNoAxesCombined, ChartPie, Check, CheckCheck, ChevronDown, CircleDot, Folder, Landmark, Plus, RefreshCw, Search, Send, Tag, Wand2, X } from "lucide-react";
+import { ArrowDownUp, BarChart3, CalendarDays, ChartColumn, ChartLine, ChartNoAxesCombined, ChartPie, Check, CheckCheck, ChevronDown, CircleDot, Folder, Landmark, Link2, Plus, RefreshCw, Search, Send, Tag, Wand2, X } from "lucide-react";
 import { isActive, startSync, useConnections, useSyncRuns } from "../lib/bank";
 import { addDaysIso, dateBounds, groupCardNumber, groupIban, isClosed, isOffline, isValidIsoDate, parseTxQuery, routes, todayIso, TxRange, type AccountScope, type Transaction, type TxDateBounds } from "@mbm/shared";
 import { transactionsRoute } from "../router";
@@ -18,6 +18,7 @@ import { useAllNodes } from "../lib/usePruneViews";
 import { useTxHead } from "../lib/useTxHead";
 import type { TxHead } from "../lib/txHead";
 import { listFlows } from "../lib/listFlows";
+import { canLinkPair } from "../lib/counter";
 import { getUi, ui, useUi } from "../lib/ui";
 import { Amt, BalanceAmt, Button, Empty, Kbd, Modal, NoBankAccess } from "../components/common";
 import { Field } from "../components/form";
@@ -568,6 +569,7 @@ function TransactionList() {
                             </button>
                         }
                     />
+                    <LinkPicked txs={order.filter((t) => picked.has(t.id))} />
                     <ReadToggle txs={order.filter((t) => picked.has(t.id))} />
                     <button onClick={() => ui.pick(order.map((t) => t.id))}>Alle</button>
                     {selecting ? (
@@ -584,6 +586,18 @@ function TransactionList() {
                 </div>
             )}
         </>
+    );
+}
+
+/** Links the picked bookings, offered when exactly two that fit are picked. */
+function LinkPicked({ txs }: { txs: Transaction[] }) {
+    const [a, b] = txs;
+    if (txs.length !== 2 || !a || !b || !canLinkPair(a, b)) return null;
+    return (
+        <button onClick={() => ui.open({ kind: "linkCounter", txId: a.id, otherId: b.id })}>
+            <Ic icon={Link2} size={15} />
+            Verknüpfen
+        </button>
     );
 }
 

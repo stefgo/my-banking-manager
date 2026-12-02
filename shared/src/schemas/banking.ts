@@ -134,6 +134,8 @@ export const ReconcileResponse = z.object({
 
 export const TxStatus = z.enum(["booked", "pending"]);
 export const TxSource = z.enum(["bank", "manual", "import"]);
+export const CounterRole = z.enum(["origin", "created", "linked"]);
+export type CounterRole = z.infer<typeof CounterRole>;
 export const CategorySource = z.enum(["rule", "manual", "auto"]);
 
 export const TxEditField = z.enum(["counterparty", "remittance"]);
@@ -176,7 +178,10 @@ export const Transaction = z.object({
     status: TxStatus,
     source: TxSource,
     importId: Id.nullable(),
-    counterTransactionId: Id.nullable(),
+    counterTransactionId: Id.nullable().describe("The other side of a move between own accounts; both sides name each other"),
+    counterRole: CounterRole.nullable().describe("origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"),
+    counterAccountId: Id.nullable().describe("Account of the other side; null without one"),
+    counterAuto: z.boolean().describe("MBM found and linked the other side itself"),
     isReturn: z.boolean().describe("Gives back an earlier booking (return debit, cancellation)"),
     returnReason: z.string().describe("Reason code of the return as the bank sends it; \"\" if none"),
     returnOfId: Id.nullable().describe("The booking this return gives back"),
@@ -223,7 +228,7 @@ export const TransactionQuery = z.object({
         .describe(
             "Search: words (space = AND), \"phrases\", wildcards * and ?, UND/ODER/NICHT (or AND/OR/NOT, -word), parentheses, " +
                 "fields gegenseite: zweck: iban: konto: kategorie: betrag: datum: (or counterparty: purpose: account: category: amount: date:), " +
-                "comparisons > >= < <= = for amounts and dates, ist:neu (or is:new) for new bookings",
+                "comparisons > >= < <= = for amounts and dates, ist:neu (or is:new) for new bookings, ist:verknüpft (or is:linked) for those with a counter booking, ist:autoverknüpft (or is:autolinked) for those MBM linked itself",
         ),
     category: TxCategoryFilter,
     dir: TxDirFilter,
@@ -289,7 +294,71 @@ export const MarkReadResponse = z.object({ changed: z.number().int() });
 
 export const CounterBookingRequest = z.object({
     accountId: Id,
-    categoryId: Id.nullable().optional().describe("Category of both bookings. Missing: the preset category, if any. Null: none"),
+    categoryId: Id.nullable().optional().describe("Category of both bookings. Missing or null: none, the booking keeps its own"),
+});
+
+export const LinkCounterRequest = z.object({
+    transactionId: Id.describe("The booking of another account with the opposite amount"),
+});
+
+// ---------- Links among stored bookings ----------
+
+export const CounterLinkSummary = z.object({
+    auto: z.number().int().describe("Pairs MBM linked itself"),
+    manual: z.number().int().describe("Pairs linked by hand"),
+    created: z.number().int().describe("Pairs with a counter booking MBM made"),
+});
+export type CounterLinkSummary = z.infer<typeof CounterLinkSummary>;
+
+export const CounterLinkFeature = z
+    .enum(["reference", "iban", "paypal"])
+    .describe("reference: same end-to-end reference, and one side names the other's IBAN; iban: one side names the other's IBAN; paypal: an added debit or a payout, and the bank says PayPal");
+export type CounterLinkFeature = z.infer<typeof CounterLinkFeature>;
+
+export const CounterLinkSide = z.object({
+    transactionId: Id,
+    accountId: Id,
+    bookingDate: IsoDate,
+    amount: Cents,
+    counterparty: z.string().describe("As shown in the list"),
+    remittance: z.string().describe("As shown in the list"),
+});
+export type CounterLinkSide = z.infer<typeof CounterLinkSide>;
+
+export const CounterLinkPair = z.object({
+    key: z.string(),
+    out: CounterLinkSide,
+    in: CounterLinkSide,
+    feature: CounterLinkFeature,
+    sure: z.boolean().describe("The only pair for both bookings: selected by default. Otherwise one of them fits other bookings as well"),
+});
+export type CounterLinkPair = z.infer<typeof CounterLinkPair>;
+
+/** One side of a pair must be in the selection; what fits is judged among all bookings. */
+export const CounterLinkQuery = z.object({
+    scope: AccountScope.default("all"),
+    from: IsoDate.optional(),
+    to: IsoDate.optional(),
+});
+export const CounterLinkPreview = z.object({
+    pairs: z.array(CounterLinkPair).describe("Newest first"),
+    planHash: z.string().describe("Sent back with applyCounterLinks; a different result is refused"),
+});
+export type CounterLinkPreview = z.infer<typeof CounterLinkPreview>;
+export const ApplyCounterLinksRequest = z.object({
+    scope: AccountScope.default("all"),
+    from: IsoDate.optional(),
+    to: IsoDate.optional(),
+    planHash: z.string().min(1).max(128),
+    deviations: z.array(z.object({ key: z.string().max(50), selected: z.boolean() })).max(1_000_000).default([]).describe("Pairs whose choice differs from the one the preview made"),
+});
+export const ApplyCounterLinksResponse = z.object({ linked: z.number().int() });
+
+/** No default: nothing is deleted without a decision. */
+export const DeleteCounterQuery = z.object({
+    mode: z
+        .enum(["keep", "delete"])
+        .describe("keep: only separates the two, both stay; delete: also deletes the counter booking (of a pair MBM made always that one, of a linked pair the other booking)"),
 });
 
 export const Payee = z.object({ name: z.string(), iban: z.string().nullable(), uses: z.number().int() });
@@ -378,7 +447,6 @@ export const Category = z.object({
     color: ColorKey.nullable().describe("Empty for a subcategory: it takes the colour of its nearest ancestor with one"),
     position: z.number().int(),
     excludedFromStats: z.boolean(),
-    counterDefault: z.boolean().describe("Preset category of counter bookings; at most one category has it"),
     count: z.number().int().describe("Bookings in this category itself"),
     info: Info,
 });
@@ -409,7 +477,6 @@ export const UpdateCategoryRequest = z.object({
     icon: IconKey.optional(),
     color: ColorKey.nullable().optional(),
     excludedFromStats: z.boolean().optional(),
-    counterDefault: z.boolean().optional().describe("True makes this the preset of counter bookings and takes it from any other category"),
     info: Info.optional().describe("Replaces the own information as a whole"),
 });
 export const MoveCategoryRequest = z.object({

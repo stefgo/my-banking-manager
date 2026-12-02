@@ -104,6 +104,16 @@ export const useTransactions = (q: TransactionQuery, enabled = true) =>
         enabled,
     });
 
+/**
+ * Bookings of other accounts that can be linked to this one. Asked anew for each dialog and under no
+ * topic: once linked, the booking has no candidates any more and the server refuses the question.
+ */
+export const useCounterCandidates = (id: number, enabled: boolean) =>
+    useQuery({ queryKey: ["counter-candidates", id], queryFn: () => call(routes.counterCandidates, { params: { id } }), enabled, staleTime: 0, gcTime: 0 });
+
+/** Number of linked pairs of each kind. */
+export const useCounterLinkSummary = () => useQuery({ queryKey: ["transactions", "link-summary"], queryFn: () => call(routes.counterLinkSummary) });
+
 export const useSeries = (scope: AccountScope, days: number, range?: TxRange, span?: TxDateBounds) =>
     useQuery({
         queryKey: ["stats", "series", scope, days, range, span?.from, span?.to],

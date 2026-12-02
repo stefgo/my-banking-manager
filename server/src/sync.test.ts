@@ -207,13 +207,11 @@ describe("CSV import into a bank account", () => {
 });
 
 describe("fetching", () => {
-    it("fetches balances and bookings, applies rules and finds transfers", async () => {
+    it("fetches balances and bookings and applies rules; only they set a category, also for own accounts", async () => {
         const { ids } = await setUpAccess();
         const db = t.vault.database;
         const energy = (await api<{ id: number }>("POST", "/api/categories", { name: "Energie", parentId: null, icon: "zap", color: "amber" })).body.id;
         await api("POST", "/api/rules", { query: "Stadtwerke", categoryId: energy });
-        const transfer = (await api<{ id: number }>("POST", "/api/categories", { name: "Umbuchung", parentId: null, icon: "repeat", color: "neutral" })).body.id;
-        db.prepare("UPDATE categories SET counter_default = 1 WHERE id = ?").run(transfer);
 
         const started = await api<Run[]>("POST", "/api/sync", {});
         expect(started.status).toBe(200);
@@ -224,10 +222,10 @@ describe("fetching", () => {
         expect(txsOf(ids.giro!)).toEqual([
             { amount: 250000, status: "booked", name: "Muster GmbH", category: null },
             { amount: -8900, status: "booked", name: "Stadtwerke", category: "Energie" },
-            { amount: -50000, status: "booked", name: "Anna", category: "Umbuchung" },
+            { amount: -50000, status: "booked", name: "Anna", category: null },
             { amount: -990, status: "pending", name: "Kiosk", category: null },
         ]);
-        expect(txsOf(ids.savings!)[0]).toMatchObject({ amount: 50000, category: "Umbuchung" });
+        expect(txsOf(ids.savings!)[0]).toMatchObject({ amount: 50000, category: null });
         expect(txsOf(ids.card!)).toEqual([{ amount: -4500, status: "booked", name: "Buchhandlung", category: null }]);
 
         const accounts = (await api<{ id: number; balance: number; pendingSum: number }[]>("GET", "/api/accounts")).body;

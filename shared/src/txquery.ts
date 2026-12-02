@@ -37,7 +37,9 @@ export type TxQueryNode =
     | { k: "amount"; op: Cmp; cents: number; signed: boolean }
     | { k: "date"; op: Cmp | ":"; from: string; to: string }
     | { k: "nocat" }
-    | { k: "unread" };
+    | { k: "unread" }
+    | { k: "linked" }
+    | { k: "autolinked" };
 
 export interface TxQueryOptions {
     /** The day relative dates count from; default: today in local time. */
@@ -69,6 +71,8 @@ export interface TxQueryTarget {
     accountIban: string;
     bookingDate: string;
     unread: boolean;
+    linked: boolean;
+    autoLinked: boolean;
 }
 
 export interface TxQueryInput {
@@ -96,6 +100,10 @@ export interface TxQueryInput {
     bookingDate: string;
     /** New for the user searching (for `ist:neu`); rules never see it. */
     unread?: boolean;
+    /** Has a counter booking (for `ist:verknüpft`); rules never see it. */
+    linked?: boolean;
+    /** MBM linked the counter booking itself (for `ist:autoverknüpft`); rules never see it. */
+    autoLinked?: boolean;
 }
 
 const compact = (s: string | null) => foldText(s ?? "").replace(/ /g, "");
@@ -117,6 +125,8 @@ export function toTxQueryTarget(t: TxQueryInput): TxQueryTarget {
         accountIban: compact(t.accountIban),
         bookingDate: t.bookingDate,
         unread: t.unread ?? false,
+        linked: t.linked ?? false,
+        autoLinked: t.autoLinked ?? false,
     };
 }
 
@@ -133,6 +143,10 @@ export function matchTxQuery(node: TxQueryNode | null, t: TxQueryTarget): boolea
             return t.uncategorized;
         case "unread":
             return t.unread;
+        case "linked":
+            return t.linked;
+        case "autolinked":
+            return t.autoLinked;
         case "amount": {
             const v = node.signed ? t.amount : Math.abs(t.amount);
             return compare(v, node.op, node.cents);
@@ -386,9 +400,20 @@ const FIELDS_EN: Record<string, TextField | "date" | "flag"> = {
 
 const ALL_FIELDS: Record<string, TextField | "date" | "flag"> = { ...FIELDS, ...FIELDS_EN };
 
-/** Values of `ist:` (German and English). */
-export const TX_QUERY_FLAGS = ["neu"] as const;
-const FLAG_VALUES = new Set(["neu", "new"]);
+/** German values of `ist:`; for suggestions while typing. */
+export const TX_QUERY_FLAGS = ["neu", "verknüpft", "autoverknüpft"] as const;
+/** All values of `ist:`, folded, in every spelling and in English. */
+const FLAG_VALUES = new Map<string, "unread" | "linked" | "autolinked">([
+    ["neu", "unread"],
+    ["new", "unread"],
+    ["verknupft", "linked"],
+    ["verknuepft", "linked"],
+    ["linked", "linked"],
+    ["autoverknupft", "autolinked"],
+    ["autoverknuepft", "autolinked"],
+    ["autolinked", "autolinked"],
+]);
+const FLAG_LIST = TX_QUERY_FLAGS.map((f) => `ist:${f}`).join(", ").replace(/, ([^,]*)$/, " und $1");
 
 /** German field names of the search syntax and what they search; for suggestions while typing. */
 export const TX_QUERY_FIELDS: Readonly<Record<string, TextField | "date" | "flag">> = FIELDS;
@@ -564,7 +589,7 @@ class Lexer {
         }
         const name = f[1]!.toLowerCase();
         if (field === "category" && this.rule) throw new QueryError("kategorie: geht in Regeln nicht, weil Regeln gespeicherte Kategorien nicht sehen", at);
-        if (field === "flag" && this.rule) throw new QueryError("ist: geht in Regeln nicht, weil „neu“ für jeden Benutzer anders ist", at);
+        if (field === "flag" && this.rule) throw new QueryError("ist: geht in Regeln nicht, weil Regeln nur die Werte der Bank sehen", at);
         let op = f[2] as Cmp | ":";
         let rest = glued ? "" : f[3]!;
         // betrag:>50 is the same as betrag>50
@@ -578,8 +603,9 @@ class Lexer {
         if (op !== ":" && field !== "amount" && field !== "date") throw new QueryError(`Vergleiche gehen nur bei betrag und datum, nicht bei ${name}`, at);
         const value = this.value(rest, `${name}${op}`, at);
         if (field === "flag") {
-            if (!FLAG_VALUES.has(foldText(value).trim())) throw new QueryError(`„${value}“ gibt es bei ist: nicht – möglich ist ist:neu`, at);
-            this.tokens.push({ t: "term", at, node: { k: "unread" } });
+            const flag = FLAG_VALUES.get(foldText(value).trim());
+            if (!flag) throw new QueryError(`„${value}“ gibt es bei ist: nicht – möglich sind ${FLAG_LIST}`, at);
+            this.tokens.push({ t: "term", at, node: { k: flag } });
         } else if (field === "date") this.tokens.push({ t: "term", at, node: this.dateNode(op, value, at) });
         else if (field === "amount" && op !== ":") this.tokens.push({ t: "term", at, node: amountNode(op, value, at) });
         else if (field === "category" && (value.trim() === "-" || foldText(value).trim() === "ohne kategorie")) this.tokens.push({ t: "term", at, node: { k: "nocat" } });
