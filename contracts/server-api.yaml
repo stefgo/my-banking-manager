@@ -5052,7 +5052,7 @@ paths:
           in: query
           required: false
           schema:
-            description: 'Search: words (space = AND), "phrases", wildcards * and ?, UND/ODER/NICHT (or AND/OR/NOT, -word), parentheses, fields gegenseite: zweck: iban: konto: kategorie: betrag: datum: (or counterparty: purpose: account: category: amount: date:), comparisons > >= < <= = for amounts and dates, ist:neu (or is:new) for new bookings'
+            description: 'Search: words (space = AND), "phrases", wildcards * and ?, UND/ODER/NICHT (or AND/OR/NOT, -word), parentheses, fields gegenseite: zweck: iban: konto: kategorie: betrag: datum: (or counterparty: purpose: account: category: amount: date:), comparisons > >= < <= = for amounts and dates, ist:neu (or is:new) for new bookings, ist:verknüpft (or is:linked) for those with a counter booking, ist:autoverknüpft (or is:autolinked) for those MBM linked itself'
             type: string
             maxLength: 200
         - name: category
@@ -5199,6 +5199,26 @@ paths:
                               exclusiveMinimum: 0
                               maximum: 9007199254740991
                             - type: "null"
+                          description: The other side of a move between own accounts; both sides name each other
+                        counterRole:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - origin
+                                - created
+                                - linked
+                            - type: "null"
+                          description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
+                        counterAccountId:
+                          anyOf:
+                            - type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: Account of the other side; null without one
+                        counterAuto:
+                          type: boolean
+                          description: MBM found and linked the other side itself
                         isReturn:
                           type: boolean
                           description: Gives back an earlier booking (return debit, cancellation)
@@ -5345,6 +5365,9 @@ paths:
                         - source
                         - importId
                         - counterTransactionId
+                        - counterRole
+                        - counterAccountId
+                        - counterAuto
                         - isReturn
                         - returnReason
                         - returnOfId
@@ -5529,6 +5552,26 @@ paths:
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
+                    description: The other side of a move between own accounts; both sides name each other
+                  counterRole:
+                    anyOf:
+                      - type: string
+                        enum:
+                          - origin
+                          - created
+                          - linked
+                      - type: "null"
+                    description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
+                  counterAccountId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: Account of the other side; null without one
+                  counterAuto:
+                    type: boolean
+                    description: MBM found and linked the other side itself
                   isReturn:
                     type: boolean
                     description: Gives back an earlier booking (return debit, cancellation)
@@ -5675,6 +5718,9 @@ paths:
                   - source
                   - importId
                   - counterTransactionId
+                  - counterRole
+                  - counterAccountId
+                  - counterAuto
                   - isReturn
                   - returnReason
                   - returnOfId
@@ -5836,6 +5882,26 @@ paths:
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
+                    description: The other side of a move between own accounts; both sides name each other
+                  counterRole:
+                    anyOf:
+                      - type: string
+                        enum:
+                          - origin
+                          - created
+                          - linked
+                      - type: "null"
+                    description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
+                  counterAccountId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: Account of the other side; null without one
+                  counterAuto:
+                    type: boolean
+                    description: MBM found and linked the other side itself
                   isReturn:
                     type: boolean
                     description: Gives back an earlier booking (return debit, cancellation)
@@ -5982,6 +6048,9 @@ paths:
                   - source
                   - importId
                   - counterTransactionId
+                  - counterRole
+                  - counterAccountId
+                  - counterAuto
                   - isReturn
                   - returnReason
                   - returnOfId
@@ -6177,6 +6246,26 @@ paths:
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
+                    description: The other side of a move between own accounts; both sides name each other
+                  counterRole:
+                    anyOf:
+                      - type: string
+                        enum:
+                          - origin
+                          - created
+                          - linked
+                      - type: "null"
+                    description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
+                  counterAccountId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: Account of the other side; null without one
+                  counterAuto:
+                    type: boolean
+                    description: MBM found and linked the other side itself
                   isReturn:
                     type: boolean
                     description: Gives back an earlier booking (return debit, cancellation)
@@ -6323,6 +6412,9 @@ paths:
                   - source
                   - importId
                   - counterTransactionId
+                  - counterRole
+                  - counterAccountId
+                  - counterAuto
                   - isReturn
                   - returnReason
                   - returnOfId
@@ -6625,6 +6717,26 @@ paths:
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
+                    description: The other side of a move between own accounts; both sides name each other
+                  counterRole:
+                    anyOf:
+                      - type: string
+                        enum:
+                          - origin
+                          - created
+                          - linked
+                      - type: "null"
+                    description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
+                  counterAccountId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: Account of the other side; null without one
+                  counterAuto:
+                    type: boolean
+                    description: MBM found and linked the other side itself
                   isReturn:
                     type: boolean
                     description: Gives back an earlier booking (return debit, cancellation)
@@ -6771,6 +6883,9 @@ paths:
                   - source
                   - importId
                   - counterTransactionId
+                  - counterRole
+                  - counterAccountId
+                  - counterAuto
                   - isReturn
                   - returnReason
                   - returnOfId
@@ -6900,6 +7015,26 @@ paths:
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
+                    description: The other side of a move between own accounts; both sides name each other
+                  counterRole:
+                    anyOf:
+                      - type: string
+                        enum:
+                          - origin
+                          - created
+                          - linked
+                      - type: "null"
+                    description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
+                  counterAccountId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: Account of the other side; null without one
+                  counterAuto:
+                    type: boolean
+                    description: MBM found and linked the other side itself
                   isReturn:
                     type: boolean
                     description: Gives back an earlier booking (return debit, cancellation)
@@ -7046,6 +7181,9 @@ paths:
                   - source
                   - importId
                   - counterTransactionId
+                  - counterRole
+                  - counterAccountId
+                  - counterAuto
                   - isReturn
                   - returnReason
                   - returnOfId
@@ -7095,7 +7233,7 @@ paths:
                   exclusiveMinimum: 0
                   maximum: 9007199254740991
                 categoryId:
-                  description: "Category of both bookings. Missing: the preset category, if any. Null: none"
+                  description: "Category of both bookings. Missing or null: none, the booking keeps its own"
                   anyOf:
                     - type: integer
                       exclusiveMinimum: 0
@@ -7188,6 +7326,26 @@ paths:
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
+                    description: The other side of a move between own accounts; both sides name each other
+                  counterRole:
+                    anyOf:
+                      - type: string
+                        enum:
+                          - origin
+                          - created
+                          - linked
+                      - type: "null"
+                    description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
+                  counterAccountId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: Account of the other side; null without one
+                  counterAuto:
+                    type: boolean
+                    description: MBM found and linked the other side itself
                   isReturn:
                     type: boolean
                     description: Gives back an earlier booking (return debit, cancellation)
@@ -7334,6 +7492,9 @@ paths:
                   - source
                   - importId
                   - counterTransactionId
+                  - counterRole
+                  - counterAccountId
+                  - counterAuto
                   - isReturn
                   - returnReason
                   - returnOfId
@@ -7356,7 +7517,53 @@ paths:
                 $ref: "#/components/schemas/ApiError"
     delete:
       operationId: deleteCounterBooking
-      summary: Remove the counter booking of a booking
+      summary: Separate a booking from its counter booking, or delete the counter booking
+      tags:
+        - Transactions
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+        - name: mode
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - keep
+              - delete
+            description: "keep: only separates the two, both stay; delete: also deletes the counter booking (of a pair MBM made always that one, of a linked pair the other booking)"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                required:
+                  - ok
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/transactions/{id}/counter/candidates:
+    get:
+      operationId: counterCandidates
+      summary: Bookings of other accounts this one can be linked to, best match first (at most 50)
       tags:
         - Transactions
       security:
@@ -7376,13 +7583,819 @@ paths:
           content:
             application/json:
               schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                    accountId:
+                      type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                    bookingDate:
+                      type: string
+                    valueDate:
+                      type:
+                        - string
+                        - "null"
+                    amount:
+                      type: integer
+                      minimum: -9007199254740991
+                      maximum: 9007199254740991
+                    currency:
+                      type: string
+                      const: EUR
+                    counterpartyName:
+                      type: string
+                    ultimateParty:
+                      type: string
+                    counterpartyIban:
+                      type:
+                        - string
+                        - "null"
+                    remittance:
+                      type: string
+                    bookingText:
+                      type: string
+                    reference:
+                      type: string
+                    customerReference:
+                      type: string
+                      description: Customer reference (KREF) the payer gave the order; "" if none
+                    bankReference:
+                      type: string
+                      description: The bank's own reference of the booking; "" if none
+                    mandateId:
+                      type: string
+                    creditorId:
+                      type: string
+                    counterpartyBic:
+                      type: string
+                      description: BIC of the counterparty; "" if none
+                    counterpartyAccount:
+                      type: string
+                      description: Account of the counterparty when the bank names no IBAN; "" if none
+                    counterpartyBankCode:
+                      type: string
+                      description: National bank code that goes with counterpartyAccount; "" if none
+                    status:
+                      type: string
+                      enum:
+                        - booked
+                        - pending
+                    source:
+                      type: string
+                      enum:
+                        - bank
+                        - manual
+                        - import
+                    importId:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                    counterTransactionId:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                      description: The other side of a move between own accounts; both sides name each other
+                    counterRole:
+                      anyOf:
+                        - type: string
+                          enum:
+                            - origin
+                            - created
+                            - linked
+                        - type: "null"
+                      description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
+                    counterAccountId:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                      description: Account of the other side; null without one
+                    counterAuto:
+                      type: boolean
+                      description: MBM found and linked the other side itself
+                    isReturn:
+                      type: boolean
+                      description: Gives back an earlier booking (return debit, cancellation)
+                    returnReason:
+                      type: string
+                      description: Reason code of the return as the bank sends it; "" if none
+                    returnOfId:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                      description: The booking this return gives back
+                    returnedById:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                      description: The return that gave this booking back
+                    fundingOfId:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                      description: 'Added by MBM (PayPal): the payment this debit from bank account or card, or this credit of "Pay in 30 days", paid for'
+                    fundedById:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                      description: The booking MBM added for where the money of this payment came from
+                    categoryId:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                    categorySource:
+                      anyOf:
+                        - type: string
+                          enum:
+                            - rule
+                            - manual
+                            - auto
+                        - type: "null"
+                    createdAt:
+                      type: string
+                      description: ISO 8601 date and time
+                    unread:
+                      type: boolean
+                      description: "New: not looked at yet by the signed-in user"
+                    edits:
+                      type: object
+                      properties:
+                        counterparty:
+                          anyOf:
+                            - type: object
+                              properties:
+                                value:
+                                  description: "The text to show; null: the bank's value, chosen on purpose"
+                                  type:
+                                    - string
+                                    - "null"
+                                source:
+                                  type: string
+                                  enum:
+                                    - rule
+                                    - manual
+                              required:
+                                - value
+                                - source
+                              additionalProperties: false
+                            - type: "null"
+                        remittance:
+                          anyOf:
+                            - type: object
+                              properties:
+                                value:
+                                  description: "The text to show; null: the bank's value, chosen on purpose"
+                                  type:
+                                    - string
+                                    - "null"
+                                source:
+                                  type: string
+                                  enum:
+                                    - rule
+                                    - manual
+                              required:
+                                - value
+                                - source
+                              additionalProperties: false
+                            - type: "null"
+                      required:
+                        - counterparty
+                        - remittance
+                      additionalProperties: false
+                      description: Values shown instead of the bank's. All other fields keep the bank's values
+                    original:
+                      anyOf:
+                        - type: object
+                          properties:
+                            amount:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            bookingDate:
+                              type: string
+                          required:
+                            - amount
+                            - bookingDate
+                          additionalProperties: false
+                        - type: "null"
+                      description: "The bank's (or the file's) amount and booking date once the user changed one of them; amount and bookingDate hold the values that count. null: unchanged"
+                    deletedAt:
+                      anyOf:
+                        - type: string
+                          description: ISO 8601 date and time
+                        - type: "null"
+                      description: "Deleted by the user: kept so that no fetch brings it back, left out of lists and figures; null for others"
+                  required:
+                    - id
+                    - accountId
+                    - bookingDate
+                    - valueDate
+                    - amount
+                    - currency
+                    - counterpartyName
+                    - ultimateParty
+                    - counterpartyIban
+                    - remittance
+                    - bookingText
+                    - reference
+                    - customerReference
+                    - bankReference
+                    - mandateId
+                    - creditorId
+                    - counterpartyBic
+                    - counterpartyAccount
+                    - counterpartyBankCode
+                    - status
+                    - source
+                    - importId
+                    - counterTransactionId
+                    - counterRole
+                    - counterAccountId
+                    - counterAuto
+                    - isReturn
+                    - returnReason
+                    - returnOfId
+                    - returnedById
+                    - fundingOfId
+                    - fundedById
+                    - categoryId
+                    - categorySource
+                    - createdAt
+                    - unread
+                    - edits
+                    - original
+                    - deletedAt
+                  additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/transactions/{id}/counter/link:
+    post:
+      operationId: linkCounterBooking
+      summary: Link a booking to an existing one of another account with the opposite amount
+      tags:
+        - Transactions
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                transactionId:
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 9007199254740991
+                  description: The booking of another account with the opposite amount
+              required:
+                - transactionId
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
                 type: object
                 properties:
-                  ok:
+                  id:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                  accountId:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                  bookingDate:
+                    type: string
+                  valueDate:
+                    type:
+                      - string
+                      - "null"
+                  amount:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                  currency:
+                    type: string
+                    const: EUR
+                  counterpartyName:
+                    type: string
+                  ultimateParty:
+                    type: string
+                  counterpartyIban:
+                    type:
+                      - string
+                      - "null"
+                  remittance:
+                    type: string
+                  bookingText:
+                    type: string
+                  reference:
+                    type: string
+                  customerReference:
+                    type: string
+                    description: Customer reference (KREF) the payer gave the order; "" if none
+                  bankReference:
+                    type: string
+                    description: The bank's own reference of the booking; "" if none
+                  mandateId:
+                    type: string
+                  creditorId:
+                    type: string
+                  counterpartyBic:
+                    type: string
+                    description: BIC of the counterparty; "" if none
+                  counterpartyAccount:
+                    type: string
+                    description: Account of the counterparty when the bank names no IBAN; "" if none
+                  counterpartyBankCode:
+                    type: string
+                    description: National bank code that goes with counterpartyAccount; "" if none
+                  status:
+                    type: string
+                    enum:
+                      - booked
+                      - pending
+                  source:
+                    type: string
+                    enum:
+                      - bank
+                      - manual
+                      - import
+                  importId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                  counterTransactionId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: The other side of a move between own accounts; both sides name each other
+                  counterRole:
+                    anyOf:
+                      - type: string
+                        enum:
+                          - origin
+                          - created
+                          - linked
+                      - type: "null"
+                    description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
+                  counterAccountId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: Account of the other side; null without one
+                  counterAuto:
                     type: boolean
-                    const: true
+                    description: MBM found and linked the other side itself
+                  isReturn:
+                    type: boolean
+                    description: Gives back an earlier booking (return debit, cancellation)
+                  returnReason:
+                    type: string
+                    description: Reason code of the return as the bank sends it; "" if none
+                  returnOfId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: The booking this return gives back
+                  returnedById:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: The return that gave this booking back
+                  fundingOfId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: 'Added by MBM (PayPal): the payment this debit from bank account or card, or this credit of "Pay in 30 days", paid for'
+                  fundedById:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: The booking MBM added for where the money of this payment came from
+                  categoryId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                  categorySource:
+                    anyOf:
+                      - type: string
+                        enum:
+                          - rule
+                          - manual
+                          - auto
+                      - type: "null"
+                  createdAt:
+                    type: string
+                    description: ISO 8601 date and time
+                  unread:
+                    type: boolean
+                    description: "New: not looked at yet by the signed-in user"
+                  edits:
+                    type: object
+                    properties:
+                      counterparty:
+                        anyOf:
+                          - type: object
+                            properties:
+                              value:
+                                description: "The text to show; null: the bank's value, chosen on purpose"
+                                type:
+                                  - string
+                                  - "null"
+                              source:
+                                type: string
+                                enum:
+                                  - rule
+                                  - manual
+                            required:
+                              - value
+                              - source
+                            additionalProperties: false
+                          - type: "null"
+                      remittance:
+                        anyOf:
+                          - type: object
+                            properties:
+                              value:
+                                description: "The text to show; null: the bank's value, chosen on purpose"
+                                type:
+                                  - string
+                                  - "null"
+                              source:
+                                type: string
+                                enum:
+                                  - rule
+                                  - manual
+                            required:
+                              - value
+                              - source
+                            additionalProperties: false
+                          - type: "null"
+                    required:
+                      - counterparty
+                      - remittance
+                    additionalProperties: false
+                    description: Values shown instead of the bank's. All other fields keep the bank's values
+                  original:
+                    anyOf:
+                      - type: object
+                        properties:
+                          amount:
+                            type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          bookingDate:
+                            type: string
+                        required:
+                          - amount
+                          - bookingDate
+                        additionalProperties: false
+                      - type: "null"
+                    description: "The bank's (or the file's) amount and booking date once the user changed one of them; amount and bookingDate hold the values that count. null: unchanged"
+                  deletedAt:
+                    anyOf:
+                      - type: string
+                        description: ISO 8601 date and time
+                      - type: "null"
+                    description: "Deleted by the user: kept so that no fetch brings it back, left out of lists and figures; null for others"
                 required:
-                  - ok
+                  - id
+                  - accountId
+                  - bookingDate
+                  - valueDate
+                  - amount
+                  - currency
+                  - counterpartyName
+                  - ultimateParty
+                  - counterpartyIban
+                  - remittance
+                  - bookingText
+                  - reference
+                  - customerReference
+                  - bankReference
+                  - mandateId
+                  - creditorId
+                  - counterpartyBic
+                  - counterpartyAccount
+                  - counterpartyBankCode
+                  - status
+                  - source
+                  - importId
+                  - counterTransactionId
+                  - counterRole
+                  - counterAccountId
+                  - counterAuto
+                  - isReturn
+                  - returnReason
+                  - returnOfId
+                  - returnedById
+                  - fundingOfId
+                  - fundedById
+                  - categoryId
+                  - categorySource
+                  - createdAt
+                  - unread
+                  - edits
+                  - original
+                  - deletedAt
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/counter-links/summary:
+    get:
+      operationId: counterLinkSummary
+      summary: Number of linked pairs of each kind
+      tags:
+        - Transactions
+      security:
+        - session: []
+        - device: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  auto:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: Pairs MBM linked itself
+                  manual:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: Pairs linked by hand
+                  created:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: Pairs with a counter booking MBM made
+                required:
+                  - auto
+                  - manual
+                  - created
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/counter-links/preview:
+    get:
+      operationId: previewCounterLinks
+      summary: Pairs among the stored bookings that can be linked; writes nothing
+      tags:
+        - Transactions
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: scope
+          in: query
+          required: false
+          schema:
+            default: all
+            type: string
+            pattern: ^(all|group:\d+|account:\d+)$
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  pairs:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key:
+                          type: string
+                        out:
+                          type: object
+                          properties:
+                            transactionId:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            accountId:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            bookingDate:
+                              type: string
+                            amount:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            counterparty:
+                              type: string
+                              description: As shown in the list
+                            remittance:
+                              type: string
+                              description: As shown in the list
+                          required:
+                            - transactionId
+                            - accountId
+                            - bookingDate
+                            - amount
+                            - counterparty
+                            - remittance
+                          additionalProperties: false
+                        in:
+                          type: object
+                          properties:
+                            transactionId:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            accountId:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            bookingDate:
+                              type: string
+                            amount:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            counterparty:
+                              type: string
+                              description: As shown in the list
+                            remittance:
+                              type: string
+                              description: As shown in the list
+                          required:
+                            - transactionId
+                            - accountId
+                            - bookingDate
+                            - amount
+                            - counterparty
+                            - remittance
+                          additionalProperties: false
+                        feature:
+                          type: string
+                          enum:
+                            - reference
+                            - iban
+                            - paypal
+                          description: "reference: same end-to-end reference, and one side names the other's IBAN; iban: one side names the other's IBAN; paypal: an added debit or a payout, and the bank says PayPal"
+                        sure:
+                          type: boolean
+                          description: "The only pair for both bookings: selected by default. Otherwise one of them fits other bookings as well"
+                      required:
+                        - key
+                        - out
+                        - in
+                        - feature
+                        - sure
+                      additionalProperties: false
+                    description: Newest first
+                  planHash:
+                    type: string
+                    description: Sent back with applyCounterLinks; a different result is refused
+                required:
+                  - pairs
+                  - planHash
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/counter-links/apply:
+    post:
+      operationId: applyCounterLinks
+      summary: Link the chosen pairs of a checked preview
+      tags:
+        - Transactions
+      security:
+        - session: []
+        - device: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                scope:
+                  default: all
+                  type: string
+                  pattern: ^(all|group:\d+|account:\d+)$
+                from:
+                  type: string
+                to:
+                  type: string
+                planHash:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+                deviations:
+                  default: []
+                  description: Pairs whose choice differs from the one the preview made
+                  maxItems: 1000000
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      key:
+                        type: string
+                        maxLength: 50
+                      selected:
+                        type: boolean
+                    required:
+                      - key
+                      - selected
+              required:
+                - planHash
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  linked:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                required:
+                  - linked
                 additionalProperties: false
         default:
           description: Error
@@ -8078,9 +9091,6 @@ paths:
                           maximum: 9007199254740991
                         excludedFromStats:
                           type: boolean
-                        counterDefault:
-                          type: boolean
-                          description: Preset category of counter bookings; at most one category has it
                         count:
                           type: integer
                           minimum: -9007199254740991
@@ -8123,7 +9133,6 @@ paths:
                         - color
                         - position
                         - excludedFromStats
-                        - counterDefault
                         - count
                         - info
                       additionalProperties: false
@@ -8408,9 +9417,6 @@ paths:
                     maximum: 9007199254740991
                   excludedFromStats:
                     type: boolean
-                  counterDefault:
-                    type: boolean
-                    description: Preset category of counter bookings; at most one category has it
                   count:
                     type: integer
                     minimum: -9007199254740991
@@ -8453,7 +9459,6 @@ paths:
                   - color
                   - position
                   - excludedFromStats
-                  - counterDefault
                   - count
                   - info
                 additionalProperties: false
@@ -8587,9 +9592,6 @@ paths:
                         - neutral
                     - type: "null"
                 excludedFromStats:
-                  type: boolean
-                counterDefault:
-                  description: True makes this the preset of counter bookings and takes it from any other category
                   type: boolean
                 info:
                   description: Replaces the own information as a whole
@@ -8741,9 +9743,6 @@ paths:
                     maximum: 9007199254740991
                   excludedFromStats:
                     type: boolean
-                  counterDefault:
-                    type: boolean
-                    description: Preset category of counter bookings; at most one category has it
                   count:
                     type: integer
                     minimum: -9007199254740991
@@ -8786,7 +9785,6 @@ paths:
                   - color
                   - position
                   - excludedFromStats
-                  - counterDefault
                   - count
                   - info
                 additionalProperties: false

@@ -105,7 +105,7 @@ describe("groupRows", () => {
 
 describe("categories", () => {
     const cat = (id: number, parentId: number | null, color: string | null): Category => ({
-        id, parentId, name: `C${id}`, icon: "tag", color, position: id, excludedFromStats: false, counterDefault: false, count: 0, info: NO_INFO,
+        id, parentId, name: `C${id}`, icon: "tag", color, position: id, excludedFromStats: false, count: 0, info: NO_INFO,
     });
     const idx = indexCategories([cat(1, null, "amber"), cat(2, 1, null), cat(3, 1, "red"), cat(4, null, "neutral"), cat(5, 4, null)]);
 
@@ -155,7 +155,7 @@ describe("dropPosition", () => {
 
 describe("Ohne Kategorie in the tree", () => {
     const cat = (id: number, parentId: number | null, position: number): Category => ({
-        id, parentId, name: `C${id}`, icon: "tag", color: "green", position, excludedFromStats: false, counterDefault: false, count: 0, info: NO_INFO,
+        id, parentId, name: `C${id}`, icon: "tag", color: "green", position, excludedFromStats: false, count: 0, info: NO_INFO,
     });
     // 1 › (2, 3), 4 › 5
     const items = [cat(1, null, 0), cat(2, 1, 0), cat(3, 1, 2), cat(4, null, 1), cat(5, 4, 0)];

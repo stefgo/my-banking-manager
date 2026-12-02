@@ -38,7 +38,7 @@ const FIELD_HINTS: Record<string, string> = {
     kat: "wie kategorie:",
     betrag: "z. B. betrag>50",
     datum: "z. B. datum:3.2026",
-    ist: "ist:neu – neue Umsätze",
+    ist: "z. B. ist:neu, ist:verknüpft",
     counterparty: "wie gegenseite:",
     purpose: "wie zweck:",
     type: "wie umsatzart:",

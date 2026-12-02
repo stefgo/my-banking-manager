@@ -21,8 +21,7 @@ export function CounterBookingDialog({ txId }: { txId: number }) {
     const catItems = useCategoryItems({ none: true });
     const action = useAction();
     const [accountId, setAccountId] = useState<number | null>(null);
-    // Undefined until the user picks: then the preset category applies, if there is one
-    const [picked, setPicked] = useState<number | null | undefined>(undefined);
+    const [cat, setCat] = useState<number | null>(null);
     const [targetError, setTargetError] = useState<string | undefined>();
 
     const groupsData = useGroups().data;
@@ -31,16 +30,9 @@ export function CounterBookingDialog({ txId }: { txId: number }) {
     const accountItems = useMemo(() => accountPickItems(offline), [offline]);
     if (!tx) return null;
 
-    const preset = [...index.byId.values()].find((c) => c.counterDefault)?.id ?? null;
-    const cat = picked === undefined ? preset : picked;
     const open = offline.filter((a) => !isClosed(a));
     const target = offline.find((a) => a.id === accountId) ?? (open.length === 1 ? open[0] : undefined);
-    const catHint =
-        cat === null
-            ? "Ohne Kategorie behält dieser Umsatz seine bisherige, die Gegenbuchung bleibt ohne."
-            : picked === undefined
-              ? "Vorbelegt. Die Vorbelegung legst du im Menü einer Kategorie fest."
-              : "Beide Buchungen bekommen diese Kategorie.";
+    const catHint = cat === null ? "Ohne Kategorie behält dieser Umsatz seine bisherige, die Gegenbuchung bleibt ohne." : "Beide Buchungen bekommen diese Kategorie.";
 
     const submit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -82,7 +74,7 @@ export function CounterBookingDialog({ txId }: { txId: number }) {
                     <Picker
                         items={catItems}
                         value={cat === null ? "none" : String(cat)}
-                        onPick={(v) => setPicked(v === "none" ? null : Number(v))}
+                        onPick={(v) => setCat(v === "none" ? null : Number(v))}
                         placeholder="Kategorie suchen …"
                         trigger={
                             <PickerButton {...fieldProps("cb-cat", undefined, true)} set={cat !== null} icon={cat !== null ? <CatTile idx={index} id={cat} size={12} className="ti-s" /> : <Ic icon={Tag} size={14} />}>

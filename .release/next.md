@@ -26,9 +26,32 @@ Nothing inside an HTML comment is published.
   liegen. Löst du sie auf, gilt die Regel weiter für dieselben Konten.
 - **Filter „Auswertung“:** Die Umsatzliste zeigt auf Wunsch nur die Umsätze, die in Auswertungen zählen
   („Auswertbar“), oder nur die anderen („Intern“), etwa Umbuchungen und zurückgegebene Lastschriften.
+- **Umsätze verknüpfen:** Zwei vorhandene Umsätze auf verschiedenen eigenen Konten lassen sich als Gegenbuchung
+  verknüpfen, auch zwischen zwei Bankkonten oder mit einer ergänzten PayPal-Abbuchung. „Mit Umsatz verknüpfen“
+  in den Details schlägt Umsätze mit genau entgegengesetztem Betrag vor. Kategorien ändert das nicht. Sind in der
+  Liste genau zwei passende Umsätze ausgewählt, geht es auch über die Auswahlleiste. Umsätze mit Gegenbuchung
+  tragen in der Liste ein Symbol, `ist:verknüpft` in der Suche findet sie.
+- **Automatisch verknüpfen:** Der Abruf verknüpft Umsätze zwischen deinen Konten selbst, wenn einer die IBAN des
+  anderen Kontos nennt und die Zuordnung eindeutig ist. Bei PayPal findet er zu ergänzten Abbuchungen und
+  Auszahlungen den Umsatz auf deinem Bankkonto oder deiner Karte. `ist:autoverknüpft` in der Suche findet sie.
+  Kategorien ändert das nicht, und im Zweifel bleibt ein Paar offen.
+- **Vorhandene Umsätze verknüpfen:** Einstellungen → Verknüpfungen schlägt in Schritten Paare unter den schon
+  gespeicherten Umsätzen vor. Eindeutige sind vorausgewählt, bei mehrdeutigen wählst du; verknüpft wird erst nach
+  deiner Prüfung.
 
 ### Verbessert
 
+- **Kategorien nur noch über Regeln:** Der Abruf gibt Überweisungen zwischen eigenen Konten und Buchungen bei PayPal
+  keine Kategorie mehr von selbst; die Einstellung „Vorbelegung für Gegenbuchungen“ an den Kategorien entfällt. Regeln
+  gelten dafür jetzt auch für Buchungen, die MBM bei PayPal ergänzt, und für PayPals Rückzahlungen, Auszahlungen und
+  Erstattungen zu abgelehnten Zahlungen. Vergebene Kategorien bleiben. **Vor dem Update:** Lege je eigenem Konto eine
+  Regel mit seiner IBAN und der Kategorie „Umbuchung“ an, sonst zählen neue Überweisungen als Einnahme und Ausgabe. Für
+  PayPal brauchst du danach eine Regel wie `gegenseite:"Bankkonto oder Karte" ODER umsatzart:"später bezahlen" ODER
+  umsatzart:"auszahlung auf bankkonto" ODER umsatzart:"erstattung zu abgelehnter"`. Prüfe, ob eine allgemeinere
+  Regel diese Buchungen nun trifft.
+- **Gegenbuchung lösen:** „Lösen“ fragt jetzt immer, ob nur die Verbindung getrennt oder die Gegenbuchung gelöscht
+  werden soll; bisher löschte es sie sofort. Wer die API selbst nutzt: `DELETE /api/transactions/:id/counter`
+  braucht jetzt `mode=keep` oder `mode=delete`.
 - **Karte „Kontogruppen“:** Sie zeigt nur noch Gruppen und Untergruppen mit ihren Summen. Einzelne Konten
   stehen nicht mehr darin. In den Einstellungen der Karte legst du fest, ob sie Gruppen ohne Konten und
   Gruppen mit nur aufgelösten Konten anzeigt, ausblendet oder nur diese zeigt. Mit „Einzeln“ wählst du

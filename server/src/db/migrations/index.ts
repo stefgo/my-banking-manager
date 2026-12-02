@@ -20,6 +20,9 @@ import { psd2AccountConsents } from "./0018-psd2-account-consents.js";
 import { accountClosed } from "./0019-account-closed.js";
 import { stableIds } from "./0020-stable-ids.js";
 import { ruleGroups } from "./0021-rule-groups.js";
+import { counterCreated } from "./0022-counter-created.js";
+import { counterAuto } from "./0023-counter-auto.js";
+import { dropCounterDefault } from "./0024-drop-counter-default.js";
 
 export interface Migration {
     name: string;
@@ -34,7 +37,7 @@ export interface Migration {
 // One file per migration. Each runs once, in this order, inside a transaction. Never change one
 // that shipped; add the next file and list it here.
 export const migrations: Migration[] = [initial, unread, bookingDetails, importFormats, bookingReturns, counterpartyAccount, ruleActions, bookingReferences, transactionsFetchedAt, orderWrites,
-    foreignKeyIndexes, bookingGuards, accountKind, transferChecks, psd2Connections, paypalFunding, bookingEdits, psd2AccountConsents, accountClosed, stableIds, ruleGroups];
+    foreignKeyIndexes, bookingGuards, accountKind, transferChecks, psd2Connections, paypalFunding, bookingEdits, psd2AccountConsents, accountClosed, stableIds, ruleGroups, counterCreated, counterAuto, dropCounterDefault];
 
 /** Runs one migration inside a transaction. */
 export function applyMigration(db: Database.Database, m: Migration): void {

@@ -13,11 +13,11 @@ export function seedDefaults(db: Db, options: SeedOptions): void {
     db.transaction(() => {
         if (options.categories && !hasCategories) {
             const insert = db.prepare(
-                "INSERT INTO categories (parent_id, name, icon, color, position, excluded_from_stats, counter_default) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO categories (parent_id, name, icon, color, position, excluded_from_stats) VALUES (?, ?, ?, ?, ?, ?)",
             );
             DEFAULT_CATEGORIES.forEach((c, i) => {
-                const id = Number(insert.run(null, c.name, c.icon, c.color ?? "neutral", i, c.excludedFromStats ? 1 : 0, c.counterDefault ? 1 : 0).lastInsertRowid);
-                c.children?.forEach((child, j) => insert.run(id, child.name, child.icon, null, j, 0, 0));
+                const id = Number(insert.run(null, c.name, c.icon, c.color ?? "neutral", i, c.excludedFromStats ? 1 : 0).lastInsertRowid);
+                c.children?.forEach((child, j) => insert.run(id, child.name, child.icon, null, j, 0));
             });
         }
         if (options.accountGroups && !hasGroups) {

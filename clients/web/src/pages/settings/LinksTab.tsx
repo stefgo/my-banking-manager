@@ -1,0 +1,55 @@
+import { Link2 } from "lucide-react";
+import { useCounterLinkSummary } from "../../lib/queries";
+import { useOpenTransactions } from "../../lib/useOpenTransactions";
+import { SkeletonRows } from "../../components/Skeleton";
+import { Ic } from "../../components/icons";
+
+/** How many pairs of bookings are linked, and the way to them. */
+export function LinksTab() {
+    const summary = useCounterLinkSummary().data;
+    const open = useOpenTransactions();
+    if (!summary) {
+        return (
+            <section className="panel">
+                <SkeletonRows rows={4} plain />
+            </section>
+        );
+    }
+    const rows = [
+        { label: "Automatisch verknüpft", text: "Beim Abruf oder hier erkannt und verknüpft", n: summary.auto, q: "ist:autoverknüpft" },
+        { label: "Von Hand verknüpft", text: "In den Details oder über die Auswahlleiste", n: summary.manual },
+        { label: "Angelegte Gegenbuchungen", text: "In einem Offline-Konto angelegt", n: summary.created },
+        { label: "Alle", text: "Alle Umsätze mit Gegenbuchung", n: summary.auto + summary.manual + summary.created, q: "ist:verknüpft" },
+    ];
+    return (
+        <section className="panel" aria-label="Verknüpfte Umsätze">
+            <div className="panel-head">
+                <h3>Verknüpfte Umsätze</h3>
+                <span className="muted small">Anzahl der Paare</span>
+            </div>
+            <p className="muted small links-text">
+                Verknüpfte Umsätze sind die zwei Seiten einer Umbuchung zwischen deinen Konten. Der Abruf verknüpft neue Umsätze selbst, wenn die Zuordnung sicher ist. Für schon
+                vorhandene schlägt „Umsätze verknüpfen“ Paare vor. Kategorien ändert das nicht.
+            </p>
+            <div className="row-list">
+                {rows.map((r) => (
+                    <div className="row-item" key={r.label}>
+                        <span className="links-main">
+                            <b>{r.label}</b>
+                            <small>{r.text}</small>
+                        </span>
+                        <span className="row-actions">
+                            {r.q && r.n > 0 && (
+                                <button className="btn btn-sm btn-ghost" onClick={() => void open({ kind: "query", q: r.q })}>
+                                    <Ic icon={Link2} size={14} />
+                                    Umsätze
+                                </button>
+                            )}
+                            <b className="links-n">{r.n.toLocaleString("de-DE")}</b>
+                        </span>
+                    </div>
+                ))}
+            </div>
+        </section>
+    );
+}

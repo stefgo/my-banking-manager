@@ -6,6 +6,7 @@ describe("settingsTabFrom", () => {
         expect(settingsTabFrom("profile")).toBe("profile");
         expect(settingsTabFrom("system")).toBe("system");
         expect(settingsTabFrom("deleted")).toBe("deleted");
+        expect(settingsTabFrom("links")).toBe("links");
         expect(settingsTabFrom("versions")).toBe("versions");
     });
 

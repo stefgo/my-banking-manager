@@ -156,6 +156,8 @@ Saldo nach:
 - **Auszahlungen** aufs Bankkonto bekommen nie eine Abbuchung.
 - Ergänzte Buchungen stehen als normale Zeilen in der Liste und sind nie neu. In den Details steht
   „von MBM ergänzt“ und der Link zur Zahlung, bei der Zahlung der Link zu ihrer Abbuchung.
+- Die passende Lastschrift auf deinem Bankkonto oder deiner Karte [verknüpft](umsaetze.md#automatisch-beim-abruf)
+  MBM damit, ebenso eine Auszahlung mit ihrer Gutschrift.
 - Du kannst sie wie jeden Umsatz [löschen oder in Datum und Betrag
   ändern](umsaetze.md#buchungen-erfassen-ändern-und-löschen). Rechnet MBM nach einem Abruf neu,
   bleibt dein Betrag, eine gelöschte bleibt gelöscht. Das Datum folgt ihrer Zahlung, solange du ihm
@@ -167,11 +169,11 @@ Geht die Rechnung nicht auf, etwa weil du trotz Guthaben das Bankkonto gewählt 
 nur, was „Guthaben zuerst“ ergibt. Den Rest fängt der Anfangssaldo des Kontos auf. Der Saldo stimmt
 immer mit dem von PayPal überein.
 
-### Was bei PayPal nicht zählt
+### Was bei PayPal nicht zählen soll
 
-Diese Buchungen sind weder Einnahme noch Ausgabe. MBM gibt ihnen automatisch die Kategorie, die du
-als **Vorbelegung für Gegenbuchungen** gewählt hast (anfangs „Umbuchung“, zählt nicht in
-Auswertungen). Regeln vergeben ihnen keine andere:
+Diese Buchungen sind weder Einnahme noch Ausgabe. Gib ihnen über eine
+[Regel](kategorien-regeln.md#umbuchungen) eine Kategorie, die nicht in Auswertungen zählt, etwa
+„Umbuchung“. Ohne Kategorie zählen sie mit:
 
 - die ergänzten Abbuchungen und „Später bezahlen“
 - die **Rückzahlung Später bezahlen**: Gezählt wird der Kauf, am Tag des Kaufs
@@ -180,22 +182,20 @@ Auswertungen). Regeln vergeben ihnen keine andere:
   gemeldet, und MBM hat sie nicht übernommen. Die Erstattung über denselben Betrag von derselben
   Gegenseite zählt dann auch nicht.
 
-Wählst du für eine dieser Buchungen von Hand eine andere Kategorie, zählt sie wieder. Ohne
-Vorbelegung für Gegenbuchungen bleiben sie ohne Kategorie und zählen.
-
 !!! note "Nach dem Update"
 
     Beim ersten Abruf nach dem Update holt MBM die PayPal-Umsätze einmal so weit zurück, wie PayPal
     erlaubt. Schon gespeicherte Umsätze bleiben dabei, wie sie sind, und kommen nicht doppelt.
     Rückzahlungen, Auszahlungen und Erstattungen zu abgelehnten Zahlungen bekommen ihre neue
-    Umsatzart und die Vorbelegung. Eine Kategorie, die du selbst gewählt hast, bleibt.
+    Umsatzart. Kategorien bleiben, wie sie sind.
 
 ## Abrufen
 
 MBM ruft **nur ab, wenn du es auslöst**: im Kopf eines Kontos, einer Gruppe oder mit dem Knopf
 unten links für alle Konten. Verlangt die Bank eine Freigabe, zeigt MBM ihren Text, und du gibst
 den Abruf in der Banking-App frei. Neue Umsätze bekommen ihre Kategorie über die
-[Regeln](kategorien-regeln.md) und sind als [neu](umsaetze.md#neue-umsätze) markiert. Zusammen mit
+[Regeln](kategorien-regeln.md) und sind als [neu](umsaetze.md#neue-umsätze) markiert. Umsätze zwischen deinen
+Konten [verknüpft](umsaetze.md#automatisch-beim-abruf) MBM, wenn die Zuordnung sicher ist. Zusammen mit
 den Umsätzen holt MBM auch die [Aufträge](auftraege.md).
 
 Der erste Abruf eines Kontos holt alle Umsätze, die die Bank herausgibt. Danach beginnt jeder Abruf
@@ -228,7 +228,9 @@ Gruppe und einen **Anfangssaldo**: den Kontostand vor der ersten Buchung.
 - **Saldo abgleichen:** Du gibst den gezählten Bestand ein, MBM bucht die Differenz.
 - **Gegenbuchung:** In den Details eines Umsatzes, etwa einer Abhebung am Geldautomaten, legt
   „Gegenbuchung in Offline-Konto“ denselben Betrag mit umgekehrtem Vorzeichen im Offline-Konto
-  an. Beide Buchungen stehen dann unter „Umbuchung“ und zählen nicht als Einnahme oder Ausgabe.
+  an. Im Dialog kannst du eine Kategorie für beide wählen, etwa „Umbuchung“; dann zählen sie nicht als
+  Einnahme oder Ausgabe.
+  Gibt es die andere Seite schon, [verknüpfst du beide](umsaetze.md#umsätze-verknüpfen) stattdessen.
 - **Importieren:** siehe [CSV-Import](import.md).
 
 ## Konten ordnen

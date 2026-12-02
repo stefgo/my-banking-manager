@@ -559,15 +559,6 @@ function CategoryRow({ c, idx, depth, position, count, search }: { c: Category; 
                     ok: c.excludedFromStats ? `„${c.name}“ zählt wieder in Auswertungen` : `„${c.name}“ zählt nicht mehr in Auswertungen`,
                 }),
         },
-        {
-            label: "Vorbelegung für Gegenbuchungen",
-            checked: c.counterDefault,
-            run: () =>
-                void action.run(() => call(routes.updateCategory, { params: { id: c.id }, body: { counterDefault: !c.counterDefault } }), {
-                    topics: ["categories"],
-                    ok: c.counterDefault ? "Gegenbuchungen haben keine Vorbelegung mehr" : `Gegenbuchungen sind mit „${c.name}“ vorbelegt`,
-                }),
-        },
         { separator: true },
         {
             label: "Löschen",

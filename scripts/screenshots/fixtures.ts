@@ -195,8 +195,8 @@ const baseCategories: Omit<Category, "count">[] = [];
     let id = 0;
     DEFAULT_CATEGORIES.forEach((c, i) => {
         const parentId = ++id;
-        baseCategories.push({ id: parentId, parentId: null, name: c.name, icon: c.icon, color: c.color ?? null, position: i, excludedFromStats: !!c.excludedFromStats, counterDefault: !!c.counterDefault, info: NO_INFO });
-        c.children?.forEach((ch, j) => baseCategories.push({ id: ++id, parentId, name: ch.name, icon: ch.icon, color: null, position: j, excludedFromStats: false, counterDefault: false, info: NO_INFO }));
+        baseCategories.push({ id: parentId, parentId: null, name: c.name, icon: c.icon, color: c.color ?? null, position: i, excludedFromStats: !!c.excludedFromStats, info: NO_INFO });
+        c.children?.forEach((ch, j) => baseCategories.push({ id: ++id, parentId, name: ch.name, icon: ch.icon, color: null, position: j, excludedFromStats: false, info: NO_INFO }));
     });
 }
 
@@ -231,8 +231,6 @@ interface Booking {
     counterOf?: number;
     /** Added by MBM (PayPal): the payment whose money this booking says where it came from. */
     fundingOf?: number;
-    /** The category came by itself (a move between own pockets), not by a rule. */
-    auto?: boolean;
     /** Booking text of the bank; by default guessed from the booking. */
     bookingText?: string;
     /** References the bank sent; none by default. */
@@ -276,6 +274,9 @@ function book(b: Booking): Transaction | null {
         source: bank ? "bank" : "manual",
         importId: null,
         counterTransactionId: b.counterOf ?? null,
+        counterRole: b.counterOf ? "created" : null,
+        counterAccountId: b.counterOf ? transactions.find((x) => x.id === b.counterOf)!.accountId : null,
+        counterAuto: false,
         isReturn: false,
         returnReason: "",
         returnOfId: null,
@@ -283,7 +284,7 @@ function book(b: Booking): Transaction | null {
         fundingOfId: b.fundingOf ?? null,
         fundedById: null,
         categoryId: b.category ? cat(b.category) : null,
-        categorySource: b.category ? (b.auto ? "auto" : bank ? "rule" : "manual") : null,
+        categorySource: b.category ? (bank ? "rule" : "manual") : null,
         createdAt: at(b.date, "09:29:12"),
         // What the last fetches brought is new for Alex; what MBM added is never new
         unread: bank && b.date >= "2026-11-18" && !b.fundingOf,
@@ -292,6 +293,8 @@ function book(b: Booking): Transaction | null {
         deletedAt: null,
     };
     transactions.push(t);
+    const origin = transactions.find((x) => x.id === b.counterOf);
+    if (origin) Object.assign(origin, { counterTransactionId: t.id, counterRole: "origin", counterAccountId: t.accountId });
     return t;
 }
 
@@ -299,6 +302,20 @@ function book(b: Booking): Transaction | null {
 function transfer(from: number, to: number, date: string, amount: number, remittance: string, fromName: string, toName: string) {
     const out = book({ account: from, date, amount: -amount, name: toName, remittance, category: "Umbuchung" });
     if (out) book({ account: to, date, amount, name: fromName, remittance, category: "Umbuchung", counterOf: ACCOUNT_SEEDS.find((a) => a.id === to)!.connectionId === null ? out.id : undefined });
+}
+
+/** Pairs not linked yet: what "Umsätze verknüpfen" suggests. */
+const unlinked: [Transaction, Transaction][] = [];
+
+/** The two sides of a move between accounts of a bank. */
+function pair(out: Transaction | null, back: Transaction | null, auto: boolean) {
+    if (!out || !back) return;
+    if (!auto) {
+        unlinked.push([out, back]);
+        return;
+    }
+    Object.assign(out, { counterTransactionId: back.id, counterRole: "linked", counterAccountId: back.accountId, counterAuto: true });
+    Object.assign(back, { counterTransactionId: out.id, counterRole: "linked", counterAccountId: out.accountId, counterAuto: true });
 }
 
 const IBAN = {
@@ -344,8 +361,11 @@ for (const m of MONTHS) {
     card(9, between(2400, 8900), "Versandhaus Nordlicht", `Bestellung 4711-${mm}`, "Online-Handel");
     card(21, 999, "Klangwelle Music", "Premium", "Streaming & Musik");
 
-    book({ account: GIRO, date: d(16), amount: -50000, name: "Tagesgeld", remittance: "Sparrate", category: "Umbuchung", iban: "DE89370400440532013000" });
-    book({ account: SAVINGS, date: d(16), amount: 50000, name: "Alex Beispiel", remittance: "Sparrate", category: "Umbuchung" });
+    pair(
+        book({ account: GIRO, date: d(16), amount: -50000, name: "Tagesgeld", remittance: "Sparrate", category: "Umbuchung", iban: "DE89370400440532013000" }),
+        book({ account: SAVINGS, date: d(16), amount: 50000, name: "Alex Beispiel", remittance: "Sparrate", category: "Umbuchung" }),
+        m >= "2026-10",
+    );
     book({ account: GIRO, date: d(27), amount: 348750, name: "Beispiel Werke GmbH", remittance: `Gehalt ${month}`, category: "Gehalt", iban: IBAN.employer });
     book({ account: SAVINGS, date: d(30), amount: between(380, 460), name: "Sparkasse Musterstadt", remittance: "Zinsgutschrift", category: "Zinsen" });
     transfer(GIRO, HOLIDAY, d(28), 10000, "Sparrate Urlaub", "Girokonto", "Urlaubskasse");
@@ -375,7 +395,7 @@ paypal("2026-10-05", -8900, "Möbelhaus Eichenhain", "kontakt@eichenhain.example
 paypal("2026-10-12", -2750, "Gartenwelt Online", "shop@gartenwelt.example", "Online-Handel", "Zahlung", "3CD45678EF901234G");
 paypal("2026-10-20", 2750, "Gartenwelt Online", "shop@gartenwelt.example", "Erstattungen", "Erstattung", "4DE56789FA012345H");
 // The purchase at Eichenhain with "Pay in 30 days": its repayment, a move between own pockets
-book({ account: PAYPAL, date: "2026-11-04", amount: -8900, name: "PayPal (Europe) S.à r.l. et Cie, S.C.A.", remittance: "", category: "Umbuchung", auto: true, bookingText: "Rückzahlung Später bezahlen", refs: { bankReference: "7AB89012CD345678L" } });
+book({ account: PAYPAL, date: "2026-11-04", amount: -8900, name: "PayPal (Europe) S.à r.l. et Cie, S.C.A.", remittance: "", category: "Umbuchung", bookingText: "Rückzahlung Später bezahlen", refs: { bankReference: "7AB89012CD345678L" } });
 paypal("2026-11-15", -1290, "Rösterei Bohnenglück", "hallo@bohnenglueck.example", "Freizeit", "Zahlung", "5EF67890AB123456J");
 // What PayPal does not report, worked out as the server does it (services/paypalfunding.ts)
 {
@@ -394,8 +414,8 @@ paypal("2026-11-15", -1290, "Rösterei Bohnenglück", "hallo@bohnenglueck.exampl
         if (amount <= 0) return;
         const purpose = i.repayment ? "für Rückzahlung Später bezahlen" : `für Zahlung an ${i.t.counterpartyName}`;
         const added = payLater
-            ? book({ account: PAYPAL, date: i.date, amount, name: "PayPal Später bezahlen", remittance: purpose, category: "Umbuchung", auto: true, bookingText: "Später bezahlen", fundingOf: i.t.id })
-            : book({ account: PAYPAL, date: i.date, amount, name: "Bankkonto oder Karte", remittance: purpose, category: "Umbuchung", auto: true, bookingText: "Abbuchung", fundingOf: i.t.id });
+            ? book({ account: PAYPAL, date: i.date, amount, name: "PayPal Später bezahlen", remittance: purpose, category: "Umbuchung", bookingText: "Später bezahlen", fundingOf: i.t.id })
+            : book({ account: PAYPAL, date: i.date, amount, name: "Bankkonto oder Karte", remittance: purpose, category: "Umbuchung", bookingText: "Abbuchung", fundingOf: i.t.id });
         if (added) i.t.fundedById = added.id;
     });
 }
@@ -489,6 +509,8 @@ function targetOf(t: Transaction) {
         accountIban: a.iban,
         bookingDate: t.bookingDate,
         unread: t.unread,
+        linked: t.counterTransactionId !== null,
+        autoLinked: t.counterAuto,
     });
 }
 
@@ -1054,4 +1076,28 @@ export const paypalOfferedAccounts = {
 export function searchBanks(q: string) {
     const blz = q.replace(/\s/g, "");
     return /^\d{8}$/.test(blz) ? [{ blz, name: "Beispielbank", place: "Musterstadt", bic: "BEISDEM1XXX" }] : [];
+}
+
+// ---------- Links ----------
+
+export const counterLinkSummary = {
+    auto: transactions.filter((t) => t.counterAuto).length / 2,
+    manual: 0,
+    created: transactions.filter((t) => t.counterRole === "created").length,
+};
+
+export function counterLinks() {
+    const side = (t: Transaction) => ({ transactionId: t.id, accountId: t.accountId, bookingDate: t.bookingDate, amount: t.amount, counterparty: t.counterpartyName, remittance: t.remittance });
+    const sure = unlinked.map(([out, back]) => ({ key: `${out.id}-${back.id}`, out: side(out), in: side(back), feature: "iban" as const, sure: true }));
+    // Two transfers of one amount around one credit
+    const [a, b] = [unlinked[0]![0], unlinked[0]![1]];
+    const open = [1, -1].map((days, i) => ({
+        key: `open-${i}`,
+        out: { ...side(a), transactionId: 90000 + i, bookingDate: `2026-07-${20 + days}`, amount: -15000, counterparty: "Tagesgeld", remittance: i ? "Rücklage Auto" : "Rücklage Urlaub" },
+        in: { ...side(b), transactionId: 90010, bookingDate: "2026-07-20", amount: 15000, remittance: "Rücklage" },
+        feature: "iban" as const,
+        sure: false,
+    }));
+    const pairs = [...sure, ...open].sort((x, y) => (x.out.bookingDate < y.out.bookingDate ? 1 : -1));
+    return { pairs, planHash: "fixture" };
 }
