@@ -38,7 +38,8 @@ Nothing inside an HTML comment is published.
   Kategorien ändert das nicht, und im Zweifel bleibt ein Paar offen.
 - **Vorhandene Umsätze verknüpfen:** Einstellungen → Verknüpfungen schlägt in Schritten Paare unter den schon
   gespeicherten Umsätzen vor. Eindeutige sind vorausgewählt, bei mehrdeutigen wählst du; verknüpft wird erst nach
-  deiner Prüfung.
+  deiner Prüfung. „Alle angezeigten“ wählt auch mehrdeutige Paare, sobald die Suche sie so eingrenzt, dass keins
+  einen Umsatz mit einem anderen angezeigten teilt.
 
 ### Verbessert
 

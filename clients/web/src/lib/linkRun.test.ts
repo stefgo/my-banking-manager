@@ -32,13 +32,28 @@ describe("the choice of pairs to link", () => {
         expect(choosePair(all, a, false, first.choice)).toEqual({ choice: none, dropped: [] });
     });
 
-    it("selects and clears only the sure pairs among those shown", () => {
-        expect(shownState(all, none)).toEqual({ all: true, some: false, chosen: 1, selectable: true });
-        const off = toggleShown(all, none);
-        expect(all.map((p) => isChosen(p, off))).toEqual([false, false, false, false]);
-        expect(toggleShown(all, off)).toEqual(none);
-        expect(shownState([a, b], none)).toMatchObject({ selectable: false, all: false });
-        expect(toggleShown([a, b], none)).toEqual(none);
+    it("selects and clears the shown pairs that share no booking with another shown one", () => {
+        expect(shownState(all, none)).toEqual({ all: true, some: false, chosen: 1, selectable: true, blocked: 3 });
+        expect(toggleShown(all, all, none).choice).toEqual(new Map([["1-2", false]]));
+        // a and c share nothing with each other, b shares a booking with both
+        const shown = [sure, a, c];
+        expect(shownState(shown, none)).toEqual({ all: false, some: true, chosen: 1, selectable: true, blocked: 0 });
+        const on = toggleShown(all, shown, none);
+        expect(all.map((p) => isChosen(p, on.choice))).toEqual([true, true, false, true]);
+        expect(on.dropped).toEqual([]);
+        const off = toggleShown(all, shown, on.choice);
+        expect(all.map((p) => isChosen(p, off.choice))).toEqual([false, false, false, false]);
+        expect(shownState([a, b], none)).toMatchObject({ selectable: false, all: false, blocked: 2 });
+        expect(toggleShown(all, [a, b], none)).toEqual({ choice: none, dropped: [] });
+    });
+
+    it("takes an ambiguous pair the search narrowed down and clears what it overlaps elsewhere", () => {
+        const chosenB = choosePair(all, b, true, none).choice;
+        const narrowed = toggleShown(all, [a], chosenB);
+        expect(narrowed.dropped).toEqual([b]);
+        expect(all.filter((p) => isChosen(p, narrowed.choice))).toEqual([sure, a]);
+        expect(toggleShown(all, [sure, c], none)).toMatchObject({ dropped: [] });
+        expect(all.filter((p) => isChosen(p, toggleShown(all, [sure, c], none).choice))).toEqual([sure, c]);
     });
 
     it("counts and filters by kind", () => {
