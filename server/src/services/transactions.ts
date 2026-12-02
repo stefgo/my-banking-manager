@@ -554,20 +554,22 @@ const cleanIbanSql = (column: string) => `UPPER(REPLACE(${column}, ' ', ''))`;
 
 /**
  * Bookings of other accounts `txId` can be linked to: opposite amount, booked, without a counter
- * booking. First those where one side names the IBAN of the other's account, then by distance in days.
+ * booking, with `days` at most that many days before or after it. First those where one side names
+ * the IBAN of the other's account, then by distance in days.
  */
-export function counterCandidates(db: Db, txId: number, userId: number): Transaction[] {
+export function counterCandidates(db: Db, txId: number, userId: number, days?: number): Transaction[] {
     const tx = getTransaction(db, txId);
     requireLinkable(db, tx);
     const rows = db
         .prepare(
             `${TX_SELECT_FOR_USER} JOIN accounts other ON other.id = t.account_id JOIN accounts own ON own.id = ?
              WHERE t.account_id <> own.id AND t.amount = ? AND t.status = 'booked' AND t.deleted_at IS NULL AND t.counter_transaction_id IS NULL AND ${NOT_RETURNED}
+               AND (? IS NULL OR abs(julianday(t.booking_date) - julianday(?)) <= ?)
              ORDER BY COALESCE(${cleanIbanSql("t.counterparty_iban")} = ${cleanIbanSql("own.iban")}, 0) OR COALESCE(${cleanIbanSql("?")} = ${cleanIbanSql("other.iban")}, 0) DESC,
                       abs(julianday(t.booking_date) - julianday(?)), t.booking_date DESC, t.id DESC
              LIMIT 50`,
         )
-        .all(userId, tx.accountId, -tx.amount, tx.counterpartyIban, tx.bookingDate) as TxRow[];
+        .all(userId, tx.accountId, -tx.amount, days ?? null, tx.bookingDate, days ?? null, tx.counterpartyIban, tx.bookingDate) as TxRow[];
     return rows.map(toTransaction);
 }
 
