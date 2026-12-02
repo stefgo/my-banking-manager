@@ -28,7 +28,8 @@ const byHand = async (accountId: number, amount: number, over: Record<string, un
     (await api<Transaction>("POST", `/api/accounts/${accountId}/transactions`, { bookingDate: "2026-11-02", amount, counterpartyName: "Von Hand", ...over })).body;
 const all = async (query = "") => (await api<TransactionList>("GET", `/api/transactions?scope=all&range=all${query}`)).body.items;
 const one = async (id: number) => (await all()).find((x) => x.id === id);
-const candidates = async (id: number) => (await api<Transaction[]>("GET", `/api/transactions/${id}/counter/candidates`)).body.map((x) => x.id);
+const candidates = async (id: number, days?: number) =>
+    (await api<Transaction[]>("GET", `/api/transactions/${id}/counter/candidates${days === undefined ? "" : `?days=${days}`}`)).body.map((x) => x.id);
 const link = (id: number, transactionId: number) => api<Transaction>("POST", `/api/transactions/${id}/counter/link`, { transactionId });
 const setCategory = (id: number, categoryId: number) => api("PUT", "/api/transactions/category", { ids: [id], categoryId });
 const unlink = (id: number, mode: string) => api("DELETE", `/api/transactions/${id}/counter?mode=${mode}`);
@@ -56,6 +57,19 @@ describe("candidates", () => {
         const nearer = book(cash, "2026-11-10", 5000);
         const namesGiro = book(cash, "2026-11-20", 5000, { counterparty_iban: GIRO_IBAN });
         expect(await candidates(out)).toEqual([namesGiro, farByIban, nearer, near]);
+    });
+
+    it("are limited to the days before and after, without days all", async () => {
+        const out = book(giro, "2026-11-10", -5000, { counterparty_iban: SAVINGS_IBAN });
+        const before = book(cash, "2026-11-03", 5000);
+        const after = book(cash, "2026-11-17", 5000);
+        book(cash, "2026-11-18", 5000);
+        const farByIban = book(savings, "2024-03-01", 5000);
+        expect(await candidates(out, 7)).toEqual([after, before]);
+        expect(await candidates(out, 6)).toEqual([]);
+        expect(await candidates(out)).toHaveLength(4);
+        expect((await candidates(out))[0]).toBe(farByIban);
+        for (const bad of ["0", "-1", "1.5", "x"]) expect((await api("GET", `/api/transactions/${out}/counter/candidates?days=${bad}`)).status).toBe(400);
     });
 
     it("leave out everything that cannot be linked", async () => {

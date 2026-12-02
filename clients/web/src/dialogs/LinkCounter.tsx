@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Check, Link2 } from "lucide-react";
 import { routes, type Transaction } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
+import { COUNTER_DAYS, useLocalSetting, writeLocalSetting, type CounterDays } from "../lib/localSettings";
 import { useAccounts, useAction, useCounterCandidates, useTxById } from "../lib/queries";
 import { dateText, fmtSigned, shownParty, shownPurpose } from "../lib/format";
 import { ui } from "../lib/ui";
@@ -13,7 +14,8 @@ import { SkeletonRows } from "../components/Skeleton";
 export function LinkCounterDialog({ txId, otherId }: { txId: number; otherId?: number }) {
     const tx = useTxById(txId);
     const given = useTxById(otherId);
-    const candidates = useCounterCandidates(txId, otherId === undefined);
+    const days = useLocalSetting("counterDays");
+    const candidates = useCounterCandidates(txId, days === "all" ? undefined : days, otherId === undefined);
     const accounts = useAccounts().data ?? [];
     const action = useAction();
     const [chosenId, setChosenId] = useState<number | null>(null);
@@ -23,6 +25,7 @@ export function LinkCounterDialog({ txId, otherId }: { txId: number; otherId?: n
     const chosen = list.find((t) => t.id === chosenId) ?? (list.length === 1 ? list[0] : undefined);
     const accountName = (t: Transaction) => accounts.find((a) => a.id === t.accountId)?.name ?? "Konto";
     const name = (t: Transaction) => shownParty(t) || shownPurpose(t) || "Umsatz";
+    const setDays = (d: CounterDays) => writeLocalSetting("counterDays", d);
 
     const submit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -42,15 +45,32 @@ export function LinkCounterDialog({ txId, otherId }: { txId: number; otherId?: n
                 <p className="muted">
                     {name(tx)} · {accountName(tx)} · {dateText(tx.bookingDate)} · <b className="amt">{fmtSigned(tx.amount)}</b>
                 </p>
+                {otherId === undefined && (
+                    <div className="seg" role="group" aria-label="Zeitraum um das Datum" style={{ justifySelf: "start" }}>
+                        {COUNTER_DAYS.map((d) => (
+                            <button key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)}>
+                                {daysLabel(d)}
+                            </button>
+                        ))}
+                    </div>
+                )}
                 {otherId === undefined && candidates.isPending ? (
                     <SkeletonRows rows={3} />
                 ) : candidates.isError ? (
                     <Hint tone="bad">{errorText(candidates.error)}</Hint>
                 ) : list.length === 0 ? (
-                    <p className="muted">
-                        Kein passender Umsatz gefunden. Gesucht wird auf deinen anderen Konten ein gebuchter Umsatz über genau <b className="amt">{fmtSigned(-tx.amount)}</b>, der noch
-                        keine Gegenbuchung hat und zu keiner Rückbuchung gehört.
-                    </p>
+                    <div style={{ display: "grid", gap: 10, justifyItems: "start" }}>
+                        <p className="muted">
+                            Kein passender Umsatz gefunden. Gesucht wird auf deinen anderen Konten ein gebuchter Umsatz über genau <b className="amt">{fmtSigned(-tx.amount)}</b>
+                            {otherId === undefined && days !== "all" && <> bis {days} Tage vor oder nach dem {dateText(tx.bookingDate)}</>}, der noch keine Gegenbuchung hat und zu keiner
+                            Rückbuchung gehört.
+                        </p>
+                        {otherId === undefined && days !== "all" && (
+                            <button type="button" className="btn btn-ghost" onClick={() => setDays("all")}>
+                                Alle anzeigen
+                            </button>
+                        )}
+                    </div>
                 ) : (
                     <div className="kind-list bank-results" role="radiogroup" aria-label="Umsatz, mit dem verknüpft wird">
                         {list.map((t) => (
@@ -75,3 +95,5 @@ export function LinkCounterDialog({ txId, otherId }: { txId: number; otherId?: n
         </Modal>
     );
 }
+
+const daysLabel = (d: CounterDays) => (d === "all" ? "Alle" : `${d} Tage`);

@@ -28,7 +28,8 @@ Nothing inside an HTML comment is published.
   („Auswertbar“), oder nur die anderen („Intern“), etwa Umbuchungen und zurückgegebene Lastschriften.
 - **Umsätze verknüpfen:** Zwei vorhandene Umsätze auf verschiedenen eigenen Konten lassen sich als Gegenbuchung
   verknüpfen, auch zwischen zwei Bankkonten oder mit einer ergänzten PayPal-Abbuchung. „Mit Umsatz verknüpfen“
-  in den Details schlägt Umsätze mit genau entgegengesetztem Betrag vor. Kategorien ändert das nicht. Sind in der
+  in den Details schlägt Umsätze mit genau entgegengesetztem Betrag vor, wählbar 3, 7, 15 oder 30 Tage um das Datum
+  oder alle; die Wahl merkt sich der Browser, am Anfang sind es 7 Tage. Kategorien ändert das nicht. Sind in der
   Liste genau zwei passende Umsätze ausgewählt, geht es auch über die Auswahlleiste. Umsätze mit Gegenbuchung
   tragen in der Liste ein Symbol, `ist:verknüpft` in der Suche findet sie.
 - **Automatisch verknüpfen:** Der Abruf verknüpft Umsätze zwischen deinen Konten selbst, wenn einer die IBAN des
@@ -37,7 +38,8 @@ Nothing inside an HTML comment is published.
   Kategorien ändert das nicht, und im Zweifel bleibt ein Paar offen.
 - **Vorhandene Umsätze verknüpfen:** Einstellungen → Verknüpfungen schlägt in Schritten Paare unter den schon
   gespeicherten Umsätzen vor. Eindeutige sind vorausgewählt, bei mehrdeutigen wählst du; verknüpft wird erst nach
-  deiner Prüfung.
+  deiner Prüfung. „Alle angezeigten“ wählt auch mehrdeutige Paare, sobald die Suche sie so eingrenzt, dass keins
+  einen Umsatz mit einem anderen angezeigten teilt.
 
 ### Verbessert
 
@@ -63,5 +65,9 @@ Nothing inside an HTML comment is published.
 - **Von der Übersicht zu den Umsätzen:** In der Karte „Eingänge und Ausgaben“ („Dieser Monat“) öffnet ein
   Klick auf einen Betrag oder auf „Umsätze“ genau die Umsätze, die sie zählt. „Kategorie im Monat“ öffnet
   ihre Kategorie jetzt mit dem Zeitraum und dem Konto der Karte.
+- **Dateirechte im Datenverzeichnis:** Der Server legt Datenbank, WAL-Dateien und BLZ-Verzeichnis jetzt nur
+  für seinen eigenen Benutzer an (`600`) und schränkt beim Start das Datenverzeichnis auf `700` ein, auch ein
+  schon vorhandenes. Bisher waren sie je nach System für andere Benutzer lesbar. Kann er die Rechte nicht
+  ändern, steht eine Warnung im Log. Siehe Technische Details → Dateirechte.
 - **Reihenfolge in der Seitenleiste:** „Suchen“ steht jetzt etwas abgesetzt unter der Navigation:
   Übersicht, Umsätze, Überweisen, Aufträge, Suchen. Das gilt auch für die eingeklappte Symbolleiste.
