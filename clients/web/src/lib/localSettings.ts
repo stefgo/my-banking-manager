@@ -4,6 +4,10 @@ import { AccountScope, Id } from "@mbm/shared";
 import { TxFilters, TxView } from "./search";
 import { TxHeads } from "./txHead";
 
+export const COUNTER_DAYS = [3, 7, 15, 30, "all"] as const;
+const CounterDays = z.union([z.literal(3), z.literal(7), z.literal(15), z.literal(30), z.literal("all")]);
+export type CounterDays = z.infer<typeof CounterDays>;
+
 /**
  * Settings this browser keeps for itself in localStorage. Only operating values without any bank
  * or personal data belong here: ids, fixed choices, yes/no; never names, amounts or search texts
@@ -26,6 +30,8 @@ export const LOCAL_SETTINGS = {
     txFilters: { schema: TxFilters, default: {} as TxFilters },
     /** The last account, group or category shown in the transaction list (see `txHome`). */
     lastTxView: { schema: TxView.nullable(), default: null as TxView | null },
+    /** Days around a booking in which "Mit Umsatz verknüpfen" looks for the other side. */
+    counterDays: { schema: CounterDays, default: 7 as CounterDays },
 } as const;
 
 export type LocalSettingKey = keyof typeof LOCAL_SETTINGS;

@@ -133,6 +133,30 @@ oder während er gesperrt ist. Das Backup ist ohne ein Benutzerpasswort oder den
 lesbar. Bewahre den Wiederherstellungsschlüssel getrennt vom Backup auf. Datenbank und
 `keystore.json` gehören zusammen: Ein Backup gilt mit den Passwörtern vom Zeitpunkt der Sicherung.
 
+## Dateirechte
+
+Das Datenverzeichnis und alles darin gehört dem Benutzer, unter dem der Server läuft; im Image ist
+das `node` (UID 1000). Nur er darf es lesen und schreiben:
+
+| Pfad | Rechte |
+|---|---|
+| `/data` | `700` |
+| `keystore.json`, `mbm.db` samt `-wal` und `-shm`, `blz.json` | `600` |
+
+Der Server setzt das selbst: Er legt alle Dateien nur für seinen Benutzer an und schränkt beim Start
+auch ein schon vorhandenes Datenverzeichnis auf `700` ein. Schreibrecht auf das Verzeichnis braucht er,
+weil er `keystore.json` und `blz.json` über eine temporäre Datei ersetzt und SQLite die WAL-Dateien
+daneben anlegt. Bindest du statt des Volumes ein Verzeichnis des Hosts ein, gib es vorher dem Benutzer
+mit der UID 1000:
+
+```bash
+sudo chown -R 1000:1000 /pfad/zu/data
+chmod 700 /pfad/zu/data
+```
+
+Auch verschlüsselt sollte `keystore.json` für niemanden sonst lesbar sein: Wer sie hat, kann
+Passwörter offline durchprobieren.
+
 ## Netz
 
 Betrieb nur im Heimnetz hinter einem Reverse Proxy mit HTTPS. Der Server liefert eine strenge

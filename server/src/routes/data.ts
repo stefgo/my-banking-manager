@@ -238,7 +238,7 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
         return t;
     });
 
-    handle(app, ctx, routes.counterCandidates, ({ db, session, params }) => tx.counterCandidates(db, params.id, session.userId));
+    handle(app, ctx, routes.counterCandidates, ({ db, session, params, query }) => tx.counterCandidates(db, params.id, session.userId, query.days));
 
     handle(app, ctx, routes.linkCounterBooking, ({ db, actor, params, body }) => {
         const t = db.transaction(() => {

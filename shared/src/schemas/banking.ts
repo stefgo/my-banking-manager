@@ -354,6 +354,10 @@ export const ApplyCounterLinksRequest = z.object({
 });
 export const ApplyCounterLinksResponse = z.object({ linked: z.number().int() });
 
+export const CounterCandidatesQuery = z.object({
+    days: z.coerce.number().int().min(1).max(36500).optional().describe("Only bookings at most this many days before or after the booking; without it all"),
+});
+
 /** No default: nothing is deleted without a decision. */
 export const DeleteCounterQuery = z.object({
     mode: z
