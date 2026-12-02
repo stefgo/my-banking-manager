@@ -163,6 +163,16 @@ const SHOTS: Shot[] = [
     { name: "einstellungen-benutzer", route: "/settings?tab=users", themes: ["dark"] },
     { name: "einstellungen-system", route: "/settings?tab=system", themes: ["dark"] },
     { name: "einstellungen-importe", route: "/settings?tab=imports", themes: ["dark"] },
+    { name: "einstellungen-verknuepfungen", route: "/settings?tab=links", themes: ["dark"] },
+    {
+        name: "umsaetze-verknuepfen",
+        route: "/links/run",
+        themes: ["dark"],
+        prepare: async (page) => {
+            await page.getByRole("button", { name: "Paare suchen" }).click();
+            await page.locator(".lr-row").first().waitFor();
+        },
+    },
     { name: "einstellungen-geloeschte", route: "/settings?tab=deleted", themes: ["dark"] },
     {
         name: "import-pruefen",
@@ -228,6 +238,8 @@ const ANSWERS: Partial<Record<keyof typeof routes, Answer>> = {
     cashflow: (r) => fx.cashflow(r.query as Parameters<typeof fx.cashflow>[0]),
     flows: (r) => fx.flows(r.query as Parameters<typeof fx.flows>[0]),
     categorySums: (r) => fx.categorySums(r.query as Parameters<typeof fx.categorySums>[0]),
+    counterLinkSummary: () => fx.counterLinkSummary,
+    previewCounterLinks: () => fx.counterLinks(),
     payees: () => fx.payees(),
     listOrders: (r) => fx.ordersInScope(String(r.query.scope)),
     upcomingOrders: (r) => fx.upcoming(r.query as Parameters<typeof fx.upcoming>[0]),

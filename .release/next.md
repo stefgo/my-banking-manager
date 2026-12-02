@@ -32,9 +32,9 @@ Nothing inside an HTML comment is published.
   Liste genau zwei passende Umsätze ausgewählt, geht es auch über die Auswahlleiste. Umsätze mit Gegenbuchung
   tragen in der Liste ein Symbol, `ist:verknüpft` in der Suche findet sie.
 - **Automatisch verknüpfen:** Der Abruf verknüpft Umsätze zwischen deinen Konten selbst, wenn einer die IBAN des
-  anderen Kontos nennt und die Zuordnung eindeutig ist. Bei PayPal findet er zu ergänzten Abbuchungen und Auszahlungen
-  den Umsatz auf deinem Bankkonto oder deiner Karte. `ist:autoverknüpft` in der Suche findet sie. Kategorien ändert
-  das nicht, und im Zweifel bleibt ein Paar offen.
+  anderen Kontos nennt und die Zuordnung eindeutig ist. Bei PayPal findet er zu ergänzten Abbuchungen und
+  Auszahlungen den Umsatz auf deinem Bankkonto oder deiner Karte. `ist:autoverknüpft` in der Suche findet sie.
+  Kategorien ändert das nicht, und im Zweifel bleibt ein Paar offen.
 - **Vorhandene Umsätze verknüpfen:** Einstellungen → Verknüpfungen schlägt in Schritten Paare unter den schon
   gespeicherten Umsätzen vor. Eindeutige sind vorausgewählt, bei mehrdeutigen wählst du; verknüpft wird erst nach
   deiner Prüfung.
@@ -47,7 +47,8 @@ Nothing inside an HTML comment is published.
   Erstattungen zu abgelehnten Zahlungen. Vergebene Kategorien bleiben. **Vor dem Update:** Lege je eigenem Konto eine
   Regel mit seiner IBAN und der Kategorie „Umbuchung“ an, sonst zählen neue Überweisungen als Einnahme und Ausgabe. Für
   PayPal brauchst du danach eine Regel wie `gegenseite:"Bankkonto oder Karte" ODER umsatzart:"später bezahlen" ODER
-  umsatzart:"auszahlung auf bankkonto" ODER umsatzart:"erstattung zu abgelehnter"`. Prüfe, ob eine allgemeinere Regel diese Buchungen nun trifft.
+  umsatzart:"auszahlung auf bankkonto" ODER umsatzart:"erstattung zu abgelehnter"`. Prüfe, ob eine allgemeinere
+  Regel diese Buchungen nun trifft.
 - **Gegenbuchung lösen:** „Lösen“ fragt jetzt immer, ob nur die Verbindung getrennt oder die Gegenbuchung gelöscht
   werden soll; bisher löschte es sie sofort. Wer die API selbst nutzt: `DELETE /api/transactions/:id/counter`
   braucht jetzt `mode=keep` oder `mode=delete`.
