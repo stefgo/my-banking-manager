@@ -31,7 +31,9 @@ Der Reiter zeigt, wie viele Paare automatisch verknüpft, von Hand verknüpft un
 2. **Prüfen:** Alle gefundenen Paare, noch ist nichts verknüpft. Ein Klick auf eine Zeile zeigt beide Umsätze und
    das Merkmal. **Eindeutige** Paare sind vorausgewählt. Bei **mehrdeutigen** passen mehrere Umsätze; du wählst das
    richtige Paar. Wählst du ein Paar, das einen Umsatz mit einem anderen gewählten teilt, wird das andere
-   abgewählt, denn jeder Umsatz steht nur in einem.
+   abgewählt, denn jeder Umsatz steht nur in einem. **Alle angezeigten** wählt jedes angezeigte Paar, das keinen
+   Umsatz mit einem anderen angezeigten teilt. Grenzt du mehrdeutige Paare mit der Suche so ein, dass jedes allein
+   steht, wählst du sie damit auf einmal.
 3. **Verknüpfen:** Kategorien und „neu“ ändern sich dadurch nicht. Hat sich seit der Prüfung etwas geändert,
    speichert MBM nichts und zeigt den neuen Stand.
 

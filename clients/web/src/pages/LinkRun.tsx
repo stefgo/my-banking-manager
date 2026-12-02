@@ -157,8 +157,7 @@ export function LinkRunPage() {
         }
     };
 
-    const toggle = (p: CounterLinkPair) => {
-        const { choice: next, dropped } = choosePair(pairs, p, !isChosen(p, choice), choice);
+    const apply = ({ choice: next, dropped }: { choice: LinkChoice; dropped: CounterLinkPair[] }) => {
         setChoice(next);
         setNotice(
             dropped.length
@@ -169,6 +168,7 @@ export function LinkRunPage() {
                 : "",
         );
     };
+    const toggle = (p: CounterLinkPair) => apply(choosePair(pairs, p, !isChosen(p, choice), choice));
 
     const commit = async () => {
         if (!preview) return;
@@ -316,14 +316,14 @@ export function LinkRunPage() {
                                         ref={(el) => {
                                             if (el) el.indeterminate = selection.some;
                                         }}
-                                        onChange={() => {
-                                            setNotice("");
-                                            setChoice(toggleShown(shown, choice));
-                                        }}
+                                        onChange={() => apply(toggleShown(pairs, shown, choice))}
                                     />
-                                    <span>Alle angezeigten eindeutigen</span>
+                                    <span>Alle angezeigten</span>
                                 </label>
-                                <span className="faint small">{plural(shown.length, "Paar", "Paare")} · {selection.chosen.toLocaleString("de-DE")} gewählt</span>
+                                <span className="faint small">
+                                    {plural(shown.length, "Paar", "Paare")} · {selection.chosen.toLocaleString("de-DE")} gewählt
+                                    {selection.blocked > 0 && ` · ${selection.blocked.toLocaleString("de-DE")} mehrdeutig, einzeln wählen`}
+                                </span>
                             </div>
                             {shown.length ? (
                                 <PairList key={`${filter}`} pairs={shown} choice={choice} accountName={accountName} onToggle={toggle} />

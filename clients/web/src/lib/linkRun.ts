@@ -28,17 +28,27 @@ export function choosePair(pairs: readonly CounterLinkPair[], pair: CounterLinkP
     return { choice: next, dropped };
 }
 
-/** "Alle angezeigten" reaches the sure pairs only: which of several fits is for the user to say. */
-export function shownState(shown: readonly CounterLinkPair[], choice: LinkChoice): { all: boolean; some: boolean; chosen: number; selectable: boolean } {
-    const sure = shown.filter((p) => p.sure);
-    const on = sure.filter((p) => isChosen(p, choice)).length;
-    const all = sure.length > 0 && on === sure.length;
-    return { all, some: on > 0 && !all, chosen: shown.filter((p) => isChosen(p, choice)).length, selectable: sure.length > 0 };
+/**
+ * "Alle angezeigten" reaches every shown pair that shares no booking with another shown one: sure pairs, and
+ * ambiguous ones the search has narrowed down to a single fit. Which of several fits is for the user to say.
+ */
+const selectableOf = (shown: readonly CounterLinkPair[]): CounterLinkPair[] => shown.filter((p) => p.sure || !shown.some((x) => overlaps(x, p)));
+
+export function shownState(shown: readonly CounterLinkPair[], choice: LinkChoice): { all: boolean; some: boolean; chosen: number; selectable: boolean; blocked: number } {
+    const reach = selectableOf(shown);
+    const on = reach.filter((p) => isChosen(p, choice)).length;
+    const all = reach.length > 0 && on === reach.length;
+    return { all, some: on > 0 && !all, chosen: shown.filter((p) => isChosen(p, choice)).length, selectable: reach.length > 0, blocked: shown.length - reach.length };
 }
 
-export function toggleShown(shown: readonly CounterLinkPair[], choice: LinkChoice): LinkChoice {
+/** Chooses or clears all selectable shown pairs; chosen ones elsewhere that share a booking are cleared and named. */
+export function toggleShown(pairs: readonly CounterLinkPair[], shown: readonly CounterLinkPair[], choice: LinkChoice): { choice: LinkChoice; dropped: CounterLinkPair[] } {
     const on = !shownState(shown, choice).all;
-    return shown.filter((p) => p.sure).reduce((c, p) => set(p, on, c), choice);
+    const reach = selectableOf(shown);
+    const dropped = on ? pairs.filter((p) => !reach.includes(p) && isChosen(p, choice) && reach.some((x) => overlaps(x, p))) : [];
+    let next = reach.reduce((c, p) => set(p, on, c), choice);
+    for (const p of dropped) next = set(p, false, next);
+    return { choice: next, dropped };
 }
 
 export function linkCounts(pairs: readonly CounterLinkPair[]): Record<LinkFilter, number> {
