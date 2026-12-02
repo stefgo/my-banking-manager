@@ -17,6 +17,10 @@ Die Einstellungen (++g++ dann ++e++) haben zehn Bereiche.
 
 ## Verknüpfungen
 
+![Einstellungen, Verknüpfungen](../assets/screenshots/einstellungen-verknuepfungen-dark.png)
+
+*Die Anzahl der Paare je Art.*
+
 Der Reiter zeigt, wie viele Paare automatisch verknüpft, von Hand verknüpft und als Gegenbuchung angelegt sind.
 „Umsätze“ öffnet sie in der Liste. Was eine Verknüpfung ist und was der Abruf selbst verknüpft, steht unter
 [Umsätze verknüpfen](umsaetze.md#umsätze-verknüpfen).
@@ -30,6 +34,10 @@ Der Reiter zeigt, wie viele Paare automatisch verknüpft, von Hand verknüpft un
    abgewählt, denn jeder Umsatz steht nur in einem.
 3. **Verknüpfen:** Kategorien und „neu“ ändern sich dadurch nicht. Hat sich seit der Prüfung etwas geändert,
    speichert MBM nichts und zeigt den neuen Stand.
+
+![Der Schritt Prüfen mit eindeutigen und mehrdeutigen Paaren](../assets/screenshots/umsaetze-verknuepfen-dark.png)
+
+*Eindeutige Paare sind vorausgewählt, bei mehrdeutigen wählst du.*
 
 Paare, die du früher gelöst hast, schlägt die Suche wieder vor.
 

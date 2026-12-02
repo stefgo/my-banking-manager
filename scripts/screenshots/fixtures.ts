@@ -301,13 +301,21 @@ function book(b: Booking): Transaction | null {
 /** A booking and its counter booking in another own account. */
 function transfer(from: number, to: number, date: string, amount: number, remittance: string, fromName: string, toName: string) {
     const out = book({ account: from, date, amount: -amount, name: toName, remittance, category: "Umbuchung" });
-    if (!out) return;
-    const offline = ACCOUNT_SEEDS.find((a) => a.id === to)!.connectionId === null;
-    const back = book({ account: to, date, amount, name: fromName, remittance, category: "Umbuchung", counterOf: offline ? out.id : undefined });
-    // Between two accounts of a bank the fetch links them
-    if (!back || offline) return;
-    Object.assign(out, { counterTransactionId: back.id, counterRole: "linked", counterAccountId: to, counterAuto: true });
-    Object.assign(back, { counterTransactionId: out.id, counterRole: "linked", counterAccountId: from, counterAuto: true });
+    if (out) book({ account: to, date, amount, name: fromName, remittance, category: "Umbuchung", counterOf: ACCOUNT_SEEDS.find((a) => a.id === to)!.connectionId === null ? out.id : undefined });
+}
+
+/** Pairs not linked yet: what "Umsätze verknüpfen" suggests. */
+const unlinked: [Transaction, Transaction][] = [];
+
+/** The two sides of a move between accounts of a bank. */
+function pair(out: Transaction | null, back: Transaction | null, auto: boolean) {
+    if (!out || !back) return;
+    if (!auto) {
+        unlinked.push([out, back]);
+        return;
+    }
+    Object.assign(out, { counterTransactionId: back.id, counterRole: "linked", counterAccountId: back.accountId, counterAuto: true });
+    Object.assign(back, { counterTransactionId: out.id, counterRole: "linked", counterAccountId: out.accountId, counterAuto: true });
 }
 
 const IBAN = {
@@ -353,8 +361,11 @@ for (const m of MONTHS) {
     card(9, between(2400, 8900), "Versandhaus Nordlicht", `Bestellung 4711-${mm}`, "Online-Handel");
     card(21, 999, "Klangwelle Music", "Premium", "Streaming & Musik");
 
-    book({ account: GIRO, date: d(16), amount: -50000, name: "Tagesgeld", remittance: "Sparrate", category: "Umbuchung", iban: "DE89370400440532013000" });
-    book({ account: SAVINGS, date: d(16), amount: 50000, name: "Alex Beispiel", remittance: "Sparrate", category: "Umbuchung" });
+    pair(
+        book({ account: GIRO, date: d(16), amount: -50000, name: "Tagesgeld", remittance: "Sparrate", category: "Umbuchung", iban: "DE89370400440532013000" }),
+        book({ account: SAVINGS, date: d(16), amount: 50000, name: "Alex Beispiel", remittance: "Sparrate", category: "Umbuchung" }),
+        m >= "2026-10",
+    );
     book({ account: GIRO, date: d(27), amount: 348750, name: "Beispiel Werke GmbH", remittance: `Gehalt ${month}`, category: "Gehalt", iban: IBAN.employer });
     book({ account: SAVINGS, date: d(30), amount: between(380, 460), name: "Sparkasse Musterstadt", remittance: "Zinsgutschrift", category: "Zinsen" });
     transfer(GIRO, HOLIDAY, d(28), 10000, "Sparrate Urlaub", "Girokonto", "Urlaubskasse");
@@ -1065,4 +1076,28 @@ export const paypalOfferedAccounts = {
 export function searchBanks(q: string) {
     const blz = q.replace(/\s/g, "");
     return /^\d{8}$/.test(blz) ? [{ blz, name: "Beispielbank", place: "Musterstadt", bic: "BEISDEM1XXX" }] : [];
+}
+
+// ---------- Links ----------
+
+export const counterLinkSummary = {
+    auto: transactions.filter((t) => t.counterAuto).length / 2,
+    manual: 0,
+    created: transactions.filter((t) => t.counterRole === "created").length,
+};
+
+export function counterLinks() {
+    const side = (t: Transaction) => ({ transactionId: t.id, accountId: t.accountId, bookingDate: t.bookingDate, amount: t.amount, counterparty: t.counterpartyName, remittance: t.remittance });
+    const sure = unlinked.map(([out, back]) => ({ key: `${out.id}-${back.id}`, out: side(out), in: side(back), feature: "iban" as const, sure: true }));
+    // Two transfers of one amount around one credit
+    const [a, b] = [unlinked[0]![0], unlinked[0]![1]];
+    const open = [1, -1].map((days, i) => ({
+        key: `open-${i}`,
+        out: { ...side(a), transactionId: 90000 + i, bookingDate: `2026-07-${20 + days}`, amount: -15000, counterparty: "Tagesgeld", remittance: i ? "Rücklage Auto" : "Rücklage Urlaub" },
+        in: { ...side(b), transactionId: 90010, bookingDate: "2026-07-20", amount: 15000, remittance: "Rücklage" },
+        feature: "iban" as const,
+        sure: false,
+    }));
+    const pairs = [...sure, ...open].sort((x, y) => (x.out.bookingDate < y.out.bookingDate ? 1 : -1));
+    return { pairs, planHash: "fixture" };
 }
