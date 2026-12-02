@@ -98,7 +98,7 @@ Forderung ist damit meist nicht erledigt: Zieht der Gläubiger erneut ein, zähl
 
 ![Die Details eines Umsatzes neben der Liste](../assets/screenshots/umsatz-details-dark.png)
 
-*Die Details: Kategorie ändern, bearbeiten, löschen, als neu markieren, kopieren oder eine Gegenbuchung in einem Offline-Konto anlegen.*
+*Die Details: Kategorie ändern, bearbeiten, löschen, als neu markieren, kopieren oder eine Gegenbuchung in einem Offline-Konto anlegen und mit einem anderen Umsatz verknüpfen.*
 
 **Mehrere Umsätze** wählst du mit ++x++, ++cmd++-Klick oder ++shift++-Klick aus. Dann weist ++c++
 ihnen eine Kategorie zu. Mit ++j++ und ++k++ gehst du durch die Liste, ++enter++ öffnet einen
@@ -135,7 +135,8 @@ Den Betrag darfst du unvollständig eingeben: Aus „1“ wird beim Verlassen de
 anderen blendet MBM nur aus: Sie verschwinden aus Liste und Auswertungen, kommen aber auch beim
 nächsten Abruf oder Import nicht wieder. Das gilt auch für einen vorgemerkten Umsatz, sobald die
 Bank ihn bucht. Löschst du eine PayPal-Zahlung, verschwindet die Abbuchung, die MBM dazu ergänzt
-hat, mit ihr. Eine Gegenbuchung im Offline-Konto entfernt MBM. Unter
+hat, mit ihr. Eine Gegenbuchung, die MBM zu ihr angelegt hat, entfernt MBM; ein von Hand
+[verknüpfter](#umsätze-verknüpfen) Umsatz bleibt. Unter
 [Einstellungen → Gelöschte](einstellungen.md#gelöschte) findest du ausgeblendete Umsätze wieder,
 **Wiederherstellen** dort oder in ihren Details holt sie zurück. Einen gelöschten Umsatz aus
 einem Import kannst du dort auch [endgültig löschen](einstellungen.md#endgültig-löschen). Das
@@ -146,6 +147,56 @@ einem Import kannst du dort auch [endgültig löschen](einstellungen.md#endgült
     Bei einem Bankkonto ändern Erfassen, Ändern und Löschen den Kontostand nicht, denn den meldet die
     Bank. Die Differenz geht in den Anfangssaldo und verschiebt den Saldoverlauf vor dem Umsatz. Bei
     einem Offline-Konto ändert sich der Kontostand wie erwartet.
+
+## Umsätze verknüpfen
+
+Überweist du Geld von einem eigenen Konto auf ein anderes, gibt es zwei Umsätze. **Mit Umsatz
+verknüpfen** in den Details verbindet sie als Gegenbuchung, auch zwischen zwei Bankkonten oder mit
+einer Abbuchung, die MBM für PayPal ergänzt hat. In den Details beider Umsätze springst du dann unter
+„Gegenbuchung“ zur anderen Seite. In der Liste tragen Umsätze mit Gegenbuchung ein **Verknüpfungssymbol**,
+sein Hinweis nennt das andere Konto. `ist:verknüpft` in der [Suche](#suche) findet sie alle.
+
+MBM schlägt Umsätze deiner anderen Konten vor, deren Betrag **genau entgegengesetzt** ist: zuerst die,
+bei denen die IBAN zum anderen Konto passt, dann die mit dem nächsten Datum. Vorgemerkte Umsätze,
+solche mit einer Gegenbuchung und Rückbuchungen lassen sich nicht verknüpfen. Hast du in der Liste
+genau zwei passende Umsätze ausgewählt, verknüpfst du sie auch über die Auswahlleiste.
+
+Verknüpfen ändert **keine Kategorie**. Ob ein Umsatz in Auswertungen zählt, entscheidet weiter nur seine
+[Kategorie](kategorien-regeln.md); für [Umbuchungen](kategorien-regeln.md#umbuchungen) legst du
+dafür Regeln an. Änderst du später Betrag oder Datum eines verknüpften Umsatzes, bleibt der andere, wie er
+ist.
+
+**Lösen** neben der Gegenbuchung fragt immer, was geschehen soll:
+
+- **Nur die Verbindung trennen:** Beide Umsätze bleiben mit Betrag, Datum und Kategorie. Eine
+  Gegenbuchung, die MBM in einem [Offline-Konto](konten.md#offline-konten) angelegt hat, ist danach eine
+  Buchung wie von Hand erfasst.
+- **Gegenbuchung löschen:** Der Dialog nennt den Umsatz, der gelöscht wird. Hat MBM eine Seite angelegt,
+  ist es immer diese, sonst der andere Umsatz, nicht der geöffnete. Eine von Hand erfasste Buchung ist
+  danach weg, alle anderen stehen unter [Einstellungen → Gelöschte](einstellungen.md#gelöschte).
+  Wiederherstellen verknüpft nicht wieder.
+
+Verknüpfen und Lösen von Hand hält das [Protokoll](einstellungen.md#protokoll) fest.
+
+### Automatisch beim Abruf
+
+Bringt ein [Abruf](konten.md#abrufen) einen gebuchten Umsatz, sucht MBM die andere Seite auf deinen anderen Konten
+und verknüpft beide, wenn die Zuordnung sicher ist. Der Betrag muss genau entgegengesetzt sein, dazu braucht es
+eines dieser Merkmale:
+
+| Merkmal | Abstand der Buchungstage |
+|---|---|
+| Einer der beiden nennt die IBAN des anderen Kontos, der andere nennt keine fremde | höchstens 5 Tage |
+| Dazu tragen beide dieselbe Referenz | höchstens 10 Tage |
+| [PayPal](konten.md#abbuchungen-die-mbm-ergänzt): eine ergänzte Abbuchung oder eine Auszahlung, und der andere Umsatz nennt „PayPal“ in Gegenseite oder Zweck | Bank 0 bis 8 Tage nach PayPal |
+
+Gleicher Betrag und Tag allein genügen nie. Passen mehrere Umsätze, gewinnt der mit dem nächsten Tag; sind zwei
+gleich nah, verknüpft MBM keinen. Bei PayPal muss es genau einer sein; sonst entscheidet der Händler, wenn ihn die
+Bank im Text nennt. Vorgemerkte Umsätze prüft MBM, sobald sie gebucht sind. Jeder Umsatz wird einmal
+geprüft: Ein Paar, das du löst, verknüpft kein Abruf wieder. Kategorien ändert auch das nicht.
+
+Vorhandene Umsätze verknüpfst du unter [Einstellungen → Verknüpfungen](einstellungen.md#verknüpfungen). In den
+Details steht „automatisch verknüpft“, `ist:autoverknüpft` in der [Suche](#suche) findet diese Umsätze.
 
 ## Filter
 
@@ -236,6 +287,8 @@ Das ⓘ daneben zeigt die ganze Syntax.
 | `umsatzart:lastschrift` · `art:karten*` | nur in der Umsatzart der Bank; ohne Feld sucht MBM nicht darin |
 | `konto:giro` · `kategorie:Wohnen` | Konto oder Gruppe, Kategorie samt Unterkategorien |
 | `ist:neu` | nur neue Umsätze |
+| `ist:verknüpft` | nur Umsätze mit [Gegenbuchung](#umsätze-verknüpfen) |
+| `ist:autoverknüpft` | nur Umsätze, die MBM [selbst verknüpft](#automatisch-beim-abruf) hat |
 | `>50` · `<=12,99` · `<-100` | Betrag; negativ heißt Ausgabe |
 | `datum:3.2026` · `datum>=1.3.2026` | im März 2026, ab dem 1. März 2026 |
 | `datum:-30t` · `-2w` · `-3m` · `-1j` | letzte 30 Tage, 2 Wochen, 3 Monate, 1 Jahr |
@@ -243,7 +296,8 @@ Das ⓘ daneben zeigt die ganze Syntax.
 
 `UND`, `ODER` und `NICHT` (oder `AND`, `OR`, `NOT`) schreibst du in Großbuchstaben; Klammern
 gruppieren. Die Felder gibt es auch mit englischen Namen: `counterparty:`, `purpose:`,
-`type:`, `account:`, `category:` (`cat:`), `amount:`, `date:` und `is:new`. Ebenso die Zeiträume: `today`,
+`type:`, `account:`, `category:` (`cat:`), `amount:`, `date:`, `is:new`, `is:linked` und
+`is:autolinked`. Ebenso die Zeiträume: `today`,
 `yesterday`, `week`, `month`, `quarter`, `year`, mit `last…` davor (`lastmonth`), und `-30d`, `-1y`. Ein Datum in der Suche ersetzt den Zeitraum-Filter. ++esc++ leert das Feld.
 
 ## Am Handy
