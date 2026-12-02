@@ -21,6 +21,9 @@ import { psd2AccountConsents } from "./0018-psd2-account-consents.js";
 import { accountClosed } from "./0019-account-closed.js";
 import { stableIds } from "./0020-stable-ids.js";
 import { ruleGroups } from "./0021-rule-groups.js";
+import { counterCreated } from "./0022-counter-created.js";
+import { counterAuto } from "./0023-counter-auto.js";
+import { dropCounterDefault } from "./0024-drop-counter-default.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -846,6 +849,66 @@ describe("0021-rule-groups", () => {
         expect(groups()).toEqual([{ r: 2, g: 2 }]);
         db.exec("DELETE FROM rules WHERE id = 2");
         expect(groups()).toEqual([]);
+        db.close();
+    });
+});
+
+describe("0022-counter-created", () => {
+    it("marks the younger booking of each pair stored so far", () => {
+        const db = before(counterCreated);
+        db.exec(`
+            INSERT INTO accounts (id, name, kind, icon, color, position, created_at) VALUES (1, 'Giro', 'giro', 'x', 'x', 0, 'x'), (2, 'Bargeld', 'other', 'x', 'x', 1, 'x');
+            INSERT INTO transactions (id, account_id, booking_date, amount, status, first_seen_at, source) VALUES
+                (1, 1, '2026-01-02', -100, 'booked', 'x', 'bank'), (2, 2, '2026-01-02', 100, 'booked', 'x', 'manual'), (3, 2, '2026-01-03', 100, 'booked', 'x', 'manual');
+            UPDATE transactions SET counter_transaction_id = 3 - id WHERE id < 3;
+        `);
+        applyMigration(db, counterCreated);
+        expect(db.prepare("SELECT id, counter_transaction_id AS other, counter_created AS made FROM transactions ORDER BY id").all()).toEqual([
+            { id: 1, other: 2, made: 0 },
+            { id: 2, other: 1, made: 1 },
+            { id: 3, other: null, made: 0 },
+        ]);
+        db.close();
+    });
+});
+
+describe("0023-counter-auto", () => {
+    it("takes no pair stored so far for one MBM linked", () => {
+        const db = before(counterAuto);
+        db.exec(`
+            INSERT INTO accounts (id, name, kind, icon, color, position, created_at) VALUES (1, 'Giro', 'giro', 'x', 'x', 0, 'x'), (2, 'Bargeld', 'other', 'x', 'x', 1, 'x');
+            INSERT INTO transactions (id, account_id, booking_date, amount, status, first_seen_at, source) VALUES
+                (1, 1, '2026-01-02', -100, 'booked', 'x', 'bank'), (2, 2, '2026-01-02', 100, 'booked', 'x', 'manual');
+            UPDATE transactions SET counter_transaction_id = 3 - id;
+        `);
+        applyMigration(db, counterAuto);
+        expect(db.prepare("SELECT counter_transaction_id AS other, counter_auto AS auto FROM transactions ORDER BY id").all()).toEqual([
+            { other: 2, auto: 0 },
+            { other: 1, auto: 0 },
+        ]);
+        db.close();
+    });
+});
+
+describe("0024-drop-counter-default", () => {
+    it("keeps the categories, their tree and what they were given to", () => {
+        const db = before(dropCounterDefault);
+        db.exec(`
+            INSERT INTO categories (id, parent_id, name, icon, color, position, excluded_from_stats, counter_default) VALUES (1, NULL, 'Umbuchung', 'tag', 'neutral', 0, 1, 1), (2, 1, 'Sparen', 'tag', NULL, 0, 0, 0);
+            INSERT INTO accounts (id, name, kind, icon, color, position, created_at) VALUES (1, 'Giro', 'giro', 'x', 'x', 0, 'x');
+            INSERT INTO transactions (id, account_id, booking_date, amount, status, first_seen_at, source) VALUES (1, 1, '2026-01-02', -100, 'booked', 'x', 'bank');
+            INSERT INTO transaction_categories (transaction_id, category_id, amount, source) VALUES (1, 1, -100, 'auto');
+            INSERT INTO rules (id, query, category_id, position, created_at) VALUES (1, 'x', 2, 0, 'x');
+        `);
+        applyMigration(db, dropCounterDefault);
+        expect(db.prepare("SELECT id, parent_id AS p, name, excluded_from_stats AS e FROM categories ORDER BY id").all()).toEqual([
+            { id: 1, p: null, name: "Umbuchung", e: 1 },
+            { id: 2, p: 1, name: "Sparen", e: 0 },
+        ]);
+        expect((db.pragma("table_info(categories)") as { name: string }[]).map((c) => c.name)).not.toContain("counter_default");
+        expect(db.prepare("SELECT category_id AS c, source AS s FROM transaction_categories").all()).toEqual([{ c: 1, s: "auto" }]);
+        expect(db.prepare("SELECT category_id AS c FROM rules").all()).toEqual([{ c: 2 }]);
+        expect(db.pragma("foreign_key_check")).toEqual([]);
         db.close();
     });
 });

@@ -5,6 +5,7 @@ import { conflict } from "../http/errors.js";
 import { handle, type AppContext } from "../http/route.js";
 import * as accounts from "../services/accounts.js";
 import * as categories from "../services/categories.js";
+import * as counterlink from "../services/counterlink.js";
 import { forecast } from "../services/forecast.js";
 import * as importFormats from "../services/importFormats.js";
 import * as imports from "../services/imports.js";
@@ -231,16 +232,47 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
     });
 
     handle(app, ctx, routes.createCounterBooking, ({ db, actor, params, body }) => {
-        const t = db.transaction(() => tx.createCounter(db, params.id, body.accountId, actor.userId, body.categoryId))();
+        const t = db.transaction(() => tx.createCounter(db, params.id, body.accountId, actor.userId, body.categoryId ?? null))();
         logActivity(db, actor, "counter_booking", accounts.getAccount(db, body.accountId).name, formatSignedCents(t.amount));
         events.changed("accounts", "transactions", "categories", "activity");
         return t;
     });
 
-    handle(app, ctx, routes.deleteCounterBooking, ({ db, params }) => {
-        db.transaction(() => tx.unlinkCounter(db, params.id))();
-        events.changed("accounts", "transactions", "categories");
+    handle(app, ctx, routes.counterCandidates, ({ db, session, params }) => tx.counterCandidates(db, params.id, session.userId));
+
+    handle(app, ctx, routes.linkCounterBooking, ({ db, actor, params, body }) => {
+        const t = db.transaction(() => {
+            const linked = tx.linkCounter(db, params.id, body.transactionId);
+            logActivity(db, actor, "counter_linked", ...describe(db, linked));
+            return linked;
+        })();
+        events.changed("transactions", "activity");
+        return t;
+    });
+
+    handle(app, ctx, routes.deleteCounterBooking, ({ db, actor, params, query }) => {
+        db.transaction(() => {
+            const t = tx.getTransaction(db, params.id);
+            const deleted = tx.unlinkCounter(db, params.id, query.mode);
+            logActivity(db, actor, "counter_unlinked", ...describe(db, t));
+            if (deleted) logActivity(db, actor, "transaction_deleted", ...describe(db, deleted));
+        })();
+        events.changed("accounts", "transactions", "categories", "activity", "unread");
         return OK;
+    });
+
+    handle(app, ctx, routes.counterLinkSummary, ({ db }) => counterlink.counterLinkSummary(db));
+
+    handle(app, ctx, routes.previewCounterLinks, ({ db, query }) => counterlink.planCounterLinks(db, query));
+
+    handle(app, ctx, routes.applyCounterLinks, ({ db, actor, body }) => {
+        const linked = db.transaction(() => {
+            const n = counterlink.commitCounterLinks(db, body);
+            if (n) logActivity(db, actor, "counter_links", null, `${n} ${n === 1 ? "Paar" : "Paare"}`);
+            return n;
+        })();
+        if (linked) events.changed("transactions", "activity");
+        return { linked };
     });
 
     handle(app, ctx, routes.payees, ({ db, query }) => tx.payees(db, query.accountId));

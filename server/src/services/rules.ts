@@ -96,13 +96,11 @@ interface RunRow extends BookingRow {
     status: "booked" | "pending";
     fingerprint: string | null;
     return_of_id: number | null;
-    /** The connector's mark of a move between own pockets (PayPal), kept in raw; null for others. */
-    transfer: string | null;
 }
 
 const RUN_SELECT = `SELECT t.id, t.account_id, t.booking_date, t.amount, t.counterparty_name, t.ultimate_party, t.counterparty_iban, t.remittance,
     t.booking_text, t.reference, t.mandate_id, t.creditor_id, t.source, t.status, t.fingerprint, t.return_of_id,
-    json_extract(t.raw, '$.transfer') AS transfer, NULL AS category_id FROM transactions t`;
+    NULL AS category_id FROM transactions t`;
 
 /** Prepares bookings for the rules; accounts, groups and categories are loaded once. */
 export function ruleBookings(db: Db): (row: BookingRow) => RuleBooking {
@@ -122,8 +120,8 @@ export function ruleBookings(db: Db): (row: BookingRow) => RuleBooking {
     });
 }
 
-/** Bookings MBM added itself (where the money of a PayPal payment came from) and deleted ones are no matter for rules. */
-const allBookings = (db: Db): RunRow[] => db.prepare(`${RUN_SELECT} WHERE t.funding_of_id IS NULL AND t.deleted_at IS NULL ORDER BY t.booking_date DESC, t.id DESC`).all() as RunRow[];
+/** Deleted bookings are no matter for rules. */
+const allBookings = (db: Db): RunRow[] => db.prepare(`${RUN_SELECT} WHERE t.deleted_at IS NULL ORDER BY t.booking_date DESC, t.id DESC`).all() as RunRow[];
 
 export function listRules(db: Db): Rule[] {
     const rules = loadRules(db);
@@ -336,7 +334,7 @@ function textChange(field: TxEditField, bank: string, edit: StoredEdit | undefin
 }
 
 function categoryChange(stored: StoredCategory[], result: number | null, mode: RuleRunMode, manual: boolean, keep: boolean): RuleFieldChange | null {
-    // A split keeps its parts, a linked return the category of its booking, a move between own pockets the preset one
+    // A split keeps its parts, a linked return the category of its booking
     if (result === null || stored.length > 1 || keep) return null;
     const current = stored[0];
     const change = (kind: RuleFieldChange["kind"]): RuleFieldChange => ({
@@ -379,8 +377,8 @@ export function planRuleRun(db: Db, ruleId: number | undefined, mode: RuleRunMod
         const changes = [
             textChange("counterparty", party, edit?.counterparty, result?.counterparty ?? null, mode, manual),
             textChange("remittance", row.remittance, edit?.remittance, result?.remittance ?? null, mode, manual),
-            // A linked return keeps the category of its booking, a move between own pockets the preset one
-            categoryChange(stored, result?.categoryId ?? null, mode, manual, row.return_of_id !== null || row.transfer !== null),
+            // A linked return keeps the category of its booking
+            categoryChange(stored, result?.categoryId ?? null, mode, manual, row.return_of_id !== null),
         ].filter((c): c is RuleFieldChange => c !== null);
         if (!changes.length) {
             unchanged++;

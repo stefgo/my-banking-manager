@@ -148,12 +148,35 @@ describe("fields", () => {
         expect(matches("kat:haus*")).toBe(true);
     });
 
+    it("finds bookings with a counter booking with ist:verknüpft", () => {
+        const linked = { ...base, linked: true };
+        for (const q of ["ist:verknüpft", "ist:VERKNÜPFT", "ist:verknuepft", "is:linked", "ist:linked"]) {
+            expect(matches(q), q).toBe(false);
+            expect(matches(q, linked), q).toBe(true);
+        }
+        expect(matches("-ist:verknüpft", linked)).toBe(false);
+        expect(matches("NICHT ist:verknüpft")).toBe(true);
+        expect(matches("ist:neu ist:verknüpft", linked)).toBe(false);
+        expect(matches("ist:neu ODER ist:verknüpft", linked)).toBe(true);
+        expect(matches("ist:neu ist:verknüpft", { ...linked, unread: true })).toBe(true);
+        expect(error("ist:verknüpft", "rule")).toMatch(/^ist: geht in Regeln nicht/);
+    });
+
+    it("finds bookings MBM linked itself with ist:autoverknüpft", () => {
+        const auto = { ...base, linked: true, autoLinked: true };
+        for (const q of ["ist:autoverknüpft", "ist:autoverknuepft", "is:autolinked"]) {
+            expect(matches(q, { ...base, linked: true }), q).toBe(false);
+            expect(matches(q, auto), q).toBe(true);
+        }
+        expect(matches("ist:verknüpft -ist:autoverknüpft", auto)).toBe(false);
+    });
+
     it("finds new bookings with ist:neu", () => {
         expect(matches("ist:neu")).toBe(false);
         expect(matches("ist:neu", { ...base, unread: true })).toBe(true);
         expect(matches("Ist:Neu rewe", { ...base, unread: true })).toBe(true);
         expect(matches("-ist:neu", { ...base, unread: true })).toBe(false);
-        expect(error("ist:alt")).toBe("„alt“ gibt es bei ist: nicht – möglich ist ist:neu");
+        expect(error("ist:alt")).toBe("„alt“ gibt es bei ist: nicht – möglich sind ist:neu, ist:verknüpft und ist:autoverknüpft");
         expect(error("ist:")).toBe("Nach „ist:“ fehlt ein Wert");
     });
 

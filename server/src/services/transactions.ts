@@ -8,6 +8,7 @@ import {
     toIsoDate,
     RULE_FIELD_LIMITS,
     type AccountScope,
+    type CounterRole,
     type Transaction,
     type TransactionList,
     type TxEdit,
@@ -44,6 +45,12 @@ interface TxRow {
     source: "bank" | "manual" | "import";
     import_id: number | null;
     counter_transaction_id: number | null;
+    counter_created: number;
+    counter_auto: number;
+    /** counter_created of the other side; null without one. */
+    partner_created: number | null;
+    /** Account of the other side; null without one. */
+    partner_account_id: number | null;
     is_return: number;
     return_reason: string;
     return_of_id: number | null;
@@ -68,6 +75,10 @@ const RETURNED_BY = "(SELECT rb.id FROM transactions rb WHERE rb.return_of_id = 
 /** The booking MBM added for where the money of a PayPal payment came from. */
 const FUNDED_BY = "(SELECT fb.id FROM transactions fb WHERE fb.funding_of_id = t.id AND fb.deleted_at IS NULL ORDER BY fb.id LIMIT 1) AS funded_by_id";
 
+/** The other side of a move between own accounts. */
+const PARTNER =
+    "(SELECT cp.counter_created FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_created, (SELECT cp.account_id FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_account_id";
+
 /** Counterparty of the bookings that set the balance of an offline account. */
 export const BALANCE_ADJUSTMENT = "Saldo-Abgleich";
 
@@ -90,14 +101,20 @@ const TX_JOINS = `transactions t
     LEFT JOIN transaction_edits er ON er.transaction_id = t.id AND er.field = 'remittance'`;
 
 const TX_SELECT = `
-    SELECT t.*, ${RETURNED_BY}, ${FUNDED_BY}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS}
+    SELECT t.*, ${RETURNED_BY}, ${FUNDED_BY}, ${PARTNER}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS}
     FROM ${TX_JOINS}`;
 
 /** Like TX_SELECT, with `unread` for the user given as the first parameter; a deleted booking is never new. */
 const TX_SELECT_FOR_USER = `
-    SELECT t.*, ${RETURNED_BY}, ${FUNDED_BY}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS},
+    SELECT t.*, ${RETURNED_BY}, ${FUNDED_BY}, ${PARTNER}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS},
            (t.deleted_at IS NULL AND EXISTS (SELECT 1 FROM transaction_unread u WHERE u.transaction_id = t.id AND u.user_id = ?)) AS unread
     FROM ${TX_JOINS}`;
+
+function counterRole(r: TxRow): CounterRole | null {
+    if (r.counter_transaction_id === null) return null;
+    if (r.counter_created) return "created";
+    return r.partner_created ? "origin" : "linked";
+}
 
 export const toTransaction = (r: TxRow): Transaction => ({
     id: r.id,
@@ -123,6 +140,9 @@ export const toTransaction = (r: TxRow): Transaction => ({
     source: r.source,
     importId: r.import_id,
     counterTransactionId: r.counter_transaction_id,
+    counterRole: counterRole(r),
+    counterAccountId: r.partner_account_id,
+    counterAuto: r.counter_transaction_id !== null && r.counter_auto === 1,
     isReturn: r.is_return === 1,
     returnReason: r.return_reason,
     returnOfId: r.return_of_id,
@@ -279,11 +299,6 @@ function requireCategory(db: Db, id: number): void {
     if (!db.prepare("SELECT id FROM categories WHERE id = ?").get(id)) throw badRequest("Diese Kategorie gibt es nicht.");
 }
 
-/** The preset category of counter bookings, if the user keeps one. */
-export function counterDefaultCategoryId(db: Db): number | null {
-    return (db.prepare("SELECT id FROM categories WHERE counter_default = 1 ORDER BY id LIMIT 1").get() as { id: number } | undefined)?.id ?? null;
-}
-
 /**
  * Books by hand. On an account with a bank balance the balance stays the bank's: the booking only
  * changes the history before it (as an import does). A fetch later takes it over when the bank
@@ -405,9 +420,12 @@ function updateManual(db: Db, tx: Transaction, input: Partial<ManualInput>): voi
     followCounter(db, tx, input);
 }
 
-/** A counter booking (always one by hand, in an offline account) follows its partner's amount and date. */
+/**
+ * A counter booking MBM made (always one by hand, in an offline account) follows its partner's amount
+ * and date. Bookings linked by hand each keep their own.
+ */
 function followCounter(db: Db, tx: Transaction, input: Partial<ManualInput>): void {
-    if (!tx.counterTransactionId || (input.amount === undefined && input.bookingDate === undefined)) return;
+    if (!tx.counterTransactionId || tx.counterRole === "linked" || (input.amount === undefined && input.bookingDate === undefined)) return;
     const changed = db
         .prepare("UPDATE transactions SET amount = ?, booking_date = ?, value_date = ? WHERE id = ? AND source = 'manual'")
         .run(-(input.amount ?? tx.amount), input.bookingDate ?? tx.bookingDate, input.bookingDate ?? tx.bookingDate, tx.counterTransactionId).changes;
@@ -423,9 +441,8 @@ function followCounter(db: Db, tx: Transaction, input: Partial<ManualInput>): vo
 export function deleteTransaction(db: Db, id: number): Transaction {
     const tx = getTransaction(db, id);
     requireLive(tx);
-    // Deleting a counter booking keeps its origin; deleting the origin takes the counter booking along
-    if (tx.counterTransactionId) unlinkCounter(db, id, tx.id < tx.counterTransactionId);
     if (tx.source === "manual") {
+        releaseCounter(db, tx);
         db.prepare("DELETE FROM transactions WHERE id = ?").run(id);
         keepBankBalance(db, tx.accountId, -tx.amount);
         return tx;
@@ -433,6 +450,7 @@ export function deleteTransaction(db: Db, id: number): Transaction {
     const now = nowIso();
     // The same time marks what goes with the booking, so that it comes back with it
     const ids = (db.prepare(`SELECT id FROM transactions WHERE (id = ? OR funding_of_id = ?) AND ${LIVE}`).all(id, id) as { id: number }[]).map((r) => r.id);
+    for (const x of ids) releaseCounter(db, getTransaction(db, x));
     const marks = ids.map(() => "?").join(",");
     const { sum } = db.prepare(`SELECT COALESCE(SUM(amount), 0) AS sum FROM transactions WHERE id IN (${marks})`).get(...ids) as { sum: number };
     db.prepare(`UPDATE transactions SET deleted_at = ? WHERE id IN (${marks})`).run(now, ...ids);
@@ -503,52 +521,127 @@ export function assignCategory(db: Db, ids: number[], categoryId: number | null)
 
 // ---------- Counter bookings ----------
 
+const HAS_COUNTER = "Dieser Umsatz hat schon eine Gegenbuchung.";
+
 /**
  * Books the opposite amount of `txId` in the offline account `offlineId` (e.g. a cash withdrawal
- * from the current account → cash). Both get `categoryId`; left out, that is the preset category
- * of counter bookings. Without a category the booking keeps its own and the counter booking has none.
+ * from the current account → cash). Both get `categoryId`; without one the booking keeps its own
+ * and the counter booking has none.
  */
-export function createCounter(db: Db, txId: number, offlineId: number, userId: number | null, categoryId?: number | null): Transaction {
+export function createCounter(db: Db, txId: number, offlineId: number, userId: number | null, categoryId: number | null): Transaction {
     const tx = getTransaction(db, txId);
     requireLive(tx);
     const target = requireOffline(db, offlineId);
     if (tx.accountId === offlineId) throw badRequest("Die Gegenbuchung muss in einem anderen Konto liegen.");
-    if (tx.counterTransactionId) throw conflict("Dieser Umsatz hat schon eine Gegenbuchung.", "has_counter");
+    if (tx.counterTransactionId) throw conflict(HAS_COUNTER, "has_counter");
     const source = requireAccount(db, tx.accountId);
     if (categoryId) requireCategory(db, categoryId);
-    const category = categoryId === undefined ? counterDefaultCategoryId(db) : categoryId;
     const id = Number(
         db.prepare(
-            `INSERT INTO transactions (account_id, booking_date, value_date, amount, counterparty_name, remittance, status, first_seen_at, source, counter_transaction_id, created_by)
-             VALUES (?, ?, ?, ?, ?, ?, 'booked', ?, 'manual', ?, ?)`,
+            `INSERT INTO transactions (account_id, booking_date, value_date, amount, counterparty_name, remittance, status, first_seen_at, source, counter_transaction_id, counter_created, created_by)
+             VALUES (?, ?, ?, ?, ?, ?, 'booked', ?, 'manual', ?, 1, ?)`,
         ).run(target.id, tx.bookingDate, tx.bookingDate, -tx.amount, source.name, tx.remittance || tx.counterpartyName, nowIso(), tx.id, userId).lastInsertRowid,
     );
-    db.prepare("UPDATE transactions SET counter_transaction_id = ? WHERE id = ?").run(id, tx.id);
-    if (category !== null) {
-        setCategory(db, id, category, "auto");
-        setCategory(db, tx.id, category, "auto");
+    db.prepare("UPDATE transactions SET counter_transaction_id = ?, counter_created = 0, counter_auto = 0 WHERE id = ?").run(id, tx.id);
+    if (categoryId !== null) {
+        setCategory(db, id, categoryId, "auto");
+        setCategory(db, tx.id, categoryId, "auto");
     }
     return getTransaction(db, id);
 }
 
+const cleanIbanSql = (column: string) => `UPPER(REPLACE(${column}, ' ', ''))`;
+
 /**
- * Removes the link between a booking and its counter booking. The counter booking is always the
- * younger of the two (the button creates it); it is deleted unless `deleteCounter` is false. The
- * booking it came from loses the category the counter booking gave it, unless either of the two
- * was recategorised since. Rules do not run on it again.
+ * Bookings of other accounts `txId` can be linked to: opposite amount, booked, without a counter
+ * booking. First those where one side names the IBAN of the other's account, then by distance in days.
  */
-export function unlinkCounter(db: Db, txId: number, deleteCounter = true): void {
+export function counterCandidates(db: Db, txId: number, userId: number): Transaction[] {
     const tx = getTransaction(db, txId);
-    if (!tx.counterTransactionId) throw conflict("Dieser Umsatz hat keine Gegenbuchung.", "no_counter");
-    const origin = Math.min(tx.id, tx.counterTransactionId);
-    const counter = Math.max(tx.id, tx.counterTransactionId);
-    db.prepare("UPDATE transactions SET counter_transaction_id = NULL WHERE id IN (?, ?)").run(origin, counter);
+    requireLinkable(db, tx);
+    const rows = db
+        .prepare(
+            `${TX_SELECT_FOR_USER} JOIN accounts other ON other.id = t.account_id JOIN accounts own ON own.id = ?
+             WHERE t.account_id <> own.id AND t.amount = ? AND t.status = 'booked' AND t.deleted_at IS NULL AND t.counter_transaction_id IS NULL AND ${NOT_RETURNED}
+             ORDER BY COALESCE(${cleanIbanSql("t.counterparty_iban")} = ${cleanIbanSql("own.iban")}, 0) OR COALESCE(${cleanIbanSql("?")} = ${cleanIbanSql("other.iban")}, 0) DESC,
+                      abs(julianday(t.booking_date) - julianday(?)), t.booking_date DESC, t.id DESC
+             LIMIT 50`,
+        )
+        .all(userId, tx.accountId, -tx.amount, tx.counterpartyIban, tx.bookingDate) as TxRow[];
+    return rows.map(toTransaction);
+}
+
+/** Refuses a booking that cannot be linked to any other. */
+function requireLinkable(db: Db, tx: Transaction): void {
+    requireLive(tx);
+    if (tx.counterTransactionId) throw conflict(HAS_COUNTER, "has_counter");
+    if (tx.status === "pending") throw conflict("Vorgemerkte Umsätze lassen sich erst verknüpfen, wenn sie gebucht sind.", "pending");
+    if (tx.amount === 0) throw badRequest("Ein Umsatz über 0,00 € lässt sich nicht verknüpfen.");
+    if (!db.prepare(`SELECT 1 FROM transactions t WHERE t.id = ? AND ${NOT_RETURNED}`).get(tx.id)) throw conflict("Dieser Umsatz gehört zu einer Rückbuchung.", "returned");
+}
+
+/**
+ * Links two existing bookings of different accounts with opposite amounts. Their categories stay: those
+ * are a matter of the rules. `auto`: MBM found the pair itself.
+ */
+export function linkCounter(db: Db, txId: number, otherId: number, auto = false): Transaction {
+    const tx = getTransaction(db, txId);
+    const other = getTransaction(db, otherId);
+    requireLinkable(db, tx);
+    requireLinkable(db, other);
+    if (tx.accountId === other.accountId) throw badRequest("Verknüpfen lassen sich nur Umsätze verschiedener Konten.");
+    if (tx.amount !== -other.amount) throw badRequest("Verknüpfen lassen sich nur Umsätze mit genau entgegengesetztem Betrag.");
+    const link = db.prepare("UPDATE transactions SET counter_transaction_id = ?, counter_created = 0, counter_auto = ? WHERE id = ?");
+    link.run(other.id, auto ? 1 : 0, tx.id);
+    link.run(tx.id, auto ? 1 : 0, other.id);
+    return getTransaction(db, tx.id);
+}
+
+/** Takes away the link of a booking and its other side; both stay as they are. */
+export function separateCounter(db: Db, id: number): void {
+    db.prepare("UPDATE transactions SET counter_transaction_id = NULL, counter_created = 0, counter_auto = 0 WHERE id = ? OR counter_transaction_id = ?").run(id, id);
+}
+
+/**
+ * The booking a counter booking was made from loses the category it got from that, unless either of
+ * the two was recategorised since. Rules do not run on it again.
+ */
+function dropCounterCategory(db: Db, origin: number, counter: number): void {
     // Both still carry the same automatic category: it came from the counter booking
     db.prepare(
         `DELETE FROM transaction_categories WHERE transaction_id = ? AND source = 'auto'
            AND category_id IN (SELECT category_id FROM transaction_categories WHERE transaction_id = ? AND source = 'auto')`,
     ).run(origin, counter);
-    if (deleteCounter) db.prepare("DELETE FROM transactions WHERE id = ? AND source = 'manual'").run(counter);
+}
+
+/**
+ * Before a booking is deleted: one linked by hand leaves the other side as it is, a counter booking
+ * MBM made leaves its origin, an origin takes the counter booking along.
+ */
+export function releaseCounter(db: Db, tx: Transaction): void {
+    const other = tx.counterTransactionId;
+    if (!other) return;
+    separateCounter(db, tx.id);
+    if (tx.counterRole === "linked") return;
+    const [origin, counter] = tx.counterRole === "created" ? [other, tx.id] : [tx.id, other];
+    dropCounterCategory(db, origin, counter);
+    if (tx.counterRole === "origin") deleteTransaction(db, counter);
+}
+
+/**
+ * Separates a booking from its other side. `keep` leaves both as they are, also a counter booking
+ * MBM made: it is an ordinary one by hand from then on. `delete` also deletes one of the two, as
+ * `deleteTransaction` does, and returns it: the counter booking MBM made, whichever side is asked,
+ * or the other side of bookings linked by hand.
+ */
+export function unlinkCounter(db: Db, txId: number, mode: "keep" | "delete"): Transaction | null {
+    const tx = getTransaction(db, txId);
+    if (!tx.counterTransactionId) throw conflict("Dieser Umsatz hat keine Gegenbuchung.", "no_counter");
+    if (mode === "keep") {
+        separateCounter(db, tx.id);
+        return null;
+    }
+    return deleteTransaction(db, tx.counterRole === "created" ? tx.id : tx.counterTransactionId);
 }
 
 // ---------- Reconcile ----------

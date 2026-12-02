@@ -10,6 +10,9 @@ export type Dialog =
     | { kind: "booking"; accountId?: number; txId?: number }
     | { kind: "reconcile"; accountId: number }
     | { kind: "counterBooking"; txId: number }
+    /** `otherId`: both bookings are picked already. */
+    | { kind: "linkCounter"; txId: number; otherId?: number }
+    | { kind: "unlinkCounter"; txId: number }
     /** `offline`: straight to the offline account form, without the choice of kind. */
     | { kind: "addAccount"; offline?: boolean }
     | { kind: "bankSetup"; connectionId?: number; start?: "accounts" }

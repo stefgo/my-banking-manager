@@ -3,12 +3,13 @@
 
 import { Fragment, memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { Check } from "lucide-react";
+import { Check, Link2 } from "lucide-react";
 import { routes, type Account, type Transaction } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAction, type useCategoryIndex } from "../lib/queries";
 import { categoryColor, categoryPath, type CategoryIndex } from "../lib/tree";
 import { dateText, dayMonth, fmt, fmtSigned, shownParty, shownPurpose } from "../lib/format";
+import { linkTitle } from "../lib/counter";
 import { ui } from "../lib/ui";
 import { Ic, Sym } from "./icons";
 import { Picker } from "./pickers";
@@ -20,6 +21,8 @@ interface RowProps {
     tx: Transaction;
     idx: CategoryIndex;
     accountName?: string;
+    /** Account of the counter booking, for the link symbol. */
+    counterName?: string;
     inPending: boolean;
     focused: boolean;
     selected: boolean;
@@ -34,7 +37,7 @@ interface RowProps {
 /** Holding a finger still this long on a row starts picking (touch and pen only). */
 const LONG_PRESS_MS = 500;
 
-export const TxRow = memo(function TxRow({ tx, idx, accountName, inPending, focused, selected, picked, catOpen, onCatOpen, onClick, onLongPress, catItems }: RowProps) {
+export const TxRow = memo(function TxRow({ tx, idx, accountName, counterName, inPending, focused, selected, picked, catOpen, onCatOpen, onClick, onLongPress, catItems }: RowProps) {
     const action = useAction();
     // A long press picks the row; the click that follows it must not open the details
     const press = useRef<{ timer: number; x: number; y: number; fired: boolean } | null>(null);
@@ -97,13 +100,19 @@ export const TxRow = memo(function TxRow({ tx, idx, accountName, inPending, focu
                 }
             />
             <span className="tx-main">
-                <span className="tx-name">
+                <span className={`tx-name ${tx.counterTransactionId !== null ? "has-link" : ""}`}>
                     {tx.unread && (
                         <span className="new-dot" title="Neu">
                             <span className="sr-only">Neu: </span>
                         </span>
                     )}
-                    {name}
+                    <span className="tx-name-t">{name}</span>
+                    {tx.counterTransactionId !== null && (
+                        <span className="tx-link" title={linkTitle(tx, counterName)}>
+                            <Ic icon={Link2} size={13} aria-hidden />
+                            <span className="sr-only"> {linkTitle(tx, counterName)}</span>
+                        </span>
+                    )}
                     {tx.status === "pending" && !inPending && <span className="pill">vorgemerkt</span>}
                     {tx.original && (
                         <span className="pill" title={`Ursprünglich ${fmtSigned(tx.original.amount)} am ${dateText(tx.original.bookingDate)}`}>
@@ -204,6 +213,7 @@ export function TxList({ items, balances, accounts, cat, showAccount = true, foc
                 tx={r.tx}
                 idx={cat}
                 accountName={showAccount ? names.get(r.tx.accountId) : undefined}
+                counterName={r.tx.counterAccountId === null ? undefined : names.get(r.tx.counterAccountId)}
                 inPending={r.inPending}
                 focused={focusId === r.tx.id}
                 selected={selectedId === r.tx.id}

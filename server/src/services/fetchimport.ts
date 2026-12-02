@@ -5,8 +5,9 @@
 // - Pending: replaced by the bank's current list at every fetch. A category the user gave a
 //   pending booking goes over to its successor (the same pending booking again, or the booked one).
 // - New bookings run through the rules, which fill only what is empty; a pending booking that
-//   merely comes back keeps its values and skips them. Then transfers between own accounts get the
-//   preset category for counter bookings.
+//   merely comes back keeps its values and skips them. Nothing else sets a category.
+// - Moves between own accounts: what came as booked is linked to its other side where that is sure
+//   (counterlink.ts), whichever of the two accounts is fetched first.
 // - New bookings are new (unread) for every user; the successor of a pending booking stays read
 //   for whoever had read that one.
 // - Imported or by hand: a booked booking the bank delivers for the first time takes over an equal
@@ -22,9 +23,9 @@
 // - The balance: the account's opening balance is set so that opening balance plus booked
 //   bookings equals the bank's booked balance (balance series and totals keep working).
 // - Moves between own pockets the connector marks (PayPal: repayment of "Pay in 30 days", payout,
-//   refund of a rejected payment) get the preset category for counter bookings instead of a rule's;
-//   the mark stays in raw. For PayPal, MBM then adds where the money of each payment came from
-//   (paypalfunding.ts). A fetch from the start (`refetchAll`) gives stored bookings the marks too.
+//   refund of a rejected payment) keep the mark in raw. For PayPal, MBM then adds where the money of
+//   each payment came from (paypalfunding.ts); rules run over what it added as well. A fetch from the
+//   start (`refetchAll`) gives stored bookings the marks too.
 
 import { createHash } from "node:crypto";
 import { duplicateKey, normalizeText, sameCounterparty, type ConnectorBalance, type ConnectorTransaction } from "@mbm/shared";
@@ -32,8 +33,9 @@ import type { Db } from "../db/database.js";
 import { alignBankBalance, isPaypalAccount } from "./accounts.js";
 import { evaluateNew, writeRuleCategories, writeRuleTexts } from "./rules.js";
 import { cleanIban, inheritReturnCategories, linkReturns } from "./returns.js";
-import { counterDefaultCategoryId } from "./transactions.js";
+import { getTransaction, releaseCounter } from "./transactions.js";
 import { deriveFunding } from "./paypalfunding.js";
+import { autoLinkCounters, releaseOutdated } from "./counterlink.js";
 import { linkBookedTransfers } from "./transfers.js";
 import { markNew, markNewFor } from "./unread.js";
 
@@ -151,16 +153,17 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         };
 
         const newIds: number[] = [];
+        // Stored before by hand or from a file, now delivered by the bank
+        const adoptedIds: number[] = [];
         // Successors of a deleted pending booking: deleted too, so no rules, not new
         const deletedIds = new Set<number>();
         const markDeleted = db.prepare("UPDATE transactions SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL");
         const carryDeleted = (id: number, from: OldPending | undefined) => {
             if (!from?.deleted_at) return;
+            releaseCounter(db, getTransaction(db, id));
             markDeleted.run(from.deleted_at, id);
             deletedIds.add(id);
         };
-        // Moves between own pockets: the preset category of counter bookings, no rule's
-        const transferIds = new Set<number>();
         // A pending booking that comes back is not new to the rules
         const returning = new Set<number>();
         let newBooked = 0;
@@ -177,7 +180,6 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
                 if (!carried.deleted_at) markNewFor(db, id, carried.unreadBy);
             } else markNew(db, [id]);
             newIds.push(id);
-            if (t.transfer) transferIds.add(id);
             return id;
         };
 
@@ -198,13 +200,13 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         };
 
         // Bookings from a CSV import or entered by hand, by day and amount (as the file gave them);
-        // each one stands for one booking of the bank. Counter bookings and balance checks stand for none.
+        // each one stands for one booking of the bank. Counter bookings MBM made and balance checks stand for none.
         // A deleted one is taken over as well and stays deleted.
         const imported = new Map<string, { id: number; iban: string | null; name: string; purpose: string }[]>();
         const importedRows = db
             .prepare(
                 `SELECT id, COALESCE(original_booking_date, booking_date) AS booking_date, COALESCE(original_amount, amount) AS amount, counterparty_iban AS iban, counterparty_name AS name, remittance AS purpose
-                 FROM transactions WHERE account_id = ? AND (source = 'import' OR (source = 'manual' AND counter_transaction_id IS NULL AND counterparty_name <> 'Saldo-Abgleich')) ORDER BY id`,
+                 FROM transactions WHERE account_id = ? AND (source = 'import' OR (source = 'manual' AND NOT (counter_created = 1 AND counter_transaction_id IS NOT NULL) AND counterparty_name <> 'Saldo-Abgleich')) ORDER BY id`,
             )
             .all(accountId) as { id: number; booking_date: string; amount: number; iban: string | null; name: string; purpose: string }[];
         for (const r of importedRows) {
@@ -285,13 +287,12 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
              WHERE id = ?`,
         );
 
-        // A fetch from the start: a stored booking takes the connector's mark, its texts and the preset category
+        // A fetch from the start: a stored booking takes the connector's mark and its texts
         const storedId = db.prepare("SELECT id FROM transactions WHERE account_id = ? AND fingerprint = ?");
         const takeMark = db.prepare(
             `UPDATE transactions SET booking_text = ?, counterparty_name = COALESCE(NULLIF(?, ''), counterparty_name),
                 raw = json_set(COALESCE(raw, '{}'), '$.transfer', ?) WHERE id = ?`,
         );
-        const marked: number[] = [];
 
         const bookedFps = fingerprints(booked);
         // Numbered over the whole list as before, so that equal bookings keep their old fingerprint
@@ -302,11 +303,7 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
                 if (t.isReturn) markReturn.run(t.returnReason, accountId, fp);
                 if (t.counterpartyAccount || t.counterpartyBankCode) fillAccount.run(t.counterpartyAccount, t.counterpartyBankCode, accountId, fp);
                 if (t.customerReference || t.bankReference) fillReferences.run(refOf(t.customerReference), refOf(t.bankReference), accountId, fp);
-                if (options.refetchAll && t.transfer) {
-                    const id = (storedId.get(accountId, fp) as { id: number }).id;
-                    takeMark.run(t.bookingText, t.counterpartyName, t.transfer, id);
-                    marked.push(id);
-                }
+                if (options.refetchAll && t.transfer) takeMark.run(t.bookingText, t.counterpartyName, t.transfer, (storedId.get(accountId, fp) as { id: number }).id);
                 return;
             }
             const earlierFp = earlierFps[i]!;
@@ -328,6 +325,7 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
                 if (carried && !hasCategory.get(importedId)) carryCategories(importedId, carried, t.amount);
                 if (carried) carryEdits(importedId, carried);
                 carryDeleted(importedId, carried);
+                adoptedIds.push(importedId);
                 return;
             }
             const carried = successorOf(t);
@@ -342,71 +340,30 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         const linkedReturns = linkReturns(db, accountId);
         const linked = new Set(linkedReturns);
         const results = evaluateNew(db, newIds.filter((id) => !returning.has(id) && !deletedIds.has(id)));
-        writeRuleCategories(db, results, new Set([...linked, ...transferIds]));
-        categorizeTransfers(db, newIds.filter((id) => !linked.has(id) && !deletedIds.has(id)), transferIds);
-        recategorizeMarked(db, marked);
+        writeRuleCategories(db, results, linked);
         inheritReturnCategories(db, linkedReturns);
         writeRuleTexts(db, results);
         // Transfers from MBM find their booking by the end-to-end ID
         linkBookedTransfers(db, accountId);
 
+        const toCheck = [...newIds, ...adoptedIds];
         if (balance) {
-            if (isPaypalAccount(db, accountId)) deriveFunding(db, accountId, balance.booked, newIds);
+            if (isPaypalAccount(db, accountId)) {
+                // Rules run over the bookings MBM adds as over those of the bank
+                const { toRule, toLink } = deriveFunding(db, accountId, balance.booked, newIds);
+                const added = evaluateNew(db, toRule);
+                writeRuleCategories(db, added);
+                writeRuleTexts(db, added);
+                toCheck.push(...toLink, ...releaseOutdated(db, toLink));
+            }
             db.prepare(
                 `INSERT INTO balances (account_id, amount, currency, booked_at, pending, available, credit_line, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT (account_id) DO UPDATE SET amount = excluded.amount, currency = excluded.currency, booked_at = excluded.booked_at, pending = excluded.pending, available = excluded.available, credit_line = excluded.credit_line, fetched_at = excluded.fetched_at`,
             ).run(accountId, balance.booked, balance.currency, balance.date, balance.pending, balance.available, balance.creditLine, now);
             alignBankBalance(db, accountId, balance.booked);
         }
+        // Each booking is checked once, when a fetch brings it as booked
+        autoLinkCounters(db, toCheck);
         return { newTransactions: newBooked, newIds };
     })();
-}
-
-/**
- * New bookings between own accounts that are still without category get the preset one, and so do
- * the moves between own pockets the connector marked (`marked`).
- */
-function categorizeTransfers(db: Db, ids: number[], marked: ReadonlySet<number> = new Set()): void {
-    if (ids.length === 0) return;
-    const transferCat = counterDefaultCategoryId(db);
-    if (transferCat === null) return;
-    const uncategorized = (id: number) => !db.prepare("SELECT 1 FROM transaction_categories WHERE transaction_id = ?").get(id);
-    for (const id of ids) if (marked.has(id) && uncategorized(id)) db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) SELECT id, ?, amount, 'auto', NULL FROM transactions WHERE id = ?").run(transferCat, id);
-    const rows = db
-        .prepare(`SELECT id, account_id, booking_date, amount, counterparty_iban FROM transactions WHERE id IN (${ids.map(() => "?").join(",")})`)
-        .all(...ids) as { id: number; account_id: number; booking_date: string; amount: number; counterparty_iban: string | null }[];
-    const insertCat = db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) VALUES (?, ?, ?, ?, ?)");
-    const ownIbans = new Map((db.prepare("SELECT id, iban FROM accounts WHERE iban IS NOT NULL").all() as { id: number; iban: string }[]).map((a) => [a.iban, a.id]));
-    for (const r of rows) {
-        if (!r.counterparty_iban || !uncategorized(r.id)) continue;
-        const other = ownIbans.get(r.counterparty_iban);
-        if (other === undefined || other === r.account_id) continue;
-        insertCat.run(r.id, transferCat, r.amount, "auto", null);
-        // The other side, if it is there already and has no category yet
-        const counter = db
-            .prepare(
-                `SELECT t.id, t.amount FROM transactions t WHERE t.account_id = ? AND COALESCE(t.original_amount, t.amount) = ?
-                 AND abs(julianday(COALESCE(t.original_booking_date, t.booking_date)) - julianday(?)) <= 3 AND t.deleted_at IS NULL
-                 AND NOT EXISTS (SELECT 1 FROM transaction_categories tc WHERE tc.transaction_id = t.id) ORDER BY t.id LIMIT 1`,
-            )
-            .get(other, -r.amount, r.booking_date) as { id: number; amount: number } | undefined;
-        if (counter) insertCat.run(counter.id, transferCat, counter.amount, "auto", null);
-    }
-}
-
-/**
- * Stored bookings that turned out to be moves between own pockets: the preset category replaces
- * one from rules or set automatically; one the user chose stays.
- */
-function recategorizeMarked(db: Db, ids: readonly number[]): void {
-    const transferCat = counterDefaultCategoryId(db);
-    if (transferCat === null || ids.length === 0) return;
-    const manual = db.prepare("SELECT 1 FROM transaction_categories WHERE transaction_id = ? AND source = 'manual'");
-    const drop = db.prepare("DELETE FROM transaction_categories WHERE transaction_id = ?");
-    const insert = db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) SELECT id, ?, amount, 'auto', NULL FROM transactions WHERE id = ?");
-    for (const id of ids) {
-        if (manual.get(id)) continue;
-        drop.run(id);
-        insert.run(transferCat, id);
-    }
 }

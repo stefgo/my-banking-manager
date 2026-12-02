@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Copy, Eye, FileUp, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
+import { Copy, Eye, FileUp, Link2, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { isClosed, isOffline, routes } from "@mbm/shared";
 import { settingsRoute } from "../router";
 import { SETTINGS_TABS } from "../lib/settingsTabs";
@@ -22,6 +22,7 @@ import { RulesTab } from "./Rules";
 import { DeletedTab } from "./settings/DeletedTab";
 import { ProfileTab } from "./settings/ProfileTab";
 import { SystemTab } from "./settings/SystemTab";
+import { LinksTab } from "./settings/LinksTab";
 import { VersionsTab } from "./settings/VersionsTab";
 import { NewUserDialog, UsersTab } from "./settings/UsersTab";
 
@@ -34,7 +35,7 @@ export function SettingsPage() {
             <div className="page-head">
                 <div>
                     <h1>Einstellungen</h1>
-                    <p className="muted">Konten, Regeln, Importe, gelöschte Umsätze, dein Profil, Benutzer, System, Protokoll und Versionen</p>
+                    <p className="muted">Konten, Regeln, Importe, Verknüpfungen, gelöschte Umsätze, dein Profil, Benutzer, System, Protokoll und Versionen</p>
                 </div>
                 {tab === "accounts" && (
                     <div className="head-actions">
@@ -61,6 +62,14 @@ export function SettingsPage() {
                     </div>
                 )}
                 {tab === "versions" && <CopyVersionsButton />}
+                {tab === "links" && (
+                    <div className="head-actions">
+                        <button className="btn btn-primary" onClick={() => void navigate({ to: "/links/run" })}>
+                            <Ic icon={Link2} size={16} />
+                            Umsätze verknüpfen
+                        </button>
+                    </div>
+                )}
                 {tab === "imports" && (
                     <div className="head-actions">
                         <button className="btn btn-primary" onClick={() => openImport()}>
@@ -80,6 +89,7 @@ export function SettingsPage() {
             {tab === "accounts" && <AccountsTab />}
             {tab === "rules" && <RulesTab />}
             {tab === "imports" && <ImportsTab />}
+            {tab === "links" && <LinksTab />}
             {tab === "deleted" && <DeletedTab />}
             {tab === "profile" && <ProfileTab />}
             {tab === "users" && <UsersTab />}
@@ -338,6 +348,9 @@ const ACTION_LABELS: Record<string, string> = {
     account_detached: "Konto vom Bankzugang gelöst",
     reconcile: "Saldo abgeglichen",
     counter_booking: "Gegenbuchung angelegt",
+    counter_linked: "Umsätze verknüpft",
+    counter_unlinked: "Verknüpfung gelöst",
+    counter_links: "Vorhandene Umsätze verknüpft",
     transaction_deleted: "Umsatz gelöscht",
     transaction_restored: "Umsatz wiederhergestellt",
     transaction_purged: "Umsatz endgültig gelöscht",
