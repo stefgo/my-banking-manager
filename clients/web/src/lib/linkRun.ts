@@ -1,7 +1,9 @@
 // The choice on the page "Umsätze verknüpfen": which pairs of a checked preview get linked. Only what
 // differs from the preview's own choice is kept and sent. A booking is never in two chosen pairs.
 
-import type { CounterLinkPair } from "@mbm/shared";
+import { toTxQueryTarget, type Account, type AccountGroup, type CounterLinkPair, type CounterLinkSide, type TxQueryTarget } from "@mbm/shared";
+import { accountPathOf, categoryNames } from "./querytarget";
+import type { CategoryIndex } from "./tree";
 
 export type LinkFilter = "all" | "sure" | "open";
 export type LinkChoice = ReadonlyMap<string, boolean>;
@@ -72,3 +74,35 @@ export function carryChoice(after: readonly CounterLinkPair[], choice: LinkChoic
     }
     return next;
 }
+
+// ---------- Search ----------
+
+/** What the search needs to know beyond the pairs: categories, accounts and their groups. */
+export interface PairTargetContext {
+    index: CategoryIndex;
+    accounts: readonly Account[];
+    groups: readonly AccountGroup[];
+}
+
+/** One side of a pair as the search sees it (`shared/src/txquery.ts`), with the texts the list shows. */
+export function sideTarget(side: CounterLinkSide, ctx: PairTargetContext): TxQueryTarget {
+    const account = accountPathOf(side.accountId, ctx.accounts, ctx.groups);
+    const category = side.categoryId === null ? undefined : ctx.index.byId.get(side.categoryId);
+    return toTxQueryTarget({
+        counterparty: side.counterparty,
+        remittance: side.remittance,
+        bookingText: side.bookingText,
+        iban: side.iban,
+        amount: side.amount,
+        category: category?.name ?? "",
+        categoryPath: categoryNames(ctx.index, category ? category.id : null),
+        uncategorized: !category,
+        accountPath: account.path,
+        accountIban: account.iban,
+        bookingDate: side.bookingDate,
+    });
+}
+
+/** Both sides of each pair, by its key; built once per preview, not on every key. */
+export const pairTargets = (pairs: readonly CounterLinkPair[], ctx: PairTargetContext): Map<string, TxQueryTarget[]> =>
+    new Map(pairs.map((p) => [p.key, [sideTarget(p.out, ctx), sideTarget(p.in, ctx)]]));

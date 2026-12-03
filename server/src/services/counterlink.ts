@@ -374,6 +374,9 @@ interface SideRow {
     amount: number;
     counterparty: string;
     remittance: string;
+    counterparty_iban: string | null;
+    booking_text: string;
+    category_id: number | null;
 }
 
 /** The pairs among all stored bookings with at least one side in the selection; writes nothing. */
@@ -382,7 +385,9 @@ export function planCounterLinks(db: Db, selection: LinkSelection): CounterLinkP
     const found = [...sure.map((p) => ({ ...p, sure: true })), ...ambiguous.map((p) => ({ ...p, sure: false }))];
     const rows = db
         .prepare(
-            `SELECT t.id, t.account_id, t.booking_date, t.amount, COALESCE(ec.value, NULLIF(t.ultimate_party, ''), t.counterparty_name) AS counterparty, COALESCE(er.value, t.remittance) AS remittance
+            `SELECT t.id, t.account_id, t.booking_date, t.amount, COALESCE(ec.value, NULLIF(t.ultimate_party, ''), t.counterparty_name) AS counterparty, COALESCE(er.value, t.remittance) AS remittance,
+                    t.counterparty_iban, t.booking_text,
+                    (SELECT x.category_id FROM transaction_categories x WHERE x.transaction_id = t.id ORDER BY abs(x.amount) DESC, x.category_id LIMIT 1) AS category_id
              FROM transactions t
              LEFT JOIN transaction_edits ec ON ec.transaction_id = t.id AND ec.field = 'counterparty'
              LEFT JOIN transaction_edits er ON er.transaction_id = t.id AND er.field = 'remittance'
@@ -390,7 +395,7 @@ export function planCounterLinks(db: Db, selection: LinkSelection): CounterLinkP
         )
         .all(JSON.stringify(found.flatMap((p) => [p.outId, p.inId]))) as SideRow[];
     const sides = new Map(
-        rows.map((r): [number, CounterLinkSide] => [r.id, { transactionId: r.id, accountId: r.account_id, bookingDate: r.booking_date, amount: r.amount, counterparty: r.counterparty, remittance: r.remittance }]),
+        rows.map((r): [number, CounterLinkSide] => [r.id, { transactionId: r.id, accountId: r.account_id, bookingDate: r.booking_date, amount: r.amount, counterparty: r.counterparty, remittance: r.remittance, iban: r.counterparty_iban, bookingText: r.booking_text, categoryId: r.category_id }]),
     );
     const accounts = new Set(accountsInScope(db, selection.scope));
     const chosen = (s: CounterLinkSide) => accounts.has(s.accountId) && (!selection.from || s.bookingDate >= selection.from) && (!selection.to || s.bookingDate <= selection.to);

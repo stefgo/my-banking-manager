@@ -33,7 +33,10 @@ Der Reiter zeigt, wie viele Paare automatisch verknüpft, von Hand verknüpft un
    richtige Paar. Wählst du ein Paar, das einen Umsatz mit einem anderen gewählten teilt, wird das andere
    abgewählt, denn jeder Umsatz steht nur in einem. **Alle angezeigten** wählt jedes angezeigte Paar, das keinen
    Umsatz mit einem anderen angezeigten teilt. Grenzt du mehrdeutige Paare mit der Suche so ein, dass jedes allein
-   steht, wählst du sie damit auf einmal.
+   steht, wählst du sie damit auf einmal. Die Suche versteht dieselbe [Syntax wie die
+   Umsatzliste](umsaetze.md#suche) außer `ist:`. Jeder Suchbegriff gilt, wenn er auf einen der beiden
+   Umsätze passt: `konto:giro konto:paypal` findet Paare zwischen diesen Konten, `-paypal` blendet
+   jedes Paar aus, in dem PayPal vorkommt.
 3. **Verknüpfen:** Kategorien und „neu“ ändern sich dadurch nicht. Hat sich seit der Prüfung etwas geändert,
    speichert MBM nichts und zeigt den neuen Stand.
 
