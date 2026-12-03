@@ -173,6 +173,17 @@ const SHOTS: Shot[] = [
             await page.locator(".lr-row").first().waitFor();
         },
     },
+    {
+        name: "umsaetze-verknuepfen-mehrdeutig",
+        route: "/links/run",
+        themes: ["dark"],
+        prepare: async (page) => {
+            await page.getByRole("button", { name: "Paare suchen" }).click();
+            await page.getByRole("button", { name: /^Mehrdeutig/ }).click();
+            await page.locator(".lr-row").first().click();
+            await page.locator(".lr-rivals").waitFor();
+        },
+    },
     { name: "einstellungen-geloeschte", route: "/settings?tab=deleted", themes: ["dark"] },
     {
         name: "import-pruefen",

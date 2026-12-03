@@ -29,8 +29,10 @@ Der Reiter zeigt, wie viele Paare automatisch verknüpft, von Hand verknüpft un
 
 1. **Auswahl:** Konten und Zeitraum. Es genügt, wenn eine Seite eines Paars darin liegt.
 2. **Prüfen:** Alle gefundenen Paare, noch ist nichts verknüpft. Ein Klick auf eine Zeile zeigt beide Umsätze und
-   das Merkmal. **Eindeutige** Paare sind vorausgewählt. Bei **mehrdeutigen** passen mehrere Umsätze; du wählst das
-   richtige Paar. Wählst du ein Paar, das einen Umsatz mit einem anderen gewählten teilt, wird das andere
+   das Merkmal, dazu Buchungstext, IBAN der Gegenseite und Kategorie. **Eindeutige** Paare sind vorausgewählt.
+   Bei **mehrdeutigen** passen mehrere Umsätze; du wählst das richtige Paar. Die Zeile nennt, mit wie vielen anderen
+   Paaren es einen Umsatz teilt. Aufgeklappt zeigt **Passt auch zu** diese Paare mit dem jeweils anderen Umsatz und
+   dem Abstand in Tagen zum gemeinsamen, das nächste zuerst; dort wählst du auch gleich eins davon. Wählst du ein Paar, das einen Umsatz mit einem anderen gewählten teilt, wird das andere
    abgewählt, denn jeder Umsatz steht nur in einem. **Alle angezeigten** wählt jedes angezeigte Paar, das keinen
    Umsatz mit einem anderen angezeigten teilt. Grenzt du mehrdeutige Paare mit der Suche so ein, dass jedes allein
    steht, wählst du sie damit auf einmal. Die Suche versteht dieselbe [Syntax wie die
@@ -43,6 +45,10 @@ Der Reiter zeigt, wie viele Paare automatisch verknüpft, von Hand verknüpft un
 ![Der Schritt Prüfen mit eindeutigen und mehrdeutigen Paaren](../assets/screenshots/umsaetze-verknuepfen-dark.png)
 
 *Eindeutige Paare sind vorausgewählt, bei mehrdeutigen wählst du.*
+
+![Ein aufgeklapptes mehrdeutiges Paar mit „Passt auch zu“](../assets/screenshots/umsaetze-verknuepfen-mehrdeutig-dark.png)
+
+*„Passt auch zu“ zeigt, welche Umsätze sonst noch passen und wie weit sie vom gemeinsamen entfernt liegen.*
 
 Paare, die du früher gelöst hast, schlägt die Suche wieder vor.
 
