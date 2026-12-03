@@ -14,7 +14,10 @@ import { Amt, BalanceAmt, BigAmount, Empty, Kbd, NoBankAccess } from "../compone
 import { CatTile, Ic, Tile } from "../components/icons";
 import { BalanceChart } from "../components/BalanceChart";
 import { OrderRow } from "../components/OrderRow";
-import { upcomingKey } from "../lib/orders";
+import { chipDate, upcomingKey } from "../lib/orders";
+import { comingDates, type ComingDate } from "../lib/info";
+import { readLocalSetting, writeLocalSetting } from "../lib/localSettings";
+import { withHead } from "../lib/txHead";
 import { TxList } from "../components/TxList";
 import { SkeletonCard, SkeletonRows } from "../components/Skeleton";
 import { MenuButton } from "../shell/Trees";
@@ -345,6 +348,8 @@ function CardView({ card, fixed }: { card: Card; fixed: boolean }) {
             return <UpcomingCard card={card} />;
         case "category":
             return <CategoryCard card={card} />;
+        case "dates":
+            return <DatesCard card={card} />;
         default:
             return (
                 <section className="panel">
@@ -646,6 +651,55 @@ function CategoryCard({ card }: { card: Card }) {
                         </div>
                     </div>
                 ))}
+            </div>
+        </section>
+    );
+}
+
+function DatesCard({ card }: { card: Card }) {
+    const cfg = card.config as { scope: AccountScope; count: number; days: number };
+    const groups = useGroups().data;
+    const accounts = useAccounts().data;
+    const open = useOpenTransactions();
+    const items = groups && accounts ? comingDates(cfg.scope, groups, accounts, todayIso(), cfg.days, cfg.count) : null;
+    // The transactions of the account or group, with its "Infos" open
+    const show = (owner: ComingDate["owner"]) => {
+        const view = `${owner.kind}:${owner.id}` as const;
+        writeLocalSetting("txHeads", withHead(readLocalSetting("txHeads"), view, { info: true }));
+        void open({ kind: "show", search: { scope: view } });
+    };
+    return (
+        <section className="panel" aria-label="Termine">
+            <CardHead card={card} title={CARD_LABELS.dates} />
+            <div className="card-body">
+                {!items ? (
+                    <SkeletonRows rows={Math.min(cfg.count, 4)} />
+                ) : items.length > 0 ? (
+                    <div className="up-list">
+                        {items.map((d, i) => {
+                            const [day, month] = chipDate(d.date);
+                            return (
+                                <button key={i} type="button" className="up" title={`${dateText(d.date)} · Infos von „${d.owner.name}“ zeigen`} onClick={() => show(d.owner)}>
+                                    <span className="datechip">
+                                        <b>{day}</b>
+                                        <span>{month}</span>
+                                    </span>
+                                    <span className="up-main">
+                                        <b>{d.key}</b>
+                                        <small>
+                                            <span>{d.owner.name}</span>
+                                        </small>
+                                    </span>
+                                    {d.amount !== null ? <Amt cents={d.amount} signed className="up-amt" /> : <span />}
+                                </button>
+                            );
+                        })}
+                    </div>
+                ) : (
+                    <p className="muted small" style={{ padding: "4px 0" }}>
+                        In den nächsten {cfg.days} Tagen steht kein Termin an. Termine legst du in den Infos eines Kontos oder einer Kontogruppe an.
+                    </p>
+                )}
             </div>
         </section>
     );

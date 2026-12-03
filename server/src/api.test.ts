@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Account, AccountGroup, ActivityEntry, Card, Category, CategoryList, ImportPreview, ImportRecord, Rule, RulePreview, Transaction, TransactionList } from "@mbm/shared";
-import { ROTATING_COLORS } from "@mbm/shared";
+import { addDaysIso, ROTATING_COLORS, todayIso } from "@mbm/shared";
 import { loadConfig } from "./config.js";
 import { loadWebClient } from "./http/webclient.js";
 import { requireUser } from "./services/users.js";
@@ -248,6 +248,11 @@ describe("profile", () => {
         const picked = await api<Card>("PATCH", `/api/profile/cards/${groups.body.id}`, { config: { groupIds: [2, 1] } });
         expect(picked.body.config).toMatchObject({ groupIds: [2, 1], depth: 3 });
         expect((await api("PATCH", `/api/profile/cards/${groups.body.id}`, { config: { groupIds: ["x"] } })).status).toBe(400);
+        const dates = await api<Card>("POST", "/api/profile/cards", { type: "dates" });
+        expect([dates.body.config, dates.body.width]).toEqual([{ scope: "all", count: 5, days: 90 }, 4]);
+        expect((await api<Card>("PATCH", `/api/profile/cards/${dates.body.id}`, { config: { scope: "account:1", days: 365 } })).body.config).toEqual({ scope: "account:1", count: 5, days: 365 });
+        expect((await api("PATCH", `/api/profile/cards/${dates.body.id}`, { config: { days: 366 } })).status).toBe(400);
+        expect((await api("PATCH", `/api/profile/cards/${dates.body.id}`, { config: { count: 0 } })).status).toBe(400);
         const reset = await api<Card[]>("POST", "/api/profile/cards/reset");
         expect(reset.body).toHaveLength(5);
     });
@@ -412,30 +417,74 @@ describe("own information", () => {
     };
     const stored = { attributes: [{ key: "Kundennummer", value: "4711" }, { key: "Ansprechpartner", value: "" }], notes: "Erste Zeile\nZweite Zeile" };
     const none = { attributes: [], notes: "" };
+    // Accounts and groups also have dates; without any in a change they have none
+    const storedWithDates = { ...stored, dates: [] };
+    const noneWithDates = { ...none, dates: [] };
 
     it("stores, replaces and clears it on accounts, groups and categories", async () => {
         const { api } = await setUpSignedIn(t);
         const group = (await api<AccountGroup>("POST", "/api/account-groups", { name: "Verträge" })).body;
         const cash = (await api<Account>("POST", "/api/accounts", { name: "Bargeld", groupId: group.id })).body;
         const cat = (await api<Category>("POST", "/api/categories", { name: "Versicherung" })).body;
-        expect([group.info, cash.info, cat.info]).toEqual([none, none, none]);
+        expect([group.info, cash.info, cat.info]).toEqual([noneWithDates, noneWithDates, none]);
 
         const targets = [`/api/account-groups/${group.id}`, `/api/accounts/${cash.id}`, `/api/categories/${cat.id}`];
-        for (const url of targets) {
+        const expected = [storedWithDates, storedWithDates, stored];
+        for (const [i, url] of targets.entries()) {
             const res = await api<{ info: unknown }>("PATCH", url, { info });
             expect(res.status).toBe(200);
-            expect(res.body.info).toEqual(stored);
+            expect(res.body.info).toEqual(expected[i]);
         }
         // Lists carry it; other changes leave it alone
         await api("PATCH", `/api/accounts/${cash.id}`, { name: "Kasse" });
-        expect((await api<AccountGroup[]>("GET", "/api/account-groups")).body.find((g) => g.id === group.id)!.info).toEqual(stored);
-        expect((await api<Account[]>("GET", "/api/accounts")).body.find((a) => a.id === cash.id)!.info).toEqual(stored);
+        expect((await api<AccountGroup[]>("GET", "/api/account-groups")).body.find((g) => g.id === group.id)!.info).toEqual(storedWithDates);
+        expect((await api<Account[]>("GET", "/api/accounts")).body.find((a) => a.id === cash.id)!.info).toEqual(storedWithDates);
         expect((await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.id === cat.id)!.info).toEqual(stored);
 
         // Replacing keeps the new order; an empty one clears it
         const swapped = { attributes: [stored.attributes[1]!, stored.attributes[0]!], notes: "" };
-        expect((await api<Account>("PATCH", `/api/accounts/${cash.id}`, { info: swapped })).body.info).toEqual(swapped);
-        for (const url of targets) expect((await api<{ info: unknown }>("PATCH", url, { info: none })).body.info).toEqual(none);
+        expect((await api<Account>("PATCH", `/api/accounts/${cash.id}`, { info: swapped })).body.info).toEqual({ ...swapped, dates: [] });
+        for (const [i, url] of targets.entries()) expect((await api<{ info: unknown }>("PATCH", url, { info: none })).body.info).toEqual(i < 2 ? noneWithDates : none);
+    });
+
+    it("keeps dates of accounts and groups sorted by date, and none on categories", async () => {
+        const { api } = await setUpSignedIn(t);
+        const group = (await api<AccountGroup>("POST", "/api/account-groups", { name: "Kredite" })).body;
+        const cash = (await api<Account>("POST", "/api/accounts", { name: "Darlehen", groupId: group.id })).body;
+        const cat = (await api<Category>("POST", "/api/categories", { name: "Zinsen" })).body;
+        const dates = [
+            { key: " Zinsbindung endet ", date: "2027-06-30", amount: null },
+            { key: "Zinszahlung", date: "2027-03-31", amount: -125000 },
+            { key: "Zinszahlung", date: "2026-12-31", amount: -125000 },
+        ];
+        const sorted = [
+            { key: "Zinszahlung", date: "2026-12-31", amount: -125000 },
+            { key: "Zinszahlung", date: "2027-03-31", amount: -125000 },
+            { key: "Zinsbindung endet", date: "2027-06-30", amount: null },
+        ];
+        for (const url of [`/api/account-groups/${group.id}`, `/api/accounts/${cash.id}`]) {
+            const res = await api<{ info: { dates: unknown } }>("PATCH", url, { info: { ...none, dates } });
+            expect(res.status).toBe(200);
+            expect(res.body.info.dates).toEqual(sorted);
+        }
+        expect((await api<Account[]>("GET", "/api/accounts")).body.find((a) => a.id === cash.id)!.info.dates).toEqual(sorted);
+        // Other changes leave them alone; a change without dates clears them
+        await api("PATCH", `/api/accounts/${cash.id}`, { name: "Kredit" });
+        expect((await api<Account[]>("GET", "/api/accounts")).body.find((a) => a.id === cash.id)!.info.dates).toEqual(sorted);
+        expect((await api<Account>("PATCH", `/api/accounts/${cash.id}`, { info: stored })).body.info).toEqual(storedWithDates);
+        // Categories take none
+        const res = await api<Category>("PATCH", `/api/categories/${cat.id}`, { info: { ...none, dates } });
+        expect(res.status).toBe(200);
+        expect(res.body.info).toEqual(none);
+
+        const patch = (d: object[]) => api("PATCH", `/api/accounts/${cash.id}`, { info: { ...none, dates: d } });
+        expect((await patch([{ key: " ", date: "2027-01-01", amount: null }])).status).toBe(400);
+        expect((await patch([{ key: "x".repeat(61), date: "2027-01-01", amount: null }])).status).toBe(400);
+        expect((await patch([{ key: "Ende", date: "2027-02-30", amount: null }])).status).toBe(400);
+        expect((await patch([{ key: "Ende", date: "2027-01-01", amount: 1.5 }])).status).toBe(400);
+        expect((await patch([{ key: "Ende", date: "2027-01-01" }])).status).toBe(400);
+        expect((await patch(Array.from({ length: 51 }, () => ({ key: "Rate", date: "2027-01-01", amount: null })))).status).toBe(400);
+        expect((await patch(Array.from({ length: 50 }, () => ({ key: "Rate", date: "2027-01-01", amount: -100 })))).status).toBe(200);
     });
 
     it("rejects duplicate labels, a value without a label and texts over the limits", async () => {
@@ -458,7 +507,7 @@ describe("own information", () => {
         await api("PATCH", `/api/account-groups/${group.id}`, { info });
         await api("PATCH", `/api/accounts/${cash.id}`, { info });
         await api("DELETE", `/api/account-groups/${group.id}`);
-        expect((await api<Account[]>("GET", "/api/accounts")).body.find((a) => a.id === cash.id)!.info).toEqual(stored);
+        expect((await api<Account[]>("GET", "/api/accounts")).body.find((a) => a.id === cash.id)!.info).toEqual(storedWithDates);
 
         const cat = (await api<Category>("POST", "/api/categories", { name: "Versicherung" })).body;
         await api("PATCH", `/api/categories/${cat.id}`, { info });
@@ -1131,6 +1180,7 @@ describe("transaction search", () => {
         const cash = (await api<Account>("POST", "/api/accounts", { name: "Bargeld", openingBalance: 10000 })).body;
         expect(cash.closedOn).toBeNull();
         expect((await api("POST", `/api/accounts/${cash.id}/close`, { date: "2999-01-01" })).status).toBe(400);
+        expect((await api("POST", `/api/accounts/${cash.id}/close`, { date: addDaysIso(todayIso(), 1) })).status).toBe(400);
         expect((await api("POST", "/api/accounts/9999/close", { date: "2026-03-15" })).status).toBe(404);
         expect((await api<Account>("POST", `/api/accounts/${cash.id}/close`, { date: "2026-03-15" })).body).toMatchObject({ id: cash.id, closedOn: "2026-03-15" });
         expect(await api<{ error: string }>("POST", `/api/accounts/${cash.id}/reconcile`, { date: "2026-03-20", balance: 0 })).toMatchObject({ status: 422, body: { error: "account_closed" } });

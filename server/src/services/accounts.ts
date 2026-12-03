@@ -1,12 +1,12 @@
-import { addDaysIso, todayIso, type Account, type AccountGroup, type AccountScope, type Info } from "@mbm/shared";
+import { todayIso, type Account, type AccountGroup, type AccountInfo, type AccountScope } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, conflict, HttpError, notFound } from "../http/errors.js";
-import { infoValues, readInfo, type InfoColumns } from "./info.js";
+import { accountInfoValues, readAccountInfo, type AccountInfoColumns } from "./info.js";
 
 // ---------- Groups ----------
 
-interface GroupRow extends InfoColumns {
+interface GroupRow extends AccountInfoColumns {
     id: number;
     parent_id: number | null;
     name: string;
@@ -22,7 +22,7 @@ const toGroup = (r: GroupRow): AccountGroup => ({
     icon: r.icon,
     color: r.color,
     position: r.position,
-    info: readInfo(r),
+    info: readAccountInfo(r),
 });
 
 export const listGroups = (db: Db): AccountGroup[] => (db.prepare("SELECT * FROM account_groups ORDER BY position, id").all() as GroupRow[]).map(toGroup);
@@ -104,13 +104,13 @@ export function createGroup(db: Db, input: { parentId: number | null; name: stri
     return toGroup(requireGroup(db, id));
 }
 
-export function updateGroup(db: Db, id: number, input: { name?: string; icon?: string; color?: string; info?: Info }): AccountGroup {
+export function updateGroup(db: Db, id: number, input: { name?: string; icon?: string; color?: string; info?: AccountInfo }): AccountGroup {
     const row = requireGroup(db, id);
-    db.prepare("UPDATE account_groups SET name = ?, icon = ?, color = ?, info_attributes = ?, info_notes = ? WHERE id = ?").run(
+    db.prepare("UPDATE account_groups SET name = ?, icon = ?, color = ?, info_attributes = ?, info_notes = ?, info_dates = ? WHERE id = ?").run(
         input.name ?? row.name,
         input.icon ?? row.icon,
         input.color ?? row.color,
-        ...infoValues(row, input.info),
+        ...accountInfoValues(row, input.info),
         id,
     );
     return toGroup(requireGroup(db, id));
@@ -159,7 +159,7 @@ function subtreeHeight(db: Db, id: number): number {
 
 // ---------- Accounts ----------
 
-interface AccountRow extends InfoColumns {
+interface AccountRow extends AccountInfoColumns {
     id: number;
     kind: Account["kind"];
     connection_id: number | null;
@@ -217,7 +217,7 @@ const toAccount = (r: AccountRow & { balance: number; pending_sum: number; pendi
     pendingCount: r.pending_count,
     transactionCount: r.tx_count,
     createdAt: r.created_at,
-    info: readInfo(r),
+    info: readAccountInfo(r),
 });
 
 export const listAccounts = (db: Db): Account[] => (db.prepare(`${ACCOUNT_SELECT} ORDER BY a.position, a.id`).all() as Parameters<typeof toAccount>[0][]).map(toAccount);
@@ -245,19 +245,19 @@ export function createOfflineAccount(
 export function updateAccount(
     db: Db,
     id: number,
-    input: { name?: string; icon?: string; color?: string; hidden?: boolean; openingBalance?: number; info?: Info },
+    input: { name?: string; icon?: string; color?: string; hidden?: boolean; openingBalance?: number; info?: AccountInfo },
 ): Account {
     const row = requireAccount(db, id);
     if (input.openingBalance !== undefined && row.connection_id !== null) {
         throw badRequest("Den Anfangssaldo gibt es nur bei Offline-Konten.");
     }
-    db.prepare("UPDATE accounts SET name = ?, icon = ?, color = ?, hidden = ?, opening_balance = ?, info_attributes = ?, info_notes = ? WHERE id = ?").run(
+    db.prepare("UPDATE accounts SET name = ?, icon = ?, color = ?, hidden = ?, opening_balance = ?, info_attributes = ?, info_notes = ?, info_dates = ? WHERE id = ?").run(
         input.name ?? row.name,
         input.icon ?? row.icon,
         input.color ?? row.color,
         input.hidden === undefined ? row.hidden : input.hidden ? 1 : 0,
         input.openingBalance ?? row.opening_balance,
-        ...infoValues(row, input.info),
+        ...accountInfoValues(row, input.info),
         id,
     );
     return getAccount(db, id);
@@ -273,8 +273,7 @@ export const isOpen = (db: Db, id: number): boolean => db.prepare("SELECT 1 FROM
  */
 export function closeAccount(db: Db, id: number, date: string, today = todayIso()): Account {
     requireAccount(db, id);
-    // The user's day may already be the next one for a server running on UTC
-    if (date > addDaysIso(today, 1)) throw badRequest("Das Datum der Auflösung liegt in der Zukunft.");
+    if (date > today) throw badRequest("Das Datum der Auflösung liegt in der Zukunft.");
     db.prepare("UPDATE accounts SET closed_on = ? WHERE id = ?").run(date, id);
     return getAccount(db, id);
 }

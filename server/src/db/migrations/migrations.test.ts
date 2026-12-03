@@ -24,6 +24,7 @@ import { ruleGroups } from "./0021-rule-groups.js";
 import { counterCreated } from "./0022-counter-created.js";
 import { counterAuto } from "./0023-counter-auto.js";
 import { dropCounterDefault } from "./0024-drop-counter-default.js";
+import { infoDates } from "./0025-info-dates.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -909,6 +910,21 @@ describe("0024-drop-counter-default", () => {
         expect(db.prepare("SELECT category_id AS c, source AS s FROM transaction_categories").all()).toEqual([{ c: 1, s: "auto" }]);
         expect(db.prepare("SELECT category_id AS c FROM rules").all()).toEqual([{ c: 2 }]);
         expect(db.pragma("foreign_key_check")).toEqual([]);
+        db.close();
+    });
+});
+
+describe("0025-info-dates", () => {
+    it("gives accounts and groups an empty list of dates and keeps their information", () => {
+        const db = before(infoDates);
+        db.exec(`
+            INSERT INTO account_groups (id, parent_id, name, icon, color, position, info_attributes, info_notes) VALUES (1, NULL, 'Verträge', 'folder', 'neutral', 0, '[{"key":"Nr","value":"1"}]', 'Notiz');
+            INSERT INTO accounts (id, name, kind, icon, color, position, created_at, group_id, info_notes) VALUES (1, 'Giro', 'giro', 'x', 'x', 0, 'x', 1, 'Konto');
+        `);
+        applyMigration(db, infoDates);
+        expect(db.prepare("SELECT info_attributes AS a, info_notes AS n, info_dates AS d FROM account_groups").all()).toEqual([{ a: '[{"key":"Nr","value":"1"}]', n: "Notiz", d: "[]" }]);
+        expect(db.prepare("SELECT info_notes AS n, info_dates AS d FROM accounts").all()).toEqual([{ n: "Konto", d: "[]" }]);
+        expect(columns(db, "categories")).not.toContain("info_dates");
         db.close();
     });
 });
