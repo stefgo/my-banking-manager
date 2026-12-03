@@ -1,6 +1,6 @@
 import { matchTxQueryAny, type Account, type AccountGroup, type Category, type CounterLinkPair, type CounterLinkSide } from "@mbm/shared";
 import { describe, expect, it } from "vitest";
-import { carryChoice, choosePair, chosenCount, deviationsOf, isChosen, linkCounts, matchesFilter, pairTargets, shownState, toggleShown } from "./linkRun";
+import { carryChoice, choosePair, chosenCount, daysBetween, deviationsOf, gapText, isChosen, linkCounts, matchesFilter, pairTargets, rivalsByKey, shownState, toggleShown } from "./linkRun";
 import { parseQueryFor } from "./queryMode";
 import { indexCategories } from "./tree";
 
@@ -71,6 +71,32 @@ describe("the choice of pairs to link", () => {
         // The chosen pair shares a booking with one that is sure by now
         const now = pair(3, 9, true);
         expect([now, a].map((p) => isChosen(p, carryChoice([now, a], choice)))).toEqual([true, false]);
+    });
+});
+
+describe("the rivals of ambiguous pairs", () => {
+    const at = (p: CounterLinkPair, out: string, into: string): CounterLinkPair => ({ ...p, out: { ...p.out, bookingDate: out }, in: { ...p.in, bookingDate: into } });
+    // 3 and 4 both fit 5; 4 fits 6 as well
+    const a = at(pair(3, 5), "2026-11-02", "2026-11-03");
+    const b = at(pair(4, 5), "2026-10-31", "2026-11-03");
+    const c = at(pair(4, 6), "2026-10-31", "2026-11-01");
+    const sure = pair(1, 2, true);
+
+    it("names the pairs that share a booking, nearest first and the earlier on a tie, and leaves out pairs without any", () => {
+        const rivals = rivalsByKey([sure, a, b, c]);
+        expect(rivals.has(sure.key)).toBe(false);
+        expect(rivals.get(a.key)).toEqual([{ pair: b, shared: "in", other: b.out, days: -3 }]);
+        expect(rivals.get(b.key)).toEqual([
+            { pair: a, shared: "in", other: a.out, days: -1 },
+            { pair: c, shared: "out", other: c.in, days: 1 },
+        ]);
+        expect(rivals.get(c.key)).toEqual([{ pair: b, shared: "out", other: b.in, days: 3 }]);
+    });
+
+    it("counts days across a change of daylight saving time and says how far", () => {
+        expect(daysBetween("2026-10-24", "2026-10-26")).toBe(2);
+        expect(daysBetween("2026-03-30", "2026-03-28")).toBe(-2);
+        expect([0, 1, -1, 4].map(gapText)).toEqual(["am selben Tag", "1 Tag danach", "1 Tag davor", "4 Tage danach"]);
     });
 });
 

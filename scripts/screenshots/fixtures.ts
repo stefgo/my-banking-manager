@@ -1091,7 +1091,7 @@ export function counterLinks() {
     const sure = unlinked.map(([out, back]) => ({ key: `${out.id}-${back.id}`, out: side(out), in: side(back), feature: "iban" as const, sure: true }));
     // Two transfers of one amount around one credit
     const [a, b] = [unlinked[0]![0], unlinked[0]![1]];
-    const open = [1, -1].map((days, i) => ({
+    const open = [-1, -3].map((days, i) => ({
         key: `open-${i}`,
         out: { ...side(a), transactionId: 90000 + i, bookingDate: `2026-07-${20 + days}`, amount: -15000, counterparty: "Tagesgeld", remittance: i ? "Rücklage Auto" : "Rücklage Urlaub" },
         in: { ...side(b), transactionId: 90010, bookingDate: "2026-07-20", amount: 15000, remittance: "Rücklage" },
