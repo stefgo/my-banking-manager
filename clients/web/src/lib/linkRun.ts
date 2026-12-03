@@ -60,6 +60,45 @@ export function linkCounts(pairs: readonly CounterLinkPair[]): Record<LinkFilter
 
 export const chosenCount = (pairs: readonly CounterLinkPair[], choice: LinkChoice): number => pairs.filter((p) => isChosen(p, choice)).length;
 
+// ---------- Rivals of ambiguous pairs ----------
+
+/** Days from `a` to `b`; negative when `b` is earlier. */
+export const daysBetween = (a: string, b: string): number => (Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000;
+
+/** Another pair that shares a booking with one: which side they share, the booking that differs and how far it lies from the shared one. */
+export interface LinkRival {
+    pair: CounterLinkPair;
+    shared: "out" | "in";
+    other: CounterLinkSide;
+    days: number;
+}
+
+/** For every pair with rivals, the pairs it shares a booking with, nearest to the shared booking first; built once per preview. */
+export function rivalsByKey(pairs: readonly CounterLinkPair[]): Map<string, LinkRival[]> {
+    const byOut = new Map<number, CounterLinkPair[]>();
+    const byIn = new Map<number, CounterLinkPair[]>();
+    for (const p of pairs) {
+        byOut.set(p.out.transactionId, [...(byOut.get(p.out.transactionId) ?? []), p]);
+        byIn.set(p.in.transactionId, [...(byIn.get(p.in.transactionId) ?? []), p]);
+    }
+    const rivals = new Map<string, LinkRival[]>();
+    for (const p of pairs) {
+        const list: LinkRival[] = [
+            ...byOut.get(p.out.transactionId)!.filter((x) => x.key !== p.key).map((x) => ({ pair: x, shared: "out" as const, other: x.in, days: daysBetween(p.out.bookingDate, x.in.bookingDate) })),
+            ...byIn.get(p.in.transactionId)!.filter((x) => x.key !== p.key).map((x) => ({ pair: x, shared: "in" as const, other: x.out, days: daysBetween(p.in.bookingDate, x.out.bookingDate) })),
+        ];
+        if (list.length) rivals.set(p.key, list.sort((a, b) => Math.abs(a.days) - Math.abs(b.days) || a.days - b.days));
+    }
+    return rivals;
+}
+
+/** How far one booking lies from the other, as the details say it. */
+export function gapText(days: number): string {
+    if (days === 0) return "am selben Tag";
+    const n = Math.abs(days);
+    return `${n} ${n === 1 ? "Tag" : "Tage"} ${days > 0 ? "danach" : "davor"}`;
+}
+
 /** The choice as the server takes it: only pairs that differ from the preview's. */
 export const deviationsOf = (pairs: readonly CounterLinkPair[], choice: LinkChoice): { key: string; selected: boolean }[] =>
     pairs.flatMap((p) => (isChosen(p, choice) === p.sure ? [] : [{ key: p.key, selected: !p.sure }]));
