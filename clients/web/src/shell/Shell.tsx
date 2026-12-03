@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Outlet, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { CalendarDays, Eye, EyeOff, Home, Landmark, List, Search, Send, Settings } from "lucide-react";
-import type { Me } from "@mbm/shared";
+import type { MaxWidth, Me } from "@mbm/shared";
 import { ROUTE_TITLES } from "../router";
 import { useProfile } from "../lib/queries";
 import { useTxHome } from "../lib/useTxHome";
@@ -75,10 +75,11 @@ export function Shell({ me }: { me: Me }) {
     );
 
     const sbWidth = width ?? savedWidth;
+    const style = { "--sb-w": `${sbWidth}px`, "--app-max": appMax(settings?.maxWidth) } as React.CSSProperties;
 
     return (
         <>
-            <div className={appClass(panelOpen && wide, collapsed, trees)} style={{ "--sb-w": `${sbWidth}px` } as React.CSSProperties}>
+            <div className={appClass(panelOpen && wide, collapsed, trees)} style={style}>
                 <Sidebar me={me} collapsed={collapsed} />
                 {resizable && (
                     <ResizeHandle
@@ -110,7 +111,13 @@ function appClass(inspector: boolean, collapsed: boolean, trees: boolean): strin
     return ["app", inspector && "with-inspector", collapsed && "sb-collapsed", collapsed && trees && "with-trees"].filter(Boolean).join(" ");
 }
 
-const clampWidth = (w: number) => Math.round(Math.min(440, Math.max(220, w)));
+/** "Maximale Breite" from the profile; until it has loaded the stylesheet's default applies. */
+function appMax(maxWidth: MaxWidth | undefined): string | undefined {
+    if (maxWidth === undefined) return undefined;
+    return maxWidth === null ? "100%" : `${maxWidth}px`;
+}
+
+const clampWidth =(w: number) => Math.round(Math.min(440, Math.max(220, w)));
 
 function ResizeHandle({ label, width, onDrag, onDone }: { label: string; width: number; onDrag: (w: number) => void; onDone: (w: number) => void }) {
     const [drag, setDrag] = useState(false);
