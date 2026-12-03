@@ -15,6 +15,11 @@ export type TxRange = z.infer<typeof TxRange>;
 export const Theme = z.enum(["system", "dark", "light"]);
 export type Theme = z.infer<typeof Theme>;
 
+/** Widths the page may grow to on a wide screen, in CSS pixels; `null` uses the full width. */
+export const MAX_WIDTHS = [1460, 1760, 2080, 2400, null] as const;
+export const MaxWidth = z.union([z.literal(1460), z.literal(1760), z.literal(2080), z.literal(2400), z.null()]);
+export type MaxWidth = z.infer<typeof MaxWidth>;
+
 /**
  * Every setting the server keeps in the profile: its type, its fallback default and whether it is
  * kept per device class (`perClient`) or for all clients of the user. A new setting is one more
@@ -24,6 +29,7 @@ export type Theme = z.infer<typeof Theme>;
 export const SETTINGS = {
     theme: { perClient: true, schema: Theme, default: "dark" as const },
     hideAmountsOnStart: { perClient: true, schema: z.boolean(), default: false },
+    maxWidth: { perClient: true, schema: MaxWidth, default: 1460 as MaxWidth },
 } as const;
 
 export type SettingKey = keyof typeof SETTINGS;
@@ -40,6 +46,7 @@ export const DEFAULT_SETTINGS = Object.fromEntries(SETTING_KEYS.map((k) => [k, S
 export const ProfileDefaults = z.object({
     theme: Theme.default(SETTINGS.theme.default),
     hideAmountsOnStart: z.boolean().default(SETTINGS.hideAmountsOnStart.default),
+    maxWidth: MaxWidth.default(SETTINGS.maxWidth.default),
 });
 export type ProfileDefaults = z.infer<typeof ProfileDefaults>;
 

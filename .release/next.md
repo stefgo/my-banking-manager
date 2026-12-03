@@ -21,6 +21,10 @@ Nothing inside an HTML comment is published.
   Nulllinie hin eingefärbt, auch bei negativem Saldo; liegt sie im Ausschnitt, ist sie eingezeichnet. „So entsteht die Prognose“ zeigt
   jeden Posten. Für den Betrag je Tag und die Fehlertoleranz braucht MBM 13 Wochen Umsätze. Berechnet wird
   alles auf deinem Server, gespeichert wird nichts davon.
+- **Maximale Breite:** Unter Einstellungen → Profil wählst du, wie breit die Seite auf einem breiten
+  Bildschirm höchstens wird: Standard (1460 Pixel), 1760, 2080, 2400 Pixel oder die volle Breite. Die
+  Wahl gilt in jedem Browser, in dem du dich anmeldest; `profileDefaults.web.maxWidth` in `config.yaml` setzt
+  den Startwert.
 - **Regeln für Kontogruppen:** „Gilt für“ einer Regel nimmt neben einzelnen Konten auch Kontogruppen an,
   beliebig gemischt. Eine Gruppe steht immer für alle Konten, die gerade in ihr und ihren Untergruppen
   liegen. Löst du sie auf, gilt die Regel weiter für dieselben Konten.
@@ -29,7 +33,8 @@ Nothing inside an HTML comment is published.
 - **Umsätze verknüpfen:** Zwei vorhandene Umsätze auf verschiedenen eigenen Konten lassen sich als Gegenbuchung
   verknüpfen, auch zwischen zwei Bankkonten oder mit einer ergänzten PayPal-Abbuchung. „Mit Umsatz verknüpfen“
   in den Details schlägt Umsätze mit genau entgegengesetztem Betrag vor, wählbar 3, 7, 15 oder 30 Tage um das Datum
-  oder alle; die Wahl merkt sich der Browser, am Anfang sind es 7 Tage. Kategorien ändert das nicht. Sind in der
+  oder alle; die Wahl merkt sich der Browser, am Anfang sind es 7 Tage. Gezählt wird nach dem Tag der Bank, auch
+  wenn du einen Buchungstag geändert hast. Kategorien ändert das nicht. Sind in der
   Liste genau zwei passende Umsätze ausgewählt, geht es auch über die Auswahlleiste. Umsätze mit Gegenbuchung
   tragen in der Liste ein Symbol, `ist:verknüpft` in der Suche findet sie.
 - **Automatisch verknüpfen:** Der Abruf verknüpft Umsätze zwischen deinen Konten selbst, wenn einer die IBAN des
@@ -38,10 +43,14 @@ Nothing inside an HTML comment is published.
   Kategorien ändert das nicht, und im Zweifel bleibt ein Paar offen.
 - **Vorhandene Umsätze verknüpfen:** Einstellungen → Verknüpfungen schlägt in Schritten Paare unter den schon
   gespeicherten Umsätzen vor. Eindeutige sind vorausgewählt, bei mehrdeutigen wählst du; verknüpft wird erst nach
-  deiner Prüfung. „Alle angezeigten“ wählt auch mehrdeutige Paare, sobald die Suche sie so eingrenzt, dass keins
-  einen Umsatz mit einem anderen angezeigten teilt. Ein mehrdeutiges Paar nennt, mit wie vielen anderen es einen
-  Umsatz teilt; aufgeklappt zeigt „Passt auch zu“ diese Paare mit dem anderen Umsatz und dem Abstand in Tagen, zum
-  direkten Wählen. Die Details beider Umsätze nennen auch Buchungstext, IBAN der Gegenseite und Kategorie.
+  deiner Prüfung. „Erweitert“ zeigt dazu die Paare, die wie bei „Mit Umsatz verknüpfen“ nur im Betrag und im
+  Abstand passen (3, 7, 15 oder 30 Tage, wählbar im ersten Schritt); sie sind nie vorausgewählt. „Alle angezeigten“
+  wählt auch mehrdeutige Paare, sobald die Suche sie so eingrenzt, dass keins einen Umsatz mit einem anderen
+  angezeigten teilt; erweiterte nur im Filter „Erweitert“. Die Zeile zeigt neben der Gegenseite auch den Zweck. Aufgeklappt stehen beide Umsätze
+  nebeneinander, je Zeile Konto, Tag, Betrag, Gegenseite, Zweck, Buchungstext, IBAN der Gegenseite, Referenz und
+  Kategorie; ein Satz sagt, was für das Paar spricht. Passt einer der beiden auch zu anderen Umsätzen, stehen diese
+  unter „Andere Möglichkeiten“ in der Spalte des Umsatzes, den sie ersetzen würden, mit dem Abstand in Tagen, zum
+  Vergleichen und direkten Wählen.
 
 ### Verbessert
 
@@ -77,5 +86,8 @@ Nothing inside an HTML comment is published.
   für seinen eigenen Benutzer an (`600`) und schränkt beim Start das Datenverzeichnis auf `700` ein, auch ein
   schon vorhandenes. Bisher waren sie je nach System für andere Benutzer lesbar. Kann er die Rechte nicht
   ändern, steht eine Warnung im Log. Siehe Technische Details → Dateirechte.
+- **Details auf breiten Bildschirmen:** Öffnest du die Details eines Umsatzes oder Auftrags, bleibt die
+  Seite stehen, solange rechts daneben Platz ist. Bisher rückte sie ganz nach rechts an die Details, auf
+  einem 4K-Bildschirm um mehr als 700 Pixel.
 - **Reihenfolge in der Seitenleiste:** „Suchen“ steht jetzt etwas abgesetzt unter der Navigation:
   Übersicht, Umsätze, Überweisen, Aufträge, Suchen. Das gilt auch für die eingeklappte Symbolleiste.

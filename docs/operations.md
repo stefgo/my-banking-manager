@@ -64,8 +64,8 @@ Ablauf nach fünf Minuten).
 
 ## Startwerte des Profils
 
-Unter *Einstellungen → Profil* stellt jeder Benutzer Darstellung und „Beträge beim Start
-ausblenden“ getrennt für die Geräteklassen **Browser** und **macOS** ein. Bis er das tut, gelten
+Unter *Einstellungen → Profil* stellt jeder Benutzer Darstellung, „Beträge beim Start
+ausblenden“ und „Maximale Breite“ getrennt für die Geräteklassen **Browser** und **macOS** ein. Bis er das tut, gelten
 die Werte aus `config.yaml`:
 
 ```yaml
@@ -73,9 +73,11 @@ profileDefaults:
   web:      # Browser
     theme: dark              # system, dark oder light
     hideAmountsOnStart: false
+    maxWidth: 1460           # 1760, 2080, 2400 oder null (volle Breite)
   macos:
     theme: dark
     hideAmountsOnStart: false
+    maxWidth: 1460
 ```
 
 `profileDefaults.web.theme` bestimmt auch die Darstellung des Anmeldebildschirms.

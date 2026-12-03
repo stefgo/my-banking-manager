@@ -67,14 +67,17 @@ bankDirectoryUpdate: true
 
 # Start values of the user profile per device class (web = browser, macos = macOS client), used
 # until a user changes them under Settings → Profile. theme: system, dark or light. The web value
-# of theme also styles the sign-in screen. No env variables.
+# of theme also styles the sign-in screen. maxWidth: 1460, 1760, 2080, 2400 or null (full width).
+# No env variables.
 profileDefaults:
   web:
     theme: dark
     hideAmountsOnStart: false
+    maxWidth: 1460
   macos:
     theme: dark
     hideAmountsOnStart: false
+    maxWidth: 1460
 
 # Pino log verbosity: fatal, error, warn, info, debug or trace.
 # Env: MBM_LOG_LEVEL
