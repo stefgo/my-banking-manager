@@ -302,6 +302,9 @@ gruppieren. Die Felder gibt es auch mit englischen Namen: `counterparty:`, `purp
 `is:autolinked`. Ebenso die Zeiträume: `today`,
 `yesterday`, `week`, `month`, `quarter`, `year`, mit `last…` davor (`lastmonth`), und `-30d`, `-1y`. Ein Datum in der Suche ersetzt den Zeitraum-Filter. ++esc++ leert das Feld.
 
+Dieselbe Syntax gilt beim [Import](import.md) im Schritt „Prüfen“ und beim
+[Verknüpfen vorhandener Umsätze](einstellungen.md#verknüpfungen), dort ohne `ist:`.
+
 ## Am Handy
 
 ![Die Umsätze des Girokontos am Handy](../assets/screenshots/handy-umsaetze-dark.png)

@@ -1087,7 +1087,7 @@ export const counterLinkSummary = {
 };
 
 export function counterLinks() {
-    const side = (t: Transaction) => ({ transactionId: t.id, accountId: t.accountId, bookingDate: t.bookingDate, amount: t.amount, counterparty: t.counterpartyName, remittance: t.remittance });
+    const side = (t: Transaction) => ({ transactionId: t.id, accountId: t.accountId, bookingDate: t.bookingDate, amount: t.amount, counterparty: t.counterpartyName, remittance: t.remittance, iban: t.counterpartyIban, bookingText: t.bookingText, categoryId: t.categoryId });
     const sure = unlinked.map(([out, back]) => ({ key: `${out.id}-${back.id}`, out: side(out), in: side(back), feature: "iban" as const, sure: true }));
     // Two transfers of one amount around one credit
     const [a, b] = [unlinked[0]![0], unlinked[0]![1]];

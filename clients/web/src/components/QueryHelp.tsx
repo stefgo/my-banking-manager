@@ -1,10 +1,11 @@
 import { Popover } from "radix-ui";
 import { Info } from "lucide-react";
+import { queryAllows, type QueryMode, type QueryPart } from "../lib/queryMode";
 import { Ic } from "./icons";
 
-type Block = { title: string; rows: [string, string, "search"?][] };
+type Block = { title: string; rows: [string, string, QueryPart?][] };
 
-// Rows marked "search" do not apply to rules
+// A row with a part shows only where the field can use it (lib/queryMode.ts)
 const HELP: Block[] = [
     {
         title: "Verknüpfen",
@@ -25,11 +26,11 @@ const HELP: Block[] = [
             ["umsatzart:lastschrift  ·  art:", "nur Umsatzart"],
             ["iban:DE89*", "nur IBAN der Gegenseite"],
             ["konto:giro", "Konto, seine IBAN oder Kontogruppe"],
-            ["kategorie:Haushalt  ·  kat:", "Kategorie samt Unterkategorien", "search"],
-            ["kat:-", "ohne Kategorie", "search"],
-            ["ist:neu", "nur neue Umsätze", "search"],
-            ["ist:verknüpft", "nur Umsätze mit Gegenbuchung", "search"],
-            ["ist:autoverknüpft", "nur automatisch verknüpfte", "search"],
+            ["kategorie:Haushalt  ·  kat:", "Kategorie samt Unterkategorien", "category"],
+            ["kat:-", "ohne Kategorie", "category"],
+            ["ist:neu", "nur neue Umsätze", "flag"],
+            ["ist:verknüpft", "nur Umsätze mit Gegenbuchung", "flag"],
+            ["ist:autoverknüpft", "nur automatisch verknüpfte", "flag"],
         ],
     },
     {
@@ -39,16 +40,23 @@ const HELP: Block[] = [
             ["<-100  ·  >+1000", "nur Ausgaben / nur Eingänge"],
             ["datum:3.2026  ·  datum:2026", "im März 2026 / im Jahr 2026"],
             ["datum>=1.3.2026  ·  datum<2026", "ab dem Tag / vor 2026"],
-            ["datum:-30t  ·  -2w  ·  -3m  ·  -1j", "letzte 30 Tage, 2 Wochen, 3 Monate, 1 Jahr", "search"],
-            ["datum:vormonat  ·  datum<-1j", "letzter Monat / älter als ein Jahr", "search"],
-            ["heute gestern woche monat quartal jahr", "auch mit vor…: vorwoche, vormonat …", "search"],
-            ["today  ·  lastmonth  ·  -30d  ·  -1y", "auch englisch: yesterday, lastweek …", "search"],
+            ["datum:-30t  ·  -2w  ·  -3m  ·  -1j", "letzte 30 Tage, 2 Wochen, 3 Monate, 1 Jahr", "relative"],
+            ["datum:vormonat  ·  datum<-1j", "letzter Monat / älter als ein Jahr", "relative"],
+            ["heute gestern woche monat quartal jahr", "auch mit vor…: vorwoche, vormonat …", "relative"],
+            ["today  ·  lastmonth  ·  -30d  ·  -1y", "auch englisch: yesterday, lastweek …", "relative"],
         ],
     },
 ];
 
-/** Overview of the search syntax behind an info button; `rule` leaves out what rules cannot use. */
-export function QueryHelp({ mode = "search" }: { mode?: "search" | "rule" }) {
+const NOTES: Record<QueryMode, string> = {
+    search: "UND, ODER und NICHT (auch AND, OR, NOT) nur in Großbuchstaben. Felder auch englisch: counterparty:, purpose:, account:, category:, amount:, date:, is:new. Ein Datum in der Suche ersetzt die Vorgabe im Menü „Zeitraum“. Esc leert das Feld.",
+    rule: "UND, ODER und NICHT (auch AND, OR, NOT) nur in Großbuchstaben. Felder auch englisch: counterparty:, purpose:, account:, amount:, date:. Regeln lesen nur die Werte der Bank und sehen keine gespeicherten Kategorien, deshalb gibt es hier kein kategorie: und keine relativen Daten wie -30t oder vormonat.",
+    import: "UND, ODER und NICHT (auch AND, OR, NOT) nur in Großbuchstaben. Felder auch englisch: counterparty:, purpose:, account:, category:, amount:, date:. Ein Wort ohne Feld findet auch die Referenzen der Zeile, kategorie: die Kategorie, die sie bekommt. Esc leert das Feld.",
+    pairs: "UND, ODER und NICHT (auch AND, OR, NOT) nur in Großbuchstaben. Felder auch englisch: counterparty:, purpose:, account:, category:, amount:, date:. Jeder Begriff gilt, wenn er auf eine der beiden Buchungen passt: konto:giro konto:paypal findet Paare zwischen beiden Konten, -paypal keines mit PayPal. Esc leert das Feld.",
+};
+
+/** Overview of the search syntax behind an info button, with only what the field can use. */
+export function QueryHelp({ mode = "search" }: { mode?: QueryMode }) {
     return (
         <Popover.Root>
             <Popover.Trigger asChild>
@@ -64,7 +72,7 @@ export function QueryHelp({ mode = "search" }: { mode?: "search" | "rule" }) {
                                 <h3 className="label">{block.title}</h3>
                                 <dl>
                                     {block.rows
-                                        .filter((row) => mode === "search" || row[2] !== "search")
+                                        .filter(([, , part]) => !part || queryAllows(mode, part))
                                         .map(([code, text]) => (
                                             <div key={code}>
                                                 <dt className="mono">{code}</dt>
@@ -74,11 +82,7 @@ export function QueryHelp({ mode = "search" }: { mode?: "search" | "rule" }) {
                                 </dl>
                             </section>
                         ))}
-                        <p className="muted small">
-                            {mode === "search"
-                                ? "UND, ODER und NICHT (auch AND, OR, NOT) nur in Großbuchstaben. Felder auch englisch: counterparty:, purpose:, account:, category:, amount:, date:, is:new. Ein Datum in der Suche ersetzt die Vorgabe im Menü „Zeitraum“. Esc leert das Feld."
-                                : "UND, ODER und NICHT (auch AND, OR, NOT) nur in Großbuchstaben. Felder auch englisch: counterparty:, purpose:, account:, amount:, date:. Regeln lesen nur die Werte der Bank und sehen keine gespeicherten Kategorien, deshalb gibt es hier kein kategorie: und keine relativen Daten wie -30t oder vormonat."}
-                        </p>
+                        <p className="muted small">{NOTES[mode]}</p>
                     </div>
                 </Popover.Content>
             </Popover.Portal>

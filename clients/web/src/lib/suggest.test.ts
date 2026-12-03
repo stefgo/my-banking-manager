@@ -59,6 +59,16 @@ describe("suggestions while typing", () => {
         expect(at("ist:", rule)).toBeNull();
     });
 
+    it("offers the category but not ist: in the review of an import and for pairs", () => {
+        for (const mode of ["import", "pairs"] as const) {
+            const c = { ...ctx, mode };
+            expect(at("ka", c)?.items.map((i) => i.label)).toEqual(["kategorie:", "kat:"]);
+            expect(at("kat:leb", c)?.items.map((i) => i.label)).toEqual(["Lebensmittel", "Lebensversicherung"]);
+            expect(at("is", c)).toBeNull();
+            expect(at("ist:", c)).toBeNull();
+        }
+    });
+
     it("replaces the whole word at the cursor", () => {
         // Cursor after "geg" inside "gegxx": the whole word goes
         const text = "rewe gegxx datum:2026";

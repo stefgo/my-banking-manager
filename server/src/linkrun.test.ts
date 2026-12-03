@@ -48,10 +48,18 @@ describe("preview", () => {
         const { pairs } = await preview();
         expect(pairs.map((p) => [p.key, p.feature, p.sure])).toEqual([[`${c}-${d}`, "iban", true], [`${a}-${b}`, "iban", true]]);
         expect(pairs[0]).toMatchObject({
-            out: { transactionId: c, accountId: giro, bookingDate: "2026-11-01", amount: -700, counterparty: "Mein Tagesgeld" },
-            in: { transactionId: d, accountId: savings, amount: 700, counterparty: "Giro" },
+            out: { transactionId: c, accountId: giro, bookingDate: "2026-11-01", amount: -700, counterparty: "Mein Tagesgeld", iban: SAVINGS, bookingText: "", categoryId: null },
+            in: { transactionId: d, accountId: savings, amount: 700, counterparty: "Giro", iban: null },
         });
         expect(db().prepare("SELECT * FROM transactions ORDER BY id").all()).toEqual(before);
+    });
+
+    it("sends what the search needs: kind of booking and category of each side", async () => {
+        const cat = (await api<CategoryList>("GET", "/api/categories")).body.items[0]!.id;
+        const a = book(giro, "2026-10-01", -5000, { counterparty_iban: SAVINGS, counterparty_name: "Tagesgeld", booking_text: "Dauerauftrag" });
+        db().prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source) VALUES (?, ?, -5000, 'manual')").run(a, cat);
+        into("2026-10-02");
+        expect((await preview()).pairs[0]!.out).toMatchObject({ transactionId: a, bookingText: "Dauerauftrag", categoryId: cat });
     });
 
     it("marks what fits several as not sure", async () => {
