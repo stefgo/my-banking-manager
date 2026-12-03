@@ -5,6 +5,8 @@
 // - paypal: a debit MBM added to a PayPal account, or a payout from it, and a booking elsewhere that
 //   says it is from PayPal. PayPal names no IBAN and no source of the money.
 // What fits more than one booking is left to the user.
+// The extended search of a run adds what "Mit Umsatz verknüpfen" would offer: opposite amounts within
+// some days, without any feature. It is never chosen by default.
 
 import { createHash } from "node:crypto";
 import { foldText, type AccountScope, type CounterLinkPair, type CounterLinkPreview, type CounterLinkSide, type CounterLinkSummary } from "@mbm/shared";
@@ -12,9 +14,9 @@ import type { Db } from "../db/database.js";
 import { badRequest, conflict } from "../http/errors.js";
 import { accountsInScope } from "./accounts.js";
 import { cleanIban } from "./returns.js";
-import { BALANCE_ADJUSTMENT, linkCounter, LIVE, NOT_RETURNED, separateCounter } from "./transactions.js";
+import { BALANCE_ADJUSTMENT, BANK_DAY, LINK_CANDIDATE, linkCounter, LIVE, NOT_RETURNED, separateCounter } from "./transactions.js";
 
-export type LinkFeature = "reference" | "iban" | "paypal";
+export type LinkFeature = "reference" | "iban" | "paypal" | "amount";
 
 /** Days between the two bookings. */
 export const REFERENCE_DAYS = 10;
@@ -46,6 +48,8 @@ export interface LinkPair {
     /** The booking it came in with. */
     inId: number;
     feature: LinkFeature;
+    /** PayPal: the side on the PayPal account, and the shop when the other side names it as well. */
+    paypal?: { side: "out" | "in"; merchant: string | null };
 }
 
 export interface LinkResult {
@@ -135,6 +139,13 @@ const namesMerchant = (e: Edge): boolean => {
     return p.merchant !== "" && o.text.includes(p.merchant);
 };
 
+/** What a pair says about PayPal: which side is on PayPal, and the shop if the other names it. */
+function paypalOf(e: Edge): LinkPair["paypal"] {
+    if (e.feature !== "paypal") return undefined;
+    const side = e.out.b.paypal ? "out" : "in";
+    return { side, merchant: namesMerchant(e) ? (side === "out" ? e.out : e.in).b.merchant : null };
+}
+
 /** All pairs of opposite amounts with a feature. */
 function edgesOf(nodes: Node[], ownIbans: ReadonlySet<string>): Edge[] {
     const byAmount = new Map<number, { outs: Node[]; ins: Node[] }>();
@@ -223,7 +234,10 @@ export function findPairs(bookings: readonly LinkBooking[], ownIbans: ReadonlySe
     const ambiguous: LinkPair[] = [];
     const taken = new Set<Node>();
     const open = new Set<Node>();
-    const pair = (e: Edge): LinkPair => ({ outId: e.out.b.id, inId: e.in.b.id, feature: e.feature });
+    const pair = (e: Edge): LinkPair => {
+        const paypal = paypalOf(e);
+        return { outId: e.out.b.id, inId: e.in.b.id, feature: e.feature, ...(paypal ? { paypal } : {}) };
+    };
     const tiers: [LinkFeature[], (edges: readonly Edge[]) => Edge[]][] = [
         [["reference"], nearestPairs],
         // A pair with the same reference also names the IBAN, so it competes here as well
@@ -251,6 +265,43 @@ export function findPairs(bookings: readonly LinkBooking[], ownIbans: ReadonlySe
         }
     }
     return { sure, ambiguous };
+}
+
+/**
+ * The extended search: pairs of opposite amounts on different accounts at most `days` apart by the
+ * bank's day, as "Mit Umsatz verknüpfen" offers them; none with a booking of `taken`.
+ */
+export function extendedPairs(db: Db, days: number, taken: ReadonlySet<number>): LinkPair[] {
+    const rows = db.prepare(`SELECT t.id, t.account_id, t.amount, ${BANK_DAY} AS date FROM transactions t WHERE ${LINK_CANDIDATE} ORDER BY t.id`).all() as {
+        id: number;
+        account_id: number;
+        amount: number;
+        date: string;
+    }[];
+    const byAmount = new Map<number, { outs: { id: number; account: number; day: number }[]; ins: { id: number; account: number; day: number }[] }>();
+    for (const r of rows) {
+        if (taken.has(r.id)) continue;
+        let group = byAmount.get(Math.abs(r.amount));
+        if (!group) byAmount.set(Math.abs(r.amount), (group = { outs: [], ins: [] }));
+        (r.amount < 0 ? group.outs : group.ins).push({ id: r.id, account: r.account_id, day: dayOf(r.date) });
+    }
+    const pairs: LinkPair[] = [];
+    for (const { outs, ins } of byAmount.values()) {
+        if (!outs.length || !ins.length) continue;
+        ins.sort((a, b) => a.day - b.day || a.id - b.id);
+        for (const o of outs) {
+            let lo = 0;
+            let hi = ins.length;
+            while (lo < hi) {
+                const mid = (lo + hi) >> 1;
+                if (ins[mid]!.day < o.day - days) lo = mid + 1;
+                else hi = mid;
+            }
+            for (; lo < ins.length && ins[lo]!.day <= o.day + days; lo++)
+                if (ins[lo]!.account !== o.account) pairs.push({ outId: o.id, inId: ins[lo]!.id, feature: "amount" });
+        }
+    }
+    return pairs;
 }
 
 // ---------- Stored bookings ----------
@@ -365,28 +416,35 @@ export interface LinkSelection {
     scope: AccountScope;
     from?: string | undefined;
     to?: string | undefined;
+    /** The extended search: days apart; without it none. */
+    days?: number | undefined;
 }
 
 interface SideRow {
     id: number;
     account_id: number;
     booking_date: string;
+    bank_date: string;
     amount: number;
     counterparty: string;
     remittance: string;
     counterparty_iban: string | null;
     booking_text: string;
+    reference: string;
     category_id: number | null;
 }
 
 /** The pairs among all stored bookings with at least one side in the selection; writes nothing. */
 export function planCounterLinks(db: Db, selection: LinkSelection): CounterLinkPreview {
     const { sure, ambiguous } = findPairs(linkableBookings(db), ownIbans(db));
-    const found = [...sure.map((p) => ({ ...p, sure: true })), ...ambiguous.map((p) => ({ ...p, sure: false }))];
+    // Bookings these already show with what they fit stay out of the extended search
+    const taken = new Set([...sure, ...ambiguous].flatMap((p) => [p.outId, p.inId]));
+    const extended = selection.days ? extendedPairs(db, selection.days, taken) : [];
+    const found = [...sure.map((p) => ({ ...p, sure: true })), ...[...ambiguous, ...extended].map((p) => ({ ...p, sure: false }))];
     const rows = db
         .prepare(
-            `SELECT t.id, t.account_id, t.booking_date, t.amount, COALESCE(ec.value, NULLIF(t.ultimate_party, ''), t.counterparty_name) AS counterparty, COALESCE(er.value, t.remittance) AS remittance,
-                    t.counterparty_iban, t.booking_text,
+            `SELECT t.id, t.account_id, t.booking_date, ${BANK_DAY} AS bank_date, t.amount, COALESCE(ec.value, NULLIF(t.ultimate_party, ''), t.counterparty_name) AS counterparty,
+                    COALESCE(er.value, t.remittance) AS remittance, t.counterparty_iban, t.booking_text, t.reference,
                     (SELECT x.category_id FROM transaction_categories x WHERE x.transaction_id = t.id ORDER BY abs(x.amount) DESC, x.category_id LIMIT 1) AS category_id
              FROM transactions t
              LEFT JOIN transaction_edits ec ON ec.transaction_id = t.id AND ec.field = 'counterparty'
@@ -395,16 +453,31 @@ export function planCounterLinks(db: Db, selection: LinkSelection): CounterLinkP
         )
         .all(JSON.stringify(found.flatMap((p) => [p.outId, p.inId]))) as SideRow[];
     const sides = new Map(
-        rows.map((r): [number, CounterLinkSide] => [r.id, { transactionId: r.id, accountId: r.account_id, bookingDate: r.booking_date, amount: r.amount, counterparty: r.counterparty, remittance: r.remittance, iban: r.counterparty_iban, bookingText: r.booking_text, categoryId: r.category_id }]),
+        rows.map((r): [number, CounterLinkSide] => [
+            r.id,
+            {
+                transactionId: r.id,
+                accountId: r.account_id,
+                bookingDate: r.booking_date,
+                bankDate: r.bank_date,
+                amount: r.amount,
+                counterparty: r.counterparty,
+                remittance: r.remittance,
+                iban: r.counterparty_iban,
+                bookingText: r.booking_text,
+                reference: knownReference(r.reference),
+                categoryId: r.category_id,
+            },
+        ]),
     );
     const accounts = new Set(accountsInScope(db, selection.scope));
     const chosen = (s: CounterLinkSide) => accounts.has(s.accountId) && (!selection.from || s.bookingDate >= selection.from) && (!selection.to || s.bookingDate <= selection.to);
     const pairs = found
-        .map((p): CounterLinkPair => ({ key: `${p.outId}-${p.inId}`, out: sides.get(p.outId)!, in: sides.get(p.inId)!, feature: p.feature, sure: p.sure }))
+        .map((p): CounterLinkPair => ({ key: `${p.outId}-${p.inId}`, out: sides.get(p.outId)!, in: sides.get(p.inId)!, feature: p.feature, sure: p.sure, paypal: p.paypal ?? null }))
         .filter((p) => chosen(p.out) || chosen(p.in))
         .sort((a, b) => (b.out.bookingDate < a.out.bookingDate ? -1 : b.out.bookingDate > a.out.bookingDate ? 1 : b.out.transactionId - a.out.transactionId || b.in.transactionId - a.in.transactionId));
     const lines = pairs.map((p) => JSON.stringify([p.key, p.feature, p.sure])).sort();
-    const planHash = createHash("sha256").update(JSON.stringify([selection.scope, selection.from ?? null, selection.to ?? null, lines])).digest("hex");
+    const planHash = createHash("sha256").update(JSON.stringify([selection.scope, selection.from ?? null, selection.to ?? null, selection.days ?? null, lines])).digest("hex");
     return { pairs, planHash };
 }
 

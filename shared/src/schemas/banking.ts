@@ -311,19 +311,23 @@ export const CounterLinkSummary = z.object({
 export type CounterLinkSummary = z.infer<typeof CounterLinkSummary>;
 
 export const CounterLinkFeature = z
-    .enum(["reference", "iban", "paypal"])
-    .describe("reference: same end-to-end reference, and one side names the other's IBAN; iban: one side names the other's IBAN; paypal: an added debit or a payout, and the bank says PayPal");
+    .enum(["reference", "iban", "paypal", "amount"])
+    .describe(
+        "reference: same end-to-end reference, and one side names the other's IBAN; iban: one side names the other's IBAN; paypal: an added debit or a payout, and the bank says PayPal; amount: only amount and days fit, as in counterCandidates (the extended search)",
+    );
 export type CounterLinkFeature = z.infer<typeof CounterLinkFeature>;
 
 export const CounterLinkSide = z.object({
     transactionId: Id,
     accountId: Id,
     bookingDate: IsoDate,
+    bankDate: IsoDate.describe("The bank's day; differs from bookingDate when that was changed. Days between the two sides count from it"),
     amount: Cents,
     counterparty: z.string().describe("As shown in the list"),
     remittance: z.string().describe("As shown in the list"),
     iban: z.string().nullable().describe("IBAN of the counterparty; for the search"),
     bookingText: z.string().describe("Kind of booking the bank names; for the search"),
+    reference: z.string().describe("End-to-end reference; empty without one"),
     categoryId: Id.nullable().describe("Own category as the list shows it (the largest share of a split); null without one. For the search"),
 });
 export type CounterLinkSide = z.infer<typeof CounterLinkSide>;
@@ -333,15 +337,26 @@ export const CounterLinkPair = z.object({
     out: CounterLinkSide,
     in: CounterLinkSide,
     feature: CounterLinkFeature,
-    sure: z.boolean().describe("The only pair for both bookings: selected by default. Otherwise one of them fits other bookings as well"),
+    sure: z
+        .boolean()
+        .describe("The only pair for both bookings: selected by default. Otherwise one of them fits other bookings as well, or the pair comes from the extended search (feature amount)"),
+    paypal: z
+        .object({
+            side: z.enum(["out", "in"]).describe("The side on the PayPal account"),
+            merchant: z.string().nullable().describe("The shop of the payment, when the other side names it as well"),
+        })
+        .nullable()
+        .describe("Only with feature paypal"),
 });
 export type CounterLinkPair = z.infer<typeof CounterLinkPair>;
 
+const EXTENDED_DAYS = "Extended search: also pairs of opposite amounts at most this many days apart (bank's day), without a feature; without it none";
 /** One side of a pair must be in the selection; what fits is judged among all bookings. */
 export const CounterLinkQuery = z.object({
     scope: AccountScope.default("all"),
     from: IsoDate.optional(),
     to: IsoDate.optional(),
+    days: z.coerce.number().int().min(1).max(30).optional().describe(EXTENDED_DAYS),
 });
 export const CounterLinkPreview = z.object({
     pairs: z.array(CounterLinkPair).describe("Newest first"),
@@ -352,6 +367,7 @@ export const ApplyCounterLinksRequest = z.object({
     scope: AccountScope.default("all"),
     from: IsoDate.optional(),
     to: IsoDate.optional(),
+    days: z.number().int().min(1).max(30).optional().describe(EXTENDED_DAYS),
     planHash: z.string().min(1).max(128),
     deviations: z.array(z.object({ key: z.string().max(50), selected: z.boolean() })).max(1_000_000).default([]).describe("Pairs whose choice differs from the one the preview made"),
 });

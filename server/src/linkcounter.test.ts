@@ -87,6 +87,17 @@ describe("candidates", () => {
         expect(await candidates(out)).toEqual([good]);
     });
 
+    it("go by the bank's day on both sides, also after the booking date was changed", async () => {
+        const out = book(giro, "2026-11-10", -5000);
+        const near = book(savings, "2026-11-12", 5000);
+        const moved = book(cash, "2026-11-25", 5000, { original_amount: 5000, original_booking_date: "2026-11-11" });
+        expect(await candidates(out, 3)).toEqual([moved, near]);
+        expect(await candidates(out)).toEqual([moved, near]);
+        // The asked booking itself moved: its bank's day still counts
+        db().prepare("UPDATE transactions SET booking_date = '2026-10-01', original_amount = -5000, original_booking_date = '2026-11-10' WHERE id = ?").run(out);
+        expect(await candidates(out, 1)).toEqual([moved]);
+    });
+
     it("go by the changed amount", async () => {
         const out = book(giro, "2026-11-10", -5000);
         const other = book(savings, "2026-11-10", 4900);

@@ -159,7 +159,10 @@ sein Hinweis nennt das andere Konto. `ist:verknüpft` in der [Suche](#suche) fin
 MBM schlägt Umsätze deiner anderen Konten vor, deren Betrag **genau entgegengesetzt** ist: zuerst die,
 bei denen die IBAN zum anderen Konto passt, dann die mit dem nächsten Datum. Über der Liste wählst du,
 wie viele Tage vor oder nach dem Umsatz gesucht wird: **3**, **7**, **15**, **30** oder **Alle**. Am
-Anfang sind es 7 Tage. Deine Wahl merkt sich der Browser. Vorgemerkte Umsätze,
+Anfang sind es 7 Tage. Gezählt wird nach dem Tag der Bank: Hast du bei einem der beiden Umsätze den
+Buchungstag geändert, zählt der Tag, den die Bank geliefert hat, wie beim [automatischen
+Verknüpfen](#automatisch-beim-abruf). Dieselben Vorschläge zeigt [Umsätze
+verknüpfen](einstellungen.md#verknüpfungen) unter **Erweitert** für alle Umsätze auf einmal. Deine Wahl merkt sich der Browser. Vorgemerkte Umsätze,
 solche mit einer Gegenbuchung und Rückbuchungen lassen sich nicht verknüpfen. Hast du in der Liste
 genau zwei passende Umsätze ausgewählt, verknüpfst du sie auch über die Auswahlleiste.
 

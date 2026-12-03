@@ -62,7 +62,7 @@ export function LinkCounterDialog({ txId, otherId }: { txId: number; otherId?: n
                     <div style={{ display: "grid", gap: 10, justifyItems: "start" }}>
                         <p className="muted">
                             Kein passender Umsatz gefunden. Gesucht wird auf deinen anderen Konten ein gebuchter Umsatz über genau <b className="amt">{fmtSigned(-tx.amount)}</b>
-                            {otherId === undefined && days !== "all" && <> bis {days} Tage vor oder nach dem {dateText(tx.bookingDate)}</>}, der noch keine Gegenbuchung hat und zu keiner
+                            {otherId === undefined && days !== "all" && <> bis {days} Tage vor oder nach dem {dateText(tx.original?.bookingDate ?? tx.bookingDate)}{tx.original && tx.original.bookingDate !== tx.bookingDate && " (Tag der Bank)"}</>}, der noch keine Gegenbuchung hat und zu keiner
                             Rückbuchung gehört.
                         </p>
                         {otherId === undefined && days !== "all" && (

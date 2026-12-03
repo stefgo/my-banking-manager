@@ -1,16 +1,26 @@
 // The choice on the page "Umsätze verknüpfen": which pairs of a checked preview get linked. Only what
 // differs from the preview's own choice is kept and sent. A booking is never in two chosen pairs.
 
-import { toTxQueryTarget, type Account, type AccountGroup, type CounterLinkPair, type CounterLinkSide, type TxQueryTarget } from "@mbm/shared";
+import { cleanIban, toTxQueryTarget, type Account, type AccountGroup, type CounterLinkPair, type CounterLinkSide, type TxQueryTarget } from "@mbm/shared";
 import { accountPathOf, categoryNames } from "./querytarget";
 import type { CategoryIndex } from "./tree";
 
-export type LinkFilter = "all" | "sure" | "open";
+export type LinkFilter = "all" | "sure" | "open" | "extended";
 export type LinkChoice = ReadonlyMap<string, boolean>;
 
 export const isChosen = (pair: CounterLinkPair, choice: LinkChoice): boolean => choice.get(pair.key) ?? pair.sure;
 
-export const matchesFilter = (pair: CounterLinkPair, filter: LinkFilter): boolean => filter === "all" || pair.sure === (filter === "sure");
+/** Found by the extended search: only amount and days fit. */
+export const isExtended = (pair: CounterLinkPair): boolean => pair.feature === "amount";
+
+const KIND: Record<LinkFilter, (pair: CounterLinkPair) => boolean> = {
+    all: () => true,
+    sure: (p) => p.sure,
+    open: (p) => !p.sure && !isExtended(p),
+    extended: isExtended,
+};
+
+export const matchesFilter = (pair: CounterLinkPair, filter: LinkFilter): boolean => KIND[filter](pair);
 
 const set = (pair: CounterLinkPair, on: boolean, choice: LinkChoice): LinkChoice => {
     const next = new Map(choice);
@@ -33,20 +43,24 @@ export function choosePair(pairs: readonly CounterLinkPair[], pair: CounterLinkP
 /**
  * "Alle angezeigten" reaches every shown pair that shares no booking with another shown one: sure pairs, and
  * ambiguous ones the search has narrowed down to a single fit. Which of several fits is for the user to say.
+ * Pairs of the extended search only with `extended` (the filter "Erweitert"): elsewhere they are chosen one by one.
  */
-const selectableOf = (shown: readonly CounterLinkPair[]): CounterLinkPair[] => shown.filter((p) => p.sure || !shown.some((x) => overlaps(x, p)));
+function selectableOf(shown: readonly CounterLinkPair[], extended: boolean): { considered: CounterLinkPair[]; reach: CounterLinkPair[] } {
+    const considered = extended ? [...shown] : shown.filter((p) => !isExtended(p));
+    return { considered, reach: considered.filter((p) => p.sure || !shown.some((x) => overlaps(x, p))) };
+}
 
-export function shownState(shown: readonly CounterLinkPair[], choice: LinkChoice): { all: boolean; some: boolean; chosen: number; selectable: boolean; blocked: number } {
-    const reach = selectableOf(shown);
+export function shownState(shown: readonly CounterLinkPair[], choice: LinkChoice, extended = false): { all: boolean; some: boolean; chosen: number; selectable: boolean; blocked: number } {
+    const { considered, reach } = selectableOf(shown, extended);
     const on = reach.filter((p) => isChosen(p, choice)).length;
     const all = reach.length > 0 && on === reach.length;
-    return { all, some: on > 0 && !all, chosen: shown.filter((p) => isChosen(p, choice)).length, selectable: reach.length > 0, blocked: shown.length - reach.length };
+    return { all, some: on > 0 && !all, chosen: shown.filter((p) => isChosen(p, choice)).length, selectable: reach.length > 0, blocked: considered.length - reach.length };
 }
 
 /** Chooses or clears all selectable shown pairs; chosen ones elsewhere that share a booking are cleared and named. */
-export function toggleShown(pairs: readonly CounterLinkPair[], shown: readonly CounterLinkPair[], choice: LinkChoice): { choice: LinkChoice; dropped: CounterLinkPair[] } {
-    const on = !shownState(shown, choice).all;
-    const reach = selectableOf(shown);
+export function toggleShown(pairs: readonly CounterLinkPair[], shown: readonly CounterLinkPair[], choice: LinkChoice, extended = false): { choice: LinkChoice; dropped: CounterLinkPair[] } {
+    const on = !shownState(shown, choice, extended).all;
+    const { reach } = selectableOf(shown, extended);
     const dropped = on ? pairs.filter((p) => !reach.includes(p) && isChosen(p, choice) && reach.some((x) => overlaps(x, p))) : [];
     let next = reach.reduce((c, p) => set(p, on, c), choice);
     for (const p of dropped) next = set(p, false, next);
@@ -54,8 +68,9 @@ export function toggleShown(pairs: readonly CounterLinkPair[], shown: readonly C
 }
 
 export function linkCounts(pairs: readonly CounterLinkPair[]): Record<LinkFilter, number> {
+    const extended = pairs.filter(isExtended).length;
     const sure = pairs.filter((p) => p.sure).length;
-    return { all: pairs.length, sure, open: pairs.length - sure };
+    return { all: pairs.length, sure, open: pairs.length - sure - extended, extended };
 }
 
 export const chosenCount = (pairs: readonly CounterLinkPair[], choice: LinkChoice): number => pairs.filter((p) => isChosen(p, choice)).length;
@@ -65,7 +80,13 @@ export const chosenCount = (pairs: readonly CounterLinkPair[], choice: LinkChoic
 /** Days from `a` to `b`; negative when `b` is earlier. */
 export const daysBetween = (a: string, b: string): number => (Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000;
 
-/** Another pair that shares a booking with one: which side they share, the booking that differs and how far it lies from the shared one. */
+/** Days from the debit to the credit of a pair, by the bank's day; negative when the credit is earlier. */
+export const pairGap = (pair: CounterLinkPair): number => daysBetween(pair.out.bankDate, pair.in.bankDate);
+
+/**
+ * Another pair that shares a booking with one: which side they share, the booking that differs and how
+ * far it lies from the shared one (bank's day). `shared: "in"` means it takes another debit instead of this one.
+ */
 export interface LinkRival {
     pair: CounterLinkPair;
     shared: "out" | "in";
@@ -84,8 +105,8 @@ export function rivalsByKey(pairs: readonly CounterLinkPair[]): Map<string, Link
     const rivals = new Map<string, LinkRival[]>();
     for (const p of pairs) {
         const list: LinkRival[] = [
-            ...byOut.get(p.out.transactionId)!.filter((x) => x.key !== p.key).map((x) => ({ pair: x, shared: "out" as const, other: x.in, days: daysBetween(p.out.bookingDate, x.in.bookingDate) })),
-            ...byIn.get(p.in.transactionId)!.filter((x) => x.key !== p.key).map((x) => ({ pair: x, shared: "in" as const, other: x.out, days: daysBetween(p.in.bookingDate, x.out.bookingDate) })),
+            ...byOut.get(p.out.transactionId)!.filter((x) => x.key !== p.key).map((x) => ({ pair: x, shared: "out" as const, other: x.in, days: daysBetween(p.out.bankDate, x.in.bankDate) })),
+            ...byIn.get(p.in.transactionId)!.filter((x) => x.key !== p.key).map((x) => ({ pair: x, shared: "in" as const, other: x.out, days: daysBetween(p.in.bankDate, x.out.bankDate) })),
         ];
         if (list.length) rivals.set(p.key, list.sort((a, b) => Math.abs(a.days) - Math.abs(b.days) || a.days - b.days));
     }
@@ -97,6 +118,87 @@ export function gapText(days: number): string {
     if (days === 0) return "am selben Tag";
     const n = Math.abs(days);
     return `${n} ${n === 1 ? "Tag" : "Tage"} ${days > 0 ? "danach" : "davor"}`;
+}
+
+/** The other pairs, by the column of the booking they would take instead: other debits to the same credit, other credits to the same debit. */
+export function alternativesOf(rivals: readonly LinkRival[]): { out: LinkRival[]; in: LinkRival[] } {
+    return { out: rivals.filter((r) => r.shared === "in"), in: rivals.filter((r) => r.shared === "out") };
+}
+
+// ---------- Details ----------
+
+/** What the details need to know about the accounts. */
+export interface AccountLookup {
+    name: (id: number) => string;
+    accounts: readonly Pick<Account, "id" | "iban">[];
+}
+
+/** The own account whose IBAN the side names as its counterparty; null without one. */
+export function namedAccount(side: CounterLinkSide, accounts: AccountLookup["accounts"]): number | null {
+    const iban = side.iban ? cleanIban(side.iban) : "";
+    if (!iban) return null;
+    return accounts.find((a) => a.id !== side.accountId && a.iban && cleanIban(a.iban) === iban)?.id ?? null;
+}
+
+const roleNom = (s: CounterLinkSide) => (s.amount < 0 ? "die Abbuchung" : "die Gutschrift");
+const roleDat = (s: CounterLinkSide) => (s.amount < 0 ? "der Abbuchung" : "der Gutschrift");
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const days = (n: number) => `${n} ${n === 1 ? "Tag" : "Tage"}`;
+
+/** When the credit comes, said from the debit: "am selben Tag", "1 Tag später", "2 Tage früher". */
+function creditComes(gap: number): string {
+    if (gap === 0) return "am selben Tag";
+    return `${days(Math.abs(gap))} ${gap > 0 ? "später" : "früher"}`;
+}
+
+/** Who names whose IBAN, as part of a sentence; "" when neither does. */
+function ibanClause(pair: CounterLinkPair, lookup: AccountLookup): string {
+    const outNames = namedAccount(pair.out, lookup.accounts) === pair.in.accountId;
+    const inNames = namedAccount(pair.in, lookup.accounts) === pair.out.accountId;
+    if (outNames && inNames) return "beide nennen die IBAN des anderen Kontos";
+    if (outNames) return `die Abbuchung nennt die IBAN von ${lookup.name(pair.in.accountId)}`;
+    if (inNames) return `die Gutschrift nennt die IBAN von ${lookup.name(pair.out.accountId)}`;
+    return "";
+}
+
+/** How far an alternative lies from the booking it shares: "3 Tage vor der Gutschrift", "am selben Tag wie die Abbuchung". */
+export function gapToShared(r: LinkRival): string {
+    const shared = r.shared === "out" ? r.pair.out : r.pair.in;
+    const n = Math.abs(r.days);
+    return n === 0 ? `am selben Tag wie ${roleNom(shared)}` : `${days(n)} ${r.days < 0 ? "vor" : "nach"} ${roleDat(shared)}`;
+}
+
+/** The days between the two of a pair, for comparing it with an alternative: "1 Tag", "am selben Tag". */
+export function thisPairGap(pair: CounterLinkPair): string {
+    const n = Math.abs(pairGap(pair));
+    return n === 0 ? "am selben Tag" : days(n);
+}
+
+/** Why the two are suggested, in one or two sentences from what they carry. */
+export function reasonOf(pair: CounterLinkPair, lookup: AccountLookup): string {
+    const gap = pairGap(pair);
+    const iban = ibanClause(pair, lookup);
+    switch (pair.feature) {
+        case "reference":
+            return `Beide tragen dieselbe Referenz${iban ? `, ${iban}` : ""}. Die Gutschrift kommt ${creditComes(gap)}.`;
+        case "iban":
+            // "Die Gutschrift nennt … und kommt …" rather than naming the credit twice
+            return iban.startsWith("die Gutschrift")
+                ? `${cap(iban)} und kommt ${creditComes(gap)}.`
+                : `${cap(iban || "einer nennt die IBAN des anderen Kontos")}, die Gutschrift kommt ${creditComes(gap)}.`;
+        case "paypal": {
+            const [p, o] = pair.paypal?.side === "in" ? [pair.in, pair.out] : [pair.out, pair.in];
+            const after = Math.abs(gap);
+            const when = after === 0 ? `am selben Tag wie ${roleNom(p)}` : `${days(after)} nach ${roleDat(p)}`;
+            const shop = pair.paypal?.merchant ? ` Sie nennt auch den Händler „${pair.paypal.merchant}“.` : "";
+            return `${cap(roleNom(o))} auf ${lookup.name(o.accountId)} nennt PayPal und kommt ${when} auf ${lookup.name(p.accountId)}.${shop}`;
+        }
+        case "amount": {
+            const n = Math.abs(gap);
+            const apart = n === 0 ? "am selben Tag" : `${days(n)} auseinander`;
+            return `Nur Betrag und Abstand passen (${apart}). Kein weiteres Merkmal: Prüfe Gegenseite und Zweck selbst.`;
+        }
+    }
 }
 
 /** The choice as the server takes it: only pairs that differ from the preview's. */
