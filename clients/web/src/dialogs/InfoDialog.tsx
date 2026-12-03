@@ -1,10 +1,25 @@
 import { useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Check, GripVertical, Plus, X } from "lucide-react";
-import { INFO_LIMITS, routes, type Info } from "@mbm/shared";
+import { completeAmountInput, INFO_LIMITS, routes } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useGroups } from "../lib/queries";
 import { categoryPath } from "../lib/tree";
-import { infoFromRows, labelSuggestions, moveRow, newRow, rowsOf, type InfoRow, type InfoTarget } from "../lib/info";
+import {
+    dateLabelSuggestions,
+    dateRowsOf,
+    datesFromRows,
+    infoFromRows,
+    labelSuggestions,
+    moveRow,
+    newDateRow,
+    newRow,
+    rowsOf,
+    type AnyInfo,
+    type DateRow,
+    type DateRowError,
+    type InfoRow,
+    type InfoTarget,
+} from "../lib/info";
 import { hintId } from "../lib/fields";
 import { ui } from "../lib/ui";
 import { Button, Modal } from "../components/common";
@@ -13,7 +28,7 @@ import { Ic } from "../components/icons";
 
 const KIND_NAMES: Record<InfoTarget, string> = { account: "Konto", group: "Kontogruppe", category: "Kategorie" };
 
-/** Edits the label/value pairs and the note of an account, a group or a category. */
+/** Edits the label/value pairs, the note and (not for categories) the dates of an account, a group or a category. */
 export function InfoDialog({ target, id }: { target: InfoTarget; id: number }) {
     const accounts = useAccounts().data;
     const groups = useGroups().data;
@@ -23,17 +38,21 @@ export function InfoDialog({ target, id }: { target: InfoTarget; id: number }) {
     if (!node) return null;
     const name = target === "category" ? categoryPath(index, id) : node.name;
     // Accounts and groups share their labels; categories have their own
-    const others: Info[] =
+    const others: AnyInfo[] =
         target === "category"
             ? [...index.byId.values()].filter((c) => c.id !== id).map((c) => c.info)
             : [...(accounts ?? []).filter((a) => target !== "account" || a.id !== id), ...(groups ?? []).filter((g) => target !== "group" || g.id !== id)].map((n) => n.info);
     return <InfoForm key={`${target}:${id}`} target={target} id={id} name={name} info={node.info} others={others} />;
 }
 
-function InfoForm({ target, id, name, info, others }: { target: InfoTarget; id: number; name: string; info: Info; others: Info[] }) {
+function InfoForm({ target, id, name, info, others }: { target: InfoTarget; id: number; name: string; info: AnyInfo; others: AnyInfo[] }) {
     const action = useAction();
     const [rows, setRows] = useState<InfoRow[]>(() => (info.attributes.length ? rowsOf(info) : [newRow()]));
     const [notes, setNotes] = useState(info.notes);
+    // Categories have no dates
+    const withDates = target !== "category";
+    const [dateRows, setDateRows] = useState<DateRow[]>(() => dateRowsOf(info.dates ?? []));
+    const [dateErrors, setDateErrors] = useState<Record<number, DateRowError>>({});
     const [errors, setErrors] = useState<Record<number, string>>({});
     const [fresh, setFresh] = useState<number | null>(null);
     const dragFrom = useRef<number | null>(null);
@@ -51,16 +70,34 @@ function InfoForm({ target, id, name, info, others }: { target: InfoTarget; id: 
     const remove = (rowId: number) => setRows((rs) => (rs.length > 1 ? rs.filter((r) => r.id !== rowId) : [newRow()]));
     const move = (from: number, to: number) => setRows((rs) => moveRow(rs, from, to));
 
+    const changeDate = (rowId: number, patch: Partial<DateRow>) => {
+        setDateRows((rs) => rs.map((r) => (r.id === rowId ? { ...r, ...patch } : r)));
+        if (dateErrors[rowId]) setDateErrors(({ [rowId]: _, ...rest }) => rest);
+    };
+    const addDate = () => {
+        const r = newDateRow();
+        setDateRows((rs) => [...rs, r]);
+        setFresh(r.id);
+    };
+    const removeDate = (rowId: number) => setDateRows((rs) => rs.filter((r) => r.id !== rowId));
+
     const submit = async (e?: React.FormEvent) => {
         e?.preventDefault();
         const result = infoFromRows(rows, notes);
+        const dated = datesFromRows(withDates ? dateRows : []);
         setErrors(result.errors);
+        setDateErrors(dated.errors);
         const bad = rows.find((r) => result.errors[r.id]);
         if (bad) {
             setTimeout(() => document.getElementById(`info-key-${bad.id}`)?.focus(), 0);
             return;
         }
-        const body = { info: result.info };
+        const badDate = dateRows.find((r) => dated.errors[r.id]);
+        if (badDate) {
+            setTimeout(() => document.getElementById(`info-d${dated.errors[badDate.id]!.field}-${badDate.id}`)?.focus(), 0);
+            return;
+        }
+        const body = { info: withDates ? { ...result.info, dates: dated.dates } : result.info };
         const r = await action.run<unknown>(
             () =>
                 target === "account"
@@ -74,6 +111,8 @@ function InfoForm({ target, id, name, info, others }: { target: InfoTarget; id: 
     };
 
     const full = rows.length >= INFO_LIMITS.attributes;
+    const datesFull = dateRows.length >= INFO_LIMITS.dates;
+    const dateSuggestions = withDates ? dateLabelSuggestions([info, ...others]) : [];
     return (
         <Modal title={`Infos zu „${name}“`} onClose={() => ui.close()}>
             <form
@@ -171,6 +210,35 @@ function InfoForm({ target, id, name, info, others }: { target: InfoTarget; id: 
                         {full ? `Höchstens ${INFO_LIMITS.attributes} Merkmale` : "Merkmal hinzufügen"}
                     </button>
                 </div>
+                {withDates && (
+                    <div className="field">
+                        <span className="flabel" id="info-dates">Termine</span>
+                        {dateRows.length > 0 && (
+                            <div className="info-edit" role="list" aria-labelledby="info-dates">
+                                {dateRows.map((r, i) => (
+                                    <DateRowEdit
+                                        key={r.id}
+                                        row={r}
+                                        n={i + 1}
+                                        error={dateErrors[r.id]}
+                                        fresh={r.id === fresh}
+                                        onChange={(patch) => changeDate(r.id, patch)}
+                                        onRemove={() => removeDate(r.id)}
+                                    />
+                                ))}
+                            </div>
+                        )}
+                        <datalist id="info-date-labels">
+                            {dateSuggestions.map((s) => (
+                                <option key={s} value={s} />
+                            ))}
+                        </datalist>
+                        <button type="button" className="link info-add" onClick={addDate} disabled={datesFull}>
+                            <Ic icon={Plus} size={14} />
+                            {datesFull ? `Höchstens ${INFO_LIMITS.dates} Termine` : "Termin hinzufügen"}
+                        </button>
+                    </div>
+                )}
                 <Field id="info-notes" label="Notiz" hint={`${notes.length.toLocaleString("de-DE")} von ${INFO_LIMITS.notes.toLocaleString("de-DE")} Zeichen`}>
                     <textarea
                         id="info-notes"
@@ -192,5 +260,75 @@ function InfoForm({ target, id, name, info, others }: { target: InfoTarget; id: 
                 </div>
             </form>
         </Modal>
+    );
+}
+
+/** One date in the dialog: label, day, optional amount. */
+function DateRowEdit({
+    row: r,
+    n,
+    error,
+    fresh,
+    onChange,
+    onRemove,
+}: {
+    row: DateRow;
+    n: number;
+    error: DateRowError | undefined;
+    fresh: boolean;
+    onChange: (patch: Partial<DateRow>) => void;
+    onRemove: () => void;
+}) {
+    const bad = (field: DateRowError["field"]) => (error?.field === field ? { "aria-invalid": true as const, "aria-describedby": `info-derr-${r.id}` } : {});
+    return (
+        <div className="info-drow" role="listitem">
+            <input
+                id={`info-dkey-${r.id}`}
+                className="inp inp-sm"
+                placeholder="Bezeichnung"
+                aria-label={`Bezeichnung von Termin ${n}`}
+                list="info-date-labels"
+                maxLength={INFO_LIMITS.key}
+                autoComplete="off"
+                autoFocus={fresh}
+                value={r.key}
+                onChange={(e) => onChange({ key: e.target.value })}
+                {...bad("key")}
+            />
+            <input
+                id={`info-ddate-${r.id}`}
+                className="inp inp-sm"
+                type="date"
+                aria-label={`Datum von Termin ${n}`}
+                value={r.date}
+                onChange={(e) => onChange({ date: e.target.value })}
+                {...bad("date")}
+            />
+            <input
+                id={`info-damount-${r.id}`}
+                className="inp inp-sm info-damount"
+                inputMode="decimal"
+                placeholder="Betrag"
+                aria-label={`Betrag von Termin ${n}, optional`}
+                autoComplete="off"
+                value={r.amount}
+                onChange={(e) => onChange({ amount: e.target.value })}
+                onBlur={(e) => {
+                    const done = completeAmountInput(e.target.value);
+                    if (done !== e.target.value) onChange({ amount: done });
+                }}
+                {...bad("amount")}
+            />
+            <span className="info-ebtns">
+                <button type="button" className="mini" aria-label="Termin entfernen" title="Termin entfernen" onClick={onRemove}>
+                    <Ic icon={X} size={14} />
+                </button>
+            </span>
+            {error && (
+                <p className="hint bad info-err" id={`info-derr-${r.id}`}>
+                    {error.message}
+                </p>
+            )}
+        </div>
     );
 }

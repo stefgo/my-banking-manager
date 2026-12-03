@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Account, AccountGroup, Category } from "@mbm/shared";
 import { accountTree, accountsInScope, accountsInTreeOrder, categoryColor, categoryPath, categorySubtree, childRows, dropPosition, groupRows, hasBalance, indexCategories, inScope, isInSubtree, scopeName, subtreeHasNone, sumBalance } from "./tree";
 
-const NO_INFO = { attributes: [], notes: "" };
+const NO_INFO = { attributes: [], notes: "", dates: [] };
 const group = (id: number, parentId: number | null, position: number, name = `G${id}`): AccountGroup => ({ id, parentId, name, icon: "folder", color: "neutral", position, info: NO_INFO });
 const account = (id: number, groupId: number | null, position: number, balance = 0): Account => ({
     id, kind: "other", connectionId: null, name: `A${id}`, icon: "wallet", color: "green", groupId, position, hidden: false, closedOn: null, iban: null, cardNumber: null,

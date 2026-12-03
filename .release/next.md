@@ -12,6 +12,10 @@ Nothing inside an HTML comment is published.
 
 ### Neu
 
+- **Termine:** Die Infos eines Kontos oder einer Kontogruppe haben neben Merkmalen und Notiz jetzt Termine:
+  eine Bezeichnung, ein Datum und auf Wunsch einen Betrag, etwa „Zinsbindung endet“ oder „Jahresgebühr“. Die
+  neue Karte „Termine“ in der Übersicht zeigt die kommenden, wählbar für alle Konten, eine Gruppe oder ein
+  Konto und standardmäßig für die nächsten 90 Tage. Ein Klick führt zu den Infos des Kontos bzw. der Gruppe.
 - **Prognose des Saldos:** Die gestrichelte Linie in „Saldo mit Verlauf“ zeigt jetzt den erwarteten Saldo der
   nächsten 30 Tage (bisher nur die Dauer- und Terminaufträge, in der 90-Tage-Ansicht 90 Tage). Sie enthält
   Aufträge, gebuchte Umsätze mit späterem Datum, gesendete Überweisungen, erkannte monatliche Zahlungen wie

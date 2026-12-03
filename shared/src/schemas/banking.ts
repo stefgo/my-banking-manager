@@ -8,7 +8,7 @@ import { parseTxQuery } from "../txquery.js";
 
 // ---------- Own information on accounts, groups and categories ----------
 
-export const INFO_LIMITS = { key: 60, value: 500, attributes: 50, notes: 10000 } as const;
+export const INFO_LIMITS = { key: 60, value: 500, attributes: 50, notes: 10000, dates: 50 } as const;
 
 export const InfoAttribute = z.object({
     key: z.string().trim().min(1, "Bitte eine Bezeichnung eingeben").max(INFO_LIMITS.key, `Bezeichnung: höchstens ${INFO_LIMITS.key} Zeichen`),
@@ -33,6 +33,24 @@ export const Info = z.object({
 });
 export type Info = z.infer<typeof Info>;
 
+/** A dated entry of an account or a group: "Zinsbindung endet – 30.06.2027 – 1.250,00 €". */
+export const InfoDate = z.object({
+    key: z.string().trim().min(1, "Bitte eine Bezeichnung eingeben").max(INFO_LIMITS.key, `Bezeichnung: höchstens ${INFO_LIMITS.key} Zeichen`),
+    date: IsoDate,
+    amount: Cents.nullable().describe("Optional amount in cents, signed"),
+});
+export type InfoDate = z.infer<typeof InfoDate>;
+
+/** Own information of accounts and groups: that of categories plus dates. */
+export const AccountInfo = Info.extend({
+    dates: z
+        .array(InfoDate)
+        .max(INFO_LIMITS.dates, `Höchstens ${INFO_LIMITS.dates} Termine`)
+        .default([])
+        .describe("Dates, sorted by date; a label may occur more than once. Missing in a change: none"),
+});
+export type AccountInfo = z.infer<typeof AccountInfo>;
+
 // ---------- Account groups and accounts ----------
 
 export const AccountGroup = z.object({
@@ -42,7 +60,7 @@ export const AccountGroup = z.object({
     icon: IconKey,
     color: ColorKey,
     position: z.number().int(),
-    info: Info,
+    info: AccountInfo,
 });
 export type AccountGroup = z.infer<typeof AccountGroup>;
 
@@ -56,7 +74,7 @@ export const UpdateGroupRequest = z.object({
     name: Name.optional(),
     icon: IconKey.optional(),
     color: ColorKey.optional(),
-    info: Info.optional().describe("Replaces the own information as a whole"),
+    info: AccountInfo.optional().describe("Replaces the own information as a whole"),
 });
 
 /** Moves a group or an account to `parentId` (a group, or null for the top) at `index`. */
@@ -91,7 +109,7 @@ export const Account = z.object({
     pendingCount: z.number().int(),
     transactionCount: z.number().int(),
     createdAt: Timestamp,
-    info: Info,
+    info: AccountInfo,
 });
 export type Account = z.infer<typeof Account>;
 
@@ -114,7 +132,7 @@ export const UpdateAccountRequest = z.object({
     color: ColorKey.optional(),
     hidden: z.boolean().optional(),
     openingBalance: Cents.optional(),
-    info: Info.optional().describe("Replaces the own information as a whole"),
+    info: AccountInfo.optional().describe("Replaces the own information as a whole"),
 });
 
 export const CloseAccountRequest = z.object({
