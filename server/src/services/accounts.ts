@@ -1,4 +1,4 @@
-import { addDaysIso, todayIso, type Account, type AccountGroup, type AccountScope, type Info } from "@mbm/shared";
+import { todayIso, type Account, type AccountGroup, type AccountScope, type Info } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, conflict, HttpError, notFound } from "../http/errors.js";
@@ -273,8 +273,7 @@ export const isOpen = (db: Db, id: number): boolean => db.prepare("SELECT 1 FROM
  */
 export function closeAccount(db: Db, id: number, date: string, today = todayIso()): Account {
     requireAccount(db, id);
-    // The user's day may already be the next one for a server running on UTC
-    if (date > addDaysIso(today, 1)) throw badRequest("Das Datum der Auflösung liegt in der Zukunft.");
+    if (date > today) throw badRequest("Das Datum der Auflösung liegt in der Zukunft.");
     db.prepare("UPDATE accounts SET closed_on = ? WHERE id = ?").run(date, id);
     return getAccount(db, id);
 }

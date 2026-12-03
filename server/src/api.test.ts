@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Account, AccountGroup, ActivityEntry, Card, Category, CategoryList, ImportPreview, ImportRecord, Rule, RulePreview, Transaction, TransactionList } from "@mbm/shared";
-import { ROTATING_COLORS } from "@mbm/shared";
+import { addDaysIso, ROTATING_COLORS, todayIso } from "@mbm/shared";
 import { loadConfig } from "./config.js";
 import { loadWebClient } from "./http/webclient.js";
 import { requireUser } from "./services/users.js";
@@ -1131,6 +1131,7 @@ describe("transaction search", () => {
         const cash = (await api<Account>("POST", "/api/accounts", { name: "Bargeld", openingBalance: 10000 })).body;
         expect(cash.closedOn).toBeNull();
         expect((await api("POST", `/api/accounts/${cash.id}/close`, { date: "2999-01-01" })).status).toBe(400);
+        expect((await api("POST", `/api/accounts/${cash.id}/close`, { date: addDaysIso(todayIso(), 1) })).status).toBe(400);
         expect((await api("POST", "/api/accounts/9999/close", { date: "2026-03-15" })).status).toBe(404);
         expect((await api<Account>("POST", `/api/accounts/${cash.id}/close`, { date: "2026-03-15" })).body).toMatchObject({ id: cash.id, closedOn: "2026-03-15" });
         expect(await api<{ error: string }>("POST", `/api/accounts/${cash.id}/reconcile`, { date: "2026-03-20", balance: 0 })).toMatchObject({ status: 422, body: { error: "account_closed" } });
