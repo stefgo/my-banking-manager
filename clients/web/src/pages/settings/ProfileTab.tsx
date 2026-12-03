@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { KeyRound, ShieldCheck, Smartphone } from "lucide-react";
-import { CLIENT_LABELS, ClientKind, routes, Theme, type Me } from "@mbm/shared";
+import { CLIENT_LABELS, ClientKind, MAX_WIDTHS, routes, SETTINGS, Theme, type MaxWidth, type Me } from "@mbm/shared";
 import { call } from "../../lib/api";
 import { showSecretError } from "../../lib/accessForm";
 import { codeProblem, fieldProps, focusFirstError, type FieldErrors } from "../../lib/fields";
@@ -124,6 +124,11 @@ function MyDevicesPanel() {
     );
 }
 
+function maxWidthLabel(w: MaxWidth): string {
+    if (w === null) return "Volle Breite";
+    return w === SETTINGS.maxWidth.default ? `Standard (${w} px)` : `${w} px`;
+}
+
 function AppearancePanels() {
     const [client, setClient] = useState<ClientKind>("web");
     const s = useClientSettings(client);
@@ -175,6 +180,19 @@ function AppearancePanels() {
                                 label={`Beträge beim Start ausblenden (${label})`}
                                 onChange={(v) => void saveSetting("hideAmountsOnStart", v, client)}
                             />
+                        </div>
+                        <div className="switch-row">
+                            <span>
+                                <b>Maximale Breite</b>
+                                <small>Wie breit die Seite auf einem breiten Bildschirm höchstens wird</small>
+                            </span>
+                            <div className="seg" role="group" aria-label={`Maximale Breite ${label}`}>
+                                {MAX_WIDTHS.map((w) => (
+                                    <button key={String(w)} aria-pressed={s.maxWidth === w} onClick={() => void saveSetting("maxWidth", w, client)}>
+                                        {maxWidthLabel(w)}
+                                    </button>
+                                ))}
+                            </div>
                         </div>
                     </div>
                 ) : (

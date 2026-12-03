@@ -162,6 +162,14 @@ describe("PayPal", () => {
         expect(sure(pp({ merchant: "Ganz Anders GmbH" }), d)).toHaveLength(1);
     });
 
+    it("says which side is on PayPal and the shop when the bank names it as well", () => {
+        const pairOf = (...list: LinkBooking[]) => run(...list).sure.map((x) => x.paypal);
+        expect(pairOf(pp({ merchant: "Spotify AB" }), debit({ remittance: "Ihr Einkauf bei SPOTIFY" }))).toEqual([{ side: "in", merchant: "Spotify AB" }]);
+        expect(pairOf(pp({ merchant: "Spotify AB" }), debit())).toEqual([{ side: "in", merchant: null }]);
+        expect(pairOf(pp({ amount: -3000, paypal: "payout" }), debit({ amount: 3000 }))).toEqual([{ side: "out", merchant: null }]);
+        expect(run(giro({ iban: SAVINGS }), savings()).sure[0]!.paypal).toBeUndefined();
+    });
+
     it("does not let a shop decide that two debits name", () => {
         const p = pp({ merchant: "Spotify" });
         const [d1, d2] = [debit({ remittance: "Spotify" }), debit({ remittance: "Spotify", date: day(13) })];

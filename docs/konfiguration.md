@@ -87,7 +87,7 @@ findest du in der Datei
 
 ## Startwerte des Profils
 
-Jeder Benutzer stellt Darstellung und „Beträge beim Start ausblenden“ unter
+Jeder Benutzer stellt Darstellung, „Beträge beim Start ausblenden“ und „Maximale Breite“ unter
 *Einstellungen → Profil* selbst ein. Bis dahin gelten diese Werte; `web.theme` bestimmt auch den
 Anmeldebildschirm:
 
@@ -96,9 +96,11 @@ profileDefaults:
   web:
     theme: dark              # system, dark oder light
     hideAmountsOnStart: false
+    maxWidth: 1460           # 1760, 2080, 2400 oder null (volle Breite)
   macos:
     theme: dark
     hideAmountsOnStart: false
+    maxWidth: 1460
 ```
 
 ## Diagnose des Konnektors

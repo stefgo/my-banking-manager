@@ -27,18 +27,40 @@ Der Reiter zeigt, wie viele Paare automatisch verknüpft, von Hand verknüpft un
 
 **Umsätze verknüpfen** sucht unter den schon vorhandenen Umsätzen, mit denselben Merkmalen wie der Abruf:
 
-1. **Auswahl:** Konten und Zeitraum. Es genügt, wenn eine Seite eines Paars darin liegt.
-2. **Prüfen:** Alle gefundenen Paare, noch ist nichts verknüpft. Ein Klick auf eine Zeile zeigt beide Umsätze und
-   das Merkmal, dazu Buchungstext, IBAN der Gegenseite und Kategorie. **Eindeutige** Paare sind vorausgewählt.
-   Bei **mehrdeutigen** passen mehrere Umsätze; du wählst das richtige Paar. Die Zeile nennt, mit wie vielen anderen
-   Paaren es einen Umsatz teilt. Aufgeklappt zeigt **Passt auch zu** diese Paare mit dem jeweils anderen Umsatz und
-   dem Abstand in Tagen zum gemeinsamen, das nächste zuerst; dort wählst du auch gleich eins davon. Wählst du ein Paar, das einen Umsatz mit einem anderen gewählten teilt, wird das andere
-   abgewählt, denn jeder Umsatz steht nur in einem. **Alle angezeigten** wählt jedes angezeigte Paar, das keinen
-   Umsatz mit einem anderen angezeigten teilt. Grenzt du mehrdeutige Paare mit der Suche so ein, dass jedes allein
-   steht, wählst du sie damit auf einmal. Die Suche versteht dieselbe [Syntax wie die
-   Umsatzliste](umsaetze.md#suche) außer `ist:`. Jeder Suchbegriff gilt, wenn er auf einen der beiden
-   Umsätze passt: `konto:giro konto:paypal` findet Paare zwischen diesen Konten, `-paypal` blendet
-   jedes Paar aus, in dem PayPal vorkommt.
+1. **Auswahl:** Konten und Zeitraum. Es genügt, wenn eine Seite eines Paars darin liegt. Unter **Erweitert:
+   Abstand bis** wählst du 3, 7, 15 oder 30 Tage (am Anfang 7) für die erweiterte Suche, siehe unten. Deine Wahl
+   merkt sich der Browser.
+2. **Prüfen:** Alle gefundenen Paare, noch ist nichts verknüpft. Jede Zeile nennt Gegenseite, Konto, Tag und
+   Zweck beider Umsätze. Die Filter über der Liste teilen die Paare auf:
+    - **Eindeutig:** Die beiden passen nur zueinander. Diese Paare sind vorausgewählt.
+    - **Mehrdeutig:** Einer der beiden passt auch zu einem anderen Umsatz, du wählst das richtige Paar. Die Zeile
+      nennt, mit wie vielen anderen Paaren es einen Umsatz teilt.
+    - **Erweitert:** Paare, die nur im Betrag und im Abstand passen, so wie [Mit Umsatz
+      verknüpfen](umsaetze.md#umsätze-verknüpfen) sie vorschlägt: genau entgegengesetzter Betrag auf einem
+      anderen Konto, höchstens so viele Tage auseinander wie gewählt, gezählt nach dem Tag der Bank. Umsätze, die
+      schon in einem eindeutigen oder mehrdeutigen Paar stehen, kommen hier nicht vor. Erweiterte Paare sind nie
+      vorausgewählt; prüfe sie selbst.
+
+    Ein Klick auf eine Zeile stellt beide Umsätze gegenüber: links die Abbuchung, rechts die Gutschrift, je Zeile
+    Konto, Tag, Betrag, Gegenseite, Zweck, Buchungstext, IBAN der Gegenseite, Referenz und Kategorie. Nennt eine
+    Seite die IBAN eines eigenen Kontos, steht dessen Name mit einem Haken dabei. Hast du einen Buchungstag
+    geändert, steht der Tag der Bank daneben. **Warum dieses Paar** sagt in einem Satz, was für das Paar spricht,
+    etwa „Die Abbuchung nennt die IBAN von Tagesgeld, die Gutschrift kommt 1 Tag später.“
+
+    Passt einer der beiden auch zu anderen Umsätzen, stehen diese unter **Andere Möglichkeiten**, und zwar in der
+    Spalte des Umsatzes, den sie ersetzen würden: links „Statt dieser Abbuchung, zur selben Gutschrift“, rechts
+    „Statt dieser Gutschrift, zur selben Abbuchung“. Jede nennt Gegenseite, Zweck, Konto, Tag und den Abstand zum
+    gemeinsamen Umsatz, zum Vergleich auch den des aufgeklappten Paars. Ein Klick auf eine Möglichkeit stellt
+    auch dieses Paar gegenüber, mit dem Kästchen wählst du es stattdessen.
+
+    Wählst du ein Paar, das einen Umsatz mit einem anderen gewählten teilt, wird das andere abgewählt, denn jeder
+    Umsatz steht nur in einem. **Alle angezeigten** wählt jedes angezeigte Paar, das keinen Umsatz mit einem
+    anderen angezeigten teilt. Erweiterte Paare wählt es nur im Filter **Erweitert** mit, sonst wählst du sie
+    einzeln. Grenzt du mehrdeutige Paare mit der Suche so ein, dass jedes allein
+    steht, wählst du sie damit auf einmal. Die Suche versteht dieselbe [Syntax wie die
+    Umsatzliste](umsaetze.md#suche) außer `ist:`. Jeder Suchbegriff gilt, wenn er auf einen der beiden
+    Umsätze passt: `konto:giro konto:paypal` findet Paare zwischen diesen Konten, `-paypal` blendet
+    jedes Paar aus, in dem PayPal vorkommt.
 3. **Verknüpfen:** Kategorien und „neu“ ändern sich dadurch nicht. Hat sich seit der Prüfung etwas geändert,
    speichert MBM nichts und zeigt den neuen Stand.
 
@@ -46,9 +68,13 @@ Der Reiter zeigt, wie viele Paare automatisch verknüpft, von Hand verknüpft un
 
 *Eindeutige Paare sind vorausgewählt, bei mehrdeutigen wählst du.*
 
-![Ein aufgeklapptes mehrdeutiges Paar mit „Passt auch zu“](../assets/screenshots/umsaetze-verknuepfen-mehrdeutig-dark.png)
+![Ein aufgeklapptes mehrdeutiges Paar mit „Andere Möglichkeiten“](../assets/screenshots/umsaetze-verknuepfen-mehrdeutig-dark.png)
 
-*„Passt auch zu“ zeigt, welche Umsätze sonst noch passen und wie weit sie vom gemeinsamen entfernt liegen.*
+*Beide Umsätze nebeneinander; „Andere Möglichkeiten“ steht in der Spalte des Umsatzes, den sie ersetzen würden.*
+
+![Ein aufgeklapptes erweitertes Paar](../assets/screenshots/umsaetze-verknuepfen-erweitert-dark.png)
+
+*Unter „Erweitert“ passen nur Betrag und Abstand; diese Paare wählst du selbst.*
 
 Paare, die du früher gelöst hast, schlägt die Suche wieder vor.
 
@@ -94,6 +120,10 @@ beendet. Der bisherige Authenticator gilt, bis du den neuen bestätigt hast.
 
 Hast du dein Telefon nicht zur Hand, wechselst du den Authenticator mit Passwort und
 [Wiederherstellungsschlüssel](../sicherheit.md#zugang-wiederherstellen).
+
+**Maximale Breite** legt fest, wie breit die Seite auf einem breiten Bildschirm höchstens wird:
+Standard sind 1460 Pixel, dazu 1760, 2080 und 2400 Pixel oder die volle Breite des Fensters. Die
+Seite steht in der Mitte; auf dem Handy und in schmalen Fenstern ändert die Einstellung nichts.
 
 Unter **Meine Geräte** stehen deine angemeldeten Browser und Geräte-Tokens. Ein **Geräte-Token**
 brauchst du für den künftigen macOS-Client. Es gilt, bis du es abmeldest.

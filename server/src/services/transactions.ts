@@ -552,24 +552,34 @@ export function createCounter(db: Db, txId: number, offlineId: number, userId: n
 
 const cleanIbanSql = (column: string) => `UPPER(REPLACE(${column}, ' ', ''))`;
 
+/** The bank's day of booking `t`: the one it came with, also once the user changed it. */
+export const BANK_DAY = "COALESCE(t.original_booking_date, t.booking_date)";
+
+/**
+ * Bookings `t` that "Mit Umsatz verknüpfen" offers as the other side, and the extended search of a
+ * link run takes: booked, live, without a counter booking, not 0 and not part of a linked return.
+ */
+export const LINK_CANDIDATE = `t.status = 'booked' AND t.${LIVE} AND t.counter_transaction_id IS NULL AND t.amount <> 0 AND ${NOT_RETURNED}`;
+
 /**
  * Bookings of other accounts `txId` can be linked to: opposite amount, booked, without a counter
- * booking, with `days` at most that many days before or after it. First those where one side names
- * the IBAN of the other's account, then by distance in days.
+ * booking, with `days` at most that many days before or after it by the bank's day. First those
+ * where one side names the IBAN of the other's account, then by distance in days.
  */
 export function counterCandidates(db: Db, txId: number, userId: number, days?: number): Transaction[] {
     const tx = getTransaction(db, txId);
     requireLinkable(db, tx);
+    const day = tx.original?.bookingDate ?? tx.bookingDate;
     const rows = db
         .prepare(
             `${TX_SELECT_FOR_USER} JOIN accounts other ON other.id = t.account_id JOIN accounts own ON own.id = ?
-             WHERE t.account_id <> own.id AND t.amount = ? AND t.status = 'booked' AND t.deleted_at IS NULL AND t.counter_transaction_id IS NULL AND ${NOT_RETURNED}
-               AND (? IS NULL OR abs(julianday(t.booking_date) - julianday(?)) <= ?)
+             WHERE t.account_id <> own.id AND t.amount = ? AND ${LINK_CANDIDATE}
+               AND (? IS NULL OR abs(julianday(${BANK_DAY}) - julianday(?)) <= ?)
              ORDER BY COALESCE(${cleanIbanSql("t.counterparty_iban")} = ${cleanIbanSql("own.iban")}, 0) OR COALESCE(${cleanIbanSql("?")} = ${cleanIbanSql("other.iban")}, 0) DESC,
-                      abs(julianday(t.booking_date) - julianday(?)), t.booking_date DESC, t.id DESC
+                      abs(julianday(${BANK_DAY}) - julianday(?)), t.booking_date DESC, t.id DESC
              LIMIT 50`,
         )
-        .all(userId, tx.accountId, -tx.amount, days ?? null, tx.bookingDate, days ?? null, tx.counterpartyIban, tx.bookingDate) as TxRow[];
+        .all(userId, tx.accountId, -tx.amount, days ?? null, day, days ?? null, tx.counterpartyIban, day) as TxRow[];
     return rows.map(toTransaction);
 }
 
