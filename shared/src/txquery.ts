@@ -46,6 +46,8 @@ export interface TxQueryOptions {
     today?: string;
     /** "rule": no kategorie:, no ist:, no relative dates, at least one term. */
     mode?: "search" | "rule";
+    /** Refuses ist: with this reason, where the flags mean nothing (import, pairs to link). */
+    noFlags?: string;
 }
 
 export type TxQueryResult =
@@ -73,6 +75,8 @@ export interface TxQueryTarget {
     unread: boolean;
     linked: boolean;
     autoLinked: boolean;
+    /** Further texts only a word without field searches (references of an import line). */
+    extra: string[];
 }
 
 export interface TxQueryInput {
@@ -104,6 +108,8 @@ export interface TxQueryInput {
     linked?: boolean;
     /** MBM linked the counter booking itself (for `ist:autoverknüpft`); rules never see it. */
     autoLinked?: boolean;
+    /** Further texts only a word without field searches (references of an import line). */
+    extra?: string[];
 }
 
 const compact = (s: string | null) => foldText(s ?? "").replace(/ /g, "");
@@ -127,18 +133,35 @@ export function toTxQueryTarget(t: TxQueryInput): TxQueryTarget {
         unread: t.unread ?? false,
         linked: t.linked ?? false,
         autoLinked: t.autoLinked ?? false,
+        extra: (t.extra ?? []).filter(Boolean).map(foldText),
     };
 }
 
 export function matchTxQuery(node: TxQueryNode | null, t: TxQueryTarget): boolean {
+    return matchTxQueryAny(node, [t]);
+}
+
+/**
+ * Matches several bookings as one (the two sides of a pair): each term holds when it fits one of
+ * them, UND, ODER and NICHT join these results. `konto:a konto:b` finds a pair between a and b,
+ * `-paypal` none with "paypal" on either side.
+ */
+export function matchTxQueryAny(node: TxQueryNode | null, targets: readonly TxQueryTarget[]): boolean {
     if (!node) return true;
     switch (node.k) {
         case "and":
-            return node.items.every((n) => matchTxQuery(n, t));
+            return node.items.every((n) => matchTxQueryAny(n, targets));
         case "or":
-            return node.items.some((n) => matchTxQuery(n, t));
+            return node.items.some((n) => matchTxQueryAny(n, targets));
         case "not":
-            return !matchTxQuery(node.item, t);
+            return !matchTxQueryAny(node.item, targets);
+        default:
+            return targets.some((t) => matchTerm(node, t));
+    }
+}
+
+function matchTerm(node: Exclude<TxQueryNode, { k: "and" | "or" | "not" }>, t: TxQueryTarget): boolean {
+    switch (node.k) {
         case "nocat":
             return t.uncategorized;
         case "unread":
@@ -152,6 +175,8 @@ export function matchTxQuery(node: TxQueryNode | null, t: TxQueryTarget): boolea
             return compare(v, node.op, node.cents);
         }
         case "date":
+            // Without a readable date (a line of an import) no date condition holds
+            if (!t.bookingDate) return false;
             switch (node.op) {
                 case ">":
                     return t.bookingDate > node.to;
@@ -188,7 +213,8 @@ export function matchTxQuery(node: TxQueryNode | null, t: TxQueryTarget): boolea
                         (!!t.remittanceEdited && node.test(t.remittanceEdited)) ||
                         node.testCompact(t.iban) ||
                         node.test(t.amountText) ||
-                        node.test(t.category)
+                        node.test(t.category) ||
+                        t.extra.some(node.test)
                     );
             }
     }
@@ -495,6 +521,7 @@ class Lexer {
         private readonly s: string,
         private readonly today: string,
         private readonly rule: boolean,
+        private readonly noFlags?: string,
     ) {}
 
     run(): Token[] {
@@ -590,6 +617,7 @@ class Lexer {
         const name = f[1]!.toLowerCase();
         if (field === "category" && this.rule) throw new QueryError("kategorie: geht in Regeln nicht, weil Regeln gespeicherte Kategorien nicht sehen", at);
         if (field === "flag" && this.rule) throw new QueryError("ist: geht in Regeln nicht, weil Regeln nur die Werte der Bank sehen", at);
+        if (field === "flag" && this.noFlags) throw new QueryError(this.noFlags, at);
         let op = f[2] as Cmp | ":";
         let rest = glued ? "" : f[3]!;
         // betrag:>50 is the same as betrag>50
@@ -708,7 +736,7 @@ export function parseTxQuery(input: string, options: TxQueryOptions = {}): TxQue
     const what = rule ? "Die Regel" : "Die Suche";
     if (input.length > TXQUERY_MAX_LENGTH) return { ok: false, error: `${what} ist zu lang (höchstens ${TXQUERY_MAX_LENGTH} Zeichen)`, at: TXQUERY_MAX_LENGTH };
     try {
-        const tokens = new Lexer(input, options.today ?? todayIso(), rule).run();
+        const tokens = new Lexer(input, options.today ?? todayIso(), rule, options.noFlags).run();
         const parser = new Parser(tokens, input.length);
         const query = parser.run();
         if (!query && rule) return { ok: false, error: "Die Regel braucht mindestens einen Suchbegriff", at: 0 };

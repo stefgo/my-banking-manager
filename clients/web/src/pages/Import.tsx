@@ -367,10 +367,11 @@ export function ImportPage() {
                     </>
                 )}
 
-                {step === "review" && preview && file && (
+                {step === "review" && preview && file && accountId !== undefined && (
                     <ImportReview
                         preview={preview}
                         index={index}
+                        accountId={accountId}
                         fileName={file.name}
                         accountName={target?.name ?? ""}
                         formatName={dirty ? `${base?.name ?? "Eigene Zuordnung"} (geändert)` : (base?.name ?? "Automatisch zugeordnet")}

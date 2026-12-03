@@ -8274,6 +8274,21 @@ paths:
                             remittance:
                               type: string
                               description: As shown in the list
+                            iban:
+                              description: IBAN of the counterparty; for the search
+                              type:
+                                - string
+                                - "null"
+                            bookingText:
+                              type: string
+                              description: Kind of booking the bank names; for the search
+                            categoryId:
+                              anyOf:
+                                - type: integer
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                - type: "null"
+                              description: Own category as the list shows it (the largest share of a split); null without one. For the search
                           required:
                             - transactionId
                             - accountId
@@ -8281,6 +8296,9 @@ paths:
                             - amount
                             - counterparty
                             - remittance
+                            - iban
+                            - bookingText
+                            - categoryId
                           additionalProperties: false
                         in:
                           type: object
@@ -8305,6 +8323,21 @@ paths:
                             remittance:
                               type: string
                               description: As shown in the list
+                            iban:
+                              description: IBAN of the counterparty; for the search
+                              type:
+                                - string
+                                - "null"
+                            bookingText:
+                              type: string
+                              description: Kind of booking the bank names; for the search
+                            categoryId:
+                              anyOf:
+                                - type: integer
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                - type: "null"
+                              description: Own category as the list shows it (the largest share of a split); null without one. For the search
                           required:
                             - transactionId
                             - accountId
@@ -8312,6 +8345,9 @@ paths:
                             - amount
                             - counterparty
                             - remittance
+                            - iban
+                            - bookingText
+                            - categoryId
                           additionalProperties: false
                         feature:
                           type: string

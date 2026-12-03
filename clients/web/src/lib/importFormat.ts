@@ -1,7 +1,9 @@
 import { useDeferredValue, useMemo } from "react";
-import { foldText, FORMAT_FIELDS, ImportFormatDefinition, formatIssues, missingColumns, parseDateSpec, readTable, REST_PART, todayIso, type CsvTable, type FormatField, type FormatStep, type FormatValueRef, type ImportPreview } from "@mbm/shared";
+import { FORMAT_FIELDS, ImportFormatDefinition, formatIssues, missingColumns, readTable, REST_PART, toTxQueryTarget, type CsvTable, type FormatField, type FormatStep, type FormatValueRef, type ImportPreview, type TxQueryTarget } from "@mbm/shared";
 import { decodeCsv } from "./decode";
 import { plural } from "./format";
+import { categoryNames } from "./querytarget";
+import type { CategoryIndex } from "./tree";
 
 /** A place a value can come from, for the selects of the import dialog. */
 export interface SourceOption {
@@ -198,59 +200,40 @@ export function reviewCounts(rows: ReviewRow[]): Record<ReviewFilter, number> {
     return counts;
 }
 
-/** Finds text in the counterparty, purpose, IBAN or a reference; an IBAN also when typed with spaces. */
-type DateCmp = ">" | ">=" | "<" | "<=" | "=" | ":";
-
-/** The search of the review: text plus date conditions as the transaction list reads them. */
-export interface ReviewSearch {
-    /** Folded text the row must contain; "" for none. */
-    text: string;
-    /** Days the booking date must lie in, all of them. */
-    dates: { op: DateCmp; from: string; to: string }[];
-    /** Why a date condition cannot be read; "" if all can. */
-    error: string;
+/** Where the lines of an import go: the account, as `konto:` sees it. */
+export interface ReviewTargetContext {
+    index: CategoryIndex;
+    accountPath: string[];
+    accountIban: string | null;
 }
 
-// datum>=1.3.2026, date:vormonat, datum< -30t: a field name at the start of a word, a comparison and the date
-const DATE_TERM = /(^|\s)(?:datum|date)(:(?:>=|<=|>|<|=)?|>=|<=|>|<|=)\s*([^\s]*)/gi;
-
-/** Reads the search of the review: date conditions (datum>=1.3.2026, datum:2026-11, datum<-30t) and text. */
-export function parseReviewSearch(input: string, today = todayIso()): ReviewSearch {
-    const dates: ReviewSearch["dates"] = [];
-    let error = "";
-    const rest = input.replace(DATE_TERM, (_all, lead: string, sign: string, value: string) => {
-        const op = (sign.length > 1 && sign.startsWith(":") ? sign.slice(1) : sign) as DateCmp;
-        const spec = value ? parseDateSpec(value, today) : null;
-        if (spec) dates.push({ op, from: spec.from, to: spec.to });
-        else error ||= value ? `„${value}“ ist kein gültiges Datum (z. B. 1.3.2026, 3.2026, 2026, -30t oder vormonat)` : `Nach „datum${sign}“ fehlt ein Datum`;
-        return lead;
+/**
+ * A line of the file as the search sees it (`shared/src/txquery.ts`): its texts as in the file
+ * and after the rules, the references for a word without field. `kategorie:` finds the category
+ * from the file and, for a booking already stored, also the stored one.
+ */
+export function reviewTarget(r: ReviewRow, ctx: ReviewTargetContext): TxQueryTarget {
+    const fileNames = r.categoryId !== null ? categoryNames(ctx.index, r.categoryId) : r.newCategory ? r.newCategory.split("›").map((n) => n.trim()).filter(Boolean).reverse() : [];
+    const storedNames = r.state === "duplicate" && r.storedCategoryId !== null ? categoryNames(ctx.index, r.storedCategoryId) : [];
+    const uncategorized = !fileNames.length && !storedNames.length;
+    const target = toTxQueryTarget({
+        counterparty: r.name,
+        counterpartyEdited: r.shownName,
+        remittance: r.purpose,
+        remittanceEdited: r.shownPurpose,
+        bookingText: r.bookingText,
+        iban: r.iban,
+        amount: r.amount ?? 0,
+        category: fileNames[0] ?? storedNames[0] ?? "",
+        categoryPath: uncategorized ? categoryNames(ctx.index, null) : [...fileNames, ...storedNames],
+        uncategorized,
+        accountPath: ctx.accountPath,
+        accountIban: ctx.accountIban,
+        bookingDate: r.date ?? "",
+        extra: [r.reference, r.customerReference, r.bankReference],
     });
-    return { text: foldText(rest).trim(), dates, error };
-}
-
-function matchesDate(day: string, { op, from, to }: ReviewSearch["dates"][number]): boolean {
-    switch (op) {
-        case ">":
-            return day > to;
-        case ">=":
-            return day >= from;
-        case "<":
-            return day < from;
-        case "<=":
-            return day <= to;
-        default:
-            return day >= from && day <= to;
-    }
-}
-
-export function matchesSearch(r: ReviewRow, search: ReviewSearch): boolean {
-    // A row without a readable date never meets a date condition
-    const day = r.date;
-    if (search.dates.length && !(day && search.dates.every((d) => matchesDate(day, d)))) return false;
-    const needle = search.text;
-    if (!needle) return true;
-    if ([r.name, r.purpose, r.iban ?? "", r.reference, r.customerReference, r.bankReference].some((v) => foldText(v).includes(needle))) return true;
-    return !!r.iban && foldText(r.iban).replace(/ /g, "").includes(needle.replace(/ /g, ""));
+    // A line without a readable amount meets no amount condition and no word
+    return r.amount === null ? { ...target, amount: Number.NaN, amountText: "" } : target;
 }
 
 /** What was decided in the review. It lasts as long as file, format and account stay the same. */

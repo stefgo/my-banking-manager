@@ -1,10 +1,11 @@
 // A booking as the rules see it, built in the client (same as the server's querytarget.ts).
 
 import { compileRules, evaluateRules, toTxQueryTarget, type Account, type AccountGroup, type Rule, type RuleBooking, type RuleResult, type Transaction } from "@mbm/shared";
+import { categoryAncestors, type CategoryIndex } from "./tree";
 
-/** The bank's values of a booking: no stored category and no adjusted text. */
-export function ruleBooking(tx: Transaction, accounts: Account[], groups: AccountGroup[]): RuleBooking {
-    const account = accounts.find((a) => a.id === tx.accountId);
+/** Name of an account and of all its groups (for `konto:`), the groups' ids and its IBAN. */
+export function accountPathOf(accountId: number, accounts: readonly Account[], groups: readonly AccountGroup[]): { path: string[]; groupIds: number[]; iban: string | null } {
+    const account = accounts.find((a) => a.id === accountId);
     const byId = new Map(groups.map((g) => [g.id, g]));
     const path: string[] = account ? [account.name] : [];
     const groupIds: number[] = [];
@@ -12,6 +13,23 @@ export function ruleBooking(tx: Transaction, accounts: Account[], groups: Accoun
         path.push(g.name);
         groupIds.push(g.id);
     }
+    return { path, groupIds, iban: account?.iban ?? null };
+}
+
+/**
+ * Names of a category and all its parents (for `kategorie:`). Without a category: the parents of
+ * "Ohne Kategorie", whose bookings belong to them like a subcategory's (as on the server).
+ */
+export function categoryNames(idx: CategoryIndex, id: number | null): string[] {
+    const c = id === null ? undefined : idx.byId.get(id);
+    if (c) return [c.name, ...categoryAncestors(idx, c.id).map((a) => a.name)];
+    const slot = idx.none.parentId === null ? undefined : idx.byId.get(idx.none.parentId);
+    return slot ? [slot.name, ...categoryAncestors(idx, slot.id).map((a) => a.name)] : [];
+}
+
+/** The bank's values of a booking: no stored category and no adjusted text. */
+export function ruleBooking(tx: Transaction, accounts: Account[], groups: AccountGroup[]): RuleBooking {
+    const { path, groupIds, iban } = accountPathOf(tx.accountId, accounts, groups);
     return {
         accountId: tx.accountId,
         groupIds,
@@ -33,7 +51,7 @@ export function ruleBooking(tx: Transaction, accounts: Account[], groups: Accoun
             categoryPath: [],
             uncategorized: true,
             accountPath: path,
-            accountIban: account?.iban ?? null,
+            accountIban: iban,
             bookingDate: tx.bookingDate,
         }),
     };

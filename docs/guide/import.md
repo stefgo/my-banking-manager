@@ -18,9 +18,11 @@ seinem Menü. Der Import läuft dann auf einer eigenen Seite in vier Schritten:
 3. **Konto:** Das Konto, in das importiert wird. Startest du den Import bei einem Konto, ist es
    schon gewählt.
 4. **Prüfen:** Die Filterleiste zeigt, wie viele Zeilen *neu*, zu *ergänzen*, *abweichend*, schon
-   *vorhanden* oder *unlesbar* sind. Die Suche findet Gegenseite, Verwendungszweck, IBAN und
-   Referenz. Nach dem Buchungsdatum suchst du wie in der Umsatzliste mit `datum` und `>`, `>=`, `<`,
-   `<=`, `=` oder `:`, etwa `datum>=1.3.2026 datum<1.4.2026`, `datum:3.2026` oder `datum:vormonat`.
+   *vorhanden* oder *unlesbar* sind. Die Suche versteht dieselbe [Syntax wie die
+   Umsatzliste](umsaetze.md#suche), etwa `datum:vormonat >50`, `gegenseite:rewe ODER zweck:miete`
+   oder `kat:-`. Ein Wort ohne Feld findet auch die Referenzen der Zeile. `gegenseite:` und `zweck:`
+   finden den Text der Datei und den nach deinen Regeln, `kategorie:` die Kategorie aus der Datei
+   und bei vorhandenen Umsätzen auch die gespeicherte. `ist:` gibt es hier nicht.
    Ein Klick auf eine Zeile zeigt ihre Details. Anfangs siehst du nur die Zeilen, die etwas ändern
    oder unlesbar sind.
 

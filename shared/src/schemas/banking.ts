@@ -322,6 +322,9 @@ export const CounterLinkSide = z.object({
     amount: Cents,
     counterparty: z.string().describe("As shown in the list"),
     remittance: z.string().describe("As shown in the list"),
+    iban: z.string().nullable().describe("IBAN of the counterparty; for the search"),
+    bookingText: z.string().describe("Kind of booking the bank names; for the search"),
+    categoryId: Id.nullable().describe("Own category as the list shows it (the largest share of a split); null without one. For the search"),
 });
 export type CounterLinkSide = z.infer<typeof CounterLinkSide>;
 

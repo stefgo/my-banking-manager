@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { BUILTIN_IMPORT_FORMATS, type ImportFormatDefinition, type ImportPreview } from "@mbm/shared";
-import { categoryChange, copyName, emptyFormat, fieldsSummary, fileSummary, formatColumns, formatProblem, matchesFilter, matchesSearch, newStep, parseReviewSearch, NO_CHOICE, partName, pruneRefs, replaceStep, reviewCounts, reviewOutcome, rowCheck, rowSelectable, setRowPart, shownSelection, sourceKey, sourceOptions, stepsSummary, toggleRow, toggleShown } from "./importFormat";
+import { BUILTIN_IMPORT_FORMATS, matchTxQuery, type Category, type ImportFormatDefinition, type ImportPreview } from "@mbm/shared";
+import { categoryChange, copyName, emptyFormat, fieldsSummary, fileSummary, formatColumns, formatProblem, matchesFilter, newStep, NO_CHOICE, partName, pruneRefs, replaceStep, reviewCounts, reviewOutcome, reviewTarget, rowCheck, rowSelectable, setRowPart, shownSelection, sourceKey, sourceOptions, stepsSummary, toggleRow, toggleShown } from "./importFormat";
+import { parseQueryFor } from "./queryMode";
+import { indexCategories } from "./tree";
 
 type Row = ImportPreview["rows"][number];
+
+const NO_INFO = { attributes: [], notes: "" };
 
 const MONEY = BUILTIN_IMPORT_FORMATS.find((f) => f.key === "builtin:moneymoney")!.definition;
 const row = (over: Partial<Row>): Row => ({
@@ -121,37 +125,76 @@ describe("filter of the review", () => {
 });
 
 describe("search in the review", () => {
-    const r = row({ name: "Bäckerei Müller", purpose: "Brötchen", iban: "DE02120300000000202051", reference: "REF-77" });
+    const cat = (id: number, parentId: number | null, name: string): Category => ({ id, parentId, name, icon: "tag", color: null, position: id, excludedFromStats: false, count: 0, info: NO_INFO });
+    const index = indexCategories([cat(1, null, "Haushalt"), cat(2, 1, "Lebensmittel"), cat(3, null, "Freizeit")]);
+    const ctx = { index, accountPath: ["Girokonto", "Privat"], accountIban: "DE89370400440532013000" };
+    const r = row({ name: "Bäckerei Müller", purpose: "Brötchen", iban: "DE02120300000000202051", reference: "REF-77", customerReference: "KREF-1", bookingText: "Kartenzahlung" });
 
-    const finds = (row: Row, text: string) => matchesSearch(row, parseReviewSearch(text, "2026-11-27"));
+    const finds = (row: Row, text: string) => {
+        const q = parseQueryFor("import", text);
+        if (!q.ok) throw new Error(`${text}: ${q.error}`);
+        return matchTxQuery(q.query, reviewTarget(row, ctx));
+    };
 
-    it("finds name, purpose, IBAN and reference without case and accents", () => {
-        for (const text of ["backerei", "MULLER", "brotchen", "de0212", "ref-77", "  "]) expect(finds(r, text)).toBe(true);
+    it("finds name, purpose, IBAN, amount and references without case and accents", () => {
+        for (const text of ["backerei", "MULLER", "brotchen", "de0212", "ref-77", "kref-1", "1,00", "  "]) expect(finds(r, text)).toBe(true);
         expect(finds(r, "Metzgerei")).toBe(false);
     });
 
     it("finds an IBAN typed with spaces", () => {
         expect(finds(r, "DE02 1203 0000")).toBe(true);
+        expect(finds(r, 'iban:"DE02 1203"')).toBe(true);
+    });
+
+    it("searches fields, operators and amounts", () => {
+        expect(finds(r, "gegenseite:backerei zweck:brotchen")).toBe(true);
+        expect(finds(r, "zweck:backerei")).toBe(false);
+        expect(finds(r, "zweck:ref-77")).toBe(false);
+        expect(finds(r, "umsatzart:karte*")).toBe(true);
+        expect(finds(r, "konto:privat")).toBe(true);
+        expect(finds(r, "metzgerei ODER (backerei -lidl)")).toBe(true);
+        expect(finds(r, "NICHT backerei")).toBe(false);
+        expect(finds(r, "<-0,50 >=1")).toBe(true);
+        expect(finds(r, ">+0")).toBe(false);
+    });
+
+    it("finds the texts after the rules as well as those of the file", () => {
+        const ruled = row({ name: "PAYPAL *SHOP", shownName: "Spielwaren Schmidt", purpose: "1234", shownPurpose: "Geschenk" });
+        for (const text of ["paypal", "schmidt", "gegenseite:spielwaren", "zweck:geschenk", "zweck:1234"]) expect(finds(ruled, text)).toBe(true);
+    });
+
+    it("finds the category of the file, a missing one by its name and the stored one", () => {
+        expect(finds(row({ categoryId: 2 }), "kat:haushalt")).toBe(true);
+        expect(finds(row({ categoryId: 2 }), "lebensmittel")).toBe(true);
+        expect(finds(row({ categoryId: 2 }), "kat:-")).toBe(false);
+        expect(finds(row({ newCategory: "Urlaub › Flüge" }), "kat:urlaub")).toBe(true);
+        expect(finds(row({ newCategory: "Urlaub › Flüge" }), "kat:fluge")).toBe(true);
+        const stored = row({ state: "duplicate", categoryId: 3, storedCategoryId: 2, categoryState: "differs" });
+        expect(finds(stored, "kat:freizeit")).toBe(true);
+        expect(finds(stored, "kat:lebensmittel")).toBe(true);
+        expect(finds(row({}), "kat:-")).toBe(true);
+        expect(finds(row({}), "kat:haushalt")).toBe(false);
     });
 
     it("compares the booking date with > >= < <= = and :", () => {
         // r is booked on 2026-11-01
-        for (const text of ["datum>31.10.2026", "datum>=1.11.2026", "datum<2.11.2026", "datum<=1.11.2026", "datum=1.11.2026", "datum:11.2026", "datum:>=2026-11", "date<2027", "Datum>= 1.11.2026"]) expect(finds(r, text)).toBe(true);
-        for (const text of ["datum>1.11.2026", "datum>=2.11.2026", "datum<1.11.2026", "datum<=31.10.2026", "datum=2.11.2026", "datum:10.2026", "datum>=2026-12"]) expect(finds(r, text)).toBe(false);
-    });
-
-    it("reads relative dates and combines dates with text", () => {
-        expect(finds(r, "datum:vormonat")).toBe(false);
-        expect(finds(r, "datum:monat backerei")).toBe(true);
+        for (const text of ["datum>31.10.2026", "datum>=1.11.2026", "datum<2.11.2026", "datum<=1.11.2026", "datum:1.11.2026", "datum:11.2026", "datum:>=11.2026", "date<2027", "Datum>= 1.11.2026"]) expect(finds(r, text)).toBe(true);
+        for (const text of ["datum>1.11.2026", "datum>=2.11.2026", "datum<1.11.2026", "datum<=31.10.2026", "datum:2.11.2026", "datum:10.2026", "datum>=12.2026"]) expect(finds(r, text)).toBe(false);
         expect(finds(r, "datum>=1.11.2026 datum<=30.11.2026 brotchen")).toBe(true);
         expect(finds(r, "datum>=1.11.2026 metzgerei")).toBe(false);
-        expect(finds(row({ date: null }), "datum>2000")).toBe(false);
     });
 
-    it("names a date it cannot read and searches without it", () => {
-        expect(parseReviewSearch("datum>=32.1.2026 markt")).toMatchObject({ text: "markt", dates: [], error: expect.stringContaining("„32.1.2026“ ist kein gültiges Datum") });
-        expect(parseReviewSearch("datum>=").error).toBe("Nach „datum>=“ fehlt ein Datum");
-        expect(parseReviewSearch("aktualisierungsdatum").dates).toEqual([]);
+    it("meets no date or amount condition without a readable value", () => {
+        expect(finds(row({ date: null }), "datum>2000")).toBe(false);
+        expect(finds(row({ date: null }), "datum<2100")).toBe(false);
+        expect(finds(row({ amount: null }), ">=0")).toBe(false);
+        expect(finds(row({ amount: null }), "<=0")).toBe(false);
+        expect(finds(row({ amount: null }), "markt")).toBe(true);
+    });
+
+    it("refuses ist: and names why", () => {
+        expect(parseQueryFor("import", "ist:neu")).toMatchObject({ ok: false, error: expect.stringContaining("ist: geht beim Import nicht") });
+        expect(parseQueryFor("import", "datum>=32.1.2026")).toMatchObject({ ok: false, error: expect.stringContaining("„32.1.2026“ ist kein gültiges Datum") });
     });
 });
 
