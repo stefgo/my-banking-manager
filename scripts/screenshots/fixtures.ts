@@ -1087,17 +1087,43 @@ export const counterLinkSummary = {
 };
 
 export function counterLinks() {
-    const side = (t: Transaction) => ({ transactionId: t.id, accountId: t.accountId, bookingDate: t.bookingDate, amount: t.amount, counterparty: t.counterpartyName, remittance: t.remittance, iban: t.counterpartyIban, bookingText: t.bookingText, categoryId: t.categoryId });
-    const sure = unlinked.map(([out, back]) => ({ key: `${out.id}-${back.id}`, out: side(out), in: side(back), feature: "iban" as const, sure: true }));
+    const side = (t: Transaction) => ({
+        transactionId: t.id,
+        accountId: t.accountId,
+        bookingDate: t.bookingDate,
+        bankDate: t.bookingDate,
+        amount: t.amount,
+        counterparty: t.counterpartyName,
+        remittance: t.remittance,
+        iban: t.counterpartyIban,
+        bookingText: t.bookingText,
+        reference: "",
+        categoryId: t.categoryId,
+    });
+    const sure = unlinked.map(([out, back]) => ({ key: `${out.id}-${back.id}`, out: side(out), in: side(back), feature: "iban" as const, sure: true, paypal: null }));
     // Two transfers of one amount around one credit
     const [a, b] = [unlinked[0]![0], unlinked[0]![1]];
     const open = [-1, -3].map((days, i) => ({
         key: `open-${i}`,
-        out: { ...side(a), transactionId: 90000 + i, bookingDate: `2026-07-${20 + days}`, amount: -15000, counterparty: "Tagesgeld", remittance: i ? "Rücklage Auto" : "Rücklage Urlaub" },
-        in: { ...side(b), transactionId: 90010, bookingDate: "2026-07-20", amount: 15000, remittance: "Rücklage" },
+        out: { ...side(a), transactionId: 90000 + i, bookingDate: `2026-07-${20 + days}`, bankDate: `2026-07-${20 + days}`, amount: -15000, counterparty: "Tagesgeld", remittance: i ? "Rücklage Auto" : "Rücklage Urlaub" },
+        in: { ...side(b), transactionId: 90010, bookingDate: "2026-07-20", bankDate: "2026-07-20", amount: 15000, remittance: "Rücklage" },
         feature: "iban" as const,
         sure: false,
+        paypal: null,
     }));
-    const pairs = [...sure, ...open].sort((x, y) => (x.out.bookingDate < y.out.bookingDate ? 1 : -1));
+    // The extended search: only amount and days fit. Two withdrawals around one deposit in cash, and the card's settlement
+    const plain = { iban: null, reference: "", categoryId: null };
+    const at = (id: number, accountId: number, date: string, amount: number, counterparty: string, remittance: string, bookingText: string) => ({ ...plain, transactionId: id, accountId, bookingDate: date, bankDate: date, amount, counterparty, remittance, bookingText });
+    const deposit = at(90030, CASH, "2026-07-16", 10000, "Bargeld", "Einzahlung Geldbörse", "");
+    const extended = [
+        { key: "wide-0", out: at(90020, GIRO, "2026-07-15", -10000, "Geldautomat Bahnhof", "Bargeldauszahlung", "Auszahlung"), in: deposit },
+        { key: "wide-1", out: at(90021, GIRO, "2026-07-18", -10000, "Geldautomat Hauptstraße", "Bargeldauszahlung", "Auszahlung"), in: deposit },
+        {
+            key: "wide-2",
+            out: at(90022, GIRO, "2026-07-10", -48735, "Kartenabrechnung", "Abrechnung Kreditkarte 4910 •••• 1234, Juni", "Lastschrift"),
+            in: at(90032, CARD, "2026-07-12", 48735, "Ausgleich", "Zahlung erhalten, vielen Dank", "Gutschrift"),
+        },
+    ].map((x) => ({ ...x, feature: "amount" as const, sure: false, paypal: null }));
+    const pairs = [...sure, ...open, ...extended].sort((x, y) => (x.out.bookingDate < y.out.bookingDate ? 1 : -1));
     return { pairs, planHash: "fixture" };
 }

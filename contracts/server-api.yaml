@@ -8261,6 +8261,14 @@ paths:
           required: false
           schema:
             type: string
+        - name: days
+          in: query
+          required: false
+          schema:
+            description: "Extended search: also pairs of opposite amounts at most this many days apart (bank's day), without a feature; without it none"
+            type: integer
+            minimum: 1
+            maximum: 30
       responses:
         "200":
           description: OK
@@ -8289,6 +8297,9 @@ paths:
                               maximum: 9007199254740991
                             bookingDate:
                               type: string
+                            bankDate:
+                              type: string
+                              description: The bank's day; differs from bookingDate when that was changed. Days between the two sides count from it
                             amount:
                               type: integer
                               minimum: -9007199254740991
@@ -8307,6 +8318,9 @@ paths:
                             bookingText:
                               type: string
                               description: Kind of booking the bank names; for the search
+                            reference:
+                              type: string
+                              description: End-to-end reference; empty without one
                             categoryId:
                               anyOf:
                                 - type: integer
@@ -8318,11 +8332,13 @@ paths:
                             - transactionId
                             - accountId
                             - bookingDate
+                            - bankDate
                             - amount
                             - counterparty
                             - remittance
                             - iban
                             - bookingText
+                            - reference
                             - categoryId
                           additionalProperties: false
                         in:
@@ -8338,6 +8354,9 @@ paths:
                               maximum: 9007199254740991
                             bookingDate:
                               type: string
+                            bankDate:
+                              type: string
+                              description: The bank's day; differs from bookingDate when that was changed. Days between the two sides count from it
                             amount:
                               type: integer
                               minimum: -9007199254740991
@@ -8356,6 +8375,9 @@ paths:
                             bookingText:
                               type: string
                               description: Kind of booking the bank names; for the search
+                            reference:
+                              type: string
+                              description: End-to-end reference; empty without one
                             categoryId:
                               anyOf:
                                 - type: integer
@@ -8367,11 +8389,13 @@ paths:
                             - transactionId
                             - accountId
                             - bookingDate
+                            - bankDate
                             - amount
                             - counterparty
                             - remittance
                             - iban
                             - bookingText
+                            - reference
                             - categoryId
                           additionalProperties: false
                         feature:
@@ -8380,16 +8404,39 @@ paths:
                             - reference
                             - iban
                             - paypal
-                          description: "reference: same end-to-end reference, and one side names the other's IBAN; iban: one side names the other's IBAN; paypal: an added debit or a payout, and the bank says PayPal"
+                            - amount
+                          description: "reference: same end-to-end reference, and one side names the other's IBAN; iban: one side names the other's IBAN; paypal: an added debit or a payout, and the bank says PayPal; amount: only amount and days fit, as in counterCandidates (the extended search)"
                         sure:
                           type: boolean
-                          description: "The only pair for both bookings: selected by default. Otherwise one of them fits other bookings as well"
+                          description: "The only pair for both bookings: selected by default. Otherwise one of them fits other bookings as well, or the pair comes from the extended search (feature amount)"
+                        paypal:
+                          anyOf:
+                            - type: object
+                              properties:
+                                side:
+                                  type: string
+                                  enum:
+                                    - out
+                                    - in
+                                  description: The side on the PayPal account
+                                merchant:
+                                  description: The shop of the payment, when the other side names it as well
+                                  type:
+                                    - string
+                                    - "null"
+                              required:
+                                - side
+                                - merchant
+                              additionalProperties: false
+                            - type: "null"
+                          description: Only with feature paypal
                       required:
                         - key
                         - out
                         - in
                         - feature
                         - sure
+                        - paypal
                       additionalProperties: false
                     description: Newest first
                   planHash:
@@ -8429,6 +8476,11 @@ paths:
                   type: string
                 to:
                   type: string
+                days:
+                  description: "Extended search: also pairs of opposite amounts at most this many days apart (bank's day), without a feature; without it none"
+                  type: integer
+                  minimum: 1
+                  maximum: 30
                 planHash:
                   type: string
                   minLength: 1

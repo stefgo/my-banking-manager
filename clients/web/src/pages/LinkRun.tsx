@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, Folder, Link2 } from "lucide-react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
@@ -6,7 +6,32 @@ import { groupIban, matchTxQueryAny, routes, type AccountScope, type CounterLink
 import { ApiFailure, call, errorText } from "../lib/api";
 import { fieldProps, focusFirstError } from "../lib/fields";
 import { dateText, fmtSigned, plural } from "../lib/format";
-import { carryChoice, choosePair, chosenCount, daysBetween, deviationsOf, gapText, isChosen, linkCounts, matchesFilter, pairTargets, rivalsByKey, shownState, toggleShown, type LinkChoice, type LinkFilter, type LinkRival } from "../lib/linkRun";
+import {
+    alternativesOf,
+    carryChoice,
+    choosePair,
+    chosenCount,
+    deviationsOf,
+    gapText,
+    gapToShared,
+    isChosen,
+    isExtended,
+    linkCounts,
+    matchesFilter,
+    namedAccount,
+    pairGap,
+    pairTargets,
+    reasonOf,
+    rivalsByKey,
+    shownState,
+    thisPairGap,
+    toggleShown,
+    type AccountLookup,
+    type LinkChoice,
+    type LinkFilter,
+    type LinkRival,
+} from "../lib/linkRun";
+import { LINK_RUN_DAYS, useLocalSetting, writeLocalSetting, type LinkRunDays } from "../lib/localSettings";
 import { categoryPath } from "../lib/tree";
 import { useAccounts, useAction, useCategoryIndex, useGroups } from "../lib/queries";
 import { useQueryField } from "../lib/useQueryField";
@@ -27,83 +52,165 @@ const FILTERS: { filter: LinkFilter; label: string; tone: string }[] = [
     { filter: "all", label: "Alle", tone: "" },
     { filter: "sure", label: "Eindeutig", tone: "pos" },
     { filter: "open", label: "Mehrdeutig", tone: "warn" },
+    { filter: "extended", label: "Erweitert", tone: "" },
 ];
 
-const FEATURE: Record<CounterLinkFeature, { short: string; text: string }> = {
-    reference: { short: "Referenz und IBAN", text: "Beide tragen dieselbe Referenz, und einer nennt die IBAN des anderen Kontos." },
-    iban: { short: "IBAN", text: "Einer nennt die IBAN des anderen Kontos." },
-    paypal: { short: "PayPal", text: "Eine ergänzte Abbuchung oder eine Auszahlung bei PayPal, und der andere Umsatz nennt PayPal." },
+const FEATURE: Record<CounterLinkFeature, string> = {
+    reference: "Referenz und IBAN",
+    iban: "IBAN",
+    paypal: "PayPal",
+    amount: "Betrag",
 };
 
 const nameOf = (s: CounterLinkSide): string => s.counterparty || s.remittance || "Umsatz";
+/** The purpose, unless it already stands in for the name. */
+const purposeOf = (s: CounterLinkSide): string => (s.counterparty ? s.remittance : "");
 const roleOf = (s: CounterLinkSide): string => (s.amount < 0 ? "Abbuchung" : "Gutschrift");
+/** Places an element of the comparison in its row and column (wide layout only, see app.css). */
+const cell = (row: number, col?: number): CSSProperties => ({ "--r": row, ...(col ? { "--c": col } : {}) }) as CSSProperties;
 
 function Side({ side, account }: { side: CounterLinkSide; account: string }) {
+    const name = nameOf(side);
     return (
-        <span className="rv-main">
-            <b>{nameOf(side)}</b>
-            <small>
-                {account} · {dateText(side.bookingDate)}
-            </small>
+        <span className="rv-main" title={name}>
+            <b>{name}</b>
+            <small>{[account, dateText(side.bookingDate), purposeOf(side)].filter(Boolean).join(" · ")}</small>
         </span>
     );
 }
 
-interface ListProps {
-    choice: LinkChoice;
-    rivals: ReadonlyMap<string, LinkRival[]>;
-    accountName: (id: number) => string;
+interface DetailProps {
+    lookup: AccountLookup;
     categoryName: (id: number | null) => string;
+}
+
+interface ChoiceProps {
+    choice: LinkChoice;
     onToggle: (p: CounterLinkPair) => void;
 }
 
-/** What a booking says beyond name and purpose: kind of booking, IBAN of the counterparty and own category. */
-function SideFacts({ side, categoryName }: { side: CounterLinkSide; categoryName: (id: number | null) => string }) {
-    const facts = [side.bookingText, side.iban ? groupIban(side.iban) : "", categoryName(side.categoryId)].filter(Boolean);
-    return facts.length ? <small className="lr-facts">{facts.join(" · ")}</small> : null;
+const LABELS = ["Konto", "Tag", "Betrag", "Gegenseite", "Zweck", "Buchungstext", "IBAN Gegenseite", "Referenz", "Kategorie"] as const;
+
+/** The values of one side, in the order of LABELS. */
+function valuesOf(side: CounterLinkSide, pair: CounterLinkPair, { lookup, categoryName }: DetailProps): ReactNode[] {
+    const other = side === pair.out ? pair.in : pair.out;
+    const named = namedAccount(side, lookup.accounts);
+    const gap = side === pair.in ? ` (${gapText(pairGap(pair))})` : "";
+    const bank = side.bankDate !== side.bookingDate ? `, Bank: ${dateText(side.bankDate)}` : "";
+    return [
+        lookup.name(side.accountId),
+        `${dateText(side.bookingDate)}${bank}${gap}`,
+        <span className="amt">{fmtSigned(side.amount)}</span>,
+        side.counterparty,
+        side.remittance,
+        side.bookingText,
+        side.iban && (
+            <>
+                {groupIban(side.iban)}
+                {named === other.accountId ? (
+                    <span className="lr-own">
+                        <Ic icon={Check} size={13} /> {lookup.name(named)}
+                    </span>
+                ) : named !== null ? (
+                    <span className="lr-own other">eigenes Konto {lookup.name(named)}</span>
+                ) : null}
+            </>
+        ),
+        side.reference,
+        categoryName(side.categoryId),
+    ];
 }
 
-/** The pairs an ambiguous one shares a booking with; each can be chosen here instead. */
-function Rivals({ pair, list, choice, accountName, onToggle }: { pair: CounterLinkPair; list: LinkRival[] } & Omit<ListProps, "rivals" | "categoryName">) {
+/** Both bookings side by side, one labelled line per value; below each side the bookings that could take its place. */
+function Compare({ pair, alternatives, ...props }: { pair: CounterLinkPair; alternatives?: { out: LinkRival[]; in: LinkRival[] } } & DetailProps & Partial<ChoiceProps>) {
+    const altRow = LABELS.length + 2;
     return (
-        <div className="lr-rivals">
-            <p>
-                <b>Passt auch zu</b> · Einer der beiden passt auch zu den Umsätzen unten, wähle das richtige Paar. Bei diesem kommt die Gutschrift{" "}
-                {gapText(daysBetween(pair.out.bookingDate, pair.in.bookingDate))}; unten zählt der Abstand ab dem gemeinsamen Umsatz.
-            </p>
-            <ul>
-                {list.map((r) => {
-                    const on = isChosen(r.pair, choice);
-                    const shared = r.shared === "out" ? r.pair.out : r.pair.in;
-                    return (
-                        <li key={r.pair.key} className={on ? "on" : ""}>
-                            <label>
-                                <input
-                                    type="checkbox"
-                                    className="rv-check"
-                                    aria-label={`Stattdessen ${nameOf(r.pair.out)} (${accountName(r.pair.out.accountId)}) mit ${nameOf(r.pair.in)} (${accountName(r.pair.in.accountId)}) verknüpfen`}
-                                    checked={on}
-                                    onChange={() => onToggle(r.pair)}
-                                />
-                                <span className="rv-main">
-                                    <b>{nameOf(r.other)}</b>
-                                    <small>
-                                        {roleOf(r.other)} {gapText(r.days)} · {accountName(r.other.accountId)} · {dateText(r.other.bookingDate)} · zur selben {roleOf(shared)}
-                                    </small>
-                                    {r.other.remittance && r.other.remittance !== nameOf(r.other) && <small className="lr-purpose">{r.other.remittance}</small>}
-                                </span>
-                                <span className="rv-kind">{FEATURE[r.pair.feature].short}</span>
-                                <span className={`rv-state ${on ? "iris" : ""}`}>{on ? "gewählt" : ""}</span>
-                            </label>
-                        </li>
-                    );
-                })}
-            </ul>
+        <div className="lr-cmp">
+            {[pair.out, pair.in].map((s, i) => {
+                const col = i + 2;
+                const values = valuesOf(s, pair, props);
+                const others = alternatives && (i === 0 ? alternatives.out : alternatives.in);
+                return (
+                    <section key={s.transactionId} className={`lr-col ${i ? "in" : "out"}`} aria-label={roleOf(s)}>
+                        <h4 style={cell(1, col)}>{roleOf(s)}</h4>
+                        <dl>
+                            {LABELS.map((label, r) => (
+                                <div key={label}>
+                                    <dt style={cell(r + 2)}>{label}</dt>
+                                    <dd style={cell(r + 2, col)}>{values[r] || <span className="faint">—</span>}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                        {others && props.choice && props.onToggle && (
+                            <div className="lr-alts" style={cell(altRow, col)}>
+                                <p className="lr-alts-head">{i === 0 ? "Statt dieser Abbuchung, zur selben Gutschrift:" : "Statt dieser Gutschrift, zur selben Abbuchung:"}</p>
+                                {others.length ? (
+                                    <ul>
+                                        {others.map((r) => (
+                                            <Alternative key={r.pair.key} rival={r} pair={pair} {...props} choice={props.choice!} onToggle={props.onToggle!} />
+                                        ))}
+                                    </ul>
+                                ) : (
+                                    <p className="faint">keine</p>
+                                )}
+                            </div>
+                        )}
+                    </section>
+                );
+            })}
+            {alternatives && (
+                <p className="lr-alts-label" style={cell(altRow)}>
+                    Andere Möglichkeiten
+                </p>
+            )}
         </div>
     );
 }
 
-function PairList({ pairs, choice, rivals, accountName, categoryName, onToggle }: { pairs: CounterLinkPair[] } & ListProps) {
+/** Another pair for one of the two bookings; can be chosen instead, and unfolds to its own comparison. */
+function Alternative({ rival: r, pair, choice, onToggle, ...props }: { rival: LinkRival; pair: CounterLinkPair } & DetailProps & ChoiceProps) {
+    const [open, setOpen] = useState(false);
+    const on = isChosen(r.pair, choice);
+    const purpose = purposeOf(r.other);
+    return (
+        <li className={on ? "on" : ""}>
+            <div className="lr-alt">
+                <input
+                    type="checkbox"
+                    className="rv-check"
+                    aria-label={`Stattdessen ${nameOf(r.pair.out)} (${props.lookup.name(r.pair.out.accountId)}) mit ${nameOf(r.pair.in)} (${props.lookup.name(r.pair.in.accountId)}) verknüpfen`}
+                    checked={on}
+                    onChange={() => onToggle(r.pair)}
+                />
+                <button type="button" className="lr-alt-main" aria-expanded={open} onClick={() => setOpen(!open)}>
+                    <b>{nameOf(r.other)}</b>
+                    {purpose && <small className="lr-purpose">{purpose}</small>}
+                    <small>
+                        {props.lookup.name(r.other.accountId)} · {dateText(r.other.bookingDate)}
+                    </small>
+                    <small>
+                        {gapToShared(r)} (dieses Paar: {thisPairGap(pair)}) · {FEATURE[r.pair.feature]}
+                    </small>
+                </button>
+                <span className="rv-state iris">{on ? "gewählt" : ""}</span>
+            </div>
+            {open && (
+                <div className="lr-nested">
+                    <Compare pair={r.pair} {...props} />
+                    <p className="lr-reason">{reasonOf(r.pair, props.lookup)}</p>
+                </div>
+            )}
+        </li>
+    );
+}
+
+function stateOf(p: CounterLinkPair, others: number): { tone: string; text: string } {
+    if (p.sure) return { tone: "pos", text: "eindeutig" };
+    if (isExtended(p)) return { tone: "", text: others ? `erweitert · ${others}` : "erweitert" };
+    return { tone: "warn", text: `mehrdeutig · ${others}` };
+}
+
+function PairList({ pairs, choice, rivals, onToggle, ...props }: { pairs: CounterLinkPair[]; rivals: ReadonlyMap<string, LinkRival[]> } & DetailProps & ChoiceProps) {
     const ref = useRef<HTMLDivElement>(null);
     const [margin, setMargin] = useState(0);
     const [open, setOpen] = useState<string | null>(null);
@@ -111,50 +218,41 @@ function PairList({ pairs, choice, rivals, accountName, categoryName, onToggle }
         setMargin(ref.current ? ref.current.getBoundingClientRect().top + window.scrollY : 0);
     }, []);
     const v = useWindowVirtualizer({ count: pairs.length, estimateSize: () => 54, overscan: 12, scrollMargin: margin, getItemKey: (i) => pairs[i]!.key });
+    const { name } = props.lookup;
     return (
         <div ref={ref} className="vlist rv-list" style={{ height: v.getTotalSize() }}>
             {v.getVirtualItems().map((it) => {
                 const p = pairs[it.index]!;
                 const expanded = open === p.key;
                 const others = rivals.get(p.key) ?? [];
+                const state = stateOf(p, others.length);
                 return (
                     <div key={it.key} className="vrow" data-index={it.index} ref={(el) => v.measureElement(el)} style={{ transform: `translateY(${it.start - margin}px)` }}>
                         <div className="rv-line">
                             <input
                                 type="checkbox"
                                 className="rv-check"
-                                aria-label={`${nameOf(p.out)} (${accountName(p.out.accountId)}) mit ${nameOf(p.in)} (${accountName(p.in.accountId)}) verknüpfen`}
+                                aria-label={`${nameOf(p.out)} (${name(p.out.accountId)}) mit ${nameOf(p.in)} (${name(p.in.accountId)}) verknüpfen`}
                                 checked={isChosen(p, choice)}
                                 onChange={() => onToggle(p)}
                             />
                             <button type="button" className="rv-row lr-row" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : p.key)}>
-                                <Side side={p.out} account={accountName(p.out.accountId)} />
+                                <Side side={p.out} account={name(p.out.accountId)} />
                                 <Ic icon={ArrowRight} size={15} />
-                                <Side side={p.in} account={accountName(p.in.accountId)} />
-                                <span className="rv-kind">{FEATURE[p.feature].short}</span>
+                                <Side side={p.in} account={name(p.in.accountId)} />
+                                <span className="rv-kind">{FEATURE[p.feature]}</span>
                                 <span className="amt">{fmtSigned(p.in.amount)}</span>
-                                <span className={`rv-state ${p.sure ? "pos" : "warn"}`} title={others.length ? `Passt auch zu ${plural(others.length, "anderem Paar", "anderen Paaren")}` : undefined}>
-                                    {p.sure ? "eindeutig" : `mehrdeutig · ${others.length}`}
+                                <span className={`rv-state ${state.tone}`} title={others.length ? `Passt auch zu ${plural(others.length, "anderem Paar", "anderen Paaren")}` : undefined}>
+                                    {state.text}
                                 </span>
                             </button>
                         </div>
                         {expanded && (
-                            <div className="rv-details">
-                                <dl className="rv-fields">
-                                    {[p.out, p.in].map((s) => (
-                                        <div key={s.transactionId}>
-                                            <dt>
-                                                {roleOf(s)} · {accountName(s.accountId)} · {dateText(s.bookingDate)} · <span className="amt">{fmtSigned(s.amount)}</span>
-                                            </dt>
-                                            <dd>
-                                                {[s.counterparty, s.remittance].filter(Boolean).join(" · ") || "—"}
-                                                <SideFacts side={s} categoryName={categoryName} />
-                                            </dd>
-                                        </div>
-                                    ))}
-                                </dl>
-                                <p>{FEATURE[p.feature].text}</p>
-                                {others.length > 0 && <Rivals pair={p} list={others} choice={choice} accountName={accountName} onToggle={onToggle} />}
+                            <div className="lr-details">
+                                <Compare pair={p} alternatives={others.length ? alternativesOf(others) : undefined} choice={choice} onToggle={onToggle} {...props} />
+                                <p className="lr-reason">
+                                    <b>Warum dieses Paar:</b> {reasonOf(p, props.lookup)}
+                                </p>
                             </div>
                         )}
                     </div>
@@ -181,6 +279,8 @@ export function LinkRunPage() {
     const search = useQueryField("pairs");
     const groups = useGroups().data;
     const { index } = useCategoryIndex();
+    const setting = useLocalSetting("linkRunDays");
+    const [ranDays, setRanDays] = useState<LinkRunDays | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
@@ -188,7 +288,7 @@ export function LinkRunPage() {
     const guard = useLeaveGuard(linked === null && choice.size > 0, "Verknüpfen verlassen?", "Deine Auswahl geht verloren, verknüpft wird nichts.");
 
     const names = useMemo(() => new Map((accounts ?? []).map((a) => [a.id, a.name])), [accounts]);
-    const accountName = (id: number) => names.get(id) ?? "Konto";
+    const lookup = useMemo((): AccountLookup => ({ name: (id) => names.get(id) ?? "Konto", accounts: accounts ?? [] }), [names, accounts]);
     const pairs = useMemo(() => preview?.pairs ?? [], [preview]);
     const counts = useMemo(() => linkCounts(pairs), [pairs]);
     const rivals = useMemo(() => rivalsByKey(pairs), [pairs]);
@@ -197,9 +297,11 @@ export function LinkRunPage() {
     const { query } = search;
     const shown = useMemo(() => pairs.filter((p) => matchesFilter(p, filter) && matchTxQueryAny(query, targets.get(p.key)!)), [pairs, filter, query, targets]);
     const chosen = useMemo(() => chosenCount(pairs, choice), [pairs, choice]);
-    const selection = useMemo(() => shownState(shown, choice), [shown, choice]);
+    const selection = useMemo(() => shownState(shown, choice, filter === "extended"), [shown, choice, filter]);
     const scopeName = scopeItems.find((x) => x.value === scope)?.label ?? "Alle Konten";
-    const span = { scope, ...(from ? { from } : {}), ...(to ? { to } : {}) };
+    // The days of the check stay until the next one, whatever another tab chooses meanwhile
+    const days = preview && ranDays ? ranDays : setting;
+    const span = { scope, ...(from ? { from } : {}), ...(to ? { to } : {}), days };
 
     const check = async (keep?: LinkChoice) => {
         if (from && to && from > to) {
@@ -213,6 +315,7 @@ export function LinkRunPage() {
             const next = await call(routes.previewCounterLinks, { query: span });
             setChoice(keep ? carryChoice(next.pairs, keep) : NO_CHOICE);
             setPreview(next);
+            setRanDays(days);
             setFilter("all");
         } catch (err) {
             setError(errorText(err));
@@ -331,9 +434,24 @@ export function LinkRunPage() {
                                     />
                                 </Field>
                             </div>
+                            <div className="field">
+                                <span className="flabel" id="lr-days-label">
+                                    Erweitert: Abstand bis
+                                </span>
+                                <div className="seg" role="group" aria-labelledby="lr-days-label" aria-describedby="lr-days-hint" style={{ justifySelf: "start" }}>
+                                    {LINK_RUN_DAYS.map((d) => (
+                                        <button key={d} type="button" aria-pressed={setting === d} onClick={() => writeLocalSetting("linkRunDays", d)}>
+                                            {d} Tage
+                                        </button>
+                                    ))}
+                                </div>
+                                <p className="hint" id="lr-days-hint">
+                                    „Erweitert“ zeigt auch Paare, bei denen nur Betrag und Abstand passen, wie bei „Mit Umsatz verknüpfen“. Gezählt wird nach dem Tag der Bank.
+                                </p>
+                            </div>
                             <p className="muted small">
                                 Ohne Datum prüft MBM alle Umsätze. Gesucht wird wie beim Abruf: genau entgegengesetzter Betrag, dazu die IBAN eines eigenen Kontos oder der Hinweis auf
-                                PayPal. Kategorien ändert das nicht.
+                                PayPal. Was nur im Betrag passt, steht unter „Erweitert“ und ist nie vorausgewählt. Kategorien ändert das nicht.
                             </p>
                             {error && <Hint tone="bad">{error}</Hint>}
                         </section>
@@ -347,7 +465,7 @@ export function LinkRunPage() {
                     <div className="rv">
                         <div className="rv-head">
                             <span>
-                                <span><b>{scopeName}</b>{from || to ? ` · ${from ? `ab ${dateText(from)}` : ""}${from && to ? " " : ""}${to ? `bis ${dateText(to)}` : ""}` : ""}</span>
+                                <span><b>{scopeName}</b>{from || to ? ` · ${from ? `ab ${dateText(from)}` : ""}${from && to ? " " : ""}${to ? `bis ${dateText(to)}` : ""}` : ""} · erweitert bis {days} Tage</span>
                                 <small>{plural(pairs.length, "Paar", "Paare")} gefunden, noch ist nichts verknüpft</small>
                             </span>
                         </div>
@@ -372,17 +490,17 @@ export function LinkRunPage() {
                                         ref={(el) => {
                                             if (el) el.indeterminate = selection.some;
                                         }}
-                                        onChange={() => apply(toggleShown(pairs, shown, choice))}
+                                        onChange={() => apply(toggleShown(pairs, shown, choice, filter === "extended"))}
                                     />
                                     <span>Alle angezeigten</span>
                                 </label>
                                 <span className="faint small">
                                     {plural(shown.length, "Paar", "Paare")} · {selection.chosen.toLocaleString("de-DE")} gewählt
-                                    {selection.blocked > 0 && ` · ${selection.blocked.toLocaleString("de-DE")} mehrdeutig, einzeln wählen`}
+                                    {selection.blocked > 0 && ` · ${selection.blocked.toLocaleString("de-DE")} passen zu mehreren, einzeln wählen`}
                                 </span>
                             </div>
                             {shown.length ? (
-                                <PairList key={`${filter}`} pairs={shown} choice={choice} rivals={rivals} accountName={accountName} categoryName={categoryName} onToggle={toggle} />
+                                <PairList key={`${filter}`} pairs={shown} choice={choice} rivals={rivals} lookup={lookup} categoryName={categoryName} onToggle={toggle} />
                             ) : (
                                 <p className="muted rv-empty">{pairs.length ? "Kein Paar passt zur Suche." : "Keine Paare gefunden."}</p>
                             )}

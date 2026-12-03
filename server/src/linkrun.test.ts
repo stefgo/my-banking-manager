@@ -83,9 +83,70 @@ describe("preview", () => {
         expect((await preview(`?scope=account:${savings}&from=2026-10-20`)).pairs.map((p) => p.sure)).toEqual([false, false]);
     });
 
+    it("sends the bank's day, the reference and what a PayPal pair says", async () => {
+        const a = book(giro, "2026-10-05", -5000, { counterparty_iban: SAVINGS, reference: "E2E-1", original_amount: -5000, original_booking_date: "2026-10-01" });
+        const b = into("2026-10-02");
+        db().prepare("UPDATE transactions SET reference = 'NOTPROVIDED' WHERE id = ?").run(b);
+        const [p] = (await preview()).pairs;
+        expect(p).toMatchObject({ key: `${a}-${b}`, paypal: null, out: { bookingDate: "2026-10-05", bankDate: "2026-10-01", reference: "E2E-1" }, in: { bankDate: "2026-10-02", reference: "" } });
+    });
+
     it("refuses unknown parameters", async () => {
         expect((await api("GET", "/api/counter-links/preview?from=gestern")).status).toBe(400);
         expect((await api("GET", "/api/counter-links/preview?scope=alles")).status).toBe(400);
+        for (const days of ["0", "31", "1.5", "x"]) expect((await api("GET", `/api/counter-links/preview?days=${days}`)).status).toBe(400);
+    });
+});
+
+describe("extended search", () => {
+    const cashAccount = () => account("Bargeld", null);
+
+    it("adds pairs of opposite amounts within the days, by the bank's day, never chosen and only with days", async () => {
+        const cash = cashAccount();
+        const a = book(giro, "2026-10-01", -2000);
+        const b = book(cash, "2026-10-04", 2000);
+        book(cash, "2026-10-20", 2000); // too far
+        book(giro, "2026-10-02", 2000); // same account
+        const moved = book(savings, "2026-12-01", 2000, { original_amount: 2000, original_booking_date: "2026-09-29" });
+        expect(await keys()).toEqual([]);
+        const { pairs } = await preview("?days=3");
+        expect(pairs.map((p) => [p.key, p.feature, p.sure])).toEqual([
+            [`${a}-${moved}`, "amount", false],
+            [`${a}-${b}`, "amount", false],
+        ]);
+        expect(await keys("?days=2")).toEqual([`${a}-${moved}`]);
+    });
+
+    it("leaves out bookings already in a sure or ambiguous pair", async () => {
+        const cash = cashAccount();
+        const [a, b] = [out("2026-10-01"), into("2026-10-02")];
+        book(cash, "2026-10-01", 5000);
+        const [c1, c2, d] = [out("2026-11-01", -700), out("2026-11-03", -700), into("2026-11-02", 700)];
+        book(cash, "2026-11-02", -700);
+        book(cash, "2026-11-02", 700);
+        const pairs = (await preview("?days=7")).pairs.map((p) => [p.key, p.feature]);
+        expect(pairs).toEqual([
+            [`${c2}-${d}`, "iban"],
+            [`${c1}-${d}`, "iban"],
+            [`${a}-${b}`, "iban"],
+        ]);
+    });
+
+    it("applies the selection to the extended pairs and links only what was chosen", async () => {
+        const cash = cashAccount();
+        const a = book(giro, "2026-10-01", -2000);
+        const b = book(cash, "2026-10-02", 2000);
+        const c = book(giro, "2026-11-01", -3000);
+        const d = book(cash, "2026-11-01", 3000);
+        expect(await keys(`?days=7&from=2026-10-15`)).toEqual([`${c}-${d}`]);
+        const plan = await preview("?days=7");
+        expect(plan.planHash).not.toBe((await preview("?days=3")).planHash);
+        expect((await apply({ planHash: plan.planHash })).status).toBe(409);
+        expect((await apply({ days: 7, planHash: plan.planHash })).body).toEqual({ linked: 0 });
+        expect((await apply({ days: 7, planHash: plan.planHash, deviations: [{ key: `${a}-${b}`, selected: true }] })).body).toEqual({ linked: 1 });
+        const items = await all();
+        expect(items.find((x) => x.id === a)).toMatchObject({ counterTransactionId: b, counterAuto: true });
+        expect(items.find((x) => x.id === c)!.counterTransactionId).toBeNull();
     });
 });
 

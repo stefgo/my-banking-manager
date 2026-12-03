@@ -181,7 +181,18 @@ const SHOTS: Shot[] = [
             await page.getByRole("button", { name: "Paare suchen" }).click();
             await page.getByRole("button", { name: /^Mehrdeutig/ }).click();
             await page.locator(".lr-row").first().click();
-            await page.locator(".lr-rivals").waitFor();
+            await page.locator(".lr-alts").first().waitFor();
+        },
+    },
+    {
+        name: "umsaetze-verknuepfen-erweitert",
+        route: "/links/run",
+        themes: ["dark"],
+        prepare: async (page) => {
+            await page.getByRole("button", { name: "Paare suchen" }).click();
+            await page.getByRole("button", { name: /^Erweitert/ }).click();
+            await page.locator(".lr-row").nth(1).click();
+            await page.locator(".lr-alts").first().waitFor();
         },
     },
     { name: "einstellungen-geloeschte", route: "/settings?tab=deleted", themes: ["dark"] },

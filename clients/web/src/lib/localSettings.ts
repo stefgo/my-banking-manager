@@ -7,6 +7,10 @@ import { TxHeads } from "./txHead";
 export const COUNTER_DAYS = [3, 7, 15, 30, "all"] as const;
 const CounterDays = z.union([z.literal(3), z.literal(7), z.literal(15), z.literal(30), z.literal("all")]);
 export type CounterDays = z.infer<typeof CounterDays>;
+/** Without "all": over all days every amount would pair with every other. */
+export const LINK_RUN_DAYS = [3, 7, 15, 30] as const;
+const LinkRunDays = z.union([z.literal(3), z.literal(7), z.literal(15), z.literal(30)]);
+export type LinkRunDays = z.infer<typeof LinkRunDays>;
 
 /**
  * Settings this browser keeps for itself in localStorage. Only operating values without any bank
@@ -32,6 +36,8 @@ export const LOCAL_SETTINGS = {
     lastTxView: { schema: TxView.nullable(), default: null as TxView | null },
     /** Days around a booking in which "Mit Umsatz verknüpfen" looks for the other side. */
     counterDays: { schema: CounterDays, default: 7 as CounterDays },
+    /** Days apart of the extended search on the page "Umsätze verknüpfen". */
+    linkRunDays: { schema: LinkRunDays, default: 7 as LinkRunDays },
 } as const;
 
 export type LocalSettingKey = keyof typeof LOCAL_SETTINGS;

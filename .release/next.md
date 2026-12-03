@@ -33,7 +33,8 @@ Nothing inside an HTML comment is published.
 - **Umsätze verknüpfen:** Zwei vorhandene Umsätze auf verschiedenen eigenen Konten lassen sich als Gegenbuchung
   verknüpfen, auch zwischen zwei Bankkonten oder mit einer ergänzten PayPal-Abbuchung. „Mit Umsatz verknüpfen“
   in den Details schlägt Umsätze mit genau entgegengesetztem Betrag vor, wählbar 3, 7, 15 oder 30 Tage um das Datum
-  oder alle; die Wahl merkt sich der Browser, am Anfang sind es 7 Tage. Kategorien ändert das nicht. Sind in der
+  oder alle; die Wahl merkt sich der Browser, am Anfang sind es 7 Tage. Gezählt wird nach dem Tag der Bank, auch
+  wenn du einen Buchungstag geändert hast. Kategorien ändert das nicht. Sind in der
   Liste genau zwei passende Umsätze ausgewählt, geht es auch über die Auswahlleiste. Umsätze mit Gegenbuchung
   tragen in der Liste ein Symbol, `ist:verknüpft` in der Suche findet sie.
 - **Automatisch verknüpfen:** Der Abruf verknüpft Umsätze zwischen deinen Konten selbst, wenn einer die IBAN des
@@ -42,10 +43,14 @@ Nothing inside an HTML comment is published.
   Kategorien ändert das nicht, und im Zweifel bleibt ein Paar offen.
 - **Vorhandene Umsätze verknüpfen:** Einstellungen → Verknüpfungen schlägt in Schritten Paare unter den schon
   gespeicherten Umsätzen vor. Eindeutige sind vorausgewählt, bei mehrdeutigen wählst du; verknüpft wird erst nach
-  deiner Prüfung. „Alle angezeigten“ wählt auch mehrdeutige Paare, sobald die Suche sie so eingrenzt, dass keins
-  einen Umsatz mit einem anderen angezeigten teilt. Ein mehrdeutiges Paar nennt, mit wie vielen anderen es einen
-  Umsatz teilt; aufgeklappt zeigt „Passt auch zu“ diese Paare mit dem anderen Umsatz und dem Abstand in Tagen, zum
-  direkten Wählen. Die Details beider Umsätze nennen auch Buchungstext, IBAN der Gegenseite und Kategorie.
+  deiner Prüfung. „Erweitert“ zeigt dazu die Paare, die wie bei „Mit Umsatz verknüpfen“ nur im Betrag und im
+  Abstand passen (3, 7, 15 oder 30 Tage, wählbar im ersten Schritt); sie sind nie vorausgewählt. „Alle angezeigten“
+  wählt auch mehrdeutige Paare, sobald die Suche sie so eingrenzt, dass keins einen Umsatz mit einem anderen
+  angezeigten teilt; erweiterte nur im Filter „Erweitert“. Die Zeile zeigt neben der Gegenseite auch den Zweck. Aufgeklappt stehen beide Umsätze
+  nebeneinander, je Zeile Konto, Tag, Betrag, Gegenseite, Zweck, Buchungstext, IBAN der Gegenseite, Referenz und
+  Kategorie; ein Satz sagt, was für das Paar spricht. Passt einer der beiden auch zu anderen Umsätzen, stehen diese
+  unter „Andere Möglichkeiten“ in der Spalte des Umsatzes, den sie ersetzen würden, mit dem Abstand in Tagen, zum
+  Vergleichen und direkten Wählen.
 
 ### Verbessert
 
