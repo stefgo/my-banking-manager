@@ -252,6 +252,12 @@ Symbol und Farbe. Nur verschieben kannst du es dort nicht, das geht im Kontenbau
 Kontoinhaber oder Ansprechpartner. Ob der Kopf der Umsätze sie zeigt, wählst du
 [je Ansicht](umsaetze.md#eigene-anzeige-je-konto-gruppe-und-kategorie).
 
+Konten und Kontogruppen haben in den Infos außerdem **Termine**: eine Bezeichnung, ein Datum und
+auf Wunsch einen Betrag, etwa „Zinsbindung endet“ oder „Jahresgebühr“. Termine stehen immer nach
+Datum sortiert, vergangene blass. Eine Bezeichnung darf mehrmals vorkommen, etwa „Zinszahlung“ zu
+jedem Quartal. Die kommenden Termine zeigt die Karte
+[Termine](uebersicht.md#die-karten) in der Übersicht.
+
 **Vom Bankzugang lösen** (unter **Einstellungen → Konten**, Symbol in der Zeile des Kontos) macht
 aus einem Bankkonto ein Offline-Konto mit allen Buchungen oder löscht es; die Bank meldet es dann
 nicht mehr als neu.

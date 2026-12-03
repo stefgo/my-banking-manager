@@ -62,7 +62,7 @@ Klick auf das Bild öffnet es in voller Größe.
 | Daten | `TEXT` als `JJJJ-MM-TT` (Buchungstag, Wertstellung, Termine). |
 | Zeitpunkte | `TEXT` als ISO 8601 in UTC, Spalten auf `_at` (`created_at`, `fetched_at` …). |
 | Ja / Nein | `INTEGER` 0 oder 1; neuere Spalten mit `CHECK (x IN (0, 1))`. |
-| Strukturierte Werte | JSON in `TEXT` (`info_attributes`, `config`, `raw`, `extracts`, `edits`, `previous` …), geprüft mit den Zod-Schemas in `shared`. |
+| Strukturierte Werte | JSON in `TEXT` (`info_attributes`, `info_dates`, `config`, `raw`, `extracts`, `edits`, `previous` …), geprüft mit den Zod-Schemas in `shared`. |
 | Leer oder NULL | Neue Textspalten sind `NOT NULL DEFAULT ''`. NULL nur, wo „fehlt“ und „leer“ etwas anderes bedeuten; das steht dann in der Beschreibung. |
 | Symbole und Farben | `icon` und `color` sind Namen aus `shared/src/symbols.ts` bzw. der Palette (`violet`, `teal`, `neutral` …), keine Farbwerte. |
 | Reihenfolge | `position` ordnet Geschwister in Bäumen und Listen (Gruppen, Konten, Kategorien, Regeln, Karten). |
@@ -300,6 +300,7 @@ Ein Konto: Girokonto, Sparkonto, Kreditkarte, Darlehen, PayPal oder ein selbst g
 | `transactions_fetched_at` | TEXT |  | Letzter erfolgreicher Abruf der Buchungen; der nächste Abruf beginnt dort. *Seit 0009.* |
 | `refetch_all` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | 1: Der nächste Abruf reicht einmal so weit zurück, wie die Bank erlaubt. *Seit 0016.* |
 | `closed_on` | TEXT |  | Aufgelöst: der Tag, ab dem das Konto nicht mehr zählt und nicht mehr abgerufen wird; NULL: offen. *Seit 0019.* |
+| `info_dates` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, date, amount }]: eigene Termine, nach Datum sortiert; amount in Cent oder NULL. *Seit 0025.* |
 
 **Bedingungen:**
 
@@ -323,6 +324,7 @@ Baum der Kontogruppen in der Seitenleiste, beliebig tief.
 | `position` | INTEGER | `NOT NULL` | Reihenfolge unter Geschwistern. |
 | `info_attributes` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, value }]. |
 | `info_notes` | TEXT | `NOT NULL` `DEFAULT ''` |  |
+| `info_dates` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, date, amount }], wie bei `accounts`. *Seit 0025.* |
 
 #### `balances`
 

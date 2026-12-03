@@ -2047,6 +2047,7 @@ paths:
                             - cashflow
                             - upcoming
                             - category
+                            - dates
                         width:
                           type: integer
                           minimum: 1
@@ -2225,6 +2226,7 @@ paths:
                     - cashflow
                     - upcoming
                     - category
+                    - dates
                 width:
                   type: integer
                   minimum: 1
@@ -2272,6 +2274,7 @@ paths:
                       - cashflow
                       - upcoming
                       - category
+                      - dates
                   width:
                     type: integer
                     minimum: 1
@@ -2375,6 +2378,7 @@ paths:
                       - cashflow
                       - upcoming
                       - category
+                      - dates
                   width:
                     type: integer
                     minimum: 1
@@ -2525,6 +2529,7 @@ paths:
                         - cashflow
                         - upcoming
                         - category
+                        - dates
                     width:
                       type: integer
                       minimum: 1
@@ -2712,9 +2717,36 @@ paths:
                           type: string
                           maxLength: 10000
                           description: Free text, line breaks kept
+                        dates:
+                          default: []
+                          description: "Dates, sorted by date; a label may occur more than once. Missing in a change: none"
+                          maxItems: 50
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              key:
+                                type: string
+                                minLength: 1
+                                maxLength: 60
+                              date:
+                                type: string
+                              amount:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                                description: Optional amount in cents, signed
+                            required:
+                              - key
+                              - date
+                              - amount
+                            additionalProperties: false
                       required:
                         - attributes
                         - notes
+                        - dates
                       additionalProperties: false
                   required:
                     - id
@@ -2996,9 +3028,36 @@ paths:
                         type: string
                         maxLength: 10000
                         description: Free text, line breaks kept
+                      dates:
+                        default: []
+                        description: "Dates, sorted by date; a label may occur more than once. Missing in a change: none"
+                        maxItems: 50
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            key:
+                              type: string
+                              minLength: 1
+                              maxLength: 60
+                            date:
+                              type: string
+                            amount:
+                              anyOf:
+                                - type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                - type: "null"
+                              description: Optional amount in cents, signed
+                          required:
+                            - key
+                            - date
+                            - amount
+                          additionalProperties: false
                     required:
                       - attributes
                       - notes
+                      - dates
                     additionalProperties: false
                 required:
                   - id
@@ -3161,6 +3220,31 @@ paths:
                       type: string
                       maxLength: 10000
                       description: Free text, line breaks kept
+                    dates:
+                      default: []
+                      description: "Dates, sorted by date; a label may occur more than once. Missing in a change: none"
+                      maxItems: 50
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          key:
+                            type: string
+                            minLength: 1
+                            maxLength: 60
+                          date:
+                            type: string
+                          amount:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                            description: Optional amount in cents, signed
+                        required:
+                          - key
+                          - date
+                          - amount
                   required:
                     - attributes
                     - notes
@@ -3306,9 +3390,36 @@ paths:
                         type: string
                         maxLength: 10000
                         description: Free text, line breaks kept
+                      dates:
+                        default: []
+                        description: "Dates, sorted by date; a label may occur more than once. Missing in a change: none"
+                        maxItems: 50
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            key:
+                              type: string
+                              minLength: 1
+                              maxLength: 60
+                            date:
+                              type: string
+                            amount:
+                              anyOf:
+                                - type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                - type: "null"
+                              description: Optional amount in cents, signed
+                          required:
+                            - key
+                            - date
+                            - amount
+                          additionalProperties: false
                     required:
                       - attributes
                       - notes
+                      - dates
                     additionalProperties: false
                 required:
                   - id
@@ -3635,9 +3746,36 @@ paths:
                           type: string
                           maxLength: 10000
                           description: Free text, line breaks kept
+                        dates:
+                          default: []
+                          description: "Dates, sorted by date; a label may occur more than once. Missing in a change: none"
+                          maxItems: 50
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              key:
+                                type: string
+                                minLength: 1
+                                maxLength: 60
+                              date:
+                                type: string
+                              amount:
+                                anyOf:
+                                  - type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                                description: Optional amount in cents, signed
+                            required:
+                              - key
+                              - date
+                              - amount
+                            additionalProperties: false
                       required:
                         - attributes
                         - notes
+                        - dates
                       additionalProperties: false
                   required:
                     - id
@@ -3998,9 +4136,36 @@ paths:
                         type: string
                         maxLength: 10000
                         description: Free text, line breaks kept
+                      dates:
+                        default: []
+                        description: "Dates, sorted by date; a label may occur more than once. Missing in a change: none"
+                        maxItems: 50
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            key:
+                              type: string
+                              minLength: 1
+                              maxLength: 60
+                            date:
+                              type: string
+                            amount:
+                              anyOf:
+                                - type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                - type: "null"
+                              description: Optional amount in cents, signed
+                          required:
+                            - key
+                            - date
+                            - amount
+                          additionalProperties: false
                     required:
                       - attributes
                       - notes
+                      - dates
                     additionalProperties: false
                 required:
                   - id
@@ -4182,6 +4347,31 @@ paths:
                       type: string
                       maxLength: 10000
                       description: Free text, line breaks kept
+                    dates:
+                      default: []
+                      description: "Dates, sorted by date; a label may occur more than once. Missing in a change: none"
+                      maxItems: 50
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          key:
+                            type: string
+                            minLength: 1
+                            maxLength: 60
+                          date:
+                            type: string
+                          amount:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                            description: Optional amount in cents, signed
+                        required:
+                          - key
+                          - date
+                          - amount
                   required:
                     - attributes
                     - notes
@@ -4388,9 +4578,36 @@ paths:
                         type: string
                         maxLength: 10000
                         description: Free text, line breaks kept
+                      dates:
+                        default: []
+                        description: "Dates, sorted by date; a label may occur more than once. Missing in a change: none"
+                        maxItems: 50
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            key:
+                              type: string
+                              minLength: 1
+                              maxLength: 60
+                            date:
+                              type: string
+                            amount:
+                              anyOf:
+                                - type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                - type: "null"
+                              description: Optional amount in cents, signed
+                          required:
+                            - key
+                            - date
+                            - amount
+                          additionalProperties: false
                     required:
                       - attributes
                       - notes
+                      - dates
                     additionalProperties: false
                 required:
                   - id
@@ -4688,9 +4905,36 @@ paths:
                         type: string
                         maxLength: 10000
                         description: Free text, line breaks kept
+                      dates:
+                        default: []
+                        description: "Dates, sorted by date; a label may occur more than once. Missing in a change: none"
+                        maxItems: 50
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            key:
+                              type: string
+                              minLength: 1
+                              maxLength: 60
+                            date:
+                              type: string
+                            amount:
+                              anyOf:
+                                - type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                - type: "null"
+                              description: Optional amount in cents, signed
+                          required:
+                            - key
+                            - date
+                            - amount
+                          additionalProperties: false
                     required:
                       - attributes
                       - notes
+                      - dates
                     additionalProperties: false
                 required:
                   - id
@@ -4940,9 +5184,36 @@ paths:
                         type: string
                         maxLength: 10000
                         description: Free text, line breaks kept
+                      dates:
+                        default: []
+                        description: "Dates, sorted by date; a label may occur more than once. Missing in a change: none"
+                        maxItems: 50
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            key:
+                              type: string
+                              minLength: 1
+                              maxLength: 60
+                            date:
+                              type: string
+                            amount:
+                              anyOf:
+                                - type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                - type: "null"
+                              description: Optional amount in cents, signed
+                          required:
+                            - key
+                            - date
+                            - amount
+                          additionalProperties: false
                     required:
                       - attributes
                       - notes
+                      - dates
                     additionalProperties: false
                 required:
                   - id
