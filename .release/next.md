@@ -21,6 +21,10 @@ Nothing inside an HTML comment is published.
   Nulllinie hin eingefärbt, auch bei negativem Saldo; liegt sie im Ausschnitt, ist sie eingezeichnet. „So entsteht die Prognose“ zeigt
   jeden Posten. Für den Betrag je Tag und die Fehlertoleranz braucht MBM 13 Wochen Umsätze. Berechnet wird
   alles auf deinem Server, gespeichert wird nichts davon.
+- **Maximale Breite:** Unter Einstellungen → Profil wählst du, wie breit die Seite auf einem breiten
+  Bildschirm höchstens wird: Standard (1460 Pixel), 1760, 2080, 2400 Pixel oder die volle Breite. Die
+  Wahl gilt in jedem Browser, in dem du dich anmeldest; `profileDefaults.web.maxWidth` in `config.yaml` setzt
+  den Startwert.
 - **Regeln für Kontogruppen:** „Gilt für“ einer Regel nimmt neben einzelnen Konten auch Kontogruppen an,
   beliebig gemischt. Eine Gruppe steht immer für alle Konten, die gerade in ihr und ihren Untergruppen
   liegen. Löst du sie auf, gilt die Regel weiter für dieselben Konten.
@@ -77,5 +81,8 @@ Nothing inside an HTML comment is published.
   für seinen eigenen Benutzer an (`600`) und schränkt beim Start das Datenverzeichnis auf `700` ein, auch ein
   schon vorhandenes. Bisher waren sie je nach System für andere Benutzer lesbar. Kann er die Rechte nicht
   ändern, steht eine Warnung im Log. Siehe Technische Details → Dateirechte.
+- **Details auf breiten Bildschirmen:** Öffnest du die Details eines Umsatzes oder Auftrags, bleibt die
+  Seite stehen, solange rechts daneben Platz ist. Bisher rückte sie ganz nach rechts an die Details, auf
+  einem 4K-Bildschirm um mehr als 700 Pixel.
 - **Reihenfolge in der Seitenleiste:** „Suchen“ steht jetzt etwas abgesetzt unter der Navigation:
   Übersicht, Umsätze, Überweisen, Aufträge, Suchen. Das gilt auch für die eingeklappte Symbolleiste.

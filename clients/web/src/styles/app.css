@@ -137,7 +137,8 @@ p { margin: 0; }
     display: grid;
     grid-template-columns: var(--sb-w, 272px) 12px minmax(0, 1fr);
     column-gap: 10px;
-    max-width: 1460px;
+    /* "Maximale Breite" in the profile sets --app-max; 100% for the full width */
+    max-width: var(--app-max, 1460px);
     min-height: 100%;
     margin: 0 auto;
     padding-left: max(16px, env(safe-area-inset-left, 0px));
@@ -894,7 +895,11 @@ a.mini { text-decoration: none; }
 }
 /* From 1280px the details are a panel beside the list: no scrim, the page makes room */
 :root { --insp-w: min(420px, 32vw); }
-.app.with-inspector { margin-right: var(--insp-w); }
+/* The page stays centred while the panel fits into the free space on the right; otherwise it moves only as far as needed */
+.app.with-inspector {
+    margin-left: max(0px, min((100% - var(--app-max, 1460px)) / 2, 100% - var(--app-max, 1460px) - var(--insp-w)));
+    margin-right: var(--insp-w);
+}
 .drawer.panel { width: var(--insp-w); box-shadow: none; z-index: 30; }
 .drawer.panel:focus-visible { outline: 2px solid var(--iris); outline-offset: -2px; }
 .d-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
