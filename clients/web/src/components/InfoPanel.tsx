@@ -1,12 +1,14 @@
 import { Copy, NotebookPen, NotebookText } from "lucide-react";
-import type { Info } from "@mbm/shared";
+import { todayIso, type InfoDate } from "@mbm/shared";
 import { copyText } from "../lib/clipboard";
-import { hasInfo } from "../lib/info";
+import { dateText } from "../lib/format";
+import { hasInfo, type AnyInfo } from "../lib/info";
+import { Amt } from "./common";
 import { Ic } from "./icons";
 
 /** "Infos" in the header of the transaction list: shows and hides the panel below. */
-export function InfoToggle({ info, open, onToggle }: { info: Info; open: boolean; onToggle: () => void }) {
-    const n = info.attributes.length;
+export function InfoToggle({ info, open, onToggle }: { info: AnyInfo; open: boolean; onToggle: () => void }) {
+    const n = info.attributes.length + (info.dates?.length ?? 0);
     const note = info.notes.trim() !== "";
     return (
         <button className="btn btn-sm" aria-pressed={open} onClick={onToggle}>
@@ -23,12 +25,12 @@ export function InfoToggle({ info, open, onToggle }: { info: Info; open: boolean
     );
 }
 
-/** The label/value pairs and the note of an account, a group or a category. */
-export function InfoPanel({ info, onEdit }: { info: Info; onEdit: () => void }) {
+/** The label/value pairs, the dates and the note of an account, a group or a category. */
+export function InfoPanel({ info, onEdit }: { info: AnyInfo; onEdit: () => void }) {
     if (!hasInfo(info)) {
         return (
             <div className="info-panel info-empty">
-                <p className="muted small">Noch keine Infos, etwa Kundennummer, Ansprechpartner oder eine Notiz.</p>
+                <p className="muted small">Noch keine Infos, etwa Kundennummer, Ansprechpartner{info.dates ? ", Termine" : ""} oder eine Notiz.</p>
                 <button className="btn btn-sm" onClick={onEdit}>
                     <Ic icon={NotebookPen} size={14} />
                     Infos hinzufügen
@@ -37,25 +39,32 @@ export function InfoPanel({ info, onEdit }: { info: Info; onEdit: () => void }) 
         );
     }
     const notes = info.notes.trim();
+    const dates = info.dates ?? [];
+    const main = info.attributes.length > 0 || dates.length > 0;
     return (
         <div className="info-panel">
-            <div className={`info-cols ${info.attributes.length && notes ? "two" : ""}`}>
-                {info.attributes.length > 0 && (
-                    <dl className="d-list info-list">
-                        {info.attributes.map((a) => (
-                            <div key={a.key}>
-                                <dt>{a.key}</dt>
-                                <dd>
-                                    <span className="info-val">{a.value || <span className="faint">–</span>}</span>
-                                    {a.value && (
-                                        <button className="copy" aria-label={`${a.key} kopieren`} title="Kopieren" onClick={() => copyText(a.value)}>
-                                            <Ic icon={Copy} size={14} />
-                                        </button>
-                                    )}
-                                </dd>
-                            </div>
-                        ))}
-                    </dl>
+            <div className={`info-cols ${main && notes ? "two" : ""}`}>
+                {main && (
+                    <div className="info-main">
+                        {info.attributes.length > 0 && (
+                            <dl className="d-list info-list">
+                                {info.attributes.map((a) => (
+                                    <div key={a.key}>
+                                        <dt>{a.key}</dt>
+                                        <dd>
+                                            <span className="info-val">{a.value || <span className="faint">–</span>}</span>
+                                            {a.value && (
+                                                <button className="copy" aria-label={`${a.key} kopieren`} title="Kopieren" onClick={() => copyText(a.value)}>
+                                                    <Ic icon={Copy} size={14} />
+                                                </button>
+                                            )}
+                                        </dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        )}
+                        {dates.length > 0 && <InfoDates dates={dates} />}
+                    </div>
                 )}
                 {notes && (
                     <div className="info-note">
@@ -70,6 +79,25 @@ export function InfoPanel({ info, onEdit }: { info: Info; onEdit: () => void }) 
                     Bearbeiten
                 </button>
             </div>
+        </div>
+    );
+}
+
+/** The dates, past ones dimmed. */
+function InfoDates({ dates }: { dates: InfoDate[] }) {
+    const today = todayIso();
+    return (
+        <div className="info-dates">
+            <span className="label">Termine</span>
+            <ul>
+                {dates.map((d, i) => (
+                    <li key={i} className={d.date < today ? "past" : undefined}>
+                        <span className="info-dday">{dateText(d.date)}</span>
+                        <span className="info-dkey">{d.key}</span>
+                        {d.amount !== null && <Amt cents={d.amount} signed />}
+                    </li>
+                ))}
+            </ul>
         </div>
     );
 }

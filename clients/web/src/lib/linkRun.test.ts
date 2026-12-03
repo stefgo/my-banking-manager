@@ -162,7 +162,7 @@ describe("the rivals of ambiguous pairs", () => {
 });
 
 describe("search among the pairs", () => {
-    const NO_INFO = { attributes: [], notes: "" };
+    const NO_INFO = { attributes: [], notes: "", dates: [] };
     const accounts = [
         { id: 1, name: "Girokonto", iban: "DE02120300000000202051", groupId: 10 },
         { id: 2, name: "PayPal", iban: null, groupId: null },

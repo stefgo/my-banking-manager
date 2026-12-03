@@ -19,6 +19,7 @@ const CARD_HINTS: Record<CardType, string> = {
     cashflow: "Eingänge und Ausgaben eines Zeitraums, ohne Umbuchungen",
     upcoming: "Anstehende Termin- und Daueraufträge",
     category: "Summe einer Kategorie im Zeitraum, aufgeteilt nach Unterkategorien",
+    dates: "Kommende Termine aus den Infos der Konten und Kontogruppen",
 };
 
 const GROUP_FILTER_LABELS: Record<CardGroupFilter, string> = { show: "Anzeigen", only: "Nur diese", hide: "Ausblenden" };
@@ -193,6 +194,18 @@ function CardForm({ card }: { card: Card }) {
                         <label className="flabel" htmlFor="cd-days">Zeitraum (Tage)</label>
                         <input className="inp inp-sm" id="cd-days" type="number" min={7} max={90} value={Number(cfg.days)} onChange={(e) => set("days", Math.min(90, Math.max(7, Number(e.target.value) || 30)))} />
                     </div>
+                )}
+                {card.type === "dates" && (
+                    <>
+                        <div className="field">
+                            <label className="flabel" htmlFor="cd-days">Zeitraum (Tage)</label>
+                            <input className="inp inp-sm" id="cd-days" type="number" min={7} max={365} value={Number(cfg.days)} onChange={(e) => set("days", Math.min(365, Math.max(7, Number(e.target.value) || 90)))} />
+                        </div>
+                        <div className="field">
+                            <label className="flabel" htmlFor="cd-count">Anzahl</label>
+                            <input className="inp inp-sm" id="cd-count" type="number" min={1} max={20} value={Number(cfg.count)} onChange={(e) => set("count", Math.min(20, Math.max(1, Number(e.target.value) || 5)))} />
+                        </div>
+                    </>
                 )}
                 <div className="actions">
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>Abbrechen</button>

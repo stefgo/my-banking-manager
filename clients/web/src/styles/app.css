@@ -860,6 +860,13 @@ a.mini { text-decoration: none; }
 .info-list > div { grid-template-columns: minmax(96px, 36%) minmax(0, 1fr); padding: 9px 0; }
 .info-list dt { overflow-wrap: anywhere; }
 .info-val { white-space: pre-wrap; }
+.info-main { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.info-dates { display: grid; gap: 8px; min-width: 0; }
+.info-dates ul { list-style: none; margin: 0; padding: 0; display: grid; border-top: 1px solid var(--line-soft); }
+.info-dates li { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line-soft); font-size: 13.5px; align-items: center; }
+.info-dates li.past { opacity: 0.55; }
+.info-dday { color: var(--faint); font-variant-numeric: tabular-nums; }
+.info-dkey { overflow-wrap: anywhere; }
 .info-note { display: grid; gap: 8px; align-content: start; min-width: 0; }
 .info-note p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13.5px; line-height: 1.55; max-height: 18em; overflow-y: auto; }
 .info-form { display: grid; gap: 18px; }
@@ -870,6 +877,9 @@ a.mini { text-decoration: none; }
 .info-ebtns { display: flex; gap: 2px; }
 .info-ebtns .mini:disabled { opacity: 0.35; cursor: default; background: transparent; }
 .info-err { grid-column: 2 / -1; }
+.info-drow { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 1.4fr) auto; gap: 6px 8px; align-items: center; }
+.info-drow .info-err { grid-column: 1 / -1; }
+.inp.info-damount { text-align: right; }
 .info-add { justify-self: start; margin-top: 2px; }
 .info-add:disabled { color: var(--faint); cursor: default; text-decoration: none; }
 .inp.info-notes { height: auto; min-height: 140px; padding: 11px 14px; font: inherit; font-size: 14.5px; line-height: 1.5; resize: vertical; }
@@ -883,6 +893,9 @@ a.mini { text-decoration: none; }
     .info-erow > :nth-child(3) { grid-column: 1; grid-row: 2; }
     .info-ebtns { grid-column: 2; grid-row: 1 / span 2; flex-direction: column; }
     .info-err { grid-column: 1 / -1; }
+    .info-drow { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; padding-bottom: 8px; border-bottom: 1px solid var(--line-soft); }
+    .info-drow > :nth-child(1) { grid-column: 1 / span 2; grid-row: 1; }
+    .info-drow .info-ebtns { grid-column: 3; grid-row: 1 / span 2; flex-direction: column; }
 }
 
 /* ---------- Overlays ---------- */

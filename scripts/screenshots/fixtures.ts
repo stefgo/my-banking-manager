@@ -48,6 +48,8 @@ export const TIMEZONE = "Europe/Berlin";
 
 const at = (date: string, time = "08:00:00") => `${date}T${time}.000Z`;
 const NO_INFO = { attributes: [], notes: "" };
+/** Accounts and groups also hold dates. */
+const NO_ACCOUNT_INFO = { ...NO_INFO, dates: [] };
 
 // ---------- Users and the signed-in session ----------
 
@@ -68,9 +70,9 @@ export const devices = [
 // ---------- Account groups and accounts ----------
 
 export const groups: AccountGroup[] = [
-    { id: 1, parentId: null, name: "Privat", icon: "user", color: "neutral", position: 0, info: NO_INFO },
-    { id: 2, parentId: 1, name: "Alltag", icon: "wallet-cards", color: "neutral", position: 0, info: NO_INFO },
-    { id: 3, parentId: 1, name: "Rücklagen", icon: "layers", color: "neutral", position: 1, info: NO_INFO },
+    { id: 1, parentId: null, name: "Privat", icon: "user", color: "neutral", position: 0, info: NO_ACCOUNT_INFO },
+    { id: 2, parentId: 1, name: "Alltag", icon: "wallet-cards", color: "neutral", position: 0, info: NO_ACCOUNT_INFO },
+    { id: 3, parentId: 1, name: "Rücklagen", icon: "layers", color: "neutral", position: 1, info: NO_ACCOUNT_INFO },
 ];
 
 interface AccountSeed {
@@ -467,7 +469,12 @@ export const accounts: Account[] = ACCOUNT_SEEDS.map((s) => {
         pendingCount: pending.length,
         transactionCount: own.length,
         createdAt: at("2026-05-02", "17:30:00"),
-        info: s.id === GIRO ? { attributes: [{ key: "Kontoinhaber", value: "Alex und Sam Beispiel" }], notes: "" } : NO_INFO,
+        info:
+            s.id === GIRO
+                ? { attributes: [{ key: "Kontoinhaber", value: "Alex und Sam Beispiel" }], notes: "", dates: [{ key: "Kontoführung", date: "2026-12-30", amount: -1290 }] }
+                : s.id === SAVINGS
+                  ? { ...NO_ACCOUNT_INFO, dates: [{ key: "Zinsaktion endet", date: "2027-01-31", amount: null }] }
+                  : NO_ACCOUNT_INFO,
     };
 });
 

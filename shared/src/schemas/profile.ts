@@ -60,7 +60,7 @@ export const ClientQuery = z.object({ client: ClientKind.default("web") });
 export const AccountScope = z.string().regex(/^(all|group:\d+|account:\d+)$/, "Konto, Gruppe oder alle");
 export type AccountScope = z.infer<typeof AccountScope>;
 
-export const CARD_TYPES = ["balance", "recent", "groups", "cashflow", "upcoming", "category"] as const;
+export const CARD_TYPES = ["balance", "recent", "groups", "cashflow", "upcoming", "category", "dates"] as const;
 export type CardType = (typeof CARD_TYPES)[number];
 
 export const CARD_LABELS: Record<CardType, string> = {
@@ -70,6 +70,7 @@ export const CARD_LABELS: Record<CardType, string> = {
     cashflow: "Eingänge und Ausgaben",
     upcoming: "Demnächst",
     category: "Kategorie im Monat",
+    dates: "Termine",
 };
 
 export const CardPeriod = z.enum(["month", "lastMonth", "30", "90"]);
@@ -114,6 +115,12 @@ export const CARD_CONFIGS = {
         scope: AccountScope.default("all"),
         period: CardPeriod.default("month"),
     }),
+    /** Dates from the own information of accounts and groups. */
+    dates: z.object({
+        scope: AccountScope.default("all"),
+        count: z.number().int().min(1).max(20).default(5),
+        days: z.number().int().min(7).max(365).default(90),
+    }),
 } as const;
 
 /** Overview grid: 12 columns, rows of a fixed height (see the web client's `.card-grid`). */
@@ -133,6 +140,7 @@ export const CARD_SIZES: Record<CardType, { width: number; minWidth: number; min
     cashflow: { width: 4, minWidth: 3, minHeight: 2 },
     upcoming: { width: 4, minWidth: 3, minHeight: 2 },
     category: { width: 4, minWidth: 3, minHeight: 3 },
+    dates: { width: 4, minWidth: 3, minHeight: 2 },
 };
 
 /** Raises a size below the type's minimum to that minimum. */

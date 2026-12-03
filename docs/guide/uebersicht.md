@@ -17,6 +17,7 @@ zusammenstellt.
 | **Eingänge und Ausgaben** | Summen im Monat, Vormonat oder in 30 bzw. 90 Tagen, ohne Umbuchungen zwischen eigenen Konten und ohne [zurückgegebene Lastschriften](umsaetze.md#details-eines-umsatzes). Ein Klick auf einen Betrag oder auf **Umsätze** zeigt, was darin steckt. |
 | **Demnächst** | Die nächsten Termine der Dauer- und Terminaufträge |
 | **Kategorie im Monat** | Die Summe einer Kategorie im gewählten Zeitraum, ohne zurückgegebene Lastschriften. Ein Klick darauf zeigt die Umsätze der Kategorie in diesem Zeitraum. |
+| **Termine** | Die kommenden [Termine](konten.md#konten-ordnen) aus den Infos der Konten und Kontogruppen, standardmäßig die nächsten 90 Tage. Für eine Gruppe zählen auch ihre Untergruppen und deren Konten, aufgelöste Konten nicht. Ein Klick auf einen Termin zeigt die Umsätze des Kontos oder der Gruppe mit aufgeklappten Infos. |
 
 [Aufgelöste Konten](konten.md#konto-auflösen) zählen in keinem Saldo mit. Ohne ein offenes Konto
 zeigen „Saldo mit Verlauf“ und „Kontogruppen“ keinen Betrag.
