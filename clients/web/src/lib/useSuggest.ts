@@ -4,6 +4,7 @@
 
 import { useId, useMemo, useState, type KeyboardEvent, type RefObject, type SyntheticEvent } from "react";
 import { useAccounts, useCategoryIndex } from "./queries";
+import type { QueryMode } from "./queryMode";
 import { applySuggestion, suggest, type Suggestion } from "./suggest";
 
 export interface SuggestList {
@@ -13,7 +14,7 @@ export interface SuggestList {
     take: (i: number) => void;
 }
 
-export function useSuggest({ value, onChange, inputRef, mode = "search" }: { value: string; onChange: (text: string) => void; inputRef: RefObject<HTMLInputElement | null>; mode?: "search" | "rule" }) {
+export function useSuggest({ value, onChange, inputRef, mode = "search" }: { value: string; onChange: (text: string) => void; inputRef: RefObject<HTMLInputElement | null>; mode?: QueryMode }) {
     const accounts = useAccounts().data;
     const { index } = useCategoryIndex();
     const ctx = useMemo(() => ({ categories: [...index.byId.values()].map((c) => c.name), accounts: (accounts ?? []).map((a) => a.name), mode }), [index, accounts, mode]);

@@ -43,6 +43,12 @@ Nothing inside an HTML comment is published.
 
 ### Verbessert
 
+- **Suche beim Import und beim Verknüpfen:** Die Suchfelder im Import-Schritt „Prüfen“ und in „Umsätze
+  verknüpfen“ verstehen jetzt dieselbe Syntax wie die Umsatzliste: Felder wie `gegenseite:`, `iban:`,
+  `konto:` und `kategorie:`, Betrag und Datum mit `>` und `<`, `UND`, `ODER`, `NICHT` und Klammern. Dazu
+  gibt es die Hilfe am ⓘ, Vorschläge beim Tippen und einen Hinweis bei einer ungültigen Eingabe. Beim
+  Verknüpfen gilt jeder Begriff, wenn er auf einen der beiden Umsätze passt, etwa
+  `konto:giro konto:paypal`. Die Suche beim Verknüpfen achtet nicht mehr auf Akzente und ß.
 - **Kategorien nur noch über Regeln:** Der Abruf gibt Überweisungen zwischen eigenen Konten und Buchungen bei PayPal
   keine Kategorie mehr von selbst; die Einstellung „Vorbelegung für Gegenbuchungen“ an den Kategorien entfällt. Regeln
   gelten dafür jetzt auch für Buchungen, die MBM bei PayPal ergänzt, und für PayPals Rückzahlungen, Auszahlungen und

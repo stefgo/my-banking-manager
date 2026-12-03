@@ -1,12 +1,16 @@
-import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Search, X } from "lucide-react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import type { ImportFillField, ImportPreview } from "@mbm/shared";
+import { matchTxQuery, type ImportFillField, type ImportPreview } from "@mbm/shared";
 import { dateText, fmtSigned, plural } from "../../lib/format";
-import { categoryChange, matchesFilter, matchesSearch, parseReviewSearch, reviewCounts, reviewOutcome, rowCheck, rowDiffers, rowFills, rowFillsCategory, rowFillsFields, setRowPart, shownSelection, toggleRow, toggleShown, type CategoryChange, type ReviewChoice, type ReviewFilter, type RowPart } from "../../lib/importFormat";
+import { useAccounts, useGroups } from "../../lib/queries";
+import { accountPathOf } from "../../lib/querytarget";
+import { useQueryField } from "../../lib/useQueryField";
+import { categoryChange, matchesFilter, reviewCounts, reviewTarget, reviewOutcome, rowCheck, rowDiffers, rowFills, rowFillsCategory, rowFillsFields, setRowPart, shownSelection, toggleRow, toggleShown, type CategoryChange, type ReviewChoice, type ReviewFilter, type RowPart } from "../../lib/importFormat";
 import { categoryPath, type CategoryIndex } from "../../lib/tree";
 import { Button, Hint } from "../common";
 import { Ic } from "../icons";
+import { QueryField } from "../QueryField";
 
 type Row = ImportPreview["rows"][number];
 
@@ -203,6 +207,7 @@ function ReviewList({ rows, index, choice, onToggle, onPart }: { rows: Row[]; in
 export function ImportReview({
     preview,
     index,
+    accountId,
     fileName,
     accountName,
     formatName,
@@ -215,6 +220,7 @@ export function ImportReview({
 }: {
     preview: ImportPreview;
     index: CategoryIndex;
+    accountId: number;
     fileName: string;
     accountName: string;
     formatName: string;
@@ -229,10 +235,16 @@ export function ImportReview({
     const counts = useMemo(() => reviewCounts(rows), [rows]);
     // A file with nothing but conflicts opens where they can be decided
     const [filter, setFilter] = useState<ReviewFilter>(() => (!counts.changes && counts.differs ? "differs" : "changes"));
-    const [search, setSearch] = useState("");
-    const needle = useDeferredValue(search);
-    const query = useMemo(() => parseReviewSearch(needle), [needle]);
-    const shown = useMemo(() => rows.filter((r) => matchesFilter(r, filter) && matchesSearch(r, query)), [rows, filter, query]);
+    const search = useQueryField("import");
+    const accounts = useAccounts().data;
+    const groups = useGroups().data;
+    // Built once per preview, not on every key
+    const targets = useMemo(() => {
+        const { path, iban } = accountPathOf(accountId, accounts ?? [], groups ?? []);
+        return new Map(rows.map((r) => [r.line, reviewTarget(r, { index, accountPath: path, accountIban: iban })]));
+    }, [rows, index, accountId, accounts, groups]);
+    const { query } = search;
+    const shown = useMemo(() => rows.filter((r) => matchesFilter(r, filter) && matchTxQuery(query, targets.get(r.line)!)), [rows, filter, query, targets]);
     const outcome = useMemo(() => reviewOutcome(rows, choice), [rows, choice]);
     const selection = useMemo(() => shownSelection(shown, filter, choice), [shown, filter, choice]);
     const { missing, create, changes, blocked, affected } = outcome;
@@ -243,7 +255,7 @@ export function ImportReview({
     ].filter(Boolean).join(", ");
     const replaces = changes ? `${plural(changes, "Kategorie", "Kategorien")} ersetzen (nicht rückgängig)` : "";
     const nothing = counts.differs ? "Hier gibt es nichts zu übernehmen. Abweichende Kategorien stehen unter „Abweichend“." : "Diese Datei ändert nichts: Alle Umsätze sind schon vorhanden.";
-    const empty = needle.trim() ? "Keine Zeile passt zur Suche." : filter === "changes" ? nothing : "Keine Zeilen.";
+    const empty = search.active ? "Keine Zeile passt zur Suche." : filter === "changes" ? nothing : "Keine Zeilen.";
     const setPart = (r: Row, part: RowPart, on: boolean) => onChoice(setRowPart([r], part, on, choice));
 
     return (
@@ -255,33 +267,7 @@ export function ImportReview({
                 </span>
             </div>
             <div className="rv-tools">
-                <label className="search">
-                    <Ic icon={Search} />
-                    <input
-                        type="search"
-                        placeholder="Gegenseite, Verwendungszweck, IBAN, Referenz oder datum>=1.3.2026"
-                        aria-label="Zeilen durchsuchen"
-                        aria-invalid={!!query.error}
-                        aria-describedby={query.error ? "rv-q-error" : undefined}
-                        autoComplete="off"
-                        spellCheck={false}
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        onKeyDown={(e) => {
-                            if (e.key === "Escape" && search) setSearch("");
-                        }}
-                    />
-                    {search && (
-                        <button type="button" className="search-clear" aria-label="Suche leeren" title="Suche leeren (Esc)" onClick={() => setSearch("")}>
-                            <Ic icon={X} size={15} strokeWidth={2.2} />
-                        </button>
-                    )}
-                </label>
-                {query.error && (
-                    <p id="rv-q-error" className="hint bad" role="status">
-                        {query.error} – diese Angabe bleibt bei der Suche außen vor.
-                    </p>
-                )}
+                <QueryField field={search} label="Zeilen durchsuchen" placeholder="Gegenseite, Verwendungszweck, IBAN, Betrag oder Referenz" errorId="rv-q-error" />
                 <div className="seg rv-filter" role="group" aria-label="Zeilen filtern">
                     {FILTERS.map((f) => (
                         <button key={f.filter} type="button" className={f.tone} aria-pressed={filter === f.filter} disabled={!counts[f.filter] && f.filter !== "changes" && f.filter !== "all"} onClick={() => setFilter(f.filter)}>

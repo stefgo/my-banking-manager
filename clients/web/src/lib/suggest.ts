@@ -3,6 +3,7 @@
 // field names (amount:, purpose: …) are offered only where no German name fits the typed word.
 
 import { foldText, quoteTxQueryValue, TX_QUERY_FIELDS, TX_QUERY_FIELDS_EN, TX_QUERY_FLAGS, txQueryField } from "@mbm/shared";
+import { queryAllows, type QueryMode } from "./queryMode";
 
 export interface Suggestion {
     label: string;
@@ -21,8 +22,8 @@ export interface SuggestResult {
 export interface SuggestContext {
     categories: readonly string[];
     accounts: readonly string[];
-    /** "rule": no "kategorie:" and no "ist:", as rules cannot use them. */
-    mode?: "search" | "rule";
+    /** Where the field sits: rules have no "kategorie:", only the transaction list has "ist:". */
+    mode?: QueryMode;
 }
 
 const FIELD_HINTS: Record<string, string> = {
@@ -50,8 +51,8 @@ const FIELD_HINTS: Record<string, string> = {
     is: "wie ist:",
 };
 
-/** Fields rules cannot use. */
-const SEARCH_ONLY = new Set(["category", "flag"]);
+/** Whether a field of the syntax can be used where the search sits. */
+const fieldFits = (kind: string, mode: QueryMode): boolean => (kind === "category" || kind === "flag" ? queryAllows(mode, kind) : true);
 
 const MAX = 8;
 
@@ -63,19 +64,19 @@ export function suggest(text: string, caret: number, ctx: SuggestContext): Sugge
     const to = caret + rest.length;
     const colon = word.indexOf(":");
 
+    const mode = ctx.mode ?? "search";
     if (colon < 0) {
         // Only plain lower-case words: "UND", "ODER", "NICHT" and amounts stay quiet
         if (!/^[a-zäöü]+$/.test(word)) return null;
         const fields = (names: Readonly<Record<string, string>>) =>
-            Object.keys(names).filter((f) => f.startsWith(word) && !(ctx.mode === "rule" && SEARCH_ONLY.has(names[f]!)));
+            Object.keys(names).filter((f) => f.startsWith(word) && fieldFits(names[f]!, mode));
         const german = fields(TX_QUERY_FIELDS);
         const items = (german.length ? german : fields(TX_QUERY_FIELDS_EN)).map((f) => ({ label: `${f}:`, hint: FIELD_HINTS[f], insert: `${f}:` }));
         return items.length ? { from, to, items } : null;
     }
 
     const kind = txQueryField(word.slice(0, colon));
-    const searchOnly = ctx.mode !== "rule";
-    const names = kind === "category" && searchOnly ? ctx.categories : kind === "flag" && searchOnly ? TX_QUERY_FLAGS : kind === "account" ? ctx.accounts : null;
+    const names = !kind || !fieldFits(kind, mode) ? null : kind === "category" ? ctx.categories : kind === "flag" ? TX_QUERY_FLAGS : kind === "account" ? ctx.accounts : null;
     if (!names) return null;
     const field = word.slice(0, colon);
     const typed = foldText(word.slice(colon + 1).replace(/^"/, ""));

@@ -1,13 +1,14 @@
-import { useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, ArrowRight, Check, Folder, Link2, Search, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Folder, Link2 } from "lucide-react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { routes, type AccountScope, type CounterLinkFeature, type CounterLinkPair, type CounterLinkPreview, type CounterLinkSide } from "@mbm/shared";
+import { matchTxQueryAny, routes, type AccountScope, type CounterLinkFeature, type CounterLinkPair, type CounterLinkPreview, type CounterLinkSide } from "@mbm/shared";
 import { ApiFailure, call, errorText } from "../lib/api";
 import { fieldProps, focusFirstError } from "../lib/fields";
 import { dateText, fmtSigned, plural } from "../lib/format";
-import { carryChoice, choosePair, chosenCount, deviationsOf, isChosen, linkCounts, matchesFilter, shownState, toggleShown, type LinkChoice, type LinkFilter } from "../lib/linkRun";
-import { useAccounts, useAction } from "../lib/queries";
+import { carryChoice, choosePair, chosenCount, deviationsOf, isChosen, linkCounts, matchesFilter, pairTargets, shownState, toggleShown, type LinkChoice, type LinkFilter } from "../lib/linkRun";
+import { useAccounts, useAction, useCategoryIndex, useGroups } from "../lib/queries";
+import { useQueryField } from "../lib/useQueryField";
 import { useLeaveGuard } from "../lib/useLeaveGuard";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
 import { Button, Hint } from "../components/common";
@@ -15,6 +16,7 @@ import { Field } from "../components/form";
 import { Ic } from "../components/icons";
 import { StepList } from "../components/import/StepList";
 import { Picker, PickerButton } from "../components/pickers";
+import { QueryField } from "../components/QueryField";
 import { useScopeItems } from "../components/pickItems";
 
 const STEPS = ["Auswahl", "Prüfen"] as const;
@@ -116,8 +118,9 @@ export function LinkRunPage() {
     const [preview, setPreview] = useState<CounterLinkPreview | null>(null);
     const [choice, setChoice] = useState<LinkChoice>(NO_CHOICE);
     const [filter, setFilter] = useState<LinkFilter>("all");
-    const [search, setSearch] = useState("");
-    const needle = useDeferredValue(search.trim().toLowerCase());
+    const search = useQueryField("pairs");
+    const groups = useGroups().data;
+    const { index } = useCategoryIndex();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const [notice, setNotice] = useState("");
@@ -128,10 +131,9 @@ export function LinkRunPage() {
     const accountName = (id: number) => names.get(id) ?? "Konto";
     const pairs = useMemo(() => preview?.pairs ?? [], [preview]);
     const counts = useMemo(() => linkCounts(pairs), [pairs]);
-    const shown = useMemo(() => {
-        const has = (s: CounterLinkSide) => [s.counterparty, s.remittance, names.get(s.accountId) ?? ""].some((t) => t.toLowerCase().includes(needle));
-        return pairs.filter((p) => matchesFilter(p, filter) && (!needle || has(p.out) || has(p.in)));
-    }, [pairs, filter, needle, names]);
+    const targets = useMemo(() => pairTargets(pairs, { index, accounts: accounts ?? [], groups: groups ?? [] }), [pairs, index, accounts, groups]);
+    const { query } = search;
+    const shown = useMemo(() => pairs.filter((p) => matchesFilter(p, filter) && matchTxQueryAny(query, targets.get(p.key)!)), [pairs, filter, query, targets]);
     const chosen = useMemo(() => chosenCount(pairs, choice), [pairs, choice]);
     const selection = useMemo(() => shownState(shown, choice), [shown, choice]);
     const scopeName = scopeItems.find((x) => x.value === scope)?.label ?? "Alle Konten";
@@ -195,7 +197,7 @@ export function LinkRunPage() {
         setLinked(null);
         setNotice("");
         setError("");
-        setSearch("");
+        search.setText("");
     };
     const toSettings = () => void navigate({ to: "/settings", search: { tab: "links" } });
 
@@ -289,15 +291,7 @@ export function LinkRunPage() {
                         </div>
                         {notice && <div role="status"><Hint>{notice}</Hint></div>}
                         <div className="rv-tools">
-                            <label className="search">
-                                <Ic icon={Search} />
-                                <input type="search" placeholder="Gegenseite, Verwendungszweck oder Konto" aria-label="Paare durchsuchen" autoComplete="off" spellCheck={false} value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === "Escape" && search && setSearch("")} />
-                                {search && (
-                                    <button type="button" className="search-clear" aria-label="Suche leeren" title="Suche leeren (Esc)" onClick={() => setSearch("")}>
-                                        <Ic icon={X} size={15} strokeWidth={2.2} />
-                                    </button>
-                                )}
-                            </label>
+                            <QueryField field={search} label="Paare durchsuchen" placeholder="Gegenseite, Verwendungszweck, Konto oder Betrag" errorId="lr-q-error" />
                             <div className="seg rv-filter" role="group" aria-label="Paare filtern">
                                 {FILTERS.map((f) => (
                                     <button key={f.filter} type="button" className={f.tone} aria-pressed={filter === f.filter} disabled={!counts[f.filter] && f.filter !== "all"} onClick={() => setFilter(f.filter)}>

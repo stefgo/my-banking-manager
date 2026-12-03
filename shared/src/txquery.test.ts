@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateBounds, foldText, isDateOnly, matchTxQuery, parseDateSpec, parseTxQuery, quoteTxQueryValue, toTxQueryTarget, TX_QUERY_FIELDS, TX_QUERY_FIELDS_EN, txQueryField, type TxQueryInput } from "./txquery.js";
+import { dateBounds, foldText, isDateOnly, matchTxQuery, matchTxQueryAny, parseDateSpec, parseTxQuery, quoteTxQueryValue, toTxQueryTarget, TX_QUERY_FIELDS, TX_QUERY_FIELDS_EN, txQueryField, type TxQueryInput } from "./txquery.js";
 
 const TODAY = "2026-11-14"; // a Saturday
 
@@ -470,5 +470,74 @@ describe("isDateOnly", () => {
         expect(dateOnly("rewe datum:2026")).toBe(false);
         expect(dateOnly("datum:2025 ODER rewe")).toBe(false);
         expect(dateOnly("NICHT datum:2026")).toBe(false);
+    });
+});
+
+describe("extra texts", () => {
+    const withRef = { ...base, extra: ["E2E-Ref 4711", ""] };
+
+    it("are found by a word without field", () => {
+        expect(matches("4711", withRef)).toBe(true);
+        expect(matches("e2e-ref*", withRef)).toBe(true);
+        expect(matches("4711", base)).toBe(false);
+    });
+
+    it("are not searched by a field", () => {
+        expect(matches("zweck:4711", withRef)).toBe(false);
+        expect(matches("gegenseite:4711", withRef)).toBe(false);
+    });
+});
+
+describe("noFlags", () => {
+    it("refuses ist: with the reason given", () => {
+        const r = parseTxQuery("rewe ist:neu", { today: TODAY, noFlags: "ist: geht hier nicht" });
+        expect(r).toEqual({ ok: false, error: "ist: geht hier nicht", at: 5 });
+    });
+
+    it("keeps everything else", () => {
+        const r = parseTxQuery("kat:- datum:-30t >50", { today: TODAY, noFlags: "nein" });
+        expect(r.ok).toBe(true);
+    });
+});
+
+describe("matchTxQueryAny", () => {
+    const paypal: TxQueryInput = { ...salary, counterparty: "PayPal Europe", remittance: "Zahlung an REWE", accountPath: ["PayPal"], amount: 1299 };
+    const giro: TxQueryInput = { ...base, counterparty: "PayPal Europe", remittance: "PP.1234", accountPath: ["Girokonto"] };
+    const plain: TxQueryInput = { ...base, counterparty: "Edeka", remittance: "Einkauf", accountPath: ["Girokonto"] };
+
+    function pairMatches(q: string, sides: TxQueryInput[]): boolean {
+        const r = parseTxQuery(q, { today: TODAY });
+        if (!r.ok) throw new Error(`${q}: ${r.error}`);
+        return matchTxQueryAny(r.query, sides.map(toTxQueryTarget));
+    }
+
+    it("takes each term from either side", () => {
+        expect(pairMatches("konto:giro konto:paypal", [giro, paypal])).toBe(true);
+        expect(pairMatches("konto:giro konto:paypal", [giro, plain])).toBe(false);
+        expect(pairMatches("pp.1234 zweck:rewe", [giro, paypal])).toBe(true);
+    });
+
+    it("leaves out a pair when NICHT finds the word on either side", () => {
+        expect(pairMatches("-paypal", [giro, paypal])).toBe(false);
+        expect(pairMatches("-paypal", [plain, plain])).toBe(true);
+        expect(pairMatches("NICHT konto:paypal", [plain, paypal])).toBe(false);
+    });
+
+    it("joins ODER and parentheses over both sides", () => {
+        expect(pairMatches("(edeka ODER lidl) konto:paypal", [plain, paypal])).toBe(true);
+        expect(pairMatches("edeka ODER lidl", [giro, paypal])).toBe(false);
+    });
+
+    it("compares amounts and dates on each side", () => {
+        expect(pairMatches(">+10", [giro, paypal])).toBe(true);
+        expect(pairMatches("<-10", [giro, paypal])).toBe(true);
+        expect(pairMatches(">+10", [giro, giro])).toBe(false);
+        expect(pairMatches("datum:2.2026", [giro, paypal])).toBe(true);
+        expect(pairMatches("datum:1.2026", [giro, paypal])).toBe(false);
+    });
+
+    it("matches nothing without sides, everything without query", () => {
+        expect(matchTxQueryAny(null, [])).toBe(true);
+        expect(pairMatches("rewe", [])).toBe(false);
     });
 });
