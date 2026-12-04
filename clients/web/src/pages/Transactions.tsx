@@ -19,6 +19,7 @@ import { useTxHead } from "../lib/useTxHead";
 import type { TxHead } from "../lib/txHead";
 import { listFlows } from "../lib/listFlows";
 import { canLinkPair } from "../lib/counter";
+import { listHolds } from "../lib/txJump";
 import { getUi, ui, useUi } from "../lib/ui";
 import { Amt, BalanceAmt, Button, Empty, Kbd, Modal, NoBankAccess } from "../components/common";
 import { Field } from "../components/form";
@@ -271,9 +272,19 @@ function TransactionList() {
     useEffect(() => () => ui.clearPick(), []);
     useEffect(() => ui.clearPick(), [search.scope, search.cat, validQ, search.dir, search.stats, listRange]);
 
-    // A new view or filter whose loaded list lacks the open booking ends its details. Within one
-    // view they stay: a counter booking is not in the list, and a booking that just left it by a
-    // new category still shows the offer of a rule.
+    // Details are shown only for a booking of the list: once a loaded list lacks it (new view,
+    // filter or search, or the booking left it by a change), they close. Jumps to another booking
+    // bring it into the list (see `useShowTx`), which knows the bookings shown for that.
+    useEffect(() => {
+        if (!list.data || list.isPlaceholderData) {
+            ui.setListedTx(null);
+            return;
+        }
+        ui.setListedTx(new Set(list.data.items.map((t) => t.id)));
+        if (!listHolds(getUi().drawerTx, list.data.items)) ui.openTx(null);
+    }, [list.data, list.isPlaceholderData]);
+    useEffect(() => () => ui.setListedTx(null), []);
+
     const listView = JSON.stringify([search.scope, search.cat, validQ, search.dir, search.stats, listRange]);
 
     // A period clicked in the chart scrolls the list to its newest day; a new view does not scroll again
@@ -284,13 +295,6 @@ function TransactionList() {
         setJump(null);
     }
     const jumpToPeriod = useCallback((p: ChartPeriod) => setJump((j) => ({ to: p.to, n: (j?.n ?? 0) + 1 })), []);
-    const checkedView = useRef(listView);
-    useEffect(() => {
-        if (!list.data || list.isPlaceholderData || checkedView.current === listView) return;
-        checkedView.current = listView;
-        const open = getUi().drawerTx;
-        if (open !== null && !list.data.items.some((t) => t.id === open)) ui.openTx(null);
-    }, [listView, list.data, list.isPlaceholderData]);
 
     // Picking by touch: a long press starts it, then a tap picks or unpicks; it ends with nothing picked
     const [selecting, setSelecting] = useState(false);

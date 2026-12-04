@@ -1,5 +1,4 @@
 import { Dialog as RDialog } from "radix-ui";
-import { useNavigate } from "@tanstack/react-router";
 import { Copy, List, Send, X } from "lucide-react";
 import { groupIban } from "@mbm/shared";
 import { copyText } from "../lib/clipboard";
@@ -8,6 +7,7 @@ import { INSPECTOR_QUERY, useMedia } from "../lib/media";
 import { useAccounts, useTransfers } from "../lib/queries";
 import { executionText, kindLabel, rhythmText, STATUS_LABEL, useStartTransfer, VOP_VIEW } from "../lib/transfer";
 import { ui, useUi } from "../lib/ui";
+import { useShowTx } from "../lib/useShowTx";
 import { Button } from "../components/common";
 import { Ic } from "../components/icons";
 
@@ -23,7 +23,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
     const t = (useTransfers().data ?? []).find((x) => x.id === id);
     const accounts = useAccounts().data ?? [];
     const start = useStartTransfer();
-    const navigate = useNavigate();
+    const showTx = useShowTx();
     const close = () => ui.openTransfer(null);
     if (!t) return null;
     const account = accounts.find((a) => a.id === t.accountId);
@@ -98,9 +98,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                 icon={List}
                                 onClick={() => {
                                     close();
-                                    // Without search and kept filters, so the list holds the booking
-                                    ui.setSearch(`account:${t.accountId}`, "");
-                                    void navigate({ to: "/transactions", search: { scope: `account:${t.accountId}`, range: "all" } }).then(() => ui.openTx(t.transactionId));
+                                    showTx({ id: t.transactionId, accountId: t.accountId });
                                 }}
                             >
                                 Buchung zeigen
