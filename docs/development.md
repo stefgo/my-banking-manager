@@ -115,6 +115,31 @@ npm run eb-info -w connectors/enablebanking -- probe PayPal DE
   eingetragen sein), `MBM_EB_DAYS` (Standard 90), `MBM_EB_STRATEGY=longest` (so weit zurück, wie die
   Bank erlaubt).
 
+`paypal-info` wertet die **schon gespeicherten** Buchungen einer Instanz aus: wie PayPal in den
+Girokonten und Kreditkarten (FinTS) erscheint, die MBM abruft.
+
+```bash
+npm run paypal-info -w server -- --data data      # data gilt ab server/, also server/data
+```
+
+- Das Werkzeug fragt nach Benutzername und Passwort (das Passwort ohne Anzeige). Es öffnet
+  `mbm.db` **nur lesend** (`openDatabaseReadOnly`: ohne Migration, `query_only`) und schreibt
+  nichts, auch keine Datei. Der Server darf dabei laufen.
+- Die Auswertung (`server/src/tools/paypalAnalysis.ts`) zeigt nur Anzahlen, Tagesabstände, Anteile
+  und IDs von Konten und Regeln, nie Namen, Händler, Beträge, Daten, IBANs, Mandate oder
+  Referenzen. In den vorgeschlagenen Suchen steht höchstens die öffentliche IBAN von PayPal.
+- Sie zeigt:
+  - welche Merkmale die Lastschriften von PayPal im Girokonto finden (Gläubiger-ID, IBAN, Name,
+    `PP.….PP` im Zweck) und wie PayPal auf der Karte erscheint
+  - ob Händler und Betrag zu einer PayPal-Zahlung passen und mit welchem Abstand in Tagen
+  - wie die Rückzahlungen von „Später bezahlen“ abgebucht werden
+  - wohin Erstattungen gehen
+  - was schon verknüpft ist und welche Regeln diese Buchungen als erste treffen
+  - zu welchem PayPal-Konto jedes Mandat und jede Kreditkarte gehört (bei mehreren PayPal-Konten)
+- Am Ende schlägt sie die Suchen der Vorlage-Regeln und eine Wartezeit vor.
+- Zeitfenster und Stichwörter stehen als Konstanten oben in `paypalAnalysis.ts`.
+- Die Ausgabe vor dem Weitergeben ansehen.
+
 `server/tsconfig.json` leitet `better-sqlite3-multiple-ciphers` per `paths` auf dessen `index.d.ts`
 um, weil das Paket seine Typen nicht über `exports` angibt. tsx würde diese Umleitung auch zur
 Laufzeit anwenden und die Typdatei laden; deshalb nutzen das Dev-Skript und der Debugger
