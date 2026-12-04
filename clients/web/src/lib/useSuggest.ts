@@ -14,10 +14,27 @@ export interface SuggestList {
     take: (i: number) => void;
 }
 
-export function useSuggest({ value, onChange, inputRef, mode = "search" }: { value: string; onChange: (text: string) => void; inputRef: RefObject<HTMLInputElement | null>; mode?: QueryMode }) {
+export function useSuggest({
+    value,
+    onChange,
+    inputRef,
+    mode = "search",
+    parts,
+}: {
+    value: string;
+    onChange: (text: string) => void;
+    inputRef: RefObject<HTMLInputElement | null>;
+    mode?: QueryMode;
+    /** The values a rule extracts, for {name} in the search for the other side. */
+    parts?: readonly string[];
+}) {
     const accounts = useAccounts().data;
     const { index } = useCategoryIndex();
-    const ctx = useMemo(() => ({ categories: [...index.byId.values()].map((c) => c.name), accounts: (accounts ?? []).map((a) => a.name), mode }), [index, accounts, mode]);
+    const partKey = (parts ?? []).join("\u0000");
+    const ctx = useMemo(
+        () => ({ categories: [...index.byId.values()].map((c) => c.name), accounts: (accounts ?? []).map((a) => a.name), mode, parts: partKey ? partKey.split("\u0000") : [] }),
+        [index, accounts, mode, partKey],
+    );
     const [caret, setCaret] = useState<number | null>(null);
     const [active, setActive] = useState(0);
     const [picked, setPicked] = useState(false);

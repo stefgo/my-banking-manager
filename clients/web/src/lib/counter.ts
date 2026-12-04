@@ -1,21 +1,23 @@
-// Pairs of bookings on two own accounts: which can be linked, and what separating or deleting does.
+// Pairs of bookings, on two own accounts or on one: which can be linked, and what separating or
+// deleting does.
 
 import type { Transaction } from "@mbm/shared";
 import { fmtSigned } from "./format";
 
-/** A booking that can be linked to one of another account (the server checks it again). */
+/** A booking that can be linked to another one (the server checks it again). */
 export const isLinkable = (tx: Transaction): boolean =>
     tx.counterTransactionId === null && tx.status === "booked" && tx.deletedAt === null && tx.amount !== 0 && tx.returnOfId === null && tx.returnedById === null;
 
 /** Two bookings that can be linked to each other. */
-export const canLinkPair = (a: Transaction, b: Transaction): boolean => isLinkable(a) && isLinkable(b) && a.accountId !== b.accountId && a.amount === -b.amount;
+export const canLinkPair = (a: Transaction, b: Transaction): boolean => a.id !== b.id && isLinkable(a) && isLinkable(b) && a.amount === -b.amount;
 
 /** What the link symbol of a booking says; `account` is the name of the other side's account. */
 export function linkTitle(tx: Transaction, account: string | undefined): string {
     const name = account ?? "einem anderen Konto";
     if (tx.counterRole === "origin") return `Gegenbuchung in ${name}`;
     if (tx.counterRole === "created") return `Gegenbuchung zu ${name}`;
-    return `${tx.counterAuto ? "Automatisch verknüpft" : "Verknüpft"} mit ${name}`;
+    const how = tx.counterRule ? `Durch Regel „${tx.counterRule.name}“ verknüpft` : tx.counterAuto ? "Automatisch verknüpft" : "Verknüpft";
+    return tx.counterAccountId === tx.accountId ? `${how} im selben Konto` : `${how} mit ${name}`;
 }
 
 /** The booking that "Gegenbuchung löschen" deletes: the one MBM made, or of linked ones the other. */

@@ -1,9 +1,25 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowRight, FileText, Plus, Scissors, Tag, UserRound, Wallet, X } from "lucide-react";
-import { extractPieces, parseTemplate, parseTxQuery, routes, RULE_MAX_EDITS, RULE_MAX_EXTRACTS, ruleIssues, type RuleEdit, type RuleExtract, type RuleSourceField, type RuleTestResult, type TxEditField } from "@mbm/shared";
+import { ArrowRight, FileText, Link2, Plus, Scissors, Tag, UserRound, Wallet, X } from "lucide-react";
+import {
+    extractPieces,
+    parseTemplate,
+    parseTxQuery,
+    routes,
+    RULE_BUILTIN_VALUES,
+    RULE_MAX_EDITS,
+    RULE_MAX_EXTRACTS,
+    ruleIssues,
+    type RuleCounterMatch,
+    type RuleEdit,
+    type RuleExtract,
+    type RuleLink,
+    type RuleSourceField,
+    type RuleTestResult,
+    type TxEditField,
+} from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useCategoryIndex, useGroups, useRules } from "../lib/queries";
-import { plural } from "../lib/format";
+import { dayMonth, fmtSigned, plural } from "../lib/format";
 import { ALL_ACCOUNTS, coveredValues, scopeMissing, scopeText, scopeValues, toggleScope, type RuleScope } from "../lib/ruleScope";
 import { categoryPath } from "../lib/tree";
 import { useSuggest } from "../lib/useSuggest";
@@ -21,6 +37,7 @@ export interface RuleValues extends RuleScope {
     categoryId: number | null;
     extracts: RuleExtract[];
     edits: RuleEdit[];
+    link: RuleLink | null;
 }
 
 const SOURCES: { value: RuleSourceField; label: string }[] = [
@@ -41,6 +58,11 @@ const EDIT_KINDS: Record<TxEditField, { label: string; icon: typeof Tag }> = {
     remittance: { label: "Zweck ändern", icon: FileText },
 };
 const CATEGORY_KIND = { label: "Kategorie setzen", icon: Tag };
+const LINK_KIND = { label: "Mit Gegenbuchung verknüpfen", icon: Link2 };
+/** The same action in its row, where the label column is narrow. */
+const LINK_ROW = { label: "Gegenbuchung", icon: Link2 };
+/** What a new link searches at first: shown in the field, changed at will. */
+const LINK_START = "betrag:gegen abstand:3";
 
 const inputKey = (input: RuleExtract["input"]): string => ("field" in input ? `field:${input.field}` : `step:${input.step}:${input.part}`);
 
@@ -69,7 +91,7 @@ function retypeEdit(e: RuleEdit, op: RuleEdit["op"]): RuleEdit {
 }
 
 /** What keeps the extracts and actions from being evaluated yet; null when they can be tried. */
-function draftProblem(v: RuleValues): string | null {
+function draftProblem(v: RuleValues, hasCat: boolean): string | null {
     if (scopeMissing(v)) return "Bitte mindestens ein Konto oder eine Gruppe wählen.";
     for (const e of v.extracts) {
         if (e.type === "pattern" && !e.pattern.trim()) return "Bitte ein Muster eingeben.";
@@ -81,7 +103,7 @@ function draftProblem(v: RuleValues): string | null {
         if (e.op !== "set" && !e.text) return "Bitte den gesuchten Text eingeben.";
     }
     // The missing action is told apart: what a condition hits shows before there is one
-    return ruleIssues({ categoryId: v.categoryId ?? 0, extracts: v.extracts, edits: v.edits })[0] ?? null;
+    return ruleIssues({ categoryId: v.categoryId ?? 0, extracts: v.extracts, edits: v.edits, link: v.link }, hasCat)[0] ?? null;
 }
 
 /** A text input for a list; it keeps what is being typed and reports the parsed list. */
@@ -190,7 +212,46 @@ function EditFields({ edit, n, onChange }: { edit: RuleEdit; n: number; onChange
     );
 }
 
-function Probe({ result, ruleName }: { result: RuleTestResult; ruleName: (id: number) => string }) {
+/** The search for the other side of a pair, with suggestions for the values of the rule. */
+function LinkFields({ query, parts, onChange }: { query: string; parts: readonly string[]; onChange: (query: string) => void }) {
+    const ref = useRef<HTMLInputElement>(null);
+    const hints = useSuggest({ value: query, onChange, inputRef: ref, mode: "counter", parts });
+    return (
+        <span className="rf-grow q-field">
+            <input
+                ref={ref}
+                aria-label="Suche der Gegenseite"
+                placeholder={LINK_START}
+                spellCheck={false}
+                autoComplete="off"
+                maxLength={200}
+                value={query}
+                {...hints.inputProps}
+                onChange={(e) => {
+                    onChange(e.target.value);
+                    hints.onInput();
+                }}
+                onKeyDown={(e) => void hints.onKeyDown(e)}
+            />
+            <QueryHelp mode="counter" />
+            <SuggestList list={hints.list} />
+        </span>
+    );
+}
+
+/** What the link of a draft finds for one booking. */
+function CounterProbe({ counter, accountName }: { counter: RuleCounterMatch; accountName: (id: number) => string }) {
+    if (counter.other)
+        return (
+            <span className="rf-new">
+                <Ic icon={Link2} size={13} /> {accountName(counter.other.accountId)} · {dayMonth(counter.other.bookingDate)} · <span className="amt">{fmtSigned(counter.other.amount)}</span>
+                {counter.other.counterparty && <> · {counter.other.counterparty}</>}
+            </span>
+        );
+    return <small>{counter.matches === 0 ? "Keine Gegenbuchung gefunden" : `${plural(counter.matches, "Treffer", "Treffer")} für die Gegenbuchung, MBM verknüpft keinen`}</small>;
+}
+
+function Probe({ result, ruleName, accountName }: { result: RuleTestResult; ruleName: (id: number) => string; accountName: (id: number) => string }) {
     const taken = result.hits - result.wins;
     const first = result.takenBy[0];
     return (
@@ -211,6 +272,7 @@ function Probe({ result, ruleName }: { result: RuleTestResult; ruleName: (id: nu
                                     <Ic icon={ArrowRight} size={13} /> {[s.newCounterparty, s.newRemittance].filter(Boolean).join(" · ")}
                                 </span>
                             )}
+                            {s.counter && <CounterProbe counter={s.counter} accountName={accountName} />}
                             {s.takenBy !== null && <small>Erfasst durch „{ruleName(s.takenBy)}“</small>}
                         </>
                     ) : (
@@ -254,6 +316,8 @@ export function RuleForm({
     const [scope, setScope] = useState<RuleScope>(initial?.accountIds === undefined ? ALL_ACCOUNTS : { accountIds: initial.accountIds, groupIds: initial.groupIds ?? [] });
     const [extracts, setExtracts] = useState<RuleExtract[]>(initial?.extracts ?? []);
     const [edits, setEdits] = useState<RuleEdit[]>(initial?.edits ?? []);
+    // The search for the other side; null: the rule links nothing
+    const [link, setLink] = useState<string | null>(initial?.link?.query ?? null);
     const [error, setError] = useState("");
     const [busy, setBusy] = useState<"save" | "run" | null>(null);
     const [probe, setProbe] = useState<RuleTestResult | null>(null);
@@ -261,9 +325,10 @@ export function RuleForm({
     const hints = useSuggest({ value: query, onChange: setQuery, inputRef: queryRef, mode: "rule" });
     const ids = useId();
 
-    const values: RuleValues = { name: name.trim(), query: query.trim(), categoryId: hasCat ? cat : null, ...scope, extracts, edits };
+    const values: RuleValues = { name: name.trim(), query: query.trim(), categoryId: hasCat ? cat : null, ...scope, extracts, edits, link: link === null ? null : { query: link.trim() } };
     const check = parseTxQuery(values.query, { mode: "rule" });
-    const structural = draftProblem(values);
+    const structural = draftProblem(values, hasCat);
+    const linkParts = [...extracts.flatMap(extractPieces), ...RULE_BUILTIN_VALUES];
     const canTry = !!values.query && check.ok && !structural;
     const draftKey = JSON.stringify(values);
 
@@ -286,6 +351,7 @@ export function RuleForm({
         const r = rules.find((x) => x.id === id);
         return r ? r.name || r.query : "Regel";
     };
+    const accountName = (id: number) => accounts.find((a) => a.id === id)?.name ?? "Konto";
 
     const covered = coveredValues(scope, groups, accounts);
     const accountItems = scopeItems.map((x) => (covered.has(x.value) ? { ...x, hint: x.hint ? <>{x.hint} · über Gruppe</> : "über Gruppe" } : x));
@@ -298,7 +364,7 @@ export function RuleForm({
             ? "Bitte eine Abfrage eingeben, z. B. gegenseite:rewe."
             : !check.ok
               ? check.error
-              : (structural ?? (hasCat && cat === null ? "Bitte eine Kategorie wählen." : (ruleIssues(values)[0] ?? null)));
+              : (structural ?? (hasCat && cat === null ? "Bitte eine Kategorie wählen." : (ruleIssues(values, hasCat)[0] ?? null)));
         if (problem) return setError(problem);
         for (const edit of edits) {
             const t = edit.op === "set" ? parseTemplate(edit.value) : edit.op === "replace" ? parseTemplate(edit.with) : null;
@@ -393,6 +459,12 @@ export function RuleForm({
                             />
                         </ActionRow>
                     )}
+                    {link !== null && (
+                        <ActionRow n={extracts.length + edits.length + (hasCat ? 1 : 0) + 1} kind={LINK_ROW} onRemove={() => setLink(null)}>
+                            <LinkFields query={link} parts={linkParts} onChange={setLink} />
+                        </ActionRow>
+                    )}
+                    {link !== null && <p className="muted small rf-link-note">Gegenbuchungen haben immer genau den entgegengesetzten Betrag. Findet die Suche mehr als einen Umsatz, verknüpft MBM keinen.</p>}
                     <MenuButton
                         className="link rf-add"
                         items={[
@@ -415,6 +487,7 @@ export function RuleForm({
                                           },
                                       },
                                   ]),
+                            ...(link === null ? [{ label: LINK_KIND.label, icon: LINK_KIND.icon, run: () => setLink(LINK_START) }] : []),
                         ]}
                     >
                         <Ic icon={Plus} size={13} /> Aktion hinzufügen
@@ -422,7 +495,7 @@ export function RuleForm({
                 </div>
             </div>
             <div>
-                {error ? <Hint tone="bad">{error}</Hint> : values.query && !check.ok ? <Hint tone="bad">{check.error}</Hint> : structural && values.query ? <Hint tone="bad">{structural}</Hint> : canTry && probe ? <Probe result={probe} ruleName={ruleName} /> : null}
+                {error ? <Hint tone="bad">{error}</Hint> : values.query && !check.ok ? <Hint tone="bad">{check.error}</Hint> : structural && values.query ? <Hint tone="bad">{structural}</Hint> : canTry && probe ? <Probe result={probe} ruleName={ruleName} accountName={accountName} /> : null}
             </div>
             <p className="muted small rf-note">Speichern ändert nur die Regel. Vorhandene Umsätze bleiben unverändert, bis du sie ausführst.</p>
             <div className="row rf-actions">

@@ -8,6 +8,8 @@ import { getSlot } from "./categories.js";
 export interface QueryRow {
     account_id: number;
     booking_date: string;
+    /** The bank's day where the booking date was changed; default: the booking date. */
+    bank_date?: string | null;
     amount: number;
     counterparty_name: string;
     ultimate_party: string;
@@ -80,6 +82,8 @@ export function queryTargets(db: Db): (row: QueryRow) => TxQueryTarget {
             accountPath: accountPath(r.account_id),
             accountIban: accounts.get(r.account_id)?.iban ?? null,
             bookingDate: r.booking_date,
+            bankDate: r.bank_date ?? null,
+            accountId: r.account_id,
             unread: r.unread === 1,
             linked: r.counter_transaction_id != null,
             autoLinked: r.counter_transaction_id != null && r.counter_auto === 1,

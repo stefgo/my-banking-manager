@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0024-drop-counter-default`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0026-rule-link`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -388,6 +388,7 @@ Eine Buchung, von der Bank abgerufen (bank), aus einer CSV-Datei (import) oder v
 | `original_booking_date` | TEXT |  | Ebenso für den Buchungstag. *Seit 0017.* |
 | `counter_created` | INTEGER | `NOT NULL` `DEFAULT 0` | 1: Diese Buchung hat MBM als Gegenbuchung angelegt. 0 bei beiden Seiten: von Hand oder automatisch verknüpft. *Seit 0022.* |
 | `counter_auto` | INTEGER | `NOT NULL` `DEFAULT 0` | 1 an beiden Seiten: MBM hat das Paar selbst verknüpft. *Seit 0023.* |
+| `counter_rule_id` | INTEGER | `→ rules SET NULL` | An beiden Seiten: die Regel, deren Aktion „Mit Gegenbuchung verknüpfen“ das Paar verknüpft hat; NULL: keine oder gelöscht. *Seit 0026.* |
 
 **Indizes:**
 
@@ -397,6 +398,7 @@ Eine Buchung, von der Bank abgerufen (bank), aus einer CSV-Datei (import) oder v
 - `transactions_return_of UNIQUE (return_of_id) WHERE return_of_id IS NOT NULL`
 - `transactions_import, transactions_counter, transactions_funding_of`
 - `transactions_deleted (account_id, deleted_at)`
+- `transactions_counter_rule (counter_rule_id)`
 
 #### `imports`
 
@@ -499,6 +501,7 @@ Regel: Suchanfrage, dazu Kategorie, Textauszüge und Textänderungen. Bis 0007 h
 | `position` | INTEGER | `NOT NULL` | Reihenfolge; frühere Regeln gehen vor. |
 | `active` | INTEGER | `NOT NULL` `DEFAULT 1` |  |
 | `created_at` | TEXT | `NOT NULL` |  |
+| `link_query` | TEXT |  | Aktion „Mit Gegenbuchung verknüpfen“: Suche der Gegenseite, mit `betrag:gegen`, `abstand`, `konto:gleich`/`anders` und Ausschnitten; NULL: keine. *Seit 0026.* |
 
 #### `rule_accounts`
 
@@ -730,7 +733,7 @@ Die Löschregeln der Fremdschlüssel, nach dem Gelöschten geordnet. SQLite prü
 | Buchung, endgültig | `transaction_categories`, `transaction_edits`, `transaction_unread`, PayPal-Finanzierungsbuchungen (`funding_of_id`) | `counter_transaction_id` und `return_of_id` anderer Buchungen, `transfers.transaction_id` | Buchungen von Bank, Import und PayPal-Ergänzung löscht MBM nur weich (`deleted_at`); endgültig die von Hand angelegten und, auf Wunsch, weich gelöschte Import-Buchungen (nicht in PayPal-Konten). |
 | Import | – | `transactions.import_id` | Die Buchungen bleiben. „Import rückgängig“ löscht sie im Dienst ausdrücklich. |
 | Kategorie | Unterkategorien, `transaction_categories` | `rules.category_id`, `uncategorized_slot.parent_id` | Betroffene Buchungen stehen danach unter „Ohne Kategorie“. |
-| Regel | `rule_accounts`, `rule_groups` | `transaction_categories.rule_id` | Gesetzte Kategorien und Texte bleiben. |
+| Regel | `rule_accounts`, `rule_groups` | `transaction_categories.rule_id`, `transactions.counter_rule_id` | Gesetzte Kategorien und Texte bleiben, verknüpfte Paare auch. |
 | Kontogruppe | `rule_groups` | `accounts.group_id`, `account_groups.parent_id` | Konten stehen danach ohne Gruppe, Untergruppen auf der obersten Ebene. `deleteGroup` rückt den Inhalt vorher eine Ebene nach oben und trägt ihn in den Regeln der Gruppe ein. |
 | Gerät oder Sitzung | – | `activity_log.device_id` | Normal wird eine Sitzung nur widerrufen (`revoked_at`). |
 
@@ -767,6 +770,8 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0022-counter-created` | transactions.counter_created: angelegte Gegenbuchungen von verknüpften Umsätzen unterscheiden. |
 | `0023-counter-auto` | transactions.counter_auto: automatisch verknüpfte Paare. |
 | `0024-drop-counter-default` | categories.counter_default entfällt. |
+| `0025-info-dates` | accounts.info_dates und account_groups.info_dates: eigene Termine. |
+| `0026-rule-link` | rules.link_query und transactions.counter_rule_id: Regel-Aktion „Mit Gegenbuchung verknüpfen“. |
 
 ## Diese Seite pflegen
 

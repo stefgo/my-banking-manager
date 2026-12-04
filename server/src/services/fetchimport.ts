@@ -31,7 +31,7 @@ import { createHash } from "node:crypto";
 import { duplicateKey, normalizeText, sameCounterparty, type ConnectorBalance, type ConnectorTransaction } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { alignBankBalance, isPaypalAccount } from "./accounts.js";
-import { evaluateNew, writeRuleCategories, writeRuleTexts } from "./rules.js";
+import { evaluateNew, linkByRules, writeRuleCategories, writeRuleTexts } from "./rules.js";
 import { cleanIban, inheritReturnCategories, linkReturns } from "./returns.js";
 import { getTransaction, releaseCounter } from "./transactions.js";
 import { deriveFunding } from "./paypalfunding.js";
@@ -362,8 +362,9 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
             ).run(accountId, balance.booked, balance.currency, balance.date, balance.pending, balance.available, balance.creditLine, now);
             alignBankBalance(db, accountId, balance.booked);
         }
-        // Each booking is checked once, when a fetch brings it as booked
+        // Each booking is checked once, when a fetch brings it as booked: the fixed features first, then the rules
         autoLinkCounters(db, toCheck);
+        linkByRules(db, toCheck);
         return { newTransactions: newBooked, newIds };
     })();
 }

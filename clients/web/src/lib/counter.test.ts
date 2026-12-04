@@ -7,9 +7,11 @@ const tx = (over: Partial<Transaction> = {}) =>
 const other = (over: Partial<Transaction> = {}) => tx({ id: 2, accountId: 2, amount: 5000, ...over });
 
 describe("linking two bookings", () => {
-    it("is offered for opposite amounts on two accounts only", () => {
+    it("is offered for opposite amounts, on the same account as well", () => {
         expect(canLinkPair(tx(), other())).toBe(true);
-        for (const bad of [{ accountId: 1 }, { amount: 4999 }, { amount: -5000 }, { status: "pending" as const }, { deletedAt: "x" }, { counterTransactionId: 9 }, { returnOfId: 9 }, { returnedById: 9 }])
+        expect(canLinkPair(tx(), other({ accountId: 1 }))).toBe(true);
+        expect(canLinkPair(tx(), tx({ amount: 5000 }))).toBe(false);
+        for (const bad of [{ amount: 4999 }, { amount: -5000 }, { status: "pending" as const }, { deletedAt: "x" }, { counterTransactionId: 9 }, { returnOfId: 9 }, { returnedById: 9 }])
             expect(canLinkPair(tx(), other(bad))).toBe(false);
         expect(canLinkPair(tx({ amount: 0 }), other({ amount: 0 }))).toBe(false);
     });
@@ -22,6 +24,8 @@ describe("the link symbol", () => {
         expect(linkTitle(tx({ counterRole: "origin" }), "Bargeld")).toBe("Gegenbuchung in Bargeld");
         expect(linkTitle(tx({ counterRole: "created" }), "Giro")).toBe("Gegenbuchung zu Giro");
         expect(linkTitle(tx({ counterRole: "linked" }), undefined)).toBe("Verknüpft mit einem anderen Konto");
+        expect(linkTitle(tx({ counterRole: "linked", counterAuto: true, counterAccountId: 3, counterRule: { id: 4, name: "Kreditkarte" } }), "Kreditkarte")).toBe("Durch Regel „Kreditkarte“ verknüpft mit Kreditkarte");
+        expect(linkTitle(tx({ counterRole: "linked", counterAccountId: 1 }), "Girokonto")).toBe("Verknüpft im selben Konto");
     });
 });
 

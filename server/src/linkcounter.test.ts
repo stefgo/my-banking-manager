@@ -72,10 +72,10 @@ describe("candidates", () => {
         for (const bad of ["0", "-1", "1.5", "x"]) expect((await api("GET", `/api/transactions/${out}/counter/candidates?days=${bad}`)).status).toBe(400);
     });
 
-    it("leave out everything that cannot be linked", async () => {
+    it("leave out everything that cannot be linked, but not the bookings of the same account", async () => {
         const out = book(giro, "2026-11-10", -5000);
         const good = book(savings, "2026-11-10", 5000);
-        book(giro, "2026-11-10", 5000); // same account
+        const sameAccount = book(giro, "2026-11-10", 5000);
         book(savings, "2026-11-10", 4999); // other amount
         book(savings, "2026-11-10", -5000); // same direction
         book(savings, "2026-11-10", 5000, { status: "pending" });
@@ -84,7 +84,7 @@ describe("candidates", () => {
         book(savings, "2026-11-10", -5000, { is_return: 1, return_of_id: returned });
         const taken = book(savings, "2026-11-10", 5000);
         expect((await link(taken, book(cash, "2026-11-10", -5000))).status).toBe(200);
-        expect(await candidates(out)).toEqual([good]);
+        expect(await candidates(out)).toEqual([sameAccount, good]);
     });
 
     it("go by the bank's day on both sides, also after the booking date was changed", async () => {
@@ -137,7 +137,6 @@ describe("linking", () => {
         const out = book(giro, "2026-11-10", -5000);
         const refused = async (other: number) => (await link(out, other)).status;
         expect(await refused(out)).toBe(400);
-        expect(await refused(book(giro, "2026-11-10", 5000))).toBe(400);
         expect(await refused(book(savings, "2026-11-10", 4999))).toBe(400);
         expect(await refused(book(savings, "2026-11-10", 5000, { status: "pending" }))).toBe(409);
         expect(await refused(book(savings, "2026-11-10", 5000, { deleted_at: "x" }))).toBe(409);
@@ -150,6 +149,13 @@ describe("linking", () => {
         expect((await link(out, good)).status).toBe(200);
         expect(await refused(book(savings, "2026-11-10", 5000))).toBe(409);
         expect((await api("POST", `/api/transactions/${out}/counter`, { accountId: cash })).status).toBe(409);
+    });
+
+    it("links two bookings of the same account, such as a purchase and its refund", async () => {
+        const purchase = book(giro, "2026-11-10", -2500);
+        const refund = book(giro, "2026-11-20", 2500);
+        expect((await link(refund, purchase)).body).toMatchObject({ counterTransactionId: purchase, counterAccountId: giro, counterAuto: false, counterRule: null });
+        expect(await one(purchase)).toMatchObject({ counterTransactionId: refund, counterAccountId: giro });
     });
 
     it("treats a former counter booking whose origin went with its account like any other", async () => {

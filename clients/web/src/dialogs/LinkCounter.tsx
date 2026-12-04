@@ -10,7 +10,7 @@ import { Modal, Button, Hint } from "../components/common";
 import { Ic } from "../components/icons";
 import { SkeletonRows } from "../components/Skeleton";
 
-/** Links a booking to an existing one of another account. `otherId`: both were picked in the list. */
+/** Links a booking to an existing one, of another account or the same. `otherId`: both were picked in the list. */
 export function LinkCounterDialog({ txId, otherId }: { txId: number; otherId?: number }) {
     const tx = useTxById(txId);
     const given = useTxById(otherId);
@@ -24,6 +24,8 @@ export function LinkCounterDialog({ txId, otherId }: { txId: number; otherId?: n
     const list = otherId === undefined ? (candidates.data ?? []) : given ? [given] : [];
     const chosen = list.find((t) => t.id === chosenId) ?? (list.length === 1 ? list[0] : undefined);
     const accountName = (t: Transaction) => accounts.find((a) => a.id === t.accountId)?.name ?? "Konto";
+    // A candidate of the booking's own account says so
+    const whereName = (t: Transaction) => (t.accountId === tx?.accountId && t.id !== tx.id ? "dieses Konto" : accountName(t));
     const name = (t: Transaction) => shownParty(t) || shownPurpose(t) || "Umsatz";
     const setDays = (d: CounterDays) => writeLocalSetting("counterDays", d);
 
@@ -61,7 +63,7 @@ export function LinkCounterDialog({ txId, otherId }: { txId: number; otherId?: n
                 ) : list.length === 0 ? (
                     <div style={{ display: "grid", gap: 10, justifyItems: "start" }}>
                         <p className="muted">
-                            Kein passender Umsatz gefunden. Gesucht wird auf deinen anderen Konten ein gebuchter Umsatz über genau <b className="amt">{fmtSigned(-tx.amount)}</b>
+                            Kein passender Umsatz gefunden. Gesucht wird auf allen deinen Konten ein gebuchter Umsatz über genau <b className="amt">{fmtSigned(-tx.amount)}</b>
                             {otherId === undefined && days !== "all" && <> bis {days} Tage vor oder nach dem {dateText(tx.original?.bookingDate ?? tx.bookingDate)}{tx.original && tx.original.bookingDate !== tx.bookingDate && " (Tag der Bank)"}</>}, der noch keine Gegenbuchung hat und zu keiner
                             Rückbuchung gehört.
                         </p>
@@ -78,7 +80,7 @@ export function LinkCounterDialog({ txId, otherId }: { txId: number; otherId?: n
                                 <span className="acc-ic">{t.id === chosen?.id ? <Ic icon={Check} size={16} /> : null}</span>
                                 <span>
                                     <b>{name(t)}</b>
-                                    <small>{[accountName(t), dateText(t.bookingDate), shownParty(t) && shownPurpose(t)].filter(Boolean).join(" · ")}</small>
+                                    <small>{[whereName(t), dateText(t.bookingDate), shownParty(t) && shownPurpose(t)].filter(Boolean).join(" · ")}</small>
                                 </span>
                                 <span className="amt">{fmtSigned(t.amount)}</span>
                             </button>

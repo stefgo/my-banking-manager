@@ -66,6 +66,7 @@ text { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "L
 <path class="edge cascade" d="M891,318 L849,318" marker-end="url(#head-plain)"/>
 <path class="edge cascade" d="M1069,318 L1111,318" marker-end="url(#head-plain)"/>
 <path class="edge setnull" d="M1014.5,334 L1165.5,404" marker-end="url(#head-plain)"/>
+<path class="edge setnull" d="M849,338.6 L1131,404" marker-end="url(#head-plain)"/>
 <path class="edge setnull" d="M1200,404 L1200,340.5" marker-end="url(#head-plain)"/>
 <path class="edge setnull" d="M1200,238 L1200,295.5" marker-end="url(#head-plain)"/>
 <path class="edge cascade" d="M1200,492.5 L1200,436" marker-end="url(#head-plain)"/>
@@ -234,4 +235,5 @@ text { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "L
 </g>
 <text class="label" x="428.6" y="256.8" text-anchor="middle"><tspan x="428.6" dy="0">sperrt Löschen</tspan></text>
 <text class="label" x="570" y="474.8" text-anchor="start"><tspan x="570" dy="0">order_id</tspan></text>
+<text class="label" x="990" y="375.3" text-anchor="middle"><tspan x="990" dy="0">counter_rule_id</tspan></text>
 </svg>

@@ -266,7 +266,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                 "Gegenbuchung",
                                 <>
                                     <button className="link" onClick={() => showTx({ id: tx.counterTransactionId, accountId: partner?.accountId })}>
-                                        {accounts.find((a) => a.id === partner?.accountId)?.name ?? "anderes Konto"}
+                                        {partner?.accountId === tx.accountId ? "im selben Konto" : (accounts.find((a) => a.id === partner?.accountId)?.name ?? "anderes Konto")}
                                         {partner && <> · <span className="amt">{fmtSigned(partner.amount)}</span></>}
                                     </button>
                                     <button
@@ -277,7 +277,22 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                         <Ic icon={Unlink} size={13} />
                                         lösen
                                     </button>
-                                    {tx.counterAuto && <span className="muted small" style={{ display: "block" }}>automatisch verknüpft</span>}
+                                    {tx.counterRule ? (
+                                        <span className="muted small" style={{ display: "block" }}>
+                                            verknüpft durch Regel{" "}
+                                            <button
+                                                className="link"
+                                                onClick={() => {
+                                                    ui.openTx(null);
+                                                    openRuleForm({ kind: "edit", ruleId: tx.counterRule!.id });
+                                                }}
+                                            >
+                                                „{tx.counterRule.name}“
+                                            </button>
+                                        </span>
+                                    ) : (
+                                        tx.counterAuto && <span className="muted small" style={{ display: "block" }}>automatisch verknüpft</span>
+                                    )}
                                 </>,
                             )}
                     </dl>

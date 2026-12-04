@@ -1,16 +1,16 @@
 import type { RuleFieldChange, RuleRunItem } from "@mbm/shared";
 import { describe, expect, it } from "vitest";
-import { carryChoice, deviationsOf, itemKind, rowCheck, runCounts, runOutcome, setChosen, toggleRow, toggleShown } from "./ruleRun";
+import { carryChoice, deviationsOf, inRunFilter, itemKind, rowCheck, runCounts, runOutcome, setChosen, toggleRow, toggleShown } from "./ruleRun";
 
 const change = (field: RuleFieldChange["field"], kind: RuleFieldChange["kind"], selected = kind !== "replace"): RuleFieldChange => ({ field, kind, before: "a", after: "b", selected });
-const item = (key: string, ...changes: RuleFieldChange[]): RuleRunItem => ({ key, transactionId: 1, accountId: 1, bookingDate: "2026-01-01", amount: -1, counterparty: "x", remittance: "y", manual: false, split: false, ruleId: 1, changes });
+const item = (key: string, ...changes: RuleFieldChange[]): RuleRunItem => ({ key, transactionId: 1, accountId: 1, bookingDate: "2026-01-01", amount: -1, counterparty: "x", remittance: "y", manual: false, split: false, ruleId: 1, changes, counter: null });
 
 describe("the choice of a rule run", () => {
     const mixed = item("t:1", change("counterparty", "fill"), change("category", "replace"));
 
     it("counts a row under its weightiest change", () => {
         expect(itemKind(mixed)).toBe("replace");
-        expect(runCounts([mixed, item("t:2", change("remittance", "reset"))])).toEqual({ all: 2, fill: 0, change: 0, replace: 1, reset: 1 });
+        expect(runCounts([mixed, item("t:2", change("remittance", "reset"))])).toEqual({ all: 2, fill: 0, change: 0, replace: 1, reset: 1, ambiguous: 0 });
     });
 
     it("starts with the preview's choice and sends only what differs", () => {
@@ -32,7 +32,24 @@ describe("the choice of a rule run", () => {
 
     it("sums up the chosen replacements", () => {
         const on = setChosen([mixed], true, new Map(), "category");
-        expect(runOutcome([mixed], on)).toEqual({ chosen: 1, left: 0, replaces: 1, byKind: { fill: 0, change: 0, replace: 1, reset: 0 } });
+        expect(runOutcome([mixed], on)).toEqual({ chosen: 1, left: 0, replaces: 1, byKind: { fill: 0, change: 0, replace: 1, reset: 0, ambiguous: 0 } });
+    });
+
+    it("never chooses a booking whose rule finds more than one other side", () => {
+        const open = { ...change("counter", "ambiguous", false), before: null, after: null };
+        const several = { ...item("t:3", change("category", "fill"), open), counter: { matches: 2, other: null } };
+        // The row counts under its category and under "Mehrere Treffer"
+        expect(itemKind(several)).toBe("fill");
+        expect(runCounts([several])).toMatchObject({ fill: 1, ambiguous: 1 });
+        expect(inRunFilter(several, "ambiguous")).toBe(true);
+        expect(inRunFilter(mixed, "ambiguous")).toBe(false);
+        // Only the category counts for the check box; the link never becomes chosen
+        expect(rowCheck(several, new Map())).toBe("on");
+        expect(runOutcome([several], new Map())).toMatchObject({ chosen: 1, byKind: { fill: 1, ambiguous: 0 } });
+        const off = toggleRow(several, new Map());
+        expect(rowCheck(several, off)).toBe("off");
+        expect(deviationsOf([several], off)).toEqual([{ key: "t:3", field: "category", selected: false }]);
+        expect(deviationsOf([several], setChosen([several], true, new Map(), "counter"))).toEqual([]);
     });
 
     it("keeps the choice of unchanged rows after a new check", () => {

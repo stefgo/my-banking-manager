@@ -34,8 +34,8 @@ Nothing inside an HTML comment is published.
   liegen. Löst du sie auf, gilt die Regel weiter für dieselben Konten.
 - **Filter „Auswertung“:** Die Umsatzliste zeigt auf Wunsch nur die Umsätze, die in Auswertungen zählen
   („Auswertbar“), oder nur die anderen („Intern“), etwa Umbuchungen und zurückgegebene Lastschriften.
-- **Umsätze verknüpfen:** Zwei vorhandene Umsätze auf verschiedenen eigenen Konten lassen sich als Gegenbuchung
-  verknüpfen, auch zwischen zwei Bankkonten oder mit einer ergänzten PayPal-Abbuchung. „Mit Umsatz verknüpfen“
+- **Umsätze verknüpfen:** Zwei vorhandene Umsätze lassen sich als Gegenbuchung verknüpfen, auf verschiedenen
+  eigenen Konten oder im selben Konto, auch zwischen zwei Bankkonten oder mit einer ergänzten PayPal-Abbuchung. „Mit Umsatz verknüpfen“
   in den Details schlägt Umsätze mit genau entgegengesetztem Betrag vor, wählbar 3, 7, 15 oder 30 Tage um das Datum
   oder alle; die Wahl merkt sich der Browser, am Anfang sind es 7 Tage. Gezählt wird nach dem Tag der Bank, auch
   wenn du einen Buchungstag geändert hast. Kategorien ändert das nicht. Sind in der
@@ -45,6 +45,14 @@ Nothing inside an HTML comment is published.
   anderen Kontos nennt und die Zuordnung eindeutig ist. Bei PayPal findet er zu ergänzten Abbuchungen und
   Auszahlungen den Umsatz auf deinem Bankkonto oder deiner Karte. `ist:autoverknüpft` in der Suche findet sie.
   Kategorien ändert das nicht, und im Zweifel bleibt ein Paar offen.
+- **Verknüpfen per Regel:** Regeln haben die neue Aktion „Mit Gegenbuchung verknüpfen“. „Wenn“ beschreibt den
+  Umsatz, die Aktion eine eigene Suche der Gegenseite mit `betrag:gegen`, `abstand:3` (Tage davor oder danach,
+  auch `abstand>=-2`), `konto:gleich` bzw. `konto:anders` und Ausschnitten der Regel wie `zweck:{bestellung}`.
+  Die Gegenseite hat immer genau den entgegengesetzten Betrag. MBM verknüpft nur eindeutige Paare: Findet die
+  Suche mehr als einen Umsatz oder findet ein anderer Umsatz denselben, bleibt das Paar offen. Der Abruf prüft
+  neue Umsätze nach dem automatischen Verknüpfen auch mit diesen Regeln; „Regeln ausführen“ zeigt die
+  Gegenbuchung als eigenes Feld, eindeutige Paare vorausgewählt, mehrdeutige im Filter „Mehrere Treffer“. Die
+  Probe im Formular zeigt die gefundene Gegenbuchung, die Details „verknüpft durch Regel …“.
 - **Vorhandene Umsätze verknüpfen:** Einstellungen → Verknüpfungen schlägt in Schritten Paare unter den schon
   gespeicherten Umsätzen vor. Eindeutige sind vorausgewählt, bei mehrdeutigen wählst du; verknüpft wird erst nach
   deiner Prüfung. „Erweitert“ zeigt dazu die Paare, die wie bei „Mit Umsatz verknüpfen“ nur im Betrag und im

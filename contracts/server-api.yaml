@@ -584,6 +584,16 @@ components:
             - suffix
             - keywords
           additionalProperties: false
+    RuleLink:
+      type: object
+      properties:
+        query:
+          type: string
+          maxLength: 200
+          description: "Search for the other side: the syntax of rules, with betrag:gegen, abstand:…, konto:gleich, konto:anders and {name} for extracted values"
+      required:
+        - query
+      additionalProperties: false
 paths:
   /api/status:
     get:
@@ -5515,6 +5525,22 @@ paths:
                         counterAuto:
                           type: boolean
                           description: MBM found and linked the other side itself
+                        counterRule:
+                          anyOf:
+                            - type: object
+                              properties:
+                                id:
+                                  type: integer
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                name:
+                                  type: string
+                              required:
+                                - id
+                                - name
+                              additionalProperties: false
+                            - type: "null"
+                          description: The rule that linked the other side; null when none did or it was deleted
                         isReturn:
                           type: boolean
                           description: Gives back an earlier booking (return debit, cancellation)
@@ -5664,6 +5690,7 @@ paths:
                         - counterRole
                         - counterAccountId
                         - counterAuto
+                        - counterRule
                         - isReturn
                         - returnReason
                         - returnOfId
@@ -5868,6 +5895,22 @@ paths:
                   counterAuto:
                     type: boolean
                     description: MBM found and linked the other side itself
+                  counterRule:
+                    anyOf:
+                      - type: object
+                        properties:
+                          id:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          name:
+                            type: string
+                        required:
+                          - id
+                          - name
+                        additionalProperties: false
+                      - type: "null"
+                    description: The rule that linked the other side; null when none did or it was deleted
                   isReturn:
                     type: boolean
                     description: Gives back an earlier booking (return debit, cancellation)
@@ -6017,6 +6060,7 @@ paths:
                   - counterRole
                   - counterAccountId
                   - counterAuto
+                  - counterRule
                   - isReturn
                   - returnReason
                   - returnOfId
@@ -6198,6 +6242,22 @@ paths:
                   counterAuto:
                     type: boolean
                     description: MBM found and linked the other side itself
+                  counterRule:
+                    anyOf:
+                      - type: object
+                        properties:
+                          id:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          name:
+                            type: string
+                        required:
+                          - id
+                          - name
+                        additionalProperties: false
+                      - type: "null"
+                    description: The rule that linked the other side; null when none did or it was deleted
                   isReturn:
                     type: boolean
                     description: Gives back an earlier booking (return debit, cancellation)
@@ -6347,6 +6407,7 @@ paths:
                   - counterRole
                   - counterAccountId
                   - counterAuto
+                  - counterRule
                   - isReturn
                   - returnReason
                   - returnOfId
@@ -6562,6 +6623,22 @@ paths:
                   counterAuto:
                     type: boolean
                     description: MBM found and linked the other side itself
+                  counterRule:
+                    anyOf:
+                      - type: object
+                        properties:
+                          id:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          name:
+                            type: string
+                        required:
+                          - id
+                          - name
+                        additionalProperties: false
+                      - type: "null"
+                    description: The rule that linked the other side; null when none did or it was deleted
                   isReturn:
                     type: boolean
                     description: Gives back an earlier booking (return debit, cancellation)
@@ -6711,6 +6788,7 @@ paths:
                   - counterRole
                   - counterAccountId
                   - counterAuto
+                  - counterRule
                   - isReturn
                   - returnReason
                   - returnOfId
@@ -7033,6 +7111,22 @@ paths:
                   counterAuto:
                     type: boolean
                     description: MBM found and linked the other side itself
+                  counterRule:
+                    anyOf:
+                      - type: object
+                        properties:
+                          id:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          name:
+                            type: string
+                        required:
+                          - id
+                          - name
+                        additionalProperties: false
+                      - type: "null"
+                    description: The rule that linked the other side; null when none did or it was deleted
                   isReturn:
                     type: boolean
                     description: Gives back an earlier booking (return debit, cancellation)
@@ -7182,6 +7276,7 @@ paths:
                   - counterRole
                   - counterAccountId
                   - counterAuto
+                  - counterRule
                   - isReturn
                   - returnReason
                   - returnOfId
@@ -7331,6 +7426,22 @@ paths:
                   counterAuto:
                     type: boolean
                     description: MBM found and linked the other side itself
+                  counterRule:
+                    anyOf:
+                      - type: object
+                        properties:
+                          id:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          name:
+                            type: string
+                        required:
+                          - id
+                          - name
+                        additionalProperties: false
+                      - type: "null"
+                    description: The rule that linked the other side; null when none did or it was deleted
                   isReturn:
                     type: boolean
                     description: Gives back an earlier booking (return debit, cancellation)
@@ -7480,6 +7591,7 @@ paths:
                   - counterRole
                   - counterAccountId
                   - counterAuto
+                  - counterRule
                   - isReturn
                   - returnReason
                   - returnOfId
@@ -7642,6 +7754,22 @@ paths:
                   counterAuto:
                     type: boolean
                     description: MBM found and linked the other side itself
+                  counterRule:
+                    anyOf:
+                      - type: object
+                        properties:
+                          id:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          name:
+                            type: string
+                        required:
+                          - id
+                          - name
+                        additionalProperties: false
+                      - type: "null"
+                    description: The rule that linked the other side; null when none did or it was deleted
                   isReturn:
                     type: boolean
                     description: Gives back an earlier booking (return debit, cancellation)
@@ -7791,6 +7919,7 @@ paths:
                   - counterRole
                   - counterAccountId
                   - counterAuto
+                  - counterRule
                   - isReturn
                   - returnReason
                   - returnOfId
@@ -7859,7 +7988,7 @@ paths:
   /api/transactions/{id}/counter/candidates:
     get:
       operationId: counterCandidates
-      summary: Bookings of other accounts this one can be linked to, best match first (at most 50)
+      summary: Bookings this one can be linked to, on any account including its own, best match first (at most 50)
       tags:
         - Transactions
       security:
@@ -7988,6 +8117,22 @@ paths:
                     counterAuto:
                       type: boolean
                       description: MBM found and linked the other side itself
+                    counterRule:
+                      anyOf:
+                        - type: object
+                          properties:
+                            id:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            name:
+                              type: string
+                          required:
+                            - id
+                            - name
+                          additionalProperties: false
+                        - type: "null"
+                      description: The rule that linked the other side; null when none did or it was deleted
                     isReturn:
                       type: boolean
                       description: Gives back an earlier booking (return debit, cancellation)
@@ -8137,6 +8282,7 @@ paths:
                     - counterRole
                     - counterAccountId
                     - counterAuto
+                    - counterRule
                     - isReturn
                     - returnReason
                     - returnOfId
@@ -8160,7 +8306,7 @@ paths:
   /api/transactions/{id}/counter/link:
     post:
       operationId: linkCounterBooking
-      summary: Link a booking to an existing one of another account with the opposite amount
+      summary: Link a booking to an existing one with the opposite amount, on another account or the same
       tags:
         - Transactions
       security:
@@ -8185,7 +8331,7 @@ paths:
                   type: integer
                   exclusiveMinimum: 0
                   maximum: 9007199254740991
-                  description: The booking of another account with the opposite amount
+                  description: The booking with the opposite amount, on another account or the same
               required:
                 - transactionId
       responses:
@@ -8293,6 +8439,22 @@ paths:
                   counterAuto:
                     type: boolean
                     description: MBM found and linked the other side itself
+                  counterRule:
+                    anyOf:
+                      - type: object
+                        properties:
+                          id:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          name:
+                            type: string
+                        required:
+                          - id
+                          - name
+                        additionalProperties: false
+                      - type: "null"
+                    description: The rule that linked the other side; null when none did or it was deleted
                   isReturn:
                     type: boolean
                     description: Gives back an earlier booking (return debit, cancellation)
@@ -8442,6 +8604,7 @@ paths:
                   - counterRole
                   - counterAccountId
                   - counterAuto
+                  - counterRule
                   - isReturn
                   - returnReason
                   - returnOfId
@@ -10392,6 +10555,12 @@ paths:
                       type: array
                       items:
                         $ref: "#/components/schemas/RuleEdit"
+                    link:
+                      anyOf:
+                        - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the only other booking its search finds'
+                          $ref: "#/components/schemas/RuleLink"
+                        - type: "null"
+                      description: "null: the rule links nothing"
                     position:
                       type: integer
                       minimum: -9007199254740991
@@ -10417,6 +10586,7 @@ paths:
                     - groupIds
                     - extracts
                     - edits
+                    - link
                     - position
                     - active
                     - hits
@@ -10488,6 +10658,12 @@ paths:
                   type: array
                   items:
                     $ref: "#/components/schemas/RuleEdit"
+                link:
+                  default: null
+                  anyOf:
+                    - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the only other booking its search finds'
+                      $ref: "#/components/schemas/RuleLink"
+                    - type: "null"
               required:
                 - query
       responses:
@@ -10537,6 +10713,12 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/RuleEdit"
+                  link:
+                    anyOf:
+                      - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the only other booking its search finds'
+                        $ref: "#/components/schemas/RuleLink"
+                      - type: "null"
+                    description: "null: the rule links nothing"
                   position:
                     type: integer
                     minimum: -9007199254740991
@@ -10562,6 +10744,7 @@ paths:
                   - groupIds
                   - extracts
                   - edits
+                  - link
                   - position
                   - active
                   - hits
@@ -10636,6 +10819,11 @@ paths:
                   type: array
                   items:
                     $ref: "#/components/schemas/RuleEdit"
+                link:
+                  anyOf:
+                    - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the only other booking its search finds'
+                      $ref: "#/components/schemas/RuleLink"
+                    - type: "null"
                 active:
                   type: boolean
       responses:
@@ -10685,6 +10873,12 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/RuleEdit"
+                  link:
+                    anyOf:
+                      - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the only other booking its search finds'
+                        $ref: "#/components/schemas/RuleLink"
+                      - type: "null"
+                    description: "null: the rule links nothing"
                   position:
                     type: integer
                     minimum: -9007199254740991
@@ -10710,6 +10904,7 @@ paths:
                   - groupIds
                   - extracts
                   - edits
+                  - link
                   - position
                   - active
                   - hits
@@ -10862,6 +11057,12 @@ paths:
                   type: array
                   items:
                     $ref: "#/components/schemas/RuleEdit"
+                link:
+                  default: null
+                  anyOf:
+                    - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the only other booking its search finds'
+                      $ref: "#/components/schemas/RuleLink"
+                    - type: "null"
                 ruleId:
                   description: The stored rule this draft replaces, for its place in the order
                   type: integer
@@ -10962,6 +11163,56 @@ paths:
                               maximum: 9007199254740991
                             - type: "null"
                           description: The rule further up that takes this booking
+                        counter:
+                          anyOf:
+                            - type: object
+                              properties:
+                                matches:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                  description: Bookings the search for the other side finds
+                                other:
+                                  anyOf:
+                                    - type: object
+                                      properties:
+                                        transactionId:
+                                          type: integer
+                                          exclusiveMinimum: 0
+                                          maximum: 9007199254740991
+                                        accountId:
+                                          type: integer
+                                          exclusiveMinimum: 0
+                                          maximum: 9007199254740991
+                                        bookingDate:
+                                          type: string
+                                        amount:
+                                          type: integer
+                                          minimum: -9007199254740991
+                                          maximum: 9007199254740991
+                                        counterparty:
+                                          type: string
+                                          description: Bank's value
+                                        remittance:
+                                          type: string
+                                          description: Bank's value
+                                      required:
+                                        - transactionId
+                                        - accountId
+                                        - bookingDate
+                                        - amount
+                                        - counterparty
+                                        - remittance
+                                      additionalProperties: false
+                                    - type: "null"
+                                  description: The other side when there is exactly one and no other booking finds it as well; nothing is linked otherwise
+                              required:
+                                - matches
+                                - other
+                              additionalProperties: false
+                              description: What the action "Mit Gegenbuchung verknüpfen" finds
+                            - type: "null"
+                          description: "null: no link action, no hit, or the booking has a counter booking already"
                       required:
                         - transactionId
                         - bookingDate
@@ -10973,6 +11224,7 @@ paths:
                         - newRemittance
                         - hit
                         - takenBy
+                        - counter
                       additionalProperties: false
                 required:
                   - matches
@@ -11077,6 +11329,7 @@ paths:
                                   - counterparty
                                   - remittance
                                   - category
+                                  - counter
                               kind:
                                 type: string
                                 enum:
@@ -11084,14 +11337,15 @@ paths:
                                   - change
                                   - replace
                                   - reset
-                                description: "fill: no value yet. change: from an earlier rule. replace: set by hand or otherwise. reset: back to the bank's value"
+                                  - ambiguous
+                                description: "fill: no value yet. change: from an earlier rule. replace: set by hand or otherwise. reset: back to the bank's value. ambiguous: a link that finds several other sides; nothing to choose"
                               before:
-                                description: Text shown now; for a category its id as text
+                                description: Text shown now; for a category its id as text; null for a link
                                 type:
                                   - string
                                   - "null"
                               after:
-                                description: Text shown afterwards; for a category its id as text
+                                description: Text shown afterwards; for a category its id as text, for a link the id of the other side; null for an ambiguous link
                                 type:
                                   - string
                                   - "null"
@@ -11105,6 +11359,56 @@ paths:
                               - after
                               - selected
                             additionalProperties: false
+                        counter:
+                          anyOf:
+                            - type: object
+                              properties:
+                                matches:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                  description: Bookings the search for the other side finds
+                                other:
+                                  anyOf:
+                                    - type: object
+                                      properties:
+                                        transactionId:
+                                          type: integer
+                                          exclusiveMinimum: 0
+                                          maximum: 9007199254740991
+                                        accountId:
+                                          type: integer
+                                          exclusiveMinimum: 0
+                                          maximum: 9007199254740991
+                                        bookingDate:
+                                          type: string
+                                        amount:
+                                          type: integer
+                                          minimum: -9007199254740991
+                                          maximum: 9007199254740991
+                                        counterparty:
+                                          type: string
+                                          description: Bank's value
+                                        remittance:
+                                          type: string
+                                          description: Bank's value
+                                      required:
+                                        - transactionId
+                                        - accountId
+                                        - bookingDate
+                                        - amount
+                                        - counterparty
+                                        - remittance
+                                      additionalProperties: false
+                                    - type: "null"
+                                  description: The other side when there is exactly one and no other booking finds it as well; nothing is linked otherwise
+                              required:
+                                - matches
+                                - other
+                              additionalProperties: false
+                              description: What the action "Mit Gegenbuchung verknüpfen" finds
+                            - type: "null"
+                          description: What the link of the rule finds; null without a change of field counter
                       required:
                         - key
                         - transactionId
@@ -11117,6 +11421,7 @@ paths:
                         - split
                         - ruleId
                         - changes
+                        - counter
                       additionalProperties: false
                     description: Every change, newest first
                   unchanged:
@@ -11186,6 +11491,7 @@ paths:
                           - counterparty
                           - remittance
                           - category
+                          - counter
                       selected:
                         type: boolean
                     required:

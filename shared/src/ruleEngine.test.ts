@@ -96,6 +96,24 @@ describe("ruleIssues", () => {
     });
 });
 
+describe("the link action", () => {
+    it("counts as an action, carries the values its search reads, and is numbered last", () => {
+        const link = { query: "betrag:gegen zweck:{h} {gegenseite}" };
+        expect(ruleIssues({ categoryId: null, extracts: [pattern("bei {h}")], edits: [], link })).toEqual([]);
+        expect(ruleIssues({ categoryId: 1, extracts: [], edits: [setParty("x")], link: { query: "zweck:{fehlt}" } })).toEqual(["Aktion 3: Den Ausschnitt „fehlt“ gibt es nicht."]);
+        expect(ruleIssues({ categoryId: null, extracts: [], edits: [], link: { query: "zweck:{fehlt}" } }, true)[0]).toMatch(/^Aktion 2:/);
+        expect(ruleIssues({ categoryId: null, extracts: [], edits: [], link: { query: "abstand:x" } })[0]).toMatch(/^Aktion 1: „x“ ist kein gültiger Abstand/);
+        const r = first([rule("zweck:einkauf", { categoryId: null, extracts: [pattern("bei {h}")], link })]);
+        expect(r?.link?.values).toEqual({ h: "SPOTIFY", gegenseite: "PayPal Europe" });
+    });
+
+    it("lets the rule miss when a value its search needs is missing", () => {
+        const miss = rule("gegenseite:paypal", { categoryId: null, extracts: [pattern("Rechnung {nr}")], link: { query: "zweck:{nr}" } });
+        const next = rule("zweck:spotify", { categoryId: 9 });
+        expect(first([miss, next])).toMatchObject({ rule: next, link: null });
+    });
+});
+
 describe("wildcards without regular expressions", () => {
     const old = (pattern: string, s: string) => new RegExp(pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, "."), "s").test(s);
     const target = (remittance: string) => toTxQueryTarget({ counterparty: "x", remittance, iban: null, amount: 1, category: "", categoryPath: [], uncategorized: true, accountPath: [], accountIban: null, bookingDate: "2026-01-01" });

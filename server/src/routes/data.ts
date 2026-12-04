@@ -339,13 +339,14 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     handle(app, ctx, routes.updateRule, ({ db, params, body }) => {
         rules.updateRule(db, params.id, body);
-        events.changed("rules");
+        // Linked bookings show the rule's name
+        events.changed("rules", "transactions");
         return rules.getRule(db, params.id);
     });
 
     handle(app, ctx, routes.deleteRule, ({ db, params }) => {
         rules.deleteRule(db, params.id);
-        events.changed("rules");
+        events.changed("rules", "transactions");
         return OK;
     });
 

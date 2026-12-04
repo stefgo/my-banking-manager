@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Link2 } from "lucide-react";
 import { extractPieces, type Rule, type RuleEdit } from "@mbm/shared";
 import { useAccounts, useCategoryIndex, useGroups } from "../lib/queries";
 import { scopeMissing, scopeText } from "../lib/ruleScope";
@@ -32,6 +32,12 @@ export function RuleSummary({ rule }: { rule: Rule }) {
                 <span className="cchip">
                     <CatTile idx={cats} id={rule.categoryId} size={11} className="ti-s" />
                     {categoryPath(cats, rule.categoryId)}
+                </span>
+            )}
+            {rule.link && (
+                <span className="r-edit r-link" title="Mit Gegenbuchung verknüpfen">
+                    <Ic icon={Link2} size={12} />
+                    <span>{rule.link.query}</span>
                 </span>
             )}
         </span>

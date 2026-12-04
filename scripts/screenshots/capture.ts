@@ -170,6 +170,17 @@ const SHOTS: Shot[] = [
             await page.locator(".rf-probe").waitFor();
         },
     },
+    {
+        name: "einstellungen-regel-gegenbuchung",
+        route: "/settings?tab=rules",
+        themes: ["dark"],
+        viewport: { width: WIDTH, height: 700 },
+        prepare: async (page) => {
+            await page.getByRole("button", { name: "Weitere Aktionen für die Regel" }).last().click();
+            await page.getByRole("menuitem", { name: "Bearbeiten" }).click();
+            await page.locator(".rf-probe").waitFor();
+        },
+    },
     { name: "einstellungen-profil", route: "/settings?tab=profile", themes: ["dark"] },
     { name: "einstellungen-benutzer", route: "/settings?tab=users", themes: ["dark"] },
     { name: "einstellungen-system", route: "/settings?tab=system", themes: ["dark"] },
