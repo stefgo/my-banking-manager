@@ -217,11 +217,15 @@ function requireCreateTarget(db: Db, create: RuleCreateDefinition | null | undef
     if (requireCounterTarget(db, create.accountId).closed_on !== null) throw badRequest("Dieses Konto ist aufgelöst. Gegenbuchungen lassen sich dort nicht mehr anlegen.");
 }
 
-export function createRule(db: Db, input: RuleInput): number {
+/** A new rule goes after all others, or in front of `before`, which moves down with those after it. */
+export function createRule(db: Db, input: RuleInput & { before?: number | null }): number {
     requireCategory(db, input.categoryId);
     requireAccounts(db, input.accountIds);
     requireGroups(db, input.groupIds);
     requireCreateTarget(db, input.create);
+    const order = (db.prepare("SELECT id FROM rules ORDER BY position, id").all() as { id: number }[]).map((r) => r.id);
+    const at = input.before == null ? order.length : order.indexOf(input.before);
+    if (at < 0) throw badRequest("Die Regel, vor die die neue kommen soll, gibt es nicht.");
     const pos = (db.prepare("SELECT COALESCE(MAX(position), -1) + 1 AS p FROM rules").get() as { p: number }).p;
     const id = Number(
         db
@@ -239,6 +243,11 @@ export function createRule(db: Db, input: RuleInput): number {
             ).lastInsertRowid,
     );
     setScope(db, id, input.accountIds, input.groupIds);
+    if (at < order.length) {
+        order.splice(at, 0, id);
+        const stmt = db.prepare("UPDATE rules SET position = ? WHERE id = ?");
+        order.forEach((ruleId, i) => stmt.run(i, ruleId));
+    }
     return id;
 }
 

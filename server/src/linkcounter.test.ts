@@ -281,18 +281,6 @@ describe("changing and deleting linked bookings", () => {
         }
     });
 
-    it("unties what goes along with a deleted PayPal payment", async () => {
-        const paypal = bankAccount("PayPal", "DE00000000000000000001");
-        const payment = book(paypal, "2026-11-10", -2000);
-        const added = book(paypal, "2026-11-10", 2000, { funding_of_id: payment });
-        const debit = book(giro, "2026-11-11", -2000);
-        expect(await candidates(debit)).toEqual([added]);
-        await link(debit, added);
-        await api("DELETE", `/api/transactions/${payment}`);
-        expect(await one(debit)).toMatchObject({ counterTransactionId: null, counterRole: null });
-        expect((await all("&deleted=true")).map((x) => x.id).sort()).toEqual([payment, added].sort());
-    });
-
     it("unties with the account of the other side", async () => {
         const a = book(giro, "2026-11-10", -5000);
         await link(a, (await byHand(cash, 5000)).id);

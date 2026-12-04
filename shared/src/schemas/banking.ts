@@ -211,8 +211,6 @@ export const Transaction = z.object({
     returnReason: z.string().describe("Reason code of the return as the bank sends it; \"\" if none"),
     returnOfId: Id.nullable().describe("The booking this return gives back"),
     returnedById: Id.nullable().describe("The return that gave this booking back"),
-    fundingOfId: Id.nullable().describe("Added by MBM (PayPal): the payment this debit from bank account or card, or this credit of \"Pay in 30 days\", paid for"),
-    fundedById: Id.nullable().describe("The booking MBM added for where the money of this payment came from"),
     categoryId: Id.nullable(),
     categorySource: CategorySource.nullable(),
     createdAt: Timestamp,
@@ -336,9 +334,9 @@ export const CounterLinkSummary = z.object({
 export type CounterLinkSummary = z.infer<typeof CounterLinkSummary>;
 
 export const CounterLinkFeature = z
-    .enum(["reference", "iban", "paypal", "amount"])
+    .enum(["reference", "iban", "amount"])
     .describe(
-        "reference: same end-to-end reference, and one side names the other's IBAN; iban: one side names the other's IBAN; paypal: an added debit or a payout, and the bank says PayPal; amount: only amount and days fit, as in counterCandidates (the extended search)",
+        "reference: same end-to-end reference, and one side names the other's IBAN; iban: one side names the other's IBAN; amount: only amount and days fit, as in counterCandidates (the extended search)",
     );
 export type CounterLinkFeature = z.infer<typeof CounterLinkFeature>;
 
@@ -365,13 +363,6 @@ export const CounterLinkPair = z.object({
     sure: z
         .boolean()
         .describe("The only pair for both bookings: selected by default. Otherwise one of them fits other bookings as well, or the pair comes from the extended search (feature amount)"),
-    paypal: z
-        .object({
-            side: z.enum(["out", "in"]).describe("The side on the PayPal account"),
-            merchant: z.string().nullable().describe("The shop of the payment, when the other side names it as well"),
-        })
-        .nullable()
-        .describe("Only with feature paypal"),
 });
 export type CounterLinkPair = z.infer<typeof CounterLinkPair>;
 
@@ -664,7 +655,12 @@ const RuleDraftFields = {
     create: RuleCreate.nullable().default(null),
 };
 
-export const CreateRuleRequest = z.object(RuleDraftFields).superRefine(checkRule);
+export const CreateRuleRequest = z
+    .object({
+        ...RuleDraftFields,
+        before: Id.nullable().default(null).describe("The rule it goes in front of, moving that one and those after it down; null: after all others"),
+    })
+    .superRefine(checkRule);
 /** Extracts and actions are sent together, since one reads the other; so are accounts and groups. */
 export const UpdateRuleRequest = z
     .object({
@@ -686,6 +682,32 @@ export const UpdateRuleRequest = z
     .refine((v) => (v.accountIds === undefined) === (v.groupIds === undefined), "Konten und Gruppen gehören zusammen")
     .superRefine(checkRuleScope);
 export const OrderRulesRequest = z.object({ ids: z.array(Id) });
+
+export const PaypalTemplateKey = z
+    .enum(["debits", "card", "payouts"])
+    .describe("debits: direct debits of PayPal on a current account; card: PayPal on a credit card; payouts: payouts from PayPal to a bank account");
+export type PaypalTemplateKey = z.infer<typeof PaypalTemplateKey>;
+export const PaypalTemplateGap = z.enum(["mandate", "accounts"]).describe("mandate: the query ends in mandat: without a value; accounts: the accounts of the rule are to be chosen");
+export type PaypalTemplateGap = z.infer<typeof PaypalTemplateGap>;
+export const PaypalTemplate = z
+    .object({
+        key: PaypalTemplateKey,
+        name: z.string(),
+        query: z.string().describe("Search syntax; with gap mandate it ends in mandat: for the user to fill in"),
+        categoryId: Id.nullable().describe("The first category left out of figures, in the order of the tree; null when there is none"),
+        accountIds: z.array(Id).nullable().describe("null: all accounts; empty with gap accounts"),
+        link: RuleLink.nullable(),
+        create: RuleCreate.nullable(),
+        gap: PaypalTemplateGap.nullable().describe("What the user fills in before the rule can be saved; null: nothing"),
+    })
+    .meta({ id: "PaypalTemplate" })
+    .describe("A rule draft for a PayPal account; saved, it is a rule like any other");
+export type PaypalTemplate = z.infer<typeof PaypalTemplate>;
+export const PaypalTemplates = z.object({
+    templates: z.array(PaypalTemplate),
+    rules: z.array(Id).describe("Rules that make counter bookings in this account, in their order"),
+});
+export type PaypalTemplates = z.infer<typeof PaypalTemplates>;
 
 export const TestRuleRequest = z
     .object({ ...RuleDraftFields, ruleId: Id.optional().describe("The stored rule this draft replaces, for its place in the order") })

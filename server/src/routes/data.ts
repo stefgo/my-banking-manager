@@ -10,6 +10,7 @@ import { forecast } from "../services/forecast.js";
 import * as importFormats from "../services/importFormats.js";
 import * as imports from "../services/imports.js";
 import * as orders from "../services/orders.js";
+import { paypalTemplates } from "../services/paypal.js";
 import * as profile from "../services/profile.js";
 import * as rules from "../services/rules.js";
 import * as tx from "../services/transactions.js";
@@ -144,6 +145,8 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
         events.changed("accounts", "transactions", "orders", "connections", "activity");
         return account;
     });
+
+    handle(app, ctx, routes.paypalTemplates, ({ db, params }) => paypalTemplates(db, params.id));
 
     handle(app, ctx, routes.reconcile, ({ db, actor, params, body }) => {
         const result = db.transaction(() => tx.reconcile(db, params.id, body.date, body.balance, actor.userId))();

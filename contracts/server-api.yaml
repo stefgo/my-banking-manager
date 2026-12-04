@@ -337,6 +337,66 @@ components:
             - step
             - part
           additionalProperties: false
+    PaypalTemplate:
+      type: object
+      properties:
+        key:
+          type: string
+          enum:
+            - debits
+            - card
+            - payouts
+          description: "debits: direct debits of PayPal on a current account; card: PayPal on a credit card; payouts: payouts from PayPal to a bank account"
+        name:
+          type: string
+        query:
+          type: string
+          description: "Search syntax; with gap mandate it ends in mandat: for the user to fill in"
+        categoryId:
+          anyOf:
+            - type: integer
+              exclusiveMinimum: 0
+              maximum: 9007199254740991
+            - type: "null"
+          description: The first category left out of figures, in the order of the tree; null when there is none
+        accountIds:
+          anyOf:
+            - type: array
+              items:
+                type: integer
+                exclusiveMinimum: 0
+                maximum: 9007199254740991
+            - type: "null"
+          description: "null: all accounts; empty with gap accounts"
+        link:
+          anyOf:
+            - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the only other booking its search finds'
+              $ref: "#/components/schemas/RuleLink"
+            - type: "null"
+        create:
+          anyOf:
+            - description: 'The action "Gegenbuchung anlegen": books the opposite amount of the booking the rule wins in this account and links the two'
+              $ref: "#/components/schemas/RuleCreate"
+            - type: "null"
+        gap:
+          anyOf:
+            - type: string
+              enum:
+                - mandate
+                - accounts
+              description: "mandate: the query ends in mandat: without a value; accounts: the accounts of the rule are to be chosen"
+            - type: "null"
+          description: "What the user fills in before the rule can be saved; null: nothing"
+      required:
+        - key
+        - name
+        - query
+        - categoryId
+        - accountIds
+        - link
+        - create
+        - gap
+      additionalProperties: false
     ReferenceKind:
       type: string
       enum:
@@ -5284,6 +5344,53 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /api/accounts/{id}/paypal-templates:
+    get:
+      operationId: paypalTemplates
+      summary: "Rule drafts for a PayPal account: its direct debits, its card payments and its payouts; 404 for any other account"
+      tags:
+        - Accounts
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  templates:
+                    type: array
+                    items:
+                      description: A rule draft for a PayPal account; saved, it is a rule like any other
+                      $ref: "#/components/schemas/PaypalTemplate"
+                  rules:
+                    type: array
+                    items:
+                      type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                    description: Rules that make counter bookings in this account, in their order
+                required:
+                  - templates
+                  - rules
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/accounts/{id}/reconcile:
     post:
       operationId: reconcile
@@ -5614,20 +5721,6 @@ paths:
                               maximum: 9007199254740991
                             - type: "null"
                           description: The return that gave this booking back
-                        fundingOfId:
-                          anyOf:
-                            - type: integer
-                              exclusiveMinimum: 0
-                              maximum: 9007199254740991
-                            - type: "null"
-                          description: 'Added by MBM (PayPal): the payment this debit from bank account or card, or this credit of "Pay in 30 days", paid for'
-                        fundedById:
-                          anyOf:
-                            - type: integer
-                              exclusiveMinimum: 0
-                              maximum: 9007199254740991
-                            - type: "null"
-                          description: The booking MBM added for where the money of this payment came from
                         categoryId:
                           anyOf:
                             - type: integer
@@ -5750,8 +5843,6 @@ paths:
                         - returnReason
                         - returnOfId
                         - returnedById
-                        - fundingOfId
-                        - fundedById
                         - categoryId
                         - categorySource
                         - createdAt
@@ -6008,20 +6099,6 @@ paths:
                         maximum: 9007199254740991
                       - type: "null"
                     description: The return that gave this booking back
-                  fundingOfId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: 'Added by MBM (PayPal): the payment this debit from bank account or card, or this credit of "Pay in 30 days", paid for'
-                  fundedById:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: The booking MBM added for where the money of this payment came from
                   categoryId:
                     anyOf:
                       - type: integer
@@ -6144,8 +6221,6 @@ paths:
                   - returnReason
                   - returnOfId
                   - returnedById
-                  - fundingOfId
-                  - fundedById
                   - categoryId
                   - categorySource
                   - createdAt
@@ -6379,20 +6454,6 @@ paths:
                         maximum: 9007199254740991
                       - type: "null"
                     description: The return that gave this booking back
-                  fundingOfId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: 'Added by MBM (PayPal): the payment this debit from bank account or card, or this credit of "Pay in 30 days", paid for'
-                  fundedById:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: The booking MBM added for where the money of this payment came from
                   categoryId:
                     anyOf:
                       - type: integer
@@ -6515,8 +6576,6 @@ paths:
                   - returnReason
                   - returnOfId
                   - returnedById
-                  - fundingOfId
-                  - fundedById
                   - categoryId
                   - categorySource
                   - createdAt
@@ -6784,20 +6843,6 @@ paths:
                         maximum: 9007199254740991
                       - type: "null"
                     description: The return that gave this booking back
-                  fundingOfId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: 'Added by MBM (PayPal): the payment this debit from bank account or card, or this credit of "Pay in 30 days", paid for'
-                  fundedById:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: The booking MBM added for where the money of this payment came from
                   categoryId:
                     anyOf:
                       - type: integer
@@ -6920,8 +6965,6 @@ paths:
                   - returnReason
                   - returnOfId
                   - returnedById
-                  - fundingOfId
-                  - fundedById
                   - categoryId
                   - categorySource
                   - createdAt
@@ -7296,20 +7339,6 @@ paths:
                         maximum: 9007199254740991
                       - type: "null"
                     description: The return that gave this booking back
-                  fundingOfId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: 'Added by MBM (PayPal): the payment this debit from bank account or card, or this credit of "Pay in 30 days", paid for'
-                  fundedById:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: The booking MBM added for where the money of this payment came from
                   categoryId:
                     anyOf:
                       - type: integer
@@ -7432,8 +7461,6 @@ paths:
                   - returnReason
                   - returnOfId
                   - returnedById
-                  - fundingOfId
-                  - fundedById
                   - categoryId
                   - categorySource
                   - createdAt
@@ -7635,20 +7662,6 @@ paths:
                         maximum: 9007199254740991
                       - type: "null"
                     description: The return that gave this booking back
-                  fundingOfId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: 'Added by MBM (PayPal): the payment this debit from bank account or card, or this credit of "Pay in 30 days", paid for'
-                  fundedById:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: The booking MBM added for where the money of this payment came from
                   categoryId:
                     anyOf:
                       - type: integer
@@ -7771,8 +7784,6 @@ paths:
                   - returnReason
                   - returnOfId
                   - returnedById
-                  - fundingOfId
-                  - fundedById
                   - categoryId
                   - categorySource
                   - createdAt
@@ -7988,20 +7999,6 @@ paths:
                         maximum: 9007199254740991
                       - type: "null"
                     description: The return that gave this booking back
-                  fundingOfId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: 'Added by MBM (PayPal): the payment this debit from bank account or card, or this credit of "Pay in 30 days", paid for'
-                  fundedById:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: The booking MBM added for where the money of this payment came from
                   categoryId:
                     anyOf:
                       - type: integer
@@ -8124,8 +8121,6 @@ paths:
                   - returnReason
                   - returnOfId
                   - returnedById
-                  - fundingOfId
-                  - fundedById
                   - categoryId
                   - categorySource
                   - createdAt
@@ -8375,20 +8370,6 @@ paths:
                           maximum: 9007199254740991
                         - type: "null"
                       description: The return that gave this booking back
-                    fundingOfId:
-                      anyOf:
-                        - type: integer
-                          exclusiveMinimum: 0
-                          maximum: 9007199254740991
-                        - type: "null"
-                      description: 'Added by MBM (PayPal): the payment this debit from bank account or card, or this credit of "Pay in 30 days", paid for'
-                    fundedById:
-                      anyOf:
-                        - type: integer
-                          exclusiveMinimum: 0
-                          maximum: 9007199254740991
-                        - type: "null"
-                      description: The booking MBM added for where the money of this payment came from
                     categoryId:
                       anyOf:
                         - type: integer
@@ -8511,8 +8492,6 @@ paths:
                     - returnReason
                     - returnOfId
                     - returnedById
-                    - fundingOfId
-                    - fundedById
                     - categoryId
                     - categorySource
                     - createdAt
@@ -8721,20 +8700,6 @@ paths:
                         maximum: 9007199254740991
                       - type: "null"
                     description: The return that gave this booking back
-                  fundingOfId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: 'Added by MBM (PayPal): the payment this debit from bank account or card, or this credit of "Pay in 30 days", paid for'
-                  fundedById:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: The booking MBM added for where the money of this payment came from
                   categoryId:
                     anyOf:
                       - type: integer
@@ -8857,8 +8822,6 @@ paths:
                   - returnReason
                   - returnOfId
                   - returnedById
-                  - fundingOfId
-                  - fundedById
                   - categoryId
                   - categorySource
                   - createdAt
@@ -9085,40 +9048,17 @@ paths:
                           enum:
                             - reference
                             - iban
-                            - paypal
                             - amount
-                          description: "reference: same end-to-end reference, and one side names the other's IBAN; iban: one side names the other's IBAN; paypal: an added debit or a payout, and the bank says PayPal; amount: only amount and days fit, as in counterCandidates (the extended search)"
+                          description: "reference: same end-to-end reference, and one side names the other's IBAN; iban: one side names the other's IBAN; amount: only amount and days fit, as in counterCandidates (the extended search)"
                         sure:
                           type: boolean
                           description: "The only pair for both bookings: selected by default. Otherwise one of them fits other bookings as well, or the pair comes from the extended search (feature amount)"
-                        paypal:
-                          anyOf:
-                            - type: object
-                              properties:
-                                side:
-                                  type: string
-                                  enum:
-                                    - out
-                                    - in
-                                  description: The side on the PayPal account
-                                merchant:
-                                  description: The shop of the payment, when the other side names it as well
-                                  type:
-                                    - string
-                                    - "null"
-                              required:
-                                - side
-                                - merchant
-                              additionalProperties: false
-                            - type: "null"
-                          description: Only with feature paypal
                       required:
                         - key
                         - out
                         - in
                         - feature
                         - sure
-                        - paypal
                       additionalProperties: false
                     description: Newest first
                   planHash:
@@ -10980,6 +10920,14 @@ paths:
                   anyOf:
                     - description: 'The action "Gegenbuchung anlegen": books the opposite amount of the booking the rule wins in this account and links the two'
                       $ref: "#/components/schemas/RuleCreate"
+                    - type: "null"
+                before:
+                  default: null
+                  description: "The rule it goes in front of, moving that one and those after it down; null: after all others"
+                  anyOf:
+                    - type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
                     - type: "null"
               required:
                 - query

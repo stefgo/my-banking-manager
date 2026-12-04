@@ -186,13 +186,6 @@ export function reasonOf(pair: CounterLinkPair, lookup: AccountLookup): string {
             return iban.startsWith("die Gutschrift")
                 ? `${cap(iban)} und kommt ${creditComes(gap)}.`
                 : `${cap(iban || "einer nennt die IBAN des anderen Kontos")}, die Gutschrift kommt ${creditComes(gap)}.`;
-        case "paypal": {
-            const [p, o] = pair.paypal?.side === "in" ? [pair.in, pair.out] : [pair.out, pair.in];
-            const after = Math.abs(gap);
-            const when = after === 0 ? `am selben Tag wie ${roleNom(p)}` : `${days(after)} nach ${roleDat(p)}`;
-            const shop = pair.paypal?.merchant ? ` Sie nennt auch den Händler „${pair.paypal.merchant}“.` : "";
-            return `${cap(roleNom(o))} auf ${lookup.name(o.accountId)} nennt PayPal und kommt ${when} auf ${lookup.name(p.accountId)}.${shop}`;
-        }
         case "amount": {
             const n = Math.abs(gap);
             const apart = n === 0 ? "am selben Tag" : `${days(n)} auseinander`;

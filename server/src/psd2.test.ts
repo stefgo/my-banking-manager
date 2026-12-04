@@ -134,8 +134,9 @@ describe("PSD2 bank access", () => {
     it("takes over the PayPal account and fetches balance and bookings with the user's browser", async () => {
         const id = await approvedAccess();
         const accountId = await takeOver(id);
-        const account = t.vault.database.prepare("SELECT kind, currency, icon, iban, name FROM accounts WHERE id = ?").get(accountId);
-        expect(account).toEqual({ kind: "giro", currency: "EUR", icon: "wallet", iban: null, name: "PayPal" });
+        const account = t.vault.database.prepare("SELECT kind, currency, icon, iban, name, accepts_counters AS counters FROM accounts WHERE id = ?").get(accountId);
+        // PayPal never sends the debits it fetches: the rules book them here (services/paypal.ts)
+        expect(account).toEqual({ kind: "giro", currency: "EUR", icon: "wallet", iban: null, name: "PayPal", counters: 1 });
 
         const run = await syncDone();
         expect(run).toMatchObject({ status: "done", newTransactions: 2, foreignCurrency: 1, error: null });
@@ -227,7 +228,7 @@ describe("several approvals at one PSD2 access", () => {
             ["PAYPALACCOUNT00000000000002", false],
         ]);
         const second = await takeOver(id, 1);
-        expect(t.vault.database.prepare("SELECT name FROM accounts WHERE id = ?").get(second)).toEqual({ name: "PayPal · Kim Beispiel" });
+        expect(t.vault.database.prepare("SELECT name, accepts_counters AS counters FROM accounts WHERE id = ?").get(second)).toEqual({ name: "PayPal · Kim Beispiel", counters: 1 });
 
         const run = await syncDone({ connectionId: id });
         expect(run).toMatchObject({ status: "done", consentEndedAccounts: [], error: null });

@@ -134,40 +134,53 @@ widerrufen.
 - **Nur Euro.** Umsätze in einer anderen Währung übernimmt MBM nicht und sagt beim Abruf, wie viele
   es waren.
 - **Nicht, woher das Geld kam.** PayPal meldet die Zahlung an den Händler, aber nicht die Abbuchung
-  von deinem Bankkonto oder deiner Karte. MBM ergänzt sie (siehe unten).
+  von deinem Girokonto oder deiner Karte. Die bucht MBM über Regeln, die du einrichtest (siehe
+  unten).
 
-### Abbuchungen, die MBM ergänzt
+### Abbuchungen von Girokonto und Karte
 
-Zahlst du mit PayPal, ohne genug Guthaben zu haben, holt PayPal den Rest von einer deiner
-Zahlungsquellen. Diese Buchung fehlt in dem, was PayPal über PSD2 schickt. Ohne sie zeigte das
-PayPal-Konto nur Ausgaben, und der Saldoverlauf stimmte nicht. MBM rechnet sie deshalb aus dem
-Saldo nach:
+Zahlst du mit PayPal, holt PayPal das Geld von deinem Girokonto oder deiner Kreditkarte, sofern das
+Guthaben nicht reicht. Diese Buchung fehlt in dem, was PayPal über PSD2 schickt. Deine Bank meldet
+sie aber: als Lastschrift von PayPal im Girokonto oder als Belastung `PAYPAL *…` auf der Karte. MBM
+bucht nur, was sich so belegen lässt. Es rechnet nichts aus dem Saldo nach.
 
-![Das PayPal-Konto mit den ergänzten Abbuchungen und einem Kauf mit „Später bezahlen“](../assets/screenshots/paypal-dark.png)
+Dafür gibt es unter **Einstellungen → Konten** bei jedem PayPal-Konto den Knopf **Regeln für PayPal
+…**. Nach dem Übernehmen eines PayPal-Kontos öffnet sich derselbe Dialog von selbst.
 
-- **Guthaben zuerst:** Eine Zahlung nimmt, was an Guthaben da ist. Für den Rest steht beim selben
-  Datum eine **Abbuchung** von „Bankkonto oder Karte“. Welche deiner Zahlungsquellen PayPal genutzt
-  hat, meldet PayPal nicht.
-- **Später bezahlen:** Ein Kauf mit „Später bezahlen“ bekommt statt der Abbuchung eine Buchung
-  **Später bezahlen**. Die Abbuchung steht dann bei der **Rückzahlung** etwa 30 Tage später, denn
-  erst dann holt PayPal das Geld. Erkennen kann MBM das erst mit der Rückzahlung: Bis dahin steht
-  beim Kauf eine Abbuchung, danach die Buchung „Später bezahlen“. Gibt es im Monat davor zwei Käufe
-  mit dem Betrag der Rückzahlung (etwa ein Abo), bleibt es bei der Abbuchung.
-- **Auszahlungen** aufs Bankkonto bekommen nie eine Abbuchung.
-- Ergänzte Buchungen stehen als normale Zeilen in der Liste und sind nie neu. In den Details steht
-  „von MBM ergänzt“ und der Link zur Zahlung, bei der Zahlung der Link zu ihrer Abbuchung.
-- Die passende Lastschrift auf deinem Bankkonto oder deiner Karte [verknüpft](umsaetze.md#automatisch-beim-abruf)
-  MBM damit, ebenso eine Auszahlung mit ihrer Gutschrift.
-- Du kannst sie wie jeden Umsatz [löschen oder in Datum und Betrag
-  ändern](umsaetze.md#buchungen-erfassen-ändern-und-löschen). Rechnet MBM nach einem Abruf neu,
-  bleibt dein Betrag, eine gelöschte bleibt gelöscht. Das Datum folgt ihrer Zahlung, solange du ihm
-  kein eigenes gegeben hast. Gerechnet wird immer mit dem, was PayPal geliefert hat: Deine
-  Änderungen an anderen Umsätzen verschieben keine Abbuchung. Fällt eine Abbuchung nach PayPals
-  Daten ganz weg, entfernt MBM sie, auch eine geänderte.
+![Der Dialog „Regeln für PayPal“ mit den drei Vorlagen](../assets/screenshots/einstellungen-paypal-regeln-dark.png)
 
-Geht die Rechnung nicht auf, etwa weil du trotz Guthaben das Bankkonto gewählt hast, ergänzt MBM
-nur, was „Guthaben zuerst“ ergibt. Den Rest fängt der Anfangssaldo des Kontos auf. Der Saldo stimmt
-immer mit dem von PayPal überein.
+| Vorlage | Was die Regel tut | Was du ergänzt |
+|---|---|---|
+| **Lastschriften vom Girokonto** | Jede Lastschrift von PayPal bekommt ihre [Gegenbuchung](kategorien-regeln.md#gegenbuchungen-anlegen) im PayPal-Konto | das Mandat nach `mandat:` |
+| **Zahlungen über die Kreditkarte** | Jede Belastung und Gutschrift von PayPal auf der Karte bekommt ihre Gegenbuchung im PayPal-Konto | die Karte unter „Gilt für“ |
+| **Auszahlungen aufs Bankkonto** | Jede Auszahlung wird mit ihrer Gutschrift bei der Bank [verknüpft](kategorien-regeln.md#gegenbuchungen-verknüpfen), 0 bis 8 Tage später | nichts |
+
+- Jede Vorlage öffnet das Regelformular. Gespeichert ist sie eine Regel wie jede andere: Du kannst sie
+  ändern, abschalten oder löschen.
+- **Das Mandat** sagt, welche Lastschriften zu welchem PayPal-Konto gehören. Hast du zwei
+  PayPal-Konten, hat jedes sein eigenes Mandat. Nach `mandat:` schlägt MBM die Mandate deiner
+  Umsätze vor, mit Gegenseite, Konto, Anzahl und Zeitraum.
+
+    ![Die Vorlage für Lastschriften: nach „mandat:“ die Vorschläge](../assets/screenshots/einstellungen-regel-paypal-dark.png)
+
+- **Die Kategorie** ist mit der ersten Kategorie vorbelegt, die nicht in Auswertungen zählt, etwa
+  „Umbuchung“. Beide Seiten bekommen sie, so zählt keine Ausgabe doppelt: Gezählt wird die Zahlung an
+  den Händler im PayPal-Konto.
+- **Die Reihenfolge:** Trifft eine ältere Regel dieselben Umsätze, etwa eine, die PayPal-Lastschriften
+  nur eine Kategorie gibt, kommt die Vorlage davor (Schalter „Vor diese Regeln setzen“).
+- **Vorhandene Umsätze** ändern sich erst, wenn du die Regel ausführst: „Speichern & ausführen“ zeigt,
+  welche Lastschriften eine Gegenbuchung bekommen, und bucht erst nach deiner Bestätigung.
+
+![Das PayPal-Konto mit den Gegenbuchungen der Lastschriften](../assets/screenshots/paypal-dark.png)
+
+Die Gegenbuchung steht am Tag der Bank, meist ein bis drei Tage nach der Zahlung. Bis dahin kann der
+Saldoverlauf des PayPal-Kontos kurz unter null gehen. Der Kontostand stimmt immer mit dem von PayPal
+überein.
+
+**Was noch fehlt:** Ein Kauf mit **„Später bezahlen“** hat noch keine Buchung für den Kredit. Er
+mindert das PayPal-Konto am Tag des Kaufs, die Abbuchung der Rückzahlung bucht die Vorlage für das
+Girokonto. Bis MBM den Kredit belegen kann, fängt der Anfangssaldo des Kontos den Unterschied auf.
+Ebenso, wenn Geld aus einer Quelle kommt, die MBM nicht abruft.
 
 ### Was bei PayPal nicht zählen soll
 
@@ -175,7 +188,8 @@ Diese Buchungen sind weder Einnahme noch Ausgabe. Gib ihnen über eine
 [Regel](kategorien-regeln.md#umbuchungen) eine Kategorie, die nicht in Auswertungen zählt, etwa
 „Umbuchung“. Ohne Kategorie zählen sie mit:
 
-- die ergänzten Abbuchungen und „Später bezahlen“
+- die Gegenbuchungen der Lastschriften und Kartenumsätze; die Vorlagen geben ihnen schon so eine
+  Kategorie
 - die **Rückzahlung Später bezahlen**: Gezählt wird der Kauf, am Tag des Kaufs
 - die **Auszahlung auf Bankkonto**
 - eine **Erstattung zu abgelehnter Zahlung**: PayPal hat die Zahlung als abgelehnt oder storniert
@@ -184,10 +198,10 @@ Diese Buchungen sind weder Einnahme noch Ausgabe. Gib ihnen über eine
 
 !!! note "Nach dem Update"
 
-    Beim ersten Abruf nach dem Update holt MBM die PayPal-Umsätze einmal so weit zurück, wie PayPal
-    erlaubt. Schon gespeicherte Umsätze bleiben dabei, wie sie sind, und kommen nicht doppelt.
-    Rückzahlungen, Auszahlungen und Erstattungen zu abgelehnten Zahlungen bekommen ihre neue
-    Umsatzart. Kategorien bleiben, wie sie sind.
+    Frühere Versionen haben Abbuchungen von „Bankkonto oder Karte“ und Buchungen „Später bezahlen“
+    aus dem Saldo errechnet. Diese Buchungen entfernt MBM beim Update, auch gelöschte, und löst ihre
+    Verknüpfungen. Der Kontostand bleibt. Richte danach die [Regeln für
+    PayPal](#abbuchungen-von-girokonto-und-karte) ein und führe sie für die vorhandenen Umsätze aus.
 
 ## Abrufen
 

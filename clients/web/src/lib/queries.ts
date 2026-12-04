@@ -36,8 +36,8 @@ const TOPIC_KEYS: Record<Topic, string[][]> = {
     // them again when opened (`useRules({ fresh: true })`).
     // Deleting bookings also changes what is new
     transactions: [["transactions"], ["stats"], ["payees"], ["mandates"], ["transfer-payees"], ["transfers"], ["unread"]],
-    categories: [["categories"]],
-    rules: [["rules"]],
+    categories: [["categories"], ["paypal-templates"]],
+    rules: [["rules"], ["paypal-templates"]],
     imports: [["imports"]],
     importFormats: [["import-formats"]],
     users: [["users"]],
@@ -82,6 +82,8 @@ export const useImportFormats = () => useQuery({ queryKey: ["import-formats"], q
 export const usePayees = () => useQuery({ queryKey: ["payees"], queryFn: () => call(routes.payees, { query: {} }) });
 /** The SEPA mandates of the bookings, for suggestions after mandat:; loaded only once `enabled`. */
 export const useMandates = (enabled: boolean) => useQuery({ queryKey: ["mandates"], queryFn: () => call(routes.mandates), enabled });
+/** The rule drafts for a PayPal account and the rules that already book counter bookings in it. */
+export const usePaypalTemplates = (accountId: number) => useQuery({ queryKey: ["paypal-templates", accountId], queryFn: () => call(routes.paypalTemplates, { params: { id: accountId } }) });
 
 // ---------- Transfers ----------
 

@@ -48,9 +48,6 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
     const partner = useTxById(tx?.counterTransactionId ?? null);
     const returnLink = tx?.returnOfId ?? tx?.returnedById ?? null;
     const returnPartner = useTxById(returnLink);
-    // PayPal: the booking MBM added for where the money of a payment came from, or that payment
-    const fundingLink = tx?.fundingOfId ?? tx?.fundedById ?? null;
-    const fundingPartner = useTxById(fundingLink);
     const canTransfer = (useTransferAccounts().data ?? []).length > 0;
     const startTransfer = useStartTransfer();
     const showTx = useShowTx();
@@ -197,32 +194,6 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                     )}
                                 </button>,
                             )}
-                        {tx.fundedById !== null &&
-                            row(
-                                fundingPartner?.bookingText || "Abbuchung",
-                                <button className="link" onClick={() => showTx({ id: tx.fundedById, accountId: fundingPartner?.accountId })}>
-                                    {fundingPartner ? (
-                                        <>
-                                            <span className="amt">{fmtSigned(fundingPartner.amount)}</span> · {fundingPartner.counterpartyName}
-                                        </>
-                                    ) : (
-                                        "Umsatz öffnen"
-                                    )}
-                                </button>,
-                            )}
-                        {tx.fundingOfId !== null &&
-                            row(
-                                "Für Zahlung",
-                                <button className="link" onClick={() => showTx({ id: tx.fundingOfId, accountId: fundingPartner?.accountId })}>
-                                    {fundingPartner ? (
-                                        <>
-                                            {shownParty(fundingPartner) || dateText(fundingPartner.bookingDate)} · <span className="amt">{fmtSigned(fundingPartner.amount)}</span>
-                                        </>
-                                    ) : (
-                                        "Umsatz öffnen"
-                                    )}
-                                </button>,
-                            )}
                         {tx.reference && row("Referenz", <span className="mono">{tx.reference}</span>)}
                         {tx.customerReference && row("Kundenreferenz", <span className="mono">{tx.customerReference}</span>)}
                         {tx.bankReference && row("Bankreferenz", <span className="mono">{tx.bankReference}</span>)}
@@ -231,7 +202,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                         {row("Buchungstag", tx.status === "pending" ? `${dateText(tx.bookingDate)} · noch nicht gebucht` : dateText(tx.bookingDate))}
                         {tx.original &&
                             row(
-                                tx.fundingOfId !== null ? "Berechnet" : tx.source === "import" ? "Laut Datei" : "Laut Bank",
+                                tx.source === "import" ? "Laut Datei" : "Laut Bank",
                                 <>
                                     <span className="amt">{fmtSigned(tx.original.amount)}</span> am {dateText(tx.original.bookingDate)}
                                 </>,
@@ -254,13 +225,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                         {tx.counterpartyBic && row("BIC", <span className="mono">{tx.counterpartyBic}</span>)}
                         {row(
                             "Herkunft",
-                            tx.fundingOfId !== null
-                                ? "von MBM ergänzt: PayPal meldet diese Buchung nicht"
-                                : tx.source === "manual"
-                                  ? "von Hand erfasst"
-                                  : tx.source === "import"
-                                    ? "CSV-Import"
-                                    : "Abruf von der Bank",
+                            tx.source === "manual" ? "von Hand erfasst" : tx.source === "import" ? "CSV-Import" : "Abruf von der Bank",
                         )}
                         {tx.counterTransactionId &&
                             row(

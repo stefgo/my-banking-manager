@@ -23,6 +23,7 @@ import { Psd2SetupDialog } from "../dialogs/Psd2Setup";
 import { SyncDialog } from "../dialogs/Sync";
 import { CloseAccountDialog } from "../dialogs/CloseAccount";
 import { DetachAccountDialog } from "../dialogs/DetachAccount";
+import { PaypalRulesDialog } from "../dialogs/PaypalRules";
 import { ConfirmSecretDialog } from "../dialogs/ConfirmSecret";
 import { AddCardDialog, CardSettingsDialog } from "../pages/overview/CardDialogs";
 import { ForecastDialog } from "../pages/overview/ForecastDialog";
@@ -65,6 +66,8 @@ export function DialogHost() {
             return <Psd2SetupDialog connectionId={d.connectionId} mode={d.mode} />;
         case "detachAccount":
             return <DetachAccountDialog accountId={d.accountId} />;
+        case "paypalRules":
+            return <PaypalRulesDialog accountId={d.accountId} />;
         case "closeAccount":
             return <CloseAccountDialog accountId={d.accountId} />;
         case "sync":

@@ -2,7 +2,8 @@
 // payment, not the debit from the bank account or card that funded it. "Balance first": a payment
 // takes what the PayPal balance holds, PayPal fetches the rest from outside. A purchase with
 // "Pay in 30 days" is paid by the credit and takes nothing; its repayment about 30 days later is
-// what PayPal fetches. Used by the server (derived bookings) and the connector's eb-info analysis.
+// what PayPal fetches. An assumption, not a fact: MBM no longer books by it; only eb-info shows
+// whether the balance would add up this way.
 
 export interface FundingItem {
     /** Signed, in cents. */

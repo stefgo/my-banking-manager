@@ -25,6 +25,7 @@ import { counterCreated } from "./0022-counter-created.js";
 import { counterAuto } from "./0023-counter-auto.js";
 import { dropCounterDefault } from "./0024-drop-counter-default.js";
 import { infoDates } from "./0025-info-dates.js";
+import { paypalFromRules } from "./0028-paypal-from-rules.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -926,5 +927,67 @@ describe("0025-info-dates", () => {
         expect(db.prepare("SELECT info_notes AS n, info_dates AS d FROM accounts").all()).toEqual([{ n: "Konto", d: "[]" }]);
         expect(columns(db, "categories")).not.toContain("info_dates");
         db.close();
+    });
+});
+
+describe("0028-paypal-from-rules", () => {
+    let db: Database.Database;
+
+    beforeEach(() => {
+        db = before(paypalFromRules);
+        db.exec(`
+            INSERT INTO bank_connections (id, name, bank_name, blz, fints_url, icon, color, created_at) VALUES (1, 'Sparkasse', 'Sparkasse', '70054306', 'https://x.invalid', 'landmark', 'red', '${T0}');
+            INSERT INTO bank_connections (id, name, connector, bank_name, blz, fints_url, icon, color, created_at, aspsp, country) VALUES (2, 'PayPal', 'enablebanking', 'PayPal', '', '', 'wallet', 'blue', '${T0}', 'PayPal', 'DE'),
+                (3, 'N26', 'enablebanking', 'N26', '', '', 'landmark', 'blue', '${T0}', 'N26', 'DE');
+            INSERT INTO accounts (id, connection_id, external_id, name, kind, icon, color, position, created_at, opening_balance) VALUES
+                (1, 1, 'DE02', 'Giro', 'giro', 'landmark', 'blue', 0, '${T0}', 0),
+                (2, 2, 'PP1', 'PayPal', 'giro', 'wallet', 'blue', 1, '${T0}', 1000),
+                (3, 3, 'DE03', 'N26', 'giro', 'landmark', 'blue', 2, '${T0}', NULL),
+                (4, NULL, NULL, 'Bar', 'other', 'wallet', 'blue', 3, '${T0}', NULL),
+                (5, 2, 'PP2', 'PayPal 2', 'giro', 'wallet', 'blue', 4, '${T0}', NULL);
+            INSERT INTO transactions (id, account_id, booking_date, amount, status, first_seen_at, source, funding_of_id, deleted_at) VALUES
+                (1, 2, '2026-10-01', -3000, 'booked', '${T0}', 'bank', NULL, NULL),
+                (2, 2, '2026-10-01', 2000, 'booked', '${T0}', 'bank', 1, NULL),
+                (3, 2, '2026-10-02', -500, 'booked', '${T0}', 'bank', NULL, NULL),
+                (4, 2, '2026-10-02', 500, 'booked', '${T0}', 'bank', 3, '${T0}'),
+                (5, 1, '2026-10-03', -2000, 'booked', '${T0}', 'bank', NULL, NULL),
+                (6, 5, '2026-10-04', -700, 'booked', '${T0}', 'bank', NULL, NULL),
+                (7, 5, '2026-10-04', 700, 'booked', '${T0}', 'bank', 6, NULL);
+            UPDATE transactions SET counter_transaction_id = 5, counter_auto = 1 WHERE id = 2;
+            UPDATE transactions SET counter_transaction_id = 2, counter_auto = 1 WHERE id = 5;
+        `);
+        applyMigration(db, paypalFromRules);
+    });
+    afterEach(() => db.close());
+
+    it("lets accounts of a PayPal access take counter bookings, no others", () => {
+        expect(db.prepare("SELECT id, accepts_counters AS a FROM accounts ORDER BY id").all()).toEqual([
+            { id: 1, a: 0 },
+            { id: 2, a: 1 },
+            { id: 3, a: 0 },
+            { id: 4, a: 0 },
+            { id: 5, a: 1 },
+        ]);
+    });
+
+    it("removes the worked-out bookings, deleted ones too, and frees their other side", () => {
+        expect(db.prepare("SELECT id FROM transactions ORDER BY id").all()).toEqual([{ id: 1 }, { id: 3 }, { id: 5 }, { id: 6 }]);
+        expect(db.prepare("SELECT counter_transaction_id AS c, counter_auto AS a FROM transactions WHERE id = 5").get()).toEqual({ c: null, a: 0 });
+        expect(db.pragma("foreign_key_check")).toEqual([]);
+    });
+
+    it("keeps each balance by the opening balance", () => {
+        expect(db.prepare("SELECT id, opening_balance AS o FROM accounts ORDER BY id").all()).toEqual([
+            { id: 1, o: 0 },
+            { id: 2, o: 3000 },
+            { id: 3, o: null },
+            { id: 4, o: null },
+            { id: 5, o: 700 },
+        ]);
+    });
+
+    it("keeps the column, empty, with its index", () => {
+        expect(db.prepare("SELECT count(*) AS n FROM transactions WHERE funding_of_id IS NOT NULL").get()).toEqual({ n: 0 });
+        expect(db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'transactions_funding_of'").all()).toHaveLength(1);
     });
 });
