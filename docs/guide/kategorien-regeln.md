@@ -34,9 +34,10 @@ passt, **dann** führt sie ihre Aktionen aus. Die Daten der Bank bleiben dabei u
 | **Gegenseite ändern** | setzt die angezeigte Gegenseite neu, entfernt oder ersetzt einen Text darin |
 | **Zweck ändern** | dasselbe für den angezeigten Verwendungszweck |
 | **Kategorie setzen** | gibt dem Umsatz eine Kategorie; höchstens einmal je Regel |
+| **Mit Gegenbuchung verknüpfen** | sucht die andere Seite des Umsatzes und verknüpft beide (siehe [Gegenbuchungen verknüpfen](#gegenbuchungen-verknüpfen)); höchstens einmal je Regel |
 
 Die Aktionen stehen nummeriert untereinander, immer in dieser Reihenfolge: erst die Ausschnitte, dann die
-Änderungen an Gegenseite und Zweck, zuletzt die Kategorie. So wirkt die Regel auch. Hinweise im Formular
+Änderungen an Gegenseite und Zweck, dann die Kategorie, zuletzt die Gegenbuchung. So wirkt die Regel auch. Hinweise im Formular
 nennen die Nummer der Aktion.
 
 Je Umsatz wirkt **genau eine Regel: die erste passende aktive**. Neue Umsätze von der Bank und aus
@@ -99,6 +100,50 @@ Ausschnitt, den eine Aktion braucht, trifft die Regel nicht**, und die nächste 
 im Formular zeigt das an echten Umsätzen, ohne etwas zu speichern. Ausschnitte allein ändern nichts: Eine
 Regel braucht dazu eine Aktion, die sie einsetzt, oder eine Kategorie.
 
+### Gegenbuchungen verknüpfen
+
+Die Aktion **Mit Gegenbuchung verknüpfen** [verknüpft](umsaetze.md#umsätze-verknüpfen) den Umsatz mit
+seiner anderen Seite, etwa die Abrechnung der Kreditkarte auf dem Girokonto mit dem Ausgleich auf der
+Karte. **Wenn** beschreibt den Umsatz, die Aktion enthält eine eigene **Suche der Gegenseite**. Die andere
+Seite hat immer genau den entgegengesetzten Betrag. Alles Weitere legt die Suche fest, auch das Konto und
+den Abstand der Tage. Eine neue Aktion beginnt mit `betrag:gegen abstand:3`, du kannst die Suche frei ändern.
+Eine Regel kann allein aus dieser Aktion bestehen.
+
+![Eine Regel mit Kategorie und Gegenbuchung, darunter die Probe mit der gefundenen Gegenbuchung je Umsatz](../assets/screenshots/einstellungen-regel-gegenbuchung-dark.png)
+
+*Wenn die Gegenseite „Kreditkartenabrechnung“ enthält, dann: 1. die Kategorie „Umbuchung“ setzen, 2. mit dem Umsatz der Kreditkarte verknüpfen, der höchstens 3 Tage entfernt ist. Die Probe zeigt unter jedem Umsatz die gefundene Gegenbuchung.*
+
+Neben den Feldern der [Suche](umsaetze.md#suche) kennt die Suche der Gegenseite diese Begriffe:
+
+| Begriff | Bedeutung |
+|---|---|
+| `betrag:gegen` | genau der entgegengesetzte Betrag; gilt ohnehin immer |
+| `abstand:3` | höchstens 3 Tage vor oder nach dem Umsatz |
+| `abstand>=-2`, `abstand<=8`, `abstand:0` | Tage zum Umsatz: negativ davor, positiv danach, 0 am selben Tag |
+| `konto:gleich`, `konto:anders` | dasselbe Konto wie der Umsatz oder ein anderes; `konto:Tagesgeld` nennt ein bestimmtes |
+| `zweck:{haendler}`, `{gegenseite}` | ein [Ausschnitt](#ausschnitte-aus-texten) der Regel, so wie er ist |
+
+Gezählt wird nach dem Tag der Bank: Hast du einen Buchungstag geändert, zählt der Tag, den die Bank
+geliefert hat. Englisch heißen die Begriffe `amount:opposite`, `distance:` und `account:same` bzw.
+`account:other`. Fehlt ein Ausschnitt, den die Suche braucht, trifft die Regel nicht.
+
+| Wenn | Suche der Gegenseite | Verknüpft |
+|---|---|---|
+| `gegenseite:Kreditkartenabrechnung` | `betrag:gegen abstand:3 konto:Kreditkarte` | die Abrechnung auf dem Girokonto mit dem Ausgleich auf der Karte |
+| `konto:Tagesgeld zweck:Sparrate` | `abstand:2 konto:Girokonto zweck:Sparrate` | die Sparrate auf dem Tagesgeld mit der Überweisung vom Girokonto |
+| `zweck:"Erstattung"` mit Ausschnitt `{bestellung:zahl}` | `konto:gleich abstand<=0 abstand>=-60 zweck:{bestellung}` | eine Erstattung mit der früheren Zahlung derselben Bestellung im selben Konto |
+
+**MBM verknüpft nur, wenn die Zuordnung eindeutig ist.** Findet die Suche mehr als einen Umsatz, verknüpft
+MBM keinen. Dasselbe gilt, wenn ein anderer Umsatz denselben Umsatz findet oder die Regel der anderen Seite
+woanders hinzeigt. Auch hier wirkt nur die erste passende Regel. Vorgemerkte Umsätze, solche mit einer
+Gegenbuchung und Rückbuchungen nimmt die Aktion nicht.
+
+Neue Umsätze von der Bank prüft MBM einmal, wenn sie gebucht ankommen: erst die festen Merkmale des
+[automatischen Verknüpfens](umsaetze.md#automatisch-beim-abruf), dann die Regeln. Vorhandene Umsätze verknüpfst du mit
+[Regeln ausführen](#regeln-ausführen). Die Probe im Formular zeigt je Umsatz die gefundene Gegenbuchung
+oder wie viele Treffer es gab. In den Details steht dann „verknüpft durch Regel …“; ein Klick auf den
+Namen öffnet die Regel.
+
 ### Umbuchungen
 
 MBM vergibt Kategorien nur über Regeln, auch für Geld, das du zwischen eigenen Konten verschiebst. Lege
@@ -126,7 +171,10 @@ stattdessen „Alle aktiven Regeln“ wählen und festlegen, welche Werte sich �
   Regeln setzt es Anpassungen zurück, die nicht mehr greifen. Kategorien entfernt es nie.
 
 Der Schritt **Änderungen prüfen** zeigt jede Änderung mit Vorher und Nachher. Erst „Übernehmen“ schreibt die
-gewählten Änderungen. Gibt es nichts zu ändern oder ist nichts gewählt, beendest du den Lauf ohne
+gewählten Änderungen. Eine [Gegenbuchung](#gegenbuchungen-verknüpfen) erscheint als eigenes Feld, eindeutige
+Paare sind vorausgewählt und stehen nur einmal in der Liste. Umsätze mit mehreren Treffern zeigt der Filter
+**Mehrere Treffer**. Sie lassen sich nicht wählen; über den Hinweis springst du zum Umsatz und verknüpfst
+von Hand. Gibt es nichts zu ändern oder ist nichts gewählt, beendest du den Lauf ohne
 Änderung. Werte von Hand, aus CSV-Dateien oder Gegenbuchungen und alle Buchungen von Hand
 sind anfangs abgewählt. Ersetzte Werte lassen sich nicht wiederherstellen. Hat sich seit der Prüfung
 etwas geändert, speichert MBM nichts und zeigt den neuen Stand.

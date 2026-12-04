@@ -6,7 +6,7 @@ const groups = [{ id: 1, parentId: null, name: "Alltag" }, { id: 2, parentId: 1,
 const accounts = [{ id: 7, groupId: 2, name: "Visa", iban: null }, { id: 8, groupId: null, name: "Bargeld", iban: null }] as Account[];
 const tx = (accountId: number) =>
     ({ accountId, counterpartyName: "REWE", ultimateParty: "", remittance: "", bookingText: "", reference: "", mandateId: "", creditorId: "", counterpartyIban: null, amount: -100, bookingDate: "2026-11-01" }) as unknown as Transaction;
-const rule = (groupIds: number[]) => ({ id: 1, name: "", query: "gegenseite:rewe", categoryId: 3, accountIds: [], groupIds, extracts: [], edits: [], position: 0, active: true, hits: 0, wins: 0 }) as Rule;
+const rule = (groupIds: number[]) => ({ id: 1, name: "", query: "gegenseite:rewe", categoryId: 3, accountIds: [], groupIds, extracts: [], edits: [], link: null, position: 0, active: true, hits: 0, wins: 0 }) as Rule;
 
 describe("firstRuleFor", () => {
     it("knows the groups of the account, also those above", () => {

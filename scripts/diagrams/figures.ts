@@ -82,6 +82,7 @@ const references: Edge[] = [
     { from: "transaction_categories", to: "transactions" },
     { from: "transaction_categories", to: "categories" },
     { from: "transaction_categories", to: "rules", style: "setnull" },
+    { from: "transactions", to: "rules", style: "setnull", label: "counter_rule_id" },
     { from: "rules", to: "categories", style: "setnull" },
     { from: "uncategorized_slot", to: "categories", style: "setnull" },
     { from: "rule_accounts", to: "rules" },

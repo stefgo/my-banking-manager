@@ -155,11 +155,12 @@ einem Import kannst du dort auch [endgültig löschen](einstellungen.md#endgült
 
 Überweist du Geld von einem eigenen Konto auf ein anderes, gibt es zwei Umsätze. **Mit Umsatz
 verknüpfen** in den Details verbindet sie als Gegenbuchung, auch zwischen zwei Bankkonten oder mit
-einer Abbuchung, die MBM für PayPal ergänzt hat. In den Details beider Umsätze springst du dann unter
+einer Abbuchung, die MBM für PayPal ergänzt hat. Auch zwei Umsätze desselben Kontos lassen sich
+verknüpfen, etwa eine Zahlung und ihre Erstattung. In den Details beider Umsätze springst du dann unter
 „Gegenbuchung“ zur anderen Seite. In der Liste tragen Umsätze mit Gegenbuchung ein **Verknüpfungssymbol**,
-sein Hinweis nennt das andere Konto. `ist:verknüpft` in der [Suche](#suche) findet sie alle.
+sein Hinweis nennt das andere Konto oder „im selben Konto“. `ist:verknüpft` in der [Suche](#suche) findet sie alle.
 
-MBM schlägt Umsätze deiner anderen Konten vor, deren Betrag **genau entgegengesetzt** ist: zuerst die,
+MBM schlägt Umsätze auf allen deinen Konten vor, deren Betrag **genau entgegengesetzt** ist: zuerst die,
 bei denen die IBAN zum anderen Konto passt, dann die mit dem nächsten Datum. Über der Liste wählst du,
 wie viele Tage vor oder nach dem Umsatz gesucht wird: **3**, **7**, **15**, **30** oder **Alle**. Am
 Anfang sind es 7 Tage. Gezählt wird nach dem Tag der Bank: Hast du bei einem der beiden Umsätze den
@@ -202,6 +203,10 @@ Gleicher Betrag und Tag allein genügen nie. Passen mehrere Umsätze, gewinnt de
 gleich nah, verknüpft MBM keinen. Bei PayPal muss es genau einer sein; sonst entscheidet der Händler, wenn ihn die
 Bank im Text nennt. Vorgemerkte Umsätze prüft MBM, sobald sie gebucht sind. Jeder Umsatz wird einmal
 geprüft: Ein Paar, das du löst, verknüpft kein Abruf wieder. Kategorien ändert auch das nicht.
+
+Findet keines dieser Merkmale die andere Seite, kommen die Regeln mit der Aktion [Mit Gegenbuchung
+verknüpfen](kategorien-regeln.md#gegenbuchungen-verknüpfen) zum Zug. Dort legst du selbst fest, wonach
+MBM sucht, auch im selben Konto. In den Details steht dann „verknüpft durch Regel …“.
 
 Vorhandene Umsätze verknüpfst du unter [Einstellungen → Verknüpfungen](einstellungen.md#verknüpfungen). In den
 Details steht „automatisch verknüpft“, `ist:autoverknüpft` in der [Suche](#suche) findet diese Umsätze.

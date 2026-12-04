@@ -14,6 +14,8 @@ import {
     type Rule,
     type RuleBooking,
     type RuleChangeField,
+    type RuleCounterMatch,
+    type RuleLinkDefinition,
     type RuleDefinition,
     type RuleEdit,
     type RuleExtract,
@@ -31,6 +33,8 @@ import { nowIso } from "../db/database.js";
 import { badRequest, conflict, notFound } from "../http/errors.js";
 import { accountGroupPaths } from "./accounts.js";
 import { queryTargets, type QueryRow } from "./querytarget.js";
+import { counterSide, findOthers, linkPool, ruleFinds, surePairs, type LinkPool, type RuleFind } from "./rulelink.js";
+import { BANK_DAY, linkCounter } from "./transactions.js";
 
 export interface StoredRule extends RuleDefinition {
     name: string;
@@ -38,6 +42,7 @@ export interface StoredRule extends RuleDefinition {
     active: boolean;
     extracts: RuleExtract[];
     edits: RuleEdit[];
+    link: RuleLinkDefinition | null;
     accountIds: number[] | null;
     groupIds: number[];
 }
@@ -52,6 +57,7 @@ interface RuleRow {
     extracts: string;
     edits: string;
     all_accounts: number;
+    link_query: string | null;
     position: number;
     active: number;
 }
@@ -76,6 +82,7 @@ function loadRules(db: Db, activeOnly = false): StoredRule[] {
         groupIds: r.all_accounts === 1 ? [] : (groups.get(r.id) ?? []),
         extracts: JSON.parse(r.extracts) as RuleExtract[],
         edits: JSON.parse(r.edits) as RuleEdit[],
+        link: r.link_query === null ? null : { query: r.link_query },
         position: r.position,
         active: r.active === 1,
     }));
@@ -96,10 +103,12 @@ interface RunRow extends BookingRow {
     status: "booked" | "pending";
     fingerprint: string | null;
     return_of_id: number | null;
+    /** The counter booking, if any; not passed to the search, which rules never ask for it. */
+    counter_id: number | null;
 }
 
-const RUN_SELECT = `SELECT t.id, t.account_id, t.booking_date, t.amount, t.counterparty_name, t.ultimate_party, t.counterparty_iban, t.remittance,
-    t.booking_text, t.reference, t.mandate_id, t.creditor_id, t.source, t.status, t.fingerprint, t.return_of_id,
+const RUN_SELECT = `SELECT t.id, t.account_id, t.booking_date, ${BANK_DAY} AS bank_date, t.amount, t.counterparty_name, t.ultimate_party, t.counterparty_iban, t.remittance,
+    t.booking_text, t.reference, t.mandate_id, t.creditor_id, t.source, t.status, t.fingerprint, t.return_of_id, t.counter_transaction_id AS counter_id,
     NULL AS category_id FROM transactions t`;
 
 /** Prepares bookings for the rules; accounts, groups and categories are loaded once. */
@@ -190,6 +199,7 @@ export interface RuleInput {
     groupIds: number[];
     extracts: RuleExtract[];
     edits: RuleEdit[];
+    link: RuleLinkDefinition | null;
 }
 
 export function createRule(db: Db, input: RuleInput): number {
@@ -199,8 +209,8 @@ export function createRule(db: Db, input: RuleInput): number {
     const pos = (db.prepare("SELECT COALESCE(MAX(position), -1) + 1 AS p FROM rules").get() as { p: number }).p;
     const id = Number(
         db
-            .prepare("INSERT INTO rules (name, query, category_id, extracts, edits, position, active, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)")
-            .run(input.name, input.query, input.categoryId, JSON.stringify(input.extracts), JSON.stringify(input.edits), pos, nowIso()).lastInsertRowid,
+            .prepare("INSERT INTO rules (name, query, category_id, extracts, edits, link_query, position, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)")
+            .run(input.name, input.query, input.categoryId, JSON.stringify(input.extracts), JSON.stringify(input.edits), input.link?.query ?? null, pos, nowIso()).lastInsertRowid,
     );
     setScope(db, id, input.accountIds, input.groupIds);
     return id;
@@ -217,16 +227,18 @@ export function updateRule(db: Db, id: number, input: Partial<RuleInput> & { act
         categoryId: input.categoryId === undefined ? rule.categoryId : input.categoryId,
         extracts: input.extracts ?? rule.extracts,
         edits: input.edits ?? rule.edits,
+        link: input.link === undefined ? rule.link : input.link,
     };
     // Only the combination tells whether a rule still has an action and every value a source
     const [issue] = ruleIssues(next);
     if (issue) throw badRequest(issue);
-    db.prepare("UPDATE rules SET name = ?, query = ?, category_id = ?, extracts = ?, edits = ?, active = ? WHERE id = ?").run(
+    db.prepare("UPDATE rules SET name = ?, query = ?, category_id = ?, extracts = ?, edits = ?, link_query = ?, active = ? WHERE id = ?").run(
         next.name,
         next.query,
         next.categoryId,
         JSON.stringify(next.extracts),
         JSON.stringify(next.edits),
+        next.link?.query ?? null,
         input.active === undefined ? (rule.active ? 1 : 0) : input.active ? 1 : 0,
         id,
     );
@@ -245,6 +257,20 @@ export function orderRules(db: Db, ids: number[]): void {
     ids.forEach((id, i) => stmt.run(i, id));
 }
 
+// ---------- Linking the other side ----------
+
+/** What the link finds for each booking of `finds`, with the other side where it makes a pair. */
+function counterMatches(pool: LinkPool, finds: ReadonlyMap<number, RuleFind>): Map<number, RuleCounterMatch> {
+    const paired = new Map<number, number>();
+    for (const p of surePairs(finds)) paired.set(p.id, p.other);
+    const out = new Map<number, RuleCounterMatch>();
+    for (const [id, f] of finds) {
+        const other = paired.get(id);
+        out.set(id, { matches: f.others.length, other: other === undefined ? null : counterSide(pool.rows.get(other)!) });
+    }
+    return out;
+}
+
 // ---------- Trying a draft ----------
 
 const SAMPLE_COUNT = 20;
@@ -260,9 +286,12 @@ export function testRule(db: Db, draft: RuleInput & { ruleId?: number | undefine
     if (draft.ruleId !== undefined && own < 0) throw notFound("Regel");
     const upper = compileRules((own < 0 ? all : all.slice(0, own)).filter((r) => r.active));
     // A draft may not have an action yet; what its condition hits still shows
-    const compiled = compileRule({ ...draft, id: draft.ruleId ?? 0, categoryId: draft.categoryId ?? (draft.edits.length ? null : 0) });
+    const compiled = compileRule({ ...draft, id: draft.ruleId ?? 0, categoryId: draft.categoryId ?? (draft.edits.length || draft.link ? null : 0) });
     if (!compiled) throw badRequest("Die Regel lässt sich nicht auswerten.");
     const book = ruleBookings(db);
+    // The link of the draft: what it finds for each booking it hits, judged among these finds
+    const pool = compiled.link ? linkPool(db, book) : null;
+    const finds = new Map<number, RuleFind>();
     const result = { matches: 0, hits: 0, missed: 0, wins: 0 };
     const taken = new Map<number, number>();
     const hitSamples: RuleSample[] = [];
@@ -281,14 +310,20 @@ export function testRule(db: Db, draft: RuleInput & { ruleId?: number | undefine
         };
         if (!hit) {
             result.missed++;
-            if (missSamples.length < MISSED_SAMPLES) missSamples.push({ ...base, values: {}, newCounterparty: null, newRemittance: null, hit: false, takenBy: null });
+            if (missSamples.length < MISSED_SAMPLES) missSamples.push({ ...base, values: {}, newCounterparty: null, newRemittance: null, hit: false, takenBy: null, counter: null });
             continue;
         }
         result.hits++;
+        const poolRow = pool?.rows.get(row.id);
+        if (pool && poolRow && hit.link) finds.set(row.id, { ruleId: compiled.rule.id, others: findOthers(pool, poolRow, hit.link) });
         const first = evaluateRules(upper, booking);
         if (first) taken.set(first.rule.id, (taken.get(first.rule.id) ?? 0) + 1);
         else result.wins++;
-        if (hitSamples.length < SAMPLE_COUNT) hitSamples.push({ ...base, values: hit.values, newCounterparty: hit.counterparty, newRemittance: hit.remittance, hit: true, takenBy: first?.rule.id ?? null });
+        if (hitSamples.length < SAMPLE_COUNT) hitSamples.push({ ...base, values: hit.values, newCounterparty: hit.counterparty, newRemittance: hit.remittance, hit: true, takenBy: first?.rule.id ?? null, counter: null });
+    }
+    if (pool) {
+        const counters = counterMatches(pool, finds);
+        for (const sample of hitSamples) sample.counter = counters.get(sample.transactionId) ?? null;
     }
     return {
         ...result,
@@ -367,6 +402,14 @@ export function planRuleRun(db: Db, ruleId: number | undefined, mode: RuleRunMod
     const items: RuleRunItem[] = [];
     const amounts = new Map<number, number>();
     let unchanged = 0;
+    // Links: what the rule of every booking that can be linked finds, judged among all of them
+    const linking = ruleId === undefined ? rules.some((r) => r.link) : !!rules.find((r) => r.rule.id === ruleId)?.link;
+    const pool = linking ? linkPool(db, book) : null;
+    const finds = pool ? ruleFinds(pool, rules) : new Map<number, RuleFind>();
+    const partner = new Map<number, number>();
+    for (const p of surePairs(finds)) partner.set(p.id, p.other).set(p.other, p.id);
+    // A pair shows once, at the first of its bookings in the run
+    const shown = new Set<number>();
     for (const row of allBookings(db)) {
         const result = evaluateRules(rules, book(row));
         if (ruleId !== undefined && result?.rule.id !== ruleId) continue;
@@ -380,6 +423,17 @@ export function planRuleRun(db: Db, ruleId: number | undefined, mode: RuleRunMod
             // A linked return keeps the category of its booking
             categoryChange(stored, result?.categoryId ?? null, mode, manual, row.return_of_id !== null),
         ].filter((c): c is RuleFieldChange => c !== null);
+        let counter: RuleCounterMatch | null = null;
+        const found = finds.get(row.id);
+        if (pool && found?.others.length && !shown.has(row.id)) {
+            const other = partner.get(row.id);
+            if (other === undefined) changes.push({ field: "counter", kind: "ambiguous", before: null, after: null, selected: false });
+            else {
+                shown.add(other);
+                changes.push({ field: "counter", kind: "fill", before: null, after: String(other), selected: !manual });
+            }
+            counter = { matches: found.others.length, other: other === undefined ? null : counterSide(pool.rows.get(other)!) };
+        }
         if (!changes.length) {
             unchanged++;
             continue;
@@ -397,6 +451,7 @@ export function planRuleRun(db: Db, ruleId: number | undefined, mode: RuleRunMod
             split: stored.length > 1,
             ruleId: result?.rule.id ?? null,
             changes,
+            counter,
         });
     }
     // By key, so that a fetch that only brings the same pending bookings again changes nothing
@@ -436,8 +491,11 @@ export function commitRuleRun(db: Db, input: ApplyInput): number {
         let wrote = false;
         for (const c of item.changes) {
             if (!(choice.get(`${item.key}\u0000${c.field}`) ?? c.selected)) continue;
+            // An ambiguous link offers nothing to choose
+            if (c.kind === "ambiguous") throw badRequest("Die Auswahl passt nicht zur Prüfung.");
             wrote = true;
-            if (c.field === "category") {
+            if (c.field === "counter") linkCounter(db, item.transactionId, Number(c.after), true, item.ruleId);
+            else if (c.field === "category") {
                 dropCategory.run(item.transactionId);
                 addCategory.run(item.transactionId, Number(c.after), plan.amounts.get(item.transactionId), item.ruleId);
             } else if (c.kind === "reset") dropEdit.run(item.transactionId, c.field);
@@ -484,4 +542,22 @@ export function writeRuleTexts(db: Db, results: ReadonlyMap<number, StoredResult
         if (r.counterparty !== null) insert.run(id, "counterparty", r.counterparty);
         if (r.remittance !== null) insert.run(id, "remittance", r.remittance);
     }
+}
+
+/**
+ * Links each of these bookings to its other side where a rule's link finds exactly that pair; returns
+ * the number of pairs. In both directions: a booking that comes later is found by the rule of one
+ * stored before. Call after the fixed links of a fetch, which go first.
+ */
+export function linkByRules(db: Db, ids: readonly number[]): number {
+    if (!ids.length) return 0;
+    const rules = activeRules(db);
+    if (!rules.some((r) => r.link)) return 0;
+    const amounts = (db.prepare("SELECT DISTINCT abs(amount) AS a FROM transactions WHERE id IN (SELECT value FROM json_each(?))").all(JSON.stringify(ids)) as { a: number }[]).map((r) => r.a);
+    // All bookings of these amounts take part: what competes for a pair has the same amount
+    const pool = linkPool(db, ruleBookings(db), amounts);
+    const asked = new Set(ids);
+    const pairs = surePairs(ruleFinds(pool, rules)).filter((p) => asked.has(p.id) || asked.has(p.other));
+    for (const p of pairs) linkCounter(db, p.id, p.other, true, p.ruleId);
+    return pairs.length;
 }

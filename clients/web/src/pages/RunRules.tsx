@@ -2,11 +2,12 @@ import { Fragment, useDeferredValue, useLayoutEffect, useMemo, useRef, useState 
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, Search, Wand2, X } from "lucide-react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { routes, type Rule, type RuleChangeField, type RuleChangeKind, type RuleFieldChange, type RulePreview, type RuleRunItem, type RuleRunMode } from "@mbm/shared";
+import { routes, type Account, type Rule, type RuleChangeField, type RuleChangeKind, type RuleFieldChange, type RulePreview, type RuleRunItem, type RuleRunMode } from "@mbm/shared";
 import { ApiFailure, call, errorText } from "../lib/api";
 import { dateText, fmtSigned, plural } from "../lib/format";
 import { useAction, useAccounts, useCategoryIndex, useRules } from "../lib/queries";
-import { carryChoice, deviationsOf, isChosen, itemKind, rowCheck, runCounts, runOutcome, setChosen, shownState, toggleRow, toggleShown, type RunChoice, type RunFilter } from "../lib/ruleRun";
+import { canChoose, carryChoice, deviationsOf, inRunFilter, isChosen, itemKind, rowCheck, runCounts, runOutcome, setChosen, shownState, toggleRow, toggleShown, type RunChoice, type RunFilter } from "../lib/ruleRun";
+import { ui } from "../lib/ui";
 import { categoryPath, type CategoryIndex } from "../lib/tree";
 import { Button, Hint } from "../components/common";
 import { Ic } from "../components/icons";
@@ -38,19 +39,28 @@ const FILTERS: { filter: RunFilter; label: string; tone: string }[] = [
     { filter: "change", label: "Ändern", tone: "iris" },
     { filter: "replace", label: "Ersetzen", tone: "warn" },
     { filter: "reset", label: "Zurücksetzen", tone: "" },
+    { filter: "ambiguous", label: "Mehrere Treffer", tone: "" },
 ];
 
-const KIND_TEXT: Record<RuleChangeKind, string> = { fill: "ergänzen", change: "ändern", replace: "ersetzen", reset: "zurücksetzen" };
-const FIELD_TEXT: Record<RuleChangeField, string> = { counterparty: "Gegenseite", remittance: "Verwendungszweck", category: "Kategorie" };
-const KIND_TONE: Record<RuleChangeKind, string> = { fill: "pos", change: "iris", replace: "warn", reset: "" };
+const KIND_TEXT: Record<RuleChangeKind, string> = { fill: "ergänzen", change: "ändern", replace: "ersetzen", reset: "zurücksetzen", ambiguous: "nicht eindeutig" };
+const FIELD_TEXT: Record<RuleChangeField, string> = { counterparty: "Gegenseite", remittance: "Verwendungszweck", category: "Kategorie", counter: "Gegenbuchung" };
+const KIND_TONE: Record<RuleChangeKind, string> = { fill: "pos", change: "iris", replace: "warn", reset: "", ambiguous: "" };
 
-function changeValue(c: RuleFieldChange, side: "before" | "after", index: CategoryIndex): string | null {
+/** A change as text: a category by its path, a link by the other side. */
+function changeValue(item: RuleRunItem, c: RuleFieldChange, side: "before" | "after", index: CategoryIndex, accounts: readonly Account[]): string | null {
+    if (c.field === "counter") {
+        if (side === "before") return null;
+        const other = item.counter?.other;
+        if (!other) return `${plural(item.counter?.matches ?? 0, "Treffer", "Treffer")}, MBM verknüpft keinen`;
+        const account = other.accountId === item.accountId ? "im selben Konto" : (accounts.find((a) => a.id === other.accountId)?.name ?? "anderes Konto");
+        return [account, dateText(other.bookingDate), fmtSigned(other.amount), other.counterparty].filter(Boolean).join(" · ");
+    }
     const v = c[side];
     if (v === null) return null;
     return c.field === "category" ? categoryPath(index, Number(v)) : v;
 }
 
-function RunDetails({ item, index, choice, onChoice }: { item: RuleRunItem; index: CategoryIndex; choice: RunChoice; onChoice: (next: RunChoice) => void }) {
+function RunDetails({ item, index, accounts, choice, onChoice }: { item: RuleRunItem; index: CategoryIndex; accounts: readonly Account[]; choice: RunChoice; onChoice: (next: RunChoice) => void }) {
     return (
         <div className="rv-details">
             <section className="rv-compare" aria-label="Änderungen durch die Regeln">
@@ -62,20 +72,31 @@ function RunDetails({ item, index, choice, onChoice }: { item: RuleRunItem; inde
                 </div>
                 {item.changes.map((c) => {
                     const on = isChosen(item, c, choice);
-                    const before = changeValue(c, "before", index);
+                    const before = changeValue(item, c, "before", index, accounts);
                     return (
                         <Fragment key={c.field}>
                             <div className={`rv-change ${c.kind === "replace" ? "replace" : "fill"} ${on ? "on" : ""}`}>
                                 <b>{FIELD_TEXT[c.field]}</b>
                                 <div className={`rv-side old ${before === null ? "rv-blank" : ""}`} data-label="Aktuell in MBM"><span>{before ?? "Leer"}</span></div>
                                 <Ic icon={ArrowRight} size={15} />
-                                <div className="rv-side new" data-label="Nach den Regeln"><span>{changeValue(c, "after", index)}</span></div>
+                                <div className="rv-side new" data-label="Nach den Regeln"><span>{changeValue(item, c, "after", index, accounts)}</span></div>
                                 {c.kind === "replace" && <p>Wird nur ersetzt, wenn du dieses Feld wählst. Das lässt sich nicht rückgängig machen.</p>}
+                                {c.kind === "ambiguous" && (
+                                    <p>
+                                        Die Suche der Regel findet mehr als einen Umsatz. Verknüpfe ihn{" "}
+                                        <button type="button" className="link" onClick={() => ui.openTx(item.transactionId)}>
+                                            in den Details
+                                        </button>{" "}
+                                        von Hand oder fasse die Suche enger.
+                                    </p>
+                                )}
                             </div>
-                            <label className="check-row rv-part">
-                                <input type="checkbox" checked={on} onChange={(e) => onChoice(setChosen([item], e.target.checked, choice, c.field))} />
-                                <span>{FIELD_TEXT[c.field]} {KIND_TEXT[c.kind]}</span>
-                            </label>
+                            {c.kind !== "ambiguous" && (
+                                <label className="check-row rv-part">
+                                    <input type="checkbox" checked={on} onChange={(e) => onChoice(setChosen([item], e.target.checked, choice, c.field))} />
+                                    <span>{c.field === "counter" ? "Gegenbuchung verknüpfen" : `${FIELD_TEXT[c.field]} ${KIND_TEXT[c.kind]}`}</span>
+                                </label>
+                            )}
                         </Fragment>
                     );
                 })}
@@ -86,7 +107,7 @@ function RunDetails({ item, index, choice, onChoice }: { item: RuleRunItem; inde
     );
 }
 
-function RunList({ items, index, choice, onChoice }: { items: RuleRunItem[]; index: CategoryIndex; choice: RunChoice; onChoice: (next: RunChoice) => void }) {
+function RunList({ items, index, accounts, choice, onChoice }: { items: RuleRunItem[]; index: CategoryIndex; accounts: readonly Account[]; choice: RunChoice; onChoice: (next: RunChoice) => void }) {
     const ref = useRef<HTMLDivElement>(null);
     const [margin, setMargin] = useState(0);
     const [open, setOpen] = useState<string | null>(null);
@@ -109,6 +130,7 @@ function RunList({ items, index, choice, onChoice }: { items: RuleRunItem[]; ind
                                 className="rv-check"
                                 aria-label={`${item.counterparty || item.remittance || "Umsatz"} übernehmen`}
                                 checked={check === "on"}
+                                disabled={!canChoose(item)}
                                 ref={(el) => {
                                     if (el) el.indeterminate = check === "partial";
                                 }}
@@ -125,7 +147,7 @@ function RunList({ items, index, choice, onChoice }: { items: RuleRunItem[]; ind
                                 <span className={`rv-state ${KIND_TONE[kind]}`}>{KIND_TEXT[kind]}</span>
                             </button>
                         </div>
-                        {expanded && <RunDetails item={item} index={index} choice={choice} onChoice={onChoice} />}
+                        {expanded && <RunDetails item={item} index={index} accounts={accounts} choice={choice} onChoice={onChoice} />}
                     </div>
                 );
             })}
@@ -133,10 +155,10 @@ function RunList({ items, index, choice, onChoice }: { items: RuleRunItem[]; ind
     );
 }
 
-const matches = (item: RuleRunItem, needle: string, index: CategoryIndex): boolean => {
+const matches = (item: RuleRunItem, needle: string, index: CategoryIndex, accounts: readonly Account[]): boolean => {
     const q = needle.trim().toLowerCase();
     if (!q) return true;
-    const texts = [item.counterparty, item.remittance, ...item.changes.flatMap((c) => [changeValue(c, "before", index), changeValue(c, "after", index)])];
+    const texts = [item.counterparty, item.remittance, ...item.changes.flatMap((c) => [changeValue(item, c, "before", index, accounts), changeValue(item, c, "after", index, accounts)])];
     return texts.some((t) => t?.toLowerCase().includes(q));
 };
 
@@ -145,7 +167,8 @@ export function RunRulesPage() {
     const { rule: ruleParam } = runRulesRoute.useSearch();
     const navigate = useNavigate();
     const rules = useRules({ fresh: true }).data ?? [];
-    const accounts = useAccounts().data ?? [];
+    const accountList = useAccounts().data;
+    const accounts = useMemo(() => accountList ?? [], [accountList]);
     const { index } = useCategoryIndex();
     const action = useAction();
     // The rule from the address until another one is picked here
@@ -164,7 +187,7 @@ export function RunRulesPage() {
 
     const items = useMemo(() => preview?.items ?? [], [preview]);
     const counts = useMemo(() => runCounts(items), [items]);
-    const shown = useMemo(() => items.filter((i) => (filter === "all" || itemKind(i) === filter) && matches(i, needle, index)), [items, filter, needle, index]);
+    const shown = useMemo(() => items.filter((i) => inRunFilter(i, filter) && matches(i, needle, index, accounts)), [items, filter, needle, index, accounts]);
     const outcome = useMemo(() => runOutcome(items, choice), [items, choice]);
     const selection = useMemo(() => shownState(shown, choice), [shown, choice]);
     const activeRules = rules.filter((r) => r.active);
@@ -332,7 +355,7 @@ export function RunRulesPage() {
                                 </label>
                                 <span className="faint small">{shown.length.toLocaleString("de-DE")} Umsätze · {selection.chosen.toLocaleString("de-DE")} gewählt</span>
                             </div>
-                            {shown.length ? <RunList key={filter} items={shown} index={index} choice={choice} onChoice={setChoice} /> : <p className="muted rv-empty">{items.length ? "Keine Änderung passt zur Suche." : "Nichts zu übernehmen."}</p>}
+                            {shown.length ? <RunList key={filter} items={shown} index={index} accounts={accounts} choice={choice} onChoice={setChoice} /> : <p className="muted rv-empty">{items.length ? "Keine Änderung passt zur Suche." : "Nichts zu übernehmen."}</p>}
                         </section>
                         {error && <Hint tone="bad">{error}</Hint>}
                         <div className="imp-bar">

@@ -69,6 +69,19 @@ describe("suggestions while typing", () => {
         }
     });
 
+    it("offers the terms of the search for the other side", () => {
+        const c = { ...ctx, mode: "counter" as const, parts: ["haendler", "monat", "haendler"] };
+        expect(at("abs", c)?.items.map((i) => i.label)).toEqual(["abstand:"]);
+        expect(at("abs")).toBeNull();
+        expect(at("betrag:g", c)?.items.map((i) => i.insert)).toEqual(["betrag:gegen "]);
+        expect(at("konto:", c)?.items.map((i) => i.label)).toEqual(["gleich", "anders", "Girokonto", "Bargeld"]);
+        expect(at("konto:", ctx)?.items.map((i) => i.label)).toEqual(["Girokonto", "Bargeld"]);
+        expect(at("zweck:{", c)?.items.map((i) => i.insert)).toEqual(["zweck:{haendler} ", "zweck:{monat} "]);
+        expect(at("{mo", c)?.items.map((i) => i.label)).toEqual(["{monat}"]);
+        expect(at("{monat}", c)).toBeNull();
+        expect(at("zweck:{", ctx)).toBeNull();
+    });
+
     it("replaces the whole word at the cursor", () => {
         // Cursor after "geg" inside "gegxx": the whole word goes
         const text = "rewe gegxx datum:2026";

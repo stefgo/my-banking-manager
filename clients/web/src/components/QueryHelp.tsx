@@ -8,6 +8,16 @@ type Block = { title: string; rows: [string, string, QueryPart?][] };
 // A row with a part shows only where the field can use it (lib/queryMode.ts)
 const HELP: Block[] = [
     {
+        title: "Gegenseite",
+        rows: [
+            ["betrag:gegen", "genau der entgegengesetzte Betrag", "counter"],
+            ["abstand:3", "höchstens 3 Tage davor oder danach", "counter"],
+            ["abstand>=-2  ·  abstand<=8", "Tage zum Umsatz: negativ davor, positiv danach", "counter"],
+            ["konto:gleich  ·  konto:anders", "dasselbe Konto wie der Umsatz / ein anderes", "counter"],
+            ["zweck:{haendler}  ·  {gegenseite}", "Ausschnitt der Regel, so wie er ist", "counter"],
+        ],
+    },
+    {
         title: "Verknüpfen",
         rows: [
             ["rewe edeka", "beide Wörter (Leerzeichen = UND)"],
@@ -51,6 +61,8 @@ const HELP: Block[] = [
 const NOTES: Record<QueryMode, string> = {
     search: "UND, ODER und NICHT (auch AND, OR, NOT) nur in Großbuchstaben. Felder auch englisch: counterparty:, purpose:, account:, category:, amount:, date:, is:new. Ein Datum in der Suche ersetzt die Vorgabe im Menü „Zeitraum“. Esc leert das Feld.",
     rule: "UND, ODER und NICHT (auch AND, OR, NOT) nur in Großbuchstaben. Felder auch englisch: counterparty:, purpose:, account:, amount:, date:. Regeln lesen nur die Werte der Bank und sehen keine gespeicherten Kategorien, deshalb gibt es hier kein kategorie: und keine relativen Daten wie -30t oder vormonat.",
+    counter:
+        "Die Suche gilt den anderen Umsätzen und bezieht sich auf den, den die Regel trifft. Eine Gegenbuchung hat immer genau den entgegengesetzten Betrag; Umsätze mit anderem Betrag verknüpft MBM nie. Findet die Suche mehr als einen Umsatz, verknüpft MBM keinen. Gezählt wird nach dem Tag der Bank. Auch englisch: amount:opposite, distance:, account:same, account:other. Wie in Regeln kein kategorie: und keine relativen Daten.",
     import: "UND, ODER und NICHT (auch AND, OR, NOT) nur in Großbuchstaben. Felder auch englisch: counterparty:, purpose:, account:, category:, amount:, date:. Ein Wort ohne Feld findet auch die Referenzen der Zeile, kategorie: die Kategorie, die sie bekommt. Esc leert das Feld.",
     pairs: "UND, ODER und NICHT (auch AND, OR, NOT) nur in Großbuchstaben. Felder auch englisch: counterparty:, purpose:, account:, category:, amount:, date:. Jeder Begriff gilt, wenn er auf eine der beiden Buchungen passt: konto:giro konto:paypal findet Paare zwischen beiden Konten, -paypal keines mit PayPal. Esc leert das Feld.",
 };
@@ -67,21 +79,24 @@ export function QueryHelp({ mode = "search" }: { mode?: QueryMode }) {
             <Popover.Portal>
                 <Popover.Content className="pop-content" align="end" sideOffset={10} collisionPadding={12}>
                     <div className="pop qhelp" role="dialog" aria-label="Suchsyntax">
-                        {HELP.map((block) => (
-                            <section key={block.title}>
-                                <h3 className="label">{block.title}</h3>
-                                <dl>
-                                    {block.rows
-                                        .filter(([, , part]) => !part || queryAllows(mode, part))
-                                        .map(([code, text]) => (
-                                            <div key={code}>
-                                                <dt className="mono">{code}</dt>
-                                                <dd>{text}</dd>
-                                            </div>
-                                        ))}
-                                </dl>
-                            </section>
-                        ))}
+                        {HELP.map((block) => {
+                            const rows = block.rows.filter(([, , part]) => !part || queryAllows(mode, part));
+                            return (
+                                rows.length > 0 && (
+                                    <section key={block.title}>
+                                        <h3 className="label">{block.title}</h3>
+                                        <dl>
+                                            {rows.map(([code, text]) => (
+                                                <div key={code}>
+                                                    <dt className="mono">{code}</dt>
+                                                    <dd>{text}</dd>
+                                                </div>
+                                            ))}
+                                        </dl>
+                                    </section>
+                                )
+                            );
+                        })}
                         <p className="muted small">{NOTES[mode]}</p>
                     </div>
                 </Popover.Content>

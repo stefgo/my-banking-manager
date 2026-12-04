@@ -47,6 +47,9 @@ interface TxRow {
     counter_transaction_id: number | null;
     counter_created: number;
     counter_auto: number;
+    counter_rule_id: number | null;
+    /** Name of the rule that linked the pair, or its query when it has none. */
+    counter_rule_name: string | null;
     /** counter_created of the other side; null without one. */
     partner_created: number | null;
     /** Account of the other side; null without one. */
@@ -77,7 +80,7 @@ const FUNDED_BY = "(SELECT fb.id FROM transactions fb WHERE fb.funding_of_id = t
 
 /** The other side of a move between own accounts. */
 const PARTNER =
-    "(SELECT cp.counter_created FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_created, (SELECT cp.account_id FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_account_id";
+    "(SELECT cp.counter_created FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_created, (SELECT cp.account_id FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_account_id, (SELECT CASE WHEN rl.name <> '' THEN rl.name ELSE rl.query END FROM rules rl WHERE rl.id = t.counter_rule_id) AS counter_rule_name";
 
 /** Counterparty of the bookings that set the balance of an offline account. */
 export const BALANCE_ADJUSTMENT = "Saldo-Abgleich";
@@ -143,6 +146,7 @@ export const toTransaction = (r: TxRow): Transaction => ({
     counterRole: counterRole(r),
     counterAccountId: r.partner_account_id,
     counterAuto: r.counter_transaction_id !== null && r.counter_auto === 1,
+    counterRule: r.counter_transaction_id !== null && r.counter_rule_id !== null && r.counter_rule_name !== null ? { id: r.counter_rule_id, name: r.counter_rule_name } : null,
     isReturn: r.is_return === 1,
     returnReason: r.return_reason,
     returnOfId: r.return_of_id,
@@ -542,7 +546,7 @@ export function createCounter(db: Db, txId: number, offlineId: number, userId: n
              VALUES (?, ?, ?, ?, ?, ?, 'booked', ?, 'manual', ?, 1, ?)`,
         ).run(target.id, tx.bookingDate, tx.bookingDate, -tx.amount, source.name, tx.remittance || tx.counterpartyName, nowIso(), tx.id, userId).lastInsertRowid,
     );
-    db.prepare("UPDATE transactions SET counter_transaction_id = ?, counter_created = 0, counter_auto = 0 WHERE id = ?").run(id, tx.id);
+    db.prepare("UPDATE transactions SET counter_transaction_id = ?, counter_created = 0, counter_auto = 0, counter_rule_id = NULL WHERE id = ?").run(id, tx.id);
     if (categoryId !== null) {
         setCategory(db, id, categoryId, "auto");
         setCategory(db, tx.id, categoryId, "auto");
@@ -562,9 +566,9 @@ export const BANK_DAY = "COALESCE(t.original_booking_date, t.booking_date)";
 export const LINK_CANDIDATE = `t.status = 'booked' AND t.${LIVE} AND t.counter_transaction_id IS NULL AND t.amount <> 0 AND ${NOT_RETURNED}`;
 
 /**
- * Bookings of other accounts `txId` can be linked to: opposite amount, booked, without a counter
- * booking, with `days` at most that many days before or after it by the bank's day. First those
- * where one side names the IBAN of the other's account, then by distance in days.
+ * Bookings `txId` can be linked to, on any account including its own: opposite amount, booked,
+ * without a counter booking, with `days` at most that many days before or after it by the bank's
+ * day. First those where one side names the IBAN of the other's account, then by distance in days.
  */
 export function counterCandidates(db: Db, txId: number, userId: number, days?: number): Transaction[] {
     const tx = getTransaction(db, txId);
@@ -573,13 +577,13 @@ export function counterCandidates(db: Db, txId: number, userId: number, days?: n
     const rows = db
         .prepare(
             `${TX_SELECT_FOR_USER} JOIN accounts other ON other.id = t.account_id JOIN accounts own ON own.id = ?
-             WHERE t.account_id <> own.id AND t.amount = ? AND ${LINK_CANDIDATE}
+             WHERE t.id <> ? AND t.amount = ? AND ${LINK_CANDIDATE}
                AND (? IS NULL OR abs(julianday(${BANK_DAY}) - julianday(?)) <= ?)
              ORDER BY COALESCE(${cleanIbanSql("t.counterparty_iban")} = ${cleanIbanSql("own.iban")}, 0) OR COALESCE(${cleanIbanSql("?")} = ${cleanIbanSql("other.iban")}, 0) DESC,
                       abs(julianday(${BANK_DAY}) - julianday(?)), t.booking_date DESC, t.id DESC
              LIMIT 50`,
         )
-        .all(userId, tx.accountId, -tx.amount, days ?? null, day, days ?? null, tx.counterpartyIban, day) as TxRow[];
+        .all(userId, tx.accountId, tx.id, -tx.amount, days ?? null, day, days ?? null, tx.counterpartyIban, day) as TxRow[];
     return rows.map(toTransaction);
 }
 
@@ -593,25 +597,26 @@ function requireLinkable(db: Db, tx: Transaction): void {
 }
 
 /**
- * Links two existing bookings of different accounts with opposite amounts. Their categories stay: those
- * are a matter of the rules. `auto`: MBM found the pair itself.
+ * Links two existing bookings with opposite amounts, on two accounts or on the same one. Their
+ * categories stay: those are a matter of the rules. `auto`: MBM found the pair itself; `ruleId`: the
+ * rule whose action found it.
  */
-export function linkCounter(db: Db, txId: number, otherId: number, auto = false): Transaction {
+export function linkCounter(db: Db, txId: number, otherId: number, auto = false, ruleId: number | null = null): Transaction {
+    if (txId === otherId) throw badRequest("Ein Umsatz lässt sich nicht mit sich selbst verknüpfen.");
     const tx = getTransaction(db, txId);
     const other = getTransaction(db, otherId);
     requireLinkable(db, tx);
     requireLinkable(db, other);
-    if (tx.accountId === other.accountId) throw badRequest("Verknüpfen lassen sich nur Umsätze verschiedener Konten.");
     if (tx.amount !== -other.amount) throw badRequest("Verknüpfen lassen sich nur Umsätze mit genau entgegengesetztem Betrag.");
-    const link = db.prepare("UPDATE transactions SET counter_transaction_id = ?, counter_created = 0, counter_auto = ? WHERE id = ?");
-    link.run(other.id, auto ? 1 : 0, tx.id);
-    link.run(tx.id, auto ? 1 : 0, other.id);
+    const link = db.prepare("UPDATE transactions SET counter_transaction_id = ?, counter_created = 0, counter_auto = ?, counter_rule_id = ? WHERE id = ?");
+    link.run(other.id, auto ? 1 : 0, ruleId, tx.id);
+    link.run(tx.id, auto ? 1 : 0, ruleId, other.id);
     return getTransaction(db, tx.id);
 }
 
 /** Takes away the link of a booking and its other side; both stay as they are. */
 export function separateCounter(db: Db, id: number): void {
-    db.prepare("UPDATE transactions SET counter_transaction_id = NULL, counter_created = 0, counter_auto = 0 WHERE id = ? OR counter_transaction_id = ?").run(id, id);
+    db.prepare("UPDATE transactions SET counter_transaction_id = NULL, counter_created = 0, counter_auto = 0, counter_rule_id = NULL WHERE id = ? OR counter_transaction_id = ?").run(id, id);
 }
 
 /**

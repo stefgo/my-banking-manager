@@ -685,6 +685,7 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 .rule-edit { padding: 12px; border-radius: 12px; background: var(--surface-2); margin-block: 4px; }
 .r-name { font-weight: 600; }
 .r-edit { font-size: 12.5px; padding: 2px 7px; border-radius: 6px; background: var(--iris-soft); overflow-wrap: anywhere; }
+.r-link { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-mono); }
 .rf { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .rf-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; align-items: center; font-size: 13.5px; }
 .rf-row.top { align-items: start; }
@@ -704,6 +705,7 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 .rf-grow > .inp { flex: 1; min-width: 0; }
 .rf-grow > .rf-short { flex: 0 0 72px; }
 .rf-add { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; margin-left: 24px; }
+.rf-link-note { margin: -2px 0 0 24px; }
 .rf-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 .rf-note { text-align: right; }
 .rf-probe { display: grid; gap: 6px; }
