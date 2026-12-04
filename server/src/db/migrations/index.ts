@@ -25,6 +25,7 @@ import { counterAuto } from "./0023-counter-auto.js";
 import { dropCounterDefault } from "./0024-drop-counter-default.js";
 import { infoDates } from "./0025-info-dates.js";
 import { ruleLink } from "./0026-rule-link.js";
+import { ruleCreate } from "./0027-rule-create.js";
 
 export interface Migration {
     name: string;
@@ -40,7 +41,7 @@ export interface Migration {
 // that shipped; add the next file and list it here.
 export const migrations: Migration[] = [initial, unread, bookingDetails, importFormats, bookingReturns, counterpartyAccount, ruleActions, bookingReferences, transactionsFetchedAt, orderWrites,
     foreignKeyIndexes, bookingGuards, accountKind, transferChecks, psd2Connections, paypalFunding, bookingEdits, psd2AccountConsents, accountClosed, stableIds, ruleGroups, counterCreated, counterAuto, dropCounterDefault,
-    infoDates, ruleLink];
+    infoDates, ruleLink, ruleCreate];
 
 /** Runs one migration inside a transaction. */
 export function applyMigration(db: Database.Database, m: Migration): void {

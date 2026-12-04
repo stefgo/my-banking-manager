@@ -43,10 +43,16 @@ export interface RuleDefinition {
     edits: readonly RuleEdit[];
     /** The action "Mit Gegenbuchung verknüpfen": the search for the other side; null or missing: none. */
     link?: RuleLinkDefinition | null;
+    /** The action "Gegenbuchung anlegen": the account the counter booking goes to; null or missing: none. */
+    create?: RuleCreateDefinition | null;
 }
 
 export interface RuleLinkDefinition {
     query: string;
+}
+
+export interface RuleCreateDefinition {
+    accountId: number;
 }
 
 type CompiledExtract = RuleExtract & { parsed?: readonly PatternPart[] };
@@ -79,6 +85,8 @@ export interface RuleResult<R extends RuleDefinition = RuleDefinition> {
     values: Record<string, string>;
     /** The search for the other side, with the values it reads; null without the action. */
     link: { node: TxQueryNode; values: Record<string, string> } | null;
+    /** The account a counter booking goes to; null without the action. */
+    create: RuleCreateDefinition | null;
 }
 
 const piecesOf = (e: RuleExtract, parts: readonly PatternPart[] | undefined): string[] => {
@@ -100,12 +108,13 @@ const templatesOf = (e: RuleEdit): string[] => (e.op === "set" ? [e.value] : e.o
  * `hasCategory` tells the numbering whether "Kategorie setzen" is listed, also while none is chosen.
  */
 export function ruleIssues(
-    rule: { categoryId?: number | null; extracts: readonly RuleExtract[]; edits: readonly RuleEdit[]; link?: RuleLinkDefinition | null },
+    rule: { categoryId?: number | null; extracts: readonly RuleExtract[]; edits: readonly RuleEdit[]; link?: RuleLinkDefinition | null; create?: RuleCreateDefinition | null },
     hasCategory = rule.categoryId != null,
 ): string[] {
     const issues: string[] = [];
-    // Actions are numbered as the form lists them: extracts, text changes, category, link
-    if (rule.categoryId == null && !rule.edits.length && !rule.link)
+    // Actions are numbered as the form lists them: extracts, text changes, category, link or create
+    if (rule.link && rule.create) issues.push("Eine Regel legt die Gegenbuchung entweder an oder verknüpft sie, nicht beides.");
+    if (rule.categoryId == null && !rule.edits.length && !rule.link && !rule.create)
         issues.push(rule.extracts.length ? "Ausschnitte allein ändern nichts: Setze sie in einer Aktion ein oder setze eine Kategorie." : "Die Regel braucht mindestens eine Aktion.");
     const steps = new Map<string, Set<string>>();
     const names = new Set<string>();
@@ -295,6 +304,7 @@ export function evaluateRule<R extends RuleDefinition>(c: CompiledRule<R>, b: Ru
         remittance: result("remittance", b.remittance),
         values: Object.fromEntries(named),
         link: c.link ? { node: c.link, values: Object.fromEntries(txQueryParts(c.link).map((n) => [n, value(n)!])) } : null,
+        create: c.rule.create ?? null,
     };
 }
 

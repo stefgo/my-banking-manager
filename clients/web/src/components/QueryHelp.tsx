@@ -35,6 +35,7 @@ const HELP: Block[] = [
             ["zweck:miete", "nur Verwendungszweck"],
             ["umsatzart:lastschrift  ·  art:", "nur Umsatzart"],
             ["iban:DE89*", "nur IBAN der Gegenseite"],
+            ["mandat:PP-1234*", "nur Mandat einer Lastschrift"],
             ["konto:giro", "Konto, seine IBAN oder Kontogruppe"],
             ["kategorie:Haushalt  ·  kat:", "Kategorie samt Unterkategorien", "category"],
             ["kat:-", "ohne Kategorie", "category"],

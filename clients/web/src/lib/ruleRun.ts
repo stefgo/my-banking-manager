@@ -9,7 +9,7 @@ export type RunChoice = ReadonlyMap<string, boolean>;
 export type RowCheck = "on" | "off" | "partial";
 
 /** A row counts under its weightiest kind of change. */
-const RANK: readonly RuleChangeKind[] = ["replace", "reset", "change", "fill", "ambiguous"];
+const RANK: readonly RuleChangeKind[] = ["replace", "reset", "change", "fill", "create", "ambiguous"];
 
 /** Whether a change can be chosen at all. */
 export const isSelectable = (c: RuleFieldChange): boolean => c.kind !== "ambiguous";
@@ -59,7 +59,7 @@ export const inRunFilter = (item: RuleRunItem, filter: RunFilter): boolean =>
     filter === "all" || itemKind(item) === filter || (filter === "ambiguous" && item.changes.some((c) => c.kind === "ambiguous"));
 
 export function runCounts(items: readonly RuleRunItem[]): Record<RunFilter, number> {
-    const counts: Record<RunFilter, number> = { all: items.length, fill: 0, change: 0, replace: 0, reset: 0, ambiguous: 0 };
+    const counts: Record<RunFilter, number> = { all: items.length, fill: 0, change: 0, replace: 0, reset: 0, create: 0, ambiguous: 0 };
     for (const item of items) {
         const kind = itemKind(item);
         counts[kind]++;
@@ -69,7 +69,7 @@ export function runCounts(items: readonly RuleRunItem[]): Record<RunFilter, numb
 }
 
 export function runOutcome(items: readonly RuleRunItem[], choice: RunChoice): { chosen: number; left: number; replaces: number; byKind: Record<RuleChangeKind, number> } {
-    const byKind: Record<RuleChangeKind, number> = { fill: 0, change: 0, replace: 0, reset: 0, ambiguous: 0 };
+    const byKind: Record<RuleChangeKind, number> = { fill: 0, change: 0, replace: 0, reset: 0, create: 0, ambiguous: 0 };
     let chosen = 0;
     let replaces = 0;
     for (const item of items) {

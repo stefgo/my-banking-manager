@@ -35,7 +35,7 @@ const TOPIC_KEYS: Record<Topic, string[][]> = {
     // Not the rules: counting their hits goes through every booking. The rules page fetches
     // them again when opened (`useRules({ fresh: true })`).
     // Deleting bookings also changes what is new
-    transactions: [["transactions"], ["stats"], ["payees"], ["transfer-payees"], ["transfers"], ["unread"]],
+    transactions: [["transactions"], ["stats"], ["payees"], ["mandates"], ["transfer-payees"], ["transfers"], ["unread"]],
     categories: [["categories"]],
     rules: [["rules"]],
     imports: [["imports"]],
@@ -80,6 +80,8 @@ export const useActivity = () => useQuery({ queryKey: ["activity"], queryFn: () 
 export const useImports = () => useQuery({ queryKey: ["imports"], queryFn: () => call(routes.listImports) });
 export const useImportFormats = () => useQuery({ queryKey: ["import-formats"], queryFn: () => call(routes.listImportFormats) });
 export const usePayees = () => useQuery({ queryKey: ["payees"], queryFn: () => call(routes.payees, { query: {} }) });
+/** The SEPA mandates of the bookings, for suggestions after mandat:; loaded only once `enabled`. */
+export const useMandates = (enabled: boolean) => useQuery({ queryKey: ["mandates"], queryFn: () => call(routes.mandates), enabled });
 
 // ---------- Transfers ----------
 

@@ -13,7 +13,7 @@ import { Picker, PickerButton } from "../components/pickers";
 import { Field } from "../components/form";
 import { accountPickItems, useCategoryItems } from "../components/pickItems";
 
-/** Books the opposite amount of a booking in an offline account, with the category of both. */
+/** Books the opposite amount of a booking in an account that accepts counter bookings, with the category of both. */
 export function CounterBookingDialog({ txId }: { txId: number }) {
     const tx = useTxById(txId);
     const accountsData = useAccounts().data;
@@ -26,7 +26,7 @@ export function CounterBookingDialog({ txId }: { txId: number }) {
 
     const groupsData = useGroups().data;
     // Same order as the account tree in the sidebar
-    const offline = useMemo(() => accountsInTreeOrder(groupsData ?? [], accountsData ?? []).filter((a) => isOffline(a) && a.id !== tx?.accountId), [groupsData, accountsData, tx?.accountId]);
+    const offline = useMemo(() => accountsInTreeOrder(groupsData ?? [], accountsData ?? []).filter((a) => a.acceptsCounters && a.id !== tx?.accountId), [groupsData, accountsData, tx?.accountId]);
     const accountItems = useMemo(() => accountPickItems(offline), [offline]);
     if (!tx) return null;
 
@@ -52,7 +52,7 @@ export function CounterBookingDialog({ txId }: { txId: number }) {
         <Modal title="Gegenbuchung anlegen" onClose={() => ui.close()} narrow>
             <form className="form-grid" style={{ gap: 16 }} onSubmit={submit} noValidate>
                 <p className="muted">
-                    Der Betrag wird umgekehrt als <b className="amt">{fmtSigned(-tx.amount)}</b> in einem Offline-Konto gebucht und mit diesem Umsatz verknüpft.
+                    Der Betrag wird umgekehrt als <b className="amt">{fmtSigned(-tx.amount)}</b> in {offline.every(isOffline) ? "einem Offline-Konto" : "einem anderen Konto"} gebucht und mit diesem Umsatz verknüpft.
                 </p>
                 <Field id="cb-acc" label="Zielkonto" error={targetError}>
                     <Picker

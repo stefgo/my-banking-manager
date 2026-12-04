@@ -99,6 +99,13 @@ In den Details siehst du den Rückgabegrund und springst zur anderen Buchung. Be
 Liste und im Saldo, zählen aber nicht in „Eingänge und Ausgaben“ und in den Kategoriesummen. Die
 Forderung ist damit meist nicht erledigt: Zieht der Gläubiger erneut ein, zählt das als neue Ausgabe.
 
+Hat MBM für die zurückgegebene Lastschrift eine **Gegenbuchung angelegt** (von Hand oder per
+[Regel](kategorien-regeln.md#gegenbuchungen-anlegen)), ist sie falsch, denn das Geld ist nie angekommen.
+MBM entfernt sie, sobald die Rückbuchung verknüpft ist. In den Details steht dann „entfernt wegen
+Rücklastschrift“. Hast du die Gegenbuchung inzwischen geändert (Betrag, Tag, Text oder Kategorie), bleibt
+sie stehen. Die Details nennen das, und **Gegenbuchung entfernen** löscht sie. Zieht der Gläubiger erneut
+ein, legt die Regel für die neue Lastschrift wieder eine Gegenbuchung an.
+
 ![Die Details eines Umsatzes neben der Liste](../assets/screenshots/umsatz-details-dark.png)
 
 *Die Details: Kategorie ändern, bearbeiten, löschen, als neu markieren, kopieren oder eine Gegenbuchung in einem Offline-Konto anlegen und mit einem anderen Umsatz verknüpfen.*
@@ -298,6 +305,7 @@ Das ⓘ daneben zeigt die ganze Syntax.
 | `Test*strasse` · `M??er` | `*` beliebig viele, `?` genau ein Zeichen |
 | `gegenseite:rewe` · `zweck:miete` · `iban:DE89*` | nur in diesem Feld (Gegenseite: auch der abweichende Empfänger) |
 | `umsatzart:lastschrift` · `art:karten*` | nur in der Umsatzart der Bank; ohne Feld sucht MBM nicht darin |
+| `mandat:PP-1234*` | nur im Mandat einer Lastschrift; Leerzeichen zählen nicht, ohne Feld sucht MBM nicht darin. Die Vorschläge nennen zu jedem Mandat Gegenseite, Konto, Anzahl und Zeitraum |
 | `konto:giro` · `kategorie:Wohnen` | Konto oder Gruppe, Kategorie samt Unterkategorien |
 | `ist:neu` | nur neue Umsätze |
 | `ist:verknüpft` | nur Umsätze mit [Gegenbuchung](#umsätze-verknüpfen) |
@@ -309,7 +317,7 @@ Das ⓘ daneben zeigt die ganze Syntax.
 
 `UND`, `ODER` und `NICHT` (oder `AND`, `OR`, `NOT`) schreibst du in Großbuchstaben; Klammern
 gruppieren. Die Felder gibt es auch mit englischen Namen: `counterparty:`, `purpose:`,
-`type:`, `account:`, `category:` (`cat:`), `amount:`, `date:`, `is:new`, `is:linked` und
+`type:`, `mandate:`, `account:`, `category:` (`cat:`), `amount:`, `date:`, `is:new`, `is:linked` und
 `is:autolinked`. Ebenso die Zeiträume: `today`,
 `yesterday`, `week`, `month`, `quarter`, `year`, mit `last…` davor (`lastmonth`), und `-30d`, `-1y`. Ein Datum in der Suche ersetzt den Zeitraum-Filter. ++esc++ leert das Feld.
 

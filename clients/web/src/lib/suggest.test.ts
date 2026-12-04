@@ -5,6 +5,20 @@ const ctx: SuggestContext = { categories: ["Lebensmittel", "Lebensversicherung",
 const at = (text: string, c: SuggestContext = ctx) => suggest(text, text.length, c);
 
 describe("suggestions while typing", () => {
+    it("offers the mandates after mandat:, with what tells them apart", () => {
+        const mandates = [
+            { value: "PP-AB12", hint: "PayPal · Girokonto · 300 Umsätze, 3.2021–11.2026" },
+            { value: "PP CD 34", hint: "PayPal · Girokonto · 6 Umsätze, 1.2025–6.2025" },
+        ];
+        const c = { ...ctx, mandates };
+        expect(at("mandat:", c)?.items.map((i) => [i.label, i.hint])).toEqual(mandates.map((m) => [m.value, m.hint]));
+        expect(at("mandat:pp-a", c)?.items.map((i) => i.insert)).toEqual(["mandat:PP-AB12 "]);
+        expect(at("mandate:ppcd", c)?.items.map((i) => i.insert)).toEqual(['mandate:"PP CD 34" ']);
+        expect(at("mandat:34", c)?.items.map((i) => i.label)).toEqual(["PP CD 34"]);
+        expect(at("mandat:pp-ab12", c)).toBeNull();
+        expect(at("mand")?.items.map((i) => i.label)).toEqual(["mandat:"]);
+    });
+
     it("offers field names for a word at the start or after a space", () => {
         expect(at("geg")?.items.map((i) => i.label)).toEqual(["gegenseite:"]);
         expect(at("rewe ka")?.items.map((i) => i.label)).toEqual(["kategorie:", "kat:"]);

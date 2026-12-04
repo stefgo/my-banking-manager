@@ -10,7 +10,7 @@ describe("the choice of a rule run", () => {
 
     it("counts a row under its weightiest change", () => {
         expect(itemKind(mixed)).toBe("replace");
-        expect(runCounts([mixed, item("t:2", change("remittance", "reset"))])).toEqual({ all: 2, fill: 0, change: 0, replace: 1, reset: 1, ambiguous: 0 });
+        expect(runCounts([mixed, item("t:2", change("remittance", "reset"))])).toEqual({ all: 2, fill: 0, change: 0, replace: 1, reset: 1, create: 0, ambiguous: 0 });
     });
 
     it("starts with the preview's choice and sends only what differs", () => {
@@ -32,7 +32,7 @@ describe("the choice of a rule run", () => {
 
     it("sums up the chosen replacements", () => {
         const on = setChosen([mixed], true, new Map(), "category");
-        expect(runOutcome([mixed], on)).toEqual({ chosen: 1, left: 0, replaces: 1, byKind: { fill: 0, change: 0, replace: 1, reset: 0, ambiguous: 0 } });
+        expect(runOutcome([mixed], on)).toEqual({ chosen: 1, left: 0, replaces: 1, byKind: { fill: 0, change: 0, replace: 1, reset: 0, create: 0, ambiguous: 0 } });
     });
 
     it("never chooses a booking whose rule finds more than one other side", () => {
@@ -59,5 +59,14 @@ describe("the choice of a rule run", () => {
         const next = carryChoice([mixed, other], [mixed, moved], choice);
         expect(rowCheck(mixed, next)).toBe("on");
         expect(rowCheck(moved, next)).toBe("off");
+    });
+
+    it("counts a counter booking to make under its own kind and as chosen", () => {
+        const make = item("t:9", { field: "counter", kind: "create", before: null, after: "5", selected: true });
+        expect(itemKind(make)).toBe("create");
+        expect(runCounts([make, mixed])).toMatchObject({ create: 1, replace: 1 });
+        expect(inRunFilter(make, "create")).toBe(true);
+        expect(runOutcome([make], new Map())).toMatchObject({ chosen: 1, byKind: { create: 1 } });
+        expect(deviationsOf([make], setChosen([make], false, new Map()))).toEqual([{ key: "t:9", field: "counter", selected: false }]);
     });
 });

@@ -114,6 +114,17 @@ describe("the link action", () => {
     });
 });
 
+describe("the create action", () => {
+    it("counts as an action on its own, never together with a link, and carries its account", () => {
+        const create = { accountId: 7 };
+        expect(ruleIssues({ categoryId: null, extracts: [], edits: [], create })).toEqual([]);
+        expect(ruleIssues({ categoryId: null, extracts: [], edits: [], create: null })).toEqual(["Die Regel braucht mindestens eine Aktion."]);
+        expect(ruleIssues({ categoryId: null, extracts: [], edits: [], create, link: { query: "betrag:gegen" } })).toEqual(["Eine Regel legt die Gegenbuchung entweder an oder verknüpft sie, nicht beides."]);
+        expect(first([rule("zweck:einkauf", { categoryId: 3, create })])).toMatchObject({ categoryId: 3, create, link: null });
+        expect(first([rule("zweck:einkauf", { categoryId: 3 })])?.create).toBeNull();
+    });
+});
+
 describe("wildcards without regular expressions", () => {
     const old = (pattern: string, s: string) => new RegExp(pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, "."), "s").test(s);
     const target = (remittance: string) => toTxQueryTarget({ counterparty: "x", remittance, iban: null, amount: 1, category: "", categoryPath: [], uncategorized: true, accountPath: [], accountIban: null, bookingDate: "2026-01-01" });

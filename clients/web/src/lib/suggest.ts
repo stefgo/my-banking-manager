@@ -2,7 +2,8 @@
 // "kategorie:" or "konto:" the names of categories or accounts, after "ist:" its values. English
 // field names (amount:, purpose: …) are offered only where no German name fits the typed word.
 // The search for the other side of a rule's link adds abstand:, betrag:gegen, konto:gleich and
-// konto:anders, and after "{" the values the rule extracts.
+// konto:anders, and after "{" the values the rule extracts. After "mandat:" come the mandates of the
+// bookings, each with a hint that tells two mandates of the same creditor apart.
 
 import { foldText, quoteTxQueryValue, TX_QUERY_FIELDS, TX_QUERY_FIELDS_EN, TX_QUERY_FLAGS, txQueryField } from "@mbm/shared";
 import { queryAllows, type QueryMode } from "./queryMode";
@@ -28,6 +29,8 @@ export interface SuggestContext {
     mode?: QueryMode;
     /** The values a rule extracts and the ones it always has, for {name} in counter mode. */
     parts?: readonly string[];
+    /** The mandates of the bookings, most used first, with what tells them apart. */
+    mandates?: readonly { value: string; hint: string }[];
 }
 
 const FIELD_HINTS: Record<string, string> = {
@@ -38,6 +41,7 @@ const FIELD_HINTS: Record<string, string> = {
     umsatzart: "z. B. Lastschrift",
     art: "wie umsatzart:",
     iban: "IBAN der Gegenseite",
+    mandat: "Mandat einer Lastschrift",
     konto: "eigenes Konto",
     kategorie: "Kategorie",
     kat: "wie kategorie:",
@@ -47,6 +51,7 @@ const FIELD_HINTS: Record<string, string> = {
     counterparty: "wie gegenseite:",
     purpose: "wie zweck:",
     type: "wie umsatzart:",
+    mandate: "wie mandat:",
     account: "wie konto:",
     category: "wie kategorie:",
     cat: "wie kategorie:",
@@ -101,6 +106,17 @@ export function suggest(text: string, caret: number, ctx: SuggestContext): Sugge
     const kind = txQueryField(word.slice(0, colon));
     const field = word.slice(0, colon);
     const typed = foldText(word.slice(colon + 1).replace(/^"/, ""));
+    if (kind === "mandate") {
+        // Spaces do not count in a mandate, neither in the search nor here
+        const bare = typed.replace(/ /g, "");
+        const fold = (v: string) => foldText(v).replace(/ /g, "");
+        const list = ctx.mandates ?? [];
+        const items = [...list.filter((m) => fold(m.value).startsWith(bare)), ...list.filter((m) => !fold(m.value).startsWith(bare) && fold(m.value).includes(bare))]
+            .slice(0, MAX)
+            .map((m) => ({ label: m.value, hint: m.hint, insert: `${field}:${/^[^\s"()]+$/.test(m.value) ? m.value : quoteTxQueryValue(m.value)} ` }));
+        if (items.length === 1 && fold(items[0]!.label) === bare) return null;
+        return items.length ? { from, to, items } : null;
+    }
     const special = counter && kind ? Object.entries(COUNTER_VALUES[kind] ?? {}).filter(([v]) => v.startsWith(typed)) : [];
     const names = !kind || !fieldFits(kind, mode) ? null : kind === "category" ? ctx.categories : kind === "flag" ? TX_QUERY_FLAGS : kind === "account" ? ctx.accounts : null;
     if (!names && !special.length) return null;

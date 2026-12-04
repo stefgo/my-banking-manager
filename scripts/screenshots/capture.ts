@@ -181,6 +181,19 @@ const SHOTS: Shot[] = [
             await page.locator(".rf-probe").waitFor();
         },
     },
+    {
+        name: "einstellungen-regel-anlegen",
+        route: "/settings?tab=rules",
+        themes: ["dark"],
+        viewport: { width: WIDTH, height: 700 },
+        prepare: async (page) => {
+            // The rule that makes the counter booking of a cash withdrawal, the one before the last
+            const menus = page.getByRole("button", { name: "Weitere Aktionen für die Regel" });
+            await menus.nth((await menus.count()) - 2).click();
+            await page.getByRole("menuitem", { name: "Bearbeiten" }).click();
+            await page.locator(".rf-probe").waitFor();
+        },
+    },
     { name: "einstellungen-profil", route: "/settings?tab=profile", themes: ["dark"] },
     { name: "einstellungen-benutzer", route: "/settings?tab=users", themes: ["dark"] },
     { name: "einstellungen-system", route: "/settings?tab=system", themes: ["dark"] },
@@ -286,6 +299,7 @@ const ANSWERS: Partial<Record<keyof typeof routes, Answer>> = {
     counterLinkSummary: () => fx.counterLinkSummary,
     previewCounterLinks: () => fx.counterLinks(),
     payees: () => fx.payees(),
+    mandates: () => [],
     listOrders: (r) => fx.ordersInScope(String(r.query.scope)),
     upcomingOrders: (r) => fx.upcoming(r.query as Parameters<typeof fx.upcoming>[0]),
     listUsers: () => fx.users,

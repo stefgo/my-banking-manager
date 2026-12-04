@@ -35,6 +35,7 @@ passt, **dann** führt sie ihre Aktionen aus. Die Daten der Bank bleiben dabei u
 | **Zweck ändern** | dasselbe für den angezeigten Verwendungszweck |
 | **Kategorie setzen** | gibt dem Umsatz eine Kategorie; höchstens einmal je Regel |
 | **Mit Gegenbuchung verknüpfen** | sucht die andere Seite des Umsatzes und verknüpft beide (siehe [Gegenbuchungen verknüpfen](#gegenbuchungen-verknüpfen)); höchstens einmal je Regel |
+| **Gegenbuchung anlegen** | bucht den entgegengesetzten Betrag in einem gewählten Konto und verknüpft beide (siehe [Gegenbuchungen anlegen](#gegenbuchungen-anlegen)); höchstens einmal je Regel, nicht zusammen mit „Mit Gegenbuchung verknüpfen“ |
 
 Die Aktionen stehen nummeriert untereinander, immer in dieser Reihenfolge: erst die Ausschnitte, dann die
 Änderungen an Gegenseite und Zweck, dann die Kategorie, zuletzt die Gegenbuchung. So wirkt die Regel auch. Hinweise im Formular
@@ -138,11 +139,41 @@ MBM keinen. Dasselbe gilt, wenn ein anderer Umsatz denselben Umsatz findet oder 
 woanders hinzeigt. Auch hier wirkt nur die erste passende Regel. Vorgemerkte Umsätze, solche mit einer
 Gegenbuchung und Rückbuchungen nimmt die Aktion nicht.
 
-Neue Umsätze von der Bank prüft MBM einmal, wenn sie gebucht ankommen: erst die festen Merkmale des
+Neue Umsätze von der Bank prüft MBM einmal, wenn sie gebucht ankommen: erst
+[Gegenbuchungen anlegen](#gegenbuchungen-anlegen), dann die festen Merkmale des
 [automatischen Verknüpfens](umsaetze.md#automatisch-beim-abruf), dann die Regeln. Vorhandene Umsätze verknüpfst du mit
 [Regeln ausführen](#regeln-ausführen). Die Probe im Formular zeigt je Umsatz die gefundene Gegenbuchung
 oder wie viele Treffer es gab. In den Details steht dann „verknüpft durch Regel …“; ein Klick auf den
 Namen öffnet die Regel.
+
+### Gegenbuchungen anlegen
+
+Die Aktion **Gegenbuchung anlegen** sucht keine andere Seite, sie bucht sie: den entgegengesetzten Betrag
+in dem Konto, das du in der Aktion wählst, verknüpft mit dem Umsatz. Das passt für Geld, das in ein Konto
+geht, das keine Bank meldet, etwa eine Abhebung am Geldautomaten in dein Offline-Konto „Bargeld“.
+
+![Eine Regel mit Kategorie und der Aktion „Gegenbuchung anlegen“ in das Konto Bargeld, darunter die Probe](../assets/screenshots/einstellungen-regel-anlegen-dark.png)
+
+*Wenn der Zweck „Bargeldauszahlung“ enthält, dann: 1. die Kategorie „Bargeld“ setzen, 2. die Gegenbuchung im Konto „Bargeld“ anlegen. Die Probe nennt je Umsatz das Konto oder den Grund, warum keine Gegenbuchung entsteht.*
+
+- **Zielkonten** sind Offline-Konten. Bankkonten nur, wo MBM es erlaubt: Bei einem Konto, das die Bank
+  vollständig liefert, stünde die Buchung sonst doppelt da.
+- **Die Gegenbuchung** hat denselben Tag, als Gegenseite den Namen deines Kontos und den Zweck des
+  Umsatzes. Die **Kategorie der Regel bekommen beide Seiten**. Ohne Kategorie bleiben beide ohne. Für Geld
+  zwischen eigenen Konten passt eine Kategorie, die nicht in Auswertungen zählt (siehe
+  [Umbuchungen](#umbuchungen)).
+- **Danach** verhält sie sich wie eine [Gegenbuchung, die du von Hand anlegst](konten.md#offline-konten):
+  Änderst du Betrag oder Tag des Umsatzes, zieht sie mit. Löschst du den Umsatz, geht sie mit. In den
+  Details steht „angelegt durch Regel …“.
+- **Nicht angelegt** wird bei vorgemerkten Umsätzen, bei Umsätzen, die schon eine Gegenbuchung haben, bei
+  Rücklastschriften und den Umsätzen, die sie zurückgeben, und wenn das Zielkonto an diesem Tag schon
+  aufgelöst war. Eine angelegte Gegenbuchung bekommt nie selbst eine.
+- **Rücklastschrift:** Gibt die Bank den Umsatz später zurück, entfernt MBM die angelegte Gegenbuchung,
+  denn das Geld ist nie angekommen. Mehr unter [Details eines Umsatzes](umsaetze.md#details-eines-umsatzes).
+
+Neue Umsätze von der Bank bekommen ihre Gegenbuchung einmal, wenn sie gebucht ankommen, noch vor dem
+Verknüpfen. Für vorhandene Umsätze nutzt du [Regeln ausführen](#regeln-ausführen). Löschst du das
+Zielkonto, verliert die Regel die Aktion; bleibt ihr keine andere, schaltet MBM sie ab.
 
 ### Umbuchungen
 
@@ -172,7 +203,8 @@ stattdessen „Alle aktiven Regeln“ wählen und festlegen, welche Werte sich �
 
 Der Schritt **Änderungen prüfen** zeigt jede Änderung mit Vorher und Nachher. Erst „Übernehmen“ schreibt die
 gewählten Änderungen. Eine [Gegenbuchung](#gegenbuchungen-verknüpfen) erscheint als eigenes Feld, eindeutige
-Paare sind vorausgewählt und stehen nur einmal in der Liste. Umsätze mit mehreren Treffern zeigt der Filter
+Paare sind vorausgewählt und stehen nur einmal in der Liste. Gegenbuchungen, die eine Regel
+[anlegt](#gegenbuchungen-anlegen), zeigt der Filter **Gegenbuchung anlegen**. Umsätze mit mehreren Treffern zeigt der Filter
 **Mehrere Treffer**. Sie lassen sich nicht wählen; über den Hinweis springst du zum Umsatz und verknüpfst
 von Hand. Gibt es nichts zu ändern oder ist nichts gewählt, beendest du den Lauf ohne
 Änderung. Werte von Hand, aus CSV-Dateien oder Gegenbuchungen und alle Buchungen von Hand

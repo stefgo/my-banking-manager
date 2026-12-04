@@ -53,6 +53,20 @@ Nothing inside an HTML comment is published.
   neue Umsätze nach dem automatischen Verknüpfen auch mit diesen Regeln; „Regeln ausführen“ zeigt die
   Gegenbuchung als eigenes Feld, eindeutige Paare vorausgewählt, mehrdeutige im Filter „Mehrere Treffer“. Die
   Probe im Formular zeigt die gefundene Gegenbuchung, die Details „verknüpft durch Regel …“.
+- **Gegenbuchung anlegen per Regel:** Regeln haben die neue Aktion „Gegenbuchung anlegen“. Sie bucht den
+  entgegengesetzten Betrag in einem gewählten Konto und verknüpft beide, etwa jede Abhebung am Geldautomaten in
+  dein Offline-Konto „Bargeld“. Die Kategorie der Regel bekommen beide Seiten. Der Abruf legt die Gegenbuchung an,
+  wenn ein Umsatz gebucht ankommt, noch vor dem Verknüpfen; für vorhandene Umsätze zeigt „Regeln ausführen“ sie im
+  Filter „Gegenbuchung anlegen“. Die Probe im Formular nennt je Umsatz das Konto oder den Grund, warum keine
+  entsteht. Eine Regel legt die Gegenbuchung entweder an oder verknüpft sie, nicht beides. Zielkonten sind
+  Offline-Konten; Bankkonten nur, wo MBM es erlaubt.
+- **Rücklastschrift entfernt angelegte Gegenbuchung:** Gibt die Bank eine Lastschrift zurück, für die MBM eine
+  Gegenbuchung angelegt hat (von Hand oder per Regel), entfernt MBM diese, denn das Geld ist nie angekommen. Die
+  Details der Lastschrift nennen das. Hast du die Gegenbuchung geändert, bleibt sie, und die Details bieten
+  „Gegenbuchung entfernen“ an. Das gilt für Rücklastschriften ab dem Update.
+- **Suchfeld `mandat:`:** Die Suche findet Lastschriften nach ihrem Mandat, etwa `mandat:PP-1234*`, englisch
+  `mandate:`; Leerzeichen zählen nicht. Nach `mandat:` schlägt MBM die Mandate deiner Umsätze vor, jeweils mit
+  Gegenseite, Konto, Anzahl und Zeitraum. So trennt eine Regel zwei Mandate desselben Gläubigers.
 - **Vorhandene Umsätze verknüpfen:** Einstellungen → Verknüpfungen schlägt in Schritten Paare unter den schon
   gespeicherten Umsätzen vor. Eindeutige sind vorausgewählt, bei mehrdeutigen wählst du; verknüpft wird erst nach
   deiner Prüfung. „Erweitert“ zeigt dazu die Paare, die wie bei „Mit Umsatz verknüpfen“ nur im Betrag und im
@@ -112,5 +126,8 @@ Nothing inside an HTML comment is published.
   anderen Buchung, mit Zeitraum „Alle“ und ohne Suche und Filter, und wählen sie dort aus; steht sie schon in
   der Liste, bleibt diese. In der Karte „Letzte Umsätze“ ist der geöffnete Umsatz markiert, und seine Details
   schließen sich, sobald er nicht mehr in der Karte steht.
+- **Regeln beim Löschen einer Kategorie:** Eine Regel, die nur verknüpft oder nur eine Gegenbuchung anlegt,
+  verschwindet nicht mehr, wenn du eine Kategorie löschst. Bisher löschte MBM dabei jede Regel ohne Kategorie und
+  ohne Textänderung.
 - **Reihenfolge in der Seitenleiste:** „Suchen“ steht jetzt etwas abgesetzt unter der Navigation:
   Übersicht, Umsätze, Überweisen, Aufträge, Suchen. Das gilt auch für die eingeklappte Symbolleiste.

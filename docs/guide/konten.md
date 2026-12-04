@@ -231,6 +231,8 @@ Gruppe und einen **Anfangssaldo**: den Kontostand vor der ersten Buchung.
   an. Im Dialog kannst du eine Kategorie für beide wählen, etwa „Umbuchung“; dann zählen sie nicht als
   Einnahme oder Ausgabe.
   Gibt es die andere Seite schon, [verknüpfst du beide](umsaetze.md#umsätze-verknüpfen) stattdessen.
+  Bei jedem Abruf von selbst geht das mit einer [Regel](kategorien-regeln.md#gegenbuchungen-anlegen), etwa
+  für alle Abhebungen.
 - **Importieren:** siehe [CSV-Import](import.md).
 
 ## Konten ordnen

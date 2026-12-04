@@ -28,8 +28,8 @@ export interface LinkPool {
 const POOL_SELECT = `SELECT t.id, t.account_id, t.booking_date, ${BANK_DAY} AS bank_date, t.amount, t.counterparty_name, t.ultimate_party, t.counterparty_iban,
     t.remittance, t.booking_text, t.reference, t.mandate_id, t.creditor_id, NULL AS category_id FROM transactions t WHERE ${LINK_CANDIDATE}`;
 
-/** The bookings that can be linked; with `amounts` only those of these amounts, either sign. */
-export function linkPool(db: Db, book: (row: BookingRow) => RuleBooking, amounts?: readonly number[]): LinkPool {
+/** The bookings that can be linked; with `amounts` only those of these amounts, either sign; never those in `exclude`. */
+export function linkPool(db: Db, book: (row: BookingRow) => RuleBooking, amounts?: readonly number[], exclude: ReadonlySet<number> = new Set()): LinkPool {
     const rows = (
         amounts
             ? db.prepare(`${POOL_SELECT} AND abs(t.amount) IN (SELECT value FROM json_each(?)) ORDER BY t.id`).all(JSON.stringify(amounts))
@@ -39,6 +39,7 @@ export function linkPool(db: Db, book: (row: BookingRow) => RuleBooking, amounts
     const bookings = new Map<number, RuleBooking>();
     const byAmount = new Map<number, PoolRow[]>();
     for (const r of rows) {
+        if (exclude.has(r.id)) continue;
         byId.set(r.id, r);
         bookings.set(r.id, book(r));
         const list = byAmount.get(r.amount);

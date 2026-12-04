@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowRight, FileText, Link2, Plus, Scissors, Tag, UserRound, Wallet, X } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, FileText, Link2, Plus, Scissors, Tag, UserRound, Wallet, X } from "lucide-react";
 import {
     extractPieces,
     parseTemplate,
@@ -10,6 +10,8 @@ import {
     RULE_MAX_EXTRACTS,
     ruleIssues,
     type RuleCounterMatch,
+    type RuleCreate,
+    type RuleCreateMatch,
     type RuleEdit,
     type RuleExtract,
     type RuleLink,
@@ -24,9 +26,9 @@ import { ALL_ACCOUNTS, coveredValues, scopeMissing, scopeText, scopeValues, togg
 import { categoryPath } from "../lib/tree";
 import { useSuggest } from "../lib/useSuggest";
 import { Button, Hint } from "../components/common";
-import { CatTile, Ic } from "../components/icons";
+import { CatTile, Ic, Tile } from "../components/icons";
 import { Picker, PickerButton } from "../components/pickers";
-import { useCategoryItems, useScopeItems } from "../components/pickItems";
+import { accountPickItems, useCategoryItems, useScopeItems } from "../components/pickItems";
 import { QueryHelp } from "../components/QueryHelp";
 import { SuggestList } from "../components/SuggestList";
 import { MenuButton } from "../shell/Trees";
@@ -38,6 +40,7 @@ export interface RuleValues extends RuleScope {
     extracts: RuleExtract[];
     edits: RuleEdit[];
     link: RuleLink | null;
+    create: RuleCreate | null;
 }
 
 const SOURCES: { value: RuleSourceField; label: string }[] = [
@@ -61,6 +64,8 @@ const CATEGORY_KIND = { label: "Kategorie setzen", icon: Tag };
 const LINK_KIND = { label: "Mit Gegenbuchung verknüpfen", icon: Link2 };
 /** The same action in its row, where the label column is narrow. */
 const LINK_ROW = { label: "Gegenbuchung", icon: Link2 };
+const CREATE_KIND = { label: "Gegenbuchung anlegen", icon: ArrowLeftRight };
+const CREATE_ROW = { label: "Anlegen in", icon: ArrowLeftRight };
 /** What a new link searches at first: shown in the field, changed at will. */
 const LINK_START = "betrag:gegen abstand:3";
 
@@ -103,7 +108,7 @@ function draftProblem(v: RuleValues, hasCat: boolean): string | null {
         if (e.op !== "set" && !e.text) return "Bitte den gesuchten Text eingeben.";
     }
     // The missing action is told apart: what a condition hits shows before there is one
-    return ruleIssues({ categoryId: v.categoryId ?? 0, extracts: v.extracts, edits: v.edits, link: v.link }, hasCat)[0] ?? null;
+    return ruleIssues({ categoryId: v.categoryId ?? 0, extracts: v.extracts, edits: v.edits, link: v.link, create: v.create }, hasCat)[0] ?? null;
 }
 
 /** A text input for a list; it keeps what is being typed and reports the parsed list. */
@@ -251,6 +256,27 @@ function CounterProbe({ counter, accountName }: { counter: RuleCounterMatch; acc
     return <small>{counter.matches === 0 ? "Keine Gegenbuchung gefunden" : `${plural(counter.matches, "Treffer", "Treffer")} für die Gegenbuchung, MBM verknüpft keinen`}</small>;
 }
 
+const SKIP_TEXT: Record<NonNullable<RuleCreateMatch["skip"]>, string> = {
+    has_counter: "hat schon eine Gegenbuchung",
+    pending: "noch nicht gebucht",
+    returned: "Rücklastschrift oder zurückgebucht",
+    same_account: "liegt schon in diesem Konto",
+    closed: "Konto ist an diesem Tag aufgelöst",
+    not_allowed: "dort lassen sich keine Gegenbuchungen anlegen",
+    zero: "Betrag 0",
+};
+
+/** What "Gegenbuchung anlegen" of a draft does with one booking. */
+function CreateProbe({ create, amount, accountName }: { create: RuleCreateMatch; amount: number; accountName: (id: number) => string }) {
+    if (create.skip === null)
+        return (
+            <span className="rf-new">
+                <Ic icon={ArrowLeftRight} size={13} /> {accountName(create.accountId)} · <span className="amt">{fmtSigned(-amount)}</span>
+            </span>
+        );
+    return <small>Keine Gegenbuchung: {SKIP_TEXT[create.skip]}</small>;
+}
+
 function Probe({ result, ruleName, accountName }: { result: RuleTestResult; ruleName: (id: number) => string; accountName: (id: number) => string }) {
     const taken = result.hits - result.wins;
     const first = result.takenBy[0];
@@ -273,6 +299,7 @@ function Probe({ result, ruleName, accountName }: { result: RuleTestResult; rule
                                 </span>
                             )}
                             {s.counter && <CounterProbe counter={s.counter} accountName={accountName} />}
+                            {s.create && <CreateProbe create={s.create} amount={s.amount} accountName={accountName} />}
                             {s.takenBy !== null && <small>Erfasst durch „{ruleName(s.takenBy)}“</small>}
                         </>
                     ) : (
@@ -318,6 +345,10 @@ export function RuleForm({
     const [edits, setEdits] = useState<RuleEdit[]>(initial?.edits ?? []);
     // The search for the other side; null: the rule links nothing
     const [link, setLink] = useState<string | null>(initial?.link?.query ?? null);
+    // "Gegenbuchung anlegen": added like the category, the account chosen afterwards
+    const [hasCreate, setHasCreate] = useState(initial?.create != null);
+    const [createIn, setCreateIn] = useState<number | null>(initial?.create?.accountId ?? null);
+    const [createOpen, setCreateOpen] = useState(false);
     const [error, setError] = useState("");
     const [busy, setBusy] = useState<"save" | "run" | null>(null);
     const [probe, setProbe] = useState<RuleTestResult | null>(null);
@@ -325,7 +356,16 @@ export function RuleForm({
     const hints = useSuggest({ value: query, onChange: setQuery, inputRef: queryRef, mode: "rule" });
     const ids = useId();
 
-    const values: RuleValues = { name: name.trim(), query: query.trim(), categoryId: hasCat ? cat : null, ...scope, extracts, edits, link: link === null ? null : { query: link.trim() } };
+    const values: RuleValues = {
+        name: name.trim(),
+        query: query.trim(),
+        categoryId: hasCat ? cat : null,
+        ...scope,
+        extracts,
+        edits,
+        link: link === null ? null : { query: link.trim() },
+        create: hasCreate && createIn !== null ? { accountId: createIn } : null,
+    };
     const check = parseTxQuery(values.query, { mode: "rule" });
     const structural = draftProblem(values, hasCat);
     const linkParts = [...extracts.flatMap(extractPieces), ...RULE_BUILTIN_VALUES];
@@ -352,6 +392,9 @@ export function RuleForm({
         return r ? r.name || r.query : "Regel";
     };
     const accountName = (id: number) => accounts.find((a) => a.id === id)?.name ?? "Konto";
+    // Where a counter booking can go: open accounts that accept counter bookings, and the one chosen before
+    const targets = accounts.filter((a) => (a.acceptsCounters && a.closedOn === null) || a.id === createIn);
+    const createTarget = accounts.find((a) => a.id === createIn);
 
     const covered = coveredValues(scope, groups, accounts);
     const accountItems = scopeItems.map((x) => (covered.has(x.value) ? { ...x, hint: x.hint ? <>{x.hint} · über Gruppe</> : "über Gruppe" } : x));
@@ -364,7 +407,8 @@ export function RuleForm({
             ? "Bitte eine Abfrage eingeben, z. B. gegenseite:rewe."
             : !check.ok
               ? check.error
-              : (structural ?? (hasCat && cat === null ? "Bitte eine Kategorie wählen." : (ruleIssues(values, hasCat)[0] ?? null)));
+              : (structural ??
+                (hasCat && cat === null ? "Bitte eine Kategorie wählen." : hasCreate && createIn === null ? "Bitte das Konto für die Gegenbuchung wählen." : (ruleIssues(values, hasCat)[0] ?? null)));
         if (problem) return setError(problem);
         for (const edit of edits) {
             const t = edit.op === "set" ? parseTemplate(edit.value) : edit.op === "replace" ? parseTemplate(edit.with) : null;
@@ -465,6 +509,28 @@ export function RuleForm({
                         </ActionRow>
                     )}
                     {link !== null && <p className="muted small rf-link-note">Gegenbuchungen haben immer genau den entgegengesetzten Betrag. Findet die Suche mehr als einen Umsatz, verknüpft MBM keinen.</p>}
+                    {hasCreate && (
+                        <ActionRow n={extracts.length + edits.length + (hasCat ? 1 : 0) + 1} kind={CREATE_ROW} onRemove={() => setHasCreate(false)}>
+                            <Picker
+                                items={accountPickItems(targets)}
+                                value={createIn === null ? undefined : String(createIn)}
+                                onPick={(v) => setCreateIn(Number(v))}
+                                placeholder="Konto suchen …"
+                                open={createOpen}
+                                onOpenChange={setCreateOpen}
+                                trigger={
+                                    <PickerButton aria-label="Konto der Gegenbuchung" set={!!createTarget} icon={createTarget ? <Tile icon={createTarget.icon} color={createTarget.color} size={12} className="ti-s" /> : <Ic icon={Wallet} size={14} />}>
+                                        <span className="picker-text">{createTarget ? createTarget.name : "Konto wählen …"}</span>
+                                    </PickerButton>
+                                }
+                            />
+                        </ActionRow>
+                    )}
+                    {hasCreate && (
+                        <p className="muted small rf-link-note">
+                            MBM bucht beim Abruf den entgegengesetzten Betrag in diesem Konto und verknüpft beide. Die Kategorie der Regel bekommen beide Seiten.
+                        </p>
+                    )}
                     <MenuButton
                         className="link rf-add"
                         items={[
@@ -487,7 +553,20 @@ export function RuleForm({
                                           },
                                       },
                                   ]),
-                            ...(link === null ? [{ label: LINK_KIND.label, icon: LINK_KIND.icon, run: () => setLink(LINK_START) }] : []),
+                            // A rule makes the counter booking or links it, never both
+                            ...(link === null && !hasCreate
+                                ? [
+                                      { label: LINK_KIND.label, icon: LINK_KIND.icon, run: () => setLink(LINK_START) },
+                                      {
+                                          label: CREATE_KIND.label,
+                                          icon: CREATE_KIND.icon,
+                                          run: () => {
+                                              setHasCreate(true);
+                                              setCreateOpen(true);
+                                          },
+                                      },
+                                  ]
+                                : []),
                         ]}
                     >
                         <Ic icon={Plus} size={13} /> Aktion hinzufügen

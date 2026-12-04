@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0026-rule-link`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0027-rule-create`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -301,6 +301,7 @@ Ein Konto: Girokonto, Sparkonto, Kreditkarte, Darlehen, PayPal oder ein selbst g
 | `refetch_all` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | 1: Der nächste Abruf reicht einmal so weit zurück, wie die Bank erlaubt. *Seit 0016.* |
 | `closed_on` | TEXT |  | Aufgelöst: der Tag, ab dem das Konto nicht mehr zählt und nicht mehr abgerufen wird; NULL: offen. *Seit 0019.* |
 | `info_dates` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, date, amount }]: eigene Termine, nach Datum sortiert; amount in Cent oder NULL. *Seit 0025.* |
+| `accepts_counters` | INTEGER | `NOT NULL` `DEFAULT 0` | 1: MBM darf in diesem Bankkonto Gegenbuchungen anlegen (von Hand oder per Regel); setzt nur der Server. Offline-Konten dürfen es immer. *Seit 0027.* |
 
 **Bedingungen:**
 
@@ -388,7 +389,10 @@ Eine Buchung, von der Bank abgerufen (bank), aus einer CSV-Datei (import) oder v
 | `original_booking_date` | TEXT |  | Ebenso für den Buchungstag. *Seit 0017.* |
 | `counter_created` | INTEGER | `NOT NULL` `DEFAULT 0` | 1: Diese Buchung hat MBM als Gegenbuchung angelegt. 0 bei beiden Seiten: von Hand oder automatisch verknüpft. *Seit 0022.* |
 | `counter_auto` | INTEGER | `NOT NULL` `DEFAULT 0` | 1 an beiden Seiten: MBM hat das Paar selbst verknüpft. *Seit 0023.* |
-| `counter_rule_id` | INTEGER | `→ rules SET NULL` | An beiden Seiten: die Regel, deren Aktion „Mit Gegenbuchung verknüpfen“ das Paar verknüpft hat; NULL: keine oder gelöscht. *Seit 0026.* |
+| `counter_rule_id` | INTEGER | `→ rules SET NULL` | An beiden Seiten: die Regel, deren Aktion „Mit Gegenbuchung verknüpfen“ das Paar verknüpft oder „Gegenbuchung anlegen“ die Gegenbuchung angelegt hat; NULL: keine oder gelöscht. *Seit 0026.* |
+| `counter_edited` | INTEGER | `NOT NULL` `DEFAULT 0` | An einer Gegenbuchung, die MBM angelegt hat: 1, sobald ein Benutzer sie geändert hat (Betrag, Tag, Texte, Kategorie). Dann bleibt sie bei einer Rücklastschrift stehen. *Seit 0027.* |
+| `counter_dropped_at` | TEXT |  | An einer zurückgegebenen Buchung: wann MBM die Gegenbuchung, die es für sie angelegt hatte, wegen der Rücklastschrift gelöscht hat; NULL: nie. *Seit 0027.* |
+| `counter_dropped_account_id` | INTEGER | `→ accounts SET NULL` | Ebenso: das Konto, in dem diese Gegenbuchung lag. *Seit 0027.* |
 
 **Indizes:**
 
@@ -399,6 +403,7 @@ Eine Buchung, von der Bank abgerufen (bank), aus einer CSV-Datei (import) oder v
 - `transactions_import, transactions_counter, transactions_funding_of`
 - `transactions_deleted (account_id, deleted_at)`
 - `transactions_counter_rule (counter_rule_id)`
+- `transactions_counter_dropped_account (counter_dropped_account_id)`
 
 #### `imports`
 
@@ -502,6 +507,11 @@ Regel: Suchanfrage, dazu Kategorie, Textauszüge und Textänderungen. Bis 0007 h
 | `active` | INTEGER | `NOT NULL` `DEFAULT 1` |  |
 | `created_at` | TEXT | `NOT NULL` |  |
 | `link_query` | TEXT |  | Aktion „Mit Gegenbuchung verknüpfen“: Suche der Gegenseite, mit `betrag:gegen`, `abstand`, `konto:gleich`/`anders` und Ausschnitten; NULL: keine. *Seit 0026.* |
+| `create_account_id` | INTEGER | `→ accounts SET NULL` | Aktion „Gegenbuchung anlegen“: das Konto der Gegenbuchung; NULL: keine. Nicht zusammen mit `link_query`. Bevor ein Konto geht, nimmt der Dienst die Aktion heraus und schaltet eine Regel ohne Aktion ab. *Seit 0027.* |
+
+**Indizes:**
+
+- `rules_create_account (create_account_id)`
 
 #### `rule_accounts`
 
@@ -729,7 +739,7 @@ Die Löschregeln der Fremdschlüssel, nach dem Gelöschten geordnet. SQLite prü
 | --- | --- | --- | --- |
 | Benutzer | `devices`, `user_settings`, `dashboard_cards`, `bank_logins` (und deren `bank_login_accounts`), `transaction_unread` | `imports.user_id`, `transactions.created_by`, `activity_log.user_id`, `sync_runs.user_id`, `transfers.created_by` | Namen bleiben in `activity_log.user_name` und `transfers.created_by_name`. |
 | Bankzugang | `bank_logins`, `bank_ignored_accounts`, `sync_runs` | – | Gesperrt, solange Konten daran hängen: `deleteConnection` löst sie vorher (dann Offline-Konten) oder löscht sie. |
-| Konto | `transactions` mit allem, was daran hängt, `imports`, `balances`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers`, `rule_accounts` | `accounts.reference_account_id` anderer Konten, `sync_runs.account_id` | |
+| Konto | `transactions` mit allem, was daran hängt, `imports`, `balances`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers`, `rule_accounts` | `accounts.reference_account_id` anderer Konten, `sync_runs.account_id`, `rules.create_account_id`, `transactions.counter_dropped_account_id` | Regeln, die dort Gegenbuchungen anlegen, verlieren die Aktion vorher im Dienst; ohne Aktion werden sie abgeschaltet. |
 | Buchung, endgültig | `transaction_categories`, `transaction_edits`, `transaction_unread`, PayPal-Finanzierungsbuchungen (`funding_of_id`) | `counter_transaction_id` und `return_of_id` anderer Buchungen, `transfers.transaction_id` | Buchungen von Bank, Import und PayPal-Ergänzung löscht MBM nur weich (`deleted_at`); endgültig die von Hand angelegten und, auf Wunsch, weich gelöschte Import-Buchungen (nicht in PayPal-Konten). |
 | Import | – | `transactions.import_id` | Die Buchungen bleiben. „Import rückgängig“ löscht sie im Dienst ausdrücklich. |
 | Kategorie | Unterkategorien, `transaction_categories` | `rules.category_id`, `uncategorized_slot.parent_id` | Betroffene Buchungen stehen danach unter „Ohne Kategorie“. |
@@ -772,6 +782,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0024-drop-counter-default` | categories.counter_default entfällt. |
 | `0025-info-dates` | accounts.info_dates und account_groups.info_dates: eigene Termine. |
 | `0026-rule-link` | rules.link_query und transactions.counter_rule_id: Regel-Aktion „Mit Gegenbuchung verknüpfen“. |
+| `0027-rule-create` | accounts.accepts_counters, rules.create_account_id, transactions.counter_edited, counter_dropped_at und counter_dropped_account_id: Regel-Aktion „Gegenbuchung anlegen“ und Rücklastschrift bei angelegten Gegenbuchungen. |
 
 ## Diese Seite pflegen
 

@@ -37,6 +37,7 @@ import {
     ruleConditionHits,
     type RuleBooking,
     type RuleCounterMatch,
+    type RuleCreateMatch,
     type RuleResult,
     type RuleEdit,
     type RuleExtract,
@@ -292,6 +293,8 @@ function book(b: Booking): Transaction | null {
         counterAccountId: b.counterOf ? transactions.find((x) => x.id === b.counterOf)!.accountId : null,
         counterAuto: false,
         counterRule: null,
+        counterEdited: false,
+        counterDropped: null,
         isReturn: false,
         returnReason: "",
         returnOfId: null,
@@ -488,6 +491,7 @@ export const accounts: Account[] = ACCOUNT_SEEDS.map((s) => {
                 : s.id === SAVINGS
                   ? { ...NO_ACCOUNT_INFO, dates: [{ key: "Zinsaktion endet", date: "2027-01-31", amount: null }] }
                   : NO_ACCOUNT_INFO,
+        acceptsCounters: s.connectionId === null,
     };
 });
 
@@ -537,7 +541,7 @@ function targetOf(t: Transaction) {
 }
 
 /** Query, category and, for some rules, further actions. */
-const RULES: [string, string, { extracts?: RuleExtract[]; edits?: RuleEdit[]; link?: string }?][] = [
+const RULES: [string, string, { extracts?: RuleExtract[]; edits?: RuleEdit[]; link?: string; create?: number }?][] = [
     ["gegenseite:Frischemarkt", "Supermarkt"],
     [
         "gegenseite:Hausverwaltung",
@@ -553,6 +557,7 @@ const RULES: [string, string, { extracts?: RuleExtract[]; edits?: RuleEdit[]; li
     ["gegenseite:Bäckerei", "Bäckerei"],
     ["gegenseite:Streamio ODER gegenseite:Klangwelle", "Streaming & Musik"],
     ["zweck:Zinsgutschrift", "Zinsen"],
+    ["zweck:Bargeldauszahlung", "Bargeld", { create: CASH }],
     ["gegenseite:Kreditkartenabrechnung", "Umbuchung", { link: "betrag:gegen abstand:3 konto:Kreditkarte" }],
 ];
 
@@ -572,6 +577,7 @@ export const rules: Rule[] = parsedRules.map((r, i) => ({
     extracts: r.actions?.extracts ?? [],
     edits: r.actions?.edits ?? [],
     link: r.actions?.link ? { query: r.actions.link } : null,
+    create: r.actions?.create ? { accountId: r.actions.create } : null,
     position: i,
     active: true,
     hits: transactions.filter((t) => matchTxQuery(r.node, targetOf(t))).length,
@@ -582,6 +588,21 @@ function ruleBooking(t: Transaction): RuleBooking {
     const groupIds: number[] = [];
     for (let g = groups.find((x) => x.id === accounts.find((a) => a.id === t.accountId)!.groupId); g; g = groups.find((x) => x.id === g!.parentId)) groupIds.push(g.id);
     return { ...t, groupIds, target: targetOf(t) };
+}
+
+/** What "Gegenbuchung anlegen" does with booking `t`, as the server works it out. */
+function createOf(t: Transaction, create: RuleResult["create"]): RuleCreateMatch | null {
+    if (!create) return null;
+    const skip = !accounts.find((a) => a.id === create.accountId)?.acceptsCounters
+        ? "not_allowed"
+        : t.counterTransactionId !== null
+          ? "has_counter"
+          : t.status !== "booked"
+            ? "pending"
+            : t.accountId === create.accountId
+              ? "same_account"
+              : null;
+    return { accountId: create.accountId, skip };
 }
 
 /** What the rule's search for the other side finds for booking `t`, as the server works it out. */
@@ -603,7 +624,7 @@ function counterOf(t: Transaction, link: RuleResult["link"]): RuleCounterMatch |
 export function testRule(draft: Omit<Rule, "id" | "position" | "active" | "hits" | "wins"> & { ruleId?: number }): RuleTestResult {
     const own = draft.ruleId === undefined ? -1 : rules.findIndex((r) => r.id === draft.ruleId);
     const upper = compileRules((own < 0 ? rules : rules.slice(0, own)).filter((r) => r.active));
-    const compiled = compileRule({ ...draft, id: draft.ruleId ?? 0, categoryId: draft.categoryId ?? (draft.edits.length || draft.link ? null : 0) });
+    const compiled = compileRule({ ...draft, id: draft.ruleId ?? 0, categoryId: draft.categoryId ?? (draft.edits.length || draft.link || draft.create ? null : 0) });
     const result: RuleTestResult = { matches: 0, hits: 0, missed: 0, wins: 0, takenBy: [], samples: [] };
     if (!compiled) return result;
     const samples: RuleSample[] = [];
@@ -619,7 +640,7 @@ export function testRule(draft: Omit<Rule, "id" | "position" | "active" | "hits"
         result.hits++;
         const first = evaluateRules(upper, booking);
         if (!first) result.wins++;
-        if (samples.length < 5) samples.push({ transactionId: t.id, bookingDate: t.bookingDate, amount: t.amount, counterparty: t.ultimateParty || t.counterpartyName, remittance: t.remittance, values: hit.values, newCounterparty: hit.counterparty, newRemittance: hit.remittance, hit: true, takenBy: first?.rule.id ?? null, counter: counterOf(t, hit.link) });
+        if (samples.length < 5) samples.push({ transactionId: t.id, bookingDate: t.bookingDate, amount: t.amount, counterparty: t.ultimateParty || t.counterpartyName, remittance: t.remittance, values: hit.values, newCounterparty: hit.counterparty, newRemittance: hit.remittance, hit: true, takenBy: first?.rule.id ?? null, counter: counterOf(t, hit.link), create: createOf(t, hit.create) });
     }
     return { ...result, samples };
 }

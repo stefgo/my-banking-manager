@@ -6,8 +6,10 @@
 //   pending booking goes over to its successor (the same pending booking again, or the booked one).
 // - New bookings run through the rules, which fill only what is empty; a pending booking that
 //   merely comes back keeps its values and skips them. Nothing else sets a category.
-// - Moves between own accounts: what came as booked is linked to its other side where that is sure
-//   (counterlink.ts), whichever of the two accounts is fetched first.
+// - Moves between own accounts: what came as booked first gets the counter booking a rule's action
+//   "Gegenbuchung anlegen" makes, then is linked to its other side where that is sure (counterlink.ts,
+//   then the rules' links), whichever of the two accounts is fetched first.
+// - Returns: a counter booking MBM made for the booking given back goes (returns.ts).
 // - New bookings are new (unread) for every user; the successor of a pending booking stays read
 //   for whoever had read that one.
 // - Imported or by hand: a booked booking the bank delivers for the first time takes over an equal
@@ -31,8 +33,8 @@ import { createHash } from "node:crypto";
 import { duplicateKey, normalizeText, sameCounterparty, type ConnectorBalance, type ConnectorTransaction } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { alignBankBalance, isPaypalAccount } from "./accounts.js";
-import { evaluateNew, linkByRules, writeRuleCategories, writeRuleTexts } from "./rules.js";
-import { cleanIban, inheritReturnCategories, linkReturns } from "./returns.js";
+import { createByRules, evaluateNew, linkByRules, writeRuleCategories, writeRuleTexts } from "./rules.js";
+import { cleanIban, dropCountersOfReturns, inheritReturnCategories, linkReturns } from "./returns.js";
 import { getTransaction, releaseCounter } from "./transactions.js";
 import { deriveFunding } from "./paypalfunding.js";
 import { autoLinkCounters, releaseOutdated } from "./counterlink.js";
@@ -342,6 +344,7 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         const results = evaluateNew(db, newIds.filter((id) => !returning.has(id) && !deletedIds.has(id)));
         writeRuleCategories(db, results, linked);
         inheritReturnCategories(db, linkedReturns);
+        dropCountersOfReturns(db, linkedReturns);
         writeRuleTexts(db, results);
         // Transfers from MBM find their booking by the end-to-end ID
         linkBookedTransfers(db, accountId);
@@ -362,7 +365,9 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
             ).run(accountId, balance.booked, balance.currency, balance.date, balance.pending, balance.available, balance.creditLine, now);
             alignBankBalance(db, accountId, balance.booked);
         }
-        // Each booking is checked once, when a fetch brings it as booked: the fixed features first, then the rules
+        // Each booking is checked once, when a fetch brings it as booked: counter bookings the rules
+        // make first, then the fixed features, then the links of the rules
+        createByRules(db, toCheck);
         autoLinkCounters(db, toCheck);
         linkByRules(db, toCheck);
         return { newTransactions: newBooked, newIds };
