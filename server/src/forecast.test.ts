@@ -148,11 +148,11 @@ describe("GET /api/stats/forecast", () => {
         expect(stale.rest.total / stale.rest.perDay).toBeCloseTo(34, 0);
     });
 
-    it("leaves the bookings of PayPal and where their money came from to cancel out", async () => {
+    it("leaves payments and the money that paid for them to cancel out", async () => {
         const paypal = await account("PayPal", 0);
         for (let i = 0; i < 200; i += 5) {
-            const id = book(paypal, addDaysIso(TODAY, -i), -1500 - i, "Händler");
-            book(paypal, addDaysIso(TODAY, -i), 1500 + i, "Bankkonto oder Karte", { funding_of_id: id });
+            book(paypal, addDaysIso(TODAY, -i), -1500 - i, "Händler");
+            book(paypal, addDaysIso(TODAY, -i), 1500 + i, "Girokonto");
         }
         const f = await forecast();
         expect(f.start.balance).toBe(0);

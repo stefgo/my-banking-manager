@@ -26,7 +26,6 @@ export const counterToDelete = (tx: Transaction, partner: Transaction): Transact
 /** What "Gegenbuchung löschen" means for the booking `gone`, whose other side `stays`. */
 export function counterDeleteText(gone: Transaction, stays: Transaction): string {
     const parts = [gone.source === "manual" ? "Sie ist danach endgültig weg." : "Du kannst sie unter Einstellungen → Gelöschte wiederherstellen, dann ohne Verknüpfung."];
-    if (gone.fundedById !== null) parts.push("Die von MBM ergänzte Buchung dazu wird mit gelöscht.");
     // The server takes it back only while both still carry the one the counter booking gave them
     if (gone.counterRole === "created" && gone.categorySource === "auto" && stays.categorySource === "auto" && gone.categoryId === stays.categoryId)
         parts.push("Der andere Umsatz verliert die Kategorie, die er mit ihr bekommen hat.");
@@ -46,7 +45,6 @@ export function deleteText(tx: Transaction): string {
     if (tx.source === "manual") return text(`Die Buchung über ${amount} wird gelöscht.`, counter, "Das lässt sich nicht rückgängig machen.");
     return text(
         `Der Umsatz über ${amount} verschwindet aus Liste und Auswertungen und kommt auch beim nächsten Abruf nicht wieder.`,
-        tx.fundedById !== null ? "Die von MBM ergänzte Buchung dazu wird mit gelöscht." : "",
         counter,
         "Unter Einstellungen → Gelöschte kannst du ihn wiederherstellen.",
     );

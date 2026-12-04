@@ -4,7 +4,7 @@ Die Einstellungen (++g++ dann ++e++) haben zehn Bereiche.
 
 | Bereich | Inhalt |
 |---|---|
-| **Konten** | Status der Kontoabfrage, Bankzugänge mit den Anmeldungen, Offline-Konten, BLZ-Verzeichnis. Siehe [Konten](konten.md). |
+| **Konten** | Status der Kontoabfrage, Bankzugänge mit den Anmeldungen, bei PayPal-Konten die [Regeln für PayPal](konten.md#abbuchungen-von-girokonto-und-karte), Offline-Konten, BLZ-Verzeichnis. Siehe [Konten](konten.md). |
 | **Regeln** | Die Regeln für Kategorien. Siehe [Kategorien und Regeln](kategorien-regeln.md#regeln). |
 | **Importe** | Importformate anlegen und bearbeiten, alle CSV-Importe mit Rückgängig und **CSV importieren** für einen neuen Import. Siehe [CSV-Import](import.md). |
 | **Verknüpfungen** | Wie viele Umsätze verknüpft sind, und **Umsätze verknüpfen** für vorhandene. Siehe [Verknüpfungen](#verknüpfungen). |
@@ -84,8 +84,7 @@ Paare, die du früher gelöst hast, schlägt die Suche wieder vor.
 
 *Die gelöschten Umsätze, je Konto in der Reihenfolge der Seitenleiste.*
 
-Löschst du einen Umsatz der Bank, eines Imports oder eine Buchung, die MBM für PayPal ergänzt hat,
-blendet MBM ihn nur aus (siehe [Buchungen erfassen, ändern und löschen](umsaetze.md#buchungen-erfassen-ändern-und-löschen)). Hier stehen alle diese
+Löschst du einen Umsatz der Bank oder eines Imports, blendet MBM ihn nur aus (siehe [Buchungen erfassen, ändern und löschen](umsaetze.md#buchungen-erfassen-ändern-und-löschen)). Hier stehen alle diese
 Umsätze, gruppiert nach Konto und je Konto der jüngste zuerst, mit Buchungstag, Zeitpunkt des
 Löschens und Betrag. Ein Klick auf einen Umsatz öffnet seine Details, **Wiederherstellen** holt ihn
 in Liste und Auswertungen zurück. Eine Buchung, die du selbst erfasst hast, ist nach dem Löschen
@@ -101,12 +100,7 @@ eine Datei, die ihn enthält, noch einmal, oder liefert ihn die Bank bei einem A
 neuer Umsatz wieder. Am Kontostand ändert das nichts, denn ein gelöschter Umsatz zählt schon nicht
 mehr.
 
-Umsätze von der Bank und solche, die MBM für PayPal ergänzt hat, lassen sich nicht endgültig
-löschen: Der nächste Abruf brächte sie wieder. Bei einem PayPal-Konto geht es für einen
-importierten Umsatz, solange die Buchung, die MBM für ihn ergänzt hat, nicht gelöscht ist. Löschst
-du die Zahlung, löscht MBM die ergänzte Buchung mit; hast du diese einzeln wiederhergestellt, lösche
-sie zuerst. Beim nächsten Abruf rechnet MBM die ergänzten Buchungen ohne den endgültig gelöschten
-Umsatz.
+Umsätze von der Bank lassen sich nicht endgültig löschen: Der nächste Abruf brächte sie wieder.
 
 ## Profil
 

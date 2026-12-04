@@ -7,6 +7,7 @@ import { HttpError, notFound } from "../http/errors.js";
 import { deleteAccount, forgetCounterTargets, isOpen, nextPosition, requireAccount, requireGroup } from "./accounts.js";
 import { openForUser, sealForUser } from "./userkey.js";
 import { clearOrders } from "./orders.js";
+import { acceptCountersIfPaypal } from "./paypal.js";
 
 // ---------- Connections and logins ----------
 
@@ -382,6 +383,7 @@ export function takeOverAccount(
                     nowIso(),
                 ).lastInsertRowid,
         );
+        acceptCountersIfPaypal(db, accountId);
     } else if (acc.kind === "credit_card") {
         db.prepare("UPDATE accounts SET card_number = ? WHERE id = ? AND kind = 'credit_card'").run(acc.accountNumber, accountId);
     }

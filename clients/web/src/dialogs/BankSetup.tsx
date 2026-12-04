@@ -3,8 +3,9 @@ import { Check, Folder, Landmark, Search } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { groupCardNumber, routes, type BankConnection } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
-import { refreshBank } from "../lib/bank";
+import { refreshBank, useConnections } from "../lib/bank";
 import { useBankOperation } from "../lib/bankOperation";
+import { isPaypalAccess } from "../lib/psd2";
 import { ui } from "../lib/ui";
 import { plural } from "../lib/format";
 import { Modal, Button, Hint, Switch } from "../components/common";
@@ -35,6 +36,7 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
     const startedAtAccounts = start === "accounts" && !!connectionId;
     const [busy, setBusy] = useState(startedAtAccounts);
     const { pending, outcome, approval } = useBankOperation(setError);
+    const connection = (useConnections().data ?? []).find((c) => c.id === conn);
 
     // Step "bank"
     const [query, setQuery] = useState("");
@@ -159,7 +161,9 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
             refreshBank();
             setPin("");
             ui.toast(`${plural(r.created.length, "Konto", "Konten")} übernommen${r.linked.length ? `, ${r.linked.length} verknüpft` : ""}`);
-            ui.close();
+            // A new PayPal account goes on with the rules that book its debits from current account and card
+            if (connection && isPaypalAccess(connection) && r.created.length) ui.open({ kind: "paypalRules", accountId: r.created[0]! });
+            else ui.close();
         });
 
     const title = step === "bank" ? "Bank hinzufügen" : step === "login" ? "Bei der Bank anmelden" : step === "method" ? "TAN-Verfahren wählen" : "Konten übernehmen";

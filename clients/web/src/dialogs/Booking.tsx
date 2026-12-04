@@ -210,7 +210,7 @@ type TxForm = z.infer<typeof TxForm>;
 const TX_TOPICS: Topic[] = ["accounts", "transactions", "categories"];
 
 /** Where the values a booking came with are from. */
-const ORIGIN_OF = (tx: Transaction): string => (tx.fundingOfId !== null ? "Von MBM berechnet" : tx.source === "import" ? "Aus der Datei" : "Von der Bank");
+const ORIGIN_OF = (tx: Transaction): string => (tx.source === "import" ? "Aus der Datei" : "Von der Bank");
 
 /**
  * Changes a booking from the bank, an import or added by MBM. Amount and date count instead of the

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { canLinkPair, counterDeleteText, counterToDelete, deleteText, linkTitle } from "./counter";
 
 const tx = (over: Partial<Transaction> = {}) =>
-    ({ id: 1, accountId: 1, amount: -5000, status: "booked", source: "bank", deletedAt: null, counterTransactionId: null, counterRole: null, returnOfId: null, returnedById: null, fundedById: null, categoryId: null, categorySource: null, ...over }) as Transaction;
+    ({ id: 1, accountId: 1, amount: -5000, status: "booked", source: "bank", deletedAt: null, counterTransactionId: null, counterRole: null, returnOfId: null, returnedById: null, categoryId: null, categorySource: null, ...over }) as Transaction;
 const other = (over: Partial<Transaction> = {}) => tx({ id: 2, accountId: 2, amount: 5000, ...over });
 
 describe("linking two bookings", () => {
@@ -42,7 +42,7 @@ describe("separating", () => {
 
     it("says whether it can be undone and what goes along", () => {
         expect(counterDeleteText(other({ source: "manual" }), tx())).toBe("Sie ist danach endgültig weg.");
-        expect(counterDeleteText(other({ fundedById: 4 }), tx())).toMatch(/Gelöschte wiederherstellen.*ergänzte Buchung/);
+        expect(counterDeleteText(other({}), tx())).toMatch(/^Du kannst sie unter Einstellungen → Gelöschte wiederherstellen, dann ohne Verknüpfung\.$/);
         const auto = { categoryId: 1, categorySource: "auto" as const };
         expect(counterDeleteText(other({ source: "manual", counterRole: "created", ...auto }), tx({ counterRole: "origin", ...auto }))).toContain("verliert die Kategorie");
         expect(counterDeleteText(other({ source: "manual", counterRole: "created", ...auto }), tx({ counterRole: "origin", categoryId: 1, categorySource: "manual" }))).not.toContain("verliert");

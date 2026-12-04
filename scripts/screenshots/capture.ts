@@ -194,6 +194,28 @@ const SHOTS: Shot[] = [
             await page.locator(".rf-probe").waitFor();
         },
     },
+    {
+        name: "einstellungen-paypal-regeln",
+        route: "/settings?tab=accounts",
+        themes: ["dark"],
+        viewport: { width: 1200, height: 820 },
+        prepare: async (page) => {
+            await page.getByRole("button", { name: "Regeln für PayPal …" }).click();
+            await page.getByRole("button", { name: /Lastschriften vom Girokonto/ }).waitFor();
+        },
+    },
+    {
+        name: "einstellungen-regel-paypal",
+        route: "/settings?tab=accounts",
+        themes: ["dark"],
+        viewport: { width: WIDTH, height: 760 },
+        prepare: async (page) => {
+            // The draft for the direct debits: the caret after mandat:, the mandates suggested
+            await page.getByRole("button", { name: "Regeln für PayPal …" }).click();
+            await page.getByRole("button", { name: /Lastschriften vom Girokonto/ }).click();
+            await page.getByRole("option").first().waitFor();
+        },
+    },
     { name: "einstellungen-profil", route: "/settings?tab=profile", themes: ["dark"] },
     { name: "einstellungen-benutzer", route: "/settings?tab=users", themes: ["dark"] },
     { name: "einstellungen-system", route: "/settings?tab=system", themes: ["dark"] },
@@ -299,7 +321,8 @@ const ANSWERS: Partial<Record<keyof typeof routes, Answer>> = {
     counterLinkSummary: () => fx.counterLinkSummary,
     previewCounterLinks: () => fx.counterLinks(),
     payees: () => fx.payees(),
-    mandates: () => [],
+    mandates: () => fx.mandates(),
+    paypalTemplates: (r) => fx.paypalTemplates(Number(r.params.id)),
     listOrders: (r) => fx.ordersInScope(String(r.query.scope)),
     upcomingOrders: (r) => fx.upcoming(r.query as Parameters<typeof fx.upcoming>[0]),
     listUsers: () => fx.users,

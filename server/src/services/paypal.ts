@@ -1,0 +1,82 @@
+// What MBM knows about PayPal, in one place (plans/paypal-belege.md, G1). PayPal reports the payment,
+// never the debit from current account or card that paid for it. This module touches PayPal accounts
+// only: it lets them take counter bookings and offers rule drafts. Whatever goes beyond a PayPal
+// account (current account, card) is done by the rules the user saves from these drafts, which the
+// rule system runs like any other. Nothing here reads another account.
+
+import type { PaypalTemplate, PaypalTemplates } from "@mbm/shared";
+import type { Db } from "../db/database.js";
+import { HttpError, notFound } from "../http/errors.js";
+
+/** The booking text the connector gives a payout to the own bank account. */
+const PAYOUT_TEXT = "Auszahlung auf Bankkonto";
+/** Days the bank books a payout after PayPal; weekends and holidays included. */
+const PAYOUT_DAYS = 8;
+/** SQL: a bank access to PayPal. */
+const PAYPAL_CONNECTION = "connector = 'enablebanking' AND lower(aspsp) = 'paypal'";
+
+/** An account of a PayPal access. */
+export function isPaypalAccount(db: Db, accountId: number): boolean {
+    return !!db
+        .prepare(`SELECT 1 FROM accounts WHERE id = ? AND connection_id IN (SELECT id FROM bank_connections WHERE ${PAYPAL_CONNECTION})`)
+        .get(accountId);
+}
+
+/** Refuses any account that is not PayPal's; each write of this module is limited to PayPal accounts as well. */
+export function requirePaypalAccount(db: Db, accountId: number): void {
+    if (!isPaypalAccount(db, accountId)) throw new HttpError(404, "not_paypal", "Kein PayPal-Konto");
+}
+
+/**
+ * A new account of a PayPal access takes counter bookings: PayPal never sends the debits it fetches
+ * from current account or card, so the rules book them. Other accounts are left alone.
+ */
+export function acceptCountersIfPaypal(db: Db, accountId: number): void {
+    db.prepare(`UPDATE accounts SET accepts_counters = 1 WHERE id = ? AND connection_id IN (SELECT id FROM bank_connections WHERE ${PAYPAL_CONNECTION})`).run(accountId);
+}
+
+/** The first category left out of figures, depth first in the order of the tree. */
+function neutralCategory(db: Db): number | null {
+    const rows = db.prepare("SELECT id, parent_id AS parent, excluded_from_stats AS excluded FROM categories ORDER BY position, id").all() as { id: number; parent: number | null; excluded: number }[];
+    const children = new Map<number | null, typeof rows>();
+    for (const r of rows) children.set(r.parent, [...(children.get(r.parent) ?? []), r]);
+    const visit = (parent: number | null): number | null => {
+        for (const r of children.get(parent) ?? []) {
+            if (r.excluded) return r.id;
+            const below = visit(r.id);
+            if (below !== null) return below;
+        }
+        return null;
+    };
+    return visit(null);
+}
+
+/**
+ * The rule drafts for a PayPal account (plans/paypal-belege.md, Baustein 1): its direct debits on a
+ * current account (by mandate, which the user picks), its payments by card (the card the user picks)
+ * and its payouts to a bank account. The first two book the counter booking in the PayPal account,
+ * the third links the payout with the credit at the bank.
+ */
+export function paypalTemplates(db: Db, accountId: number): PaypalTemplates {
+    requirePaypalAccount(db, accountId);
+    const account = db.prepare("SELECT name FROM accounts WHERE id = ?").get(accountId) as { name: string } | undefined;
+    if (!account) throw notFound("Konto");
+    const categoryId = neutralCategory(db);
+    const name = (what: string) => `${account.name}: ${what}`.slice(0, 80);
+    const templates: PaypalTemplate[] = [
+        { key: "debits", name: name("Lastschriften"), query: "gegenseite:paypal <-0 mandat:", categoryId, accountIds: null, link: null, create: { accountId }, gap: "mandate" },
+        { key: "card", name: name("Kreditkarte"), query: "paypal", categoryId, accountIds: [], link: null, create: { accountId }, gap: "accounts" },
+        {
+            key: "payouts",
+            name: name("Auszahlungen"),
+            query: `umsatzart:"${PAYOUT_TEXT}"`,
+            categoryId,
+            accountIds: [accountId],
+            link: { query: `konto:anders gegenseite:paypal abstand>=0 abstand<=${PAYOUT_DAYS}` },
+            create: null,
+            gap: null,
+        },
+    ];
+    const rules = (db.prepare("SELECT id FROM rules WHERE create_account_id = ? ORDER BY position, id").all(accountId) as { id: number }[]).map((r) => r.id);
+    return { templates, rules };
+}

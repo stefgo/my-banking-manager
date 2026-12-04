@@ -25,19 +25,17 @@
 // - The balance: the account's opening balance is set so that opening balance plus booked
 //   bookings equals the bank's booked balance (balance series and totals keep working).
 // - Moves between own pockets the connector marks (PayPal: repayment of "Pay in 30 days", payout,
-//   refund of a rejected payment) keep the mark in raw. For PayPal, MBM then adds where the money of
-//   each payment came from (paypalfunding.ts); rules run over what it added as well. A fetch from the
-//   start (`refetchAll`) gives stored bookings the marks too.
+//   refund of a rejected payment) keep the mark in raw. A fetch from the start (`refetchAll`) gives
+//   stored bookings the marks too. Where the money came from is up to the rules.
 
 import { createHash } from "node:crypto";
 import { duplicateKey, normalizeText, sameCounterparty, type ConnectorBalance, type ConnectorTransaction } from "@mbm/shared";
 import type { Db } from "../db/database.js";
-import { alignBankBalance, isPaypalAccount } from "./accounts.js";
+import { alignBankBalance } from "./accounts.js";
 import { createByRules, evaluateNew, linkByRules, writeRuleCategories, writeRuleTexts } from "./rules.js";
 import { cleanIban, dropCountersOfReturns, inheritReturnCategories, linkReturns } from "./returns.js";
 import { getTransaction, releaseCounter } from "./transactions.js";
-import { deriveFunding } from "./paypalfunding.js";
-import { autoLinkCounters, releaseOutdated } from "./counterlink.js";
+import { autoLinkCounters } from "./counterlink.js";
 import { linkBookedTransfers } from "./transfers.js";
 import { markNew, markNewFor } from "./unread.js";
 
@@ -351,14 +349,6 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
 
         const toCheck = [...newIds, ...adoptedIds];
         if (balance) {
-            if (isPaypalAccount(db, accountId)) {
-                // Rules run over the bookings MBM adds as over those of the bank
-                const { toRule, toLink } = deriveFunding(db, accountId, balance.booked, newIds);
-                const added = evaluateNew(db, toRule);
-                writeRuleCategories(db, added);
-                writeRuleTexts(db, added);
-                toCheck.push(...toLink, ...releaseOutdated(db, toLink));
-            }
             db.prepare(
                 `INSERT INTO balances (account_id, amount, currency, booked_at, pending, available, credit_line, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT (account_id) DO UPDATE SET amount = excluded.amount, currency = excluded.currency, booked_at = excluded.booked_at, pending = excluded.pending, available = excluded.available, credit_line = excluded.credit_line, fetched_at = excluded.fetched_at`,

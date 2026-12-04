@@ -19,6 +19,7 @@ export type Dialog =
     /** PSD2 through Enable Banking: new access, own login at an access, new approval, or new application. */
     | { kind: "psd2Setup"; connectionId?: number; mode?: "consent" | "credentials" | "add" }
     | { kind: "detachAccount"; accountId: number }
+    | { kind: "paypalRules"; accountId: number }
     | { kind: "closeAccount"; accountId: number }
     | { kind: "sync" }
     | { kind: "openingBalance"; accountId: number }

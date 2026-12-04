@@ -3,7 +3,7 @@ import { EyeOff, Plus, RefreshCw, Unlink } from "lucide-react";
 import { groupCardNumber, isClosed, routes, type Account, type BankConnection, type BankLogin, type OfferedAccount } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { canFetch, isActive, refreshBank, startSync, useBankDirectory, useConnections, useOfferedAccounts, useSyncRuns } from "../lib/bank";
-import { consentText, hasSeveralConsents, isPsd2, loginConsentText } from "../lib/psd2";
+import { consentText, hasSeveralConsents, isPaypalAccess, isPsd2, loginConsentText } from "../lib/psd2";
 import { useBankOperation } from "../lib/bankOperation";
 import { useAccounts, useAction, useGroups } from "../lib/queries";
 import { accountsInTreeOrder, hasBalance } from "../lib/tree";
@@ -138,6 +138,7 @@ function BankCard({ c }: { c: BankConnection }) {
     const [pinOpen, setPinOpen] = useState(false);
     const login = c.myLogin;
     const psd2 = isPsd2(c);
+    const paypal = isPaypalAccess(c);
     const canSync = canFetch(c);
     const consent = psd2 && login ? accessConsent(c, allAccounts) : null;
     // Several approvals (PayPal: one per account): each account shows when its own ends
@@ -239,6 +240,11 @@ function BankCard({ c }: { c: BankConnection }) {
                                 <>
                                     {unlinked.has(a.id) && (
                                         <button type="button" className="btn btn-sm" disabled={action.pending} onClick={() => link(a.id, a.name)}>Verknüpfen</button>
+                                    )}
+                                    {paypal && !isClosed(a) && (
+                                        <button type="button" className="btn btn-sm btn-ghost" title="Vorlagen für Regeln, die die Abbuchungen von Girokonto und Kreditkarte in diesem Konto buchen" onClick={() => ui.open({ kind: "paypalRules", accountId: a.id })}>
+                                            Regeln für PayPal …
+                                        </button>
                                     )}
                                     {canSync && !unlinked.has(a.id) && !isClosed(a) && <AccountSyncButton id={a.id} name={a.name} syncing={active.some((r) => r.accountIds.includes(a.id))} />}
                                     <button type="button" className="mini" aria-label={`„${a.name}“ vom Bankzugang lösen`} title="Vom Bankzugang lösen …" onClick={() => ui.open({ kind: "detachAccount", accountId: a.id })}>

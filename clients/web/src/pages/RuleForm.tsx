@@ -25,7 +25,7 @@ import { dayMonth, fmtSigned, plural } from "../lib/format";
 import { ALL_ACCOUNTS, coveredValues, scopeMissing, scopeText, scopeValues, toggleScope, type RuleScope } from "../lib/ruleScope";
 import { categoryPath } from "../lib/tree";
 import { useSuggest } from "../lib/useSuggest";
-import { Button, Hint } from "../components/common";
+import { Button, Hint, Switch } from "../components/common";
 import { CatTile, Ic, Tile } from "../components/icons";
 import { Picker, PickerButton } from "../components/pickers";
 import { accountPickItems, useCategoryItems, useScopeItems } from "../components/pickItems";
@@ -41,6 +41,8 @@ export interface RuleValues extends RuleScope {
     edits: RuleEdit[];
     link: RuleLink | null;
     create: RuleCreate | null;
+    /** A new rule only: the rule it goes in front of; null or missing: after all others. */
+    before?: number | null;
 }
 
 const SOURCES: { value: RuleSourceField; label: string }[] = [
@@ -319,6 +321,9 @@ export function RuleForm({
     onSubmit,
     onCancel,
     autoFocus = false,
+    placeFirst = false,
+    gap = null,
+    note,
 }: {
     initial?: Partial<RuleValues>;
     ruleId?: number;
@@ -327,6 +332,12 @@ export function RuleForm({
     onSubmit: (values: RuleValues, run: boolean) => Promise<void>;
     onCancel?: () => void;
     autoFocus?: boolean;
+    /** A new rule: at first in front of the rules further up that would take its hits. */
+    placeFirst?: boolean;
+    /** What the user fills in first: the value of the field the query ends with, or the accounts. */
+    gap?: "mandate" | "accounts" | null;
+    /** A line above the form, e.g. what a draft leaves to fill in. */
+    note?: string;
 }) {
     const { index } = useCategoryIndex();
     const accounts = useAccounts().data ?? [];
@@ -352,6 +363,8 @@ export function RuleForm({
     const [error, setError] = useState("");
     const [busy, setBusy] = useState<"save" | "run" | null>(null);
     const [probe, setProbe] = useState<RuleTestResult | null>(null);
+    const [first, setFirst] = useState(placeFirst);
+    const [scopeOpen, setScopeOpen] = useState(gap === "accounts");
     const queryRef = useRef<HTMLInputElement>(null);
     const hints = useSuggest({ value: query, onChange: setQuery, inputRef: queryRef, mode: "rule" });
     const ids = useId();
@@ -387,6 +400,19 @@ export function RuleForm({
         };
     }, [canTry, draftKey, ruleId]);
 
+    // A gap at the end of the query: the caret goes there, and the suggestions for its field open
+    useEffect(() => {
+        if (gap !== "mandate") return;
+        const el = queryRef.current;
+        if (!el) return;
+        el.focus();
+        el.setSelectionRange(el.value.length, el.value.length);
+    }, [gap]);
+
+    // In front of the first rule further up that takes hits of this one (a new rule only)
+    const takers = ruleId === undefined && probe ? rules.filter((r) => probe.takenBy.some((x) => x.ruleId === r.id)) : [];
+    const before = first && takers.length ? takers[0]!.id : null;
+
     const ruleName = (id: number) => {
         const r = rules.find((x) => x.id === id);
         return r ? r.name || r.query : "Regel";
@@ -415,7 +441,7 @@ export function RuleForm({
             if (t && !t.ok) return setError(t.error);
         }
         setBusy(run ? "run" : "save");
-        await onSubmit(values, run);
+        await onSubmit(ruleId === undefined ? { ...values, before } : values, run);
         setBusy(null);
     };
 
@@ -428,6 +454,7 @@ export function RuleForm({
                 void save(false);
             }}
         >
+            {note && <Hint>{note}</Hint>}
             <div className="rf-row">
                 <label htmlFor={`${ids}-name`}>Name</label>
                 <input id={`${ids}-name`} className="inp inp-sm" placeholder="optional" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
@@ -439,6 +466,8 @@ export function RuleForm({
                     selected={scopeValues(scope)}
                     onPick={(v) => setScope(toggleScope(scope, v, groups, accounts))}
                     placeholder="Konto oder Gruppe suchen …"
+                    open={scopeOpen}
+                    onOpenChange={setScopeOpen}
                     trigger={
                         <PickerButton aria-label="Konten und Gruppen der Regel" set={scope.accountIds !== null} icon={<Ic icon={Wallet} size={14} />}>
                             <span className="picker-text" title={accountText}>{accountText}</span>
@@ -456,7 +485,7 @@ export function RuleForm({
                         value={query}
                         autoComplete="off"
                         spellCheck={false}
-                        autoFocus={autoFocus}
+                        autoFocus={autoFocus && gap === null}
                         aria-invalid={!!values.query && !check.ok ? true : undefined}
                         ref={queryRef}
                         {...hints.inputProps}
@@ -575,6 +604,12 @@ export function RuleForm({
             </div>
             <div>
                 {error ? <Hint tone="bad">{error}</Hint> : values.query && !check.ok ? <Hint tone="bad">{check.error}</Hint> : structural && values.query ? <Hint tone="bad">{structural}</Hint> : canTry && probe ? <Probe result={probe} ruleName={ruleName} accountName={accountName} /> : null}
+                {takers.length > 0 && (
+                    <label className="rf-first">
+                        <Switch checked={first} onChange={setFirst} label="Vor diese Regeln setzen" />
+                        <span>{takers.length === 1 ? `Vor „${ruleName(takers[0]!.id)}“ setzen, damit diese Regel ihre Treffer bekommt` : `Vor diese ${takers.length} Regeln setzen, damit diese Regel ihre Treffer bekommt`}</span>
+                    </label>
+                )}
             </div>
             <p className="muted small rf-note">Speichern ändert nur die Regel. Vorhandene Umsätze bleiben unverändert, bis du sie ausführst.</p>
             <div className="row rf-actions">

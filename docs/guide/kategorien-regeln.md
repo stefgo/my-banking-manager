@@ -62,7 +62,9 @@ Buchungen von Hand durchlaufen sie nie von selbst.
   Regel ihren Platz ein. Ist nichts Gewähltes mehr da, zeigt die Regel „Konto oder Gruppe fehlt“ und
   trifft nichts mehr.
 - **Reihenfolge:** Die erste passende Regel gewinnt. Ziehe genauere Regeln nach oben. Die Liste zeigt
-  je Regel ihre Treffer und wie viele davon eine Regel weiter oben erfasst.
+  je Regel ihre Treffer und wie viele davon eine Regel weiter oben erfasst. Eine neue Regel kommt ans
+  Ende. Erfasst eine Regel weiter oben Treffer der neuen, bietet das Formular unter der Probe **Vor diese
+  Regeln setzen** an; eingeschaltet kommt die neue Regel beim Speichern vor die erste davon.
 - **Ändern:** Im Menü „…“ auf „Bearbeiten“, dann „Speichern“. Das ändert nur die Regel. Mit
   „Speichern & ausführen“ wendest du sie direkt danach auf vorhandene Umsätze an.
 - **Aus- und einschalten** mit dem Schalter, ohne die Regel zu löschen.
@@ -157,7 +159,9 @@ geht, das keine Bank meldet, etwa eine Abhebung am Geldautomaten in dein Offline
 *Wenn der Zweck „Bargeldauszahlung“ enthält, dann: 1. die Kategorie „Bargeld“ setzen, 2. die Gegenbuchung im Konto „Bargeld“ anlegen. Die Probe nennt je Umsatz das Konto oder den Grund, warum keine Gegenbuchung entsteht.*
 
 - **Zielkonten** sind Offline-Konten. Bankkonten nur, wo MBM es erlaubt: Bei einem Konto, das die Bank
-  vollständig liefert, stünde die Buchung sonst doppelt da.
+  vollständig liefert, stünde die Buchung sonst doppelt da. Erlaubt ist es bei PayPal-Konten, denn PayPal
+  meldet die Abbuchungen von Girokonto und Karte nicht. Fertige Regeln dafür bietet [Regeln für
+  PayPal](konten.md#abbuchungen-von-girokonto-und-karte).
 - **Die Gegenbuchung** hat denselben Tag, als Gegenseite den Namen deines Kontos und den Zweck des
   Umsatzes. Die **Kategorie der Regel bekommen beide Seiten**. Ohne Kategorie bleiben beide ohne. Für Geld
   zwischen eigenen Konten passt eine Kategorie, die nicht in Auswertungen zählt (siehe
@@ -184,8 +188,8 @@ dafür Regeln mit einer Kategorie an, die nicht in Auswertungen zählt, etwa „
 | Suche der Regel | Trifft |
 |---|---|
 | `iban:DE89370400440532013000` | Überweisungen auf oder von diesem eigenen Konto; je Konto eine Regel |
-| `gegenseite:paypal` | Lastschriften und Auszahlungen von PayPal auf deinem Bankkonto, wenn du dein PayPal-Konto in MBM hast |
-| `gegenseite:"Bankkonto oder Karte" ODER umsatzart:"später bezahlen" ODER umsatzart:"auszahlung auf bankkonto" ODER umsatzart:"erstattung zu abgelehnter"` | [Buchungen des PayPal-Kontos](konten.md#was-bei-paypal-nicht-zählen-soll), die nur Geld zwischen deinen Töpfen bewegen |
+| `gegenseite:paypal` | Lastschriften und Auszahlungen von PayPal auf deinem Bankkonto, wenn du dein PayPal-Konto in MBM hast; die [Regeln für PayPal](konten.md#abbuchungen-von-girokonto-und-karte) setzen die Kategorie schon |
+| `umsatzart:"rückzahlung später bezahlen" ODER umsatzart:"auszahlung auf bankkonto" ODER umsatzart:"erstattung zu abgelehnter"` | [Buchungen des PayPal-Kontos](konten.md#was-bei-paypal-nicht-zählen-soll), die nur Geld zwischen deinen Töpfen bewegen |
 
 Allgemeinere Regeln, die dieselben Umsätze treffen, gehören darunter. Nennt die Bank auf einer Seite keine
 IBAN, braucht diese Seite eine Regel mit Gegenseite oder Zweck.

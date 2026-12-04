@@ -90,6 +90,7 @@ export const routes = {
     deleteAccount: r({ method: "DELETE", path: "/api/accounts/:id", summary: "Remove an offline account with its bookings", tag: "Accounts", access: "user", params: IdParam, response: Ok }),
     closeAccount: r({ method: "POST", path: "/api/accounts/:id/close", summary: "Close an account: it keeps its bookings, but is not fetched and has no balance; its stored orders go", tag: "Accounts", access: "user", params: IdParam, body: B.CloseAccountRequest, response: B.Account }),
     reopenAccount: r({ method: "POST", path: "/api/accounts/:id/reopen", summary: "Open a closed account again", tag: "Accounts", access: "user", params: IdParam, response: B.Account }),
+    paypalTemplates: r({ method: "GET", path: "/api/accounts/:id/paypal-templates", summary: "Rule drafts for a PayPal account: its direct debits, its card payments and its payouts; 404 for any other account", tag: "Accounts", access: "user", params: IdParam, response: B.PaypalTemplates }),
     reconcile: r({ method: "POST", path: "/api/accounts/:id/reconcile", summary: "Book the difference to a counted balance", tag: "Accounts", access: "user", params: IdParam, body: B.ReconcileRequest, response: B.ReconcileResponse }),
 
     // ---------- Transactions ----------

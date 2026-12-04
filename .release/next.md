@@ -35,15 +35,14 @@ Nothing inside an HTML comment is published.
 - **Filter „Auswertung“:** Die Umsatzliste zeigt auf Wunsch nur die Umsätze, die in Auswertungen zählen
   („Auswertbar“), oder nur die anderen („Intern“), etwa Umbuchungen und zurückgegebene Lastschriften.
 - **Umsätze verknüpfen:** Zwei vorhandene Umsätze lassen sich als Gegenbuchung verknüpfen, auf verschiedenen
-  eigenen Konten oder im selben Konto, auch zwischen zwei Bankkonten oder mit einer ergänzten PayPal-Abbuchung. „Mit Umsatz verknüpfen“
+  eigenen Konten oder im selben Konto, auch zwischen zwei Bankkonten oder zwischen Bankkonto und PayPal. „Mit Umsatz verknüpfen“
   in den Details schlägt Umsätze mit genau entgegengesetztem Betrag vor, wählbar 3, 7, 15 oder 30 Tage um das Datum
   oder alle; die Wahl merkt sich der Browser, am Anfang sind es 7 Tage. Gezählt wird nach dem Tag der Bank, auch
   wenn du einen Buchungstag geändert hast. Kategorien ändert das nicht. Sind in der
   Liste genau zwei passende Umsätze ausgewählt, geht es auch über die Auswahlleiste. Umsätze mit Gegenbuchung
   tragen in der Liste ein Symbol, `ist:verknüpft` in der Suche findet sie.
 - **Automatisch verknüpfen:** Der Abruf verknüpft Umsätze zwischen deinen Konten selbst, wenn einer die IBAN des
-  anderen Kontos nennt und die Zuordnung eindeutig ist. Bei PayPal findet er zu ergänzten Abbuchungen und
-  Auszahlungen den Umsatz auf deinem Bankkonto oder deiner Karte. `ist:autoverknüpft` in der Suche findet sie.
+  anderen Kontos nennt und die Zuordnung eindeutig ist. `ist:autoverknüpft` in der Suche findet sie.
   Kategorien ändert das nicht, und im Zweifel bleibt ein Paar offen.
 - **Verknüpfen per Regel:** Regeln haben die neue Aktion „Mit Gegenbuchung verknüpfen“. „Wenn“ beschreibt den
   Umsatz, die Aktion eine eigene Suche der Gegenseite mit `betrag:gegen`, `abstand:3` (Tage davor oder danach,
@@ -59,7 +58,16 @@ Nothing inside an HTML comment is published.
   wenn ein Umsatz gebucht ankommt, noch vor dem Verknüpfen; für vorhandene Umsätze zeigt „Regeln ausführen“ sie im
   Filter „Gegenbuchung anlegen“. Die Probe im Formular nennt je Umsatz das Konto oder den Grund, warum keine
   entsteht. Eine Regel legt die Gegenbuchung entweder an oder verknüpft sie, nicht beides. Zielkonten sind
-  Offline-Konten; Bankkonten nur, wo MBM es erlaubt.
+  Offline-Konten und PayPal-Konten.
+- **Regeln für PayPal:** PayPal meldet nur die Zahlung an den Händler, nicht die Abbuchung vom Girokonto oder von
+  der Kreditkarte. Unter Einstellungen → Bankzugänge hat jedes PayPal-Konto jetzt „Regeln für PayPal …“ mit drei
+  Vorlagen: Lastschriften vom Girokonto (nach dem Mandat, das du nach `mandat:` wählst), Zahlungen über die
+  Kreditkarte (die Karte wählst du unter „Gilt für“) und Auszahlungen aufs Bankkonto. Die ersten beiden legen die
+  Gegenbuchung im PayPal-Konto an, die dritte verknüpft die Auszahlung mit der Gutschrift bei der Bank. Jede
+  Vorlage öffnet das Regelformular mit der ersten Kategorie, die nicht in Auswertungen zählt; gespeichert ist es
+  eine Regel wie jede andere. Nach dem Einrichten eines PayPal-Zugangs öffnen sich die Vorlagen von selbst.
+- **„Vor diese Regeln setzen“:** Trifft eine neue Regel Umsätze, die schon eine andere Regel bekommt, setzt ein
+  Schalter im Formular sie vor diese Regel. Bei den Vorlagen für PayPal ist er an.
 - **Rücklastschrift entfernt angelegte Gegenbuchung:** Gibt die Bank eine Lastschrift zurück, für die MBM eine
   Gegenbuchung angelegt hat (von Hand oder per Regel), entfernt MBM diese, denn das Geld ist nie angekommen. Die
   Details der Lastschrift nennen das. Hast du die Gegenbuchung geändert, bleibt sie, und die Details bieten
@@ -92,12 +100,18 @@ Nothing inside an HTML comment is published.
   `konto:giro konto:paypal`. Die Suche beim Verknüpfen achtet nicht mehr auf Akzente und ß.
 - **Kategorien nur noch über Regeln:** Der Abruf gibt Überweisungen zwischen eigenen Konten und Buchungen bei PayPal
   keine Kategorie mehr von selbst; die Einstellung „Vorbelegung für Gegenbuchungen“ an den Kategorien entfällt. Regeln
-  gelten dafür jetzt auch für Buchungen, die MBM bei PayPal ergänzt, und für PayPals Rückzahlungen, Auszahlungen und
+  gelten dafür jetzt auch für PayPals Rückzahlungen, Auszahlungen und
   Erstattungen zu abgelehnten Zahlungen. Vergebene Kategorien bleiben. **Vor dem Update:** Lege je eigenem Konto eine
   Regel mit seiner IBAN und der Kategorie „Umbuchung“ an, sonst zählen neue Überweisungen als Einnahme und Ausgabe. Für
-  PayPal brauchst du danach eine Regel wie `gegenseite:"Bankkonto oder Karte" ODER umsatzart:"später bezahlen" ODER
-  umsatzart:"auszahlung auf bankkonto" ODER umsatzart:"erstattung zu abgelehnter"`. Prüfe, ob eine allgemeinere
+  PayPal brauchst du danach eine Regel wie `umsatzart:"erstattung zu abgelehnter"`; Auszahlungen deckt die Vorlage
+  aus „Regeln für PayPal …“ ab. Prüfe, ob eine allgemeinere
   Regel diese Buchungen nun trifft.
+- **PayPal nur noch über Regeln:** MBM ergänzt bei PayPal keine Abbuchungen von Girokonto oder Karte und keine
+  Buchungen „Später bezahlen“ mehr; der automatische Abgleich mit PayPal entfällt. Das Update entfernt die bisher
+  ergänzten Buchungen. Damit der Saldo stimmt, verrechnet MBM ihre Summe im Anfangssaldo des PayPal-Kontos.
+  Verknüpfungen mit ihnen löst das Update. **Nach dem Update:** Lege für jedes PayPal-Konto die Regeln aus
+  „Regeln für PayPal …“ an und wähle „Speichern & ausführen“, damit auch vorhandene Umsätze ihre Gegenbuchung
+  bekommen. Ratenzahlungen „Später bezahlen“ bildet MBM vorerst nicht ab.
 - **Gegenbuchung lösen:** „Lösen“ fragt jetzt immer, ob nur die Verbindung getrennt oder die Gegenbuchung gelöscht
   werden soll; bisher löschte es sie sofort. Wer die API selbst nutzt: `DELETE /api/transactions/:id/counter`
   braucht jetzt `mode=keep` oder `mode=delete`.

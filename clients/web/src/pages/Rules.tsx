@@ -62,7 +62,7 @@ export function RulesTab() {
                     <div className="panel-head">
                         <h3>Neue Regel</h3>
                     </div>
-                    <RuleForm initial={draft} canRun onSubmit={create} onCancel={closeForm} autoFocus />
+                    <RuleForm initial={draft} canRun onSubmit={create} onCancel={closeForm} autoFocus placeFirst={draft?.placeFirst} gap={draft?.gap} note={draft?.note} />
                 </section>
             )}
             <section className="panel list-panel">

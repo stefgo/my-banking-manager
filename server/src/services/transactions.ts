@@ -62,8 +62,6 @@ interface TxRow {
     return_reason: string;
     return_of_id: number | null;
     returned_by_id: number | null;
-    funding_of_id: number | null;
-    funded_by_id: number | null;
     first_seen_at: string;
     deleted_at: string | null;
     original_amount: number | null;
@@ -79,8 +77,6 @@ interface TxRow {
 }
 
 const RETURNED_BY = "(SELECT rb.id FROM transactions rb WHERE rb.return_of_id = t.id AND rb.deleted_at IS NULL) AS returned_by_id";
-/** The booking MBM added for where the money of a PayPal payment came from. */
-const FUNDED_BY = "(SELECT fb.id FROM transactions fb WHERE fb.funding_of_id = t.id AND fb.deleted_at IS NULL ORDER BY fb.id LIMIT 1) AS funded_by_id";
 
 /** The other side of a move between own accounts. */
 const PARTNER =
@@ -108,12 +104,12 @@ const TX_JOINS = `transactions t
     LEFT JOIN transaction_edits er ON er.transaction_id = t.id AND er.field = 'remittance'`;
 
 const TX_SELECT = `
-    SELECT t.*, ${RETURNED_BY}, ${FUNDED_BY}, ${PARTNER}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS}
+    SELECT t.*, ${RETURNED_BY}, ${PARTNER}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS}
     FROM ${TX_JOINS}`;
 
 /** Like TX_SELECT, with `unread` for the user given as the first parameter; a deleted booking is never new. */
 const TX_SELECT_FOR_USER = `
-    SELECT t.*, ${RETURNED_BY}, ${FUNDED_BY}, ${PARTNER}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS},
+    SELECT t.*, ${RETURNED_BY}, ${PARTNER}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS},
            (t.deleted_at IS NULL AND EXISTS (SELECT 1 FROM transaction_unread u WHERE u.transaction_id = t.id AND u.user_id = ?)) AS unread
     FROM ${TX_JOINS}`;
 
@@ -157,8 +153,6 @@ export const toTransaction = (r: TxRow): Transaction => ({
     returnReason: r.return_reason,
     returnOfId: r.return_of_id,
     returnedById: r.returned_by_id,
-    fundingOfId: r.funding_of_id,
-    fundedById: r.funded_by_id,
     categoryId: r.category_id,
     categorySource: r.category_source,
     createdAt: r.first_seen_at,
@@ -380,8 +374,8 @@ export function setCountingValues(db: Db, id: number, amount: number, bookingDat
 }
 
 /**
- * Changes a booking. One entered by hand changes as a whole; of one from the bank, an import or
- * added by MBM only amount and booking date, and not while it is pending. On an account with a bank
+ * Changes a booking. One entered by hand changes as a whole; of one from the bank or an import
+ * only amount and booking date, and not while it is pending. On an account with a bank
  * balance, the balance stays the bank's.
  */
 export function updateTransaction(db: Db, id: number, input: Partial<ManualInput>): Transaction {
@@ -395,11 +389,6 @@ export function updateTransaction(db: Db, id: number, input: Partial<ManualInput
         const amount = input.amount ?? tx.amount;
         const bookingDate = input.bookingDate ?? tx.bookingDate;
         setCountingValues(db, id, amount, bookingDate);
-        // What MBM added for a PayPal payment moves with its date, unless its own date was changed
-        if (bookingDate !== tx.bookingDate) {
-            const added = db.prepare("SELECT id, amount FROM transactions WHERE funding_of_id = ? AND booking_date = ?").all(id, tx.bookingDate) as { id: number; amount: number }[];
-            for (const a of added) setCountingValues(db, a.id, a.amount, bookingDate);
-        }
         followCounter(db, tx, input);
     }
     keepBankBalance(db, tx.accountId, (input.amount ?? tx.amount) - tx.amount);
@@ -445,8 +434,8 @@ function followCounter(db: Db, tx: Transaction, input: Partial<ManualInput>): vo
 
 /**
  * Deletes a booking. One entered by hand goes for good. All others stay as deleted, with their
- * fingerprint, so that neither a fetch nor an import brings them back; what MBM added for a PayPal
- * payment is deleted with it. On an account with a bank balance, the balance stays the bank's.
+ * fingerprint, so that neither a fetch nor an import brings them back. On an account with a bank
+ * balance, the balance stays the bank's.
  * A deleted booking from an import can then go for good with `purgeTransaction`.
  */
 export function deleteTransaction(db: Db, id: number): Transaction {
@@ -458,44 +447,33 @@ export function deleteTransaction(db: Db, id: number): Transaction {
         keepBankBalance(db, tx.accountId, -tx.amount);
         return tx;
     }
-    const now = nowIso();
-    // The same time marks what goes with the booking, so that it comes back with it
-    const ids = (db.prepare(`SELECT id FROM transactions WHERE (id = ? OR funding_of_id = ?) AND ${LIVE}`).all(id, id) as { id: number }[]).map((r) => r.id);
-    for (const x of ids) releaseCounter(db, getTransaction(db, x));
-    const marks = ids.map(() => "?").join(",");
-    const { sum } = db.prepare(`SELECT COALESCE(SUM(amount), 0) AS sum FROM transactions WHERE id IN (${marks})`).get(...ids) as { sum: number };
-    db.prepare(`UPDATE transactions SET deleted_at = ? WHERE id IN (${marks})`).run(now, ...ids);
-    db.prepare(`DELETE FROM transaction_unread WHERE transaction_id IN (${marks})`).run(...ids);
-    keepBankBalance(db, tx.accountId, -sum);
+    releaseCounter(db, tx);
+    db.prepare("UPDATE transactions SET deleted_at = ? WHERE id = ?").run(nowIso(), id);
+    db.prepare("DELETE FROM transaction_unread WHERE transaction_id = ?").run(id);
+    keepBankBalance(db, tx.accountId, -tx.amount);
     return getTransaction(db, id);
 }
 
 /**
  * Removes a deleted booking from an import for good, with all it holds; returns it as it was. Its
  * fingerprint goes too, so a new import of the file or a fetch brings it back as a new booking.
- * Not for bookings of the bank (the next fetch would bring them back at once) nor for a PayPal
- * payment whose added booking is not deleted (it would go with it). Deleting a payment deletes its
- * added booking too, so this is only one brought back on its own. Gone, the booking no longer counts
- * when the added bookings are next worked out. The balance stays: a deleted booking no longer counts.
+ * Not for bookings of the bank (the next fetch would bring them back at once). The balance stays: a
+ * deleted booking no longer counts.
  */
 export function purgeTransaction(db: Db, id: number): Transaction {
     const tx = getTransaction(db, id);
     if (!tx.deletedAt) throw conflict("Lösche den Umsatz zuerst.", "not_deleted");
     if (tx.source !== "import") throw conflict("Nur gelöschte Umsätze aus einem Import lassen sich endgültig löschen. Bank-Umsätze brächte der nächste Abruf wieder.", "not_purgeable");
-    if (tx.fundedById !== null) throw conflict("An diesem Umsatz hängt eine von MBM ergänzte Buchung, die nicht gelöscht ist. Lösche sie zuerst.", "not_purgeable");
     db.prepare("DELETE FROM transactions WHERE id = ?").run(id);
     return tx;
 }
 
-/** Brings back a deleted booking, with what MBM added for it and was deleted with it. */
+/** Brings back a deleted booking. */
 export function restoreTransaction(db: Db, id: number): Transaction {
     const tx = getTransaction(db, id);
     if (!tx.deletedAt) throw conflict("Dieser Umsatz ist nicht gelöscht.", "not_deleted");
-    const ids = (db.prepare("SELECT id FROM transactions WHERE (id = ? OR funding_of_id = ?) AND deleted_at = ?").all(id, id, tx.deletedAt) as { id: number }[]).map((r) => r.id);
-    const marks = ids.map(() => "?").join(",");
-    const { sum } = db.prepare(`SELECT COALESCE(SUM(amount), 0) AS sum FROM transactions WHERE id IN (${marks})`).get(...ids) as { sum: number };
-    db.prepare(`UPDATE transactions SET deleted_at = NULL WHERE id IN (${marks})`).run(...ids);
-    keepBankBalance(db, tx.accountId, sum);
+    db.prepare("UPDATE transactions SET deleted_at = NULL WHERE id = ?").run(id);
+    keepBankBalance(db, tx.accountId, tx.amount);
     return getTransaction(db, id);
 }
 

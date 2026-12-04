@@ -83,12 +83,12 @@ describe("preview", () => {
         expect((await preview(`?scope=account:${savings}&from=2026-10-20`)).pairs.map((p) => p.sure)).toEqual([false, false]);
     });
 
-    it("sends the bank's day, the reference and what a PayPal pair says", async () => {
+    it("sends the bank's day and the reference", async () => {
         const a = book(giro, "2026-10-05", -5000, { counterparty_iban: SAVINGS, reference: "E2E-1", original_amount: -5000, original_booking_date: "2026-10-01" });
         const b = into("2026-10-02");
         db().prepare("UPDATE transactions SET reference = 'NOTPROVIDED' WHERE id = ?").run(b);
         const [p] = (await preview()).pairs;
-        expect(p).toMatchObject({ key: `${a}-${b}`, paypal: null, out: { bookingDate: "2026-10-05", bankDate: "2026-10-01", reference: "E2E-1" }, in: { bankDate: "2026-10-02", reference: "" } });
+        expect(p).toMatchObject({ key: `${a}-${b}`, out: { bookingDate: "2026-10-05", bankDate: "2026-10-01", reference: "E2E-1" }, in: { bankDate: "2026-10-02", reference: "" } });
     });
 
     it("refuses unknown parameters", async () => {

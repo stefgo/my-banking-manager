@@ -124,8 +124,8 @@ behält dann ihre Kategorie und kommt nicht doppelt. Eine vorgemerkte Buchung de
 dahin daneben.
 
 **Bearbeiten** in den Details öffnet bei jedem Umsatz denselben Dialog. Eine Buchung, die du selbst
-erfasst hast, änderst du darin ganz. Bei einem Umsatz von der Bank, aus einem Import oder einem, den
-MBM für PayPal ergänzt hat, änderst du Betrag, Datum, Gegenseite und Verwendungszweck:
+erfasst hast, änderst du darin ganz. Bei einem Umsatz von der Bank oder aus einem Import änderst du
+Betrag, Datum, Gegenseite und Verwendungszweck:
 
 - **Betrag und Datum** zählen dann statt der Werte der Bank. Ein geänderter Umsatz trägt in der
   Liste „geändert“, die Details zeigen den ursprünglichen Wert („Laut Bank“). **Ursprüngliche
@@ -144,8 +144,7 @@ Den Betrag darfst du unvollständig eingeben: Aus „1“ wird beim Verlassen de
 **Löschen** geht bei jedem Umsatz. Eine Buchung, die du selbst erfasst hast, ist danach weg. Alle
 anderen blendet MBM nur aus: Sie verschwinden aus Liste und Auswertungen, kommen aber auch beim
 nächsten Abruf oder Import nicht wieder. Das gilt auch für einen vorgemerkten Umsatz, sobald die
-Bank ihn bucht. Löschst du eine PayPal-Zahlung, verschwindet die Abbuchung, die MBM dazu ergänzt
-hat, mit ihr. Eine Gegenbuchung, die MBM zu ihr angelegt hat, entfernt MBM; ein von Hand
+Bank ihn bucht. Eine Gegenbuchung, die MBM zu ihm angelegt hat, entfernt MBM; ein von Hand
 [verknüpfter](#umsätze-verknüpfen) Umsatz bleibt. Unter
 [Einstellungen → Gelöschte](einstellungen.md#gelöschte) findest du ausgeblendete Umsätze wieder,
 **Wiederherstellen** dort oder in ihren Details holt sie zurück. Einen gelöschten Umsatz aus
@@ -161,8 +160,8 @@ einem Import kannst du dort auch [endgültig löschen](einstellungen.md#endgült
 ## Umsätze verknüpfen
 
 Überweist du Geld von einem eigenen Konto auf ein anderes, gibt es zwei Umsätze. **Mit Umsatz
-verknüpfen** in den Details verbindet sie als Gegenbuchung, auch zwischen zwei Bankkonten oder mit
-einer Abbuchung, die MBM für PayPal ergänzt hat. Auch zwei Umsätze desselben Kontos lassen sich
+verknüpfen** in den Details verbindet sie als Gegenbuchung, auch zwischen zwei Bankkonten. Auch zwei
+Umsätze desselben Kontos lassen sich
 verknüpfen, etwa eine Zahlung und ihre Erstattung. In den Details beider Umsätze springst du dann unter
 „Gegenbuchung“ zur anderen Seite. In der Liste tragen Umsätze mit Gegenbuchung ein **Verknüpfungssymbol**,
 sein Hinweis nennt das andere Konto oder „im selben Konto“. `ist:verknüpft` in der [Suche](#suche) findet sie alle.
@@ -204,16 +203,16 @@ eines dieser Merkmale:
 |---|---|
 | Einer der beiden nennt die IBAN des anderen Kontos, der andere nennt keine fremde | höchstens 5 Tage |
 | Dazu tragen beide dieselbe Referenz | höchstens 10 Tage |
-| [PayPal](konten.md#abbuchungen-die-mbm-ergänzt): eine ergänzte Abbuchung oder eine Auszahlung, und der andere Umsatz nennt „PayPal“ in Gegenseite oder Zweck | Bank 0 bis 8 Tage nach PayPal |
 
 Gleicher Betrag und Tag allein genügen nie. Passen mehrere Umsätze, gewinnt der mit dem nächsten Tag; sind zwei
-gleich nah, verknüpft MBM keinen. Bei PayPal muss es genau einer sein; sonst entscheidet der Händler, wenn ihn die
-Bank im Text nennt. Vorgemerkte Umsätze prüft MBM, sobald sie gebucht sind. Jeder Umsatz wird einmal
+gleich nah, verknüpft MBM keinen. Vorgemerkte Umsätze prüft MBM, sobald sie gebucht sind. Jeder Umsatz wird einmal
 geprüft: Ein Paar, das du löst, verknüpft kein Abruf wieder. Kategorien ändert auch das nicht.
 
 Findet keines dieser Merkmale die andere Seite, kommen die Regeln mit der Aktion [Mit Gegenbuchung
 verknüpfen](kategorien-regeln.md#gegenbuchungen-verknüpfen) zum Zug. Dort legst du selbst fest, wonach
-MBM sucht, auch im selben Konto. In den Details steht dann „verknüpft durch Regel …“.
+MBM sucht, auch im selben Konto. In den Details steht dann „verknüpft durch Regel …“. So verknüpfen auch
+die [Regeln für PayPal](konten.md#abbuchungen-von-girokonto-und-karte) eine Auszahlung mit ihrer Gutschrift,
+denn PayPal nennt keine IBAN.
 
 Vorhandene Umsätze verknüpfst du unter [Einstellungen → Verknüpfungen](einstellungen.md#verknüpfungen). In den
 Details steht „automatisch verknüpft“, `ist:autoverknüpft` in der [Suche](#suche) findet diese Umsätze.
