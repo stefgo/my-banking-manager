@@ -159,6 +159,17 @@ const SHOTS: Shot[] = [
         },
     },
     { name: "einstellungen-regeln", route: "/settings?tab=rules", themes: ["dark"] },
+    {
+        name: "einstellungen-regel-bearbeiten",
+        route: "/settings?tab=rules",
+        themes: ["dark"],
+        viewport: { width: WIDTH, height: 760 },
+        prepare: async (page) => {
+            await page.getByRole("button", { name: "Weitere Aktionen für die Regel" }).nth(1).click();
+            await page.getByRole("menuitem", { name: "Bearbeiten" }).click();
+            await page.locator(".rf-probe").waitFor();
+        },
+    },
     { name: "einstellungen-profil", route: "/settings?tab=profile", themes: ["dark"] },
     { name: "einstellungen-benutzer", route: "/settings?tab=users", themes: ["dark"] },
     { name: "einstellungen-system", route: "/settings?tab=system", themes: ["dark"] },
@@ -252,6 +263,7 @@ const ANSWERS: Partial<Record<keyof typeof routes, Answer>> = {
     listAccounts: () => fx.accounts,
     listCategories: () => fx.categoryList,
     listRules: () => fx.rules,
+    testRule: (r) => fx.testRule(r.body as Parameters<typeof fx.testRule>[0]),
     listTransactions: (r) => fx.listTransactions(r.query as unknown as fx.TxQuery),
     unreadCounts: () => fx.unreadCounts(),
     markRead: () => ({ changed: 0 }),

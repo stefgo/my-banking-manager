@@ -58,6 +58,10 @@ Nothing inside an HTML comment is published.
 
 ### Verbessert
 
+- **Regeln als „Wenn … dann …“:** Das Formular einer Regel hat nur noch „Wenn“ und „Dann“. Unter „Dann“
+  stehen alle Aktionen nummeriert untereinander: Ausschnitte bilden, Gegenseite ändern, Zweck ändern und
+  Kategorie setzen. Jede Aktion, auch die Kategorie, fügst du über „Aktion hinzufügen“ hinzu; „Kategorie
+  setzen“ ohne gewählte Kategorie lässt sich nicht speichern. Hinweise nennen die Nummer der Aktion. Die Regelliste zeigt auch die Namen der Ausschnitte. Vorhandene Regeln bleiben unverändert.
 - **Suche beim Import und beim Verknüpfen:** Die Suchfelder im Import-Schritt „Prüfen“ und in „Umsätze
   verknüpfen“ verstehen jetzt dieselbe Syntax wie die Umsatzliste: Felder wie `gegenseite:`, `iban:`,
   `konto:` und `kategorie:`, Betrag und Datum mit `>` und `<`, `UND`, `ODER`, `NICHT` und Klammern. Dazu
