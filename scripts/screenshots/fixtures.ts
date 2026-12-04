@@ -30,6 +30,16 @@ import {
     standingOrderDates,
     toTxQueryTarget,
     matchTxQuery,
+    compileRule,
+    compileRules,
+    evaluateRule,
+    evaluateRules,
+    ruleConditionHits,
+    type RuleBooking,
+    type RuleEdit,
+    type RuleExtract,
+    type RuleSample,
+    type RuleTestResult,
     type Account,
     type AccountGroup,
     type BankConnection,
@@ -521,9 +531,17 @@ function targetOf(t: Transaction) {
     });
 }
 
-const RULES: [string, string][] = [
+/** Query, category and, for one rule, an extract its action uses. */
+const RULES: [string, string, { extracts: RuleExtract[]; edits: RuleEdit[] }?][] = [
     ["gegenseite:Frischemarkt", "Supermarkt"],
-    ["gegenseite:Hausverwaltung", "Miete"],
+    [
+        "gegenseite:Hausverwaltung",
+        "Miete",
+        {
+            extracts: [{ id: "s1", input: { field: "remittance" }, type: "pattern", pattern: "Miete {monat} Whg. {wohnung}" }],
+            edits: [{ op: "set", field: "remittance", value: "Miete {monat}" }],
+        },
+    ],
     ['gegenseite:"Stadtwerke Musterstadt"', "Energie"],
     ["zweck:Gehalt iban:DE12500105170648489890", "Gehalt"],
     ["gegenseite:Tankstelle", "Tanken"],
@@ -532,10 +550,10 @@ const RULES: [string, string][] = [
     ["zweck:Zinsgutschrift", "Zinsen"],
 ];
 
-const parsedRules = RULES.map(([query, category]) => {
+const parsedRules = RULES.map(([query, category, actions]) => {
     const parsed = parseTxQuery(query, { mode: "rule" });
     if (!parsed.ok) throw new Error(`fixtures: rule "${query}": ${parsed.error}`);
-    return { query, category, node: parsed.query };
+    return { query, category, actions, node: parsed.query };
 });
 
 export const rules: Rule[] = parsedRules.map((r, i) => ({
@@ -545,13 +563,44 @@ export const rules: Rule[] = parsedRules.map((r, i) => ({
     categoryId: cat(r.category),
     accountIds: null,
     groupIds: [],
-    extracts: [],
-    edits: [],
+    extracts: r.actions?.extracts ?? [],
+    edits: r.actions?.edits ?? [],
     position: i,
     active: true,
     hits: transactions.filter((t) => matchTxQuery(r.node, targetOf(t))).length,
     wins: transactions.filter((t) => parsedRules.find((x) => matchTxQuery(x.node, targetOf(t)))?.query === r.query).length,
 }));
+
+function ruleBooking(t: Transaction): RuleBooking {
+    const groupIds: number[] = [];
+    for (let g = groups.find((x) => x.id === accounts.find((a) => a.id === t.accountId)!.groupId); g; g = groups.find((x) => x.id === g!.parentId)) groupIds.push(g.id);
+    return { ...t, groupIds, target: targetOf(t) };
+}
+
+/** The sample in the rule form, worked out as the server does. */
+export function testRule(draft: Omit<Rule, "id" | "position" | "active" | "hits" | "wins"> & { ruleId?: number }): RuleTestResult {
+    const own = draft.ruleId === undefined ? -1 : rules.findIndex((r) => r.id === draft.ruleId);
+    const upper = compileRules((own < 0 ? rules : rules.slice(0, own)).filter((r) => r.active));
+    const compiled = compileRule({ ...draft, id: draft.ruleId ?? 0, categoryId: draft.categoryId ?? (draft.edits.length ? null : 0) });
+    const result: RuleTestResult = { matches: 0, hits: 0, missed: 0, wins: 0, takenBy: [], samples: [] };
+    if (!compiled) return result;
+    const samples: RuleSample[] = [];
+    for (const t of [...transactions].sort((a, b) => b.bookingDate.localeCompare(a.bookingDate))) {
+        const booking = ruleBooking(t);
+        if (!ruleConditionHits(compiled, booking)) continue;
+        result.matches++;
+        const hit = evaluateRule(compiled, booking);
+        if (!hit) {
+            result.missed++;
+            continue;
+        }
+        result.hits++;
+        const first = evaluateRules(upper, booking);
+        if (!first) result.wins++;
+        if (samples.length < 5) samples.push({ transactionId: t.id, bookingDate: t.bookingDate, amount: t.amount, counterparty: t.ultimateParty || t.counterpartyName, remittance: t.remittance, values: hit.values, newCounterparty: hit.counterparty, newRemittance: hit.remittance, hit: true, takenBy: first?.rule.id ?? null });
+    }
+    return { ...result, samples };
+}
 
 // A fetched booking no rule matches got its category by hand
 for (const t of transactions) {

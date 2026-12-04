@@ -25,9 +25,19 @@ Diagramm ein (siehe [Verlauf](umsaetze.md#verlauf)).
 
 ## Regeln
 
-Eine **Regel** besteht aus einer [Suche](umsaetze.md#suche) und einer oder mehreren Aktionen: Sie
-setzt eine Kategorie, ändert die angezeigte Gegenseite oder den angezeigten Verwendungszweck. Die
-Daten der Bank bleiben dabei unverändert.
+Eine **Regel** liest sich als „Wenn … dann …“: **Wenn** ein Umsatz zu ihrer [Suche](umsaetze.md#suche)
+passt, **dann** führt sie ihre Aktionen aus. Die Daten der Bank bleiben dabei unverändert.
+
+| Aktion | Was sie tut |
+|---|---|
+| **Ausschnitte bilden** | löst Teile aus einem Text der Buchung heraus, die spätere Aktionen einsetzen (siehe [Ausschnitte aus Texten](#ausschnitte-aus-texten)) |
+| **Gegenseite ändern** | setzt die angezeigte Gegenseite neu, entfernt oder ersetzt einen Text darin |
+| **Zweck ändern** | dasselbe für den angezeigten Verwendungszweck |
+| **Kategorie setzen** | gibt dem Umsatz eine Kategorie; höchstens einmal je Regel |
+
+Die Aktionen stehen nummeriert untereinander, immer in dieser Reihenfolge: erst die Ausschnitte, dann die
+Änderungen an Gegenseite und Zweck, zuletzt die Kategorie. So wirkt die Regel auch. Hinweise im Formular
+nennen die Nummer der Aktion.
 
 Je Umsatz wirkt **genau eine Regel: die erste passende aktive**. Neue Umsätze von der Bank und aus
 CSV-Dateien durchlaufen die Regeln einmal, wenn sie ankommen, und bekommen nur Werte für leere Felder.
@@ -35,9 +45,11 @@ Buchungen von Hand durchlaufen sie nie von selbst.
 
 ![Einstellungen, Regeln: Suche, Kategorie und Trefferzahl jeder Regel](../assets/screenshots/einstellungen-regeln-dark.png)
 
-*Einstellungen → Regeln: jede Regel mit ihrer Suche, ihren Aktionen und wie viele Umsätze sie trifft.*
+*Einstellungen → Regeln: jede Regel mit ihrer Suche, ihren Ausschnitten und Aktionen und wie viele Umsätze sie trifft.*
 
-- **Anlegen:** „Regel hinzufügen“ oben rechts, Suche eingeben, Aktionen wählen, „Speichern“. Schneller geht es in den
+- **Anlegen:** „Regel hinzufügen“ oben rechts, unter „Wenn“ die Suche eingeben, unter „Dann“ über
+  „Aktion hinzufügen“ die Aktionen wählen, etwa „Kategorie setzen“, dann „Speichern“. Mit × entfernst
+  du eine Aktion wieder. Schneller geht es in den
   Details eines Umsatzes: Setzt du dort eine Kategorie, bietet MBM an, sie für alle Umsätze
   dieser Gegenseite zu merken. „Daraus eine Regel machen“ füllt das Formular mit den Werten des Umsatzes.
 - **Gilt für:** alle Konten oder eine Auswahl aus Konten und Kontogruppen. Eine Gruppe steht für alle
@@ -60,9 +72,14 @@ lesen nur die Werte der Bank.
 
 ### Ausschnitte aus Texten
 
-Eine Regel kann Teile aus den Texten der Buchung herauslösen und in ihren Aktionen einsetzen. Bis zu
-fünf Stufen bauen aufeinander auf. Eine Stufe nutzt ein **Muster**, **Trennzeichen** oder
-**Trennwörter**, die beiden letzten wie im [CSV-Import](import.md).
+Die Aktion **Ausschnitte bilden** löst Teile aus einem Text der Buchung heraus, damit spätere Aktionen sie
+einsetzen. Eine Regel kann bis zu fünf davon haben. Jede liest einen Text der Buchung oder einen
+Ausschnitt einer früheren Aktion („Aus Aktion 1“), auch deren Rest. Sie nutzt ein **Muster**,
+**Trennzeichen** oder **Trennwörter**, die beiden letzten wie im [CSV-Import](import.md).
+
+![Eine Regel in Bearbeitung: Ausschnitte bilden, Zweck ändern und Kategorie setzen mit der Probe darunter](../assets/screenshots/einstellungen-regel-bearbeiten-dark.png)
+
+*Wenn die Gegenseite „Hausverwaltung“ enthält, dann: 1. Ausschnitte „monat“ und „wohnung“ aus dem Verwendungszweck bilden, 2. den Zweck auf „Miete {monat}“ setzen, 3. die Kategorie „Miete“ setzen. Darunter die Probe an echten Umsätzen.*
 
 | Teil des Musters | Bedeutung |
 |---|---|
@@ -79,7 +96,8 @@ Ausschnitte „REWE MARKT“ und „MUENCHEN“. Als Gegenseite ergibt `{haendle
 In Aktionen setzt `{name}` den Ausschnitt ein, `{name:titel}`, `{name:gross}` und `{name:klein}` ändern
 die Schreibweise. `{gegenseite}`, `{zweck}` und `{umsatzart}` stehen immer bereit. **Fehlt ein
 Ausschnitt, den eine Aktion braucht, trifft die Regel nicht**, und die nächste wird geprüft. Die Probe
-im Formular zeigt das an echten Umsätzen, ohne etwas zu speichern.
+im Formular zeigt das an echten Umsätzen, ohne etwas zu speichern. Ausschnitte allein ändern nichts: Eine
+Regel braucht dazu eine Aktion, die sie einsetzt, oder eine Kategorie.
 
 ### Umbuchungen
 

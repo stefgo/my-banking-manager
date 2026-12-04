@@ -85,7 +85,9 @@ describe("evaluateRules", () => {
 describe("ruleIssues", () => {
     it("names what is wrong", () => {
         const issues = (extracts: RuleExtract[], edits: RuleEdit[], categoryId: number | null = 1) => ruleIssues({ categoryId, extracts, edits });
-        expect(issues([], [], null)).toHaveLength(1);
+        expect(issues([], [], null)).toEqual(["Die Regel braucht mindestens eine Aktion."]);
+        expect(issues([pattern("a {x}")], [], null)[0]).toContain("Ausschnitte allein");
+        expect(issues([pattern("a {x}")], [setParty("{fehlt}")])[0]).toMatch(/^Aktion 2:/);
         expect(issues([pattern("a {zweck}")], [])[0]).toContain("reserviert");
         expect(issues([pattern("a {x}"), pattern("b {x}", "s2")], [])[0]).toContain("gibt es schon");
         expect(issues([], [setParty("{fehlt}")])[0]).toContain("gibt es nicht");

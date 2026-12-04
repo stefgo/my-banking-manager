@@ -76,20 +76,29 @@ const piecesOf = (e: RuleExtract, parts: readonly PatternPart[] | undefined): st
     return e.type === "separator" ? e.parts : e.keywords.map((k) => k.part);
 };
 
+/** The names of the pieces an extract gives; none while its pattern does not read. */
+export function extractPieces(e: RuleExtract): string[] {
+    if (e.type !== "pattern") return piecesOf(e, undefined);
+    const parsed = parsePattern(e.pattern);
+    return parsed.ok ? piecesOf(e, parsed.parts) : [];
+}
+
 const templatesOf = (e: RuleEdit): string[] => (e.op === "set" ? [e.value] : e.op === "replace" ? [e.with] : []);
 
 /** What is wrong with the extracts and actions of a rule, in words for the user; empty when sound. */
 export function ruleIssues(rule: { categoryId?: number | null; extracts: readonly RuleExtract[]; edits: readonly RuleEdit[] }): string[] {
     const issues: string[] = [];
-    if (rule.categoryId == null && !rule.edits.length) issues.push("Die Regel braucht mindestens eine Aktion.");
+    // Actions are numbered as the form lists them: extracts first, then the text changes
+    if (rule.categoryId == null && !rule.edits.length)
+        issues.push(rule.extracts.length ? "Ausschnitte allein ändern nichts: Setze sie in einer Aktion ein oder setze eine Kategorie." : "Die Regel braucht mindestens eine Aktion.");
     const steps = new Map<string, Set<string>>();
     const names = new Set<string>();
     rule.extracts.forEach((e, i) => {
-        const where = `Stufe ${i + 1}`;
+        const where = `Aktion ${i + 1}`;
         if (steps.has(e.id)) issues.push(`${where}: Die Kennung „${e.id}“ gibt es schon.`);
         if ("step" in e.input) {
             const known = steps.get(e.input.step);
-            if (!known) issues.push(`${where} liest aus einer unbekannten Stufe.`);
+            if (!known) issues.push(`${where} liest aus einer unbekannten Aktion.`);
             else if (e.input.part !== REST_PART && !known.has(e.input.part)) issues.push(`${where} liest den unbekannten Ausschnitt „${e.input.part}“.`);
         }
         let parts: readonly PatternPart[] | undefined;
@@ -107,7 +116,7 @@ export function ruleIssues(rule: { categoryId?: number | null; extracts: readonl
         steps.set(e.id, new Set(pieces));
     });
     rule.edits.forEach((edit, i) => {
-        const where = `Aktion ${i + 1}`;
+        const where = `Aktion ${rule.extracts.length + i + 1}`;
         for (const src of templatesOf(edit)) {
             const parsed = parseTemplate(src);
             if (!parsed.ok) {

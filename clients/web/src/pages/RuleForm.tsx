@@ -1,6 +1,6 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowRight, Plus, Tag, Wallet, X } from "lucide-react";
-import { parsePattern, parseTemplate, parseTxQuery, routes, RULE_MAX_EDITS, RULE_MAX_EXTRACTS, ruleIssues, type RuleEdit, type RuleExtract, type RuleSourceField, type RuleTestResult, type TxEditField } from "@mbm/shared";
+import { useEffect, useId, useRef, useState } from "react";
+import { ArrowRight, FileText, Plus, Scissors, Tag, UserRound, Wallet, X } from "lucide-react";
+import { extractPieces, parseTemplate, parseTxQuery, routes, RULE_MAX_EDITS, RULE_MAX_EXTRACTS, ruleIssues, type RuleEdit, type RuleExtract, type RuleSourceField, type RuleTestResult, type TxEditField } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useCategoryIndex, useGroups, useRules } from "../lib/queries";
 import { plural } from "../lib/format";
@@ -13,6 +13,7 @@ import { Picker, PickerButton } from "../components/pickers";
 import { useCategoryItems, useScopeItems } from "../components/pickItems";
 import { QueryHelp } from "../components/QueryHelp";
 import { SuggestList } from "../components/SuggestList";
+import { MenuButton } from "../shell/Trees";
 
 export interface RuleValues extends RuleScope {
     name: string;
@@ -33,17 +34,13 @@ const SOURCES: { value: RuleSourceField; label: string }[] = [
     { value: "creditorId", label: "Gläubiger-ID" },
 ];
 
-const EDIT_FIELDS: { value: TxEditField; label: string }[] = [
-    { value: "counterparty", label: "Gegenseite" },
-    { value: "remittance", label: "Zweck" },
-];
-
-const piecesOf = (e: RuleExtract): string[] => {
-    if (e.type === "separator") return e.parts;
-    if (e.type === "keywords") return e.keywords.map((k) => k.part);
-    const parsed = parsePattern(e.pattern);
-    return parsed.ok ? parsed.parts.flatMap((p) => (p.k === "slot" ? [p.name] : [])) : [];
+/** The kinds of action after "Dann", in the order the form lists them and the rule applies them. */
+const EXTRACT_KIND = { label: "Ausschnitte bilden", icon: Scissors };
+const EDIT_KINDS: Record<TxEditField, { label: string; icon: typeof Tag }> = {
+    counterparty: { label: "Gegenseite ändern", icon: UserRound },
+    remittance: { label: "Zweck ändern", icon: FileText },
 };
+const CATEGORY_KIND = { label: "Kategorie setzen", icon: Tag };
 
 const inputKey = (input: RuleExtract["input"]): string => ("field" in input ? `field:${input.field}` : `step:${input.step}:${input.part}`);
 
@@ -56,7 +53,7 @@ function nextStepId(extracts: RuleExtract[]): string {
     for (let n = 1; ; n++) if (!extracts.some((e) => e.id === `s${n}`)) return `s${n}`;
 }
 
-/** Turns a step into another kind, keeping its id and input. */
+/** Turns an extract into another kind, keeping its id and input. */
 function retype(e: RuleExtract, type: RuleExtract["type"]): RuleExtract {
     const base = { id: e.id, input: e.input };
     if (type === "pattern") return { ...base, type, pattern: "" };
@@ -64,6 +61,7 @@ function retype(e: RuleExtract, type: RuleExtract["type"]): RuleExtract {
     return { ...base, type, prefix: "", suffix: ":", keywords: [] };
 }
 
+/** Turns a text change into another kind, keeping its field and as much of its text as fits. */
 function retypeEdit(e: RuleEdit, op: RuleEdit["op"]): RuleEdit {
     if (op === "set") return { op, field: e.field, value: e.op === "set" ? e.value : e.op === "replace" ? e.with : "" };
     if (op === "remove") return { op, field: e.field, text: e.op === "set" ? "" : e.text };
@@ -105,21 +103,38 @@ function ListInput({ value, parse, show, ...rest }: { value: string[]; parse: (s
 
 const splitList = (s: string): string[] => s.split(",").map((x) => x.trim()).filter(Boolean);
 
-function StepEditor({ step, index, earlier, onChange, onRemove }: { step: RuleExtract; index: number; earlier: RuleExtract[]; onChange: (e: RuleExtract) => void; onRemove: () => void }) {
+/** One action after "Dann": its number, its kind and what it needs. */
+function ActionRow({ n, kind, onRemove, children }: { n: number; kind: { label: string; icon: typeof Tag }; onRemove: () => void; children: React.ReactNode }) {
     return (
-        <div className="rf-line">
-            <select className="inp inp-sm" aria-label={`Quelle von Stufe ${index + 1}`} value={inputKey(step.input)} onChange={(e) => onChange({ ...step, input: inputFrom(e.target.value) })}>
+        <div className="rf-act">
+            <span className="rf-act-n" aria-hidden="true">{n}</span>
+            <span className="rf-act-kind">
+                <Ic icon={kind.icon} size={14} />
+                {kind.label}
+            </span>
+            <span className="rf-act-body">{children}</span>
+            <button type="button" className="mini" aria-label={`Aktion ${n} entfernen`} title="Entfernen" onClick={onRemove}>
+                <Ic icon={X} size={14} />
+            </button>
+        </div>
+    );
+}
+
+function ExtractFields({ step, n, earlier, onChange }: { step: RuleExtract; n: number; earlier: RuleExtract[]; onChange: (e: RuleExtract) => void }) {
+    return (
+        <>
+            <select className="inp inp-sm" aria-label={`Quelle von Aktion ${n}`} value={inputKey(step.input)} onChange={(e) => onChange({ ...step, input: inputFrom(e.target.value) })}>
                 <optgroup label="Text der Buchung">
                     {SOURCES.map((s) => <option key={s.value} value={`field:${s.value}`}>{s.label}</option>)}
                 </optgroup>
                 {earlier.map((e, i) => (
-                    <optgroup key={e.id} label={`Stufe ${i + 1}`}>
-                        {piecesOf(e).map((p) => <option key={p} value={`step:${e.id}:${p}`}>{p}</option>)}
+                    <optgroup key={e.id} label={`Aus Aktion ${i + 1}`}>
+                        {extractPieces(e).map((p) => <option key={p} value={`step:${e.id}:${p}`}>{p}</option>)}
                         <option value={`step:${e.id}:rest`}>Rest</option>
                     </optgroup>
                 ))}
             </select>
-            <select className="inp inp-sm" aria-label={`Art von Stufe ${index + 1}`} value={step.type} onChange={(e) => onChange(retype(step, e.target.value as RuleExtract["type"]))}>
+            <select className="inp inp-sm" aria-label={`Art von Aktion ${n}`} value={step.type} onChange={(e) => onChange(retype(step, e.target.value as RuleExtract["type"]))}>
                 <option value="pattern">Muster</option>
                 <option value="separator">Trennzeichen</option>
                 <option value="keywords">Trennwörter</option>
@@ -154,20 +169,14 @@ function StepEditor({ step, index, earlier, onChange, onRemove }: { step: RuleEx
                     />
                 )}
             </span>
-            <button type="button" className="mini" aria-label={`Stufe ${index + 1} entfernen`} title="Entfernen" onClick={onRemove}>
-                <Ic icon={X} size={14} />
-            </button>
-        </div>
+        </>
     );
 }
 
-function EditEditor({ edit, index, onChange, onRemove }: { edit: RuleEdit; index: number; onChange: (e: RuleEdit) => void; onRemove: () => void }) {
+function EditFields({ edit, n, onChange }: { edit: RuleEdit; n: number; onChange: (e: RuleEdit) => void }) {
     return (
-        <div className="rf-line">
-            <select className="inp inp-sm" aria-label={`Feld von Aktion ${index + 1}`} value={edit.field} onChange={(e) => onChange({ ...edit, field: e.target.value as TxEditField })}>
-                {EDIT_FIELDS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
-            </select>
-            <select className="inp inp-sm" aria-label={`Art von Aktion ${index + 1}`} value={edit.op} onChange={(e) => onChange(retypeEdit(edit, e.target.value as RuleEdit["op"]))}>
+        <>
+            <select className="inp inp-sm" aria-label={`Art von Aktion ${n}`} value={edit.op} onChange={(e) => onChange(retypeEdit(edit, e.target.value as RuleEdit["op"]))}>
                 <option value="set">Setzen</option>
                 <option value="remove">Entfernen</option>
                 <option value="replace">Ersetzen</option>
@@ -177,10 +186,7 @@ function EditEditor({ edit, index, onChange, onRemove }: { edit: RuleEdit; index
                 {edit.op !== "set" && <input className="inp inp-sm" aria-label="Gesuchter Text" placeholder="Kartenzahlung girocard" spellCheck={false} maxLength={200} value={edit.text} onChange={(e) => onChange({ ...edit, text: e.target.value })} />}
                 {edit.op === "replace" && <input className="inp inp-sm" aria-label="Ersetzen durch" placeholder="durch …" spellCheck={false} maxLength={400} value={edit.with} onChange={(e) => onChange({ ...edit, with: e.target.value })} />}
             </span>
-            <button type="button" className="mini" aria-label={`Aktion ${index + 1} entfernen`} title="Entfernen" onClick={onRemove}>
-                <Ic icon={X} size={14} />
-            </button>
-        </div>
+        </>
     );
 }
 
@@ -216,7 +222,7 @@ function Probe({ result, ruleName }: { result: RuleTestResult; ruleName: (id: nu
     );
 }
 
-/** A rule: where it applies, its condition, what it takes from the text and what it does. */
+/** A rule: where it applies, its condition ("Wenn") and its actions ("Dann"). */
 export function RuleForm({
     initial,
     ruleId,
@@ -238,11 +244,13 @@ export function RuleForm({
     const groups = useGroups().data ?? [];
     const rules = useRules().data ?? [];
     const scopeItems = useScopeItems(true);
-    const catBase = useCategoryItems({ none: true });
-    const catItems = useMemo(() => catBase.map((x) => (x.value === "none" ? { ...x, label: "Keine Kategorie setzen" } : x)), [catBase]);
+    const catItems = useCategoryItems();
     const [name, setName] = useState(initial?.name ?? "");
     const [query, setQuery] = useState(initial?.query ?? "");
     const [cat, setCat] = useState<number | null>(initial?.categoryId ?? null);
+    // Setting the category is an action of its own, added like any other
+    const [hasCat, setHasCat] = useState(initial?.categoryId != null);
+    const [catOpen, setCatOpen] = useState(false);
     const [scope, setScope] = useState<RuleScope>(initial?.accountIds === undefined ? ALL_ACCOUNTS : { accountIds: initial.accountIds, groupIds: initial.groupIds ?? [] });
     const [extracts, setExtracts] = useState<RuleExtract[]>(initial?.extracts ?? []);
     const [edits, setEdits] = useState<RuleEdit[]>(initial?.edits ?? []);
@@ -253,7 +261,7 @@ export function RuleForm({
     const hints = useSuggest({ value: query, onChange: setQuery, inputRef: queryRef, mode: "rule" });
     const ids = useId();
 
-    const values: RuleValues = { name: name.trim(), query: query.trim(), categoryId: cat, ...scope, extracts, edits };
+    const values: RuleValues = { name: name.trim(), query: query.trim(), categoryId: hasCat ? cat : null, ...scope, extracts, edits };
     const check = parseTxQuery(values.query, { mode: "rule" });
     const structural = draftProblem(values);
     const canTry = !!values.query && check.ok && !structural;
@@ -290,7 +298,7 @@ export function RuleForm({
             ? "Bitte eine Abfrage eingeben, z. B. gegenseite:rewe."
             : !check.ok
               ? check.error
-              : (structural ?? (cat === null && !edits.length ? "Bitte eine Kategorie oder eine Aktion wählen." : null));
+              : (structural ?? (hasCat && cat === null ? "Bitte eine Kategorie wählen." : (ruleIssues(values)[0] ?? null)));
         if (problem) return setError(problem);
         for (const edit of edits) {
             const t = edit.op === "set" ? parseTemplate(edit.value) : edit.op === "replace" ? parseTemplate(edit.with) : null;
@@ -356,47 +364,61 @@ export function RuleForm({
                 </span>
             </div>
             <div className="rf-row top">
-                <span>Ausschnitte</span>
-                <div className="rf-stack">
-                    {extracts.map((step, i) => (
-                        <StepEditor
-                            key={step.id}
-                            step={step}
-                            index={i}
-                            earlier={extracts.slice(0, i)}
-                            onChange={(next) => setExtracts(extracts.map((x) => (x.id === step.id ? next : x)))}
-                            onRemove={() => setExtracts(extracts.filter((x) => x.id !== step.id))}
-                        />
-                    ))}
-                    {extracts.length < RULE_MAX_EXTRACTS && (
-                        <button type="button" className="link rf-add" onClick={() => setExtracts([...extracts, { id: nextStepId(extracts), input: { field: "remittance" }, type: "pattern", pattern: "" }])}>
-                            <Ic icon={Plus} size={13} /> Stufe hinzufügen
-                        </button>
-                    )}
-                </div>
-            </div>
-            <div className="rf-row top">
                 <span>Dann</span>
                 <div className="rf-stack">
-                    {edits.map((edit, i) => (
-                        <EditEditor key={i} edit={edit} index={i} onChange={(next) => setEdits(edits.map((x, j) => (j === i ? next : x)))} onRemove={() => setEdits(edits.filter((_, j) => j !== i))} />
+                    {extracts.map((step, i) => (
+                        <ActionRow key={step.id} n={i + 1} kind={EXTRACT_KIND} onRemove={() => setExtracts(extracts.filter((x) => x.id !== step.id))}>
+                            <ExtractFields step={step} n={i + 1} earlier={extracts.slice(0, i)} onChange={(next) => setExtracts(extracts.map((x) => (x.id === step.id ? next : x)))} />
+                        </ActionRow>
                     ))}
-                    {edits.length < RULE_MAX_EDITS && (
-                        <button type="button" className="link rf-add" onClick={() => setEdits([...edits, { op: "set", field: "counterparty", value: "" }])}>
-                            <Ic icon={Plus} size={13} /> Aktion hinzufügen
-                        </button>
+                    {edits.map((edit, i) => (
+                        <ActionRow key={`e${i}`} n={extracts.length + i + 1} kind={EDIT_KINDS[edit.field]} onRemove={() => setEdits(edits.filter((_, j) => j !== i))}>
+                            <EditFields edit={edit} n={extracts.length + i + 1} onChange={(next) => setEdits(edits.map((x, j) => (j === i ? next : x)))} />
+                        </ActionRow>
+                    ))}
+                    {hasCat && (
+                        <ActionRow n={extracts.length + edits.length + 1} kind={CATEGORY_KIND} onRemove={() => setHasCat(false)}>
+                            <Picker
+                                items={catItems}
+                                value={cat ? String(cat) : undefined}
+                                onPick={(v) => setCat(Number(v))}
+                                placeholder="Kategorie suchen …"
+                                open={catOpen}
+                                onOpenChange={setCatOpen}
+                                trigger={
+                                    <PickerButton aria-label="Kategorie der Regel" set={!!cat} icon={cat ? <CatTile idx={index} id={cat} size={12} className="ti-s" /> : <Ic icon={Tag} size={15} />}>
+                                        <span className="picker-text" title={cat ? categoryPath(index, cat) : undefined}>{cat ? categoryPath(index, cat) : "Kategorie wählen …"}</span>
+                                    </PickerButton>
+                                }
+                            />
+                        </ActionRow>
                     )}
-                    <Picker
-                        items={catItems}
-                        value={cat ? String(cat) : "none"}
-                        onPick={(v) => setCat(v === "none" ? null : Number(v))}
-                        placeholder="Kategorie suchen …"
-                        trigger={
-                            <PickerButton aria-label="Kategorie der Regel" set={!!cat} icon={cat ? <CatTile idx={index} id={cat} size={12} className="ti-s" /> : <Ic icon={Tag} size={15} />}>
-                                <span className="picker-text" title={cat ? categoryPath(index, cat) : undefined}>{cat ? categoryPath(index, cat) : "Keine Kategorie"}</span>
-                            </PickerButton>
-                        }
-                    />
+                    <MenuButton
+                        className="link rf-add"
+                        items={[
+                            { label: EXTRACT_KIND.label, icon: EXTRACT_KIND.icon, disabled: extracts.length >= RULE_MAX_EXTRACTS, run: () => setExtracts([...extracts, { id: nextStepId(extracts), input: { field: "remittance" }, type: "pattern", pattern: "" }]) },
+                            ...(["counterparty", "remittance"] as const).map((field) => ({
+                                label: EDIT_KINDS[field].label,
+                                icon: EDIT_KINDS[field].icon,
+                                disabled: edits.length >= RULE_MAX_EDITS,
+                                run: () => setEdits([...edits, { op: "set" as const, field, value: "" }]),
+                            })),
+                            ...(hasCat
+                                ? []
+                                : [
+                                      {
+                                          label: CATEGORY_KIND.label,
+                                          icon: CATEGORY_KIND.icon,
+                                          run: () => {
+                                              setHasCat(true);
+                                              setCatOpen(true);
+                                          },
+                                      },
+                                  ]),
+                        ]}
+                    >
+                        <Ic icon={Plus} size={13} /> Aktion hinzufügen
+                    </MenuButton>
                 </div>
             </div>
             <div>
