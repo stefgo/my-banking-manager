@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Dialog as RDialog } from "radix-ui";
-import { ArrowLeftRight, CheckCheck, CircleDot, Copy, Link2, Pencil, RotateCcw, Send, Tag, Trash2, Unlink, Wand2, X } from "lucide-react";
+import { ArrowLeftRight, CheckCheck, CircleDot, Copy, Link2, Pencil, RotateCcw, Send, Tag, Trash2, Undo2, Unlink, Wand2, X } from "lucide-react";
 import { groupIban, isOffline, quoteTxQueryValue, returnReasonText, routes, type RuleEdit } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useGroups, useRules, useTransferAccounts, useTxById } from "../lib/queries";
@@ -73,7 +73,8 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
     const close = () => ui.openTx(null);
     if (!tx) return null;
     const account = accounts.find((a) => a.id === tx.accountId);
-    const offline = accounts.filter((a) => isOffline(a) && a.id !== tx.accountId);
+    // Accounts a counter booking can go to: offline accounts, and bank accounts that allow it
+    const offline = accounts.filter((a) => a.acceptsCounters && a.id !== tx.accountId);
     const c = tx.categoryId !== null ? index.byId.get(tx.categoryId) : undefined;
     // Rules and offers read the bank's name; everything shown here is the adjusted one
     const bankParty = partyName(tx);
@@ -279,7 +280,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                     </button>
                                     {tx.counterRule ? (
                                         <span className="muted small" style={{ display: "block" }}>
-                                            verknüpft durch Regel{" "}
+                                            {tx.counterRole === "linked" ? "verknüpft" : "angelegt"} durch Regel{" "}
                                             <button
                                                 className="link"
                                                 onClick={() => {
@@ -293,10 +294,35 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                     ) : (
                                         tx.counterAuto && <span className="muted small" style={{ display: "block" }}>automatisch verknüpft</span>
                                     )}
+                                    {tx.counterRole === "created" && tx.counterEdited && <span className="muted small" style={{ display: "block" }}>von Hand geändert</span>}
                                 </>,
                             )}
+                        {!tx.counterTransactionId &&
+                            tx.counterDropped &&
+                            row("Gegenbuchung", <span className="muted">{tx.counterDropped.accountId !== null ? `in „${accounts.find((a) => a.id === tx.counterDropped!.accountId)?.name ?? "Konto"}“ ` : ""}entfernt wegen Rücklastschrift</span>)}
                     </dl>
                     <TxOriginal key={tx.id} tx={tx} />
+                    {tx.returnedById !== null && tx.counterRole === "origin" && partner && (
+                        <div className="offer">
+                            <span>
+                                <Ic icon={Undo2} size={15} /> Rücklastschrift: Die Gegenbuchung in <b>„{accounts.find((a) => a.id === partner.accountId)?.name ?? "Konto"}“</b> ist noch da
+                                {partner.counterEdited ? ", weil du sie geändert hast." : "."} Das Geld ist dort nie angekommen.
+                            </span>
+                            <div className="row">
+                                <button
+                                    className="btn btn-sm btn-primary"
+                                    onClick={() =>
+                                        void action.run(() => call(routes.deleteCounterBooking, { params: { id: tx.id }, query: { mode: "delete" } }), {
+                                            topics: ["accounts", "transactions", "categories"],
+                                            ok: "Gegenbuchung entfernt",
+                                        })
+                                    }
+                                >
+                                    Gegenbuchung entfernen
+                                </button>
+                            </div>
+                        </div>
+                    )}
                     {blocked && (
                         <div className="offer">
                             <span>
@@ -384,7 +410,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                 {!tx.counterTransactionId && offline.length > 0 && tx.status !== "pending" && (
                                     <button className="btn" onClick={() => ui.open({ kind: "counterBooking", txId: tx.id })}>
                                         <Ic icon={Link2} size={16} />
-                                        Gegenbuchung in Offline-Konto …
+                                        {offline.every(isOffline) ? "Gegenbuchung in Offline-Konto …" : "Gegenbuchung anlegen …"}
                                     </button>
                                 )}
                                 {isLinkable(tx) && accounts.length > 1 && (

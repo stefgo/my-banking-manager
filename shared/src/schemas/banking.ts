@@ -110,6 +110,7 @@ export const Account = z.object({
     transactionCount: z.number().int(),
     createdAt: Timestamp,
     info: AccountInfo,
+    acceptsCounters: z.boolean().describe("MBM may book counter bookings here (by hand or by the rule action \"Gegenbuchung anlegen\"): always for offline accounts, for bank accounts only where the server allows it"),
 });
 export type Account = z.infer<typeof Account>;
 
@@ -200,7 +201,12 @@ export const Transaction = z.object({
     counterRole: CounterRole.nullable().describe("origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"),
     counterAccountId: Id.nullable().describe("Account of the other side; null without one"),
     counterAuto: z.boolean().describe("MBM found and linked the other side itself"),
-    counterRule: z.object({ id: Id, name: z.string() }).nullable().describe("The rule that linked the other side; null when none did or it was deleted"),
+    counterRule: z.object({ id: Id, name: z.string() }).nullable().describe("The rule that linked or made the other side; null when none did or it was deleted"),
+    counterEdited: z.boolean().describe("A counter booking MBM made that the user changed since (amount, date, texts or category)"),
+    counterDropped: z
+        .object({ at: Timestamp, accountId: Id.nullable() })
+        .nullable()
+        .describe("MBM deleted the counter booking it had made for this booking, since the bank gave the booking back (return debit); accountId: where it was, null when that account is gone"),
     isReturn: z.boolean().describe("Gives back an earlier booking (return debit, cancellation)"),
     returnReason: z.string().describe("Reason code of the return as the bank sends it; \"\" if none"),
     returnOfId: Id.nullable().describe("The booking this return gives back"),
@@ -312,7 +318,7 @@ export const MarkReadRequest = z
 export const MarkReadResponse = z.object({ changed: z.number().int() });
 
 export const CounterBookingRequest = z.object({
-    accountId: Id,
+    accountId: Id.describe("An account that accepts counter bookings (acceptsCounters)"),
     categoryId: Id.nullable().optional().describe("Category of both bookings. Missing or null: none, the booking keeps its own"),
 });
 
@@ -405,6 +411,16 @@ export const DeleteCounterQuery = z.object({
 
 export const Payee = z.object({ name: z.string(), iban: z.string().nullable(), uses: z.number().int() });
 export const PayeeQuery = z.object({ accountId: z.coerce.number().int().positive().optional() });
+export const Mandate = z.object({
+    mandateId: z.string().describe("SEPA mandate reference as the bank sends it"),
+    creditorId: z.string().describe("SEPA creditor identifier; \"\" if none"),
+    counterparty: z.string().describe("The counterparty its debits name most often"),
+    accountId: Id.describe("Own account the debits are booked on"),
+    count: z.number().int(),
+    first: IsoDate,
+    last: IsoDate,
+});
+export type Mandate = z.infer<typeof Mandate>;
 
 // ---------- Balance history and figures ----------
 
@@ -593,6 +609,12 @@ export const RuleLink = z
     .describe("The action \"Mit Gegenbuchung verknüpfen\": links the booking the rule wins to the only other booking its search finds");
 export type RuleLink = z.infer<typeof RuleLink>;
 
+export const RuleCreate = z
+    .strictObject({ accountId: Id.describe("Account the counter booking goes to; it must accept counter bookings") })
+    .meta({ id: "RuleCreate" })
+    .describe("The action \"Gegenbuchung anlegen\": books the opposite amount of the booking the rule wins in this account and links the two");
+export type RuleCreate = z.infer<typeof RuleCreate>;
+
 const RuleName = z.string().trim().max(80, "Name: höchstens 80 Zeichen");
 const RuleAccounts = z.array(Id).max(500).nullable();
 const RuleGroups = z.array(Id).max(500);
@@ -607,6 +629,7 @@ export const Rule = z.object({
     extracts: z.array(RuleExtract),
     edits: z.array(RuleEdit),
     link: RuleLink.nullable().describe("null: the rule links nothing"),
+    create: RuleCreate.nullable().describe("null: the rule makes no counter booking"),
     position: z.number().int(),
     active: z.boolean(),
     hits: z.number().int().describe("Bookings the rule hits"),
@@ -620,10 +643,13 @@ const checkRuleScope = (v: { accountIds?: number[] | null; groupIds?: number[] }
     if (v.accountIds?.length === 0 && !v.groupIds.length) ctx.addIssue({ code: "custom", path: ["accountIds"], message: "Bitte mindestens ein Konto oder eine Gruppe wählen" });
 };
 
-const checkRule = (v: { categoryId?: number | null; accountIds?: number[] | null; groupIds?: number[]; extracts?: RuleExtract[]; edits?: RuleEdit[]; link?: RuleLink | null }, ctx: z.RefinementCtx) => {
+const checkRule = (
+    v: { categoryId?: number | null; accountIds?: number[] | null; groupIds?: number[]; extracts?: RuleExtract[]; edits?: RuleEdit[]; link?: RuleLink | null; create?: RuleCreate | null },
+    ctx: z.RefinementCtx,
+) => {
     checkRuleScope(v, ctx);
     if (!v.extracts || !v.edits) return;
-    for (const message of ruleIssues({ categoryId: v.categoryId, extracts: v.extracts, edits: v.edits, link: v.link ?? null })) ctx.addIssue({ code: "custom", message });
+    for (const message of ruleIssues({ categoryId: v.categoryId, extracts: v.extracts, edits: v.edits, link: v.link ?? null, create: v.create ?? null })) ctx.addIssue({ code: "custom", message });
 };
 
 const RuleDraftFields = {
@@ -635,6 +661,7 @@ const RuleDraftFields = {
     extracts: z.array(RuleExtract).max(RULE_MAX_EXTRACTS).default([]),
     edits: z.array(RuleEdit).max(RULE_MAX_EDITS).default([]),
     link: RuleLink.nullable().default(null),
+    create: RuleCreate.nullable().default(null),
 };
 
 export const CreateRuleRequest = z.object(RuleDraftFields).superRefine(checkRule);
@@ -649,9 +676,13 @@ export const UpdateRuleRequest = z
         extracts: z.array(RuleExtract).max(RULE_MAX_EXTRACTS).optional(),
         edits: z.array(RuleEdit).max(RULE_MAX_EDITS).optional(),
         link: RuleLink.nullable().optional(),
+        create: RuleCreate.nullable().optional(),
         active: z.boolean().optional(),
     })
-    .refine((v) => (v.extracts === undefined) === (v.edits === undefined) && (v.link === undefined || v.extracts !== undefined), "Ausschnitte und Aktionen gehören zusammen")
+    .refine(
+        (v) => (v.extracts === undefined) === (v.edits === undefined) && (v.link === undefined || v.extracts !== undefined) && (v.create === undefined || v.extracts !== undefined),
+        "Ausschnitte und Aktionen gehören zusammen",
+    )
     .refine((v) => (v.accountIds === undefined) === (v.groupIds === undefined), "Konten und Gruppen gehören zusammen")
     .superRefine(checkRuleScope);
 export const OrderRulesRequest = z.object({ ids: z.array(Id) });
@@ -677,6 +708,19 @@ export const RuleCounterMatch = z
     })
     .describe("What the action \"Mit Gegenbuchung verknüpfen\" finds");
 export type RuleCounterMatch = z.infer<typeof RuleCounterMatch>;
+export const RuleCreateSkip = z
+    .enum(["has_counter", "pending", "returned", "same_account", "closed", "not_allowed", "zero"])
+    .describe(
+        "Why no counter booking is made: has_counter: the booking has one already; pending: not booked yet; returned: a return or given back; same_account: the target is the booking's own account; closed: the target was closed before the booking; not_allowed: the target accepts no counter bookings; zero: amount 0",
+    );
+export type RuleCreateSkip = z.infer<typeof RuleCreateSkip>;
+export const RuleCreateMatch = z
+    .object({
+        accountId: Id,
+        skip: RuleCreateSkip.nullable().describe("null: MBM makes the counter booking"),
+    })
+    .describe("What the action \"Gegenbuchung anlegen\" does with a booking");
+export type RuleCreateMatch = z.infer<typeof RuleCreateMatch>;
 
 export const RuleSample = z.object({
     transactionId: Id,
@@ -690,6 +734,7 @@ export const RuleSample = z.object({
     hit: z.boolean().describe("False: the condition fits, but a value the actions need is missing"),
     takenBy: Id.nullable().describe("The rule further up that takes this booking"),
     counter: RuleCounterMatch.nullable().describe("null: no link action, no hit, or the booking has a counter booking already"),
+    create: RuleCreateMatch.nullable().describe("null: no action \"Gegenbuchung anlegen\" or no hit"),
 });
 export type RuleSample = z.infer<typeof RuleSample>;
 export const RuleTestResult = z.object({
@@ -707,15 +752,17 @@ export type RuleRunMode = z.infer<typeof RuleRunMode>;
 export const RuleChangeField = z.enum(["counterparty", "remittance", "category", "counter"]);
 export type RuleChangeField = z.infer<typeof RuleChangeField>;
 export const RuleChangeKind = z
-    .enum(["fill", "change", "replace", "reset", "ambiguous"])
-    .describe("fill: no value yet. change: from an earlier rule. replace: set by hand or otherwise. reset: back to the bank's value. ambiguous: a link that finds several other sides; nothing to choose");
+    .enum(["fill", "change", "replace", "reset", "ambiguous", "create"])
+    .describe(
+        "fill: no value yet. change: from an earlier rule. replace: set by hand or otherwise. reset: back to the bank's value. ambiguous: a link that finds several other sides; nothing to choose. create: a counter booking to make (field counter)",
+    );
 export type RuleChangeKind = z.infer<typeof RuleChangeKind>;
 
 export const RuleFieldChange = z.object({
     field: RuleChangeField,
     kind: RuleChangeKind,
     before: z.string().nullable().describe("Text shown now; for a category its id as text; null for a link"),
-    after: z.string().nullable().describe("Text shown afterwards; for a category its id as text, for a link the id of the other side; null for an ambiguous link"),
+    after: z.string().nullable().describe("Text shown afterwards; for a category its id as text, for a link the id of the other side, for create the id of the target account; null for an ambiguous link"),
     selected: z.boolean().describe("Chosen at first"),
 });
 export type RuleFieldChange = z.infer<typeof RuleFieldChange>;

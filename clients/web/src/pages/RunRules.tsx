@@ -39,17 +39,19 @@ const FILTERS: { filter: RunFilter; label: string; tone: string }[] = [
     { filter: "change", label: "Ändern", tone: "iris" },
     { filter: "replace", label: "Ersetzen", tone: "warn" },
     { filter: "reset", label: "Zurücksetzen", tone: "" },
+    { filter: "create", label: "Gegenbuchung anlegen", tone: "pos" },
     { filter: "ambiguous", label: "Mehrere Treffer", tone: "" },
 ];
 
-const KIND_TEXT: Record<RuleChangeKind, string> = { fill: "ergänzen", change: "ändern", replace: "ersetzen", reset: "zurücksetzen", ambiguous: "nicht eindeutig" };
+const KIND_TEXT: Record<RuleChangeKind, string> = { fill: "ergänzen", change: "ändern", replace: "ersetzen", reset: "zurücksetzen", create: "anlegen", ambiguous: "nicht eindeutig" };
 const FIELD_TEXT: Record<RuleChangeField, string> = { counterparty: "Gegenseite", remittance: "Verwendungszweck", category: "Kategorie", counter: "Gegenbuchung" };
-const KIND_TONE: Record<RuleChangeKind, string> = { fill: "pos", change: "iris", replace: "warn", reset: "", ambiguous: "" };
+const KIND_TONE: Record<RuleChangeKind, string> = { fill: "pos", change: "iris", replace: "warn", reset: "", create: "pos", ambiguous: "" };
 
-/** A change as text: a category by its path, a link by the other side. */
+/** A change as text: a category by its path, a link by the other side, a counter booking to make by its account. */
 function changeValue(item: RuleRunItem, c: RuleFieldChange, side: "before" | "after", index: CategoryIndex, accounts: readonly Account[]): string | null {
     if (c.field === "counter") {
         if (side === "before") return null;
+        if (c.kind === "create") return [`Neu in ${accounts.find((a) => a.id === Number(c.after))?.name ?? "einem anderen Konto"}`, fmtSigned(-item.amount)].join(" · ");
         const other = item.counter?.other;
         if (!other) return `${plural(item.counter?.matches ?? 0, "Treffer", "Treffer")}, MBM verknüpft keinen`;
         const account = other.accountId === item.accountId ? "im selben Konto" : (accounts.find((a) => a.id === other.accountId)?.name ?? "anderes Konto");
@@ -94,7 +96,7 @@ function RunDetails({ item, index, accounts, choice, onChoice }: { item: RuleRun
                             {c.kind !== "ambiguous" && (
                                 <label className="check-row rv-part">
                                     <input type="checkbox" checked={on} onChange={(e) => onChoice(setChosen([item], e.target.checked, choice, c.field))} />
-                                    <span>{c.field === "counter" ? "Gegenbuchung verknüpfen" : `${FIELD_TEXT[c.field]} ${KIND_TEXT[c.kind]}`}</span>
+                                    <span>{c.field === "counter" ? (c.kind === "create" ? "Gegenbuchung anlegen" : "Gegenbuchung verknüpfen") : `${FIELD_TEXT[c.field]} ${KIND_TEXT[c.kind]}`}</span>
                                 </label>
                             )}
                         </Fragment>
@@ -249,6 +251,7 @@ export function RunRulesPage() {
         outcome.byKind.fill ? `${outcome.byKind.fill.toLocaleString("de-DE")} ergänzen` : "",
         outcome.byKind.change ? `${outcome.byKind.change.toLocaleString("de-DE")} ändern` : "",
         outcome.byKind.reset ? `${outcome.byKind.reset.toLocaleString("de-DE")} zurücksetzen` : "",
+        outcome.byKind.create ? `${outcome.byKind.create.toLocaleString("de-DE")} mit neuer Gegenbuchung` : "",
         outcome.left ? `${outcome.left.toLocaleString("de-DE")} nicht gewählt` : "",
     ].filter(Boolean).join(", ");
 

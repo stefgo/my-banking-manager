@@ -3,7 +3,8 @@
 // Esc closes the list until the next input.
 
 import { useId, useMemo, useState, type KeyboardEvent, type RefObject, type SyntheticEvent } from "react";
-import { useAccounts, useCategoryIndex } from "./queries";
+import { useAccounts, useCategoryIndex, useMandates } from "./queries";
+import { mandateHint } from "./mandates";
 import type { QueryMode } from "./queryMode";
 import { applySuggestion, suggest, type Suggestion } from "./suggest";
 
@@ -31,9 +32,17 @@ export function useSuggest({
     const accounts = useAccounts().data;
     const { index } = useCategoryIndex();
     const partKey = (parts ?? []).join("\u0000");
+    // The mandates load only once the search names the field
+    const mandateList = useMandates(/mandate?:/i.test(value)).data;
     const ctx = useMemo(
-        () => ({ categories: [...index.byId.values()].map((c) => c.name), accounts: (accounts ?? []).map((a) => a.name), mode, parts: partKey ? partKey.split("\u0000") : [] }),
-        [index, accounts, mode, partKey],
+        () => ({
+            categories: [...index.byId.values()].map((c) => c.name),
+            accounts: (accounts ?? []).map((a) => a.name),
+            mode,
+            parts: partKey ? partKey.split("\u0000") : [],
+            mandates: (mandateList ?? []).map((m) => ({ value: m.mandateId, hint: mandateHint(m, accounts ?? []) })),
+        }),
+        [index, accounts, mode, partKey, mandateList],
     );
     const [caret, setCaret] = useState<number | null>(null);
     const [active, setActive] = useState(0);

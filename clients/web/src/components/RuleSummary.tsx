@@ -1,4 +1,4 @@
-import { ChevronRight, Link2 } from "lucide-react";
+import { ArrowLeftRight, ChevronRight, Link2 } from "lucide-react";
 import { extractPieces, type Rule, type RuleEdit } from "@mbm/shared";
 import { useAccounts, useCategoryIndex, useGroups } from "../lib/queries";
 import { scopeMissing, scopeText } from "../lib/ruleScope";
@@ -38,6 +38,12 @@ export function RuleSummary({ rule }: { rule: Rule }) {
                 <span className="r-edit r-link" title="Mit Gegenbuchung verknüpfen">
                     <Ic icon={Link2} size={12} />
                     <span>{rule.link.query}</span>
+                </span>
+            )}
+            {rule.create && (
+                <span className="r-edit r-link" title="Gegenbuchung anlegen">
+                    <Ic icon={ArrowLeftRight} size={12} />
+                    <span>Gegenbuchung in {accounts.find((a) => a.id === rule.create!.accountId)?.name ?? "Konto"}</span>
                 </span>
             )}
         </span>

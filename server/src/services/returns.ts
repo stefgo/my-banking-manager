@@ -1,7 +1,10 @@
 // Links a return (return debit, cancellation) to the booking it gives back. A linked pair stays in
-// the lists and in the balance, but no longer counts in income, expenses and category sums.
+// the lists and in the balance, but no longer counts in income, expenses and category sums. A
+// counter booking MBM made for the booking given back is wrong from then on: the money never moved.
 
 import type { Db } from "../db/database.js";
+import { nowIso } from "../db/database.js";
+import { deleteTransaction } from "./transactions.js";
 
 /** SEPA allows refunds of unauthorized debits for 13 months; a little more for late bookings. */
 const MAX_DAYS = 400;
@@ -76,4 +79,28 @@ export function inheritReturnCategories(db: Db, returnIds: readonly number[]): v
          WHERE r.id = ? AND NOT EXISTS (SELECT 1 FROM transaction_categories x WHERE x.transaction_id = r.id)`,
     );
     for (const id of returnIds) inherit.run(id);
+}
+
+/**
+ * For each of these returns, now linked: the counter booking MBM made for the booking it gives back
+ * (by a rule or by hand) is deleted, and the booking notes when and where. One the user changed
+ * since stays; the details of the booking then offer to delete it. Returns the number deleted.
+ */
+export function dropCountersOfReturns(db: Db, returnIds: readonly number[]): number {
+    const find = db.prepare(
+        `SELECT o.id, c.id AS counter_id, c.account_id, c.counter_edited
+         FROM transactions r JOIN transactions o ON o.id = r.return_of_id
+         JOIN transactions c ON c.id = o.counter_transaction_id AND c.counter_created = 1 AND c.counter_transaction_id = o.id
+         WHERE r.id = ? AND r.deleted_at IS NULL AND o.deleted_at IS NULL AND c.deleted_at IS NULL`,
+    );
+    const note = db.prepare("UPDATE transactions SET counter_dropped_at = ?, counter_dropped_account_id = ? WHERE id = ?");
+    let dropped = 0;
+    for (const id of returnIds) {
+        const row = find.get(id) as { id: number; counter_id: number; account_id: number; counter_edited: number } | undefined;
+        if (!row || row.counter_edited === 1) continue;
+        deleteTransaction(db, row.counter_id);
+        note.run(nowIso(), row.account_id, row.id);
+        dropped++;
+    }
+    return dropped;
 }

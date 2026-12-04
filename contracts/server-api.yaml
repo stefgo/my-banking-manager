@@ -343,6 +343,17 @@ components:
         - reference
         - customerReference
         - bankReference
+    RuleCreate:
+      type: object
+      properties:
+        accountId:
+          type: integer
+          exclusiveMinimum: 0
+          maximum: 9007199254740991
+          description: Account the counter booking goes to; it must accept counter bookings
+      required:
+        - accountId
+      additionalProperties: false
     RuleEdit:
       oneOf:
         - type: object
@@ -3787,6 +3798,9 @@ paths:
                         - notes
                         - dates
                       additionalProperties: false
+                    acceptsCounters:
+                      type: boolean
+                      description: 'MBM may book counter bookings here (by hand or by the rule action "Gegenbuchung anlegen"): always for offline accounts, for bank accounts only where the server allows it'
                   required:
                     - id
                     - kind
@@ -3808,6 +3822,7 @@ paths:
                     - transactionCount
                     - createdAt
                     - info
+                    - acceptsCounters
                   additionalProperties: false
         default:
           description: Error
@@ -4177,6 +4192,9 @@ paths:
                       - notes
                       - dates
                     additionalProperties: false
+                  acceptsCounters:
+                    type: boolean
+                    description: 'MBM may book counter bookings here (by hand or by the rule action "Gegenbuchung anlegen"): always for offline accounts, for bank accounts only where the server allows it'
                 required:
                   - id
                   - kind
@@ -4198,6 +4216,7 @@ paths:
                   - transactionCount
                   - createdAt
                   - info
+                  - acceptsCounters
                 additionalProperties: false
         default:
           description: Error
@@ -4619,6 +4638,9 @@ paths:
                       - notes
                       - dates
                     additionalProperties: false
+                  acceptsCounters:
+                    type: boolean
+                    description: 'MBM may book counter bookings here (by hand or by the rule action "Gegenbuchung anlegen"): always for offline accounts, for bank accounts only where the server allows it'
                 required:
                   - id
                   - kind
@@ -4640,6 +4662,7 @@ paths:
                   - transactionCount
                   - createdAt
                   - info
+                  - acceptsCounters
                 additionalProperties: false
         default:
           description: Error
@@ -4946,6 +4969,9 @@ paths:
                       - notes
                       - dates
                     additionalProperties: false
+                  acceptsCounters:
+                    type: boolean
+                    description: 'MBM may book counter bookings here (by hand or by the rule action "Gegenbuchung anlegen"): always for offline accounts, for bank accounts only where the server allows it'
                 required:
                   - id
                   - kind
@@ -4967,6 +4993,7 @@ paths:
                   - transactionCount
                   - createdAt
                   - info
+                  - acceptsCounters
                 additionalProperties: false
         default:
           description: Error
@@ -5225,6 +5252,9 @@ paths:
                       - notes
                       - dates
                     additionalProperties: false
+                  acceptsCounters:
+                    type: boolean
+                    description: 'MBM may book counter bookings here (by hand or by the rule action "Gegenbuchung anlegen"): always for offline accounts, for bank accounts only where the server allows it'
                 required:
                   - id
                   - kind
@@ -5246,6 +5276,7 @@ paths:
                   - transactionCount
                   - createdAt
                   - info
+                  - acceptsCounters
                 additionalProperties: false
         default:
           description: Error
@@ -5540,7 +5571,29 @@ paths:
                                 - name
                               additionalProperties: false
                             - type: "null"
-                          description: The rule that linked the other side; null when none did or it was deleted
+                          description: The rule that linked or made the other side; null when none did or it was deleted
+                        counterEdited:
+                          type: boolean
+                          description: A counter booking MBM made that the user changed since (amount, date, texts or category)
+                        counterDropped:
+                          anyOf:
+                            - type: object
+                              properties:
+                                at:
+                                  type: string
+                                  description: ISO 8601 date and time
+                                accountId:
+                                  anyOf:
+                                    - type: integer
+                                      exclusiveMinimum: 0
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                              required:
+                                - at
+                                - accountId
+                              additionalProperties: false
+                            - type: "null"
+                          description: "MBM deleted the counter booking it had made for this booking, since the bank gave the booking back (return debit); accountId: where it was, null when that account is gone"
                         isReturn:
                           type: boolean
                           description: Gives back an earlier booking (return debit, cancellation)
@@ -5691,6 +5744,8 @@ paths:
                         - counterAccountId
                         - counterAuto
                         - counterRule
+                        - counterEdited
+                        - counterDropped
                         - isReturn
                         - returnReason
                         - returnOfId
@@ -5910,7 +5965,29 @@ paths:
                           - name
                         additionalProperties: false
                       - type: "null"
-                    description: The rule that linked the other side; null when none did or it was deleted
+                    description: The rule that linked or made the other side; null when none did or it was deleted
+                  counterEdited:
+                    type: boolean
+                    description: A counter booking MBM made that the user changed since (amount, date, texts or category)
+                  counterDropped:
+                    anyOf:
+                      - type: object
+                        properties:
+                          at:
+                            type: string
+                            description: ISO 8601 date and time
+                          accountId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                        required:
+                          - at
+                          - accountId
+                        additionalProperties: false
+                      - type: "null"
+                    description: "MBM deleted the counter booking it had made for this booking, since the bank gave the booking back (return debit); accountId: where it was, null when that account is gone"
                   isReturn:
                     type: boolean
                     description: Gives back an earlier booking (return debit, cancellation)
@@ -6061,6 +6138,8 @@ paths:
                   - counterAccountId
                   - counterAuto
                   - counterRule
+                  - counterEdited
+                  - counterDropped
                   - isReturn
                   - returnReason
                   - returnOfId
@@ -6257,7 +6336,29 @@ paths:
                           - name
                         additionalProperties: false
                       - type: "null"
-                    description: The rule that linked the other side; null when none did or it was deleted
+                    description: The rule that linked or made the other side; null when none did or it was deleted
+                  counterEdited:
+                    type: boolean
+                    description: A counter booking MBM made that the user changed since (amount, date, texts or category)
+                  counterDropped:
+                    anyOf:
+                      - type: object
+                        properties:
+                          at:
+                            type: string
+                            description: ISO 8601 date and time
+                          accountId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                        required:
+                          - at
+                          - accountId
+                        additionalProperties: false
+                      - type: "null"
+                    description: "MBM deleted the counter booking it had made for this booking, since the bank gave the booking back (return debit); accountId: where it was, null when that account is gone"
                   isReturn:
                     type: boolean
                     description: Gives back an earlier booking (return debit, cancellation)
@@ -6408,6 +6509,8 @@ paths:
                   - counterAccountId
                   - counterAuto
                   - counterRule
+                  - counterEdited
+                  - counterDropped
                   - isReturn
                   - returnReason
                   - returnOfId
@@ -6638,7 +6741,29 @@ paths:
                           - name
                         additionalProperties: false
                       - type: "null"
-                    description: The rule that linked the other side; null when none did or it was deleted
+                    description: The rule that linked or made the other side; null when none did or it was deleted
+                  counterEdited:
+                    type: boolean
+                    description: A counter booking MBM made that the user changed since (amount, date, texts or category)
+                  counterDropped:
+                    anyOf:
+                      - type: object
+                        properties:
+                          at:
+                            type: string
+                            description: ISO 8601 date and time
+                          accountId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                        required:
+                          - at
+                          - accountId
+                        additionalProperties: false
+                      - type: "null"
+                    description: "MBM deleted the counter booking it had made for this booking, since the bank gave the booking back (return debit); accountId: where it was, null when that account is gone"
                   isReturn:
                     type: boolean
                     description: Gives back an earlier booking (return debit, cancellation)
@@ -6789,6 +6914,8 @@ paths:
                   - counterAccountId
                   - counterAuto
                   - counterRule
+                  - counterEdited
+                  - counterDropped
                   - isReturn
                   - returnReason
                   - returnOfId
@@ -7126,7 +7253,29 @@ paths:
                           - name
                         additionalProperties: false
                       - type: "null"
-                    description: The rule that linked the other side; null when none did or it was deleted
+                    description: The rule that linked or made the other side; null when none did or it was deleted
+                  counterEdited:
+                    type: boolean
+                    description: A counter booking MBM made that the user changed since (amount, date, texts or category)
+                  counterDropped:
+                    anyOf:
+                      - type: object
+                        properties:
+                          at:
+                            type: string
+                            description: ISO 8601 date and time
+                          accountId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                        required:
+                          - at
+                          - accountId
+                        additionalProperties: false
+                      - type: "null"
+                    description: "MBM deleted the counter booking it had made for this booking, since the bank gave the booking back (return debit); accountId: where it was, null when that account is gone"
                   isReturn:
                     type: boolean
                     description: Gives back an earlier booking (return debit, cancellation)
@@ -7277,6 +7426,8 @@ paths:
                   - counterAccountId
                   - counterAuto
                   - counterRule
+                  - counterEdited
+                  - counterDropped
                   - isReturn
                   - returnReason
                   - returnOfId
@@ -7441,7 +7592,29 @@ paths:
                           - name
                         additionalProperties: false
                       - type: "null"
-                    description: The rule that linked the other side; null when none did or it was deleted
+                    description: The rule that linked or made the other side; null when none did or it was deleted
+                  counterEdited:
+                    type: boolean
+                    description: A counter booking MBM made that the user changed since (amount, date, texts or category)
+                  counterDropped:
+                    anyOf:
+                      - type: object
+                        properties:
+                          at:
+                            type: string
+                            description: ISO 8601 date and time
+                          accountId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                        required:
+                          - at
+                          - accountId
+                        additionalProperties: false
+                      - type: "null"
+                    description: "MBM deleted the counter booking it had made for this booking, since the bank gave the booking back (return debit); accountId: where it was, null when that account is gone"
                   isReturn:
                     type: boolean
                     description: Gives back an earlier booking (return debit, cancellation)
@@ -7592,6 +7765,8 @@ paths:
                   - counterAccountId
                   - counterAuto
                   - counterRule
+                  - counterEdited
+                  - counterDropped
                   - isReturn
                   - returnReason
                   - returnOfId
@@ -7615,7 +7790,7 @@ paths:
   /api/transactions/{id}/counter:
     post:
       operationId: createCounterBooking
-      summary: Book the opposite amount in an offline account
+      summary: Book the opposite amount in an account that accepts counter bookings (always offline accounts)
       tags:
         - Transactions
       security:
@@ -7640,6 +7815,7 @@ paths:
                   type: integer
                   exclusiveMinimum: 0
                   maximum: 9007199254740991
+                  description: An account that accepts counter bookings (acceptsCounters)
                 categoryId:
                   description: "Category of both bookings. Missing or null: none, the booking keeps its own"
                   anyOf:
@@ -7769,7 +7945,29 @@ paths:
                           - name
                         additionalProperties: false
                       - type: "null"
-                    description: The rule that linked the other side; null when none did or it was deleted
+                    description: The rule that linked or made the other side; null when none did or it was deleted
+                  counterEdited:
+                    type: boolean
+                    description: A counter booking MBM made that the user changed since (amount, date, texts or category)
+                  counterDropped:
+                    anyOf:
+                      - type: object
+                        properties:
+                          at:
+                            type: string
+                            description: ISO 8601 date and time
+                          accountId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                        required:
+                          - at
+                          - accountId
+                        additionalProperties: false
+                      - type: "null"
+                    description: "MBM deleted the counter booking it had made for this booking, since the bank gave the booking back (return debit); accountId: where it was, null when that account is gone"
                   isReturn:
                     type: boolean
                     description: Gives back an earlier booking (return debit, cancellation)
@@ -7920,6 +8118,8 @@ paths:
                   - counterAccountId
                   - counterAuto
                   - counterRule
+                  - counterEdited
+                  - counterDropped
                   - isReturn
                   - returnReason
                   - returnOfId
@@ -8132,7 +8332,29 @@ paths:
                             - name
                           additionalProperties: false
                         - type: "null"
-                      description: The rule that linked the other side; null when none did or it was deleted
+                      description: The rule that linked or made the other side; null when none did or it was deleted
+                    counterEdited:
+                      type: boolean
+                      description: A counter booking MBM made that the user changed since (amount, date, texts or category)
+                    counterDropped:
+                      anyOf:
+                        - type: object
+                          properties:
+                            at:
+                              type: string
+                              description: ISO 8601 date and time
+                            accountId:
+                              anyOf:
+                                - type: integer
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                - type: "null"
+                          required:
+                            - at
+                            - accountId
+                          additionalProperties: false
+                        - type: "null"
+                      description: "MBM deleted the counter booking it had made for this booking, since the bank gave the booking back (return debit); accountId: where it was, null when that account is gone"
                     isReturn:
                       type: boolean
                       description: Gives back an earlier booking (return debit, cancellation)
@@ -8283,6 +8505,8 @@ paths:
                     - counterAccountId
                     - counterAuto
                     - counterRule
+                    - counterEdited
+                    - counterDropped
                     - isReturn
                     - returnReason
                     - returnOfId
@@ -8454,7 +8678,29 @@ paths:
                           - name
                         additionalProperties: false
                       - type: "null"
-                    description: The rule that linked the other side; null when none did or it was deleted
+                    description: The rule that linked or made the other side; null when none did or it was deleted
+                  counterEdited:
+                    type: boolean
+                    description: A counter booking MBM made that the user changed since (amount, date, texts or category)
+                  counterDropped:
+                    anyOf:
+                      - type: object
+                        properties:
+                          at:
+                            type: string
+                            description: ISO 8601 date and time
+                          accountId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                        required:
+                          - at
+                          - accountId
+                        additionalProperties: false
+                      - type: "null"
+                    description: "MBM deleted the counter booking it had made for this booking, since the bank gave the booking back (return debit); accountId: where it was, null when that account is gone"
                   isReturn:
                     type: boolean
                     description: Gives back an earlier booking (return debit, cancellation)
@@ -8605,6 +8851,8 @@ paths:
                   - counterAccountId
                   - counterAuto
                   - counterRule
+                  - counterEdited
+                  - counterDropped
                   - isReturn
                   - returnReason
                   - returnOfId
@@ -8952,6 +9200,62 @@ paths:
                 required:
                   - linked
                 additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/mandates:
+    get:
+      operationId: mandates
+      summary: "SEPA mandates of the stored bookings with their account, most used first; for suggestions after mandat:"
+      tags:
+        - Transactions
+      security:
+        - session: []
+        - device: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    mandateId:
+                      type: string
+                      description: SEPA mandate reference as the bank sends it
+                    creditorId:
+                      type: string
+                      description: SEPA creditor identifier; "" if none
+                    counterparty:
+                      type: string
+                      description: The counterparty its debits name most often
+                    accountId:
+                      type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                      description: Own account the debits are booked on
+                    count:
+                      type: integer
+                      minimum: -9007199254740991
+                      maximum: 9007199254740991
+                    first:
+                      type: string
+                    last:
+                      type: string
+                  required:
+                    - mandateId
+                    - creditorId
+                    - counterparty
+                    - accountId
+                    - count
+                    - first
+                    - last
+                  additionalProperties: false
         default:
           description: Error
           content:
@@ -10561,6 +10865,12 @@ paths:
                           $ref: "#/components/schemas/RuleLink"
                         - type: "null"
                       description: "null: the rule links nothing"
+                    create:
+                      anyOf:
+                        - description: 'The action "Gegenbuchung anlegen": books the opposite amount of the booking the rule wins in this account and links the two'
+                          $ref: "#/components/schemas/RuleCreate"
+                        - type: "null"
+                      description: "null: the rule makes no counter booking"
                     position:
                       type: integer
                       minimum: -9007199254740991
@@ -10587,6 +10897,7 @@ paths:
                     - extracts
                     - edits
                     - link
+                    - create
                     - position
                     - active
                     - hits
@@ -10664,6 +10975,12 @@ paths:
                     - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the only other booking its search finds'
                       $ref: "#/components/schemas/RuleLink"
                     - type: "null"
+                create:
+                  default: null
+                  anyOf:
+                    - description: 'The action "Gegenbuchung anlegen": books the opposite amount of the booking the rule wins in this account and links the two'
+                      $ref: "#/components/schemas/RuleCreate"
+                    - type: "null"
               required:
                 - query
       responses:
@@ -10719,6 +11036,12 @@ paths:
                         $ref: "#/components/schemas/RuleLink"
                       - type: "null"
                     description: "null: the rule links nothing"
+                  create:
+                    anyOf:
+                      - description: 'The action "Gegenbuchung anlegen": books the opposite amount of the booking the rule wins in this account and links the two'
+                        $ref: "#/components/schemas/RuleCreate"
+                      - type: "null"
+                    description: "null: the rule makes no counter booking"
                   position:
                     type: integer
                     minimum: -9007199254740991
@@ -10745,6 +11068,7 @@ paths:
                   - extracts
                   - edits
                   - link
+                  - create
                   - position
                   - active
                   - hits
@@ -10824,6 +11148,11 @@ paths:
                     - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the only other booking its search finds'
                       $ref: "#/components/schemas/RuleLink"
                     - type: "null"
+                create:
+                  anyOf:
+                    - description: 'The action "Gegenbuchung anlegen": books the opposite amount of the booking the rule wins in this account and links the two'
+                      $ref: "#/components/schemas/RuleCreate"
+                    - type: "null"
                 active:
                   type: boolean
       responses:
@@ -10879,6 +11208,12 @@ paths:
                         $ref: "#/components/schemas/RuleLink"
                       - type: "null"
                     description: "null: the rule links nothing"
+                  create:
+                    anyOf:
+                      - description: 'The action "Gegenbuchung anlegen": books the opposite amount of the booking the rule wins in this account and links the two'
+                        $ref: "#/components/schemas/RuleCreate"
+                      - type: "null"
+                    description: "null: the rule makes no counter booking"
                   position:
                     type: integer
                     minimum: -9007199254740991
@@ -10905,6 +11240,7 @@ paths:
                   - extracts
                   - edits
                   - link
+                  - create
                   - position
                   - active
                   - hits
@@ -11063,6 +11399,12 @@ paths:
                     - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the only other booking its search finds'
                       $ref: "#/components/schemas/RuleLink"
                     - type: "null"
+                create:
+                  default: null
+                  anyOf:
+                    - description: 'The action "Gegenbuchung anlegen": books the opposite amount of the booking the rule wins in this account and links the two'
+                      $ref: "#/components/schemas/RuleCreate"
+                    - type: "null"
                 ruleId:
                   description: The stored rule this draft replaces, for its place in the order
                   type: integer
@@ -11213,6 +11555,35 @@ paths:
                               description: What the action "Mit Gegenbuchung verknüpfen" finds
                             - type: "null"
                           description: "null: no link action, no hit, or the booking has a counter booking already"
+                        create:
+                          anyOf:
+                            - type: object
+                              properties:
+                                accountId:
+                                  type: integer
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                skip:
+                                  anyOf:
+                                    - type: string
+                                      enum:
+                                        - has_counter
+                                        - pending
+                                        - returned
+                                        - same_account
+                                        - closed
+                                        - not_allowed
+                                        - zero
+                                      description: "Why no counter booking is made: has_counter: the booking has one already; pending: not booked yet; returned: a return or given back; same_account: the target is the booking's own account; closed: the target was closed before the booking; not_allowed: the target accepts no counter bookings; zero: amount 0"
+                                    - type: "null"
+                                  description: "null: MBM makes the counter booking"
+                              required:
+                                - accountId
+                                - skip
+                              additionalProperties: false
+                              description: What the action "Gegenbuchung anlegen" does with a booking
+                            - type: "null"
+                          description: 'null: no action "Gegenbuchung anlegen" or no hit'
                       required:
                         - transactionId
                         - bookingDate
@@ -11225,6 +11596,7 @@ paths:
                         - hit
                         - takenBy
                         - counter
+                        - create
                       additionalProperties: false
                 required:
                   - matches
@@ -11338,14 +11710,15 @@ paths:
                                   - replace
                                   - reset
                                   - ambiguous
-                                description: "fill: no value yet. change: from an earlier rule. replace: set by hand or otherwise. reset: back to the bank's value. ambiguous: a link that finds several other sides; nothing to choose"
+                                  - create
+                                description: "fill: no value yet. change: from an earlier rule. replace: set by hand or otherwise. reset: back to the bank's value. ambiguous: a link that finds several other sides; nothing to choose. create: a counter booking to make (field counter)"
                               before:
                                 description: Text shown now; for a category its id as text; null for a link
                                 type:
                                   - string
                                   - "null"
                               after:
-                                description: Text shown afterwards; for a category its id as text, for a link the id of the other side; null for an ambiguous link
+                                description: Text shown afterwards; for a category its id as text, for a link the id of the other side, for create the id of the target account; null for an ambiguous link
                                 type:
                                   - string
                                   - "null"

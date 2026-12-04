@@ -414,11 +414,32 @@ describe("dateBounds", () => {
     });
 });
 
+describe("mandat:", () => {
+    const debit = (mandateId: string | null) => toTxQueryTarget({ ...base, mandateId });
+    const hit = (q: string, t: ReturnType<typeof debit>) => {
+        const r = parseTxQuery(q);
+        if (!r.ok) throw new Error(r.error);
+        return matchTxQuery(r.query, t);
+    };
+
+    it("searches the mandate only, without spaces and with wildcards", () => {
+        const t = debit("PP-4711 ABC");
+        expect(hit("mandat:pp-4711abc", t)).toBe(true);
+        expect(hit("mandat:\"PP-4711 ABC\"", t)).toBe(true);
+        expect(hit("mandat:pp-47*", t)).toBe(true);
+        expect(hit("mandate:4711", t)).toBe(true);
+        expect(hit("mandat:4712", t)).toBe(false);
+        expect(hit("4711", t)).toBe(false);
+        expect(hit("mandat:4711", debit(null))).toBe(false);
+        expect(parseTxQuery("mandat:x", { mode: "rule" }).ok).toBe(true);
+    });
+});
+
 describe("field names", () => {
     const sample = (field: string) => (TX_QUERY_FIELDS[field] === "amount" ? "5" : TX_QUERY_FIELDS[field] === "date" ? "2026" : TX_QUERY_FIELDS[field] === "flag" ? "neu" : "x");
 
     it("lists every field the parser reads", () => {
-        expect(Object.keys(TX_QUERY_FIELDS).sort()).toEqual(["art", "betrag", "datum", "gegenseite", "iban", "ist", "kat", "kategorie", "konto", "name", "umsatzart", "verwendungszweck", "zweck"]);
+        expect(Object.keys(TX_QUERY_FIELDS).sort()).toEqual(["art", "betrag", "datum", "gegenseite", "iban", "ist", "kat", "kategorie", "konto", "mandat", "name", "umsatzart", "verwendungszweck", "zweck"]);
         for (const f of Object.keys(TX_QUERY_FIELDS)) expect(parseTxQuery(`${f}:${sample(f)}`).ok, f).toBe(true);
     });
 
@@ -433,6 +454,7 @@ describe("field names", () => {
             counterparty: "counterparty",
             purpose: "remittance",
             type: "bookingText",
+            mandate: "mandate",
             account: "account",
             category: "category",
             cat: "category",

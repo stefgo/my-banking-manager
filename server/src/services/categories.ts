@@ -188,7 +188,7 @@ export function deleteCategory(db: Db, id: number, moveTo?: number): Category {
     const keep = slot.parentId !== null && ids.includes(slot.parentId);
     db.prepare("DELETE FROM categories WHERE id = ?").run(id);
     // A rule only loses this action; one with nothing left to do goes
-    db.prepare("DELETE FROM rules WHERE category_id IS NULL AND edits = '[]'").run();
+    db.prepare("DELETE FROM rules WHERE category_id IS NULL AND edits = '[]' AND link_query IS NULL AND create_account_id IS NULL").run();
     renumber(db, cat.parentId, keep ? order.map((x) => (x === id ? "none" : x)) : order.filter((x) => x !== id));
     return cat;
 }

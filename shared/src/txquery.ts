@@ -1,6 +1,6 @@
 // Search syntax of the transaction list and of category rules: words, quoted phrases, wildcards
-// (* ?), fields (gegenseite: zweck: umsatzart: iban: konto: kategorie: betrag: datum: ist:, also in
-// English: counterparty: purpose: type: account: category: amount: date: is:), comparisons
+// (* ?), fields (gegenseite: zweck: umsatzart: iban: mandat: konto: kategorie: betrag: datum: ist:, also
+// in English: counterparty: purpose: type: mandate: account: category: amount: date: is:), comparisons
 // (> >= < <= =) for amounts and dates (absolute, partial or relative), UND / ODER / NICHT (or
 // AND / OR / NOT, upper case only), "-" for NICHT and parentheses. Whitespace between terms means
 // UND; UND binds stronger than ODER.
@@ -31,7 +31,7 @@ export function quoteTxQueryValue(s: string): string {
     return `"${s.replace(/[\\"]/g, "\\$&")}"`;
 }
 
-type TextField = "counterparty" | "remittance" | "bookingText" | "iban" | "account" | "category" | "amount";
+type TextField = "counterparty" | "remittance" | "bookingText" | "iban" | "mandate" | "account" | "category" | "amount";
 type Cmp = ">" | ">=" | "<" | "<=" | "=";
 
 export type TxQueryNode =
@@ -79,6 +79,8 @@ export interface TxQueryTarget {
     remittanceEdited: string;
     bookingText: string;
     iban: string;
+    /** SEPA mandate of a direct debit, folded without spaces; only `mandat:` searches it. */
+    mandate: string;
     amountText: string;
     amount: number;
     category: string;
@@ -120,6 +122,8 @@ export interface TxQueryInput {
     /** Kind of booking the bank names ("Lastschrift" …); only `umsatzart:` searches it. */
     bookingText?: string;
     iban: string | null;
+    /** SEPA mandate of a direct debit; only `mandat:` searches it. */
+    mandateId?: string | null;
     /** Cents, signed. */
     amount: number;
     /** Name of the own category, "" without one. */
@@ -154,6 +158,7 @@ export function toTxQueryTarget(t: TxQueryInput): TxQueryTarget {
         remittanceEdited: foldText(t.remittanceEdited ?? ""),
         bookingText: foldText(t.bookingText ?? ""),
         iban: compact(t.iban),
+        mandate: compact(t.mandateId ?? null),
         amountText: foldText(formatCents(Math.abs(t.amount))),
         amount: t.amount,
         category: foldText(t.category),
@@ -179,7 +184,7 @@ export function matchTxQuery(node: TxQueryNode | null, t: TxQueryTarget, ref?: T
 /**
  * Matches several bookings as one (the two sides of a pair): each term holds when it fits one of
  * them, UND, ODER and NICHT join these results. `konto:a konto:b` finds a pair between a and b,
- * `-paypal` none with "paypal" on either side.
+ * `-bargeld` none with "bargeld" on either side.
  */
 export function matchTxQueryAny(node: TxQueryNode | null, targets: readonly TxQueryTarget[], ref?: TxQueryRef): boolean {
     if (!node) return true;
@@ -255,6 +260,8 @@ function matchTerm(node: Exclude<TxQueryNode, { k: "and" | "or" | "not" }>, t: T
                     return node.test(t.bookingText);
                 case "iban":
                     return node.testCompact(t.iban);
+                case "mandate":
+                    return node.testCompact(t.mandate);
                 case "account":
                     return t.accountPath.some(node.test) || (!!t.accountIban && node.testCompact(t.accountIban));
                 case "category":
@@ -459,6 +466,7 @@ const FIELDS: Record<string, TextField | "date" | "flag"> = {
     umsatzart: "bookingText",
     art: "bookingText",
     iban: "iban",
+    mandat: "mandate",
     konto: "account",
     kategorie: "category",
     kat: "category",
@@ -472,6 +480,7 @@ const FIELDS_EN: Record<string, TextField | "date" | "flag"> = {
     counterparty: "counterparty",
     purpose: "remittance",
     type: "bookingText",
+    mandate: "mandate",
     account: "account",
     category: "category",
     cat: "category",

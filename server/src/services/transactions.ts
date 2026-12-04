@@ -9,6 +9,7 @@ import {
     RULE_FIELD_LIMITS,
     type AccountScope,
     type CounterRole,
+    type Mandate,
     type Transaction,
     type TransactionList,
     type TxEdit,
@@ -18,7 +19,7 @@ import {
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, conflict, notFound } from "../http/errors.js";
-import { accountClosed, accountsInScope, balanceAt, getAccount, keepBankBalance, requireAccount, requireOffline } from "./accounts.js";
+import { accountClosed, accountsInScope, balanceAt, getAccount, keepBankBalance, requireAccount, requireCounterTarget, requireOffline } from "./accounts.js";
 import { descendantIds, getSlot } from "./categories.js";
 import { queryTargets } from "./querytarget.js";
 
@@ -48,6 +49,9 @@ interface TxRow {
     counter_created: number;
     counter_auto: number;
     counter_rule_id: number | null;
+    counter_edited: number;
+    counter_dropped_at: string | null;
+    counter_dropped_account_id: number | null;
     /** Name of the rule that linked the pair, or its query when it has none. */
     counter_rule_name: string | null;
     /** counter_created of the other side; null without one. */
@@ -147,6 +151,8 @@ export const toTransaction = (r: TxRow): Transaction => ({
     counterAccountId: r.partner_account_id,
     counterAuto: r.counter_transaction_id !== null && r.counter_auto === 1,
     counterRule: r.counter_transaction_id !== null && r.counter_rule_id !== null && r.counter_rule_name !== null ? { id: r.counter_rule_id, name: r.counter_rule_name } : null,
+    counterEdited: r.counter_transaction_id !== null && r.counter_created === 1 && r.counter_edited === 1,
+    counterDropped: r.counter_dropped_at === null ? null : { at: r.counter_dropped_at, accountId: r.counter_dropped_account_id },
     isReturn: r.is_return === 1,
     returnReason: r.return_reason,
     returnOfId: r.return_of_id,
@@ -381,6 +387,7 @@ export function setCountingValues(db: Db, id: number, amount: number, bookingDat
 export function updateTransaction(db: Db, id: number, input: Partial<ManualInput>): Transaction {
     const tx = getTransaction(db, id);
     requireLive(tx);
+    markCounterEdited(db, id);
     if (tx.source === "manual") updateManual(db, tx, input);
     else {
         if (MANUAL_ONLY.some((k) => input[k] !== undefined)) throw badRequest("Bei diesem Umsatz lassen sich nur Datum und Betrag ändern.", "not_manual");
@@ -502,6 +509,7 @@ export function setTransactionEdit(db: Db, id: number, field: TxEditField, value
         `INSERT INTO transaction_edits (transaction_id, field, value, source) VALUES (?, ?, ?, 'manual')
          ON CONFLICT (transaction_id, field) DO UPDATE SET value = excluded.value, source = 'manual'`,
     ).run(id, field, clean === bank ? null : clean);
+    markCounterEdited(db, id);
     return getTransaction(db, id);
 }
 
@@ -509,6 +517,7 @@ export function setTransactionEdit(db: Db, id: number, field: TxEditField, value
 export function clearTransactionEdit(db: Db, id: number, field: TxEditField): Transaction {
     getTransaction(db, id);
     db.prepare("DELETE FROM transaction_edits WHERE transaction_id = ? AND field = ?").run(id, field);
+    markCounterEdited(db, id);
     return getTransaction(db, id);
 }
 
@@ -518,6 +527,7 @@ export function assignCategory(db: Db, ids: number[], categoryId: number | null)
     for (const id of ids) {
         if (!db.prepare("SELECT id FROM transactions WHERE id = ?").get(id)) continue;
         setCategory(db, id, categoryId, "manual");
+        markCounterEdited(db, id);
         changed++;
     }
     return changed;
@@ -527,31 +537,63 @@ export function assignCategory(db: Db, ids: number[], categoryId: number | null)
 
 const HAS_COUNTER = "Dieser Umsatz hat schon eine Gegenbuchung.";
 
+/** A counter booking MBM made counts as changed by hand from now on (see `dropCountersOfReturns`). */
+function markCounterEdited(db: Db, id: number): void {
+    db.prepare("UPDATE transactions SET counter_edited = 1 WHERE id = ? AND counter_created = 1 AND counter_transaction_id IS NOT NULL").run(id);
+}
+
 /**
- * Books the opposite amount of `txId` in the offline account `offlineId` (e.g. a cash withdrawal
- * from the current account → cash). Both get `categoryId`; without one the booking keeps its own
- * and the counter booking has none.
+ * Books the opposite amount of `tx` in `target` and links the two: on the day of `tx`, with the
+ * name of its account as counterparty and its purpose (the bank's) as purpose. On an account with a
+ * bank balance, the balance stays the bank's. Returns the id of the counter booking.
  */
-export function createCounter(db: Db, txId: number, offlineId: number, userId: number | null, categoryId: number | null): Transaction {
-    const tx = getTransaction(db, txId);
-    requireLive(tx);
-    const target = requireOffline(db, offlineId);
-    if (tx.accountId === offlineId) throw badRequest("Die Gegenbuchung muss in einem anderen Konto liegen.");
-    if (tx.counterTransactionId) throw conflict(HAS_COUNTER, "has_counter");
+function insertCounter(db: Db, tx: Transaction, targetId: number, userId: number | null, ruleId: number | null): number {
     const source = requireAccount(db, tx.accountId);
-    if (categoryId) requireCategory(db, categoryId);
     const id = Number(
         db.prepare(
-            `INSERT INTO transactions (account_id, booking_date, value_date, amount, counterparty_name, remittance, status, first_seen_at, source, counter_transaction_id, counter_created, created_by)
-             VALUES (?, ?, ?, ?, ?, ?, 'booked', ?, 'manual', ?, 1, ?)`,
-        ).run(target.id, tx.bookingDate, tx.bookingDate, -tx.amount, source.name, tx.remittance || tx.counterpartyName, nowIso(), tx.id, userId).lastInsertRowid,
+            `INSERT INTO transactions (account_id, booking_date, value_date, amount, counterparty_name, remittance, status, first_seen_at, source, counter_transaction_id, counter_created, counter_rule_id, created_by)
+             VALUES (?, ?, ?, ?, ?, ?, 'booked', ?, 'manual', ?, 1, ?, ?)`,
+        ).run(targetId, tx.bookingDate, tx.bookingDate, -tx.amount, source.name, tx.remittance || tx.counterpartyName, nowIso(), tx.id, ruleId, userId).lastInsertRowid,
     );
-    db.prepare("UPDATE transactions SET counter_transaction_id = ?, counter_created = 0, counter_auto = 0, counter_rule_id = NULL WHERE id = ?").run(id, tx.id);
+    db.prepare("UPDATE transactions SET counter_transaction_id = ?, counter_created = 0, counter_auto = 0, counter_rule_id = ?, counter_dropped_at = NULL, counter_dropped_account_id = NULL WHERE id = ?").run(
+        id,
+        ruleId,
+        tx.id,
+    );
+    keepBankBalance(db, targetId, -tx.amount);
+    return id;
+}
+
+/**
+ * Books the opposite amount of `txId` in `targetId`, an account that accepts counter bookings
+ * (e.g. a cash withdrawal from the current account → cash). Both get `categoryId`; without one the
+ * booking keeps its own and the counter booking has none.
+ */
+export function createCounter(db: Db, txId: number, targetId: number, userId: number | null, categoryId: number | null): Transaction {
+    const tx = getTransaction(db, txId);
+    requireLive(tx);
+    const target = requireCounterTarget(db, targetId);
+    if (tx.accountId === targetId) throw badRequest("Die Gegenbuchung muss in einem anderen Konto liegen.");
+    if (tx.counterTransactionId) throw conflict(HAS_COUNTER, "has_counter");
+    if (categoryId) requireCategory(db, categoryId);
+    const id = insertCounter(db, tx, target.id, userId, null);
     if (categoryId !== null) {
         setCategory(db, id, categoryId, "auto");
         setCategory(db, tx.id, categoryId, "auto");
     }
     return getTransaction(db, id);
+}
+
+/**
+ * The action "Gegenbuchung anlegen" of rule `ruleId`: books the counter booking of `txId` in
+ * `targetId` with the rule's category, which the booking has from the same rule already. The caller
+ * has checked that the booking and the account fit (`rulecreate.ts`).
+ */
+export function createCounterByRule(db: Db, txId: number, targetId: number, ruleId: number, categoryId: number | null): number {
+    const id = insertCounter(db, getTransaction(db, txId), targetId, null, ruleId);
+    if (categoryId !== null)
+        db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) SELECT id, ?, amount, 'rule', ? FROM transactions WHERE id = ?").run(categoryId, ruleId, id);
+    return id;
 }
 
 const cleanIbanSql = (column: string) => `UPPER(REPLACE(${column}, ' ', ''))`;
@@ -695,6 +737,24 @@ export function payees(db: Db, accountId?: number): { name: string; iban: string
         )
         .all(...(accountId ? [accountId] : [])) as { name: string; iban: string | null; uses: number }[];
     return rows.map(({ name, iban, uses }) => ({ name, iban, uses }));
+}
+
+/**
+ * The SEPA mandates of the stored bookings, one per mandate, creditor and account, most used first:
+ * the counterparty their debits name most often and the days of the first and last one.
+ */
+export function mandates(db: Db): Mandate[] {
+    return db
+        .prepare(
+            `SELECT t.mandate_id AS mandateId, t.creditor_id AS creditorId, t.account_id AS accountId, count(*) AS count,
+                    MIN(${BANK_DAY}) AS first, MAX(${BANK_DAY}) AS last,
+                    (SELECT COALESCE(NULLIF(x.ultimate_party, ''), x.counterparty_name) AS name FROM transactions x
+                     WHERE x.mandate_id = t.mandate_id AND x.creditor_id = t.creditor_id AND x.account_id = t.account_id AND x.${LIVE}
+                     GROUP BY name ORDER BY count(*) DESC, name LIMIT 1) AS counterparty
+             FROM transactions t WHERE t.mandate_id <> '' AND t.${LIVE}
+             GROUP BY t.mandate_id, t.creditor_id, t.account_id ORDER BY count DESC, last DESC LIMIT 500`,
+        )
+        .all() as Mandate[];
 }
 
 // ---------- Figures ----------

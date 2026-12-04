@@ -276,6 +276,7 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
     });
 
     handle(app, ctx, routes.payees, ({ db, query }) => tx.payees(db, query.accountId));
+    handle(app, ctx, routes.mandates, ({ db }) => tx.mandates(db));
 
     handle(app, ctx, routes.series, ({ db, query }) => ({
         points: tx.balanceSeries(db, query.scope, query.days, query.range, todayIso(), { from: query.from, to: query.to }),
@@ -367,7 +368,8 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
             if (n) logActivity(db, actor, "rules_applied", null, `${n} Umsätze`);
             return n;
         })();
-        if (changed) events.changed("transactions", "categories", "rules", "activity");
+        // Counter bookings the run made change balances
+        if (changed) events.changed("accounts", "transactions", "categories", "rules", "activity");
         return { changed };
     });
 

@@ -14,6 +14,8 @@ export interface QueryRow {
     counterparty_name: string;
     ultimate_party: string;
     counterparty_iban: string | null;
+    /** SEPA mandate; "" or missing without one. */
+    mandate_id?: string;
     remittance: string;
     booking_text: string;
     category_id: number | null;
@@ -75,6 +77,7 @@ export function queryTargets(db: Db): (row: QueryRow) => TxQueryTarget {
             remittanceEdited: r.edit_remittance ?? null,
             bookingText: r.booking_text,
             iban: r.counterparty_iban,
+            mandateId: r.mandate_id ?? null,
             amount: r.amount,
             category: r.category_id ? (cats.get(r.category_id)?.name ?? "") : "",
             categoryPath: pathOf(cats, r.category_id ?? slotParent, catPaths),
