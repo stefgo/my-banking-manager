@@ -14,6 +14,7 @@ import { copyText } from "../lib/clipboard";
 import { markTxs } from "../lib/unread";
 import { canPurge, confirmPurge, restoreTx } from "../lib/purge";
 import { ui, useUi } from "../lib/ui";
+import { useShowTx } from "../lib/useShowTx";
 import { INSPECTOR_QUERY, useMedia } from "../lib/media";
 import { Button } from "../components/common";
 import { CatTile, Ic, Sym } from "../components/icons";
@@ -52,6 +53,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
     const fundingPartner = useTxById(fundingLink);
     const canTransfer = (useTransferAccounts().data ?? []).length > 0;
     const startTransfer = useStartTransfer();
+    const showTx = useShowTx();
     // The rule offer belongs to the booking it was made for
     const [offerFor, setOfferFor] = useState<{ tx: number; category: number } | null>(null);
     const offer = offerFor?.tx === id ? offerFor.category : null;
@@ -184,7 +186,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                         {returnLink !== null &&
                             row(
                                 tx.returnOfId !== null ? "Rückgabe von" : "Zurückgegeben durch",
-                                <button className="link" onClick={() => ui.openTx(returnLink)}>
+                                <button className="link" onClick={() => showTx({ id: returnLink, accountId: returnPartner?.accountId })}>
                                     {returnPartner ? (
                                         <>
                                             {dateText(returnPartner.bookingDate)} · <span className="amt">{fmtSigned(returnPartner.amount)}</span>
@@ -197,7 +199,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                         {tx.fundedById !== null &&
                             row(
                                 fundingPartner?.bookingText || "Abbuchung",
-                                <button className="link" onClick={() => ui.openTx(tx.fundedById)}>
+                                <button className="link" onClick={() => showTx({ id: tx.fundedById, accountId: fundingPartner?.accountId })}>
                                     {fundingPartner ? (
                                         <>
                                             <span className="amt">{fmtSigned(fundingPartner.amount)}</span> · {fundingPartner.counterpartyName}
@@ -210,7 +212,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                         {tx.fundingOfId !== null &&
                             row(
                                 "Für Zahlung",
-                                <button className="link" onClick={() => ui.openTx(tx.fundingOfId)}>
+                                <button className="link" onClick={() => showTx({ id: tx.fundingOfId, accountId: fundingPartner?.accountId })}>
                                     {fundingPartner ? (
                                         <>
                                             {shownParty(fundingPartner) || dateText(fundingPartner.bookingDate)} · <span className="amt">{fmtSigned(fundingPartner.amount)}</span>
@@ -263,7 +265,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                             row(
                                 "Gegenbuchung",
                                 <>
-                                    <button className="link" onClick={() => ui.openTx(tx.counterTransactionId)}>
+                                    <button className="link" onClick={() => showTx({ id: tx.counterTransactionId, accountId: partner?.accountId })}>
                                         {accounts.find((a) => a.id === partner?.accountId)?.name ?? "anderes Konto"}
                                         {partner && <> · <span className="amt">{fmtSigned(partner.amount)}</span></>}
                                     </button>

@@ -93,5 +93,12 @@ Nothing inside an HTML comment is published.
 - **Details auf breiten Bildschirmen:** Öffnest du die Details eines Umsatzes oder Auftrags, bleibt die
   Seite stehen, solange rechts daneben Platz ist. Bisher rückte sie ganz nach rechts an die Details, auf
   einem 4K-Bildschirm um mehr als 700 Pixel.
+- **Details nur zum ausgewählten Umsatz der Liste:** Die Details eines Umsatzes sind nur noch offen, solange
+  er in der Umsatzliste steht und dort ausgewählt ist. Fällt er heraus, etwa durch eine neue Kategorie in einer
+  Kategorieansicht, eine Bearbeitung, die die Suche nicht mehr trifft, oder einen Abruf, schließen sie sich.
+  „Gegenbuchung“, „Rückgabe von“, „Zurückgegeben durch“, „Abbuchung“ und „Für Zahlung“ wechseln zum Konto der
+  anderen Buchung, mit Zeitraum „Alle“ und ohne Suche und Filter, und wählen sie dort aus; steht sie schon in
+  der Liste, bleibt diese. In der Karte „Letzte Umsätze“ ist der geöffnete Umsatz markiert, und seine Details
+  schließen sich, sobald er nicht mehr in der Karte steht.
 - **Reihenfolge in der Seitenleiste:** „Suchen“ steht jetzt etwas abgesetzt unter der Navigation:
   Übersicht, Umsätze, Überweisen, Aufträge, Suchen. Das gilt auch für die eingeklappte Symbolleiste.

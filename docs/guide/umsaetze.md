@@ -67,9 +67,12 @@ sie im Format zuordnest. Umsätze, die schon vorher gespeichert waren, bekommen 
 Kundenreferenz, wenn ein [Abruf](konten.md#abrufen) sie noch einmal holt, also ab zwei Wochen vor
 dem letzten Abruf. Ältere Umsätze behalten sie leer.
 
-Die Details bleiben offen, solange der Umsatz in der gezeigten Liste steht. Wechselst du das Konto
-oder änderst Suche oder Filter und der Umsatz fällt heraus, schließen sie sich. Änderst du in einer
-Kategorieansicht die Kategorie, bleiben sie offen, damit du noch eine Regel anlegen kannst.
+Die Details sind nur offen, solange der Umsatz in der gezeigten Liste steht und dort ausgewählt ist.
+Fällt er heraus, schließen sie sich: wenn du das Konto wechselst oder Suche oder Filter änderst, aber
+auch wenn du in einer Kategorieansicht die Kategorie änderst, eine Bearbeitung die Suche nicht mehr
+trifft oder ein Abruf die Liste ändert. Springst du in den Details zu einer anderen Buchung, etwa zur
+Gegenbuchung oder zur Rückgabe, wechselt die Liste zu deren Konto, mit Zeitraum „Alle“ und ohne Suche
+und Filter, und wählt sie dort aus. Steht die Buchung schon in der gezeigten Liste, bleibt diese.
 
 Bei Kartenzahlungen meldet die Bank als Gegenseite oft nur den Abwickler, etwa eine Landesbank, und
 den Händler als **abweichenden Empfänger**. MBM zeigt dann in Liste und Titel den Händler. In den
