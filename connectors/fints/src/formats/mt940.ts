@@ -13,15 +13,24 @@ export function parseMt940(data: string | Uint8Array, status: "booked" | "pendin
     const out: Transaction[] = [];
     let currency = "EUR";
     let current: Transaction | null = null;
+    // The fields of the current booking as they came, kept as its raw data
+    let fieldsText = "";
     for (const field of fields(text)) {
         if (field.tag === "61") {
             current = parse61(field.value, currency, status);
-            if (current) out.push(current);
+            if (current) {
+                fieldsText = `:61:${field.value}`;
+                current.raw = { format: "mt940", data: fieldsText };
+                out.push(current);
+            }
             continue;
         }
         // A :86: belongs to the :61: right before it. One after the closing balance (:62F:,
         // :64:, …) is information on the whole statement and must not overwrite the last booking.
-        if (field.tag === "86" && current) apply86(current, field.value);
+        if (field.tag === "86" && current) {
+            apply86(current, field.value);
+            current.raw = { format: "mt940", data: `${fieldsText}\n:86:${field.value}` };
+        }
         current = null;
         if (field.tag === "60F" || field.tag === "60M" || field.tag === "34F") {
             const m = /^[CD]?\d{0,6}([A-Z]{3})/.exec(field.value);

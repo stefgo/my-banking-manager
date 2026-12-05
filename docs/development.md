@@ -58,6 +58,12 @@ dann Konnektor neu starten) zu jeder Nachricht eine Zeile auf stderr: Segmente m
 Rückmeldecodes und die Form der UPD (Anzahl Konten, ob Kontonummer/IBAN vorhanden). Inhalte wie
 Namen, Nummern, Beträge oder Rückmeldetexte erscheinen nicht.
 
+Was die Bank zu einem Umsatz geliefert hat, gibt jeder Konnektor in `raw` mit (`ConnectorRaw`:
+`format` und `data`; `fints`: `mt940`, `camt`, `kku`; `enablebanking`: der Umsatz der API). Der
+Server legt es unverändert in `transactions.raw` ab, beim CSV-Import die Zeile der Datei
+(`services/rawdata.ts`), und wertet es nie aus. Zu sehen ist es in den technischen Werten eines
+Umsatzes. Was der Server braucht, kommt als eigenes Feld, etwa die Marken `declined` und `transfer`.
+
 ### Enable Banking lokal
 
 Der Konnektor `connectors/enablebanking` spricht PSD2 über Enable Banking (Routen `/v1/psd2/…` des
@@ -85,7 +91,7 @@ Socket) und eingebaut in `mbm-server-full`.
   Vorzeichen aus `credit_debit_indicator`; geplante Umsätze fallen weg; andere Währungen als die des
   Kontos werden gezählt, nicht übernommen). Abgelehnte (`RJCT`) und abgebrochene (`CNCL`) Zahlungen
   kommen als gebuchte Umsätze mit der Marke `declined` (`rejected` / `cancelled`); der Server legt
-  sie in `raw` ab und nimmt sie in den Fingerabdruck auf. Eine Paarung mit Erstattungen gibt es nicht.
+  sie in der Spalte `declined` ab und nimmt sie in den Fingerabdruck auf. Eine Paarung mit Erstattungen gibt es nicht.
 - `src/testing/`: ein simuliertes Enable Banking für die Tests von Konnektor und Server.
 - Ohne Startdatum holt `psd2Transactions` mit `strategy=longest` so weit zurück, wie die Bank
   erlaubt (PayPal: zwei Jahre).

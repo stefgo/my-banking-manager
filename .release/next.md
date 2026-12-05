@@ -103,6 +103,9 @@ Nothing inside an HTML comment is published.
   Details eines Umsatzes den aufklappbaren Abschnitt „Technische Werte“: alles, was MBM zu der Buchung
   gespeichert hat, mit den Namen der Datenbank, dazu `raw`, die Anteile an Kategorien und die Änderungen an
   Gegenseite und Zweck. „Als JSON kopieren“ legt alles in die Zwischenablage. Der Schalter ist anfangs aus.
+  `raw` enthält jetzt, was die Bank (PSD2, MT940, camt, Kreditkarte) oder die CSV-Datei zu der Buchung geliefert
+  hat, unverändert. Bisher war es eine Auswahl von Werten, die auch in eigenen Spalten stehen. Ältere Buchungen
+  bekommen es beim nächsten Abruf, solange die Bank sie noch liefert. Früher importierte Buchungen bleiben ohne.
 
 ### Verbessert
 

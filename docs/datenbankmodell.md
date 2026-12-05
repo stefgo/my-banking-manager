@@ -381,7 +381,7 @@ Eine Buchung, von der Bank abgerufen (bank), aus einer CSV-Datei (import) oder v
 | `remittance` | TEXT | `NOT NULL` `DEFAULT ''` | Verwendungszweck. |
 | `end_to_end_id` | TEXT |  | End-to-End-ID der Bank. Nur sie verknüpft eine Buchung mit einer Überweisung. |
 | `status` | TEXT | `NOT NULL` `CHECK booked / pending` | Gebucht oder vorgemerkt. Ein Abruf ersetzt alle vorgemerkten Buchungen der Bank. |
-| `raw` | TEXT |  | JSON: was der Konnektor geliefert hat, dazu seine Marke `transfer` (PayPal: `repayment`, `credit`, `payout`) und seine Marke `declined` (`rejected` / `cancelled`: von der Bank als abgelehnt bzw. abgebrochen gemeldet, trotzdem gebucht; *seit 0031*). |
+| `raw` | TEXT |  | JSON: was die Bank oder die Datei zu der Buchung geliefert hat, unverändert, mit `format` und `data`. `enablebanking`: der Umsatz der PSD2-API; `mt940`: die Felder `:61:` und `:86:` als Text; `camt`: der Eintrag `Ntry`, wie der XML-Parser ihn liefert; `kku`: die Bestandteile einer Kreditkartenbuchung; `csv`: Zeilennummer und Zellen der Datei als Paare aus Spaltenkopf und Wert. Über 64 KiB nur `format` und `omitted: too_large`. Der Server wertet es nie aus, die Umsatzdetails zeigen es unter „Technische Angaben“. NULL bei Buchungen von Hand und solchen von vor *0032*, bis die Bank sie erneut liefert. |
 | `first_seen_at` | TEXT | `NOT NULL` | Wann MBM die Buchung zuerst gesehen hat. |
 | `source` | TEXT | `NOT NULL` `CHECK bank / manual / import` | Herkunft. |
 | `import_id` | INTEGER | `→ imports SET NULL` | Der Import, aus dem sie stammt. |
@@ -410,6 +410,8 @@ Eine Buchung, von der Bank abgerufen (bank), aus einer CSV-Datei (import) oder v
 | `counter_edited` | INTEGER | `NOT NULL` `DEFAULT 0` | An einer Gegenbuchung, die MBM angelegt hat: 1, sobald ein Benutzer sie geändert hat (Betrag, Tag, Texte, Kategorie). Dann bleibt sie bei einer Rücklastschrift stehen. *Seit 0027.* |
 | `counter_dropped_at` | TEXT |  | An einer zurückgegebenen Buchung: wann MBM die Gegenbuchung, die es für sie angelegt hatte, wegen der Rücklastschrift gelöscht hat; NULL: nie. *Seit 0027.* |
 | `counter_dropped_account_id` | INTEGER | `→ accounts SET NULL` | Ebenso: das Konto, in dem diese Gegenbuchung lag. *Seit 0027.* |
+| `declined` | TEXT | `NOT NULL` `DEFAULT ''` `CHECK '' / rejected / cancelled` | Marke des Konnektors: von der Bank als abgelehnt bzw. abgebrochen gemeldet, trotzdem gebucht. Geht in den Fingerprint ein. *Seit 0032*, vorher in `raw`. |
+| `transfer` | TEXT | `NOT NULL` `DEFAULT ''` `CHECK '' / repayment / credit / payout` | Marke des Konnektors für eine Bewegung zwischen eigenen Töpfen (PayPal: Rückzahlung von „Später bezahlen“, andere Gutschrift aus Kredit, Auszahlung aufs Bankkonto). *Seit 0032*, vorher in `raw`. |
 
 **Indizes:**
 
@@ -804,6 +806,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0029-balance-history` | balance_history: der Saldo der Bank je Konto und Tag, beginnend mit dem Wert aus `balances`. |
 | `0030-voided-hint` | Die Marke `refund` in `transactions.raw` wird zum Hinweis `voided` ohne Tag; der Buchungstext „Erstattung zu abgelehnter Zahlung“ wird wieder „Erstattung“. |
 | `0031-declined-payments` | accounts.refetch_from: Konten von PSD2-Zugängen werden einmal ab ihrem ältesten Bank-Tag abgerufen, damit die als abgelehnt gemeldeten Zahlungen nachkommen. Der Hinweis `voided` in `transactions.raw` entfällt. |
+| `0032-transaction-marks` | transactions.declined und transfer: die Marken des Konnektors als eigene Spalten, aus `raw` übernommen. `raw` wird geleert und enthält danach, was die Bank oder die CSV-Datei zu der Buchung geliefert hat. |
 
 ## Diese Seite pflegen
 

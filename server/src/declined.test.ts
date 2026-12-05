@@ -87,11 +87,11 @@ describe("payment reported as rejected", () => {
         expect(await list()).toHaveLength(0);
     });
 
-    it("ignores the hint voided of older connectors and what is no mark", async () => {
+    it("ignores the hint voided of older connectors and keeps nothing else as a mark", async () => {
         fetched([tx("2026-10-28", 1650, "A", { voided: { date: "2026-10-24", status: "rejected" } }), tx("2026-10-29", -700, "B")]);
-        db().prepare("UPDATE transactions SET raw = json_set(raw, '$.declined', 'weg') WHERE counterparty_name = 'B'").run();
+        expect(() => db().prepare("UPDATE transactions SET declined = 'weg' WHERE counterparty_name = 'B'").run()).toThrow(/CHECK/);
         const items = await list();
         expect(items.map((i) => i.declined)).toEqual([null, null]);
-        expect(db().prepare("SELECT COUNT(*) AS n FROM transactions WHERE json_extract(raw, '$.voided') IS NOT NULL").get()).toEqual({ n: 0 });
+        expect(db().prepare("SELECT declined FROM transactions ORDER BY id").all()).toEqual([{ declined: "" }, { declined: "" }]);
     });
 });

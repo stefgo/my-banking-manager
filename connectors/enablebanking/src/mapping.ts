@@ -275,6 +275,7 @@ export function connectorTransaction(t: EbTransaction, accountCurrencyCode: stri
             transfer: own?.transfer ?? null,
             declined,
             voided: null,
+            raw: { format: "enablebanking", data: t },
             ...(own ? { bookingText: own.bookingText } : {}),
             ...(own?.counterpartyName ? { counterpartyName: own.counterpartyName } : {}),
         },
