@@ -229,7 +229,7 @@ describe("connectorTransactions", () => {
         bank_transaction_code: { code: "PAYMENT", sub_code: sub },
     });
 
-    it("marks the refund of a rejected payment of the same counterparty, on the day or later", () => {
+    it("hints at the rejected or cancelled payment a refund of the same counterparty may give back, keeping PayPal's text", () => {
         const { transactions } = connectorTransactions(
             [
                 base("4", "2026-11-20", "CRDT", "BOOK", "Shop C", "REFUND"),
@@ -240,9 +240,9 @@ describe("connectorTransactions", () => {
             "EUR",
             TODAY,
         );
-        expect(transactions.map((t) => [t.bankReference, t.transfer, t.bookingText])).toEqual([
-            ["4", "refund", "Erstattung zu abgelehnter Zahlung"],
-            ["3", "refund", "Erstattung zu abgelehnter Zahlung"],
+        expect(transactions.map((t) => [t.bankReference, t.transfer, t.bookingText, t.voided])).toEqual([
+            ["4", null, "Erstattung", { date: "2026-11-05", status: "rejected" }],
+            ["3", null, "Erstattung", { date: "2026-11-05", status: "cancelled" }],
         ]);
     });
 
@@ -258,7 +258,15 @@ describe("connectorTransactions", () => {
             "EUR",
             TODAY,
         );
-        expect(transactions.map((t) => t.transfer)).toEqual([null, null, null, null]);
+        expect(transactions.map((t) => t.voided)).toEqual([null, null, null, null]);
+    });
+
+    it("looks 45 days back, the day of the payment included", () => {
+        const at = (day: string) => connectorTransactions([base("2", day, "CRDT", "BOOK", "Shop C", "REFUND"), base("1", "2026-11-05", "DBIT", "RJCT", "Shop C")], "EUR", TODAY).transactions[0]!.voided;
+        expect(at("2026-11-05")).toEqual({ date: "2026-11-05", status: "rejected" });
+        expect(at("2026-12-20")).toEqual({ date: "2026-11-05", status: "rejected" });
+        expect(at("2026-12-21")).toBeNull();
+        expect(at("2026-11-04")).toBeNull();
     });
 
     it("gives one rejected payment to one refund only, the earliest", () => {
@@ -267,9 +275,9 @@ describe("connectorTransactions", () => {
             "EUR",
             TODAY,
         );
-        expect(transactions.map((t) => [t.bankReference, t.transfer])).toEqual([
+        expect(transactions.map((t) => [t.bankReference, t.voided?.date ?? null])).toEqual([
             ["3", null],
-            ["2", "refund"],
+            ["2", "2026-11-05"],
         ]);
     });
 
@@ -284,7 +292,7 @@ describe("connectorTransactions", () => {
             TODAY,
             "2026-11-10",
         );
-        expect(transactions.map((t) => [t.bankReference, t.transfer])).toEqual([["3", "refund"]]);
+        expect(transactions.map((t) => [t.bankReference, t.voided])).toEqual([["3", { date: "2026-11-01", status: "rejected" }]]);
         expect(foreignCurrency).toBe(0);
     });
 });

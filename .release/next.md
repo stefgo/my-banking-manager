@@ -73,6 +73,13 @@ Nothing inside an HTML comment is published.
   Auswahlleiste. MBM bucht im selben Konto den entgegengesetzten Betrag als „Unbekannt“ und verknüpft beide. Der
   Saldo bleibt der der Bank, der Verlauf davor stimmt; der Umsatz behält seine Kategorie, der Ausgleich bekommt eine,
   die nicht in Auswertungen zählt. Nur bei Konten mit Saldo von der Bank. `ist:ausgeglichen` findet beide Seiten.
+- **Erstattung zu abgelehnter Zahlung nur noch als Hinweis:** Kommt bei PayPal eine Gutschrift derselben Gegenseite
+  über denselben Betrag bis 45 Tage nach einer abgelehnten oder abgebrochenen Zahlung, zeigen die Details der
+  Gutschrift „Zu einer abgelehnten Zahlung?“ mit dem Tag der Zahlung und „Zahlungen über denselben Betrag zeigen“.
+  Ob sie zu einer gebuchten Zahlung gehört und zählt, entscheidest du. Der Buchungstext bleibt der von PayPal
+  („Erstattung“), auch bei den schon erkannten Gutschriften, die den Hinweis ohne Tag behalten. Eine Regel mit
+  `umsatzart:"erstattung zu abgelehnter"` trifft nichts mehr; vergebene Kategorien bleiben. `ist:abgelehnt` findet
+  diese Gutschriften.
 - **Rücklastschrift entfernt angelegte Gegenbuchung:** Gibt die Bank eine Lastschrift zurück, für die MBM eine
   Gegenbuchung angelegt hat (von Hand oder per Regel), entfernt MBM diese, denn das Geld ist nie angekommen. Die
   Details der Lastschrift nennen das. Hast du die Gegenbuchung geändert, bleibt sie, und die Details bieten
@@ -105,11 +112,9 @@ Nothing inside an HTML comment is published.
   `konto:giro konto:paypal`. Die Suche beim Verknüpfen achtet nicht mehr auf Akzente und ß.
 - **Kategorien nur noch über Regeln:** Der Abruf gibt Überweisungen zwischen eigenen Konten und Buchungen bei PayPal
   keine Kategorie mehr von selbst; die Einstellung „Vorbelegung für Gegenbuchungen“ an den Kategorien entfällt. Regeln
-  gelten dafür jetzt auch für PayPals Rückzahlungen, Auszahlungen und
-  Erstattungen zu abgelehnten Zahlungen. Vergebene Kategorien bleiben. **Vor dem Update:** Lege je eigenem Konto eine
-  Regel mit seiner IBAN und der Kategorie „Umbuchung“ an, sonst zählen neue Überweisungen als Einnahme und Ausgabe. Für
-  PayPal brauchst du danach eine Regel wie `umsatzart:"erstattung zu abgelehnter"`; Auszahlungen deckt die Vorlage
-  aus „Regeln für PayPal …“ ab. Prüfe, ob eine allgemeinere
+  gelten dafür jetzt auch für PayPals Rückzahlungen und Auszahlungen. Vergebene Kategorien bleiben. **Vor dem Update:**
+  Lege je eigenem Konto eine Regel mit seiner IBAN und der Kategorie „Umbuchung“ an, sonst zählen neue Überweisungen als
+  Einnahme und Ausgabe. Für PayPal deckt die Vorlage aus „Regeln für PayPal …“ die Auszahlungen ab. Prüfe, ob eine allgemeinere
   Regel diese Buchungen nun trifft.
 - **PayPal nur noch über Regeln:** MBM ergänzt bei PayPal keine Abbuchungen von Girokonto oder Karte und keine
   Buchungen „Später bezahlen“ mehr; der automatische Abgleich mit PayPal entfällt. Das Update entfernt die bisher

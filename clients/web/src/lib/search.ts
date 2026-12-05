@@ -95,7 +95,7 @@ export type TxEntry =
     | { kind: "account"; scope: AccountScope }
     | { kind: "category"; cat: string }
     | { kind: "show"; search?: Partial<TxSearch> }
-    | { kind: "query"; q: string };
+    | { kind: "query"; q: string; scope?: AccountScope };
 
 /**
  * The URL filters of an entry and the new search text of its view (undefined: its own stays).
@@ -115,7 +115,7 @@ export function txEntry(e: TxEntry, kept: TxFilters = {}): { search: Partial<TxS
         case "show":
             return { search: withKept(e.search ?? {}), q: "" };
         case "query":
-            return { search: { range: "all" }, q: e.q.trim() };
+            return { search: { range: "all", ...(e.scope ? { scope: e.scope } : {}) }, q: e.q.trim() };
     }
 }
 

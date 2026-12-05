@@ -43,6 +43,7 @@ const HELP: Block[] = [
             ["ist:verknüpft", "nur Umsätze mit Gegenbuchung", "flag"],
             ["ist:autoverknüpft", "nur automatisch verknüpfte", "flag"],
             ["ist:ausgeglichen", "nur ausgeglichene und ihre Ausgleiche", "flag"],
+            ["ist:abgelehnt", "nur Gutschriften, die zu einer abgelehnten Zahlung gehören könnten", "flag"],
         ],
     },
     {

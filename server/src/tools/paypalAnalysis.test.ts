@@ -35,6 +35,7 @@ function row(accountId: number, day: number, amount: number, over: Partial<Row> 
         creditorId: "",
         isReturn: false,
         transfer: null,
+        voided: false,
         fundingOfId: null,
         counterId: null,
         counterAuto: false,
@@ -204,7 +205,7 @@ describe("refunds of rejected payments (E9)", () => {
         return lines.slice(from, to < 0 ? undefined : to);
     };
     const voided = (day: number, amount: number, shop: string, over: Partial<Row> = {}) =>
-        row(PAYPAL, day, amount, { counterparty: shop, transfer: "refund", bookingText: "Erstattung zu abgelehnter Zahlung", ...over });
+        row(PAYPAL, day, amount, { counterparty: shop, voided: true, bookingText: "Erstattung zu abgelehnter Zahlung", ...over });
 
     it("tells where their money came from: a debit with a counter booking MBM made, forwarded, or neither", () => {
         // Debit on the current account, and the counter booking the template made in PayPal

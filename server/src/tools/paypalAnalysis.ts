@@ -33,8 +33,10 @@ export interface Row {
     mandateId: string;
     creditorId: string;
     isReturn: boolean;
-    /** The connector's mark of a move of PayPal's own: repayment, credit, payout, refund. */
+    /** The connector's mark of a move of PayPal's own: repayment, credit, payout; refund from older connectors. */
     transfer: string | null;
+    /** The connector's hint at a rejected or cancelled payment this credit may give back. */
+    voided: boolean;
     /** Set on a booking MBM worked out for a PayPal payment. */
     fundingOfId: number | null;
     counterId: number | null;
@@ -147,7 +149,7 @@ function paypalKind(r: Row): PaypalKind {
     if (r.fundingOfId !== null) return "derived";
     if (r.counterCreated) return "created";
     if (r.transfer === "repayment" || r.transfer === "credit" || r.transfer === "payout") return r.transfer;
-    if (r.transfer === "refund") return "refund_rejected";
+    if (r.voided || r.transfer === "refund") return "refund_rejected";
     if (r.amount < 0) return "payment";
     // PayPal's German files call a refund received "Rückzahlung" as well; its repayments of Pay in 30 days carry the mark above
     return /erstattung|rückzahlung|refund/i.test(r.bookingText) ? "refund" : "income";

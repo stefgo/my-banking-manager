@@ -27,6 +27,7 @@ import { dropCounterDefault } from "./0024-drop-counter-default.js";
 import { infoDates } from "./0025-info-dates.js";
 import { paypalFromRules } from "./0028-paypal-from-rules.js";
 import { balanceHistory } from "./0029-balance-history.js";
+import { voidedHint } from "./0030-voided-hint.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -1024,5 +1025,39 @@ describe("0029-balance-history", () => {
         db.prepare("DELETE FROM balances WHERE account_id = 1").run();
         db.prepare("DELETE FROM accounts WHERE id = 1").run();
         expect(db.prepare("SELECT account_id AS a FROM balance_history").all()).toEqual([{ a: 2 }]);
+    });
+});
+
+describe("0030-voided-hint", () => {
+    let db: Database.Database;
+
+    beforeEach(() => {
+        db = before(voidedHint);
+        db.exec(`
+            INSERT INTO bank_connections (id, name, connector, bank_name, blz, fints_url, icon, color, created_at, aspsp, country) VALUES (1, 'PayPal', 'enablebanking', 'PayPal', '', '', 'wallet', 'blue', '${T0}', 'PayPal', 'DE');
+            INSERT INTO accounts (id, connection_id, external_id, kind, name, icon, color, position, created_at, refetch_all) VALUES (1, 1, 'P', 'giro', 'PayPal', 'wallet', 'blue', 0, '${T0}', 0);
+        `);
+        const tx = db.prepare("INSERT INTO transactions (id, account_id, booking_date, amount, counterparty_name, booking_text, status, raw, first_seen_at, source) VALUES (?, 1, '2026-10-28', ?, 'Laden', ?, 'booked', ?, ?, ?)");
+        tx.run(1, 1650, "Erstattung zu abgelehnter Zahlung", JSON.stringify({ bookingText: "Erstattung zu abgelehnter Zahlung", bankReference: "R1", transfer: "refund" }), T0, "bank");
+        tx.run(2, -2500, "Rückzahlung Später bezahlen", JSON.stringify({ bookingText: "Rückzahlung Später bezahlen", transfer: "repayment" }), T0, "bank");
+        tx.run(3, 900, "Erstattung", JSON.stringify({ bookingText: "Erstattung" }), T0, "bank");
+        tx.run(4, 400, "Erstattung zu abgelehnter Zahlung", null, T0, "import");
+        applyMigration(db, voidedHint);
+    });
+    afterEach(() => db.close());
+
+    it("turns the mark into a hint without day and status and gives back PayPal's booking text", () => {
+        const rows = db.prepare("SELECT id, booking_text AS text, raw FROM transactions ORDER BY id").all() as { id: number; text: string; raw: string | null }[];
+        expect(rows[0]).toMatchObject({ text: "Erstattung" });
+        expect(JSON.parse(rows[0]!.raw!)).toEqual({ bookingText: "Erstattung", bankReference: "R1", voided: { date: null, status: null } });
+        // Other marks, bookings without a mark and imported ones stay as they are
+        expect(rows[1]).toMatchObject({ text: "Rückzahlung Später bezahlen" });
+        expect(JSON.parse(rows[1]!.raw!).transfer).toBe("repayment");
+        expect(JSON.parse(rows[2]!.raw!)).toEqual({ bookingText: "Erstattung" });
+        expect(rows[3]).toMatchObject({ text: "Erstattung zu abgelehnter Zahlung", raw: null });
+    });
+
+    it("starts no fetch from the start", () => {
+        expect(db.prepare("SELECT refetch_all FROM accounts").get()).toEqual({ refetch_all: 0 });
     });
 });

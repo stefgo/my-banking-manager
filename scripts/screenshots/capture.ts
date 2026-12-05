@@ -120,6 +120,15 @@ const SHOTS: Shot[] = [
         },
     },
     {
+        name: "umsatz-abgelehnt",
+        route: `/transactions?scope=account:${fx.PAYPAL}`,
+        themes: ["dark"],
+        prepare: async (page) => {
+            await page.getByText("Buchladen Seitenwind", { exact: true }).first().click();
+            await page.getByText("Zu einer abgelehnten Zahlung?").waitFor();
+        },
+    },
+    {
         name: "ueberweisung-formular",
         route: "/transfer",
         themes: ["dark"],
