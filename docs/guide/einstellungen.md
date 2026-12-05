@@ -120,6 +120,10 @@ Hast du dein Telefon nicht zur Hand, wechselst du den Authenticator mit Passwort
 Standard sind 1460 Pixel, dazu 1760, 2080 und 2400 Pixel oder die volle Breite des Fensters. Die
 Seite steht in der Mitte; auf dem Handy und in schmalen Fenstern ändert die Einstellung nichts.
 
+**Technische Werte zeigen** blendet in den [Details eines Umsatzes](umsaetze.md#technische-werte)
+den Abschnitt „Technische Werte“ ein. Der Schalter ist anfangs aus und gilt wie die Darstellung je
+Geräteklasse.
+
 Unter **Meine Geräte** stehen deine angemeldeten Browser und Geräte-Tokens. Ein **Geräte-Token**
 brauchst du für den künftigen macOS-Client. Es gilt, bis du es abmeldest.
 

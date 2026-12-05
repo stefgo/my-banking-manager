@@ -18,6 +18,7 @@ import {
     type TxEdit,
     type TxEditField,
     type TxRange,
+    type TxTechnical,
     type Declined,
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
@@ -192,6 +193,31 @@ export function getTransaction(db: Db, id: number): Transaction {
     const row = db.prepare(`${TX_SELECT} WHERE t.id = ?`).get(id) as TxRow | undefined;
     if (!row) throw notFound("Umsatz");
     return toTransaction(row);
+}
+
+type DbRow = Record<string, string | number | null>;
+
+/** Everything stored about a booking, as it is: its row with raw parsed, its shares and its edits. */
+export function transactionTechnical(db: Db, id: number): TxTechnical {
+    const row = db.prepare("SELECT * FROM transactions WHERE id = ?").get(id) as DbRow | undefined;
+    if (!row) throw notFound("Umsatz");
+    const { raw: rawText, ...columns } = row;
+    let raw: unknown = null;
+    if (typeof rawText === "string" && rawText !== "") {
+        try {
+            raw = JSON.parse(rawText);
+        } catch {
+            raw = rawText;
+        }
+    }
+    const user = row.created_by === null ? undefined : (db.prepare("SELECT name FROM users WHERE id = ?").get(row.created_by) as { name: string } | undefined);
+    return {
+        columns,
+        raw,
+        createdByName: user?.name ?? null,
+        categories: db.prepare("SELECT * FROM transaction_categories WHERE transaction_id = ? ORDER BY category_id").all(id) as DbRow[],
+        edits: db.prepare("SELECT * FROM transaction_edits WHERE transaction_id = ? ORDER BY field").all(id) as DbRow[],
+    };
 }
 
 /** First and last day of a range, relative to `today`. `to` is open for ranges that end today. */

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Account, AccountGroup, ActivityEntry, Card, Category, CategoryList, ImportPreview, ImportRecord, Rule, RulePreview, Transaction, TransactionList } from "@mbm/shared";
+import type { Account, AccountGroup, ActivityEntry, Card, Category, CategoryList, ImportPreview, ImportRecord, Rule, RulePreview, Transaction, TransactionList, TxTechnical } from "@mbm/shared";
 import { addDaysIso, ROTATING_COLORS, todayIso } from "@mbm/shared";
 import { loadConfig } from "./config.js";
 import { loadWebClient } from "./http/webclient.js";
@@ -216,7 +216,7 @@ describe("profile", () => {
         const { api } = await setUpSignedIn(t);
         const p = await api<{ settings: Record<string, unknown>; cards: Card[] }>("GET", "/api/profile?client=web");
         expect(p.body.cards.map((c) => c.type)).toEqual(["balance", "groups", "recent", "cashflow", "upcoming"]);
-        expect(p.body.settings).toEqual({ theme: "dark", hideAmountsOnStart: false, maxWidth: 1460 });
+        expect(p.body.settings).toEqual({ theme: "dark", hideAmountsOnStart: false, maxWidth: 1460, showTechnical: false });
         await api("PUT", "/api/profile/settings/theme?client=web", { value: "light" });
         await api("PUT", "/api/profile/settings/hideAmountsOnStart?client=macos", { value: true });
         await api("PUT", "/api/profile/settings/maxWidth?client=web", { value: null });
@@ -225,8 +225,8 @@ describe("profile", () => {
         expect((await api("PUT", "/api/profile/settings/maxWidth?client=web", { value: 1234 })).status).toBe(400);
         const web = await api<{ settings: Record<string, unknown> }>("GET", "/api/profile?client=web");
         const mac = await api<Record<string, unknown>>("GET", "/api/profile/settings?client=macos");
-        expect(web.body.settings).toEqual({ theme: "light", hideAmountsOnStart: false, maxWidth: null });
-        expect(mac.body).toEqual({ theme: "dark", hideAmountsOnStart: true, maxWidth: 1460 });
+        expect(web.body.settings).toEqual({ theme: "light", hideAmountsOnStart: false, maxWidth: null, showTechnical: false });
+        expect(mac.body).toEqual({ theme: "dark", hideAmountsOnStart: true, maxWidth: 1460, showTechnical: false });
     });
 
     it("no longer keeps what the browser stores itself", async () => {
@@ -318,6 +318,30 @@ describe("offline accounts", () => {
         // Dissolving a group moves its content up
         await api("DELETE", `/api/account-groups/${daily.id}`);
         expect((await api<Account[]>("GET", "/api/accounts")).body.every((a) => a.groupId === daily.parentId)).toBe(true);
+    });
+
+    it("shows everything stored about a booking as it is", async () => {
+        const { api } = await setUpSignedIn(t);
+        const cash = (await api<Account>("POST", "/api/accounts", { name: "Bargeld" })).body;
+        const food = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.name === "Lebensmittel")!;
+        const spent = (await api<Transaction>("POST", `/api/accounts/${cash.id}/transactions`, { bookingDate: "2026-11-03", amount: -1250, counterpartyName: "Wochenmarkt" })).body;
+        await api("PUT", "/api/transactions/category", { ids: [spent.id], categoryId: food.id });
+
+        const first = await api<TxTechnical>("GET", `/api/transactions/${spent.id}/technical`);
+        expect(first.status).toBe(200);
+        expect(first.body.columns).toMatchObject({ id: spent.id, account_id: cash.id, amount: -1250, counterparty_name: "Wochenmarkt", source: "manual", fingerprint: null, created_by: 1 });
+        expect(first.body.columns).not.toHaveProperty("raw");
+        expect(first.body).toMatchObject({ raw: null, createdByName: "Anna", edits: [] });
+        expect(first.body.categories).toEqual([{ transaction_id: spent.id, category_id: food.id, amount: -1250, source: "manual", rule_id: null }]);
+
+        // raw comes parsed when it holds JSON, as its text when not
+        const db = t.vault.database;
+        db.prepare("UPDATE transactions SET raw = ? WHERE id = ?").run(JSON.stringify({ bookingText: "Lastschrift", declined: "rejected" }), spent.id);
+        expect((await api<TxTechnical>("GET", `/api/transactions/${spent.id}/technical`)).body.raw).toEqual({ bookingText: "Lastschrift", declined: "rejected" });
+        db.prepare("UPDATE transactions SET raw = ? WHERE id = ?").run("kein JSON", spent.id);
+        expect((await api<TxTechnical>("GET", `/api/transactions/${spent.id}/technical`)).body.raw).toBe("kein JSON");
+
+        expect((await api("GET", "/api/transactions/999999/technical")).status).toBe(404);
     });
 
     it("gives a counter booking the chosen category or none", async () => {

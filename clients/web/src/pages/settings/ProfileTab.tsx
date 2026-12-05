@@ -183,6 +183,17 @@ function AppearancePanels() {
                         </div>
                         <div className="switch-row">
                             <span>
+                                <b>Technische Werte zeigen</b>
+                                <small>In den Umsatzdetails alles, was MBM zu einer Buchung gespeichert hat, mit den Namen der Datenbank</small>
+                            </span>
+                            <Switch
+                                checked={s.showTechnical}
+                                label={`Technische Werte zeigen (${label})`}
+                                onChange={(v) => void saveSetting("showTechnical", v, client)}
+                            />
+                        </div>
+                        <div className="switch-row">
+                            <span>
                                 <b>Maximale Breite</b>
                                 <small>Wie breit die Seite auf einem breiten Bildschirm höchstens wird</small>
                             </span>

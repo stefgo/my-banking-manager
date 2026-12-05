@@ -114,6 +114,17 @@ ein, legt die Regel für die neue Lastschrift wieder eine Gegenbuchung an.
 ihnen eine Kategorie zu. Mit ++j++ und ++k++ gehst du durch die Liste, ++enter++ öffnet einen
 Umsatz.
 
+### Technische Werte
+
+Hast du unter [Einstellungen → Profil](einstellungen.md#profil) **Technische Werte zeigen**
+eingeschaltet, steht unter „Originaldaten“ der Abschnitt **Technische Werte**. Aufgeklappt zeigt er
+alles, was MBM zu der Buchung gespeichert hat, mit den Namen der Datenbank: jede Spalte, auch leere
+(„leer“) und nicht gesetzte („NULL“), etwa Kennung, Fingerprint, End-to-End-ID und wann MBM die Buchung zuerst gesehen hat.
+Darunter stehen `raw` mit dem, was der Konnektor zusätzlich abgelegt hat, die Anteile an Kategorien
+und was du oder eine Regel an Gegenseite und Zweck geändert habt. **Als JSON kopieren** legt alles in
+die Zwischenablage. Ändern lässt sich hier nichts. Die Bedeutung der Spalten steht im
+[Datenbankmodell](../datenbankmodell.md#transactions).
+
 ## Buchungen erfassen, ändern und löschen
 
 **Buchung erfassen** gibt es bei jedem Konto: im Menü des Kontos oder mit ++b++, bei einem
