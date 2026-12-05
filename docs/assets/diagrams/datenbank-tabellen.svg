@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 560" width="1300" height="560" role="img" aria-labelledby="title">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 624" width="1300" height="624" role="img" aria-labelledby="title">
 <title id="title">Tabellen der MBM-Datenbank, farbig nach Bereich. Pfeile zeigen vom Fremdschlüssel zur Tabelle, auf die er verweist; durchgezogen ON DELETE CASCADE, gestrichelt SET NULL, orange ohne Löschregel, gepunktet ohne Fremdschlüssel.</title>
 <style>
 svg { --bg: #FFFFFF; --frame: #E2E2EA; --box: #F6F6FA; --box-line: #E2E2EA; --fg: #14151A; --muted: #646878; --faint: #9A9DAB;
@@ -40,36 +40,38 @@ text { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "L
 .s-end { fill: var(--box); stroke: var(--muted); }
 </style>
 <defs><marker id="head-plain" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" class="head plain"/></marker><marker id="head-restrict" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" class="head restrict"/></marker><marker id="head-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" class="head accent"/></marker></defs>
-<rect class="bg" x="0.5" y="0.5" width="1299" height="559" rx="14"/>
+<rect class="bg" x="0.5" y="0.5" width="1299" height="623" rx="14"/>
 <line class="divider" x1="10" y1="160" x2="1290" y2="160"/>
 <path class="edge cascade" d="M409,48 L451,48" marker-end="url(#head-plain)"/>
 <path class="edge cascade" d="M671,48 L629,48" marker-end="url(#head-plain)"/>
 <path class="edge cascade" d="M540,92 L540,64" marker-end="url(#head-plain)"/>
 <path class="edge setnull" d="M189,48 L231,48" marker-end="url(#head-plain)"/>
-<path class="edge cascade" d="M189,222 L231,222" marker-end="url(#head-plain)"/>
-<path class="edge cascade" d="M320,295.5 L320,238" marker-end="url(#head-plain)"/>
-<path class="edge setnull" d="M189,318 L231,318" marker-end="url(#head-plain)"/>
-<path class="edge cascade" d="M151.6,295.5 L283.3,238" marker-end="url(#head-plain)"/>
-<path class="edge cascade" d="M320,404 L320,340.5" marker-end="url(#head-plain)"/>
-<path class="edge cascade" d="M354.5,404 L491.5,340.5" marker-end="url(#head-plain)"/>
-<path class="edge restrict" d="M488.4,295.5 L356.7,238" marker-end="url(#head-restrict)"/>
-<path class="edge setnull" d="M540,295.5 L540,244.5" marker-end="url(#head-plain)"/>
-<path class="edge cascade" d="M723.3,238 L591.6,295.5" marker-end="url(#head-plain)"/>
-<path class="edge cascade" d="M671,318 L629,318" marker-end="url(#head-plain)"/>
-<path class="edge setnull" d="M760,353.5 L760,397.5" marker-end="url(#head-plain)"/>
-<path class="edge cascade" d="M711.5,397.5 L588.5,340.5" marker-end="url(#head-plain)"/>
-<path class="edge cascade" d="M540,391 L540,340.5" marker-end="url(#head-plain)"/>
-<path class="edge logical" d="M540,449 L540,492.5" marker-end="url(#head-plain)"/>
-<path class="edge logical" d="M607.2,449 L707.9,492.5" marker-end="url(#head-plain)"/>
-<path class="edge cascade" d="M943.3,238 L841.4,282.5" marker-end="url(#head-plain)"/>
-<path class="edge cascade" d="M931.5,397.5 L836.6,353.5" marker-end="url(#head-plain)"/>
-<path class="edge cascade" d="M891,318 L849,318" marker-end="url(#head-plain)"/>
-<path class="edge cascade" d="M1069,318 L1111,318" marker-end="url(#head-plain)"/>
-<path class="edge setnull" d="M1014.5,334 L1165.5,404" marker-end="url(#head-plain)"/>
-<path class="edge setnull" d="M1200,404 L1200,340.5" marker-end="url(#head-plain)"/>
-<path class="edge setnull" d="M1200,238 L1200,295.5" marker-end="url(#head-plain)"/>
-<path class="edge cascade" d="M1200,492.5 L1200,436" marker-end="url(#head-plain)"/>
-<path class="edge cascade" d="M1032.1,492.5 L1162.9,436" marker-end="url(#head-plain)"/>
+<path class="edge cascade" d="M189,286 L231,286" marker-end="url(#head-plain)"/>
+<path class="edge cascade" d="M320,359.5 L320,302" marker-end="url(#head-plain)"/>
+<path class="edge setnull" d="M189,382 L231,382" marker-end="url(#head-plain)"/>
+<path class="edge cascade" d="M151.6,359.5 L283.3,302" marker-end="url(#head-plain)"/>
+<path class="edge cascade" d="M320,468 L320,404.5" marker-end="url(#head-plain)"/>
+<path class="edge cascade" d="M354.5,468 L491.5,404.5" marker-end="url(#head-plain)"/>
+<path class="edge restrict" d="M488.4,359.5 L356.7,302" marker-end="url(#head-restrict)"/>
+<path class="edge setnull" d="M540,359.5 L540,308.5" marker-end="url(#head-plain)"/>
+<path class="edge cascade" d="M723.3,302 L591.6,359.5" marker-end="url(#head-plain)"/>
+<path class="edge cascade" d="M671,382 L629,382" marker-end="url(#head-plain)"/>
+<path class="edge setnull" d="M760,417.5 L760,461.5" marker-end="url(#head-plain)"/>
+<path class="edge cascade" d="M711.5,461.5 L588.5,404.5" marker-end="url(#head-plain)"/>
+<path class="edge cascade" d="M540,455 L540,404.5" marker-end="url(#head-plain)"/>
+<path class="edge logical" d="M540,513 L540,556.5" marker-end="url(#head-plain)"/>
+<path class="edge logical" d="M607.2,513 L707.9,556.5" marker-end="url(#head-plain)"/>
+<path class="edge cascade" d="M943.3,302 L841.4,346.5" marker-end="url(#head-plain)"/>
+<path class="edge cascade" d="M931.5,461.5 L836.6,417.5" marker-end="url(#head-plain)"/>
+<path class="edge cascade" d="M891,382 L849,382" marker-end="url(#head-plain)"/>
+<path class="edge cascade" d="M1069,382 L1111,382" marker-end="url(#head-plain)"/>
+<path class="edge setnull" d="M1014.5,398 L1165.5,468" marker-end="url(#head-plain)"/>
+<path class="edge setnull" d="M849,402.6 L1131,468" marker-end="url(#head-plain)"/>
+<path class="edge setnull" d="M1200,468 L1200,404.5" marker-end="url(#head-plain)"/>
+<path class="edge setnull" d="M1111,470.2 L629,395.8" marker-end="url(#head-plain)"/>
+<path class="edge setnull" d="M1200,302 L1200,359.5" marker-end="url(#head-plain)"/>
+<path class="edge cascade" d="M1200,556.5 L1200,500" marker-end="url(#head-plain)"/>
+<path class="edge cascade" d="M1032.1,556.5 L1162.9,500" marker-end="url(#head-plain)"/>
 <g class="d-user">
 <rect class="box" x="11" y="25.5" width="178" height="45" rx="7"/>
 <rect class="stripe" x="11" y="25.5" width="5" height="45" rx="2"/>
@@ -107,131 +109,139 @@ text { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "L
 <text class="name" x="1202" y="112.5" text-anchor="middle">migrations</text>
 </g>
 <g class="d-bank">
-<rect class="box" x="11" y="206" width="178" height="32" rx="7"/>
-<rect class="stripe" x="11" y="206" width="5" height="32" rx="2"/>
-<text class="name" x="102" y="226.5" text-anchor="middle">bank_ignored_accounts</text>
+<rect class="box" x="11" y="270" width="178" height="32" rx="7"/>
+<rect class="stripe" x="11" y="270" width="5" height="32" rx="2"/>
+<text class="name" x="102" y="290.5" text-anchor="middle">bank_ignored_accounts</text>
 </g>
 <g class="d-bank">
-<rect class="box" x="231" y="206" width="178" height="32" rx="7"/>
-<rect class="stripe" x="231" y="206" width="5" height="32" rx="2"/>
-<text class="name" x="322" y="226.5" text-anchor="middle">bank_connections</text>
+<rect class="box" x="231" y="270" width="178" height="32" rx="7"/>
+<rect class="stripe" x="231" y="270" width="5" height="32" rx="2"/>
+<text class="name" x="322" y="290.5" text-anchor="middle">bank_connections</text>
 </g>
 <g class="d-bank">
-<rect class="box" x="11" y="295.5" width="178" height="45" rx="7"/>
-<rect class="stripe" x="11" y="295.5" width="5" height="45" rx="2"/>
-<text class="name" x="102" y="316" text-anchor="middle">sync_runs</text>
-<text class="sub" x="102" y="330" text-anchor="middle">→ users, accounts</text>
+<rect class="box" x="11" y="359.5" width="178" height="45" rx="7"/>
+<rect class="stripe" x="11" y="359.5" width="5" height="45" rx="2"/>
+<text class="name" x="102" y="380" text-anchor="middle">sync_runs</text>
+<text class="sub" x="102" y="394" text-anchor="middle">→ users, accounts</text>
 </g>
 <g class="d-bank">
-<rect class="box" x="231" y="295.5" width="178" height="45" rx="7"/>
-<rect class="stripe" x="231" y="295.5" width="5" height="45" rx="2"/>
-<text class="name" x="322" y="316" text-anchor="middle">bank_logins</text>
-<text class="sub" x="322" y="330" text-anchor="middle">→ users</text>
+<rect class="box" x="231" y="359.5" width="178" height="45" rx="7"/>
+<rect class="stripe" x="231" y="359.5" width="5" height="45" rx="2"/>
+<text class="name" x="322" y="380" text-anchor="middle">bank_logins</text>
+<text class="sub" x="322" y="394" text-anchor="middle">→ users</text>
 </g>
 <g class="d-bank">
-<rect class="box" x="231" y="404" width="178" height="32" rx="7"/>
-<rect class="stripe" x="231" y="404" width="5" height="32" rx="2"/>
-<text class="name" x="322" y="424.5" text-anchor="middle">bank_login_accounts</text>
+<rect class="box" x="231" y="468" width="178" height="32" rx="7"/>
+<rect class="stripe" x="231" y="468" width="5" height="32" rx="2"/>
+<text class="name" x="322" y="488.5" text-anchor="middle">bank_login_accounts</text>
 </g>
 <g class="d-acc">
-<rect class="box" x="451" y="199.5" width="178" height="45" rx="7"/>
-<rect class="stripe" x="451" y="199.5" width="5" height="45" rx="2"/>
-<text class="name" x="542" y="220" text-anchor="middle">account_groups</text>
-<text class="sub" x="542" y="234" text-anchor="middle">↺ parent_id</text>
+<rect class="box" x="451" y="263.5" width="178" height="45" rx="7"/>
+<rect class="stripe" x="451" y="263.5" width="5" height="45" rx="2"/>
+<text class="name" x="542" y="284" text-anchor="middle">account_groups</text>
+<text class="sub" x="542" y="298" text-anchor="middle">↺ parent_id</text>
 </g>
 <g class="d-acc">
-<rect class="box" x="451" y="295.5" width="178" height="45" rx="7"/>
-<rect class="stripe" x="451" y="295.5" width="5" height="45" rx="2"/>
-<text class="name" x="542" y="316" text-anchor="middle">accounts</text>
-<text class="sub" x="542" y="330" text-anchor="middle">↺ reference_account_id</text>
+<rect class="box" x="451" y="359.5" width="178" height="45" rx="7"/>
+<rect class="stripe" x="451" y="359.5" width="5" height="45" rx="2"/>
+<text class="name" x="542" y="380" text-anchor="middle">accounts</text>
+<text class="sub" x="542" y="394" text-anchor="middle">↺ reference_account_id</text>
 </g>
 <g class="d-acc">
-<rect class="box" x="671" y="206" width="178" height="32" rx="7"/>
-<rect class="stripe" x="671" y="206" width="5" height="32" rx="2"/>
-<text class="name" x="762" y="226.5" text-anchor="middle">balances</text>
+<rect class="box" x="671" y="187.5" width="178" height="45" rx="7"/>
+<rect class="stripe" x="671" y="187.5" width="5" height="45" rx="2"/>
+<text class="name" x="762" y="208" text-anchor="middle">balance_history</text>
+<text class="sub" x="762" y="222" text-anchor="middle">→ accounts</text>
+</g>
+<g class="d-acc">
+<rect class="box" x="671" y="270" width="178" height="32" rx="7"/>
+<rect class="stripe" x="671" y="270" width="5" height="32" rx="2"/>
+<text class="name" x="762" y="290.5" text-anchor="middle">balances</text>
 </g>
 <g class="d-tx">
-<rect class="box" x="671" y="282.5" width="178" height="71" rx="7"/>
-<rect class="stripe" x="671" y="282.5" width="5" height="71" rx="2"/>
-<text class="name" x="762" y="303" text-anchor="middle">transactions</text>
-<text class="sub" x="762" y="317" text-anchor="middle">↺ counter_transaction_id,</text>
-<text class="sub" x="762" y="330" text-anchor="middle">return_of_id, funding_of_id</text>
-<text class="sub" x="762" y="343" text-anchor="middle">→ users</text>
+<rect class="box" x="671" y="346.5" width="178" height="71" rx="7"/>
+<rect class="stripe" x="671" y="346.5" width="5" height="71" rx="2"/>
+<text class="name" x="762" y="367" text-anchor="middle">transactions</text>
+<text class="sub" x="762" y="381" text-anchor="middle">↺ counter_transaction_id,</text>
+<text class="sub" x="762" y="394" text-anchor="middle">return_of_id, funding_of_id</text>
+<text class="sub" x="762" y="407" text-anchor="middle">→ users</text>
 </g>
 <g class="d-tx">
-<rect class="box" x="671" y="397.5" width="178" height="45" rx="7"/>
-<rect class="stripe" x="671" y="397.5" width="5" height="45" rx="2"/>
-<text class="name" x="762" y="418" text-anchor="middle">imports</text>
-<text class="sub" x="762" y="432" text-anchor="middle">→ users</text>
+<rect class="box" x="671" y="461.5" width="178" height="45" rx="7"/>
+<rect class="stripe" x="671" y="461.5" width="5" height="45" rx="2"/>
+<text class="name" x="762" y="482" text-anchor="middle">imports</text>
+<text class="sub" x="762" y="496" text-anchor="middle">→ users</text>
 </g>
 <g class="d-tx">
-<rect class="box" x="891" y="206" width="178" height="32" rx="7"/>
-<rect class="stripe" x="891" y="206" width="5" height="32" rx="2"/>
-<text class="name" x="982" y="226.5" text-anchor="middle">transaction_edits</text>
+<rect class="box" x="891" y="270" width="178" height="32" rx="7"/>
+<rect class="stripe" x="891" y="270" width="5" height="32" rx="2"/>
+<text class="name" x="982" y="290.5" text-anchor="middle">transaction_edits</text>
 </g>
 <g class="d-tx">
-<rect class="box" x="891" y="397.5" width="178" height="45" rx="7"/>
-<rect class="stripe" x="891" y="397.5" width="5" height="45" rx="2"/>
-<text class="name" x="982" y="418" text-anchor="middle">transaction_unread</text>
-<text class="sub" x="982" y="432" text-anchor="middle">→ users</text>
+<rect class="box" x="891" y="461.5" width="178" height="45" rx="7"/>
+<rect class="stripe" x="891" y="461.5" width="5" height="45" rx="2"/>
+<text class="name" x="982" y="482" text-anchor="middle">transaction_unread</text>
+<text class="sub" x="982" y="496" text-anchor="middle">→ users</text>
 </g>
 <g class="d-cat">
-<rect class="box" x="891" y="302" width="178" height="32" rx="7"/>
-<rect class="stripe" x="891" y="302" width="5" height="32" rx="2"/>
-<text class="name" x="982" y="322.5" text-anchor="middle">transaction_categories</text>
+<rect class="box" x="891" y="366" width="178" height="32" rx="7"/>
+<rect class="stripe" x="891" y="366" width="5" height="32" rx="2"/>
+<text class="name" x="982" y="386.5" text-anchor="middle">transaction_categories</text>
 </g>
 <g class="d-cat">
-<rect class="box" x="1111" y="295.5" width="178" height="45" rx="7"/>
-<rect class="stripe" x="1111" y="295.5" width="5" height="45" rx="2"/>
-<text class="name" x="1202" y="316" text-anchor="middle">categories</text>
-<text class="sub" x="1202" y="330" text-anchor="middle">↺ parent_id</text>
+<rect class="box" x="1111" y="359.5" width="178" height="45" rx="7"/>
+<rect class="stripe" x="1111" y="359.5" width="5" height="45" rx="2"/>
+<text class="name" x="1202" y="380" text-anchor="middle">categories</text>
+<text class="sub" x="1202" y="394" text-anchor="middle">↺ parent_id</text>
 </g>
 <g class="d-cat">
-<rect class="box" x="1111" y="206" width="178" height="32" rx="7"/>
-<rect class="stripe" x="1111" y="206" width="5" height="32" rx="2"/>
-<text class="name" x="1202" y="226.5" text-anchor="middle">uncategorized_slot</text>
+<rect class="box" x="1111" y="270" width="178" height="32" rx="7"/>
+<rect class="stripe" x="1111" y="270" width="5" height="32" rx="2"/>
+<text class="name" x="1202" y="290.5" text-anchor="middle">uncategorized_slot</text>
 </g>
 <g class="d-cat">
-<rect class="box" x="1111" y="404" width="178" height="32" rx="7"/>
-<rect class="stripe" x="1111" y="404" width="5" height="32" rx="2"/>
-<text class="name" x="1202" y="424.5" text-anchor="middle">rules</text>
+<rect class="box" x="1111" y="468" width="178" height="32" rx="7"/>
+<rect class="stripe" x="1111" y="468" width="5" height="32" rx="2"/>
+<text class="name" x="1202" y="488.5" text-anchor="middle">rules</text>
 </g>
 <g class="d-cat">
-<rect class="box" x="1111" y="492.5" width="178" height="45" rx="7"/>
-<rect class="stripe" x="1111" y="492.5" width="5" height="45" rx="2"/>
-<text class="name" x="1202" y="513" text-anchor="middle">rule_accounts</text>
-<text class="sub" x="1202" y="527" text-anchor="middle">→ accounts</text>
+<rect class="box" x="1111" y="556.5" width="178" height="45" rx="7"/>
+<rect class="stripe" x="1111" y="556.5" width="5" height="45" rx="2"/>
+<text class="name" x="1202" y="577" text-anchor="middle">rule_accounts</text>
+<text class="sub" x="1202" y="591" text-anchor="middle">→ accounts</text>
 </g>
 <g class="d-cat">
-<rect class="box" x="891" y="492.5" width="178" height="45" rx="7"/>
-<rect class="stripe" x="891" y="492.5" width="5" height="45" rx="2"/>
-<text class="name" x="982" y="513" text-anchor="middle">rule_groups</text>
-<text class="sub" x="982" y="527" text-anchor="middle">→ account_groups</text>
+<rect class="box" x="891" y="556.5" width="178" height="45" rx="7"/>
+<rect class="stripe" x="891" y="556.5" width="5" height="45" rx="2"/>
+<text class="name" x="982" y="577" text-anchor="middle">rule_groups</text>
+<text class="sub" x="982" y="591" text-anchor="middle">→ account_groups</text>
 </g>
 <g class="d-ord">
-<rect class="box" x="451" y="391" width="178" height="58" rx="7"/>
-<rect class="stripe" x="451" y="391" width="5" height="58" rx="2"/>
-<text class="name" x="542" y="411.5" text-anchor="middle">transfers</text>
-<text class="sub" x="542" y="425.5" text-anchor="middle">→ users, bank_logins,</text>
-<text class="sub" x="542" y="438.5" text-anchor="middle">transactions</text>
+<rect class="box" x="451" y="455" width="178" height="58" rx="7"/>
+<rect class="stripe" x="451" y="455" width="5" height="58" rx="2"/>
+<text class="name" x="542" y="475.5" text-anchor="middle">transfers</text>
+<text class="sub" x="542" y="489.5" text-anchor="middle">→ users, bank_logins,</text>
+<text class="sub" x="542" y="502.5" text-anchor="middle">transactions</text>
 </g>
 <g class="d-ord">
-<rect class="box" x="451" y="492.5" width="178" height="45" rx="7"/>
-<rect class="stripe" x="451" y="492.5" width="5" height="45" rx="2"/>
-<text class="name" x="542" y="513" text-anchor="middle">standing_orders</text>
-<text class="sub" x="542" y="527" text-anchor="middle">→ accounts</text>
+<rect class="box" x="451" y="556.5" width="178" height="45" rx="7"/>
+<rect class="stripe" x="451" y="556.5" width="5" height="45" rx="2"/>
+<text class="name" x="542" y="577" text-anchor="middle">standing_orders</text>
+<text class="sub" x="542" y="591" text-anchor="middle">→ accounts</text>
 </g>
 <g class="d-ord">
-<rect class="box" x="671" y="492.5" width="178" height="45" rx="7"/>
-<rect class="stripe" x="671" y="492.5" width="5" height="45" rx="2"/>
-<text class="name" x="762" y="513" text-anchor="middle">scheduled_transfers</text>
-<text class="sub" x="762" y="527" text-anchor="middle">→ accounts</text>
+<rect class="box" x="671" y="556.5" width="178" height="45" rx="7"/>
+<rect class="stripe" x="671" y="556.5" width="5" height="45" rx="2"/>
+<text class="name" x="762" y="577" text-anchor="middle">scheduled_transfers</text>
+<text class="sub" x="762" y="591" text-anchor="middle">→ accounts</text>
 </g>
 <g class="d-ord">
-<rect class="box" x="231" y="499" width="178" height="32" rx="7"/>
-<rect class="stripe" x="231" y="499" width="5" height="32" rx="2"/>
-<text class="name" x="322" y="519.5" text-anchor="middle">payees</text>
+<rect class="box" x="231" y="563" width="178" height="32" rx="7"/>
+<rect class="stripe" x="231" y="563" width="5" height="32" rx="2"/>
+<text class="name" x="322" y="583.5" text-anchor="middle">payees</text>
 </g>
-<text class="label" x="428.6" y="256.8" text-anchor="middle"><tspan x="428.6" dy="0">sperrt Löschen</tspan></text>
-<text class="label" x="570" y="474.8" text-anchor="start"><tspan x="570" dy="0">order_id</tspan></text>
+<text class="label" x="428.6" y="320.8" text-anchor="middle"><tspan x="428.6" dy="0">sperrt Löschen</tspan></text>
+<text class="label" x="570" y="538.8" text-anchor="start"><tspan x="570" dy="0">order_id</tspan></text>
+<text class="label" x="990" y="439.3" text-anchor="middle"><tspan x="990" dy="0">counter_rule_id</tspan></text>
+<text class="label" x="870" y="437" text-anchor="middle"><tspan x="870" dy="0">create_account_id</tspan></text>
 </svg>

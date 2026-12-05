@@ -11,9 +11,6 @@
 // the same from run to run.
 
 import {
-    fundingOrder,
-    payLaterPairs,
-    runFunding,
     BUILTIN_IMPORT_FORMATS,
     columnsFromFormat,
     addDaysIso,
@@ -30,6 +27,21 @@ import {
     standingOrderDates,
     toTxQueryTarget,
     matchTxQuery,
+    compileRule,
+    compileRules,
+    evaluateRule,
+    evaluateRules,
+    ruleConditionHits,
+    type RuleBooking,
+    type RuleCounterMatch,
+    type RuleCreateMatch,
+    type Mandate,
+    type PaypalTemplates,
+    type RuleResult,
+    type RuleEdit,
+    type RuleExtract,
+    type RuleSample,
+    type RuleTestResult,
     type Account,
     type AccountGroup,
     type BankConnection,
@@ -93,8 +105,11 @@ interface AccountSeed {
 const ACCOUNT_SEEDS: AccountSeed[] = [
     { id: 1, kind: "giro", connectionId: 1, name: "Girokonto", icon: "landmark", color: "blue", groupId: 2, position: 0, iban: "DE02120300000000202051", cardNumber: null, start: 215000 },
     { id: 2, kind: "credit_card", connectionId: 1, name: "Kreditkarte", icon: "credit-card", color: "violet", groupId: 2, position: 1, iban: null, cardNumber: "4910 •••• •••• 1234", start: 0 },
-    // At 0 as most PayPal accounts: payments come from bank account or card
-    { id: 6, kind: "giro", connectionId: 2, name: "PayPal", icon: "wallet", color: "sky", groupId: 2, position: 2, iban: null, cardNumber: null, start: 0 },
+    // Most PayPal payments come from the current account. The purchase with "Später bezahlen" has no
+    // booking for its credit yet, so the opening balance holds it, as the server's alignment does;
+    // less the settled payment at Bohnenglück, which the server moves out of it, and the refund at
+    // Seitenwind, which came on top of the bank's balance without its payment
+    { id: 6, kind: "giro", connectionId: 2, name: "PayPal", icon: "wallet", color: "sky", groupId: 2, position: 2, iban: null, cardNumber: null, start: 8900 - 1290 - 1650 },
     { id: 4, kind: "other", connectionId: null, name: "Bargeld", icon: "banknote", color: "green", groupId: 2, position: 3, iban: null, cardNumber: null, start: 15000 },
     { id: 3, kind: "savings", connectionId: 1, name: "Tagesgeld", icon: "piggy-bank", color: "teal", groupId: 3, position: 0, iban: "DE89370400440532013000", cardNumber: null, start: 1200000 },
     { id: 5, kind: "other", connectionId: null, name: "Urlaubskasse", icon: "tree-palm", color: "amber", groupId: 3, position: 1, iban: null, cardNumber: null, start: 60000 },
@@ -231,12 +246,14 @@ interface Booking {
     iban?: string | null;
     pending?: boolean;
     counterOf?: number;
-    /** Added by MBM (PayPal): the payment whose money this booking says where it came from. */
-    fundingOf?: number;
+    /** SEPA mandate and creditor of a direct debit. */
+    mandate?: { mandateId: string; creditorId: string };
     /** Booking text of the bank; by default guessed from the booking. */
     bookingText?: string;
     /** References the bank sent; none by default. */
     refs?: Partial<Pick<Transaction, "reference" | "customerReference" | "bankReference">>;
+    /** The connector's hint at a rejected payment this credit may give back. */
+    voided?: Transaction["voided"];
 }
 
 function bookingTextOf(b: Booking, kind: string): string {
@@ -262,13 +279,13 @@ function book(b: Booking): Transaction | null {
         ultimateParty: "",
         counterpartyIban: b.iban ?? null,
         remittance: b.remittance,
-        bookingText: bank ? bookingTextOf(b, seedAccount.kind) : "",
+        bookingText: bank ? bookingTextOf(b, seedAccount.kind) : (b.bookingText ?? ""),
         reference: "",
         customerReference: "",
         bankReference: "",
         ...b.refs,
-        mandateId: "",
-        creditorId: "",
+        mandateId: b.mandate?.mandateId ?? "",
+        creditorId: b.mandate?.creditorId ?? "",
         counterpartyBic: "",
         counterpartyAccount: "",
         counterpartyBankCode: "",
@@ -279,24 +296,28 @@ function book(b: Booking): Transaction | null {
         counterRole: b.counterOf ? "created" : null,
         counterAccountId: b.counterOf ? transactions.find((x) => x.id === b.counterOf)!.accountId : null,
         counterAuto: false,
+        counterRule: null,
+        counterEdited: false,
+        // A counter booking made in the same account settles the other side
+        settlement: b.counterOf && transactions.find((x) => x.id === b.counterOf)!.accountId === b.account ? "entry" : null,
+        voided: b.voided ?? null,
+        counterDropped: null,
         isReturn: false,
         returnReason: "",
         returnOfId: null,
         returnedById: null,
-        fundingOfId: b.fundingOf ?? null,
-        fundedById: null,
         categoryId: b.category ? cat(b.category) : null,
         categorySource: b.category ? (bank ? "rule" : "manual") : null,
         createdAt: at(b.date, "09:29:12"),
-        // What the last fetches brought is new for Alex; what MBM added is never new
-        unread: bank && b.date >= "2026-11-18" && !b.fundingOf,
+        // What the last fetches brought is new for Alex
+        unread: bank && b.date >= "2026-11-18",
         edits: { counterparty: null, remittance: null },
         original: null,
         deletedAt: null,
     };
     transactions.push(t);
     const origin = transactions.find((x) => x.id === b.counterOf);
-    if (origin) Object.assign(origin, { counterTransactionId: t.id, counterRole: "origin", counterAccountId: t.accountId });
+    if (origin) Object.assign(origin, { counterTransactionId: t.id, counterRole: "origin", counterAccountId: t.accountId, settlement: t.settlement ? "settled" : null });
     return t;
 }
 
@@ -396,31 +417,44 @@ paypal("2026-09-03", -4590, "Kartenhaus Tickets", "tickets@kartenhaus.example", 
 paypal("2026-10-05", -8900, "Möbelhaus Eichenhain", "kontakt@eichenhain.example", "Online-Handel", "Zahlung", "6FA78901BC234567K");
 paypal("2026-10-12", -2750, "Gartenwelt Online", "shop@gartenwelt.example", "Online-Handel", "Zahlung", "3CD45678EF901234G");
 paypal("2026-10-20", 2750, "Gartenwelt Online", "shop@gartenwelt.example", "Erstattungen", "Erstattung", "4DE56789FA012345H");
+// PayPal reported a payment of the same amount as rejected and booked none; the connector says so in a hint
+book({
+    account: PAYPAL,
+    date: "2026-10-28",
+    amount: 1650,
+    name: "Buchladen Seitenwind",
+    remittance: "info@seitenwind.example",
+    category: null,
+    bookingText: "Erstattung",
+    refs: { bankReference: "8BC90123DE456789M" },
+    voided: { date: "2026-10-24", status: "rejected" },
+});
 // The purchase at Eichenhain with "Pay in 30 days": its repayment, a move between own pockets
 book({ account: PAYPAL, date: "2026-11-04", amount: -8900, name: "PayPal (Europe) S.à r.l. et Cie, S.C.A.", remittance: "", category: "Umbuchung", bookingText: "Rückzahlung Später bezahlen", refs: { bankReference: "7AB89012CD345678L" } });
-paypal("2026-11-15", -1290, "Rösterei Bohnenglück", "hallo@bohnenglueck.example", "Freizeit", "Zahlung", "5EF67890AB123456J");
-// What PayPal does not report, worked out as the server does it (services/paypalfunding.ts)
-{
-    const own = transactions
-        .filter((t) => t.accountId === PAYPAL)
-        .map((t) => ({ t, amount: t.amount, date: t.bookingDate, repayment: t.bookingText === "Rückzahlung Später bezahlen", purchase: t.amount < 0 && t.bookingText === "Zahlung" }));
-    const onCredit = new Set(payLaterPairs(own).keys());
-    const ordered = fundingOrder(own);
-    const run = runFunding(
-        ordered.map((i) => ({ amount: i.amount, date: i.date, onCredit: onCredit.has(i) })),
-        ACCOUNT_SEEDS.find((a) => a.id === PAYPAL)!.start,
-    );
-    ordered.forEach((i, n) => {
-        const payLater = onCredit.has(i);
-        const amount = payLater ? -i.amount : run.outside[n]!;
-        if (amount <= 0) return;
-        const purpose = i.repayment ? "für Rückzahlung Später bezahlen" : `für Zahlung an ${i.t.counterpartyName}`;
-        const added = payLater
-            ? book({ account: PAYPAL, date: i.date, amount, name: "PayPal Später bezahlen", remittance: purpose, category: "Umbuchung", bookingText: "Später bezahlen", fundingOf: i.t.id })
-            : book({ account: PAYPAL, date: i.date, amount, name: "Bankkonto oder Karte", remittance: purpose, category: "Umbuchung", bookingText: "Abbuchung", fundingOf: i.t.id });
-        if (added) i.t.fundedById = added.id;
+const roastery = paypal("2026-11-15", -1290, "Rösterei Bohnenglück", "hallo@bohnenglueck.example", "Freizeit", "Zahlung", "5EF67890AB123456J");
+// Paid with a voucher: no debit anywhere, settled with an unknown booking
+if (roastery) book({ account: PAYPAL, date: "2026-11-15", amount: 1290, name: "Unbekannt", remittance: roastery.remittance, category: "Umbuchung", bookingText: "Ausgleich", counterOf: roastery.id });
+// What PayPal does not report: its direct debits on the current account. The rule saved from "Regeln
+// für PayPal" books each of them in the PayPal account (see PAYPAL_RULE below)
+export const PAYPAL_MANDATE = { mandateId: "5RT22X9JQ3KLP", creditorId: "LU96ZZZ0000000000000000058" };
+const paypalDebit = (date: string, amount: number, shop: string, n: string) => {
+    const origin = book({
+        account: GIRO,
+        date,
+        amount: -amount,
+        name: "PayPal Europe S.a.r.l. et Cie S.C.A",
+        remittance: `PP.${n}.PP . ${shop}, Ihr Einkauf bei ${shop}`,
+        category: "Umbuchung",
+        bookingText: "Lastschrift",
+        iban: "LU89751000135104200E",
+        mandate: PAYPAL_MANDATE,
     });
-}
+    if (origin) book({ account: PAYPAL, date, amount, name: "Girokonto", remittance: origin.remittance, category: "Umbuchung", counterOf: origin.id });
+};
+paypalDebit("2026-08-17", 1999, "Spielwerkstatt Holzwurm", "4821");
+paypalDebit("2026-09-05", 4590, "Kartenhaus Tickets", "5932");
+paypalDebit("2026-10-14", 2750, "Gartenwelt Online", "6043");
+paypalDebit("2026-11-06", 8900, "Möbelhaus Eichenhain", "7154");
 book({ account: GIRO, date: "2026-11-20", amount: -2499, name: "Buchhandlung Seitenweise", remittance: "Kartenzahlung", category: null });
 book({ account: GIRO, date: "2026-11-20", amount: -3745, name: "Frischemarkt Sonnenhof", remittance: "Kartenzahlung", category: "Supermarkt", pending: true });
 
@@ -475,6 +509,8 @@ export const accounts: Account[] = ACCOUNT_SEEDS.map((s) => {
                 : s.id === SAVINGS
                   ? { ...NO_ACCOUNT_INFO, dates: [{ key: "Zinsaktion endet", date: "2027-01-31", amount: null }] }
                   : NO_ACCOUNT_INFO,
+        // Offline accounts, and PayPal: the server lets its accounts take counter bookings
+        acceptsCounters: s.connectionId === null || s.id === PAYPAL,
     };
 });
 
@@ -515,43 +551,129 @@ function targetOf(t: Transaction) {
         accountPath: [a.name, ...groupPath(a.groupId)],
         accountIban: a.iban,
         bookingDate: t.bookingDate,
+        bankDate: t.bookingDate,
+        accountId: t.accountId,
         unread: t.unread,
         linked: t.counterTransactionId !== null,
         autoLinked: t.counterAuto,
+        settled: t.settlement !== null,
     });
 }
 
-const RULES: [string, string][] = [
+/** Query, category and, for some rules, further actions. */
+const RULES: [string, string, { name?: string; extracts?: RuleExtract[]; edits?: RuleEdit[]; link?: string; create?: number }?][] = [
     ["gegenseite:Frischemarkt", "Supermarkt"],
-    ["gegenseite:Hausverwaltung", "Miete"],
+    [
+        "gegenseite:Hausverwaltung",
+        "Miete",
+        {
+            extracts: [{ id: "s1", input: { field: "remittance" }, type: "pattern", pattern: "Miete {monat} Whg. {wohnung}" }],
+            edits: [{ op: "set", field: "remittance", value: "Miete {monat}" }],
+        },
+    ],
     ['gegenseite:"Stadtwerke Musterstadt"', "Energie"],
     ["zweck:Gehalt iban:DE12500105170648489890", "Gehalt"],
     ["gegenseite:Tankstelle", "Tanken"],
     ["gegenseite:Bäckerei", "Bäckerei"],
     ["gegenseite:Streamio ODER gegenseite:Klangwelle", "Streaming & Musik"],
     ["zweck:Zinsgutschrift", "Zinsen"],
+    [`gegenseite:paypal <-0 mandat:${PAYPAL_MANDATE.mandateId}`, "Umbuchung", { name: "PayPal: Lastschriften", create: PAYPAL }],
+    ["zweck:Bargeldauszahlung", "Bargeld", { create: CASH }],
+    ["gegenseite:Kreditkartenabrechnung", "Umbuchung", { link: "betrag:gegen abstand:3 konto:Kreditkarte" }],
 ];
 
-const parsedRules = RULES.map(([query, category]) => {
+const parsedRules = RULES.map(([query, category, actions]) => {
     const parsed = parseTxQuery(query, { mode: "rule" });
     if (!parsed.ok) throw new Error(`fixtures: rule "${query}": ${parsed.error}`);
-    return { query, category, node: parsed.query };
+    return { query, category, actions, node: parsed.query };
 });
 
 export const rules: Rule[] = parsedRules.map((r, i) => ({
     id: i + 1,
-    name: "",
+    name: r.actions?.name ?? "",
     query: r.query,
     categoryId: cat(r.category),
     accountIds: null,
     groupIds: [],
-    extracts: [],
-    edits: [],
+    extracts: r.actions?.extracts ?? [],
+    edits: r.actions?.edits ?? [],
+    link: r.actions?.link ? { query: r.actions.link } : null,
+    create: r.actions?.create ? { accountId: r.actions.create } : null,
     position: i,
     active: true,
     hits: transactions.filter((t) => matchTxQuery(r.node, targetOf(t))).length,
     wins: transactions.filter((t) => parsedRules.find((x) => matchTxQuery(x.node, targetOf(t)))?.query === r.query).length,
 }));
+
+// The counter bookings the PayPal rule made name it, at both sides
+{
+    const rule = rules.find((r) => r.create?.accountId === PAYPAL)!;
+    for (const t of transactions.filter((x) => x.counterRole === "created" && x.accountId === PAYPAL)) {
+        const origin = transactions.find((x) => x.id === t.counterTransactionId)!;
+        for (const x of [t, origin]) x.counterRule = { id: rule.id, name: rule.name };
+    }
+}
+
+function ruleBooking(t: Transaction): RuleBooking {
+    const groupIds: number[] = [];
+    for (let g = groups.find((x) => x.id === accounts.find((a) => a.id === t.accountId)!.groupId); g; g = groups.find((x) => x.id === g!.parentId)) groupIds.push(g.id);
+    return { ...t, groupIds, target: targetOf(t) };
+}
+
+/** What "Gegenbuchung anlegen" does with booking `t`, as the server works it out. */
+function createOf(t: Transaction, create: RuleResult["create"]): RuleCreateMatch | null {
+    if (!create) return null;
+    const skip = !accounts.find((a) => a.id === create.accountId)?.acceptsCounters
+        ? "not_allowed"
+        : t.counterTransactionId !== null
+          ? "has_counter"
+          : t.status !== "booked"
+            ? "pending"
+            : t.accountId === create.accountId
+              ? "same_account"
+              : null;
+    return { accountId: create.accountId, skip };
+}
+
+/** What the rule's search for the other side finds for booking `t`, as the server works it out. */
+function counterOf(t: Transaction, link: RuleResult["link"]): RuleCounterMatch | null {
+    if (!link || t.counterTransactionId !== null) return null;
+    const ref = { amount: t.amount, date: t.bookingDate, accountId: t.accountId, values: link.values };
+    const found = transactions.filter((c) => c.id !== t.id && c.amount === -t.amount && matchTxQuery(link.node, targetOf(c), ref));
+    const side = found[0];
+    return {
+        matches: found.length,
+        other:
+            found.length === 1 && side
+                ? { transactionId: side.id, accountId: side.accountId, bookingDate: side.bookingDate, amount: side.amount, counterparty: side.ultimateParty || side.counterpartyName, remittance: side.remittance }
+                : null,
+    };
+}
+
+/** The sample in the rule form, worked out as the server does. */
+export function testRule(draft: Omit<Rule, "id" | "position" | "active" | "hits" | "wins"> & { ruleId?: number }): RuleTestResult {
+    const own = draft.ruleId === undefined ? -1 : rules.findIndex((r) => r.id === draft.ruleId);
+    const upper = compileRules((own < 0 ? rules : rules.slice(0, own)).filter((r) => r.active));
+    const compiled = compileRule({ ...draft, id: draft.ruleId ?? 0, categoryId: draft.categoryId ?? (draft.edits.length || draft.link || draft.create ? null : 0) });
+    const result: RuleTestResult = { matches: 0, hits: 0, missed: 0, wins: 0, takenBy: [], samples: [] };
+    if (!compiled) return result;
+    const samples: RuleSample[] = [];
+    for (const t of [...transactions].sort((a, b) => b.bookingDate.localeCompare(a.bookingDate))) {
+        const booking = ruleBooking(t);
+        if (!ruleConditionHits(compiled, booking)) continue;
+        result.matches++;
+        const hit = evaluateRule(compiled, booking);
+        if (!hit) {
+            result.missed++;
+            continue;
+        }
+        result.hits++;
+        const first = evaluateRules(upper, booking);
+        if (!first) result.wins++;
+        if (samples.length < 5) samples.push({ transactionId: t.id, bookingDate: t.bookingDate, amount: t.amount, counterparty: t.ultimateParty || t.counterpartyName, remittance: t.remittance, values: hit.values, newCounterparty: hit.counterparty, newRemittance: hit.remittance, hit: true, takenBy: first?.rule.id ?? null, counter: counterOf(t, hit.link), create: createOf(t, hit.create) });
+    }
+    return { ...result, samples };
+}
 
 // A fetched booking no rule matches got its category by hand
 for (const t of transactions) {
@@ -921,6 +1043,27 @@ export const transferPayees = {
     ],
 };
 
+/** The SEPA mandates for the suggestions after mandat:, as GET /api/mandates counts them. */
+export function mandates(): Mandate[] {
+    const debits = transactions.filter((t) => t.mandateId === PAYPAL_MANDATE.mandateId && t.deletedAt === null);
+    const days = debits.map((t) => t.bookingDate).sort();
+    return [{ ...PAYPAL_MANDATE, counterparty: debits[0]!.counterpartyName, accountId: GIRO, count: debits.length, first: days[0]!, last: days.at(-1)! }];
+}
+
+/** The rule drafts of the PayPal account, as services/paypal.ts makes them. */
+export function paypalTemplates(accountId: number): PaypalTemplates {
+    const name = accounts.find((a) => a.id === accountId)!.name;
+    const categoryId = cat("Umbuchung");
+    return {
+        templates: [
+            { key: "debits", name: `${name}: Lastschriften`, query: "gegenseite:paypal <-0 mandat:", categoryId, accountIds: null, link: null, create: { accountId }, gap: "mandate" },
+            { key: "card", name: `${name}: Kreditkarte`, query: "paypal", categoryId, accountIds: [], link: null, create: { accountId }, gap: "accounts" },
+            { key: "payouts", name: `${name}: Auszahlungen`, query: 'umsatzart:"Auszahlung auf Bankkonto"', categoryId, accountIds: [accountId], link: { query: "konto:anders gegenseite:paypal abstand>=0 abstand<=8" }, create: null, gap: null },
+        ],
+        rules: rules.filter((r) => r.create?.accountId === accountId).map((r) => r.id),
+    };
+}
+
 export function payees() {
     const seen = new Map<string, { name: string; iban: string | null; uses: number }>();
     for (const t of transactions) {
@@ -1090,7 +1233,8 @@ export function searchBanks(q: string) {
 export const counterLinkSummary = {
     auto: transactions.filter((t) => t.counterAuto).length / 2,
     manual: 0,
-    created: transactions.filter((t) => t.counterRole === "created").length,
+    created: transactions.filter((t) => t.counterRole === "created" && t.settlement === null).length,
+    settled: transactions.filter((t) => t.settlement === "entry").length,
 };
 
 export function counterLinks() {
@@ -1107,7 +1251,7 @@ export function counterLinks() {
         reference: "",
         categoryId: t.categoryId,
     });
-    const sure = unlinked.map(([out, back]) => ({ key: `${out.id}-${back.id}`, out: side(out), in: side(back), feature: "iban" as const, sure: true, paypal: null }));
+    const sure = unlinked.map(([out, back]) => ({ key: `${out.id}-${back.id}`, out: side(out), in: side(back), feature: "iban" as const, sure: true }));
     // Two transfers of one amount around one credit
     const [a, b] = [unlinked[0]![0], unlinked[0]![1]];
     const open = [-1, -3].map((days, i) => ({
@@ -1116,7 +1260,6 @@ export function counterLinks() {
         in: { ...side(b), transactionId: 90010, bookingDate: "2026-07-20", bankDate: "2026-07-20", amount: 15000, remittance: "Rücklage" },
         feature: "iban" as const,
         sure: false,
-        paypal: null,
     }));
     // The extended search: only amount and days fit. Two withdrawals around one deposit in cash, and the card's settlement
     const plain = { iban: null, reference: "", categoryId: null };
@@ -1130,7 +1273,7 @@ export function counterLinks() {
             out: at(90022, GIRO, "2026-07-10", -48735, "Kartenabrechnung", "Abrechnung Kreditkarte 4910 •••• 1234, Juni", "Lastschrift"),
             in: at(90032, CARD, "2026-07-12", 48735, "Ausgleich", "Zahlung erhalten, vielen Dank", "Gutschrift"),
         },
-    ].map((x) => ({ ...x, feature: "amount" as const, sure: false, paypal: null }));
+    ].map((x) => ({ ...x, feature: "amount" as const, sure: false }));
     const pairs = [...sure, ...open, ...extended].sort((x, y) => (x.out.bookingDate < y.out.bookingDate ? 1 : -1));
     return { pairs, planHash: "fixture" };
 }

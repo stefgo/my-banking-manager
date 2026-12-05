@@ -76,6 +76,9 @@ export const hasSeveralConsents = (login: Pick<BankLogin, "accountConsents"> | n
 
 export const isPsd2 = (c: Pick<BankConnection, "kind">): boolean => c.kind === "psd2";
 
+/** A PayPal access: its accounts get the rule drafts of the server (Regeln für PayPal). */
+export const isPaypalAccess = (c: Pick<BankConnection, "kind" | "psd2">): boolean => c.kind === "psd2" && c.psd2?.aspsp.toLowerCase() === "paypal";
+
 /** Countries Enable Banking serves (EEA), German names; Germany first. */
 export const PSD2_COUNTRIES: { code: string; name: string }[] = [
     { code: "DE", name: "Deutschland" },

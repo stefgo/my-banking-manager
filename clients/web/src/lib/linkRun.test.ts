@@ -37,7 +37,7 @@ const side = (transactionId: number, amount: number): CounterLinkSide => ({
     reference: "",
     categoryId: null,
 });
-const pair = (out: number, into: number, sure = false): CounterLinkPair => ({ key: `${out}-${into}`, out: side(out, -1), in: side(into, 1), feature: "iban", sure, paypal: null });
+const pair = (out: number, into: number, sure = false): CounterLinkPair => ({ key: `${out}-${into}`, out: side(out, -1), in: side(into, 1), feature: "iban", sure });
 const none = new Map<string, boolean>();
 
 describe("the choice of pairs to link", () => {
@@ -171,7 +171,7 @@ describe("search among the pairs", () => {
     const groups: AccountGroup[] = [{ id: 10, parentId: null, name: "Bank", icon: "folder", color: "neutral", position: 0, info: NO_INFO }];
     const index = indexCategories([{ id: 5, parentId: null, name: "Umbuchung", icon: "tag", color: null, position: 0, excludedFromStats: false, count: 0, info: NO_INFO } as Category]);
     const ctx = { index, accounts, groups };
-    const of = (key: string, out: Partial<CounterLinkSide>, into: Partial<CounterLinkSide>): CounterLinkPair => ({ key, out: { ...side(1, -2500), ...out }, in: { ...side(2, 2500), ...into }, feature: "iban", sure: true, paypal: null });
+    const of = (key: string, out: Partial<CounterLinkSide>, into: Partial<CounterLinkSide>): CounterLinkPair => ({ key, out: { ...side(1, -2500), ...out }, in: { ...side(2, 2500), ...into }, feature: "iban", sure: true });
     const pairs = [
         of("giro-paypal", { counterparty: "PayPal Europe", remittance: "PP.1234 Aufladung", bookingText: "Lastschrift", iban: "LU89751000135104200E" }, { accountId: 2, counterparty: "Bankkonto", bookingDate: "2026-11-03" }),
         of("giro-tagesgeld", { counterparty: "Tagesgeld", remittance: "Rücklage", categoryId: 5, amount: -10000 }, { accountId: 3, counterparty: "Girokonto", amount: 10000 }),
@@ -248,12 +248,7 @@ describe("the details of a pair", () => {
         );
     });
 
-    it("explains PayPal and the extended search", () => {
-        const paypal = of({ feature: "paypal", paypal: { side: "out", merchant: null } }, { accountId: 2 }, { accountId: 1, bankDate: "2026-11-03" });
-        expect(reasonOf(paypal, lookup)).toBe("Die Gutschrift auf Girokonto nennt PayPal und kommt 2 Tage nach der Abbuchung auf PayPal.");
-        expect(reasonOf({ ...paypal, paypal: { side: "out", merchant: "Spotify AB" } }, lookup)).toBe(
-            "Die Gutschrift auf Girokonto nennt PayPal und kommt 2 Tage nach der Abbuchung auf PayPal. Sie nennt auch den Händler „Spotify AB“.",
-        );
+    it("explains the extended search", () => {
         expect(reasonOf(of({ feature: "amount" }, {}, { bankDate: "2026-11-05" }), lookup)).toBe("Nur Betrag und Abstand passen (4 Tage auseinander). Kein weiteres Merkmal: Prüfe Gegenseite und Zweck selbst.");
         expect(reasonOf(of({ feature: "amount" }, {}, { bankDate: "2026-11-01" }), lookup)).toContain("(am selben Tag)");
     });

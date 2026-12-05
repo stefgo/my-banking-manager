@@ -6,8 +6,10 @@
 //   pending booking goes over to its successor (the same pending booking again, or the booked one).
 // - New bookings run through the rules, which fill only what is empty; a pending booking that
 //   merely comes back keeps its values and skips them. Nothing else sets a category.
-// - Moves between own accounts: what came as booked is linked to its other side where that is sure
-//   (counterlink.ts), whichever of the two accounts is fetched first.
+// - Moves between own accounts: what came as booked first gets the counter booking a rule's action
+//   "Gegenbuchung anlegen" makes, then is linked to its other side where that is sure (counterlink.ts,
+//   then the rules' links), whichever of the two accounts is fetched first.
+// - Returns: a counter booking MBM made for the booking given back goes (returns.ts).
 // - New bookings are new (unread) for every user; the successor of a pending booking stays read
 //   for whoever had read that one.
 // - Imported or by hand: a booked booking the bank delivers for the first time takes over an equal
@@ -22,20 +24,21 @@
 //   account as its counterparty is corrected in place, since the corrected IBAN changes its fingerprint.
 // - The balance: the account's opening balance is set so that opening balance plus booked
 //   bookings equals the bank's booked balance (balance series and totals keep working).
-// - Moves between own pockets the connector marks (PayPal: repayment of "Pay in 30 days", payout,
-//   refund of a rejected payment) keep the mark in raw. For PayPal, MBM then adds where the money of
-//   each payment came from (paypalfunding.ts); rules run over what it added as well. A fetch from the
-//   start (`refetchAll`) gives stored bookings the marks too.
+// - Moves between own pockets the connector marks (PayPal: repayment of "Pay in 30 days", payout)
+//   keep the mark in raw. A fetch from the start (`refetchAll`) gives stored bookings the marks too.
+//   Where the money came from is up to the rules.
+// - The connector's hint that a credit may give back a rejected or cancelled payment (`voided`)
+//   goes to raw as well, also for a stored booking at every fetch that brings it. Only shown, it
+//   sets nothing (plans/paypal-e9.md).
 
 import { createHash } from "node:crypto";
-import { duplicateKey, normalizeText, sameCounterparty, type ConnectorBalance, type ConnectorTransaction } from "@mbm/shared";
+import { duplicateKey, normalizeText, sameCounterparty, todayIso, type ConnectorBalance, type ConnectorTransaction } from "@mbm/shared";
 import type { Db } from "../db/database.js";
-import { alignBankBalance, isPaypalAccount } from "./accounts.js";
-import { evaluateNew, writeRuleCategories, writeRuleTexts } from "./rules.js";
-import { cleanIban, inheritReturnCategories, linkReturns } from "./returns.js";
+import { alignBankBalance } from "./accounts.js";
+import { createByRules, evaluateNew, linkByRules, writeRuleCategories, writeRuleTexts } from "./rules.js";
+import { cleanIban, dropCountersOfReturns, inheritReturnCategories, linkReturns } from "./returns.js";
 import { getTransaction, releaseCounter } from "./transactions.js";
-import { deriveFunding } from "./paypalfunding.js";
-import { autoLinkCounters, releaseOutdated } from "./counterlink.js";
+import { autoLinkCounters } from "./counterlink.js";
 import { linkBookedTransfers } from "./transfers.js";
 import { markNew, markNewFor } from "./unread.js";
 
@@ -145,7 +148,10 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'bank', ?)`,
         );
         const rawOf = (t: ConnectorTransaction) =>
-            JSON.stringify({ bookingText: t.bookingText, mandateId: t.mandateId, creditorId: t.creditorId, customerReference: t.customerReference, bankReference: t.bankReference, counterpartyBic: t.counterpartyBic, ...(t.transfer ? { transfer: t.transfer } : {}) });
+            JSON.stringify({ bookingText: t.bookingText, mandateId: t.mandateId, creditorId: t.creditorId, customerReference: t.customerReference, bankReference: t.bankReference, counterpartyBic: t.counterpartyBic,
+                ...(t.transfer ? { transfer: t.transfer } : {}),
+                ...(t.voided ? { voided: t.voided } : {}),
+            });
         const insertCat = db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) VALUES (?, ?, ?, ?, NULL)");
         // A single category takes the booking's amount; a split keeps its shares
         const carryCategories = (id: number, from: OldPending, amount: number) => {
@@ -294,6 +300,9 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
                 raw = json_set(COALESCE(raw, '{}'), '$.transfer', ?) WHERE id = ?`,
         );
 
+        // The hint of the connector reaches a stored booking too; it stays when a later answer no longer sees the payment
+        const takeVoided = db.prepare("UPDATE transactions SET raw = json_set(COALESCE(raw, '{}'), '$.voided', json(?)) WHERE account_id = ? AND fingerprint = ?");
+
         const bookedFps = fingerprints(booked);
         // Numbered over the whole list as before, so that equal bookings keep their old fingerprint
         const earlierFps = fingerprints(booked.map((t) => (t.replaces ? { ...t, ...t.replaces } : t)));
@@ -303,6 +312,7 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
                 if (t.isReturn) markReturn.run(t.returnReason, accountId, fp);
                 if (t.counterpartyAccount || t.counterpartyBankCode) fillAccount.run(t.counterpartyAccount, t.counterpartyBankCode, accountId, fp);
                 if (t.customerReference || t.bankReference) fillReferences.run(refOf(t.customerReference), refOf(t.bankReference), accountId, fp);
+                if (t.voided) takeVoided.run(JSON.stringify(t.voided), accountId, fp);
                 if (options.refetchAll && t.transfer) takeMark.run(t.bookingText, t.counterpartyName, t.transfer, (storedId.get(accountId, fp) as { id: number }).id);
                 return;
             }
@@ -342,28 +352,29 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         const results = evaluateNew(db, newIds.filter((id) => !returning.has(id) && !deletedIds.has(id)));
         writeRuleCategories(db, results, linked);
         inheritReturnCategories(db, linkedReturns);
+        dropCountersOfReturns(db, linkedReturns);
         writeRuleTexts(db, results);
         // Transfers from MBM find their booking by the end-to-end ID
         linkBookedTransfers(db, accountId);
 
         const toCheck = [...newIds, ...adoptedIds];
         if (balance) {
-            if (isPaypalAccount(db, accountId)) {
-                // Rules run over the bookings MBM adds as over those of the bank
-                const { toRule, toLink } = deriveFunding(db, accountId, balance.booked, newIds);
-                const added = evaluateNew(db, toRule);
-                writeRuleCategories(db, added);
-                writeRuleTexts(db, added);
-                toCheck.push(...toLink, ...releaseOutdated(db, toLink));
-            }
             db.prepare(
                 `INSERT INTO balances (account_id, amount, currency, booked_at, pending, available, credit_line, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT (account_id) DO UPDATE SET amount = excluded.amount, currency = excluded.currency, booked_at = excluded.booked_at, pending = excluded.pending, available = excluded.available, credit_line = excluded.credit_line, fetched_at = excluded.fetched_at`,
             ).run(accountId, balance.booked, balance.currency, balance.date, balance.pending, balance.available, balance.creditLine, now);
+            // The balance of each day stays (plans/salden-historie.md): the bank's date, else today; the last fetch of a day wins
+            db.prepare(
+                `INSERT INTO balance_history (account_id, day, amount, fetched_at) VALUES (?, ?, ?, ?)
+                 ON CONFLICT (account_id, day) DO UPDATE SET amount = excluded.amount, fetched_at = excluded.fetched_at`,
+            ).run(accountId, balance.date ?? todayIso(), balance.booked, now);
             alignBankBalance(db, accountId, balance.booked);
         }
-        // Each booking is checked once, when a fetch brings it as booked
+        // Each booking is checked once, when a fetch brings it as booked: counter bookings the rules
+        // make first, then the fixed features, then the links of the rules
+        createByRules(db, toCheck);
         autoLinkCounters(db, toCheck);
+        linkByRules(db, toCheck);
         return { newTransactions: newBooked, newIds };
     })();
 }

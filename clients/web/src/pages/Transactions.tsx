@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowDownUp, BarChart3, CalendarDays, ChartColumn, ChartLine, ChartNoAxesCombined, ChartPie, Check, CheckCheck, ChevronDown, CircleDot, Folder, Landmark, Link2, Plus, RefreshCw, Search, Send, Tag, Wand2, X } from "lucide-react";
+import { ArrowDownUp, BarChart3, CalendarDays, ChartColumn, ChartLine, ChartNoAxesCombined, ChartPie, Check, CheckCheck, ChevronDown, CircleDot, Folder, Landmark, Link2, Plus, RefreshCw, Scale, Search, Send, Tag, Wand2, X } from "lucide-react";
 import { isActive, startSync, useConnections, useSyncRuns } from "../lib/bank";
 import { addDaysIso, dateBounds, groupCardNumber, groupIban, isClosed, isOffline, isValidIsoDate, parseTxQuery, routes, todayIso, TxRange, type AccountScope, type Transaction, type TxDateBounds } from "@mbm/shared";
 import { transactionsRoute } from "../router";
@@ -18,7 +18,8 @@ import { useAllNodes } from "../lib/usePruneViews";
 import { useTxHead } from "../lib/useTxHead";
 import type { TxHead } from "../lib/txHead";
 import { listFlows } from "../lib/listFlows";
-import { canLinkPair } from "../lib/counter";
+import { canLinkPair, settleChoice } from "../lib/counter";
+import { listHolds } from "../lib/txJump";
 import { getUi, ui, useUi } from "../lib/ui";
 import { Amt, BalanceAmt, Button, Empty, Kbd, Modal, NoBankAccess } from "../components/common";
 import { Field } from "../components/form";
@@ -271,9 +272,19 @@ function TransactionList() {
     useEffect(() => () => ui.clearPick(), []);
     useEffect(() => ui.clearPick(), [search.scope, search.cat, validQ, search.dir, search.stats, listRange]);
 
-    // A new view or filter whose loaded list lacks the open booking ends its details. Within one
-    // view they stay: a counter booking is not in the list, and a booking that just left it by a
-    // new category still shows the offer of a rule.
+    // Details are shown only for a booking of the list: once a loaded list lacks it (new view,
+    // filter or search, or the booking left it by a change), they close. Jumps to another booking
+    // bring it into the list (see `useShowTx`), which knows the bookings shown for that.
+    useEffect(() => {
+        if (!list.data || list.isPlaceholderData) {
+            ui.setListedTx(null);
+            return;
+        }
+        ui.setListedTx(new Set(list.data.items.map((t) => t.id)));
+        if (!listHolds(getUi().drawerTx, list.data.items)) ui.openTx(null);
+    }, [list.data, list.isPlaceholderData]);
+    useEffect(() => () => ui.setListedTx(null), []);
+
     const listView = JSON.stringify([search.scope, search.cat, validQ, search.dir, search.stats, listRange]);
 
     // A period clicked in the chart scrolls the list to its newest day; a new view does not scroll again
@@ -284,13 +295,6 @@ function TransactionList() {
         setJump(null);
     }
     const jumpToPeriod = useCallback((p: ChartPeriod) => setJump((j) => ({ to: p.to, n: (j?.n ?? 0) + 1 })), []);
-    const checkedView = useRef(listView);
-    useEffect(() => {
-        if (!list.data || list.isPlaceholderData || checkedView.current === listView) return;
-        checkedView.current = listView;
-        const open = getUi().drawerTx;
-        if (open !== null && !list.data.items.some((t) => t.id === open)) ui.openTx(null);
-    }, [listView, list.data, list.isPlaceholderData]);
 
     // Picking by touch: a long press starts it, then a tap picks or unpicks; it ends with nothing picked
     const [selecting, setSelecting] = useState(false);
@@ -570,6 +574,7 @@ function TransactionList() {
                         }
                     />
                     <LinkPicked txs={order.filter((t) => picked.has(t.id))} />
+                    <SettlePicked txs={order.filter((t) => picked.has(t.id))} />
                     <ReadToggle txs={order.filter((t) => picked.has(t.id))} />
                     <button onClick={() => ui.pick(order.map((t) => t.id))}>Alle</button>
                     {selecting ? (
@@ -597,6 +602,19 @@ function LinkPicked({ txs }: { txs: Transaction[] }) {
         <button onClick={() => ui.open({ kind: "linkCounter", txId: a.id, otherId: b.id })}>
             <Ic icon={Link2} size={15} />
             Verknüpfen
+        </button>
+    );
+}
+
+/** Settles the picked bookings with unknown ones, offered when at least one of them can be. */
+function SettlePicked({ txs }: { txs: Transaction[] }) {
+    const accounts = useAccounts().data ?? [];
+    const { ok, sum, skipped } = settleChoice(txs, accounts);
+    if (!ok.length) return null;
+    return (
+        <button onClick={() => ui.open({ kind: "settle", txIds: ok.map((t) => t.id), sum, skipped })}>
+            <Ic icon={Scale} size={15} />
+            Ausgleichen
         </button>
     );
 }

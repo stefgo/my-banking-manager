@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { dateBounds, foldText, isDateOnly, matchTxQuery, matchTxQueryAny, parseDateSpec, parseTxQuery, quoteTxQueryValue, toTxQueryTarget, TX_QUERY_FIELDS, TX_QUERY_FIELDS_EN, txQueryField, type TxQueryInput } from "./txquery.js";
+import {
+    dateBounds,
+    foldText,
+    isDateOnly,
+    matchTxQuery,
+    matchTxQueryAny,
+    parseDateSpec,
+    parseTxQuery,
+    quoteTxQueryValue,
+    toTxQueryTarget,
+    TX_QUERY_FIELDS,
+    TX_QUERY_FIELDS_EN,
+    txQueryField,
+    txQueryParts,
+    type TxQueryInput,
+    type TxQueryRef,
+} from "./txquery.js";
 
 const TODAY = "2026-11-14"; // a Saturday
 
@@ -176,7 +192,21 @@ describe("fields", () => {
         expect(matches("ist:neu", { ...base, unread: true })).toBe(true);
         expect(matches("Ist:Neu rewe", { ...base, unread: true })).toBe(true);
         expect(matches("-ist:neu", { ...base, unread: true })).toBe(false);
-        expect(error("ist:alt")).toBe("„alt“ gibt es bei ist: nicht – möglich sind ist:neu, ist:verknüpft und ist:autoverknüpft");
+        expect(error("ist:alt")).toBe("„alt“ gibt es bei ist: nicht – möglich sind ist:neu, ist:verknüpft, ist:autoverknüpft, ist:ausgeglichen und ist:abgelehnt");
+    });
+
+    it("finds credits with the connector's hint at a rejected payment with ist:abgelehnt, also in English", () => {
+        expect(matches("ist:abgelehnt", base)).toBe(false);
+        expect(matches("ist:abgelehnt", { ...base, voided: true })).toBe(true);
+        expect(matches("is:voided", { ...base, voided: true })).toBe(true);
+        expect(error("ist:abgelehnt", "rule")).toMatch(/^ist: geht in Regeln nicht/);
+    });
+
+    it("finds settled bookings with ist:ausgeglichen, also in English", () => {
+        expect(matches("ist:ausgeglichen", { ...base, linked: true })).toBe(false);
+        expect(matches("ist:ausgeglichen", { ...base, linked: true, settled: true })).toBe(true);
+        expect(matches("is:settled", { ...base, linked: true, settled: true })).toBe(true);
+        expect(error("ist:ausgeglichen", "rule")).toMatch(/^ist: geht in Regeln nicht/);
         expect(error("ist:")).toBe("Nach „ist:“ fehlt ein Wert");
     });
 
@@ -398,11 +428,32 @@ describe("dateBounds", () => {
     });
 });
 
+describe("mandat:", () => {
+    const debit = (mandateId: string | null) => toTxQueryTarget({ ...base, mandateId });
+    const hit = (q: string, t: ReturnType<typeof debit>) => {
+        const r = parseTxQuery(q);
+        if (!r.ok) throw new Error(r.error);
+        return matchTxQuery(r.query, t);
+    };
+
+    it("searches the mandate only, without spaces and with wildcards", () => {
+        const t = debit("PP-4711 ABC");
+        expect(hit("mandat:pp-4711abc", t)).toBe(true);
+        expect(hit("mandat:\"PP-4711 ABC\"", t)).toBe(true);
+        expect(hit("mandat:pp-47*", t)).toBe(true);
+        expect(hit("mandate:4711", t)).toBe(true);
+        expect(hit("mandat:4712", t)).toBe(false);
+        expect(hit("4711", t)).toBe(false);
+        expect(hit("mandat:4711", debit(null))).toBe(false);
+        expect(parseTxQuery("mandat:x", { mode: "rule" }).ok).toBe(true);
+    });
+});
+
 describe("field names", () => {
     const sample = (field: string) => (TX_QUERY_FIELDS[field] === "amount" ? "5" : TX_QUERY_FIELDS[field] === "date" ? "2026" : TX_QUERY_FIELDS[field] === "flag" ? "neu" : "x");
 
     it("lists every field the parser reads", () => {
-        expect(Object.keys(TX_QUERY_FIELDS).sort()).toEqual(["art", "betrag", "datum", "gegenseite", "iban", "ist", "kat", "kategorie", "konto", "name", "umsatzart", "verwendungszweck", "zweck"]);
+        expect(Object.keys(TX_QUERY_FIELDS).sort()).toEqual(["art", "betrag", "datum", "gegenseite", "iban", "ist", "kat", "kategorie", "konto", "mandat", "name", "umsatzart", "verwendungszweck", "zweck"]);
         for (const f of Object.keys(TX_QUERY_FIELDS)) expect(parseTxQuery(`${f}:${sample(f)}`).ok, f).toBe(true);
     });
 
@@ -417,6 +468,7 @@ describe("field names", () => {
             counterparty: "counterparty",
             purpose: "remittance",
             type: "bookingText",
+            mandate: "mandate",
             account: "account",
             category: "category",
             cat: "category",
@@ -539,5 +591,88 @@ describe("matchTxQueryAny", () => {
     it("matches nothing without sides, everything without query", () => {
         expect(matchTxQueryAny(null, [])).toBe(true);
         expect(pairMatches("rewe", [])).toBe(false);
+    });
+});
+
+describe("the search for the other side (counter mode)", () => {
+    /** The booking a rule hit: a refund of 12,99 € on the Girokonto (account 1) on 20 March. */
+    const ref: TxQueryRef = { amount: 1299, date: "2026-03-20", accountId: 1, values: { haendler: "rewe markt", ort: "" } };
+    const purchase = { ...base, accountId: 1 };
+    const counter = (q: string, tx: TxQueryInput = purchase, at: TxQueryRef = ref): boolean => {
+        const r = parseTxQuery(q, { mode: "counter" });
+        if (!r.ok) throw new Error(`${q}: ${r.error}`);
+        return matchTxQuery(r.query, toTxQueryTarget(tx), at);
+    };
+    const counterError = (q: string): string => {
+        const r = parseTxQuery(q, { mode: "counter" });
+        if (r.ok) throw new Error(`${q} should not parse`);
+        return r.error;
+    };
+
+    it("finds the opposite amount", () => {
+        expect(counter("betrag:gegen")).toBe(true);
+        expect(counter("amount:opposite")).toBe(true);
+        expect(counter("betrag:gegen", { ...purchase, amount: 1299 })).toBe(false);
+        expect(counter("NICHT betrag:gegen", { ...purchase, amount: -1300 })).toBe(true);
+    });
+
+    it("counts the distance in days from the booking, by the bank's day", () => {
+        // The purchase is 6 days before the refund
+        expect(counter("abstand:6")).toBe(true);
+        expect(counter("abstand:5")).toBe(false);
+        expect(counter("abstand<=-6")).toBe(true);
+        expect(counter("abstand>=-5")).toBe(false);
+        expect(counter("abstand:>=-6 abstand<=0")).toBe(true);
+        expect(counter("abstand=-6")).toBe(true);
+        expect(counter("distance:6")).toBe(true);
+        expect(counter("abstand:0", { ...purchase, bookingDate: "2026-12-01", bankDate: "2026-03-20" })).toBe(true);
+    });
+
+    it("tells the same account from another", () => {
+        expect(counter("konto:gleich")).toBe(true);
+        expect(counter("konto:anders")).toBe(false);
+        expect(counter("account:other", { ...purchase, accountId: 2 })).toBe(true);
+        // Quoted, it is a name again
+        expect(counter('konto:"gleich"')).toBe(false);
+        expect(counter("konto:alltag")).toBe(true);
+    });
+
+    it("searches the values the rule extracted as they are", () => {
+        const store = { ...purchase, remittance: "Kartenzahlung REWE MARKT*Berlin" };
+        expect(counter("zweck:{haendler}", store)).toBe(true);
+        expect(counter("{haendler}", store)).toBe(true);
+        expect(counter("gegenseite:{haendler}", store)).toBe(true);
+        expect(counter("zweck:{haendler}", store, { ...ref, values: { haendler: "rewe*berlin" } })).toBe(false);
+        expect(counter("zweck:{haendler}", store, { ...ref, values: { haendler: "markt*berlin" } })).toBe(true);
+        // Without a value nothing matches; in quotes the braces are text
+        expect(counter("zweck:{ort}", store)).toBe(false);
+        expect(counter('zweck:"{haendler}"', store)).toBe(false);
+        const parts = parseTxQuery("zweck:{a} ODER (gegenseite:{b} -{a})", { mode: "counter" });
+        expect(parts.ok && txQueryParts(parts.query)).toEqual(["a", "b"]);
+    });
+
+    it("matches nothing relative without the booking", () => {
+        const r = parseTxQuery("betrag:gegen", { mode: "counter" });
+        expect(r.ok && matchTxQuery(r.query, toTxQueryTarget(purchase))).toBe(false);
+    });
+
+    it("refuses what has no meaning here", () => {
+        expect(counterError("")).toBe("Die Suche der Gegenseite braucht mindestens einen Suchbegriff");
+        expect(counterError("abstand:-2")).toContain("abstand>=-2");
+        expect(counterError("abstand:x")).toContain("kein gültiger Abstand");
+        expect(counterError("abstand:{h}")).toContain("Ausschnitte gehen bei betrag, datum und abstand nicht");
+        expect(counterError("betrag:{h}")).toContain("Ausschnitte gehen bei betrag");
+        expect(counterError("zweck:{h:titel}")).toContain("Schreibe {h}");
+        expect(counterError("zweck:{1x}")).toContain("kein gültiger Name");
+        expect(counterError("kategorie:x")).toContain("kategorie:");
+        expect(counterError("datum:-30t")).toContain("Relative Datumsangaben");
+    });
+
+    it("leaves the new terms to it", () => {
+        expect(error("abstand:3")).toBe("abstand gibt es nur in der Suche der Gegenseite einer Regel");
+        expect(error("betrag:gegen", "rule")).toBe("betrag:gegen gibt es nur in der Suche der Gegenseite einer Regel");
+        // Elsewhere these are ordinary texts
+        expect(matches("konto:gleich")).toBe(false);
+        expect(matches("{haendler}", { ...base, remittance: "x {haendler} y" })).toBe(true);
     });
 });

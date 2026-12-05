@@ -6,7 +6,7 @@
 import { partKey, REST_PART, runKeywords, runSeparator } from "./importFormat.js";
 import type { RuleEdit, RuleExtract, RuleSourceField } from "./schemas/banking.js";
 import { cleanValue, parsePattern, parseTemplate, renderTemplate, runPattern, type PatternPart, type TemplatePart } from "./textExtract.js";
-import { matchTxQuery, parseTxQuery, type TxQueryNode, type TxQueryTarget } from "./txquery.js";
+import { matchTxQuery, parseTxQuery, txQueryParts, type TxQueryNode, type TxQueryTarget } from "./txquery.js";
 
 export const RULE_MAX_EXTRACTS = 5;
 export const RULE_MAX_EDITS = 10;
@@ -41,6 +41,18 @@ export interface RuleDefinition {
     groupIds: readonly number[];
     extracts: readonly RuleExtract[];
     edits: readonly RuleEdit[];
+    /** The action "Mit Gegenbuchung verknüpfen": the search for the other side; null or missing: none. */
+    link?: RuleLinkDefinition | null;
+    /** The action "Gegenbuchung anlegen": the account the counter booking goes to; null or missing: none. */
+    create?: RuleCreateDefinition | null;
+}
+
+export interface RuleLinkDefinition {
+    query: string;
+}
+
+export interface RuleCreateDefinition {
+    accountId: number;
 }
 
 type CompiledExtract = RuleExtract & { parsed?: readonly PatternPart[] };
@@ -56,6 +68,8 @@ export interface CompiledRule<R extends RuleDefinition = RuleDefinition> {
     groups: ReadonlySet<number>;
     extracts: readonly CompiledExtract[];
     edits: readonly CompiledEdit[];
+    /** The search for the other side of a pair; null without the action. */
+    link: TxQueryNode | null;
     /** Pieces a later step or a template reads; the others stay in the rest of their step. */
     used: ReadonlySet<string>;
     needed: readonly string[];
@@ -69,6 +83,10 @@ export interface RuleResult<R extends RuleDefinition = RuleDefinition> {
     remittance: string | null;
     /** Every value the rule found, for the sample in the rule form. */
     values: Record<string, string>;
+    /** The search for the other side, with the values it reads; null without the action. */
+    link: { node: TxQueryNode; values: Record<string, string> } | null;
+    /** The account a counter booking goes to; null without the action. */
+    create: RuleCreateDefinition | null;
 }
 
 const piecesOf = (e: RuleExtract, parts: readonly PatternPart[] | undefined): string[] => {
@@ -76,20 +94,36 @@ const piecesOf = (e: RuleExtract, parts: readonly PatternPart[] | undefined): st
     return e.type === "separator" ? e.parts : e.keywords.map((k) => k.part);
 };
 
+/** The names of the pieces an extract gives; none while its pattern does not read. */
+export function extractPieces(e: RuleExtract): string[] {
+    if (e.type !== "pattern") return piecesOf(e, undefined);
+    const parsed = parsePattern(e.pattern);
+    return parsed.ok ? piecesOf(e, parsed.parts) : [];
+}
+
 const templatesOf = (e: RuleEdit): string[] => (e.op === "set" ? [e.value] : e.op === "replace" ? [e.with] : []);
 
-/** What is wrong with the extracts and actions of a rule, in words for the user; empty when sound. */
-export function ruleIssues(rule: { categoryId?: number | null; extracts: readonly RuleExtract[]; edits: readonly RuleEdit[] }): string[] {
+/**
+ * What is wrong with the extracts and actions of a rule, in words for the user; empty when sound.
+ * `hasCategory` tells the numbering whether "Kategorie setzen" is listed, also while none is chosen.
+ */
+export function ruleIssues(
+    rule: { categoryId?: number | null; extracts: readonly RuleExtract[]; edits: readonly RuleEdit[]; link?: RuleLinkDefinition | null; create?: RuleCreateDefinition | null },
+    hasCategory = rule.categoryId != null,
+): string[] {
     const issues: string[] = [];
-    if (rule.categoryId == null && !rule.edits.length) issues.push("Die Regel braucht mindestens eine Aktion.");
+    // Actions are numbered as the form lists them: extracts, text changes, category, link or create
+    if (rule.link && rule.create) issues.push("Eine Regel legt die Gegenbuchung entweder an oder verknüpft sie, nicht beides.");
+    if (rule.categoryId == null && !rule.edits.length && !rule.link && !rule.create)
+        issues.push(rule.extracts.length ? "Ausschnitte allein ändern nichts: Setze sie in einer Aktion ein oder setze eine Kategorie." : "Die Regel braucht mindestens eine Aktion.");
     const steps = new Map<string, Set<string>>();
     const names = new Set<string>();
     rule.extracts.forEach((e, i) => {
-        const where = `Stufe ${i + 1}`;
+        const where = `Aktion ${i + 1}`;
         if (steps.has(e.id)) issues.push(`${where}: Die Kennung „${e.id}“ gibt es schon.`);
         if ("step" in e.input) {
             const known = steps.get(e.input.step);
-            if (!known) issues.push(`${where} liest aus einer unbekannten Stufe.`);
+            if (!known) issues.push(`${where} liest aus einer unbekannten Aktion.`);
             else if (e.input.part !== REST_PART && !known.has(e.input.part)) issues.push(`${where} liest den unbekannten Ausschnitt „${e.input.part}“.`);
         }
         let parts: readonly PatternPart[] | undefined;
@@ -107,7 +141,7 @@ export function ruleIssues(rule: { categoryId?: number | null; extracts: readonl
         steps.set(e.id, new Set(pieces));
     });
     rule.edits.forEach((edit, i) => {
-        const where = `Aktion ${i + 1}`;
+        const where = `Aktion ${rule.extracts.length + i + 1}`;
         for (const src of templatesOf(edit)) {
             const parsed = parseTemplate(src);
             if (!parsed.ok) {
@@ -120,6 +154,16 @@ export function ruleIssues(rule: { categoryId?: number | null; extracts: readonl
             }
         }
     });
+    if (rule.link) {
+        const where = `Aktion ${rule.extracts.length + rule.edits.length + (hasCategory ? 1 : 0) + 1}`;
+        const parsed = parseTxQuery(rule.link.query, { mode: "counter" });
+        if (!parsed.ok) issues.push(`${where}: ${parsed.error}`);
+        else
+            for (const name of txQueryParts(parsed.query)) {
+                if (names.has(name) || (RULE_BUILTIN_VALUES as readonly string[]).includes(name)) continue;
+                issues.push(name === REST_PART ? `${where}: Der Rest lässt sich nicht einsetzen.` : `${where}: Den Ausschnitt „${name}“ gibt es nicht.`);
+            }
+    }
     return issues;
 }
 
@@ -141,12 +185,15 @@ export function compileRule<R extends RuleDefinition>(rule: R): CompiledRule<R> 
         if (e.op === "remove") return { op: "remove", field: e.field, text: e.text };
         return { op: "replace", field: e.field, text: e.text, template: template(e.with) };
     });
-    const needed = [...new Set(edits.flatMap((e) => (e.op === "remove" ? [] : e.template.flatMap((p) => (p.k === "value" ? [p.name] : [])))))];
+    const linkQuery = rule.link ? parseTxQuery(rule.link.query, { mode: "counter" }) : null;
+    if (linkQuery && (!linkQuery.ok || !linkQuery.query)) return null;
+    const link = linkQuery?.ok ? linkQuery.query : null;
+    const needed = [...new Set([...edits.flatMap((e) => (e.op === "remove" ? [] : e.template.flatMap((p) => (p.k === "value" ? [p.name] : [])))), ...txQueryParts(link)])];
     const stepOf = new Map(extracts.flatMap((e) => piecesOf(e, e.parsed).map((n) => [n, e.id] as const)));
     const used = new Set<string>();
     for (const n of needed) if (stepOf.has(n)) used.add(partKey(stepOf.get(n)!, n));
     for (const e of extracts) if ("step" in e.input && e.input.part !== REST_PART) used.add(partKey(e.input.step, e.input.part));
-    return { rule, node: query.query, accounts: rule.accountIds ? new Set(rule.accountIds) : null, groups: new Set(rule.groupIds), extracts, edits, used, needed };
+    return { rule, node: query.query, accounts: rule.accountIds ? new Set(rule.accountIds) : null, groups: new Set(rule.groupIds), extracts, edits, link, used, needed };
 }
 
 export const compileRules = <R extends RuleDefinition>(rules: readonly R[]): CompiledRule<R>[] => rules.flatMap((r) => compileRule(r) ?? []);
@@ -256,6 +303,8 @@ export function evaluateRule<R extends RuleDefinition>(c: CompiledRule<R>, b: Ru
         counterparty: result("counterparty", party),
         remittance: result("remittance", b.remittance),
         values: Object.fromEntries(named),
+        link: c.link ? { node: c.link, values: Object.fromEntries(txQueryParts(c.link).map((n) => [n, value(n)!])) } : null,
+        create: c.rule.create ?? null,
     };
 }
 

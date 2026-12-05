@@ -100,6 +100,35 @@ const SHOTS: Shot[] = [
     { name: "bargeld", route: `/transactions?scope=account:${fx.CASH}`, themes: ["dark"] },
     { name: "paypal", route: `/transactions?scope=account:${fx.PAYPAL}`, themes: ["dark"] },
     {
+        name: "ausgleichen",
+        route: `/transactions?scope=account:${fx.PAYPAL}`,
+        themes: ["dark"],
+        prepare: async (page) => {
+            // A payment without a debit anywhere: settled with an unknown booking
+            await page.getByText("Spielwerkstatt Holzwurm", { exact: true }).first().click();
+            await page.getByRole("button", { name: "Mit unbekannter Buchung ausgleichen …" }).click();
+            await page.getByRole("dialog", { name: "Mit unbekannter Buchung ausgleichen" }).waitFor();
+        },
+    },
+    {
+        name: "umsatz-ausgeglichen",
+        route: `/transactions?scope=account:${fx.PAYPAL}`,
+        themes: ["dark"],
+        prepare: async (page) => {
+            await page.getByText("Rösterei Bohnenglück", { exact: true }).first().click();
+            await page.getByText("Ausgeglichen", { exact: true }).waitFor();
+        },
+    },
+    {
+        name: "umsatz-abgelehnt",
+        route: `/transactions?scope=account:${fx.PAYPAL}`,
+        themes: ["dark"],
+        prepare: async (page) => {
+            await page.getByText("Buchladen Seitenwind", { exact: true }).first().click();
+            await page.getByText("Zu einer abgelehnten Zahlung?").waitFor();
+        },
+    },
+    {
         name: "ueberweisung-formular",
         route: "/transfer",
         themes: ["dark"],
@@ -159,6 +188,63 @@ const SHOTS: Shot[] = [
         },
     },
     { name: "einstellungen-regeln", route: "/settings?tab=rules", themes: ["dark"] },
+    {
+        name: "einstellungen-regel-bearbeiten",
+        route: "/settings?tab=rules",
+        themes: ["dark"],
+        viewport: { width: WIDTH, height: 760 },
+        prepare: async (page) => {
+            await page.getByRole("button", { name: "Weitere Aktionen für die Regel" }).nth(1).click();
+            await page.getByRole("menuitem", { name: "Bearbeiten" }).click();
+            await page.locator(".rf-probe").waitFor();
+        },
+    },
+    {
+        name: "einstellungen-regel-gegenbuchung",
+        route: "/settings?tab=rules",
+        themes: ["dark"],
+        viewport: { width: WIDTH, height: 700 },
+        prepare: async (page) => {
+            await page.getByRole("button", { name: "Weitere Aktionen für die Regel" }).last().click();
+            await page.getByRole("menuitem", { name: "Bearbeiten" }).click();
+            await page.locator(".rf-probe").waitFor();
+        },
+    },
+    {
+        name: "einstellungen-regel-anlegen",
+        route: "/settings?tab=rules",
+        themes: ["dark"],
+        viewport: { width: WIDTH, height: 700 },
+        prepare: async (page) => {
+            // The rule that makes the counter booking of a cash withdrawal, the one before the last
+            const menus = page.getByRole("button", { name: "Weitere Aktionen für die Regel" });
+            await menus.nth((await menus.count()) - 2).click();
+            await page.getByRole("menuitem", { name: "Bearbeiten" }).click();
+            await page.locator(".rf-probe").waitFor();
+        },
+    },
+    {
+        name: "einstellungen-paypal-regeln",
+        route: "/settings?tab=accounts",
+        themes: ["dark"],
+        viewport: { width: 1200, height: 820 },
+        prepare: async (page) => {
+            await page.getByRole("button", { name: "Regeln für PayPal …" }).click();
+            await page.getByRole("button", { name: /Lastschriften vom Girokonto/ }).waitFor();
+        },
+    },
+    {
+        name: "einstellungen-regel-paypal",
+        route: "/settings?tab=accounts",
+        themes: ["dark"],
+        viewport: { width: WIDTH, height: 760 },
+        prepare: async (page) => {
+            // The draft for the direct debits: the caret after mandat:, the mandates suggested
+            await page.getByRole("button", { name: "Regeln für PayPal …" }).click();
+            await page.getByRole("button", { name: /Lastschriften vom Girokonto/ }).click();
+            await page.getByRole("option").first().waitFor();
+        },
+    },
     { name: "einstellungen-profil", route: "/settings?tab=profile", themes: ["dark"] },
     { name: "einstellungen-benutzer", route: "/settings?tab=users", themes: ["dark"] },
     { name: "einstellungen-system", route: "/settings?tab=system", themes: ["dark"] },
@@ -252,6 +338,7 @@ const ANSWERS: Partial<Record<keyof typeof routes, Answer>> = {
     listAccounts: () => fx.accounts,
     listCategories: () => fx.categoryList,
     listRules: () => fx.rules,
+    testRule: (r) => fx.testRule(r.body as Parameters<typeof fx.testRule>[0]),
     listTransactions: (r) => fx.listTransactions(r.query as unknown as fx.TxQuery),
     unreadCounts: () => fx.unreadCounts(),
     markRead: () => ({ changed: 0 }),
@@ -263,6 +350,8 @@ const ANSWERS: Partial<Record<keyof typeof routes, Answer>> = {
     counterLinkSummary: () => fx.counterLinkSummary,
     previewCounterLinks: () => fx.counterLinks(),
     payees: () => fx.payees(),
+    mandates: () => fx.mandates(),
+    paypalTemplates: (r) => fx.paypalTemplates(Number(r.params.id)),
     listOrders: (r) => fx.ordersInScope(String(r.query.scope)),
     upcomingOrders: (r) => fx.upcoming(r.query as Parameters<typeof fx.upcoming>[0]),
     listUsers: () => fx.users,

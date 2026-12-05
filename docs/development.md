@@ -83,7 +83,9 @@ Socket) und eingebaut in `mbm-server-full`.
 - `src/mapping.ts`: Konten, Salden und Umsätze aus den Antworten von Enable Banking (Kontoart aus
   `cash_account_type`, `OTHR` wird Girokonto; Buchungstag notfalls aus `transaction_date`;
   Vorzeichen aus `credit_debit_indicator`; abgelehnte, stornierte und geplante Umsätze fallen weg;
-  andere Währungen als die des Kontos werden gezählt, nicht übernommen).
+  andere Währungen als die des Kontos werden gezählt, nicht übernommen). Eine Gutschrift derselben
+  Gegenseite über denselben Betrag bis 45 Tage nach einer abgelehnten oder abgebrochenen Zahlung
+  bekommt den Hinweis `voided` (Tag und Art der Zahlung); Texte und Kategorie bleiben unberührt.
 - `src/testing/`: ein simuliertes Enable Banking für die Tests von Konnektor und Server.
 - Ohne Startdatum holt `psd2Transactions` mit `strategy=longest` so weit zurück, wie die Bank
   erlaubt (PayPal: zwei Jahre).
@@ -108,12 +110,46 @@ npm run eb-info -w connectors/enablebanking -- probe PayPal DE
   Längen, wie oft sie vorkommen. Werte zeigt es nur bei Codes wie Status, Währung oder
   Buchungscode. Je Konto folgt eine Auswertung (`tools/analysis.ts`), ebenfalls ohne Namen,
   Beträge, Daten oder Referenzen: Arten der Buchungen und ihrer Gegenseite, Buchungen mit gleichem
-  Betrag und ihr Abstand, ob der Saldo nach „Guthaben zuerst“ aufgeht (mit derselben Rechnung wie
-  der Server, `shared/src/funding.ts`), „Später bezahlen“ und abgelehnte Zahlungen. Am Ende beendet
+  Betrag und ihr Abstand, ob der Saldo nach „Guthaben zuerst“ aufgeht (`tools/funding.ts`; der
+  Server rechnet so nicht mehr), „Später bezahlen“ und abgelehnte Zahlungen. Am Ende beendet
   es die Sitzung. Es speichert nichts.
 - Optional: `MBM_EB_REDIRECT_URL` (Standard `https://localhost/bank-callback`, muss in der Anwendung
   eingetragen sein), `MBM_EB_DAYS` (Standard 90), `MBM_EB_STRATEGY=longest` (so weit zurück, wie die
   Bank erlaubt).
+
+`paypal-info` wertet die **schon gespeicherten** Buchungen einer Instanz aus: wie PayPal in den
+Girokonten und Kreditkarten (FinTS) erscheint, die MBM abruft.
+
+```bash
+npm run paypal-info -w server -- --data data      # data gilt ab server/, also server/data
+```
+
+- Das Werkzeug fragt nach Benutzername und Passwort (das Passwort ohne Anzeige). Es öffnet
+  `mbm.db` **nur lesend** (`openDatabaseReadOnly`: ohne Migration, `query_only`) und schreibt
+  nichts, auch keine Datei. Der Server darf dabei laufen.
+- Die Auswertung (`server/src/tools/paypalAnalysis.ts`) zeigt nur Anzahlen, Tagesabstände, Anteile
+  und IDs von Konten und Regeln, nie Namen, Händler, Beträge, Daten, IBANs, Mandate oder
+  Referenzen. In den vorgeschlagenen Suchen steht höchstens die öffentliche IBAN von PayPal.
+- Sie zeigt:
+  - je Konto die Herkunft der Buchungen (Abruf, CSV-Import, von Hand) mit Zeitraum, bei PayPal
+    dazu importierte Buchungen neben abgerufenen über denselben Betrag (mögliche Doppelte, etwa
+    wegen des UTC-Tags) und wo PayPals „Typ“ in importierten Buchungen steht (Buchungstext oder
+    Zweck)
+  - welche Merkmale die Lastschriften von PayPal im Girokonto finden (Gläubiger-ID, IBAN, Name,
+    `PP.….PP` im Zweck) und wie PayPal auf der Karte erscheint
+  - ob Händler und Betrag zu einer PayPal-Zahlung passen und mit welchem Abstand in Tagen
+  - wie die Rückzahlungen von „Später bezahlen“ abgebucht werden
+  - wohin Erstattungen gehen
+  - was schon verknüpft ist und welche Regeln diese Buchungen als erste treffen
+  - zu welchem PayPal-Konto jedes Mandat und jede Kreditkarte gehört (bei mehreren PayPal-Konten)
+  - woher das Geld der Erstattungen zu abgelehnten Zahlungen kam (E9): weitergeleitet, aus einer
+    Belastung im Girokonto oder auf der Karte (mit oder ohne angelegte Gegenbuchung) oder aus keiner
+    davon; dazu die Kategorie der Erstattung
+- Buchungen, die MBM selbst angelegt hat (Gegenbuchungen, Ausgleiche), zählt sie für sich und nicht
+  zu den Buchungen von PayPal.
+- Am Ende schlägt sie die Suchen der Vorlage-Regeln und eine Wartezeit vor.
+- Zeitfenster und Stichwörter stehen als Konstanten oben in `paypalAnalysis.ts`.
+- Die Ausgabe vor dem Weitergeben ansehen.
 
 `server/tsconfig.json` leitet `better-sqlite3-multiple-ciphers` per `paths` auf dessen `index.d.ts`
 um, weil das Paket seine Typen nicht über `exports` angibt. tsx würde diese Umleitung auch zur

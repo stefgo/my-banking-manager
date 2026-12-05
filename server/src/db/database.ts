@@ -26,6 +26,26 @@ export function openDatabase(file: string, dataKey: Buffer): Db {
     }
 }
 
+/**
+ * Opens an existing database read only, for tools that look and never write: no migration, no
+ * change of the journal mode, and `query_only` on top. A wrong key fails on the first read.
+ */
+export function openDatabaseReadOnly(file: string, dataKey: Buffer): Db {
+    const db = new Database(file, { readonly: true, fileMustExist: true });
+    try {
+        db.pragma("cipher = 'sqlcipher'");
+        db.pragma("legacy = 4");
+        db.pragma(`key = "x'${dataKey.toString("hex")}'"`);
+        db.prepare("SELECT count(*) FROM sqlite_master").get();
+        db.pragma("query_only = ON");
+        db.pragma("busy_timeout = 5000");
+        return db;
+    } catch (err) {
+        db.close();
+        throw err;
+    }
+}
+
 function storage(db: Db): UmzugStorage<Db> {
     db.exec("CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)");
     return {

@@ -8,10 +8,14 @@ import { getSlot } from "./categories.js";
 export interface QueryRow {
     account_id: number;
     booking_date: string;
+    /** The bank's day where the booking date was changed; default: the booking date. */
+    bank_date?: string | null;
     amount: number;
     counterparty_name: string;
     ultimate_party: string;
     counterparty_iban: string | null;
+    /** SEPA mandate; "" or missing without one. */
+    mandate_id?: string;
     remittance: string;
     booking_text: string;
     category_id: number | null;
@@ -23,6 +27,12 @@ export interface QueryRow {
     /** The counter booking, if any. Rules never pass it. */
     counter_transaction_id?: number | null;
     counter_auto?: number;
+    /** For `ist:ausgeglichen`: whether either side was made by MBM, and the account of the other side. */
+    counter_created?: number;
+    partner_created?: number | null;
+    partner_account_id?: number | null;
+    /** For `ist:abgelehnt`: the connector's hint from raw; null without one. */
+    voided_json?: string | null;
 }
 
 interface Node {
@@ -73,6 +83,7 @@ export function queryTargets(db: Db): (row: QueryRow) => TxQueryTarget {
             remittanceEdited: r.edit_remittance ?? null,
             bookingText: r.booking_text,
             iban: r.counterparty_iban,
+            mandateId: r.mandate_id ?? null,
             amount: r.amount,
             category: r.category_id ? (cats.get(r.category_id)?.name ?? "") : "",
             categoryPath: pathOf(cats, r.category_id ?? slotParent, catPaths),
@@ -80,8 +91,13 @@ export function queryTargets(db: Db): (row: QueryRow) => TxQueryTarget {
             accountPath: accountPath(r.account_id),
             accountIban: accounts.get(r.account_id)?.iban ?? null,
             bookingDate: r.booking_date,
+            bankDate: r.bank_date ?? null,
+            accountId: r.account_id,
             unread: r.unread === 1,
             linked: r.counter_transaction_id != null,
             autoLinked: r.counter_transaction_id != null && r.counter_auto === 1,
+            // A counter booking MBM made in the same account settles the other side (settlementOf)
+            settled: r.counter_transaction_id != null && r.partner_account_id === r.account_id && (r.counter_created === 1 || r.partner_created === 1),
+            voided: r.voided_json != null,
         });
 }

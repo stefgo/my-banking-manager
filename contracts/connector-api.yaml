@@ -1410,6 +1410,23 @@ paths:
                                         - payout
                                         - refund
                                     - type: "null"
+                                voided:
+                                  default: null
+                                  anyOf:
+                                    - type: object
+                                      properties:
+                                        date:
+                                          type: string
+                                        status:
+                                          type: string
+                                          enum:
+                                            - rejected
+                                            - cancelled
+                                      required:
+                                        - date
+                                        - status
+                                      additionalProperties: false
+                                    - type: "null"
                               required:
                                 - bookingDate
                                 - valueDate
@@ -1433,6 +1450,7 @@ paths:
                                 - returnReason
                                 - replaces
                                 - transfer
+                                - voided
                               additionalProperties: false
                         required:
                           - transactions
@@ -1714,6 +1732,23 @@ paths:
                                         - payout
                                         - refund
                                     - type: "null"
+                                voided:
+                                  default: null
+                                  anyOf:
+                                    - type: object
+                                      properties:
+                                        date:
+                                          type: string
+                                        status:
+                                          type: string
+                                          enum:
+                                            - rejected
+                                            - cancelled
+                                      required:
+                                        - date
+                                        - status
+                                      additionalProperties: false
+                                    - type: "null"
                               required:
                                 - bookingDate
                                 - valueDate
@@ -1737,6 +1772,7 @@ paths:
                                 - returnReason
                                 - replaces
                                 - transfer
+                                - voided
                               additionalProperties: false
                           balance:
                             anyOf:
@@ -6500,6 +6536,23 @@ paths:
                                         - payout
                                         - refund
                                     - type: "null"
+                                voided:
+                                  default: null
+                                  anyOf:
+                                    - type: object
+                                      properties:
+                                        date:
+                                          type: string
+                                        status:
+                                          type: string
+                                          enum:
+                                            - rejected
+                                            - cancelled
+                                      required:
+                                        - date
+                                        - status
+                                      additionalProperties: false
+                                    - type: "null"
                               required:
                                 - bookingDate
                                 - valueDate
@@ -6523,6 +6576,7 @@ paths:
                                 - returnReason
                                 - replaces
                                 - transfer
+                                - voided
                               additionalProperties: false
                           foreignCurrency:
                             default: 0

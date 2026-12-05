@@ -10,6 +10,7 @@ import { forecast } from "../services/forecast.js";
 import * as importFormats from "../services/importFormats.js";
 import * as imports from "../services/imports.js";
 import * as orders from "../services/orders.js";
+import { paypalTemplates } from "../services/paypal.js";
 import * as profile from "../services/profile.js";
 import * as rules from "../services/rules.js";
 import * as tx from "../services/transactions.js";
@@ -145,6 +146,8 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
         return account;
     });
 
+    handle(app, ctx, routes.paypalTemplates, ({ db, params }) => paypalTemplates(db, params.id));
+
     handle(app, ctx, routes.reconcile, ({ db, actor, params, body }) => {
         const result = db.transaction(() => tx.reconcile(db, params.id, body.date, body.balance, actor.userId))();
         if (result.transactionId) {
@@ -261,6 +264,26 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
         return OK;
     });
 
+    handle(app, ctx, routes.settleTransaction, ({ db, actor, params, body }) => {
+        const t = db.transaction(() => {
+            const entry = tx.settleWithUnknown(db, params.id, actor.userId, body.categoryId ?? null);
+            logActivity(db, actor, "settled", accounts.getAccount(db, entry.accountId).name, formatSignedCents(entry.amount));
+            return entry;
+        })();
+        events.changed("accounts", "transactions", "categories", "activity");
+        return t;
+    });
+
+    handle(app, ctx, routes.settleTransactions, ({ db, actor, body }) => {
+        const r = db.transaction(() => {
+            const result = tx.settleMany(db, body.ids, actor.userId, body.categoryId ?? null);
+            if (result.settled) logActivity(db, actor, "settled_many", null, `${result.settled} ${result.settled === 1 ? "Umsatz" : "Umsätze"}`);
+            return result;
+        })();
+        if (r.settled) events.changed("accounts", "transactions", "categories", "activity");
+        return r;
+    });
+
     handle(app, ctx, routes.counterLinkSummary, ({ db }) => counterlink.counterLinkSummary(db));
 
     handle(app, ctx, routes.previewCounterLinks, ({ db, query }) => counterlink.planCounterLinks(db, query));
@@ -276,6 +299,7 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
     });
 
     handle(app, ctx, routes.payees, ({ db, query }) => tx.payees(db, query.accountId));
+    handle(app, ctx, routes.mandates, ({ db }) => tx.mandates(db));
 
     handle(app, ctx, routes.series, ({ db, query }) => ({
         points: tx.balanceSeries(db, query.scope, query.days, query.range, todayIso(), { from: query.from, to: query.to }),
@@ -339,13 +363,14 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     handle(app, ctx, routes.updateRule, ({ db, params, body }) => {
         rules.updateRule(db, params.id, body);
-        events.changed("rules");
+        // Linked bookings show the rule's name
+        events.changed("rules", "transactions");
         return rules.getRule(db, params.id);
     });
 
     handle(app, ctx, routes.deleteRule, ({ db, params }) => {
         rules.deleteRule(db, params.id);
-        events.changed("rules");
+        events.changed("rules", "transactions");
         return OK;
     });
 
@@ -366,7 +391,8 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
             if (n) logActivity(db, actor, "rules_applied", null, `${n} Umsätze`);
             return n;
         })();
-        if (changed) events.changed("transactions", "categories", "rules", "activity");
+        // Counter bookings the run made change balances
+        if (changed) events.changed("accounts", "transactions", "categories", "rules", "activity");
         return { changed };
     });
 

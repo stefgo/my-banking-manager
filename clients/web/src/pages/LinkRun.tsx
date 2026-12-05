@@ -58,7 +58,6 @@ const FILTERS: { filter: LinkFilter; label: string; tone: string }[] = [
 const FEATURE: Record<CounterLinkFeature, string> = {
     reference: "Referenz und IBAN",
     iban: "IBAN",
-    paypal: "PayPal",
     amount: "Betrag",
 };
 
@@ -450,8 +449,8 @@ export function LinkRunPage() {
                                 </p>
                             </div>
                             <p className="muted small">
-                                Ohne Datum prüft MBM alle Umsätze. Gesucht wird wie beim Abruf: genau entgegengesetzter Betrag, dazu die IBAN eines eigenen Kontos oder der Hinweis auf
-                                PayPal. Was nur im Betrag passt, steht unter „Erweitert“ und ist nie vorausgewählt. Kategorien ändert das nicht.
+                                Ohne Datum prüft MBM alle Umsätze. Gesucht wird wie beim Abruf: genau entgegengesetzter Betrag, dazu die IBAN eines eigenen Kontos. Was nur im Betrag
+                                passt, steht unter „Erweitert“ und ist nie vorausgewählt. Kategorien ändert das nicht.
                             </p>
                             {error && <Hint tone="bad">{error}</Hint>}
                         </section>

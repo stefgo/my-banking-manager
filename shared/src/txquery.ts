@@ -1,9 +1,13 @@
 // Search syntax of the transaction list and of category rules: words, quoted phrases, wildcards
-// (* ?), fields (gegenseite: zweck: umsatzart: iban: konto: kategorie: betrag: datum: ist:, also in
-// English: counterparty: purpose: type: account: category: amount: date: is:), comparisons
+// (* ?), fields (gegenseite: zweck: umsatzart: iban: mandat: konto: kategorie: betrag: datum: ist:, also
+// in English: counterparty: purpose: type: mandate: account: category: amount: date: is:), comparisons
 // (> >= < <= =) for amounts and dates (absolute, partial or relative), UND / ODER / NICHT (or
 // AND / OR / NOT, upper case only), "-" for NICHT and parentheses. Whitespace between terms means
 // UND; UND binds stronger than ODER.
+//
+// The search for the other side of a pair ("counter" mode, the action "Mit Gegenbuchung verknüpfen")
+// has terms relative to the booking a rule hits: betrag:gegen, abstand:5 (abstand>=-2 …),
+// konto:gleich and konto:anders, and {name} for a value the rule extracted.
 
 import { addDaysIso, isValidIsoDate, todayIso } from "./dates.js";
 import { formatCents, parseAmount } from "./money.js";
@@ -27,7 +31,7 @@ export function quoteTxQueryValue(s: string): string {
     return `"${s.replace(/[\\"]/g, "\\$&")}"`;
 }
 
-type TextField = "counterparty" | "remittance" | "bookingText" | "iban" | "account" | "category" | "amount";
+type TextField = "counterparty" | "remittance" | "bookingText" | "iban" | "mandate" | "account" | "category" | "amount";
 type Cmp = ">" | ">=" | "<" | "<=" | "=";
 
 export type TxQueryNode =
@@ -39,13 +43,26 @@ export type TxQueryNode =
     | { k: "nocat" }
     | { k: "unread" }
     | { k: "linked" }
-    | { k: "autolinked" };
+    | { k: "autolinked" }
+    | { k: "settled" }
+    | { k: "voided" }
+    /** Counter mode: the opposite amount of the booking the rule hit. */
+    | { k: "opposite" }
+    /** Counter mode: days from the booking the rule hit to this one; "~" means at most `days` either way. */
+    | { k: "distance"; op: Cmp | "~"; days: number }
+    /** Counter mode: on the account of the booking the rule hit, or on another. */
+    | { k: "sameAccount"; same: boolean }
+    /** Counter mode: a value the rule extracted, searched as it is. */
+    | { k: "part"; field: TextField | null; name: string };
 
 export interface TxQueryOptions {
     /** The day relative dates count from; default: today in local time. */
     today?: string;
-    /** "rule": no kategorie:, no ist:, no relative dates, at least one term. */
-    mode?: "search" | "rule";
+    /**
+     * "rule": no kategorie:, no ist:, no relative dates, at least one term. "counter": the same, and
+     * the terms relative to the booking a rule hit (the other side of a pair).
+     */
+    mode?: "search" | "rule" | "counter";
     /** Refuses ist: with this reason, where the flags mean nothing (import, pairs to link). */
     noFlags?: string;
 }
@@ -64,6 +81,8 @@ export interface TxQueryTarget {
     remittanceEdited: string;
     bookingText: string;
     iban: string;
+    /** SEPA mandate of a direct debit, folded without spaces; only `mandat:` searches it. */
+    mandate: string;
     amountText: string;
     amount: number;
     category: string;
@@ -72,11 +91,27 @@ export interface TxQueryTarget {
     accountPath: string[];
     accountIban: string;
     bookingDate: string;
+    /** The bank's day, before any change by hand; what the distance of a pair counts by. */
+    bankDate: string;
+    /** null where it does not matter (an import line). */
+    accountId: number | null;
     unread: boolean;
     linked: boolean;
     autoLinked: boolean;
+    settled: boolean;
+    voided: boolean;
     /** Further texts only a word without field searches (references of an import line). */
     extra: string[];
+}
+
+/** The booking a rule hit, for the terms of the search for its other side. */
+export interface TxQueryRef {
+    amount: number;
+    /** The bank's day. */
+    date: string;
+    accountId: number;
+    /** Values the rule extracted, by name. */
+    values: Readonly<Record<string, string>>;
 }
 
 export interface TxQueryInput {
@@ -91,6 +126,8 @@ export interface TxQueryInput {
     /** Kind of booking the bank names ("Lastschrift" …); only `umsatzart:` searches it. */
     bookingText?: string;
     iban: string | null;
+    /** SEPA mandate of a direct debit; only `mandat:` searches it. */
+    mandateId?: string | null;
     /** Cents, signed. */
     amount: number;
     /** Name of the own category, "" without one. */
@@ -102,12 +139,19 @@ export interface TxQueryInput {
     accountPath: string[];
     accountIban: string | null;
     bookingDate: string;
+    /** The bank's day where the booking date was changed; default: the booking date. */
+    bankDate?: string | null;
+    accountId?: number | null;
     /** New for the user searching (for `ist:neu`); rules never see it. */
     unread?: boolean;
     /** Has a counter booking (for `ist:verknüpft`); rules never see it. */
     linked?: boolean;
     /** MBM linked the counter booking itself (for `ist:autoverknüpft`); rules never see it. */
     autoLinked?: boolean;
+    /** Settled with an unknown booking, either side (for `ist:ausgeglichen`); rules never see it. */
+    settled?: boolean;
+    /** The connector's hint at a rejected payment this credit may give back (for `ist:abgelehnt`); rules never see it. */
+    voided?: boolean;
     /** Further texts only a word without field searches (references of an import line). */
     extra?: string[];
 }
@@ -122,6 +166,7 @@ export function toTxQueryTarget(t: TxQueryInput): TxQueryTarget {
         remittanceEdited: foldText(t.remittanceEdited ?? ""),
         bookingText: foldText(t.bookingText ?? ""),
         iban: compact(t.iban),
+        mandate: compact(t.mandateId ?? null),
         amountText: foldText(formatCents(Math.abs(t.amount))),
         amount: t.amount,
         category: foldText(t.category),
@@ -130,38 +175,64 @@ export function toTxQueryTarget(t: TxQueryInput): TxQueryTarget {
         accountPath: t.accountPath.map(foldText),
         accountIban: compact(t.accountIban),
         bookingDate: t.bookingDate,
+        bankDate: t.bankDate || t.bookingDate,
+        accountId: t.accountId ?? null,
         unread: t.unread ?? false,
         linked: t.linked ?? false,
         autoLinked: t.autoLinked ?? false,
+        settled: t.settled ?? false,
+        voided: t.voided ?? false,
         extra: (t.extra ?? []).filter(Boolean).map(foldText),
     };
 }
 
-export function matchTxQuery(node: TxQueryNode | null, t: TxQueryTarget): boolean {
-    return matchTxQueryAny(node, [t]);
+/** Does a booking match? `ref`: the booking a rule hit, for a search in counter mode. */
+export function matchTxQuery(node: TxQueryNode | null, t: TxQueryTarget, ref?: TxQueryRef): boolean {
+    return matchTxQueryAny(node, [t], ref);
 }
 
 /**
  * Matches several bookings as one (the two sides of a pair): each term holds when it fits one of
  * them, UND, ODER and NICHT join these results. `konto:a konto:b` finds a pair between a and b,
- * `-paypal` none with "paypal" on either side.
+ * `-bargeld` none with "bargeld" on either side.
  */
-export function matchTxQueryAny(node: TxQueryNode | null, targets: readonly TxQueryTarget[]): boolean {
+export function matchTxQueryAny(node: TxQueryNode | null, targets: readonly TxQueryTarget[], ref?: TxQueryRef): boolean {
     if (!node) return true;
     switch (node.k) {
         case "and":
-            return node.items.every((n) => matchTxQueryAny(n, targets));
+            return node.items.every((n) => matchTxQueryAny(n, targets, ref));
         case "or":
-            return node.items.some((n) => matchTxQueryAny(n, targets));
+            return node.items.some((n) => matchTxQueryAny(n, targets, ref));
         case "not":
-            return !matchTxQueryAny(node.item, targets);
+            return !matchTxQueryAny(node.item, targets, ref);
         default:
-            return targets.some((t) => matchTerm(node, t));
+            return targets.some((t) => matchTerm(node, t, ref));
     }
 }
 
-function matchTerm(node: Exclude<TxQueryNode, { k: "and" | "or" | "not" }>, t: TxQueryTarget): boolean {
+const dayNumber = (iso: string): number => Math.round(Date.parse(`${iso}T00:00:00Z`) / 86_400_000);
+
+/** Days from `from` to `to`; positive when `to` is later. */
+export const daysBetween = (from: string, to: string): number => dayNumber(to) - dayNumber(from);
+
+function matchTerm(node: Exclude<TxQueryNode, { k: "and" | "or" | "not" }>, t: TxQueryTarget, ref?: TxQueryRef): boolean {
     switch (node.k) {
+        case "opposite":
+            return !!ref && t.amount === -ref.amount;
+        case "distance": {
+            if (!ref || !t.bankDate) return false;
+            const d = daysBetween(ref.date, t.bankDate);
+            return node.op === "~" ? Math.abs(d) <= node.days : compare(d, node.op, node.days);
+        }
+        case "sameAccount":
+            return !!ref && t.accountId !== null && (t.accountId === ref.accountId) === node.same;
+        case "part": {
+            const value = ref && Object.hasOwn(ref.values, node.name) ? ref.values[node.name]! : "";
+            const pattern = foldText(value).trim();
+            if (!pattern) return false;
+            const compact = pattern.replace(/ /g, "");
+            return matchTerm({ k: "text", field: node.field, test: (s) => s.includes(pattern), testCompact: (s) => s.includes(compact) }, t);
+        }
         case "nocat":
             return t.uncategorized;
         case "unread":
@@ -170,6 +241,10 @@ function matchTerm(node: Exclude<TxQueryNode, { k: "and" | "or" | "not" }>, t: T
             return t.linked;
         case "autolinked":
             return t.autoLinked;
+        case "settled":
+            return t.settled;
+        case "voided":
+            return t.voided;
         case "amount": {
             const v = node.signed ? t.amount : Math.abs(t.amount);
             return compare(v, node.op, node.cents);
@@ -199,6 +274,8 @@ function matchTerm(node: Exclude<TxQueryNode, { k: "and" | "or" | "not" }>, t: T
                     return node.test(t.bookingText);
                 case "iban":
                     return node.testCompact(t.iban);
+                case "mandate":
+                    return node.testCompact(t.mandate);
                 case "account":
                     return t.accountPath.some(node.test) || (!!t.accountIban && node.testCompact(t.accountIban));
                 case "category":
@@ -403,6 +480,7 @@ const FIELDS: Record<string, TextField | "date" | "flag"> = {
     umsatzart: "bookingText",
     art: "bookingText",
     iban: "iban",
+    mandat: "mandate",
     konto: "account",
     kategorie: "category",
     kat: "category",
@@ -416,6 +494,7 @@ const FIELDS_EN: Record<string, TextField | "date" | "flag"> = {
     counterparty: "counterparty",
     purpose: "remittance",
     type: "bookingText",
+    mandate: "mandate",
     account: "account",
     category: "category",
     cat: "category",
@@ -427,9 +506,9 @@ const FIELDS_EN: Record<string, TextField | "date" | "flag"> = {
 const ALL_FIELDS: Record<string, TextField | "date" | "flag"> = { ...FIELDS, ...FIELDS_EN };
 
 /** German values of `ist:`; for suggestions while typing. */
-export const TX_QUERY_FLAGS = ["neu", "verknüpft", "autoverknüpft"] as const;
+export const TX_QUERY_FLAGS = ["neu", "verknüpft", "autoverknüpft", "ausgeglichen", "abgelehnt"] as const;
 /** All values of `ist:`, folded, in every spelling and in English. */
-const FLAG_VALUES = new Map<string, "unread" | "linked" | "autolinked">([
+const FLAG_VALUES = new Map<string, "unread" | "linked" | "autolinked" | "settled" | "voided">([
     ["neu", "unread"],
     ["new", "unread"],
     ["verknupft", "linked"],
@@ -438,6 +517,10 @@ const FLAG_VALUES = new Map<string, "unread" | "linked" | "autolinked">([
     ["autoverknupft", "autolinked"],
     ["autoverknuepft", "autolinked"],
     ["autolinked", "autolinked"],
+    ["ausgeglichen", "settled"],
+    ["settled", "settled"],
+    ["abgelehnt", "voided"],
+    ["voided", "voided"],
 ]);
 const FLAG_LIST = TX_QUERY_FLAGS.map((f) => `ist:${f}`).join(", ").replace(/, ([^,]*)$/, " und $1");
 
@@ -513,6 +596,25 @@ function amountNode(op: Cmp, value: string, at: number): TxQueryNode {
 
 const CMP_PREFIX = /^(>=|<=|>|<|=)/;
 
+/** Field names only the search for the other side of a pair knows. */
+const DISTANCE_NAMES = new Set(["abstand", "distance"]);
+/** `betrag:gegen`: the opposite amount. */
+const OPPOSITE_VALUES = new Set(["gegen", "opposite"]);
+/** `konto:gleich` and `konto:anders`. */
+const ACCOUNT_VALUES = new Map<string, boolean>([
+    ["gleich", true],
+    ["same", true],
+    ["anders", false],
+    ["other", false],
+]);
+const MAX_DISTANCE = 3660;
+/** The name of an extracted value, as rules name their pieces. */
+const PART_NAME = /^[A-Za-z][A-Za-z0-9_]{0,23}$/;
+const COUNTER_ONLY = "gibt es nur in der Suche der Gegenseite einer Regel";
+
+/** Field names and values of the search for the other side; for suggestions while typing. */
+export const TX_QUERY_COUNTER_TERMS = ["betrag:gegen", "abstand:3", "konto:gleich", "konto:anders"] as const;
+
 class Lexer {
     private i = 0;
     readonly tokens: Token[] = [];
@@ -521,6 +623,7 @@ class Lexer {
         private readonly s: string,
         private readonly today: string,
         private readonly rule: boolean,
+        private readonly counter: boolean,
         private readonly noFlags?: string,
     ) {}
 
@@ -535,7 +638,7 @@ class Lexer {
                 this.tokens.push({ t: "not", at, word: "-" });
                 this.i++;
             } else if (c === '"') {
-                this.tokens.push({ t: "term", at, node: textNode(null, this.quoted()) });
+                this.tokens.push({ t: "term", at, node: this.textTerm(null, this.quoted(), at, true) });
             } else {
                 this.word(at);
             }
@@ -593,6 +696,37 @@ class Lexer {
         return { k: "date", op, from: spec.from, to: spec.to };
     }
 
+    /**
+     * `{name}` as a whole value: a value the rule extracted, in counter mode; null for any other text.
+     * Quoted text is never one.
+     */
+    private part(value: string, at: number): string | null {
+        if (!this.counter) return null;
+        const m = /^\{([^{}]*)\}$/.exec(value);
+        if (!m) return null;
+        const name = m[1]!.trim();
+        if (name.includes(":")) throw new QueryError(`Schreibweisen wie „{${name}}“ gehen in der Suche nicht, sie unterscheidet Groß- und Kleinschreibung nicht. Schreibe {${name.split(":")[0]!.trim()}}.`, at);
+        if (!PART_NAME.test(name)) throw new QueryError(`„{${name}}“ ist kein gültiger Name eines Ausschnitts`, at);
+        return name;
+    }
+
+    private textTerm(field: TextField | null, value: string, at: number, quoted: boolean): TxQueryNode {
+        const name = quoted ? null : this.part(value, at);
+        return name ? { k: "part", field, name } : textNode(field, value);
+    }
+
+    private distanceNode(op: Cmp | ":", value: string, at: number): TxQueryNode {
+        if (/^\{.*\}$/.test(value)) throw new QueryError("Ausschnitte gehen bei betrag, datum und abstand nicht", at);
+        const m = /^([+\-−–]?)(\d{1,4})$/.exec(value.trim());
+        const days = m ? (m[1] && m[1] !== "+" ? -1 : 1) * Number(m[2]) : NaN;
+        if (!m || Math.abs(days) > MAX_DISTANCE) throw new QueryError(`„${value}“ ist kein gültiger Abstand in Tagen (z. B. abstand:3 oder abstand>=-2)`, at);
+        if (op === ":") {
+            if (days < 0) throw new QueryError("abstand:… zählt in beide Richtungen und braucht eine Zahl ohne Vorzeichen; für eine Richtung: abstand>=-2 oder abstand<=5", at);
+            return { k: "distance", op: "~", days };
+        }
+        return { k: "distance", op, days };
+    }
+
     private word(at: number): void {
         const w = this.bare();
         // A quote right behind the word belongs to it: gegenseite:"rewe markt", >"50"
@@ -609,9 +743,22 @@ class Lexer {
             return;
         }
         const f = /^([a-zA-ZäöüÄÖÜ]+)(:|>=|<=|>|<|=)(.*)$/.exec(w);
+        if (f && DISTANCE_NAMES.has(f[1]!.toLowerCase())) {
+            const name = f[1]!.toLowerCase();
+            if (!this.counter) throw new QueryError(`${name} ${COUNTER_ONLY}`, at);
+            let op = f[2] as Cmp | ":";
+            let rest = glued ? "" : f[3]!;
+            const inner = op === ":" ? CMP_PREFIX.exec(rest) : null;
+            if (inner) {
+                op = inner[1] as Cmp;
+                rest = rest.slice(op.length);
+            }
+            this.tokens.push({ t: "term", at, node: this.distanceNode(op, this.value(rest, `${name}${op}`, at), at) });
+            return;
+        }
         const field = f ? txQueryField(f[1]!) : undefined;
         if (!f || !field) {
-            this.tokens.push({ t: "term", at, node: textNode(null, w) });
+            this.tokens.push({ t: "term", at, node: this.textTerm(null, w, at, false) });
             return;
         }
         const name = f[1]!.toLowerCase();
@@ -629,7 +776,20 @@ class Lexer {
             }
         }
         if (op !== ":" && field !== "amount" && field !== "date") throw new QueryError(`Vergleiche gehen nur bei betrag und datum, nicht bei ${name}`, at);
+        const before = this.i;
         const value = this.value(rest, `${name}${op}`, at);
+        // Whether the value was in quotes: then it is text as it is, never a value of the rule
+        const quoted = glued || (!rest && this.s[this.skipFrom(before)] === '"');
+        if (field === "amount" && op === ":" && OPPOSITE_VALUES.has(foldText(value).trim())) {
+            if (!this.counter) throw new QueryError(`${name}:${value} ${COUNTER_ONLY}`, at);
+            this.tokens.push({ t: "term", at, node: { k: "opposite" } });
+            return;
+        }
+        if ((field === "amount" || field === "date") && !quoted && /^\{.*\}$/.test(value.trim()) && this.counter) throw new QueryError("Ausschnitte gehen bei betrag, datum und abstand nicht", at);
+        if (field === "account" && this.counter && !quoted && ACCOUNT_VALUES.has(foldText(value).trim())) {
+            this.tokens.push({ t: "term", at, node: { k: "sameAccount", same: ACCOUNT_VALUES.get(foldText(value).trim())! } });
+            return;
+        }
         if (field === "flag") {
             const flag = FLAG_VALUES.get(foldText(value).trim());
             if (!flag) throw new QueryError(`„${value}“ gibt es bei ist: nicht – möglich sind ${FLAG_LIST}`, at);
@@ -637,7 +797,13 @@ class Lexer {
         } else if (field === "date") this.tokens.push({ t: "term", at, node: this.dateNode(op, value, at) });
         else if (field === "amount" && op !== ":") this.tokens.push({ t: "term", at, node: amountNode(op, value, at) });
         else if (field === "category" && (value.trim() === "-" || foldText(value).trim() === "ohne kategorie")) this.tokens.push({ t: "term", at, node: { k: "nocat" } });
-        else this.tokens.push({ t: "term", at, node: textNode(field, value) });
+        else this.tokens.push({ t: "term", at, node: this.textTerm(field, value, at, quoted) });
+    }
+
+    /** The first position at or after `i` that is not whitespace. */
+    private skipFrom(i: number): number {
+        while (i < this.s.length && /\s/.test(this.s[i]!)) i++;
+        return i;
     }
 }
 
@@ -732,17 +898,30 @@ class Parser {
 
 /** Parses a search text; an empty search matches everything (`query: null`), an empty rule is an error. */
 export function parseTxQuery(input: string, options: TxQueryOptions = {}): TxQueryResult {
-    const rule = options.mode === "rule";
-    const what = rule ? "Die Regel" : "Die Suche";
+    const counter = options.mode === "counter";
+    const rule = options.mode === "rule" || counter;
+    const what = counter ? "Die Suche der Gegenseite" : rule ? "Die Regel" : "Die Suche";
     if (input.length > TXQUERY_MAX_LENGTH) return { ok: false, error: `${what} ist zu lang (höchstens ${TXQUERY_MAX_LENGTH} Zeichen)`, at: TXQUERY_MAX_LENGTH };
     try {
-        const tokens = new Lexer(input, options.today ?? todayIso(), rule, options.noFlags).run();
+        const tokens = new Lexer(input, options.today ?? todayIso(), rule, counter, options.noFlags).run();
         const parser = new Parser(tokens, input.length);
         const query = parser.run();
-        if (!query && rule) return { ok: false, error: "Die Regel braucht mindestens einen Suchbegriff", at: 0 };
+        if (!query && rule) return { ok: false, error: `${what} braucht mindestens einen Suchbegriff`, at: 0 };
         return { ok: true, query, hasDate: parser.hasDate };
     } catch (e) {
         if (e instanceof QueryError) return { ok: false, error: e.message, at: e.at };
         throw e;
     }
+}
+
+/** The names of the values a search for the other side reads ({name}), each once. */
+export function txQueryParts(node: TxQueryNode | null): string[] {
+    const out = new Set<string>();
+    const walk = (n: TxQueryNode): void => {
+        if (n.k === "and" || n.k === "or") n.items.forEach(walk);
+        else if (n.k === "not") walk(n.item);
+        else if (n.k === "part") out.add(n.name);
+    };
+    if (node) walk(node);
+    return [...out];
 }

@@ -9,16 +9,21 @@ import {
     RULE_FIELD_LIMITS,
     type AccountScope,
     type CounterRole,
+    type Mandate,
+    type Settlement,
+    type SettleManyResponse,
+    type SettleSkipReason,
     type Transaction,
     type TransactionList,
     type TxEdit,
     type TxEditField,
     type TxRange,
+    type VoidedHint,
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, conflict, notFound } from "../http/errors.js";
-import { accountClosed, accountsInScope, balanceAt, getAccount, keepBankBalance, requireAccount, requireOffline } from "./accounts.js";
+import { accountClosed, accountsInScope, balanceAt, getAccount, keepBankBalance, requireAccount, requireCounterTarget, requireOffline } from "./accounts.js";
 import { descendantIds, getSlot } from "./categories.js";
 import { queryTargets } from "./querytarget.js";
 
@@ -47,16 +52,22 @@ interface TxRow {
     counter_transaction_id: number | null;
     counter_created: number;
     counter_auto: number;
+    counter_rule_id: number | null;
+    counter_edited: number;
+    counter_dropped_at: string | null;
+    counter_dropped_account_id: number | null;
+    /** Name of the rule that linked the pair, or its query when it has none. */
+    counter_rule_name: string | null;
     /** counter_created of the other side; null without one. */
     partner_created: number | null;
     /** Account of the other side; null without one. */
     partner_account_id: number | null;
+    /** The connector's hint `voided` from raw, as JSON; null without one. */
+    voided_json: string | null;
     is_return: number;
     return_reason: string;
     return_of_id: number | null;
     returned_by_id: number | null;
-    funding_of_id: number | null;
-    funded_by_id: number | null;
     first_seen_at: string;
     deleted_at: string | null;
     original_amount: number | null;
@@ -72,12 +83,10 @@ interface TxRow {
 }
 
 const RETURNED_BY = "(SELECT rb.id FROM transactions rb WHERE rb.return_of_id = t.id AND rb.deleted_at IS NULL) AS returned_by_id";
-/** The booking MBM added for where the money of a PayPal payment came from. */
-const FUNDED_BY = "(SELECT fb.id FROM transactions fb WHERE fb.funding_of_id = t.id AND fb.deleted_at IS NULL ORDER BY fb.id LIMIT 1) AS funded_by_id";
 
 /** The other side of a move between own accounts. */
 const PARTNER =
-    "(SELECT cp.counter_created FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_created, (SELECT cp.account_id FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_account_id";
+    "(SELECT cp.counter_created FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_created, (SELECT cp.account_id FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_account_id, (SELECT CASE WHEN rl.name <> '' THEN rl.name ELSE rl.query END FROM rules rl WHERE rl.id = t.counter_rule_id) AS counter_rule_name, CASE WHEN json_valid(t.raw) THEN json_extract(t.raw, '$.voided') END AS voided_json";
 
 /** Counterparty of the bookings that set the balance of an offline account. */
 export const BALANCE_ADJUSTMENT = "Saldo-Abgleich";
@@ -101,12 +110,12 @@ const TX_JOINS = `transactions t
     LEFT JOIN transaction_edits er ON er.transaction_id = t.id AND er.field = 'remittance'`;
 
 const TX_SELECT = `
-    SELECT t.*, ${RETURNED_BY}, ${FUNDED_BY}, ${PARTNER}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS}
+    SELECT t.*, ${RETURNED_BY}, ${PARTNER}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS}
     FROM ${TX_JOINS}`;
 
 /** Like TX_SELECT, with `unread` for the user given as the first parameter; a deleted booking is never new. */
 const TX_SELECT_FOR_USER = `
-    SELECT t.*, ${RETURNED_BY}, ${FUNDED_BY}, ${PARTNER}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS},
+    SELECT t.*, ${RETURNED_BY}, ${PARTNER}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS},
            (t.deleted_at IS NULL AND EXISTS (SELECT 1 FROM transaction_unread u WHERE u.transaction_id = t.id AND u.user_id = ?)) AS unread
     FROM ${TX_JOINS}`;
 
@@ -114,6 +123,31 @@ function counterRole(r: TxRow): CounterRole | null {
     if (r.counter_transaction_id === null) return null;
     if (r.counter_created) return "created";
     return r.partner_created ? "origin" : "linked";
+}
+
+/**
+ * A counter booking MBM made in the same account is a settling booking ("Unbekannt"): neither
+ * `createCounter` nor a rule makes one there. `settled` is the booking it settles.
+ */
+export function settlementOf(r: Pick<TxRow, "account_id" | "counter_transaction_id" | "counter_created" | "partner_created" | "partner_account_id">): Settlement | null {
+    if (r.counter_transaction_id === null || r.partner_account_id !== r.account_id) return null;
+    if (r.counter_created) return "entry";
+    return r.partner_created ? "settled" : null;
+}
+
+/** The connector's hint as stored in raw; anything else than its two values counts as unknown. */
+export function voidedOf(json: string | null | undefined): VoidedHint | null {
+    if (!json) return null;
+    try {
+        const v = JSON.parse(json) as { date?: unknown; status?: unknown } | null;
+        if (!v || typeof v !== "object") return null;
+        return {
+            date: typeof v.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.date) ? v.date : null,
+            status: v.status === "rejected" || v.status === "cancelled" ? v.status : null,
+        };
+    } catch {
+        return null;
+    }
 }
 
 export const toTransaction = (r: TxRow): Transaction => ({
@@ -143,12 +177,15 @@ export const toTransaction = (r: TxRow): Transaction => ({
     counterRole: counterRole(r),
     counterAccountId: r.partner_account_id,
     counterAuto: r.counter_transaction_id !== null && r.counter_auto === 1,
+    counterRule: r.counter_transaction_id !== null && r.counter_rule_id !== null && r.counter_rule_name !== null ? { id: r.counter_rule_id, name: r.counter_rule_name } : null,
+    counterEdited: r.counter_transaction_id !== null && r.counter_created === 1 && r.counter_edited === 1,
+    settlement: settlementOf(r),
+    voided: voidedOf(r.voided_json),
+    counterDropped: r.counter_dropped_at === null ? null : { at: r.counter_dropped_at, accountId: r.counter_dropped_account_id },
     isReturn: r.is_return === 1,
     returnReason: r.return_reason,
     returnOfId: r.return_of_id,
     returnedById: r.returned_by_id,
-    fundingOfId: r.funding_of_id,
-    fundedById: r.funded_by_id,
     categoryId: r.category_id,
     categorySource: r.category_source,
     createdAt: r.first_seen_at,
@@ -370,13 +407,14 @@ export function setCountingValues(db: Db, id: number, amount: number, bookingDat
 }
 
 /**
- * Changes a booking. One entered by hand changes as a whole; of one from the bank, an import or
- * added by MBM only amount and booking date, and not while it is pending. On an account with a bank
+ * Changes a booking. One entered by hand changes as a whole; of one from the bank or an import
+ * only amount and booking date, and not while it is pending. On an account with a bank
  * balance, the balance stays the bank's.
  */
 export function updateTransaction(db: Db, id: number, input: Partial<ManualInput>): Transaction {
     const tx = getTransaction(db, id);
     requireLive(tx);
+    markCounterEdited(db, id);
     if (tx.source === "manual") updateManual(db, tx, input);
     else {
         if (MANUAL_ONLY.some((k) => input[k] !== undefined)) throw badRequest("Bei diesem Umsatz lassen sich nur Datum und Betrag ändern.", "not_manual");
@@ -384,11 +422,6 @@ export function updateTransaction(db: Db, id: number, input: Partial<ManualInput
         const amount = input.amount ?? tx.amount;
         const bookingDate = input.bookingDate ?? tx.bookingDate;
         setCountingValues(db, id, amount, bookingDate);
-        // What MBM added for a PayPal payment moves with its date, unless its own date was changed
-        if (bookingDate !== tx.bookingDate) {
-            const added = db.prepare("SELECT id, amount FROM transactions WHERE funding_of_id = ? AND booking_date = ?").all(id, tx.bookingDate) as { id: number; amount: number }[];
-            for (const a of added) setCountingValues(db, a.id, a.amount, bookingDate);
-        }
         followCounter(db, tx, input);
     }
     keepBankBalance(db, tx.accountId, (input.amount ?? tx.amount) - tx.amount);
@@ -426,16 +459,19 @@ function updateManual(db: Db, tx: Transaction, input: Partial<ManualInput>): voi
  */
 function followCounter(db: Db, tx: Transaction, input: Partial<ManualInput>): void {
     if (!tx.counterTransactionId || tx.counterRole === "linked" || (input.amount === undefined && input.bookingDate === undefined)) return;
-    const changed = db
-        .prepare("UPDATE transactions SET amount = ?, booking_date = ?, value_date = ? WHERE id = ? AND source = 'manual'")
-        .run(-(input.amount ?? tx.amount), input.bookingDate ?? tx.bookingDate, input.bookingDate ?? tx.bookingDate, tx.counterTransactionId).changes;
-    if (changed) followAmount(db, tx.counterTransactionId, -(input.amount ?? tx.amount));
+    const before = db.prepare("SELECT account_id, amount FROM transactions WHERE id = ? AND source = 'manual'").get(tx.counterTransactionId) as { account_id: number; amount: number } | undefined;
+    if (!before) return;
+    const amount = -(input.amount ?? tx.amount);
+    db.prepare("UPDATE transactions SET amount = ?, booking_date = ?, value_date = ? WHERE id = ?").run(amount, input.bookingDate ?? tx.bookingDate, input.bookingDate ?? tx.bookingDate, tx.counterTransactionId);
+    followAmount(db, tx.counterTransactionId, amount);
+    // In an account with a bank balance (PayPal, a settling booking) the balance stays the bank's
+    keepBankBalance(db, before.account_id, amount - before.amount);
 }
 
 /**
  * Deletes a booking. One entered by hand goes for good. All others stay as deleted, with their
- * fingerprint, so that neither a fetch nor an import brings them back; what MBM added for a PayPal
- * payment is deleted with it. On an account with a bank balance, the balance stays the bank's.
+ * fingerprint, so that neither a fetch nor an import brings them back. On an account with a bank
+ * balance, the balance stays the bank's.
  * A deleted booking from an import can then go for good with `purgeTransaction`.
  */
 export function deleteTransaction(db: Db, id: number): Transaction {
@@ -447,44 +483,33 @@ export function deleteTransaction(db: Db, id: number): Transaction {
         keepBankBalance(db, tx.accountId, -tx.amount);
         return tx;
     }
-    const now = nowIso();
-    // The same time marks what goes with the booking, so that it comes back with it
-    const ids = (db.prepare(`SELECT id FROM transactions WHERE (id = ? OR funding_of_id = ?) AND ${LIVE}`).all(id, id) as { id: number }[]).map((r) => r.id);
-    for (const x of ids) releaseCounter(db, getTransaction(db, x));
-    const marks = ids.map(() => "?").join(",");
-    const { sum } = db.prepare(`SELECT COALESCE(SUM(amount), 0) AS sum FROM transactions WHERE id IN (${marks})`).get(...ids) as { sum: number };
-    db.prepare(`UPDATE transactions SET deleted_at = ? WHERE id IN (${marks})`).run(now, ...ids);
-    db.prepare(`DELETE FROM transaction_unread WHERE transaction_id IN (${marks})`).run(...ids);
-    keepBankBalance(db, tx.accountId, -sum);
+    releaseCounter(db, tx);
+    db.prepare("UPDATE transactions SET deleted_at = ? WHERE id = ?").run(nowIso(), id);
+    db.prepare("DELETE FROM transaction_unread WHERE transaction_id = ?").run(id);
+    keepBankBalance(db, tx.accountId, -tx.amount);
     return getTransaction(db, id);
 }
 
 /**
  * Removes a deleted booking from an import for good, with all it holds; returns it as it was. Its
  * fingerprint goes too, so a new import of the file or a fetch brings it back as a new booking.
- * Not for bookings of the bank (the next fetch would bring them back at once) nor for a PayPal
- * payment whose added booking is not deleted (it would go with it). Deleting a payment deletes its
- * added booking too, so this is only one brought back on its own. Gone, the booking no longer counts
- * when the added bookings are next worked out. The balance stays: a deleted booking no longer counts.
+ * Not for bookings of the bank (the next fetch would bring them back at once). The balance stays: a
+ * deleted booking no longer counts.
  */
 export function purgeTransaction(db: Db, id: number): Transaction {
     const tx = getTransaction(db, id);
     if (!tx.deletedAt) throw conflict("Lösche den Umsatz zuerst.", "not_deleted");
     if (tx.source !== "import") throw conflict("Nur gelöschte Umsätze aus einem Import lassen sich endgültig löschen. Bank-Umsätze brächte der nächste Abruf wieder.", "not_purgeable");
-    if (tx.fundedById !== null) throw conflict("An diesem Umsatz hängt eine von MBM ergänzte Buchung, die nicht gelöscht ist. Lösche sie zuerst.", "not_purgeable");
     db.prepare("DELETE FROM transactions WHERE id = ?").run(id);
     return tx;
 }
 
-/** Brings back a deleted booking, with what MBM added for it and was deleted with it. */
+/** Brings back a deleted booking. */
 export function restoreTransaction(db: Db, id: number): Transaction {
     const tx = getTransaction(db, id);
     if (!tx.deletedAt) throw conflict("Dieser Umsatz ist nicht gelöscht.", "not_deleted");
-    const ids = (db.prepare("SELECT id FROM transactions WHERE (id = ? OR funding_of_id = ?) AND deleted_at = ?").all(id, id, tx.deletedAt) as { id: number }[]).map((r) => r.id);
-    const marks = ids.map(() => "?").join(",");
-    const { sum } = db.prepare(`SELECT COALESCE(SUM(amount), 0) AS sum FROM transactions WHERE id IN (${marks})`).get(...ids) as { sum: number };
-    db.prepare(`UPDATE transactions SET deleted_at = NULL WHERE id IN (${marks})`).run(...ids);
-    keepBankBalance(db, tx.accountId, sum);
+    db.prepare("UPDATE transactions SET deleted_at = NULL WHERE id = ?").run(id);
+    keepBankBalance(db, tx.accountId, tx.amount);
     return getTransaction(db, id);
 }
 
@@ -498,6 +523,7 @@ export function setTransactionEdit(db: Db, id: number, field: TxEditField, value
         `INSERT INTO transaction_edits (transaction_id, field, value, source) VALUES (?, ?, ?, 'manual')
          ON CONFLICT (transaction_id, field) DO UPDATE SET value = excluded.value, source = 'manual'`,
     ).run(id, field, clean === bank ? null : clean);
+    markCounterEdited(db, id);
     return getTransaction(db, id);
 }
 
@@ -505,6 +531,7 @@ export function setTransactionEdit(db: Db, id: number, field: TxEditField, value
 export function clearTransactionEdit(db: Db, id: number, field: TxEditField): Transaction {
     getTransaction(db, id);
     db.prepare("DELETE FROM transaction_edits WHERE transaction_id = ? AND field = ?").run(id, field);
+    markCounterEdited(db, id);
     return getTransaction(db, id);
 }
 
@@ -514,6 +541,7 @@ export function assignCategory(db: Db, ids: number[], categoryId: number | null)
     for (const id of ids) {
         if (!db.prepare("SELECT id FROM transactions WHERE id = ?").get(id)) continue;
         setCategory(db, id, categoryId, "manual");
+        markCounterEdited(db, id);
         changed++;
     }
     return changed;
@@ -523,31 +551,153 @@ export function assignCategory(db: Db, ids: number[], categoryId: number | null)
 
 const HAS_COUNTER = "Dieser Umsatz hat schon eine Gegenbuchung.";
 
+/** A counter booking MBM made counts as changed by hand from now on (see `dropCountersOfReturns`). */
+function markCounterEdited(db: Db, id: number): void {
+    db.prepare("UPDATE transactions SET counter_edited = 1 WHERE id = ? AND counter_created = 1 AND counter_transaction_id IS NOT NULL").run(id);
+}
+
 /**
- * Books the opposite amount of `txId` in the offline account `offlineId` (e.g. a cash withdrawal
- * from the current account → cash). Both get `categoryId`; without one the booking keeps its own
- * and the counter booking has none.
+ * Books the opposite amount of `tx` in `target` and links the two: on the day of `tx`, with the
+ * name of its account as counterparty and its purpose (the bank's) as purpose. On an account with a
+ * bank balance, the balance stays the bank's. Returns the id of the counter booking.
  */
-export function createCounter(db: Db, txId: number, offlineId: number, userId: number | null, categoryId: number | null): Transaction {
-    const tx = getTransaction(db, txId);
-    requireLive(tx);
-    const target = requireOffline(db, offlineId);
-    if (tx.accountId === offlineId) throw badRequest("Die Gegenbuchung muss in einem anderen Konto liegen.");
-    if (tx.counterTransactionId) throw conflict(HAS_COUNTER, "has_counter");
+function insertCounter(db: Db, tx: Transaction, targetId: number, userId: number | null, ruleId: number | null, texts?: { counterparty: string; bookingText: string }): number {
     const source = requireAccount(db, tx.accountId);
-    if (categoryId) requireCategory(db, categoryId);
     const id = Number(
         db.prepare(
-            `INSERT INTO transactions (account_id, booking_date, value_date, amount, counterparty_name, remittance, status, first_seen_at, source, counter_transaction_id, counter_created, created_by)
-             VALUES (?, ?, ?, ?, ?, ?, 'booked', ?, 'manual', ?, 1, ?)`,
-        ).run(target.id, tx.bookingDate, tx.bookingDate, -tx.amount, source.name, tx.remittance || tx.counterpartyName, nowIso(), tx.id, userId).lastInsertRowid,
+            `INSERT INTO transactions (account_id, booking_date, value_date, amount, counterparty_name, remittance, booking_text, status, first_seen_at, source, counter_transaction_id, counter_created, counter_rule_id, created_by)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'booked', ?, 'manual', ?, 1, ?, ?)`,
+        ).run(
+            targetId,
+            tx.bookingDate,
+            tx.bookingDate,
+            -tx.amount,
+            texts?.counterparty ?? source.name,
+            tx.remittance || tx.counterpartyName,
+            texts?.bookingText ?? "",
+            nowIso(),
+            tx.id,
+            ruleId,
+            userId,
+        ).lastInsertRowid,
     );
-    db.prepare("UPDATE transactions SET counter_transaction_id = ?, counter_created = 0, counter_auto = 0 WHERE id = ?").run(id, tx.id);
+    db.prepare("UPDATE transactions SET counter_transaction_id = ?, counter_created = 0, counter_auto = 0, counter_rule_id = ?, counter_dropped_at = NULL, counter_dropped_account_id = NULL WHERE id = ?").run(
+        id,
+        ruleId,
+        tx.id,
+    );
+    keepBankBalance(db, targetId, -tx.amount);
+    return id;
+}
+
+/**
+ * Books the opposite amount of `txId` in `targetId`, an account that accepts counter bookings
+ * (e.g. a cash withdrawal from the current account → cash). Both get `categoryId`; without one the
+ * booking keeps its own and the counter booking has none.
+ */
+export function createCounter(db: Db, txId: number, targetId: number, userId: number | null, categoryId: number | null): Transaction {
+    const tx = getTransaction(db, txId);
+    requireLive(tx);
+    const target = requireCounterTarget(db, targetId);
+    if (tx.accountId === targetId) throw badRequest("Die Gegenbuchung muss in einem anderen Konto liegen.");
+    if (tx.counterTransactionId) throw conflict(HAS_COUNTER, "has_counter");
+    if (categoryId) requireCategory(db, categoryId);
+    const id = insertCounter(db, tx, target.id, userId, null);
     if (categoryId !== null) {
         setCategory(db, id, categoryId, "auto");
         setCategory(db, tx.id, categoryId, "auto");
     }
     return getTransaction(db, id);
+}
+
+/**
+ * The action "Gegenbuchung anlegen" of rule `ruleId`: books the counter booking of `txId` in
+ * `targetId` with the rule's category, which the booking has from the same rule already. The caller
+ * has checked that the booking and the account fit (`rulecreate.ts`).
+ */
+export function createCounterByRule(db: Db, txId: number, targetId: number, ruleId: number, categoryId: number | null): number {
+    const id = insertCounter(db, getTransaction(db, txId), targetId, null, ruleId);
+    if (categoryId !== null)
+        db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) SELECT id, ?, amount, 'rule', ? FROM transactions WHERE id = ?").run(categoryId, ruleId, id);
+    return id;
+}
+
+// ---------- Settling with an unknown booking ----------
+
+/** Counterparty and kind of booking of a settling booking. */
+export const SETTLE_COUNTERPARTY = "Unbekannt";
+export const SETTLE_TEXT = "Ausgleich";
+
+const SETTLE_REFUSALS: Record<SettleSkipReason, () => Error> = {
+    not_found: () => notFound("Umsatz"),
+    deleted: () => conflict("Dieser Umsatz ist gelöscht. Stelle ihn zuerst wieder her.", "deleted"),
+    pending: () => conflict("Vorgemerkte Umsätze lassen sich erst ausgleichen, wenn sie gebucht sind.", "pending"),
+    zero: () => badRequest("Ein Umsatz über 0,00 € lässt sich nicht ausgleichen.", "zero"),
+    has_counter: () => conflict(HAS_COUNTER, "has_counter"),
+    returned: () => conflict("Dieser Umsatz gehört zu einer Rückbuchung.", "returned"),
+    no_bank_balance: () => badRequest("Ausgleichen geht nur bei Konten mit Saldo von der Bank. In einem Offline-Konto gleichst du den Saldo ab.", "no_bank_balance"),
+    closed: () => accountClosed("Dieses Konto ist aufgelöst."),
+};
+
+/** Why `tx` cannot be settled; null if it can. */
+function settleBlocker(db: Db, tx: Transaction): SettleSkipReason | null {
+    if (tx.deletedAt) return "deleted";
+    if (tx.status === "pending") return "pending";
+    if (tx.amount === 0) return "zero";
+    if (tx.counterTransactionId) return "has_counter";
+    if (!db.prepare(`SELECT 1 FROM transactions t WHERE t.id = ? AND ${NOT_RETURNED}`).get(tx.id)) return "returned";
+    const account = db.prepare("SELECT closed_on, EXISTS (SELECT 1 FROM balances b WHERE b.account_id = accounts.id) AS bank FROM accounts WHERE id = ?").get(tx.accountId) as
+        | { closed_on: string | null; bank: number }
+        | undefined;
+    if (!account?.bank) return "no_bank_balance";
+    if (account.closed_on !== null) return "closed";
+    return null;
+}
+
+/** Books the settling booking of `tx`, which can be settled; returns its id. */
+function insertSettlement(db: Db, tx: Transaction, userId: number | null, categoryId: number | null): number {
+    const id = insertCounter(db, tx, tx.accountId, userId, null, { counterparty: SETTLE_COUNTERPARTY, bookingText: SETTLE_TEXT });
+    // Only the settling booking: the settled one is what it is (a payment stays an expense)
+    if (categoryId !== null) setCategory(db, id, categoryId, "auto");
+    return id;
+}
+
+/**
+ * Settles a booking without evidence: the money came from a source MBM does not know, or went to
+ * one. Books the opposite amount in the same account ("Unbekannt", "Ausgleich", on the day of the
+ * booking) and links both. Only on an account with a bank balance, which stays the bank's: the
+ * settling booking moves the amount out of the opening balance to its day. `categoryId` goes to the
+ * settling booking only. Returns the settling booking.
+ */
+export function settleWithUnknown(db: Db, txId: number, userId: number | null, categoryId: number | null): Transaction {
+    const tx = getTransaction(db, txId);
+    const blocker = settleBlocker(db, tx);
+    if (blocker) throw SETTLE_REFUSALS[blocker]();
+    if (categoryId !== null) requireCategory(db, categoryId);
+    return getTransaction(db, insertSettlement(db, tx, userId, categoryId));
+}
+
+/** Settles each of `ids` on its own; skips those that cannot be settled, with the reason. */
+export function settleMany(db: Db, ids: number[], userId: number | null, categoryId: number | null): SettleManyResponse {
+    if (categoryId !== null) requireCategory(db, categoryId);
+    let settled = 0;
+    const skipped: SettleManyResponse["skipped"] = [];
+    for (const id of new Set(ids)) {
+        const row = db.prepare(`${TX_SELECT} WHERE t.id = ?`).get(id) as TxRow | undefined;
+        if (!row) {
+            skipped.push({ id, reason: "not_found" });
+            continue;
+        }
+        const tx = toTransaction(row);
+        const blocker = settleBlocker(db, tx);
+        if (blocker) {
+            skipped.push({ id, reason: blocker });
+            continue;
+        }
+        insertSettlement(db, tx, userId, categoryId);
+        settled++;
+    }
+    return { settled, skipped };
 }
 
 const cleanIbanSql = (column: string) => `UPPER(REPLACE(${column}, ' ', ''))`;
@@ -562,9 +712,9 @@ export const BANK_DAY = "COALESCE(t.original_booking_date, t.booking_date)";
 export const LINK_CANDIDATE = `t.status = 'booked' AND t.${LIVE} AND t.counter_transaction_id IS NULL AND t.amount <> 0 AND ${NOT_RETURNED}`;
 
 /**
- * Bookings of other accounts `txId` can be linked to: opposite amount, booked, without a counter
- * booking, with `days` at most that many days before or after it by the bank's day. First those
- * where one side names the IBAN of the other's account, then by distance in days.
+ * Bookings `txId` can be linked to, on any account including its own: opposite amount, booked,
+ * without a counter booking, with `days` at most that many days before or after it by the bank's
+ * day. First those where one side names the IBAN of the other's account, then by distance in days.
  */
 export function counterCandidates(db: Db, txId: number, userId: number, days?: number): Transaction[] {
     const tx = getTransaction(db, txId);
@@ -573,13 +723,13 @@ export function counterCandidates(db: Db, txId: number, userId: number, days?: n
     const rows = db
         .prepare(
             `${TX_SELECT_FOR_USER} JOIN accounts other ON other.id = t.account_id JOIN accounts own ON own.id = ?
-             WHERE t.account_id <> own.id AND t.amount = ? AND ${LINK_CANDIDATE}
+             WHERE t.id <> ? AND t.amount = ? AND ${LINK_CANDIDATE}
                AND (? IS NULL OR abs(julianday(${BANK_DAY}) - julianday(?)) <= ?)
              ORDER BY COALESCE(${cleanIbanSql("t.counterparty_iban")} = ${cleanIbanSql("own.iban")}, 0) OR COALESCE(${cleanIbanSql("?")} = ${cleanIbanSql("other.iban")}, 0) DESC,
                       abs(julianday(${BANK_DAY}) - julianday(?)), t.booking_date DESC, t.id DESC
              LIMIT 50`,
         )
-        .all(userId, tx.accountId, -tx.amount, days ?? null, day, days ?? null, tx.counterpartyIban, day) as TxRow[];
+        .all(userId, tx.accountId, tx.id, -tx.amount, days ?? null, day, days ?? null, tx.counterpartyIban, day) as TxRow[];
     return rows.map(toTransaction);
 }
 
@@ -593,25 +743,26 @@ function requireLinkable(db: Db, tx: Transaction): void {
 }
 
 /**
- * Links two existing bookings of different accounts with opposite amounts. Their categories stay: those
- * are a matter of the rules. `auto`: MBM found the pair itself.
+ * Links two existing bookings with opposite amounts, on two accounts or on the same one. Their
+ * categories stay: those are a matter of the rules. `auto`: MBM found the pair itself; `ruleId`: the
+ * rule whose action found it.
  */
-export function linkCounter(db: Db, txId: number, otherId: number, auto = false): Transaction {
+export function linkCounter(db: Db, txId: number, otherId: number, auto = false, ruleId: number | null = null): Transaction {
+    if (txId === otherId) throw badRequest("Ein Umsatz lässt sich nicht mit sich selbst verknüpfen.");
     const tx = getTransaction(db, txId);
     const other = getTransaction(db, otherId);
     requireLinkable(db, tx);
     requireLinkable(db, other);
-    if (tx.accountId === other.accountId) throw badRequest("Verknüpfen lassen sich nur Umsätze verschiedener Konten.");
     if (tx.amount !== -other.amount) throw badRequest("Verknüpfen lassen sich nur Umsätze mit genau entgegengesetztem Betrag.");
-    const link = db.prepare("UPDATE transactions SET counter_transaction_id = ?, counter_created = 0, counter_auto = ? WHERE id = ?");
-    link.run(other.id, auto ? 1 : 0, tx.id);
-    link.run(tx.id, auto ? 1 : 0, other.id);
+    const link = db.prepare("UPDATE transactions SET counter_transaction_id = ?, counter_created = 0, counter_auto = ?, counter_rule_id = ? WHERE id = ?");
+    link.run(other.id, auto ? 1 : 0, ruleId, tx.id);
+    link.run(tx.id, auto ? 1 : 0, ruleId, other.id);
     return getTransaction(db, tx.id);
 }
 
 /** Takes away the link of a booking and its other side; both stay as they are. */
 export function separateCounter(db: Db, id: number): void {
-    db.prepare("UPDATE transactions SET counter_transaction_id = NULL, counter_created = 0, counter_auto = 0 WHERE id = ? OR counter_transaction_id = ?").run(id, id);
+    db.prepare("UPDATE transactions SET counter_transaction_id = NULL, counter_created = 0, counter_auto = 0, counter_rule_id = NULL WHERE id = ? OR counter_transaction_id = ?").run(id, id);
 }
 
 /**
@@ -690,6 +841,24 @@ export function payees(db: Db, accountId?: number): { name: string; iban: string
         )
         .all(...(accountId ? [accountId] : [])) as { name: string; iban: string | null; uses: number }[];
     return rows.map(({ name, iban, uses }) => ({ name, iban, uses }));
+}
+
+/**
+ * The SEPA mandates of the stored bookings, one per mandate, creditor and account, most used first:
+ * the counterparty their debits name most often and the days of the first and last one.
+ */
+export function mandates(db: Db): Mandate[] {
+    return db
+        .prepare(
+            `SELECT t.mandate_id AS mandateId, t.creditor_id AS creditorId, t.account_id AS accountId, count(*) AS count,
+                    MIN(${BANK_DAY}) AS first, MAX(${BANK_DAY}) AS last,
+                    (SELECT COALESCE(NULLIF(x.ultimate_party, ''), x.counterparty_name) AS name FROM transactions x
+                     WHERE x.mandate_id = t.mandate_id AND x.creditor_id = t.creditor_id AND x.account_id = t.account_id AND x.${LIVE}
+                     GROUP BY name ORDER BY count(*) DESC, name LIMIT 1) AS counterparty
+             FROM transactions t WHERE t.mandate_id <> '' AND t.${LIVE}
+             GROUP BY t.mandate_id, t.creditor_id, t.account_id ORDER BY count DESC, last DESC LIMIT 500`,
+        )
+        .all() as Mandate[];
 }
 
 // ---------- Figures ----------

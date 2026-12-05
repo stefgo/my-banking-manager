@@ -1,18 +1,37 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowRight, Plus, Tag, Wallet, X } from "lucide-react";
-import { parsePattern, parseTemplate, parseTxQuery, routes, RULE_MAX_EDITS, RULE_MAX_EXTRACTS, ruleIssues, type RuleEdit, type RuleExtract, type RuleSourceField, type RuleTestResult, type TxEditField } from "@mbm/shared";
+import { useEffect, useId, useRef, useState } from "react";
+import { ArrowLeftRight, ArrowRight, FileText, Link2, Plus, Scissors, Tag, UserRound, Wallet, X } from "lucide-react";
+import {
+    extractPieces,
+    parseTemplate,
+    parseTxQuery,
+    routes,
+    RULE_BUILTIN_VALUES,
+    RULE_MAX_EDITS,
+    RULE_MAX_EXTRACTS,
+    ruleIssues,
+    type RuleCounterMatch,
+    type RuleCreate,
+    type RuleCreateMatch,
+    type RuleEdit,
+    type RuleExtract,
+    type RuleLink,
+    type RuleSourceField,
+    type RuleTestResult,
+    type TxEditField,
+} from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useCategoryIndex, useGroups, useRules } from "../lib/queries";
-import { plural } from "../lib/format";
+import { dayMonth, fmtSigned, plural } from "../lib/format";
 import { ALL_ACCOUNTS, coveredValues, scopeMissing, scopeText, scopeValues, toggleScope, type RuleScope } from "../lib/ruleScope";
 import { categoryPath } from "../lib/tree";
 import { useSuggest } from "../lib/useSuggest";
-import { Button, Hint } from "../components/common";
-import { CatTile, Ic } from "../components/icons";
+import { Button, Hint, Switch } from "../components/common";
+import { CatTile, Ic, Tile } from "../components/icons";
 import { Picker, PickerButton } from "../components/pickers";
-import { useCategoryItems, useScopeItems } from "../components/pickItems";
+import { accountPickItems, useCategoryItems, useScopeItems } from "../components/pickItems";
 import { QueryHelp } from "../components/QueryHelp";
 import { SuggestList } from "../components/SuggestList";
+import { MenuButton } from "../shell/Trees";
 
 export interface RuleValues extends RuleScope {
     name: string;
@@ -20,6 +39,10 @@ export interface RuleValues extends RuleScope {
     categoryId: number | null;
     extracts: RuleExtract[];
     edits: RuleEdit[];
+    link: RuleLink | null;
+    create: RuleCreate | null;
+    /** A new rule only: the rule it goes in front of; null or missing: after all others. */
+    before?: number | null;
 }
 
 const SOURCES: { value: RuleSourceField; label: string }[] = [
@@ -33,17 +56,20 @@ const SOURCES: { value: RuleSourceField; label: string }[] = [
     { value: "creditorId", label: "Gläubiger-ID" },
 ];
 
-const EDIT_FIELDS: { value: TxEditField; label: string }[] = [
-    { value: "counterparty", label: "Gegenseite" },
-    { value: "remittance", label: "Zweck" },
-];
-
-const piecesOf = (e: RuleExtract): string[] => {
-    if (e.type === "separator") return e.parts;
-    if (e.type === "keywords") return e.keywords.map((k) => k.part);
-    const parsed = parsePattern(e.pattern);
-    return parsed.ok ? parsed.parts.flatMap((p) => (p.k === "slot" ? [p.name] : [])) : [];
+/** The kinds of action after "Dann", in the order the form lists them and the rule applies them. */
+const EXTRACT_KIND = { label: "Ausschnitte bilden", icon: Scissors };
+const EDIT_KINDS: Record<TxEditField, { label: string; icon: typeof Tag }> = {
+    counterparty: { label: "Gegenseite ändern", icon: UserRound },
+    remittance: { label: "Zweck ändern", icon: FileText },
 };
+const CATEGORY_KIND = { label: "Kategorie setzen", icon: Tag };
+const LINK_KIND = { label: "Mit Gegenbuchung verknüpfen", icon: Link2 };
+/** The same action in its row, where the label column is narrow. */
+const LINK_ROW = { label: "Gegenbuchung", icon: Link2 };
+const CREATE_KIND = { label: "Gegenbuchung anlegen", icon: ArrowLeftRight };
+const CREATE_ROW = { label: "Anlegen in", icon: ArrowLeftRight };
+/** What a new link searches at first: shown in the field, changed at will. */
+const LINK_START = "betrag:gegen abstand:3";
 
 const inputKey = (input: RuleExtract["input"]): string => ("field" in input ? `field:${input.field}` : `step:${input.step}:${input.part}`);
 
@@ -56,7 +82,7 @@ function nextStepId(extracts: RuleExtract[]): string {
     for (let n = 1; ; n++) if (!extracts.some((e) => e.id === `s${n}`)) return `s${n}`;
 }
 
-/** Turns a step into another kind, keeping its id and input. */
+/** Turns an extract into another kind, keeping its id and input. */
 function retype(e: RuleExtract, type: RuleExtract["type"]): RuleExtract {
     const base = { id: e.id, input: e.input };
     if (type === "pattern") return { ...base, type, pattern: "" };
@@ -64,6 +90,7 @@ function retype(e: RuleExtract, type: RuleExtract["type"]): RuleExtract {
     return { ...base, type, prefix: "", suffix: ":", keywords: [] };
 }
 
+/** Turns a text change into another kind, keeping its field and as much of its text as fits. */
 function retypeEdit(e: RuleEdit, op: RuleEdit["op"]): RuleEdit {
     if (op === "set") return { op, field: e.field, value: e.op === "set" ? e.value : e.op === "replace" ? e.with : "" };
     if (op === "remove") return { op, field: e.field, text: e.op === "set" ? "" : e.text };
@@ -71,7 +98,7 @@ function retypeEdit(e: RuleEdit, op: RuleEdit["op"]): RuleEdit {
 }
 
 /** What keeps the extracts and actions from being evaluated yet; null when they can be tried. */
-function draftProblem(v: RuleValues): string | null {
+function draftProblem(v: RuleValues, hasCat: boolean): string | null {
     if (scopeMissing(v)) return "Bitte mindestens ein Konto oder eine Gruppe wählen.";
     for (const e of v.extracts) {
         if (e.type === "pattern" && !e.pattern.trim()) return "Bitte ein Muster eingeben.";
@@ -83,7 +110,7 @@ function draftProblem(v: RuleValues): string | null {
         if (e.op !== "set" && !e.text) return "Bitte den gesuchten Text eingeben.";
     }
     // The missing action is told apart: what a condition hits shows before there is one
-    return ruleIssues({ categoryId: v.categoryId ?? 0, extracts: v.extracts, edits: v.edits })[0] ?? null;
+    return ruleIssues({ categoryId: v.categoryId ?? 0, extracts: v.extracts, edits: v.edits, link: v.link, create: v.create }, hasCat)[0] ?? null;
 }
 
 /** A text input for a list; it keeps what is being typed and reports the parsed list. */
@@ -105,21 +132,38 @@ function ListInput({ value, parse, show, ...rest }: { value: string[]; parse: (s
 
 const splitList = (s: string): string[] => s.split(",").map((x) => x.trim()).filter(Boolean);
 
-function StepEditor({ step, index, earlier, onChange, onRemove }: { step: RuleExtract; index: number; earlier: RuleExtract[]; onChange: (e: RuleExtract) => void; onRemove: () => void }) {
+/** One action after "Dann": its number, its kind and what it needs. */
+function ActionRow({ n, kind, onRemove, children }: { n: number; kind: { label: string; icon: typeof Tag }; onRemove: () => void; children: React.ReactNode }) {
     return (
-        <div className="rf-line">
-            <select className="inp inp-sm" aria-label={`Quelle von Stufe ${index + 1}`} value={inputKey(step.input)} onChange={(e) => onChange({ ...step, input: inputFrom(e.target.value) })}>
+        <div className="rf-act">
+            <span className="rf-act-n" aria-hidden="true">{n}</span>
+            <span className="rf-act-kind">
+                <Ic icon={kind.icon} size={14} />
+                {kind.label}
+            </span>
+            <span className="rf-act-body">{children}</span>
+            <button type="button" className="mini" aria-label={`Aktion ${n} entfernen`} title="Entfernen" onClick={onRemove}>
+                <Ic icon={X} size={14} />
+            </button>
+        </div>
+    );
+}
+
+function ExtractFields({ step, n, earlier, onChange }: { step: RuleExtract; n: number; earlier: RuleExtract[]; onChange: (e: RuleExtract) => void }) {
+    return (
+        <>
+            <select className="inp inp-sm" aria-label={`Quelle von Aktion ${n}`} value={inputKey(step.input)} onChange={(e) => onChange({ ...step, input: inputFrom(e.target.value) })}>
                 <optgroup label="Text der Buchung">
                     {SOURCES.map((s) => <option key={s.value} value={`field:${s.value}`}>{s.label}</option>)}
                 </optgroup>
                 {earlier.map((e, i) => (
-                    <optgroup key={e.id} label={`Stufe ${i + 1}`}>
-                        {piecesOf(e).map((p) => <option key={p} value={`step:${e.id}:${p}`}>{p}</option>)}
+                    <optgroup key={e.id} label={`Aus Aktion ${i + 1}`}>
+                        {extractPieces(e).map((p) => <option key={p} value={`step:${e.id}:${p}`}>{p}</option>)}
                         <option value={`step:${e.id}:rest`}>Rest</option>
                     </optgroup>
                 ))}
             </select>
-            <select className="inp inp-sm" aria-label={`Art von Stufe ${index + 1}`} value={step.type} onChange={(e) => onChange(retype(step, e.target.value as RuleExtract["type"]))}>
+            <select className="inp inp-sm" aria-label={`Art von Aktion ${n}`} value={step.type} onChange={(e) => onChange(retype(step, e.target.value as RuleExtract["type"]))}>
                 <option value="pattern">Muster</option>
                 <option value="separator">Trennzeichen</option>
                 <option value="keywords">Trennwörter</option>
@@ -154,20 +198,14 @@ function StepEditor({ step, index, earlier, onChange, onRemove }: { step: RuleEx
                     />
                 )}
             </span>
-            <button type="button" className="mini" aria-label={`Stufe ${index + 1} entfernen`} title="Entfernen" onClick={onRemove}>
-                <Ic icon={X} size={14} />
-            </button>
-        </div>
+        </>
     );
 }
 
-function EditEditor({ edit, index, onChange, onRemove }: { edit: RuleEdit; index: number; onChange: (e: RuleEdit) => void; onRemove: () => void }) {
+function EditFields({ edit, n, onChange }: { edit: RuleEdit; n: number; onChange: (e: RuleEdit) => void }) {
     return (
-        <div className="rf-line">
-            <select className="inp inp-sm" aria-label={`Feld von Aktion ${index + 1}`} value={edit.field} onChange={(e) => onChange({ ...edit, field: e.target.value as TxEditField })}>
-                {EDIT_FIELDS.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}
-            </select>
-            <select className="inp inp-sm" aria-label={`Art von Aktion ${index + 1}`} value={edit.op} onChange={(e) => onChange(retypeEdit(edit, e.target.value as RuleEdit["op"]))}>
+        <>
+            <select className="inp inp-sm" aria-label={`Art von Aktion ${n}`} value={edit.op} onChange={(e) => onChange(retypeEdit(edit, e.target.value as RuleEdit["op"]))}>
                 <option value="set">Setzen</option>
                 <option value="remove">Entfernen</option>
                 <option value="replace">Ersetzen</option>
@@ -177,14 +215,71 @@ function EditEditor({ edit, index, onChange, onRemove }: { edit: RuleEdit; index
                 {edit.op !== "set" && <input className="inp inp-sm" aria-label="Gesuchter Text" placeholder="Kartenzahlung girocard" spellCheck={false} maxLength={200} value={edit.text} onChange={(e) => onChange({ ...edit, text: e.target.value })} />}
                 {edit.op === "replace" && <input className="inp inp-sm" aria-label="Ersetzen durch" placeholder="durch …" spellCheck={false} maxLength={400} value={edit.with} onChange={(e) => onChange({ ...edit, with: e.target.value })} />}
             </span>
-            <button type="button" className="mini" aria-label={`Aktion ${index + 1} entfernen`} title="Entfernen" onClick={onRemove}>
-                <Ic icon={X} size={14} />
-            </button>
-        </div>
+        </>
     );
 }
 
-function Probe({ result, ruleName }: { result: RuleTestResult; ruleName: (id: number) => string }) {
+/** The search for the other side of a pair, with suggestions for the values of the rule. */
+function LinkFields({ query, parts, onChange }: { query: string; parts: readonly string[]; onChange: (query: string) => void }) {
+    const ref = useRef<HTMLInputElement>(null);
+    const hints = useSuggest({ value: query, onChange, inputRef: ref, mode: "counter", parts });
+    return (
+        <span className="rf-grow q-field">
+            <input
+                ref={ref}
+                aria-label="Suche der Gegenseite"
+                placeholder={LINK_START}
+                spellCheck={false}
+                autoComplete="off"
+                maxLength={200}
+                value={query}
+                {...hints.inputProps}
+                onChange={(e) => {
+                    onChange(e.target.value);
+                    hints.onInput();
+                }}
+                onKeyDown={(e) => void hints.onKeyDown(e)}
+            />
+            <QueryHelp mode="counter" />
+            <SuggestList list={hints.list} />
+        </span>
+    );
+}
+
+/** What the link of a draft finds for one booking. */
+function CounterProbe({ counter, accountName }: { counter: RuleCounterMatch; accountName: (id: number) => string }) {
+    if (counter.other)
+        return (
+            <span className="rf-new">
+                <Ic icon={Link2} size={13} /> {accountName(counter.other.accountId)} · {dayMonth(counter.other.bookingDate)} · <span className="amt">{fmtSigned(counter.other.amount)}</span>
+                {counter.other.counterparty && <> · {counter.other.counterparty}</>}
+            </span>
+        );
+    return <small>{counter.matches === 0 ? "Keine Gegenbuchung gefunden" : `${plural(counter.matches, "Treffer", "Treffer")} für die Gegenbuchung, MBM verknüpft keinen`}</small>;
+}
+
+const SKIP_TEXT: Record<NonNullable<RuleCreateMatch["skip"]>, string> = {
+    has_counter: "hat schon eine Gegenbuchung",
+    pending: "noch nicht gebucht",
+    returned: "Rücklastschrift oder zurückgebucht",
+    same_account: "liegt schon in diesem Konto",
+    closed: "Konto ist an diesem Tag aufgelöst",
+    not_allowed: "dort lassen sich keine Gegenbuchungen anlegen",
+    zero: "Betrag 0",
+};
+
+/** What "Gegenbuchung anlegen" of a draft does with one booking. */
+function CreateProbe({ create, amount, accountName }: { create: RuleCreateMatch; amount: number; accountName: (id: number) => string }) {
+    if (create.skip === null)
+        return (
+            <span className="rf-new">
+                <Ic icon={ArrowLeftRight} size={13} /> {accountName(create.accountId)} · <span className="amt">{fmtSigned(-amount)}</span>
+            </span>
+        );
+    return <small>Keine Gegenbuchung: {SKIP_TEXT[create.skip]}</small>;
+}
+
+function Probe({ result, ruleName, accountName }: { result: RuleTestResult; ruleName: (id: number) => string; accountName: (id: number) => string }) {
     const taken = result.hits - result.wins;
     const first = result.takenBy[0];
     return (
@@ -205,6 +300,8 @@ function Probe({ result, ruleName }: { result: RuleTestResult; ruleName: (id: nu
                                     <Ic icon={ArrowRight} size={13} /> {[s.newCounterparty, s.newRemittance].filter(Boolean).join(" · ")}
                                 </span>
                             )}
+                            {s.counter && <CounterProbe counter={s.counter} accountName={accountName} />}
+                            {s.create && <CreateProbe create={s.create} amount={s.amount} accountName={accountName} />}
                             {s.takenBy !== null && <small>Erfasst durch „{ruleName(s.takenBy)}“</small>}
                         </>
                     ) : (
@@ -216,7 +313,7 @@ function Probe({ result, ruleName }: { result: RuleTestResult; ruleName: (id: nu
     );
 }
 
-/** A rule: where it applies, its condition, what it takes from the text and what it does. */
+/** A rule: where it applies, its condition ("Wenn") and its actions ("Dann"). */
 export function RuleForm({
     initial,
     ruleId,
@@ -224,6 +321,9 @@ export function RuleForm({
     onSubmit,
     onCancel,
     autoFocus = false,
+    placeFirst = false,
+    gap = null,
+    note,
 }: {
     initial?: Partial<RuleValues>;
     ruleId?: number;
@@ -232,30 +332,56 @@ export function RuleForm({
     onSubmit: (values: RuleValues, run: boolean) => Promise<void>;
     onCancel?: () => void;
     autoFocus?: boolean;
+    /** A new rule: at first in front of the rules further up that would take its hits. */
+    placeFirst?: boolean;
+    /** What the user fills in first: the value of the field the query ends with, or the accounts. */
+    gap?: "mandate" | "accounts" | null;
+    /** A line above the form, e.g. what a draft leaves to fill in. */
+    note?: string;
 }) {
     const { index } = useCategoryIndex();
     const accounts = useAccounts().data ?? [];
     const groups = useGroups().data ?? [];
     const rules = useRules().data ?? [];
     const scopeItems = useScopeItems(true);
-    const catBase = useCategoryItems({ none: true });
-    const catItems = useMemo(() => catBase.map((x) => (x.value === "none" ? { ...x, label: "Keine Kategorie setzen" } : x)), [catBase]);
+    const catItems = useCategoryItems();
     const [name, setName] = useState(initial?.name ?? "");
     const [query, setQuery] = useState(initial?.query ?? "");
     const [cat, setCat] = useState<number | null>(initial?.categoryId ?? null);
+    // Setting the category is an action of its own, added like any other
+    const [hasCat, setHasCat] = useState(initial?.categoryId != null);
+    const [catOpen, setCatOpen] = useState(false);
     const [scope, setScope] = useState<RuleScope>(initial?.accountIds === undefined ? ALL_ACCOUNTS : { accountIds: initial.accountIds, groupIds: initial.groupIds ?? [] });
     const [extracts, setExtracts] = useState<RuleExtract[]>(initial?.extracts ?? []);
     const [edits, setEdits] = useState<RuleEdit[]>(initial?.edits ?? []);
+    // The search for the other side; null: the rule links nothing
+    const [link, setLink] = useState<string | null>(initial?.link?.query ?? null);
+    // "Gegenbuchung anlegen": added like the category, the account chosen afterwards
+    const [hasCreate, setHasCreate] = useState(initial?.create != null);
+    const [createIn, setCreateIn] = useState<number | null>(initial?.create?.accountId ?? null);
+    const [createOpen, setCreateOpen] = useState(false);
     const [error, setError] = useState("");
     const [busy, setBusy] = useState<"save" | "run" | null>(null);
     const [probe, setProbe] = useState<RuleTestResult | null>(null);
+    const [first, setFirst] = useState(placeFirst);
+    const [scopeOpen, setScopeOpen] = useState(gap === "accounts");
     const queryRef = useRef<HTMLInputElement>(null);
     const hints = useSuggest({ value: query, onChange: setQuery, inputRef: queryRef, mode: "rule" });
     const ids = useId();
 
-    const values: RuleValues = { name: name.trim(), query: query.trim(), categoryId: cat, ...scope, extracts, edits };
+    const values: RuleValues = {
+        name: name.trim(),
+        query: query.trim(),
+        categoryId: hasCat ? cat : null,
+        ...scope,
+        extracts,
+        edits,
+        link: link === null ? null : { query: link.trim() },
+        create: hasCreate && createIn !== null ? { accountId: createIn } : null,
+    };
     const check = parseTxQuery(values.query, { mode: "rule" });
-    const structural = draftProblem(values);
+    const structural = draftProblem(values, hasCat);
+    const linkParts = [...extracts.flatMap(extractPieces), ...RULE_BUILTIN_VALUES];
     const canTry = !!values.query && check.ok && !structural;
     const draftKey = JSON.stringify(values);
 
@@ -274,10 +400,27 @@ export function RuleForm({
         };
     }, [canTry, draftKey, ruleId]);
 
+    // A gap at the end of the query: the caret goes there, and the suggestions for its field open
+    useEffect(() => {
+        if (gap !== "mandate") return;
+        const el = queryRef.current;
+        if (!el) return;
+        el.focus();
+        el.setSelectionRange(el.value.length, el.value.length);
+    }, [gap]);
+
+    // In front of the first rule further up that takes hits of this one (a new rule only)
+    const takers = ruleId === undefined && probe ? rules.filter((r) => probe.takenBy.some((x) => x.ruleId === r.id)) : [];
+    const before = first && takers.length ? takers[0]!.id : null;
+
     const ruleName = (id: number) => {
         const r = rules.find((x) => x.id === id);
         return r ? r.name || r.query : "Regel";
     };
+    const accountName = (id: number) => accounts.find((a) => a.id === id)?.name ?? "Konto";
+    // Where a counter booking can go: open accounts that accept counter bookings, and the one chosen before
+    const targets = accounts.filter((a) => (a.acceptsCounters && a.closedOn === null) || a.id === createIn);
+    const createTarget = accounts.find((a) => a.id === createIn);
 
     const covered = coveredValues(scope, groups, accounts);
     const accountItems = scopeItems.map((x) => (covered.has(x.value) ? { ...x, hint: x.hint ? <>{x.hint} · über Gruppe</> : "über Gruppe" } : x));
@@ -290,14 +433,15 @@ export function RuleForm({
             ? "Bitte eine Abfrage eingeben, z. B. gegenseite:rewe."
             : !check.ok
               ? check.error
-              : (structural ?? (cat === null && !edits.length ? "Bitte eine Kategorie oder eine Aktion wählen." : null));
+              : (structural ??
+                (hasCat && cat === null ? "Bitte eine Kategorie wählen." : hasCreate && createIn === null ? "Bitte das Konto für die Gegenbuchung wählen." : (ruleIssues(values, hasCat)[0] ?? null)));
         if (problem) return setError(problem);
         for (const edit of edits) {
             const t = edit.op === "set" ? parseTemplate(edit.value) : edit.op === "replace" ? parseTemplate(edit.with) : null;
             if (t && !t.ok) return setError(t.error);
         }
         setBusy(run ? "run" : "save");
-        await onSubmit(values, run);
+        await onSubmit(ruleId === undefined ? { ...values, before } : values, run);
         setBusy(null);
     };
 
@@ -310,6 +454,7 @@ export function RuleForm({
                 void save(false);
             }}
         >
+            {note && <Hint>{note}</Hint>}
             <div className="rf-row">
                 <label htmlFor={`${ids}-name`}>Name</label>
                 <input id={`${ids}-name`} className="inp inp-sm" placeholder="optional" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
@@ -321,6 +466,8 @@ export function RuleForm({
                     selected={scopeValues(scope)}
                     onPick={(v) => setScope(toggleScope(scope, v, groups, accounts))}
                     placeholder="Konto oder Gruppe suchen …"
+                    open={scopeOpen}
+                    onOpenChange={setScopeOpen}
                     trigger={
                         <PickerButton aria-label="Konten und Gruppen der Regel" set={scope.accountIds !== null} icon={<Ic icon={Wallet} size={14} />}>
                             <span className="picker-text" title={accountText}>{accountText}</span>
@@ -338,7 +485,7 @@ export function RuleForm({
                         value={query}
                         autoComplete="off"
                         spellCheck={false}
-                        autoFocus={autoFocus}
+                        autoFocus={autoFocus && gap === null}
                         aria-invalid={!!values.query && !check.ok ? true : undefined}
                         ref={queryRef}
                         {...hints.inputProps}
@@ -356,51 +503,113 @@ export function RuleForm({
                 </span>
             </div>
             <div className="rf-row top">
-                <span>Ausschnitte</span>
-                <div className="rf-stack">
-                    {extracts.map((step, i) => (
-                        <StepEditor
-                            key={step.id}
-                            step={step}
-                            index={i}
-                            earlier={extracts.slice(0, i)}
-                            onChange={(next) => setExtracts(extracts.map((x) => (x.id === step.id ? next : x)))}
-                            onRemove={() => setExtracts(extracts.filter((x) => x.id !== step.id))}
-                        />
-                    ))}
-                    {extracts.length < RULE_MAX_EXTRACTS && (
-                        <button type="button" className="link rf-add" onClick={() => setExtracts([...extracts, { id: nextStepId(extracts), input: { field: "remittance" }, type: "pattern", pattern: "" }])}>
-                            <Ic icon={Plus} size={13} /> Stufe hinzufügen
-                        </button>
-                    )}
-                </div>
-            </div>
-            <div className="rf-row top">
                 <span>Dann</span>
                 <div className="rf-stack">
-                    {edits.map((edit, i) => (
-                        <EditEditor key={i} edit={edit} index={i} onChange={(next) => setEdits(edits.map((x, j) => (j === i ? next : x)))} onRemove={() => setEdits(edits.filter((_, j) => j !== i))} />
+                    {extracts.map((step, i) => (
+                        <ActionRow key={step.id} n={i + 1} kind={EXTRACT_KIND} onRemove={() => setExtracts(extracts.filter((x) => x.id !== step.id))}>
+                            <ExtractFields step={step} n={i + 1} earlier={extracts.slice(0, i)} onChange={(next) => setExtracts(extracts.map((x) => (x.id === step.id ? next : x)))} />
+                        </ActionRow>
                     ))}
-                    {edits.length < RULE_MAX_EDITS && (
-                        <button type="button" className="link rf-add" onClick={() => setEdits([...edits, { op: "set", field: "counterparty", value: "" }])}>
-                            <Ic icon={Plus} size={13} /> Aktion hinzufügen
-                        </button>
+                    {edits.map((edit, i) => (
+                        <ActionRow key={`e${i}`} n={extracts.length + i + 1} kind={EDIT_KINDS[edit.field]} onRemove={() => setEdits(edits.filter((_, j) => j !== i))}>
+                            <EditFields edit={edit} n={extracts.length + i + 1} onChange={(next) => setEdits(edits.map((x, j) => (j === i ? next : x)))} />
+                        </ActionRow>
+                    ))}
+                    {hasCat && (
+                        <ActionRow n={extracts.length + edits.length + 1} kind={CATEGORY_KIND} onRemove={() => setHasCat(false)}>
+                            <Picker
+                                items={catItems}
+                                value={cat ? String(cat) : undefined}
+                                onPick={(v) => setCat(Number(v))}
+                                placeholder="Kategorie suchen …"
+                                open={catOpen}
+                                onOpenChange={setCatOpen}
+                                trigger={
+                                    <PickerButton aria-label="Kategorie der Regel" set={!!cat} icon={cat ? <CatTile idx={index} id={cat} size={12} className="ti-s" /> : <Ic icon={Tag} size={15} />}>
+                                        <span className="picker-text" title={cat ? categoryPath(index, cat) : undefined}>{cat ? categoryPath(index, cat) : "Kategorie wählen …"}</span>
+                                    </PickerButton>
+                                }
+                            />
+                        </ActionRow>
                     )}
-                    <Picker
-                        items={catItems}
-                        value={cat ? String(cat) : "none"}
-                        onPick={(v) => setCat(v === "none" ? null : Number(v))}
-                        placeholder="Kategorie suchen …"
-                        trigger={
-                            <PickerButton aria-label="Kategorie der Regel" set={!!cat} icon={cat ? <CatTile idx={index} id={cat} size={12} className="ti-s" /> : <Ic icon={Tag} size={15} />}>
-                                <span className="picker-text" title={cat ? categoryPath(index, cat) : undefined}>{cat ? categoryPath(index, cat) : "Keine Kategorie"}</span>
-                            </PickerButton>
-                        }
-                    />
+                    {link !== null && (
+                        <ActionRow n={extracts.length + edits.length + (hasCat ? 1 : 0) + 1} kind={LINK_ROW} onRemove={() => setLink(null)}>
+                            <LinkFields query={link} parts={linkParts} onChange={setLink} />
+                        </ActionRow>
+                    )}
+                    {link !== null && <p className="muted small rf-link-note">Gegenbuchungen haben immer genau den entgegengesetzten Betrag. Findet die Suche mehr als einen Umsatz, verknüpft MBM keinen.</p>}
+                    {hasCreate && (
+                        <ActionRow n={extracts.length + edits.length + (hasCat ? 1 : 0) + 1} kind={CREATE_ROW} onRemove={() => setHasCreate(false)}>
+                            <Picker
+                                items={accountPickItems(targets)}
+                                value={createIn === null ? undefined : String(createIn)}
+                                onPick={(v) => setCreateIn(Number(v))}
+                                placeholder="Konto suchen …"
+                                open={createOpen}
+                                onOpenChange={setCreateOpen}
+                                trigger={
+                                    <PickerButton aria-label="Konto der Gegenbuchung" set={!!createTarget} icon={createTarget ? <Tile icon={createTarget.icon} color={createTarget.color} size={12} className="ti-s" /> : <Ic icon={Wallet} size={14} />}>
+                                        <span className="picker-text">{createTarget ? createTarget.name : "Konto wählen …"}</span>
+                                    </PickerButton>
+                                }
+                            />
+                        </ActionRow>
+                    )}
+                    {hasCreate && (
+                        <p className="muted small rf-link-note">
+                            MBM bucht beim Abruf den entgegengesetzten Betrag in diesem Konto und verknüpft beide. Die Kategorie der Regel bekommen beide Seiten.
+                        </p>
+                    )}
+                    <MenuButton
+                        className="link rf-add"
+                        items={[
+                            { label: EXTRACT_KIND.label, icon: EXTRACT_KIND.icon, disabled: extracts.length >= RULE_MAX_EXTRACTS, run: () => setExtracts([...extracts, { id: nextStepId(extracts), input: { field: "remittance" }, type: "pattern", pattern: "" }]) },
+                            ...(["counterparty", "remittance"] as const).map((field) => ({
+                                label: EDIT_KINDS[field].label,
+                                icon: EDIT_KINDS[field].icon,
+                                disabled: edits.length >= RULE_MAX_EDITS,
+                                run: () => setEdits([...edits, { op: "set" as const, field, value: "" }]),
+                            })),
+                            ...(hasCat
+                                ? []
+                                : [
+                                      {
+                                          label: CATEGORY_KIND.label,
+                                          icon: CATEGORY_KIND.icon,
+                                          run: () => {
+                                              setHasCat(true);
+                                              setCatOpen(true);
+                                          },
+                                      },
+                                  ]),
+                            // A rule makes the counter booking or links it, never both
+                            ...(link === null && !hasCreate
+                                ? [
+                                      { label: LINK_KIND.label, icon: LINK_KIND.icon, run: () => setLink(LINK_START) },
+                                      {
+                                          label: CREATE_KIND.label,
+                                          icon: CREATE_KIND.icon,
+                                          run: () => {
+                                              setHasCreate(true);
+                                              setCreateOpen(true);
+                                          },
+                                      },
+                                  ]
+                                : []),
+                        ]}
+                    >
+                        <Ic icon={Plus} size={13} /> Aktion hinzufügen
+                    </MenuButton>
                 </div>
             </div>
             <div>
-                {error ? <Hint tone="bad">{error}</Hint> : values.query && !check.ok ? <Hint tone="bad">{check.error}</Hint> : structural && values.query ? <Hint tone="bad">{structural}</Hint> : canTry && probe ? <Probe result={probe} ruleName={ruleName} /> : null}
+                {error ? <Hint tone="bad">{error}</Hint> : values.query && !check.ok ? <Hint tone="bad">{check.error}</Hint> : structural && values.query ? <Hint tone="bad">{structural}</Hint> : canTry && probe ? <Probe result={probe} ruleName={ruleName} accountName={accountName} /> : null}
+                {takers.length > 0 && (
+                    <label className="rf-first">
+                        <Switch checked={first} onChange={setFirst} label="Vor diese Regeln setzen" />
+                        <span>{takers.length === 1 ? `Vor „${ruleName(takers[0]!.id)}“ setzen, damit diese Regel ihre Treffer bekommt` : `Vor diese ${takers.length} Regeln setzen, damit diese Regel ihre Treffer bekommt`}</span>
+                    </label>
+                )}
             </div>
             <p className="muted small rf-note">Speichern ändert nur die Regel. Vorhandene Umsätze bleiben unverändert, bis du sie ausführst.</p>
             <div className="row rf-actions">

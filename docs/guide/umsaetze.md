@@ -67,9 +67,12 @@ sie im Format zuordnest. Umsätze, die schon vorher gespeichert waren, bekommen 
 Kundenreferenz, wenn ein [Abruf](konten.md#abrufen) sie noch einmal holt, also ab zwei Wochen vor
 dem letzten Abruf. Ältere Umsätze behalten sie leer.
 
-Die Details bleiben offen, solange der Umsatz in der gezeigten Liste steht. Wechselst du das Konto
-oder änderst Suche oder Filter und der Umsatz fällt heraus, schließen sie sich. Änderst du in einer
-Kategorieansicht die Kategorie, bleiben sie offen, damit du noch eine Regel anlegen kannst.
+Die Details sind nur offen, solange der Umsatz in der gezeigten Liste steht und dort ausgewählt ist.
+Fällt er heraus, schließen sie sich: wenn du das Konto wechselst oder Suche oder Filter änderst, aber
+auch wenn du in einer Kategorieansicht die Kategorie änderst, eine Bearbeitung die Suche nicht mehr
+trifft oder ein Abruf die Liste ändert. Springst du in den Details zu einer anderen Buchung, etwa zur
+Gegenbuchung oder zur Rückgabe, wechselt die Liste zu deren Konto, mit Zeitraum „Alle“ und ohne Suche
+und Filter, und wählt sie dort aus. Steht die Buchung schon in der gezeigten Liste, bleibt diese.
 
 Bei Kartenzahlungen meldet die Bank als Gegenseite oft nur den Abwickler, etwa eine Landesbank, und
 den Händler als **abweichenden Empfänger**. MBM zeigt dann in Liste und Titel den Händler. In den
@@ -96,6 +99,13 @@ In den Details siehst du den Rückgabegrund und springst zur anderen Buchung. Be
 Liste und im Saldo, zählen aber nicht in „Eingänge und Ausgaben“ und in den Kategoriesummen. Die
 Forderung ist damit meist nicht erledigt: Zieht der Gläubiger erneut ein, zählt das als neue Ausgabe.
 
+Hat MBM für die zurückgegebene Lastschrift eine **Gegenbuchung angelegt** (von Hand oder per
+[Regel](kategorien-regeln.md#gegenbuchungen-anlegen)), ist sie falsch, denn das Geld ist nie angekommen.
+MBM entfernt sie, sobald die Rückbuchung verknüpft ist. In den Details steht dann „entfernt wegen
+Rücklastschrift“. Hast du die Gegenbuchung inzwischen geändert (Betrag, Tag, Text oder Kategorie), bleibt
+sie stehen. Die Details nennen das, und **Gegenbuchung entfernen** löscht sie. Zieht der Gläubiger erneut
+ein, legt die Regel für die neue Lastschrift wieder eine Gegenbuchung an.
+
 ![Die Details eines Umsatzes neben der Liste](../assets/screenshots/umsatz-details-dark.png)
 
 *Die Details: Kategorie ändern, bearbeiten, löschen, als neu markieren, kopieren oder eine Gegenbuchung in einem Offline-Konto anlegen und mit einem anderen Umsatz verknüpfen.*
@@ -114,8 +124,8 @@ behält dann ihre Kategorie und kommt nicht doppelt. Eine vorgemerkte Buchung de
 dahin daneben.
 
 **Bearbeiten** in den Details öffnet bei jedem Umsatz denselben Dialog. Eine Buchung, die du selbst
-erfasst hast, änderst du darin ganz. Bei einem Umsatz von der Bank, aus einem Import oder einem, den
-MBM für PayPal ergänzt hat, änderst du Betrag, Datum, Gegenseite und Verwendungszweck:
+erfasst hast, änderst du darin ganz. Bei einem Umsatz von der Bank oder aus einem Import änderst du
+Betrag, Datum, Gegenseite und Verwendungszweck:
 
 - **Betrag und Datum** zählen dann statt der Werte der Bank. Ein geänderter Umsatz trägt in der
   Liste „geändert“, die Details zeigen den ursprünglichen Wert („Laut Bank“). **Ursprüngliche
@@ -134,8 +144,7 @@ Den Betrag darfst du unvollständig eingeben: Aus „1“ wird beim Verlassen de
 **Löschen** geht bei jedem Umsatz. Eine Buchung, die du selbst erfasst hast, ist danach weg. Alle
 anderen blendet MBM nur aus: Sie verschwinden aus Liste und Auswertungen, kommen aber auch beim
 nächsten Abruf oder Import nicht wieder. Das gilt auch für einen vorgemerkten Umsatz, sobald die
-Bank ihn bucht. Löschst du eine PayPal-Zahlung, verschwindet die Abbuchung, die MBM dazu ergänzt
-hat, mit ihr. Eine Gegenbuchung, die MBM zu ihr angelegt hat, entfernt MBM; ein von Hand
+Bank ihn bucht. Eine Gegenbuchung, die MBM zu ihm angelegt hat, entfernt MBM; ein von Hand
 [verknüpfter](#umsätze-verknüpfen) Umsatz bleibt. Unter
 [Einstellungen → Gelöschte](einstellungen.md#gelöschte) findest du ausgeblendete Umsätze wieder,
 **Wiederherstellen** dort oder in ihren Details holt sie zurück. Einen gelöschten Umsatz aus
@@ -151,12 +160,13 @@ einem Import kannst du dort auch [endgültig löschen](einstellungen.md#endgült
 ## Umsätze verknüpfen
 
 Überweist du Geld von einem eigenen Konto auf ein anderes, gibt es zwei Umsätze. **Mit Umsatz
-verknüpfen** in den Details verbindet sie als Gegenbuchung, auch zwischen zwei Bankkonten oder mit
-einer Abbuchung, die MBM für PayPal ergänzt hat. In den Details beider Umsätze springst du dann unter
+verknüpfen** in den Details verbindet sie als Gegenbuchung, auch zwischen zwei Bankkonten. Auch zwei
+Umsätze desselben Kontos lassen sich
+verknüpfen, etwa eine Zahlung und ihre Erstattung. In den Details beider Umsätze springst du dann unter
 „Gegenbuchung“ zur anderen Seite. In der Liste tragen Umsätze mit Gegenbuchung ein **Verknüpfungssymbol**,
-sein Hinweis nennt das andere Konto. `ist:verknüpft` in der [Suche](#suche) findet sie alle.
+sein Hinweis nennt das andere Konto oder „im selben Konto“. `ist:verknüpft` in der [Suche](#suche) findet sie alle.
 
-MBM schlägt Umsätze deiner anderen Konten vor, deren Betrag **genau entgegengesetzt** ist: zuerst die,
+MBM schlägt Umsätze auf allen deinen Konten vor, deren Betrag **genau entgegengesetzt** ist: zuerst die,
 bei denen die IBAN zum anderen Konto passt, dann die mit dem nächsten Datum. Über der Liste wählst du,
 wie viele Tage vor oder nach dem Umsatz gesucht wird: **3**, **7**, **15**, **30** oder **Alle**. Am
 Anfang sind es 7 Tage. Gezählt wird nach dem Tag der Bank: Hast du bei einem der beiden Umsätze den
@@ -193,15 +203,82 @@ eines dieser Merkmale:
 |---|---|
 | Einer der beiden nennt die IBAN des anderen Kontos, der andere nennt keine fremde | höchstens 5 Tage |
 | Dazu tragen beide dieselbe Referenz | höchstens 10 Tage |
-| [PayPal](konten.md#abbuchungen-die-mbm-ergänzt): eine ergänzte Abbuchung oder eine Auszahlung, und der andere Umsatz nennt „PayPal“ in Gegenseite oder Zweck | Bank 0 bis 8 Tage nach PayPal |
 
 Gleicher Betrag und Tag allein genügen nie. Passen mehrere Umsätze, gewinnt der mit dem nächsten Tag; sind zwei
-gleich nah, verknüpft MBM keinen. Bei PayPal muss es genau einer sein; sonst entscheidet der Händler, wenn ihn die
-Bank im Text nennt. Vorgemerkte Umsätze prüft MBM, sobald sie gebucht sind. Jeder Umsatz wird einmal
+gleich nah, verknüpft MBM keinen. Vorgemerkte Umsätze prüft MBM, sobald sie gebucht sind. Jeder Umsatz wird einmal
 geprüft: Ein Paar, das du löst, verknüpft kein Abruf wieder. Kategorien ändert auch das nicht.
+
+Findet keines dieser Merkmale die andere Seite, kommen die Regeln mit der Aktion [Mit Gegenbuchung
+verknüpfen](kategorien-regeln.md#gegenbuchungen-verknüpfen) zum Zug. Dort legst du selbst fest, wonach
+MBM sucht, auch im selben Konto. In den Details steht dann „verknüpft durch Regel …“. So verknüpfen auch
+die [Regeln für PayPal](konten.md#abbuchungen-von-girokonto-und-karte) eine Auszahlung mit ihrer Gutschrift,
+denn PayPal nennt keine IBAN.
 
 Vorhandene Umsätze verknüpfst du unter [Einstellungen → Verknüpfungen](einstellungen.md#verknüpfungen). In den
 Details steht „automatisch verknüpft“, `ist:autoverknüpft` in der [Suche](#suche) findet diese Umsätze.
+
+## Mit unbekannter Buchung ausgleichen
+
+Manchmal kam das Geld für einen Umsatz aus einer Quelle, die MBM nicht kennt, oder es ging an ein
+unbekanntes Ziel. Bei PayPal etwa eine Zahlung mit einem Gutschein, mit einer Karte, die MBM nicht abruft,
+oder eine Zahlung aus der Zeit, bevor du dein Girokonto in MBM hattest. Es gibt dafür keinen Beleg, und es
+wird auch keinen geben. Das hältst du mit **Mit unbekannter Buchung ausgleichen …** in den Details fest.
+
+![Dialog „Mit unbekannter Buchung ausgleichen“](../assets/screenshots/ausgleichen-dark.png)
+
+MBM bucht dann im **selben Konto** den entgegengesetzten Betrag am Tag des Umsatzes, mit der Gegenseite
+„Unbekannt“ und der Umsatzart „Ausgleich“, und verknüpft beide. Der Zweck ist der des Umsatzes, ohne
+Zweck seine Gegenseite.
+
+- **Der Saldo bleibt der der Bank.** Ohne Ausgleich steckt der Betrag im Anfangssaldo, und der Verlauf
+  zeigt vor dem Tag Geld, das es auf dem Konto nie gab. Mit Ausgleich ist der Verlauf davor um den Betrag
+  niedriger, am Tag heben sich beide auf.
+- **Der Umsatz behält seine Kategorie.** Eine Zahlung zählt weiter als Ausgabe. Der Ausgleich bekommt
+  die Kategorie, die du im Dialog wählst. Vorbelegt ist die erste Kategorie, die nicht in Auswertungen
+  zählt, etwa „Umbuchung“; so zählt er nicht als Einnahme.
+- **Immer der ganze Betrag:** Wie jede Gegenbuchung hat der Ausgleich genau den entgegengesetzten Betrag.
+- **Nur bei Konten mit Saldo von der Bank**, also bei Bankkonten und PayPal. In einem
+  [Offline-Konto](konten.md#offline-konten) würde der Ausgleich den Saldo ändern; dort gleichst du den
+  Saldo ab. Vorgemerkte Umsätze, Umsätze mit einer Gegenbuchung und Rückbuchungen lassen sich nicht ausgleichen.
+
+![Details eines ausgeglichenen Umsatzes](../assets/screenshots/umsatz-ausgeglichen-dark.png)
+
+In den Details des Umsatzes steht danach **Ausgeglichen** mit einem Link zum Ausgleich, in denen des
+Ausgleichs **Ausgleich für** und als Herkunft „von dir ausgeglichen“. **Entfernen** daneben löscht den
+Ausgleich; der Umsatz gilt dann wieder als nicht ausgeglichen. Löschst du den Umsatz, geht der Ausgleich
+mit. Änderst du Betrag oder Tag des Umsatzes, zieht der Ausgleich mit. In der Liste tragen beide das
+Verknüpfungssymbol, `ist:ausgeglichen` in der [Suche](#suche) findet beide Seiten. Regeln nehmen einen
+ausgeglichenen Umsatz nicht mehr, die Prognose in [„Saldo mit Verlauf“](uebersicht.md#die-karten) lässt das Paar aus.
+
+**Mehrere auf einmal:** Wähle die Umsätze in der Liste aus und klicke in der Auswahlleiste
+**Ausgleichen**. Der Dialog nennt, wie viele Umsätze welchen Betrag ausgleichen und wie viele übersprungen
+werden. Jeder Umsatz bekommt seinen eigenen Ausgleich.
+
+Taucht später doch ein Beleg auf, etwa eine Lastschrift, die eine [Regel für
+PayPal](konten.md#abbuchungen-von-girokonto-und-karte) bucht, entferne den Ausgleich selbst. MBM erkennt
+das noch nicht.
+
+## Erstattung zu einer abgelehnten Zahlung?
+
+Meldet PayPal eine Zahlung als abgelehnt oder abgebrochen, übernimmt MBM sie nicht, denn sie hat kein
+Geld bewegt. Kommt danach eine Gutschrift derselben Gegenseite über denselben Betrag, am selben Tag oder
+bis 45 Tage später, könnte sie diese Zahlung zurückgeben. Sicher ist das nicht: MBM schließt es nur aus
+Gegenseite, Betrag und Zeit. Deshalb zeigt es in den Details der Gutschrift nur den Hinweis **Zu einer
+abgelehnten Zahlung?** mit dem Tag der Zahlung und setzt nichts, weder Kategorie noch Verknüpfung.
+
+![Details einer Gutschrift mit dem Hinweis „Zu einer abgelehnten Zahlung?“](../assets/screenshots/umsatz-abgelehnt-dark.png)
+
+- **Zahlungen über denselben Betrag zeigen** öffnet die Umsätze des Kontos mit den Ausgaben über
+  denselben Betrag in den 45 Tagen davor. Die Suche nennt keinen Namen, denn eine importierte Datei
+  schreibt die Gegenseite oft anders als der Abruf.
+- **Gibt es eine gebuchte Zahlung dazu,** ist die Gutschrift eine gewöhnliche Erstattung. Gib ihr die
+  Kategorie des Kaufs, dann heben sich beide in den Auswertungen auf.
+- **Gibt es keine,** hat die Gutschrift kein Gegenstück. Ohne Kategorie zählt sie als Einnahme, mit einer
+  Kategorie, die nicht in Auswertungen zählt, etwa „Umbuchung“, zählt sie nicht.
+
+`ist:abgelehnt` in der [Suche](#suche) findet alle Gutschriften mit diesem Hinweis; in Regeln geht das
+wie jedes `ist:` nicht. Umsätze aus einem [CSV-Import](import.md) haben den Hinweis nie, die Datei sagt
+darüber nichts. Bei Gutschriften, die MBM schon früher erkannt hatte, fehlt der Tag der Zahlung.
 
 ## Filter
 
@@ -290,10 +367,13 @@ Das ⓘ daneben zeigt die ganze Syntax.
 | `Test*strasse` · `M??er` | `*` beliebig viele, `?` genau ein Zeichen |
 | `gegenseite:rewe` · `zweck:miete` · `iban:DE89*` | nur in diesem Feld (Gegenseite: auch der abweichende Empfänger) |
 | `umsatzart:lastschrift` · `art:karten*` | nur in der Umsatzart der Bank; ohne Feld sucht MBM nicht darin |
+| `mandat:PP-1234*` | nur im Mandat einer Lastschrift; Leerzeichen zählen nicht, ohne Feld sucht MBM nicht darin. Die Vorschläge nennen zu jedem Mandat Gegenseite, Konto, Anzahl und Zeitraum |
 | `konto:giro` · `kategorie:Wohnen` | Konto oder Gruppe, Kategorie samt Unterkategorien |
 | `ist:neu` | nur neue Umsätze |
 | `ist:verknüpft` | nur Umsätze mit [Gegenbuchung](#umsätze-verknüpfen) |
 | `ist:autoverknüpft` | nur Umsätze, die MBM [selbst verknüpft](#automatisch-beim-abruf) hat |
+| `ist:ausgeglichen` | nur [ausgeglichene Umsätze](#mit-unbekannter-buchung-ausgleichen) und ihre Ausgleiche |
+| `ist:abgelehnt` | nur Gutschriften, die [zu einer abgelehnten Zahlung](#erstattung-zu-einer-abgelehnten-zahlung) gehören könnten |
 | `>50` · `<=12,99` · `<-100` | Betrag; negativ heißt Ausgabe |
 | `datum:3.2026` · `datum>=1.3.2026` | im März 2026, ab dem 1. März 2026 |
 | `datum:-30t` · `-2w` · `-3m` · `-1j` | letzte 30 Tage, 2 Wochen, 3 Monate, 1 Jahr |
@@ -301,7 +381,7 @@ Das ⓘ daneben zeigt die ganze Syntax.
 
 `UND`, `ODER` und `NICHT` (oder `AND`, `OR`, `NOT`) schreibst du in Großbuchstaben; Klammern
 gruppieren. Die Felder gibt es auch mit englischen Namen: `counterparty:`, `purpose:`,
-`type:`, `account:`, `category:` (`cat:`), `amount:`, `date:`, `is:new`, `is:linked` und
+`type:`, `mandate:`, `account:`, `category:` (`cat:`), `amount:`, `date:`, `is:new`, `is:linked` und
 `is:autolinked`. Ebenso die Zeiträume: `today`,
 `yesterday`, `week`, `month`, `quarter`, `year`, mit `last…` davor (`lastmonth`), und `-30d`, `-1y`. Ein Datum in der Suche ersetzt den Zeitraum-Filter. ++esc++ leert das Feld.
 
