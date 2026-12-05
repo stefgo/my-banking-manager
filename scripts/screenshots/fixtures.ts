@@ -106,8 +106,9 @@ const ACCOUNT_SEEDS: AccountSeed[] = [
     { id: 1, kind: "giro", connectionId: 1, name: "Girokonto", icon: "landmark", color: "blue", groupId: 2, position: 0, iban: "DE02120300000000202051", cardNumber: null, start: 215000 },
     { id: 2, kind: "credit_card", connectionId: 1, name: "Kreditkarte", icon: "credit-card", color: "violet", groupId: 2, position: 1, iban: null, cardNumber: "4910 •••• •••• 1234", start: 0 },
     // Most PayPal payments come from the current account. The purchase with "Später bezahlen" has no
-    // booking for its credit yet, so the opening balance holds it, as the server's alignment does
-    { id: 6, kind: "giro", connectionId: 2, name: "PayPal", icon: "wallet", color: "sky", groupId: 2, position: 2, iban: null, cardNumber: null, start: 8900 },
+    // booking for its credit yet, so the opening balance holds it, as the server's alignment does;
+    // less the settled payment at Bohnenglück, which the server moves out of it
+    { id: 6, kind: "giro", connectionId: 2, name: "PayPal", icon: "wallet", color: "sky", groupId: 2, position: 2, iban: null, cardNumber: null, start: 8900 - 1290 },
     { id: 4, kind: "other", connectionId: null, name: "Bargeld", icon: "banknote", color: "green", groupId: 2, position: 3, iban: null, cardNumber: null, start: 15000 },
     { id: 3, kind: "savings", connectionId: 1, name: "Tagesgeld", icon: "piggy-bank", color: "teal", groupId: 3, position: 0, iban: "DE89370400440532013000", cardNumber: null, start: 1200000 },
     { id: 5, kind: "other", connectionId: null, name: "Urlaubskasse", icon: "tree-palm", color: "amber", groupId: 3, position: 1, iban: null, cardNumber: null, start: 60000 },
@@ -275,7 +276,7 @@ function book(b: Booking): Transaction | null {
         ultimateParty: "",
         counterpartyIban: b.iban ?? null,
         remittance: b.remittance,
-        bookingText: bank ? bookingTextOf(b, seedAccount.kind) : "",
+        bookingText: bank ? bookingTextOf(b, seedAccount.kind) : (b.bookingText ?? ""),
         reference: "",
         customerReference: "",
         bankReference: "",
@@ -294,6 +295,8 @@ function book(b: Booking): Transaction | null {
         counterAuto: false,
         counterRule: null,
         counterEdited: false,
+        // A counter booking made in the same account settles the other side
+        settlement: b.counterOf && transactions.find((x) => x.id === b.counterOf)!.accountId === b.account ? "entry" : null,
         counterDropped: null,
         isReturn: false,
         returnReason: "",
@@ -310,7 +313,7 @@ function book(b: Booking): Transaction | null {
     };
     transactions.push(t);
     const origin = transactions.find((x) => x.id === b.counterOf);
-    if (origin) Object.assign(origin, { counterTransactionId: t.id, counterRole: "origin", counterAccountId: t.accountId });
+    if (origin) Object.assign(origin, { counterTransactionId: t.id, counterRole: "origin", counterAccountId: t.accountId, settlement: t.settlement ? "settled" : null });
     return t;
 }
 
@@ -412,7 +415,9 @@ paypal("2026-10-12", -2750, "Gartenwelt Online", "shop@gartenwelt.example", "Onl
 paypal("2026-10-20", 2750, "Gartenwelt Online", "shop@gartenwelt.example", "Erstattungen", "Erstattung", "4DE56789FA012345H");
 // The purchase at Eichenhain with "Pay in 30 days": its repayment, a move between own pockets
 book({ account: PAYPAL, date: "2026-11-04", amount: -8900, name: "PayPal (Europe) S.à r.l. et Cie, S.C.A.", remittance: "", category: "Umbuchung", bookingText: "Rückzahlung Später bezahlen", refs: { bankReference: "7AB89012CD345678L" } });
-paypal("2026-11-15", -1290, "Rösterei Bohnenglück", "hallo@bohnenglueck.example", "Freizeit", "Zahlung", "5EF67890AB123456J");
+const roastery = paypal("2026-11-15", -1290, "Rösterei Bohnenglück", "hallo@bohnenglueck.example", "Freizeit", "Zahlung", "5EF67890AB123456J");
+// Paid with a voucher: no debit anywhere, settled with an unknown booking
+if (roastery) book({ account: PAYPAL, date: "2026-11-15", amount: 1290, name: "Unbekannt", remittance: roastery.remittance, category: "Umbuchung", bookingText: "Ausgleich", counterOf: roastery.id });
 // What PayPal does not report: its direct debits on the current account. The rule saved from "Regeln
 // für PayPal" books each of them in the PayPal account (see PAYPAL_RULE below)
 export const PAYPAL_MANDATE = { mandateId: "5RT22X9JQ3KLP", creditorId: "LU96ZZZ0000000000000000058" };
@@ -535,6 +540,7 @@ function targetOf(t: Transaction) {
         unread: t.unread,
         linked: t.counterTransactionId !== null,
         autoLinked: t.counterAuto,
+        settled: t.settlement !== null,
     });
 }
 
@@ -1211,7 +1217,8 @@ export function searchBanks(q: string) {
 export const counterLinkSummary = {
     auto: transactions.filter((t) => t.counterAuto).length / 2,
     manual: 0,
-    created: transactions.filter((t) => t.counterRole === "created").length,
+    created: transactions.filter((t) => t.counterRole === "created" && t.settlement === null).length,
+    settled: transactions.filter((t) => t.settlement === "entry").length,
 };
 
 export function counterLinks() {

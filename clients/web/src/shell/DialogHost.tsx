@@ -15,6 +15,7 @@ import { BookingDialog, ReconcileDialog } from "../dialogs/Booking";
 import { CounterBookingDialog } from "../dialogs/CounterBooking";
 import { LinkCounterDialog } from "../dialogs/LinkCounter";
 import { UnlinkCounterDialog } from "../dialogs/UnlinkCounter";
+import { SettleDialog } from "../dialogs/Settle";
 import { openImport } from "../lib/importNav";
 import { InfoDialog } from "../dialogs/InfoDialog";
 import { AddAccountDialog, OpeningBalanceDialog } from "../dialogs/AddAccount";
@@ -58,6 +59,8 @@ export function DialogHost() {
             return <LinkCounterDialog txId={d.txId} otherId={d.otherId} />;
         case "unlinkCounter":
             return <UnlinkCounterDialog txId={d.txId} />;
+        case "settle":
+            return <SettleDialog txIds={d.txIds} sum={d.sum} skipped={d.skipped} />;
         case "addAccount":
             return <AddAccountDialog offline={d.offline} />;
         case "bankSetup":

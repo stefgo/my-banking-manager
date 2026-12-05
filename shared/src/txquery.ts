@@ -44,6 +44,7 @@ export type TxQueryNode =
     | { k: "unread" }
     | { k: "linked" }
     | { k: "autolinked" }
+    | { k: "settled" }
     /** Counter mode: the opposite amount of the booking the rule hit. */
     | { k: "opposite" }
     /** Counter mode: days from the booking the rule hit to this one; "~" means at most `days` either way. */
@@ -96,6 +97,7 @@ export interface TxQueryTarget {
     unread: boolean;
     linked: boolean;
     autoLinked: boolean;
+    settled: boolean;
     /** Further texts only a word without field searches (references of an import line). */
     extra: string[];
 }
@@ -144,6 +146,8 @@ export interface TxQueryInput {
     linked?: boolean;
     /** MBM linked the counter booking itself (for `ist:autoverknüpft`); rules never see it. */
     autoLinked?: boolean;
+    /** Settled with an unknown booking, either side (for `ist:ausgeglichen`); rules never see it. */
+    settled?: boolean;
     /** Further texts only a word without field searches (references of an import line). */
     extra?: string[];
 }
@@ -172,6 +176,7 @@ export function toTxQueryTarget(t: TxQueryInput): TxQueryTarget {
         unread: t.unread ?? false,
         linked: t.linked ?? false,
         autoLinked: t.autoLinked ?? false,
+        settled: t.settled ?? false,
         extra: (t.extra ?? []).filter(Boolean).map(foldText),
     };
 }
@@ -231,6 +236,8 @@ function matchTerm(node: Exclude<TxQueryNode, { k: "and" | "or" | "not" }>, t: T
             return t.linked;
         case "autolinked":
             return t.autoLinked;
+        case "settled":
+            return t.settled;
         case "amount": {
             const v = node.signed ? t.amount : Math.abs(t.amount);
             return compare(v, node.op, node.cents);
@@ -492,9 +499,9 @@ const FIELDS_EN: Record<string, TextField | "date" | "flag"> = {
 const ALL_FIELDS: Record<string, TextField | "date" | "flag"> = { ...FIELDS, ...FIELDS_EN };
 
 /** German values of `ist:`; for suggestions while typing. */
-export const TX_QUERY_FLAGS = ["neu", "verknüpft", "autoverknüpft"] as const;
+export const TX_QUERY_FLAGS = ["neu", "verknüpft", "autoverknüpft", "ausgeglichen"] as const;
 /** All values of `ist:`, folded, in every spelling and in English. */
-const FLAG_VALUES = new Map<string, "unread" | "linked" | "autolinked">([
+const FLAG_VALUES = new Map<string, "unread" | "linked" | "autolinked" | "settled">([
     ["neu", "unread"],
     ["new", "unread"],
     ["verknupft", "linked"],
@@ -503,6 +510,8 @@ const FLAG_VALUES = new Map<string, "unread" | "linked" | "autolinked">([
     ["autoverknupft", "autolinked"],
     ["autoverknuepft", "autolinked"],
     ["autolinked", "autolinked"],
+    ["ausgeglichen", "settled"],
+    ["settled", "settled"],
 ]);
 const FLAG_LIST = TX_QUERY_FLAGS.map((f) => `ist:${f}`).join(", ").replace(/, ([^,]*)$/, " und $1");
 

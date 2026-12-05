@@ -192,7 +192,14 @@ describe("fields", () => {
         expect(matches("ist:neu", { ...base, unread: true })).toBe(true);
         expect(matches("Ist:Neu rewe", { ...base, unread: true })).toBe(true);
         expect(matches("-ist:neu", { ...base, unread: true })).toBe(false);
-        expect(error("ist:alt")).toBe("„alt“ gibt es bei ist: nicht – möglich sind ist:neu, ist:verknüpft und ist:autoverknüpft");
+        expect(error("ist:alt")).toBe("„alt“ gibt es bei ist: nicht – möglich sind ist:neu, ist:verknüpft, ist:autoverknüpft und ist:ausgeglichen");
+    });
+
+    it("finds settled bookings with ist:ausgeglichen, also in English", () => {
+        expect(matches("ist:ausgeglichen", { ...base, linked: true })).toBe(false);
+        expect(matches("ist:ausgeglichen", { ...base, linked: true, settled: true })).toBe(true);
+        expect(matches("is:settled", { ...base, linked: true, settled: true })).toBe(true);
+        expect(error("ist:ausgeglichen", "rule")).toMatch(/^ist: geht in Regeln nicht/);
         expect(error("ist:")).toBe("Nach „ist:“ fehlt ein Wert");
     });
 

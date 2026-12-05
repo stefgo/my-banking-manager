@@ -7,6 +7,7 @@
 import type { PaypalTemplate, PaypalTemplates } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { HttpError, notFound } from "../http/errors.js";
+import { neutralCategory } from "./categories.js";
 
 /** The booking text the connector gives a payout to the own bank account. */
 const PAYOUT_TEXT = "Auszahlung auf Bankkonto";
@@ -33,22 +34,6 @@ export function requirePaypalAccount(db: Db, accountId: number): void {
  */
 export function acceptCountersIfPaypal(db: Db, accountId: number): void {
     db.prepare(`UPDATE accounts SET accepts_counters = 1 WHERE id = ? AND connection_id IN (SELECT id FROM bank_connections WHERE ${PAYPAL_CONNECTION})`).run(accountId);
-}
-
-/** The first category left out of figures, depth first in the order of the tree. */
-function neutralCategory(db: Db): number | null {
-    const rows = db.prepare("SELECT id, parent_id AS parent, excluded_from_stats AS excluded FROM categories ORDER BY position, id").all() as { id: number; parent: number | null; excluded: number }[];
-    const children = new Map<number | null, typeof rows>();
-    for (const r of rows) children.set(r.parent, [...(children.get(r.parent) ?? []), r]);
-    const visit = (parent: number | null): number | null => {
-        for (const r of children.get(parent) ?? []) {
-            if (r.excluded) return r.id;
-            const below = visit(r.id);
-            if (below !== null) return below;
-        }
-        return null;
-    };
-    return visit(null);
 }
 
 /**

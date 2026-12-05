@@ -42,6 +42,7 @@ const HELP: Block[] = [
             ["ist:neu", "nur neue Umsätze", "flag"],
             ["ist:verknüpft", "nur Umsätze mit Gegenbuchung", "flag"],
             ["ist:autoverknüpft", "nur automatisch verknüpfte", "flag"],
+            ["ist:ausgeglichen", "nur ausgeglichene und ihre Ausgleiche", "flag"],
         ],
     },
     {

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Dialog as RDialog } from "radix-ui";
-import { ArrowLeftRight, CheckCheck, CircleDot, Copy, Link2, Pencil, RotateCcw, Send, Tag, Trash2, Undo2, Unlink, Wand2, X } from "lucide-react";
+import { ArrowLeftRight, CheckCheck, CircleDot, Copy, Link2, Pencil, RotateCcw, Scale, Send, Tag, Trash2, Undo2, Unlink, Wand2, X } from "lucide-react";
 import { groupIban, isOffline, quoteTxQueryValue, returnReasonText, routes, type RuleEdit } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useGroups, useRules, useTransferAccounts, useTxById } from "../lib/queries";
 import { useStartTransfer } from "../lib/transfer";
-import { deleteText, isLinkable } from "../lib/counter";
+import { canSettle, deleteText, isLinkable } from "../lib/counter";
 import { firstRuleFor } from "../lib/querytarget";
 import { categoryAncestors, categoryColor, categoryPath } from "../lib/tree";
 import { dateText, fmtSigned, partyName, shownParty, shownPurpose } from "../lib/format";
@@ -85,6 +85,25 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
         if (tx.edits.remittance?.value) edits.push({ op: "set", field: "remittance", value: escapeTemplate(tx.edits.remittance.value) });
         ui.openTx(null);
         openRuleForm({ kind: "draft", draft: { query: `gegenseite:${quoteTxQueryValue(bankParty)}`.slice(0, 200), categoryId: tx.categoryId, edits } });
+    };
+
+    /** Deletes the settling booking; the booking it settled stays as it was. */
+    const removeSettlement = () => {
+        const entry = tx.settlement === "entry" ? tx : partner;
+        ui.confirm({
+            title: "Ausgleich entfernen?",
+            text: `Die Buchung „Unbekannt“${entry ? ` über ${fmtSigned(entry.amount)}` : ""} wird gelöscht. Der Umsatz gilt danach wieder als nicht ausgeglichen; der Saldo bleibt der der Bank.`,
+            confirm: "Entfernen",
+            danger: true,
+            onConfirm: async () => {
+                const ok = await action.succeeds(() => call(routes.deleteCounterBooking, { params: { id: tx.id }, query: { mode: "delete" } }), {
+                    topics: ["accounts", "transactions", "categories"],
+                    ok: "Ausgleich entfernt",
+                });
+                if (ok && tx.settlement === "entry") close();
+                return ok;
+            },
+        });
     };
 
     const assign = async (v: string) => {
@@ -225,9 +244,24 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                         {tx.counterpartyBic && row("BIC", <span className="mono">{tx.counterpartyBic}</span>)}
                         {row(
                             "Herkunft",
-                            tx.source === "manual" ? "von Hand erfasst" : tx.source === "import" ? "CSV-Import" : "Abruf von der Bank",
+                            tx.settlement === "entry" ? "von dir ausgeglichen" : tx.source === "manual" ? "von Hand erfasst" : tx.source === "import" ? "CSV-Import" : "Abruf von der Bank",
                         )}
+                        {tx.settlement &&
+                            row(
+                                tx.settlement === "settled" ? "Ausgeglichen" : "Ausgleich für",
+                                <>
+                                    <button className="link" onClick={() => showTx({ id: tx.counterTransactionId, accountId: tx.accountId })}>
+                                        {tx.settlement === "settled" ? "mit unbekannter Buchung" : partner ? shownParty(partner) || shownPurpose(partner) || "Umsatz" : "Umsatz"}
+                                        {partner && <> · <span className="amt">{fmtSigned(partner.amount)}</span></>}
+                                    </button>
+                                    <button className="link" style={{ marginLeft: 10 }} onClick={removeSettlement}>
+                                        <Ic icon={Trash2} size={13} />
+                                        entfernen
+                                    </button>
+                                </>,
+                            )}
                         {tx.counterTransactionId &&
+                            !tx.settlement &&
                             row(
                                 "Gegenbuchung",
                                 <>
@@ -376,6 +410,12 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                     <button className="btn" onClick={() => ui.open({ kind: "counterBooking", txId: tx.id })}>
                                         <Ic icon={Link2} size={16} />
                                         {offline.every(isOffline) ? "Gegenbuchung in Offline-Konto …" : "Gegenbuchung anlegen …"}
+                                    </button>
+                                )}
+                                {canSettle(tx, account) && (
+                                    <button className="btn" onClick={() => ui.open({ kind: "settle", txIds: [tx.id] })}>
+                                        <Ic icon={Scale} size={16} />
+                                        Mit unbekannter Buchung ausgleichen …
                                     </button>
                                 )}
                                 {isLinkable(tx) && accounts.length > 1 && (

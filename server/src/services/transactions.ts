@@ -10,6 +10,9 @@ import {
     type AccountScope,
     type CounterRole,
     type Mandate,
+    type Settlement,
+    type SettleManyResponse,
+    type SettleSkipReason,
     type Transaction,
     type TransactionList,
     type TxEdit,
@@ -119,6 +122,16 @@ function counterRole(r: TxRow): CounterRole | null {
     return r.partner_created ? "origin" : "linked";
 }
 
+/**
+ * A counter booking MBM made in the same account is a settling booking ("Unbekannt"): neither
+ * `createCounter` nor a rule makes one there. `settled` is the booking it settles.
+ */
+export function settlementOf(r: Pick<TxRow, "account_id" | "counter_transaction_id" | "counter_created" | "partner_created" | "partner_account_id">): Settlement | null {
+    if (r.counter_transaction_id === null || r.partner_account_id !== r.account_id) return null;
+    if (r.counter_created) return "entry";
+    return r.partner_created ? "settled" : null;
+}
+
 export const toTransaction = (r: TxRow): Transaction => ({
     id: r.id,
     accountId: r.account_id,
@@ -148,6 +161,7 @@ export const toTransaction = (r: TxRow): Transaction => ({
     counterAuto: r.counter_transaction_id !== null && r.counter_auto === 1,
     counterRule: r.counter_transaction_id !== null && r.counter_rule_id !== null && r.counter_rule_name !== null ? { id: r.counter_rule_id, name: r.counter_rule_name } : null,
     counterEdited: r.counter_transaction_id !== null && r.counter_created === 1 && r.counter_edited === 1,
+    settlement: settlementOf(r),
     counterDropped: r.counter_dropped_at === null ? null : { at: r.counter_dropped_at, accountId: r.counter_dropped_account_id },
     isReturn: r.is_return === 1,
     returnReason: r.return_reason,
@@ -426,10 +440,13 @@ function updateManual(db: Db, tx: Transaction, input: Partial<ManualInput>): voi
  */
 function followCounter(db: Db, tx: Transaction, input: Partial<ManualInput>): void {
     if (!tx.counterTransactionId || tx.counterRole === "linked" || (input.amount === undefined && input.bookingDate === undefined)) return;
-    const changed = db
-        .prepare("UPDATE transactions SET amount = ?, booking_date = ?, value_date = ? WHERE id = ? AND source = 'manual'")
-        .run(-(input.amount ?? tx.amount), input.bookingDate ?? tx.bookingDate, input.bookingDate ?? tx.bookingDate, tx.counterTransactionId).changes;
-    if (changed) followAmount(db, tx.counterTransactionId, -(input.amount ?? tx.amount));
+    const before = db.prepare("SELECT account_id, amount FROM transactions WHERE id = ? AND source = 'manual'").get(tx.counterTransactionId) as { account_id: number; amount: number } | undefined;
+    if (!before) return;
+    const amount = -(input.amount ?? tx.amount);
+    db.prepare("UPDATE transactions SET amount = ?, booking_date = ?, value_date = ? WHERE id = ?").run(amount, input.bookingDate ?? tx.bookingDate, input.bookingDate ?? tx.bookingDate, tx.counterTransactionId);
+    followAmount(db, tx.counterTransactionId, amount);
+    // In an account with a bank balance (PayPal, a settling booking) the balance stays the bank's
+    keepBankBalance(db, before.account_id, amount - before.amount);
 }
 
 /**
@@ -525,13 +542,25 @@ function markCounterEdited(db: Db, id: number): void {
  * name of its account as counterparty and its purpose (the bank's) as purpose. On an account with a
  * bank balance, the balance stays the bank's. Returns the id of the counter booking.
  */
-function insertCounter(db: Db, tx: Transaction, targetId: number, userId: number | null, ruleId: number | null): number {
+function insertCounter(db: Db, tx: Transaction, targetId: number, userId: number | null, ruleId: number | null, texts?: { counterparty: string; bookingText: string }): number {
     const source = requireAccount(db, tx.accountId);
     const id = Number(
         db.prepare(
-            `INSERT INTO transactions (account_id, booking_date, value_date, amount, counterparty_name, remittance, status, first_seen_at, source, counter_transaction_id, counter_created, counter_rule_id, created_by)
-             VALUES (?, ?, ?, ?, ?, ?, 'booked', ?, 'manual', ?, 1, ?, ?)`,
-        ).run(targetId, tx.bookingDate, tx.bookingDate, -tx.amount, source.name, tx.remittance || tx.counterpartyName, nowIso(), tx.id, ruleId, userId).lastInsertRowid,
+            `INSERT INTO transactions (account_id, booking_date, value_date, amount, counterparty_name, remittance, booking_text, status, first_seen_at, source, counter_transaction_id, counter_created, counter_rule_id, created_by)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'booked', ?, 'manual', ?, 1, ?, ?)`,
+        ).run(
+            targetId,
+            tx.bookingDate,
+            tx.bookingDate,
+            -tx.amount,
+            texts?.counterparty ?? source.name,
+            tx.remittance || tx.counterpartyName,
+            texts?.bookingText ?? "",
+            nowIso(),
+            tx.id,
+            ruleId,
+            userId,
+        ).lastInsertRowid,
     );
     db.prepare("UPDATE transactions SET counter_transaction_id = ?, counter_created = 0, counter_auto = 0, counter_rule_id = ?, counter_dropped_at = NULL, counter_dropped_account_id = NULL WHERE id = ?").run(
         id,
@@ -572,6 +601,84 @@ export function createCounterByRule(db: Db, txId: number, targetId: number, rule
     if (categoryId !== null)
         db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) SELECT id, ?, amount, 'rule', ? FROM transactions WHERE id = ?").run(categoryId, ruleId, id);
     return id;
+}
+
+// ---------- Settling with an unknown booking ----------
+
+/** Counterparty and kind of booking of a settling booking. */
+export const SETTLE_COUNTERPARTY = "Unbekannt";
+export const SETTLE_TEXT = "Ausgleich";
+
+const SETTLE_REFUSALS: Record<SettleSkipReason, () => Error> = {
+    not_found: () => notFound("Umsatz"),
+    deleted: () => conflict("Dieser Umsatz ist gelöscht. Stelle ihn zuerst wieder her.", "deleted"),
+    pending: () => conflict("Vorgemerkte Umsätze lassen sich erst ausgleichen, wenn sie gebucht sind.", "pending"),
+    zero: () => badRequest("Ein Umsatz über 0,00 € lässt sich nicht ausgleichen.", "zero"),
+    has_counter: () => conflict(HAS_COUNTER, "has_counter"),
+    returned: () => conflict("Dieser Umsatz gehört zu einer Rückbuchung.", "returned"),
+    no_bank_balance: () => badRequest("Ausgleichen geht nur bei Konten mit Saldo von der Bank. In einem Offline-Konto gleichst du den Saldo ab.", "no_bank_balance"),
+    closed: () => accountClosed("Dieses Konto ist aufgelöst."),
+};
+
+/** Why `tx` cannot be settled; null if it can. */
+function settleBlocker(db: Db, tx: Transaction): SettleSkipReason | null {
+    if (tx.deletedAt) return "deleted";
+    if (tx.status === "pending") return "pending";
+    if (tx.amount === 0) return "zero";
+    if (tx.counterTransactionId) return "has_counter";
+    if (!db.prepare(`SELECT 1 FROM transactions t WHERE t.id = ? AND ${NOT_RETURNED}`).get(tx.id)) return "returned";
+    const account = db.prepare("SELECT closed_on, EXISTS (SELECT 1 FROM balances b WHERE b.account_id = accounts.id) AS bank FROM accounts WHERE id = ?").get(tx.accountId) as
+        | { closed_on: string | null; bank: number }
+        | undefined;
+    if (!account?.bank) return "no_bank_balance";
+    if (account.closed_on !== null) return "closed";
+    return null;
+}
+
+/** Books the settling booking of `tx`, which can be settled; returns its id. */
+function insertSettlement(db: Db, tx: Transaction, userId: number | null, categoryId: number | null): number {
+    const id = insertCounter(db, tx, tx.accountId, userId, null, { counterparty: SETTLE_COUNTERPARTY, bookingText: SETTLE_TEXT });
+    // Only the settling booking: the settled one is what it is (a payment stays an expense)
+    if (categoryId !== null) setCategory(db, id, categoryId, "auto");
+    return id;
+}
+
+/**
+ * Settles a booking without evidence: the money came from a source MBM does not know, or went to
+ * one. Books the opposite amount in the same account ("Unbekannt", "Ausgleich", on the day of the
+ * booking) and links both. Only on an account with a bank balance, which stays the bank's: the
+ * settling booking moves the amount out of the opening balance to its day. `categoryId` goes to the
+ * settling booking only. Returns the settling booking.
+ */
+export function settleWithUnknown(db: Db, txId: number, userId: number | null, categoryId: number | null): Transaction {
+    const tx = getTransaction(db, txId);
+    const blocker = settleBlocker(db, tx);
+    if (blocker) throw SETTLE_REFUSALS[blocker]();
+    if (categoryId !== null) requireCategory(db, categoryId);
+    return getTransaction(db, insertSettlement(db, tx, userId, categoryId));
+}
+
+/** Settles each of `ids` on its own; skips those that cannot be settled, with the reason. */
+export function settleMany(db: Db, ids: number[], userId: number | null, categoryId: number | null): SettleManyResponse {
+    if (categoryId !== null) requireCategory(db, categoryId);
+    let settled = 0;
+    const skipped: SettleManyResponse["skipped"] = [];
+    for (const id of new Set(ids)) {
+        const row = db.prepare(`${TX_SELECT} WHERE t.id = ?`).get(id) as TxRow | undefined;
+        if (!row) {
+            skipped.push({ id, reason: "not_found" });
+            continue;
+        }
+        const tx = toTransaction(row);
+        const blocker = settleBlocker(db, tx);
+        if (blocker) {
+            skipped.push({ id, reason: blocker });
+            continue;
+        }
+        insertSettlement(db, tx, userId, categoryId);
+        settled++;
+    }
+    return { settled, skipped };
 }
 
 const cleanIbanSql = (column: string) => `UPPER(REPLACE(${column}, ' ', ''))`;

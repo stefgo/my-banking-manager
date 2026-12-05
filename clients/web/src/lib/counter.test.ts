@@ -1,9 +1,9 @@
-import type { Transaction } from "@mbm/shared";
+import type { Account, Transaction } from "@mbm/shared";
 import { describe, expect, it } from "vitest";
-import { canLinkPair, counterDeleteText, counterToDelete, deleteText, linkTitle } from "./counter";
+import { canLinkPair, canSettle, counterDeleteText, counterToDelete, deleteText, linkTitle, settleChoice } from "./counter";
 
 const tx = (over: Partial<Transaction> = {}) =>
-    ({ id: 1, accountId: 1, amount: -5000, status: "booked", source: "bank", deletedAt: null, counterTransactionId: null, counterRole: null, returnOfId: null, returnedById: null, categoryId: null, categorySource: null, ...over }) as Transaction;
+    ({ id: 1, accountId: 1, amount: -5000, status: "booked", source: "bank", deletedAt: null, counterTransactionId: null, counterRole: null, settlement: null, returnOfId: null, returnedById: null, categoryId: null, categorySource: null, ...over }) as Transaction;
 const other = (over: Partial<Transaction> = {}) => tx({ id: 2, accountId: 2, amount: 5000, ...over });
 
 describe("linking two bookings", () => {
@@ -14,6 +14,32 @@ describe("linking two bookings", () => {
         for (const bad of [{ amount: 4999 }, { amount: -5000 }, { status: "pending" as const }, { deletedAt: "x" }, { counterTransactionId: 9 }, { returnOfId: 9 }, { returnedById: 9 }])
             expect(canLinkPair(tx(), other(bad))).toBe(false);
         expect(canLinkPair(tx({ amount: 0 }), other({ amount: 0 }))).toBe(false);
+    });
+});
+
+describe("settling with an unknown booking", () => {
+    const acc = (id: number, over: Partial<Account> = {}) => ({ id, connectionId: 7, closedOn: null, ...over }) as Account;
+    const accounts = [acc(1), acc(2, { connectionId: null }), acc(3, { closedOn: "2026-11-30" })];
+
+    it("is offered for a linkable booking on an open account with a bank balance", () => {
+        expect(canSettle(tx(), accounts[0])).toBe(true);
+        expect(canSettle(tx({ accountId: 2 }), accounts[1])).toBe(false);
+        expect(canSettle(tx({ accountId: 3 }), accounts[2])).toBe(false);
+        expect(canSettle(tx(), undefined)).toBe(false);
+        for (const bad of [{ amount: 0 }, { status: "pending" as const }, { deletedAt: "x" }, { counterTransactionId: 9 }, { returnOfId: 9 }, { returnedById: 9 }]) expect(canSettle(tx(bad), accounts[0])).toBe(false);
+    });
+
+    it("of chosen bookings takes those that fit, with their sum", () => {
+        const choice = settleChoice([tx({ id: 1 }), tx({ id: 2, amount: 1500 }), tx({ id: 3, accountId: 2 }), tx({ id: 4, counterTransactionId: 9 })], accounts);
+        expect(choice.ok.map((t) => t.id)).toEqual([1, 2]);
+        expect(choice).toMatchObject({ sum: -3500, skipped: 2 });
+    });
+
+    it("names both sides in the link symbol and when deleting", () => {
+        expect(linkTitle(tx({ counterRole: "origin", settlement: "settled", counterAccountId: 1 }), "Wallet")).toBe("Mit unbekannter Buchung ausgeglichen");
+        expect(linkTitle(tx({ counterRole: "created", settlement: "entry", counterAccountId: 1 }), "Wallet")).toBe("Von dir ausgeglichen");
+        expect(deleteText(tx({ counterRole: "origin", settlement: "settled" }))).toContain("Der Ausgleich dazu wird mit gelöscht.");
+        expect(deleteText(tx({ source: "manual", counterRole: "created", settlement: "entry" }))).toContain("nicht mehr als ausgeglichen");
     });
 });
 
