@@ -27,6 +27,7 @@ import { infoDates } from "./0025-info-dates.js";
 import { ruleLink } from "./0026-rule-link.js";
 import { ruleCreate } from "./0027-rule-create.js";
 import { paypalFromRules } from "./0028-paypal-from-rules.js";
+import { balanceHistory } from "./0029-balance-history.js";
 
 export interface Migration {
     name: string;
@@ -42,7 +43,7 @@ export interface Migration {
 // that shipped; add the next file and list it here.
 export const migrations: Migration[] = [initial, unread, bookingDetails, importFormats, bookingReturns, counterpartyAccount, ruleActions, bookingReferences, transactionsFetchedAt, orderWrites,
     foreignKeyIndexes, bookingGuards, accountKind, transferChecks, psd2Connections, paypalFunding, bookingEdits, psd2AccountConsents, accountClosed, stableIds, ruleGroups, counterCreated, counterAuto, dropCounterDefault,
-    infoDates, ruleLink, ruleCreate, paypalFromRules];
+    infoDates, ruleLink, ruleCreate, paypalFromRules, balanceHistory];
 
 /** Runs one migration inside a transaction. */
 export function applyMigration(db: Database.Database, m: Migration): void {

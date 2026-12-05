@@ -29,7 +29,7 @@
 //   stored bookings the marks too. Where the money came from is up to the rules.
 
 import { createHash } from "node:crypto";
-import { duplicateKey, normalizeText, sameCounterparty, type ConnectorBalance, type ConnectorTransaction } from "@mbm/shared";
+import { duplicateKey, normalizeText, sameCounterparty, todayIso, type ConnectorBalance, type ConnectorTransaction } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { alignBankBalance } from "./accounts.js";
 import { createByRules, evaluateNew, linkByRules, writeRuleCategories, writeRuleTexts } from "./rules.js";
@@ -353,6 +353,11 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
                 `INSERT INTO balances (account_id, amount, currency, booked_at, pending, available, credit_line, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                  ON CONFLICT (account_id) DO UPDATE SET amount = excluded.amount, currency = excluded.currency, booked_at = excluded.booked_at, pending = excluded.pending, available = excluded.available, credit_line = excluded.credit_line, fetched_at = excluded.fetched_at`,
             ).run(accountId, balance.booked, balance.currency, balance.date, balance.pending, balance.available, balance.creditLine, now);
+            // The balance of each day stays (plans/salden-historie.md): the bank's date, else today; the last fetch of a day wins
+            db.prepare(
+                `INSERT INTO balance_history (account_id, day, amount, fetched_at) VALUES (?, ?, ?, ?)
+                 ON CONFLICT (account_id, day) DO UPDATE SET amount = excluded.amount, fetched_at = excluded.fetched_at`,
+            ).run(accountId, balance.date ?? todayIso(), balance.booked, now);
             alignBankBalance(db, accountId, balance.booked);
         }
         // Each booking is checked once, when a fetch brings it as booked: counter bookings the rules

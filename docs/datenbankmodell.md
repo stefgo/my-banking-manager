@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0028-paypal-from-rules`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0029-balance-history`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -329,7 +329,8 @@ Baum der Kontogruppen in der Seitenleiste, beliebig tief.
 
 #### `balances`
 
-Der zuletzt von der Bank gemeldete Saldo, ein Eintrag je Konto. Jeder Abruf überschreibt ihn.
+Der zuletzt von der Bank gemeldete Saldo, ein Eintrag je Konto. Jeder Abruf überschreibt ihn; die
+früheren Werte stehen in [`balance_history`](#balance_history).
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
@@ -341,6 +342,21 @@ Der zuletzt von der Bank gemeldete Saldo, ein Eintrag je Konto. Jeder Abruf übe
 | `available` | INTEGER |  | Verfügbarer Betrag. |
 | `credit_line` | INTEGER |  | Kreditlinie. |
 | `fetched_at` | TEXT | `NOT NULL` |  |
+
+#### `balance_history`
+
+Der gebuchte Saldo der Bank je Konto und Tag, *seit 0029*. Jeder Abruf mit Saldo schreibt den Wert
+des Tages; ruft MBM am selben Tag noch einmal ab, gilt der letzte Abruf. Die Migration übernimmt den
+Wert aus `balances` als ersten Eintrag. Wird ein Konto zum Offline-Konto, bleibt die Historie. Noch
+zeigt und rechnet MBM nichts damit; sie ist der Vorrat für einen späteren Abgleich der Salden.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
+| `account_id` | INTEGER | `NOT NULL` `→ accounts CASCADE` | Mit `day` eindeutig. |
+| `day` | TEXT | `NOT NULL` | Tag des Saldos: der Stichtag der Bank, sonst der Tag des Abrufs. |
+| `amount` | INTEGER | `NOT NULL` | Gebuchter Saldo in Cent, wie `balances.amount`. |
+| `fetched_at` | TEXT | `NOT NULL` | Der Abruf, der den Wert lieferte. |
 
 ### Buchungen
 
@@ -739,7 +755,7 @@ Die Löschregeln der Fremdschlüssel, nach dem Gelöschten geordnet. SQLite prü
 | --- | --- | --- | --- |
 | Benutzer | `devices`, `user_settings`, `dashboard_cards`, `bank_logins` (und deren `bank_login_accounts`), `transaction_unread` | `imports.user_id`, `transactions.created_by`, `activity_log.user_id`, `sync_runs.user_id`, `transfers.created_by` | Namen bleiben in `activity_log.user_name` und `transfers.created_by_name`. |
 | Bankzugang | `bank_logins`, `bank_ignored_accounts`, `sync_runs` | – | Gesperrt, solange Konten daran hängen: `deleteConnection` löst sie vorher (dann Offline-Konten) oder löscht sie. |
-| Konto | `transactions` mit allem, was daran hängt, `imports`, `balances`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers`, `rule_accounts` | `accounts.reference_account_id` anderer Konten, `sync_runs.account_id`, `rules.create_account_id`, `transactions.counter_dropped_account_id` | Regeln, die dort Gegenbuchungen anlegen, verlieren die Aktion vorher im Dienst; ohne Aktion werden sie abgeschaltet. |
+| Konto | `transactions` mit allem, was daran hängt, `imports`, `balances`, `balance_history`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers`, `rule_accounts` | `accounts.reference_account_id` anderer Konten, `sync_runs.account_id`, `rules.create_account_id`, `transactions.counter_dropped_account_id` | Regeln, die dort Gegenbuchungen anlegen, verlieren die Aktion vorher im Dienst; ohne Aktion werden sie abgeschaltet. |
 | Buchung, endgültig | `transaction_categories`, `transaction_edits`, `transaction_unread` | `counter_transaction_id` und `return_of_id` anderer Buchungen, `transfers.transaction_id` | Buchungen von Bank und Import löscht MBM nur weich (`deleted_at`); endgültig die von Hand angelegten und, auf Wunsch, weich gelöschte Import-Buchungen. |
 | Import | – | `transactions.import_id` | Die Buchungen bleiben. „Import rückgängig“ löscht sie im Dienst ausdrücklich. |
 | Kategorie | Unterkategorien, `transaction_categories` | `rules.category_id`, `uncategorized_slot.parent_id` | Betroffene Buchungen stehen danach unter „Ohne Kategorie“. |
@@ -784,6 +800,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0026-rule-link` | rules.link_query und transactions.counter_rule_id: Regel-Aktion „Mit Gegenbuchung verknüpfen“. |
 | `0027-rule-create` | accounts.accepts_counters, rules.create_account_id, transactions.counter_edited, counter_dropped_at und counter_dropped_account_id: Regel-Aktion „Gegenbuchung anlegen“ und Rücklastschrift bei angelegten Gegenbuchungen. |
 | `0028-paypal-from-rules` | Konten von PayPal-Zugängen dürfen Gegenbuchungen bekommen (`accepts_counters`). Die aus dem Saldo errechneten PayPal-Buchungen (`funding_of_id`) gehen samt ihren Verknüpfungen, der Anfangssaldo hält den Kontostand. `funding_of_id` bleibt unbenutzt. |
+| `0029-balance-history` | balance_history: der Saldo der Bank je Konto und Tag, beginnend mit dem Wert aus `balances`. |
 
 ## Diese Seite pflegen
 
