@@ -9,8 +9,8 @@ import { openDatabaseReadOnly, type Db } from "../db/database.js";
 import { activeRules, ruleBookings, type BookingRow } from "../services/rules.js";
 import type { AccountInfo, Input, Row, RuleHit } from "./paypalAnalysis.js";
 
-/** The rule action "Mit Gegenbuchung verknüpfen" must exist in the database. */
-export const NEEDED_MIGRATION = "0026-rule-link";
+/** The rule action "Gegenbuchung anlegen" (and with it counter_created) must exist in the database. */
+export const NEEDED_MIGRATION = "0027-rule-create";
 
 /** Unlocks the data key with the password and opens the database read only; the key is wiped. */
 export async function openReadOnly(dataDir: string, name: string, password: string): Promise<Db> {
@@ -48,6 +48,8 @@ type DbRow = BookingRow & {
     counter_transaction_id: number | null;
     counter_auto: number;
     counter_rule_id: number | null;
+    counter_created: number;
+    category_counts: number | null;
 };
 
 /** Booked, not deleted; day and amount as the bank sent them, also where the user changed them. */
@@ -58,7 +60,9 @@ function bookings(db: Db, ids: number[]): DbRow[] {
             `SELECT t.id, t.account_id, COALESCE(t.original_booking_date, t.booking_date) AS booking_date, COALESCE(t.original_booking_date, t.booking_date) AS bank_date,
                     COALESCE(t.original_amount, t.amount) AS amount, t.value_date, t.counterparty_name, t.ultimate_party, t.counterparty_iban, t.remittance,
                     t.booking_text, t.reference, t.mandate_id, t.creditor_id, NULL AS category_id, t.is_return, json_extract(t.raw, '$.transfer') AS transfer,
-                    t.funding_of_id, t.counter_transaction_id, t.counter_auto, t.counter_rule_id
+                    t.funding_of_id, t.counter_transaction_id, t.counter_auto, t.counter_rule_id, t.counter_created,
+                    (SELECT CASE WHEN COUNT(*) = 0 THEN NULL ELSE MAX(c.excluded_from_stats = 0) END
+                     FROM transaction_categories tc JOIN categories c ON c.id = tc.category_id WHERE tc.transaction_id = t.id) AS category_counts
              FROM transactions t
              WHERE t.status = 'booked' AND t.deleted_at IS NULL AND t.account_id IN (SELECT value FROM json_each(?))
              ORDER BY t.id`,
@@ -85,6 +89,8 @@ const toRow = (r: DbRow): Row => ({
     counterId: r.counter_transaction_id,
     counterAuto: r.counter_auto === 1,
     counterRuleId: r.counter_rule_id,
+    counterCreated: r.counter_created === 1,
+    categoryCounts: r.category_counts === null ? null : r.category_counts === 1,
 });
 
 /** The first active rule for each booking, as the rules themselves decide it. */
@@ -97,7 +103,7 @@ function ruleHits(db: Db, rows: DbRow[]): Map<number, RuleHit> {
         const result = evaluateRules(rules, book(r));
         if (!result) continue;
         const rule = result.rule;
-        const actions = [rule.categoryId !== null && "Kategorie", rule.edits.length > 0 && "Texte", rule.link !== null && "Verknüpfen"].filter((a): a is string => Boolean(a));
+        const actions = [rule.categoryId !== null && "Kategorie", rule.edits.length > 0 && "Texte", rule.link != null && "Verknüpfen", rule.create != null && "Anlegen"].filter((a): a is string => Boolean(a));
         hits.set(r.id, { ruleId: rule.id, rank: rank.get(rule.id) ?? 0, actions });
     }
     return hits;

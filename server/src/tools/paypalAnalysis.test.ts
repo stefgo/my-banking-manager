@@ -39,6 +39,8 @@ function row(accountId: number, day: number, amount: number, over: Partial<Row> 
         counterId: null,
         counterAuto: false,
         counterRuleId: null,
+        counterCreated: false,
+        categoryCounts: null,
         ...over,
     };
 }
@@ -181,6 +183,57 @@ describe("paypal-info analysis", () => {
         expect(value(lines, "Regel 12 (Rang 2; Kategorie)")).toBe("Girokonto Belastung 2");
         expect(value(lines, "von keiner Regel getroffen")).toBe("Girokonto Belastung 1");
         expect(value(lines, "Regeln vor der Vorlage (IDs)")).toBe("4, 12");
+    });
+});
+
+describe("refunds of rejected payments (E9)", () => {
+    /** The lines of one section, so that labels it shares with others are its own. */
+    const section = (lines: string[], title: string) => {
+        const from = lines.findIndex((l) => l.startsWith(`-- ${title}`));
+        const to = lines.findIndex((l, i) => i > from && l.startsWith("-- "));
+        return lines.slice(from, to < 0 ? undefined : to);
+    };
+    const voided = (day: number, amount: number, shop: string, over: Partial<Row> = {}) =>
+        row(PAYPAL, day, amount, { counterparty: shop, transfer: "refund", bookingText: "Erstattung zu abgelehnter Zahlung", ...over });
+
+    it("tells where their money came from: a debit with a counter booking MBM made, forwarded, or neither", () => {
+        // Debit on the current account, and the counter booking the template made in PayPal
+        const counter = row(PAYPAL, 12, 1500, { counterparty: "Girokonto", counterCreated: true });
+        const fromGiro = debit(12, -1500, "Shop A", { counterId: counter.id });
+        counter.counterId = fromGiro.id;
+        const rows = [
+            voided(20, 1500, "Shop A", { categoryCounts: false }),
+            counter,
+            fromGiro,
+            voided(30, 800, "Shop B", { bookingText: "Erstattung" }),
+            voided(40, 600, "Shop C"),
+            card(41, 600, "Shop C"),
+            // A booked payment to the same shop with its own debit: that debit is not the money of the refund
+            payment(47, -2000, "Shop D"),
+            debit(48, -2000, "Shop D"),
+            voided(50, 2000, "Shop D"),
+        ];
+        const lines = run(rows);
+        const n = section(lines, "N —");
+        expect(value(n, "Erstattungen zu abgelehnten Zahlungen")).toBe("4");
+        expect(value(n, "Verbleib")).toBe("im Guthaben geblieben 3, an die Karte weitergeleitet 1");
+        expect(value(n, "Belastung gleichen Betrags")).toBe("keiner 3, genau einer (Girokonto) 1");
+        expect(value(n, "Tage der Belastung nach der Erstattung")).toBe("−8: 1");
+        expect(value(n, "diese Belastungen")).toBe("mit angelegter Gegenbuchung im PayPal-Konto 1");
+        expect(value(n, "nur Belastungen mit eigener Zahlung")).toBe("1");
+        expect(value(n, "gebuchte Zahlung gleicher Gegenseite davor")).toBe("1");
+        expect(value(n, "Kategorie der Erstattung")).toBe("ohne Kategorie 3, zählt nicht in Auswertungen 1");
+        expect(value(n, "Erstattung selbst")).toBe("unverknüpft 4");
+        expect(value(n, "Buchungstext")).toBe("3");
+        expect(value(section(lines, "Ergebnis"), "E9")).toBe("im Guthaben, ohne Belastung 2, Belastung mit angelegter Gegenbuchung 1, weitergeleitet 1");
+    });
+
+    it("keeps bookings MBM made out of PayPal's own and still shows no amounts or names", () => {
+        const counter = row(PAYPAL, 3, 4711, { counterparty: "Zauberladen Quaxel", counterCreated: true });
+        const lines = run([payment(1, -4711, "Zauberladen Quaxel"), counter, voided(9, 4711, "Zauberladen Quaxel")]);
+        expect(value(lines, "PayPal-Buchungen nach Art")).toBe("Erstattung zu abgelehnter Zahlung 1, von MBM angelegt 1, Zahlung 1");
+        const all = lines.join("\n");
+        expect(all).not.toMatch(/4711|47,11|Quaxel|Zauberladen/);
     });
 });
 

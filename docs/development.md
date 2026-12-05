@@ -136,6 +136,11 @@ npm run paypal-info -w server -- --data data      # data gilt ab server/, also s
   - wohin Erstattungen gehen
   - was schon verknüpft ist und welche Regeln diese Buchungen als erste treffen
   - zu welchem PayPal-Konto jedes Mandat und jede Kreditkarte gehört (bei mehreren PayPal-Konten)
+  - woher das Geld der Erstattungen zu abgelehnten Zahlungen kam (E9): weitergeleitet, aus einer
+    Belastung im Girokonto oder auf der Karte (mit oder ohne angelegte Gegenbuchung) oder aus keiner
+    davon; dazu die Kategorie der Erstattung
+- Buchungen, die MBM selbst angelegt hat (Gegenbuchungen, Ausgleiche), zählt sie für sich und nicht
+  zu den Buchungen von PayPal.
 - Am Ende schlägt sie die Suchen der Vorlage-Regeln und eine Wartezeit vor.
 - Zeitfenster und Stichwörter stehen als Konstanten oben in `paypalAnalysis.ts`.
 - Die Ausgabe vor dem Weitergeben ansehen.
