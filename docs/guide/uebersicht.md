@@ -13,7 +13,7 @@ zusammenstellt.
 |---|---|
 | **Saldo mit Verlauf** | Saldo eines Kontos, einer Gruppe oder aller Konten, die Änderung seit Monatsbeginn und den Verlauf über 30 oder 90 Tage. Die gestrichelte Linie ist die Vorschau aus den Dauer- und Terminaufträgen. |
 | **Kontogruppen** | Die Kontogruppen mit ihren Summen, bis zu vier Ebenen tief, ohne die einzelnen Konten |
-| **Letzte Umsätze** | Die neuesten Umsätze, auf Wunsch nur eines Kontos, einer Kategorie oder nur vorgemerkte |
+| **Letzte Umsätze** | Die neuesten Umsätze, auf Wunsch nur eines Kontos, einer Kategorie oder nur vorgemerkte. Ein Klick öffnet die Details; sie schließen sich, sobald der Umsatz nicht mehr in der Karte steht. |
 | **Eingänge und Ausgaben** | Summen im Monat, Vormonat oder in 30 bzw. 90 Tagen, ohne Umbuchungen zwischen eigenen Konten und ohne [zurückgegebene Lastschriften](umsaetze.md#details-eines-umsatzes). Ein Klick auf einen Betrag oder auf **Umsätze** zeigt, was darin steckt. |
 | **Demnächst** | Die nächsten Termine der Dauer- und Terminaufträge |
 | **Kategorie im Monat** | Die Summe einer Kategorie im gewählten Zeitraum, ohne zurückgegebene Lastschriften. Ein Klick darauf zeigt die Umsätze der Kategorie in diesem Zeitraum. |

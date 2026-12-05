@@ -49,6 +49,14 @@ describe("GET /api/stats/forecast", () => {
         expect(f).toMatchObject({ weekly: null, asOf: null, rest: { perDay: 0, total: 0, missing: [giro] } });
     });
 
+    it("leaves out settled bookings and their settling bookings", async () => {
+        const wallet = await account("Wallet");
+        // A balance of the bank makes it an account that can settle
+        db().prepare("INSERT INTO balances (account_id, amount, currency, booked_at, fetched_at) VALUES (?, 100000, 'EUR', ?, ?)").run(wallet, TODAY, `${TODAY}T08:00:00Z`);
+        for (const id of monthly(wallet, "10", -4990, "STADTWERKE 4711", { creditor_id: "DE98ZZZ1", mandate_id: "M-1" })) expect((await api("POST", `/api/transactions/${id}/settle`, {})).status).toBe(200);
+        expect(brief(await forecast())).toEqual([]);
+    });
+
     it("expects what comes every month, named as shown", async () => {
         const giro = await account("Giro");
         const ids = monthly(giro, "10", -4990, "STADTWERKE 4711", { creditor_id: "DE98ZZZ1", mandate_id: "M-1" });
@@ -148,11 +156,11 @@ describe("GET /api/stats/forecast", () => {
         expect(stale.rest.total / stale.rest.perDay).toBeCloseTo(34, 0);
     });
 
-    it("leaves the bookings of PayPal and where their money came from to cancel out", async () => {
+    it("leaves payments and the money that paid for them to cancel out", async () => {
         const paypal = await account("PayPal", 0);
         for (let i = 0; i < 200; i += 5) {
-            const id = book(paypal, addDaysIso(TODAY, -i), -1500 - i, "Händler");
-            book(paypal, addDaysIso(TODAY, -i), 1500 + i, "Bankkonto oder Karte", { funding_of_id: id });
+            book(paypal, addDaysIso(TODAY, -i), -1500 - i, "Händler");
+            book(paypal, addDaysIso(TODAY, -i), 1500 + i, "Girokonto");
         }
         const f = await forecast();
         expect(f.start.balance).toBe(0);

@@ -6,7 +6,7 @@ import { keepBankBalance, requireAccount } from "./accounts.js";
 import { createCategory } from "./categories.js";
 import { formatCandidates } from "./importFormats.js";
 import { activeRules, ruleBookings, writeRuleCategories, writeRuleTexts, type StoredResult } from "./rules.js";
-import { inheritReturnCategories, linkReturns } from "./returns.js";
+import { dropCountersOfReturns, inheritReturnCategories, linkReturns } from "./returns.js";
 import { markNew } from "./unread.js";
 
 interface Planned extends ImportRow {
@@ -480,6 +480,7 @@ export function commitImport(
     const linkedReturns = linkReturns(db, accountId);
     writeRuleCategories(db, ruleResults, new Set(linkedReturns));
     inheritReturnCategories(db, linkedReturns);
+    dropCountersOfReturns(db, linkedReturns);
     writeRuleTexts(db, ruleResults);
     return { importId, imported: fresh.length, skipped, invalid, createdCategories, recategorized, categoriesFilled, bookingTextsFilled, detailsFilled, filled, excluded };
 }

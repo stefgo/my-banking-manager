@@ -13,12 +13,15 @@ export type Dialog =
     /** `otherId`: both bookings are picked already. */
     | { kind: "linkCounter"; txId: number; otherId?: number }
     | { kind: "unlinkCounter"; txId: number }
+    /** Settle with an unknown booking; `sum` and `skipped` describe a choice of several. */
+    | { kind: "settle"; txIds: number[]; sum?: number; skipped?: number }
     /** `offline`: straight to the offline account form, without the choice of kind. */
     | { kind: "addAccount"; offline?: boolean }
     | { kind: "bankSetup"; connectionId?: number; start?: "accounts" }
     /** PSD2 through Enable Banking: new access, own login at an access, new approval, or new application. */
     | { kind: "psd2Setup"; connectionId?: number; mode?: "consent" | "credentials" | "add" }
     | { kind: "detachAccount"; accountId: number }
+    | { kind: "paypalRules"; accountId: number }
     | { kind: "closeAccount"; accountId: number }
     | { kind: "sync" }
     | { kind: "openingBalance"; accountId: number }
@@ -102,6 +105,8 @@ interface UiState {
     privacy: boolean;
     dialog: Dialog | null;
     drawerTx: number | null;
+    /** Bookings of the loaded transaction list, while it is shown; a jump to one of them stays in it. */
+    listedTx: ReadonlySet<number> | null;
     /** Order whose details are open on the orders page, as "standing:<id>" or "scheduled:<id>". */
     drawerOrder: string | null;
     /** Transfer whose details are open on the transfer page. */
@@ -127,6 +132,7 @@ let state: UiState = {
     privacy: false,
     dialog: null,
     drawerTx: null,
+    listedTx: null,
     drawerOrder: null,
     drawerTransfer: null,
     transferDraft: null,
@@ -197,6 +203,9 @@ export const ui = {
     },
     openTx(id: number | null) {
         set({ drawerTx: id });
+    },
+    setListedTx(ids: ReadonlySet<number> | null) {
+        set({ listedTx: ids });
     },
     openOrder(key: string | null) {
         set({ drawerOrder: key });

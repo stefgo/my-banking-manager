@@ -5,6 +5,20 @@ const ctx: SuggestContext = { categories: ["Lebensmittel", "Lebensversicherung",
 const at = (text: string, c: SuggestContext = ctx) => suggest(text, text.length, c);
 
 describe("suggestions while typing", () => {
+    it("offers the mandates after mandat:, with what tells them apart", () => {
+        const mandates = [
+            { value: "PP-AB12", hint: "PayPal · Girokonto · 300 Umsätze, 3.2021–11.2026" },
+            { value: "PP CD 34", hint: "PayPal · Girokonto · 6 Umsätze, 1.2025–6.2025" },
+        ];
+        const c = { ...ctx, mandates };
+        expect(at("mandat:", c)?.items.map((i) => [i.label, i.hint])).toEqual(mandates.map((m) => [m.value, m.hint]));
+        expect(at("mandat:pp-a", c)?.items.map((i) => i.insert)).toEqual(["mandat:PP-AB12 "]);
+        expect(at("mandate:ppcd", c)?.items.map((i) => i.insert)).toEqual(['mandate:"PP CD 34" ']);
+        expect(at("mandat:34", c)?.items.map((i) => i.label)).toEqual(["PP CD 34"]);
+        expect(at("mandat:pp-ab12", c)).toBeNull();
+        expect(at("mand")?.items.map((i) => i.label)).toEqual(["mandat:"]);
+    });
+
     it("offers field names for a word at the start or after a space", () => {
         expect(at("geg")?.items.map((i) => i.label)).toEqual(["gegenseite:"]);
         expect(at("rewe ka")?.items.map((i) => i.label)).toEqual(["kategorie:", "kat:"]);
@@ -22,7 +36,7 @@ describe("suggestions while typing", () => {
     it("offers names after English fields too", () => {
         expect(at("category:leb")?.items.map((i) => i.label)).toEqual(["Lebensmittel", "Lebensversicherung"]);
         expect(at("Account:geld")?.items.map((i) => i.insert)).toEqual(["Account:Bargeld "]);
-        expect(at("is:")?.items.map((i) => i.insert)).toEqual(["is:neu ", "is:verknüpft ", "is:autoverknüpft "]);
+        expect(at("is:")?.items.map((i) => i.insert)).toEqual(["is:neu ", "is:verknüpft ", "is:autoverknüpft ", "is:ausgeglichen ", "is:abgelehnt "]);
     });
 
     it("stays quiet for operators, numbers and other words", () => {
@@ -40,7 +54,7 @@ describe("suggestions while typing", () => {
 
     it("offers the values of ist:", () => {
         expect(at("is")?.items.map((i) => i.label)).toEqual(["ist:"]);
-        expect(at("ist:")?.items.map((i) => i.insert)).toEqual(["ist:neu ", "ist:verknüpft ", "ist:autoverknüpft "]);
+        expect(at("ist:")?.items.map((i) => i.insert)).toEqual(["ist:neu ", "ist:verknüpft ", "ist:autoverknüpft ", "ist:ausgeglichen ", "ist:abgelehnt "]);
         expect(at("ist:verkn")?.items.map((i) => i.label)).toEqual(["verknüpft", "autoverknüpft"]);
         expect(at("ist:ne")?.items.map((i) => i.label)).toEqual(["neu"]);
     });
@@ -67,6 +81,19 @@ describe("suggestions while typing", () => {
             expect(at("is", c)).toBeNull();
             expect(at("ist:", c)).toBeNull();
         }
+    });
+
+    it("offers the terms of the search for the other side", () => {
+        const c = { ...ctx, mode: "counter" as const, parts: ["haendler", "monat", "haendler"] };
+        expect(at("abs", c)?.items.map((i) => i.label)).toEqual(["abstand:"]);
+        expect(at("abs")).toBeNull();
+        expect(at("betrag:g", c)?.items.map((i) => i.insert)).toEqual(["betrag:gegen "]);
+        expect(at("konto:", c)?.items.map((i) => i.label)).toEqual(["gleich", "anders", "Girokonto", "Bargeld"]);
+        expect(at("konto:", ctx)?.items.map((i) => i.label)).toEqual(["Girokonto", "Bargeld"]);
+        expect(at("zweck:{", c)?.items.map((i) => i.insert)).toEqual(["zweck:{haendler} ", "zweck:{monat} "]);
+        expect(at("{mo", c)?.items.map((i) => i.label)).toEqual(["{monat}"]);
+        expect(at("{monat}", c)).toBeNull();
+        expect(at("zweck:{", ctx)).toBeNull();
     });
 
     it("replaces the whole word at the cursor", () => {

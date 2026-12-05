@@ -18,8 +18,9 @@ export function LinksTab() {
     const rows = [
         { label: "Automatisch verknüpft", text: "Beim Abruf oder hier erkannt und verknüpft", n: summary.auto, q: "ist:autoverknüpft" },
         { label: "Von Hand verknüpft", text: "In den Details oder über die Auswahlleiste", n: summary.manual },
-        { label: "Angelegte Gegenbuchungen", text: "In einem Offline-Konto angelegt", n: summary.created },
-        { label: "Alle", text: "Alle Umsätze mit Gegenbuchung", n: summary.auto + summary.manual + summary.created, q: "ist:verknüpft" },
+        { label: "Angelegte Gegenbuchungen", text: "Von Hand oder per Regel in einem anderen Konto angelegt", n: summary.created },
+        { label: "Ausgeglichen", text: "Mit unbekannter Buchung ausgeglichen", n: summary.settled, q: "ist:ausgeglichen" },
+        { label: "Alle", text: "Alle Umsätze mit Gegenbuchung", n: summary.auto + summary.manual + summary.created + summary.settled, q: "ist:verknüpft" },
     ];
     return (
         <section className="panel" aria-label="Verknüpfte Umsätze">

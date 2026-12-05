@@ -10,7 +10,8 @@
     "dev:full": "MBM_FINTS_EMBEDDED=1 MBM_ENABLEBANKING_EMBEDDED=1 tsx watch --env-file-if-exists=../.env --tsconfig tsconfig.dev.json --conditions=development src/index.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
-    "typecheck": "tsc -p tsconfig.json --noEmit --customConditions development"
+    "typecheck": "tsc -p tsconfig.json --noEmit --customConditions development",
+    "paypal-info": "tsx --tsconfig tsconfig.dev.json --conditions=development src/tools/paypal-info.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

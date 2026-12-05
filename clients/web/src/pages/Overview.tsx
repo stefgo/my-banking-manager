@@ -1,13 +1,14 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, Check, ChevronRight, Folder, GripVertical, List, Minus, MoveDiagonal2, Pencil, Plus, RotateCcw } from "lucide-react";
-import { CARD_LABELS, clampCardSize, routes, todayIso, toIsoDate, type AccountScope, type Card } from "@mbm/shared";
+import { CARD_LABELS, clampCardSize, routes, todayIso, toIsoDate, type AccountScope, type Card, type Transaction } from "@mbm/shared";
 import { call } from "../lib/api";
 import { setCardsInCache, useAccounts, useAction, useCashflow, useCategoryIndex, useCategorySums, useForecast, useGroups, useProfile, useSeries, useTransactions, useUpcomingOrders } from "../lib/queries";
 import { accountsInScope, categorySubtree, childRows, groupRows, hasBalance, MAX_INDENT, scopeName, subtreeHasNone, sumBalance, type GroupCardConfig } from "../lib/tree";
 import { dateText, plural } from "../lib/format";
 import { forecastFlags, lowestAmount, lowestLabel } from "./overview/forecast";
-import { ui, useUi } from "../lib/ui";
+import { getUi, ui, useUi } from "../lib/ui";
+import { listHolds } from "../lib/txJump";
 import { useMedia } from "../lib/media";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
 import { Amt, BalanceAmt, BigAmount, Empty, Kbd, NoBankAccess } from "../components/common";
@@ -451,6 +452,17 @@ function RecentCard({ card }: { card: Card }) {
         pending: cfg.pendingOnly ? "true" : undefined,
         limit: cfg.count,
     });
+    // Details opened here belong to this card: once its loaded list lacks the booking, they close
+    const drawer = useUi((s) => s.drawerTx);
+    const [mine, setMine] = useState<number | null>(null);
+    useEffect(() => {
+        if (!list.data || list.isPlaceholderData || mine === null || getUi().drawerTx !== mine) return;
+        if (!listHolds(mine, list.data.items)) ui.openTx(null);
+    }, [list.data, list.isPlaceholderData, mine]);
+    const openTx = (_e: React.MouseEvent, tx: Transaction) => {
+        setMine(tx.id);
+        ui.openTx(tx.id);
+    };
     return (
         <section className="panel list-panel" aria-label="Letzte Umsätze">
             <div style={{ padding: "6px 12px 0" }}>
@@ -465,7 +477,7 @@ function RecentCard({ card }: { card: Card }) {
                 />
             </div>
             <div className="card-body">
-                {list.data?.items.length ? <TxList items={list.data.items} accounts={accounts} cat={index} /> : list.isPending ? <SkeletonRows rows={Math.min(cfg.count, 6)} /> : <Empty icon={List} title="Noch keine Umsätze" />}
+                {list.data?.items.length ? <TxList items={list.data.items} accounts={accounts} cat={index} selectedId={drawer === mine ? drawer : null} onClick={openTx} /> : list.isPending ? <SkeletonRows rows={Math.min(cfg.count, 6)} /> : <Empty icon={List} title="Noch keine Umsätze" />}
             </div>
         </section>
     );

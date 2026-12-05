@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Account, AccountGroup, Category } from "@mbm/shared";
-import { accountTree, accountsInScope, accountsInTreeOrder, categoryColor, categoryPath, categorySubtree, childRows, dropPosition, groupRows, hasBalance, indexCategories, inScope, isInSubtree, scopeName, subtreeHasNone, sumBalance } from "./tree";
+import { accountTree, accountsInScope, accountsInTreeOrder, categoryColor, categoryPath, categorySubtree, childRows, dropPosition, groupRows, hasBalance, indexCategories, inScope, isInSubtree, neutralCategory, scopeName, subtreeHasNone, sumBalance } from "./tree";
 
 const NO_INFO = { attributes: [], notes: "", dates: [] };
 const group = (id: number, parentId: number | null, position: number, name = `G${id}`): AccountGroup => ({ id, parentId, name, icon: "folder", color: "neutral", position, info: NO_INFO });
 const account = (id: number, groupId: number | null, position: number, balance = 0): Account => ({
     id, kind: "other", connectionId: null, name: `A${id}`, icon: "wallet", color: "green", groupId, position, hidden: false, closedOn: null, iban: null, cardNumber: null,
-    currency: "EUR", openingBalance: 0, balance, pendingSum: 0, pendingCount: 0, transactionCount: 0, createdAt: "", info: NO_INFO,
+    currency: "EUR", openingBalance: 0, balance, pendingSum: 0, pendingCount: 0, transactionCount: 0, createdAt: "", info: NO_INFO, acceptsCounters: true,
 });
 
 const groups = [group(1, null, 0, "Privat"), group(2, 1, 0, "Alltag"), group(3, null, 1)];
@@ -117,6 +117,14 @@ describe("categories", () => {
 
     it("names the path", () => {
         expect(categoryPath(idx, 2)).toBe("C1 › C2");
+    });
+
+    it("finds the first category left out of figures, depth first, or none", () => {
+        const left = (ids: number[]) => indexCategories([1, 2, 3, 4, 5].map((id) => ({ ...cat(id, id === 2 || id === 3 ? 1 : id === 5 ? 4 : null, null), excludedFromStats: ids.includes(id) })));
+        expect(neutralCategory(left([]))).toBeNull();
+        // A subcategory of the first top-level category comes before a later top-level one
+        expect(neutralCategory(left([3, 4]))).toBe(3);
+        expect(neutralCategory(left([5, 4]))).toBe(4);
     });
 
     describe("at any depth", () => {

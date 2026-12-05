@@ -85,12 +85,43 @@ describe("evaluateRules", () => {
 describe("ruleIssues", () => {
     it("names what is wrong", () => {
         const issues = (extracts: RuleExtract[], edits: RuleEdit[], categoryId: number | null = 1) => ruleIssues({ categoryId, extracts, edits });
-        expect(issues([], [], null)).toHaveLength(1);
+        expect(issues([], [], null)).toEqual(["Die Regel braucht mindestens eine Aktion."]);
+        expect(issues([pattern("a {x}")], [], null)[0]).toContain("Ausschnitte allein");
+        expect(issues([pattern("a {x}")], [setParty("{fehlt}")])[0]).toMatch(/^Aktion 2:/);
         expect(issues([pattern("a {zweck}")], [])[0]).toContain("reserviert");
         expect(issues([pattern("a {x}"), pattern("b {x}", "s2")], [])[0]).toContain("gibt es schon");
         expect(issues([], [setParty("{fehlt}")])[0]).toContain("gibt es nicht");
         expect(issues([pattern("a {x}")], [setParty("{rest}")])[0]).toContain("Rest");
         expect(issues([pattern("a {x}")], [setParty("{x:titel} {zweck}")])).toEqual([]);
+    });
+});
+
+describe("the link action", () => {
+    it("counts as an action, carries the values its search reads, and is numbered last", () => {
+        const link = { query: "betrag:gegen zweck:{h} {gegenseite}" };
+        expect(ruleIssues({ categoryId: null, extracts: [pattern("bei {h}")], edits: [], link })).toEqual([]);
+        expect(ruleIssues({ categoryId: 1, extracts: [], edits: [setParty("x")], link: { query: "zweck:{fehlt}" } })).toEqual(["Aktion 3: Den Ausschnitt „fehlt“ gibt es nicht."]);
+        expect(ruleIssues({ categoryId: null, extracts: [], edits: [], link: { query: "zweck:{fehlt}" } }, true)[0]).toMatch(/^Aktion 2:/);
+        expect(ruleIssues({ categoryId: null, extracts: [], edits: [], link: { query: "abstand:x" } })[0]).toMatch(/^Aktion 1: „x“ ist kein gültiger Abstand/);
+        const r = first([rule("zweck:einkauf", { categoryId: null, extracts: [pattern("bei {h}")], link })]);
+        expect(r?.link?.values).toEqual({ h: "SPOTIFY", gegenseite: "PayPal Europe" });
+    });
+
+    it("lets the rule miss when a value its search needs is missing", () => {
+        const miss = rule("gegenseite:paypal", { categoryId: null, extracts: [pattern("Rechnung {nr}")], link: { query: "zweck:{nr}" } });
+        const next = rule("zweck:spotify", { categoryId: 9 });
+        expect(first([miss, next])).toMatchObject({ rule: next, link: null });
+    });
+});
+
+describe("the create action", () => {
+    it("counts as an action on its own, never together with a link, and carries its account", () => {
+        const create = { accountId: 7 };
+        expect(ruleIssues({ categoryId: null, extracts: [], edits: [], create })).toEqual([]);
+        expect(ruleIssues({ categoryId: null, extracts: [], edits: [], create: null })).toEqual(["Die Regel braucht mindestens eine Aktion."]);
+        expect(ruleIssues({ categoryId: null, extracts: [], edits: [], create, link: { query: "betrag:gegen" } })).toEqual(["Eine Regel legt die Gegenbuchung entweder an oder verknüpft sie, nicht beides."]);
+        expect(first([rule("zweck:einkauf", { categoryId: 3, create })])).toMatchObject({ categoryId: 3, create, link: null });
+        expect(first([rule("zweck:einkauf", { categoryId: 3 })])?.create).toBeNull();
     });
 });
 

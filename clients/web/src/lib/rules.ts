@@ -2,13 +2,23 @@
 // this file does not import it. A draft stays in memory only: it holds bank texts, which never go
 // into a URL or the browser's storage.
 
-import type { RuleEdit } from "@mbm/shared";
+import type { RuleCreate, RuleEdit, RuleLink } from "@mbm/shared";
 
 export interface RuleDraft {
     name?: string;
     query: string;
     categoryId: number | null;
     edits: RuleEdit[];
+    /** null: all accounts; empty: to be chosen. Missing: all accounts. */
+    accountIds?: number[] | null;
+    link?: RuleLink | null;
+    create?: RuleCreate | null;
+    /** In front of the rules further up that would take its hits, at first. */
+    placeFirst?: boolean;
+    /** What the user fills in first (see RuleForm). */
+    gap?: "mandate" | "accounts" | null;
+    /** A line above the form. */
+    note?: string;
 }
 
 export type RuleIntent = { kind: "draft"; draft: RuleDraft } | { kind: "edit"; ruleId: number };
@@ -21,6 +31,9 @@ export function registerRuleNavigation(run: (ruleId?: number) => void, rules: ()
     goRun = run;
     goRules = rules;
 }
+
+/** Opens the list of rules. */
+export const openRules = (): void => goRules?.();
 
 /** Opens the page that checks and runs the rules; nothing is written before it is confirmed. */
 export const openRunRules = (ruleId?: number): void => goRun?.(ruleId);

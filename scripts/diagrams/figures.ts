@@ -8,10 +8,11 @@ import type { Box, Diagram, Edge } from "./svg.js";
 const COL = [0, 100, 320, 540, 760, 980, 1200];
 const Y0 = 48; // users band
 const Y1 = 108;
-const R1 = 222; // main area
-const R2 = 318;
-const R3 = 420;
-const R4 = 515;
+const R0 = 210; // main area
+const R1 = 286;
+const R2 = 382;
+const R3 = 484;
+const R4 = 579;
 
 /** A table: its centre in column `col` at height `y`; `sub` names references not drawn as an edge. */
 const table = (id: string, col: number, y: number, cls: string, sub: string[] = []): Box => ({ id, x: COL[col]!, y, w: 178, h: 32 + sub.length * 13, cls, sub });
@@ -33,6 +34,7 @@ const tables: Box[] = [
 
     table("account_groups", 3, R1, "d-acc", ["↺ parent_id"]),
     table("accounts", 3, R2, "d-acc", ["↺ reference_account_id"]),
+    table("balance_history", 4, R0, "d-acc", ["→ accounts"]),
     table("balances", 4, R1, "d-acc"),
 
     table("transactions", 4, R2, "d-tx", ["↺ counter_transaction_id,", "return_of_id, funding_of_id", "→ users"]),
@@ -82,7 +84,9 @@ const references: Edge[] = [
     { from: "transaction_categories", to: "transactions" },
     { from: "transaction_categories", to: "categories" },
     { from: "transaction_categories", to: "rules", style: "setnull" },
+    { from: "transactions", to: "rules", style: "setnull", label: "counter_rule_id" },
     { from: "rules", to: "categories", style: "setnull" },
+    { from: "rules", to: "accounts", style: "setnull", label: "create_account_id" },
     { from: "uncategorized_slot", to: "categories", style: "setnull" },
     { from: "rule_accounts", to: "rules" },
     { from: "rule_groups", to: "rules" },
@@ -90,7 +94,7 @@ const references: Edge[] = [
 
 export const overview: Diagram = {
     width: 1300,
-    height: 560,
+    height: 624,
     title: "Tabellen der MBM-Datenbank, farbig nach Bereich. Pfeile zeigen vom Fremdschlüssel zur Tabelle, auf die er verweist; durchgezogen ON DELETE CASCADE, gestrichelt SET NULL, orange ohne Löschregel, gepunktet ohne Fremdschlüssel.",
     boxes: tables,
     edges: references,

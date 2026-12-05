@@ -15,6 +15,7 @@ import { BookingDialog, ReconcileDialog } from "../dialogs/Booking";
 import { CounterBookingDialog } from "../dialogs/CounterBooking";
 import { LinkCounterDialog } from "../dialogs/LinkCounter";
 import { UnlinkCounterDialog } from "../dialogs/UnlinkCounter";
+import { SettleDialog } from "../dialogs/Settle";
 import { openImport } from "../lib/importNav";
 import { InfoDialog } from "../dialogs/InfoDialog";
 import { AddAccountDialog, OpeningBalanceDialog } from "../dialogs/AddAccount";
@@ -23,6 +24,7 @@ import { Psd2SetupDialog } from "../dialogs/Psd2Setup";
 import { SyncDialog } from "../dialogs/Sync";
 import { CloseAccountDialog } from "../dialogs/CloseAccount";
 import { DetachAccountDialog } from "../dialogs/DetachAccount";
+import { PaypalRulesDialog } from "../dialogs/PaypalRules";
 import { ConfirmSecretDialog } from "../dialogs/ConfirmSecret";
 import { AddCardDialog, CardSettingsDialog } from "../pages/overview/CardDialogs";
 import { ForecastDialog } from "../pages/overview/ForecastDialog";
@@ -57,6 +59,8 @@ export function DialogHost() {
             return <LinkCounterDialog txId={d.txId} otherId={d.otherId} />;
         case "unlinkCounter":
             return <UnlinkCounterDialog txId={d.txId} />;
+        case "settle":
+            return <SettleDialog txIds={d.txIds} sum={d.sum} skipped={d.skipped} />;
         case "addAccount":
             return <AddAccountDialog offline={d.offline} />;
         case "bankSetup":
@@ -65,6 +69,8 @@ export function DialogHost() {
             return <Psd2SetupDialog connectionId={d.connectionId} mode={d.mode} />;
         case "detachAccount":
             return <DetachAccountDialog accountId={d.accountId} />;
+        case "paypalRules":
+            return <PaypalRulesDialog accountId={d.accountId} />;
         case "closeAccount":
             return <CloseAccountDialog accountId={d.accountId} />;
         case "sync":

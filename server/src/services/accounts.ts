@@ -175,6 +175,7 @@ interface AccountRow extends AccountInfoColumns {
     card_number: string | null;
     opening_balance: number | null;
     created_at: string;
+    accepts_counters: number;
 }
 
 export function requireAccount(db: Db, id: number): AccountRow {
@@ -187,6 +188,29 @@ export function requireOffline(db: Db, id: number): AccountRow {
     const row = requireAccount(db, id);
     if (row.connection_id !== null) throw badRequest("Das geht nur bei Offline-Konten.", "not_offline");
     return row;
+}
+
+/** Whether MBM may book counter bookings in an account: offline accounts always, bank accounts where allowed. */
+export const acceptsCounters = (row: { connection_id: number | null; accepts_counters: number }): boolean => row.connection_id === null || row.accepts_counters === 1;
+
+/** An open account MBM may book counter bookings in; anything else is refused. */
+export function requireCounterTarget(db: Db, id: number): AccountRow {
+    const row = requireAccount(db, id);
+    if (!acceptsCounters(row)) throw badRequest("In diesem Konto lassen sich keine Gegenbuchungen anlegen.", "no_counters");
+    return row;
+}
+
+/**
+ * Before accounts go: rules that book counter bookings in them lose that action, and a rule left
+ * without any action is switched off.
+ */
+export function forgetCounterTargets(db: Db, accountIds: readonly number[]): void {
+    if (!accountIds.length) return;
+    const ids = JSON.stringify(accountIds);
+    db.prepare(
+        "UPDATE rules SET active = 0 WHERE create_account_id IN (SELECT value FROM json_each(?)) AND category_id IS NULL AND edits = '[]' AND link_query IS NULL",
+    ).run(ids);
+    db.prepare("UPDATE rules SET create_account_id = NULL WHERE create_account_id IN (SELECT value FROM json_each(?))").run(ids);
 }
 
 const ACCOUNT_SELECT = `
@@ -218,6 +242,7 @@ const toAccount = (r: AccountRow & { balance: number; pending_sum: number; pendi
     transactionCount: r.tx_count,
     createdAt: r.created_at,
     info: readAccountInfo(r),
+    acceptsCounters: acceptsCounters(r),
 });
 
 export const listAccounts = (db: Db): Account[] => (db.prepare(`${ACCOUNT_SELECT} ORDER BY a.position, a.id`).all() as Parameters<typeof toAccount>[0][]).map(toAccount);
@@ -289,6 +314,7 @@ export function deleteAccount(db: Db, id: number): AccountRow {
     const row = requireAccount(db, id);
     if (row.connection_id !== null) throw conflict("Bankkonten verschwinden mit ihrem Bankzugang.", "not_offline");
     // Counter bookings in other accounts lose their partner; their category stays as it is
+    forgetCounterTargets(db, [id]);
     db.prepare("DELETE FROM accounts WHERE id = ?").run(id);
     const rest = siblings(db, row.group_id);
     renumber(db, row.group_id, rest);
@@ -326,11 +352,4 @@ export function alignBankBalance(db: Db, accountId: number, booked: number): voi
 /** Offsets bookings added to (or, negative, removed from) an account with a bank balance, whose balance they do not change. */
 export function keepBankBalance(db: Db, accountId: number, change: number): void {
     db.prepare("UPDATE accounts SET opening_balance = COALESCE(opening_balance, 0) - ? WHERE id = ? AND EXISTS (SELECT 1 FROM balances b WHERE b.account_id = accounts.id)").run(change, accountId);
-}
-
-/** An account fetched from PayPal; MBM adds bookings to it for where the money of a payment came from. */
-export function isPaypalAccount(db: Db, accountId: number): boolean {
-    return !!db
-        .prepare("SELECT 1 FROM accounts a JOIN bank_connections c ON c.id = a.connection_id WHERE a.id = ? AND c.connector = 'enablebanking' AND lower(c.aspsp) = 'paypal'")
-        .get(accountId);
 }

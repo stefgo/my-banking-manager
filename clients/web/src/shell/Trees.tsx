@@ -99,15 +99,16 @@ export function WithContextMenu({ items, children }: { items: MenuEntry[]; child
     );
 }
 
-export function MenuButton({ items, label = "Aktionen", className = "mini", tabIndex }: { items: MenuEntry[]; label?: string; className?: string; tabIndex?: number }) {
+/** A menu behind "…"; `children` replace the dots with a visible label, which then names the button. */
+export function MenuButton({ items, label = "Aktionen", className = "mini", tabIndex, children }: { items: MenuEntry[]; label?: string; className?: string; tabIndex?: number; children?: ReactNode }) {
     const focus = useKeepFocusAfterSelect();
     return (
         <DropdownMenu.Root modal={false}>
-            <DropdownMenu.Trigger className={className} aria-label={label} title={label} tabIndex={tabIndex}>
-                <Ic icon={MoreHorizontal} size={16} />
+            <DropdownMenu.Trigger className={className} aria-label={children ? undefined : label} title={children ? undefined : label} tabIndex={tabIndex}>
+                {children ?? <Ic icon={MoreHorizontal} size={16} />}
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
-                <DropdownMenu.Content className="menu-content" align="end" sideOffset={4} onCloseAutoFocus={focus.onCloseAutoFocus}>
+                <DropdownMenu.Content className="menu-content" align={children ? "start" : "end"} sideOffset={4} onCloseAutoFocus={focus.onCloseAutoFocus}>
                     <Items M={DropdownMenu} items={items} onSelected={focus.onSelected} />
                 </DropdownMenu.Content>
             </DropdownMenu.Portal>

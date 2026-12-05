@@ -27,6 +27,7 @@ export const emptyTransaction = (): Transaction => ({
     returnReason: "",
     replaces: null,
     transfer: null,
+    voided: null,
 });
 
 /** SEPA references that are no references (DFÜ-Abkommen fill value). */

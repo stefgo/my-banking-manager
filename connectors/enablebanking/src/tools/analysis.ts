@@ -3,7 +3,7 @@
 // PayPal's "Pay in 30 days" (sub code LOAN) shows. The output holds counts, day spans and shares
 // only, never names, e-mail addresses, amounts, dates or references. Used by eb-info.
 
-import { minimalStart, PAY_LATER_DAYS, payLaterPairs as sharedPayLaterPairs, runFunding } from "@mbm/shared";
+import { minimalStart, PAY_LATER_DAYS, payLaterPairs as sharedPayLaterPairs, runFunding } from "./funding.js";
 import { decimalToCents } from "../mapping.js";
 
 type Raw = Record<string, unknown>;
@@ -131,8 +131,8 @@ export interface Simulation {
 }
 
 /**
- * Runs the booked bookings from `start` under "balance first" (`runFunding` in shared, as the
- * server derives its bookings). Debits in `onCredit` (bought with "Pay in 30 days") touch neither
+ * Runs the booked bookings from `start` under "balance first" (`runFunding` in funding.ts, as the
+ * server once derived its bookings). Debits in `onCredit` (bought with "Pay in 30 days") touch neither
  * the balance nor the outside.
  */
 export function simulate(bookings: Booking[], start: number, onCredit: ReadonlySet<Booking> = new Set()): Simulation & { fetchedFor: Map<string, number> } {
@@ -160,7 +160,7 @@ export function startBalance(bookings: Booking[], balance: number, onCredit: Rea
 }
 
 /**
- * Purchases with "Pay in 30 days" (`payLaterPairs` in shared): a booked LOAN debit to PayPal and,
+ * Purchases with "Pay in 30 days" (`payLaterPairs` in funding.ts): a booked LOAN debit to PayPal and,
  * 25–35 days before it, the one booked payment of the same amount.
  */
 export function payLaterPairs(bookings: Booking[]): Map<Booking, Booking> {

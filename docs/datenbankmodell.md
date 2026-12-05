@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0024-drop-counter-default`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0030-voided-hint`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -301,6 +301,7 @@ Ein Konto: Girokonto, Sparkonto, Kreditkarte, Darlehen, PayPal oder ein selbst g
 | `refetch_all` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | 1: Der nächste Abruf reicht einmal so weit zurück, wie die Bank erlaubt. *Seit 0016.* |
 | `closed_on` | TEXT |  | Aufgelöst: der Tag, ab dem das Konto nicht mehr zählt und nicht mehr abgerufen wird; NULL: offen. *Seit 0019.* |
 | `info_dates` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, date, amount }]: eigene Termine, nach Datum sortiert; amount in Cent oder NULL. *Seit 0025.* |
+| `accepts_counters` | INTEGER | `NOT NULL` `DEFAULT 0` | 1: MBM darf in diesem Bankkonto Gegenbuchungen anlegen (von Hand oder per Regel); setzt nur der Server, bei Konten eines PayPal-Zugangs (seit 0028). Offline-Konten dürfen es immer. *Seit 0027.* |
 
 **Bedingungen:**
 
@@ -328,7 +329,8 @@ Baum der Kontogruppen in der Seitenleiste, beliebig tief.
 
 #### `balances`
 
-Der zuletzt von der Bank gemeldete Saldo, ein Eintrag je Konto. Jeder Abruf überschreibt ihn.
+Der zuletzt von der Bank gemeldete Saldo, ein Eintrag je Konto. Jeder Abruf überschreibt ihn; die
+früheren Werte stehen in [`balance_history`](#balance_history).
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
@@ -340,6 +342,21 @@ Der zuletzt von der Bank gemeldete Saldo, ein Eintrag je Konto. Jeder Abruf übe
 | `available` | INTEGER |  | Verfügbarer Betrag. |
 | `credit_line` | INTEGER |  | Kreditlinie. |
 | `fetched_at` | TEXT | `NOT NULL` |  |
+
+#### `balance_history`
+
+Der gebuchte Saldo der Bank je Konto und Tag, *seit 0029*. Jeder Abruf mit Saldo schreibt den Wert
+des Tages; ruft MBM am selben Tag noch einmal ab, gilt der letzte Abruf. Die Migration übernimmt den
+Wert aus `balances` als ersten Eintrag. Wird ein Konto zum Offline-Konto, bleibt die Historie. Noch
+zeigt und rechnet MBM nichts damit; sie ist der Vorrat für einen späteren Abgleich der Salden.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
+| `account_id` | INTEGER | `NOT NULL` `→ accounts CASCADE` | Mit `day` eindeutig. |
+| `day` | TEXT | `NOT NULL` | Tag des Saldos: der Stichtag der Bank, sonst der Tag des Abrufs. |
+| `amount` | INTEGER | `NOT NULL` | Gebuchter Saldo in Cent, wie `balances.amount`. |
+| `fetched_at` | TEXT | `NOT NULL` | Der Abruf, der den Wert lieferte. |
 
 ### Buchungen
 
@@ -363,7 +380,7 @@ Eine Buchung, von der Bank abgerufen (bank), aus einer CSV-Datei (import) oder v
 | `remittance` | TEXT | `NOT NULL` `DEFAULT ''` | Verwendungszweck. |
 | `end_to_end_id` | TEXT |  | End-to-End-ID der Bank. Nur sie verknüpft eine Buchung mit einer Überweisung. |
 | `status` | TEXT | `NOT NULL` `CHECK booked / pending` | Gebucht oder vorgemerkt. Ein Abruf ersetzt alle vorgemerkten Buchungen der Bank. |
-| `raw` | TEXT |  | JSON: was der Konnektor geliefert hat. |
+| `raw` | TEXT |  | JSON: was der Konnektor geliefert hat, dazu seine Marke `transfer` (PayPal: `repayment`, `credit`, `payout`) und sein Hinweis `voided` (`{ date, status }`, Gutschrift zu einer abgelehnten Zahlung?; *seit 0030*). |
 | `first_seen_at` | TEXT | `NOT NULL` | Wann MBM die Buchung zuerst gesehen hat. |
 | `source` | TEXT | `NOT NULL` `CHECK bank / manual / import` | Herkunft. |
 | `import_id` | INTEGER | `→ imports SET NULL` | Der Import, aus dem sie stammt. |
@@ -382,12 +399,16 @@ Eine Buchung, von der Bank abgerufen (bank), aus einer CSV-Datei (import) oder v
 | `counterparty_bank_code` | TEXT | `NOT NULL` `DEFAULT ''` | Bankleitzahl der Gegenseite dazu. *Seit 0006.* |
 | `customer_reference` | TEXT | `NOT NULL` `DEFAULT ''` | Kundenreferenz (KREF). *Seit 0008.* |
 | `bank_reference` | TEXT | `NOT NULL` `DEFAULT ''` | Eigene Referenz der Bank. *Seit 0008.* |
-| `funding_of_id` | INTEGER | `→ transactions CASCADE` | PayPal: von MBM ergänzte Buchung, woher das Geld einer Zahlung kam (Bankeinzug, Karte, »Später bezahlen«). Verschwindet mit der Zahlung. *Seit 0016.* |
+| `funding_of_id` | INTEGER | `→ transactions CASCADE` | Nicht mehr verwendet, immer NULL (*seit 0028*). Zeigte von einer Buchung, die MBM für PayPal aus dem Saldo errechnet hatte, auf ihre Zahlung. Bleibt mit Index, weil SQLite eine Spalte mit Fremdschlüssel nur durch Neubau der Tabelle entfernt. *Seit 0016.* |
 | `deleted_at` | TEXT |  | Gelöscht. Die Zeile bleibt mit ihrem Fingerprint, damit kein Abruf und kein Import sie zurückbringt; sie lässt sich wiederherstellen. Von Hand angelegte Buchungen werden endgültig gelöscht. *Seit 0017.* |
 | `original_amount` | INTEGER |  | Betrag der Bank oder Datei, wenn ein Benutzer ihn geändert hat; NULL: unverändert. Der Abgleich mit Abrufen geht über diesen Wert. *Seit 0017.* |
 | `original_booking_date` | TEXT |  | Ebenso für den Buchungstag. *Seit 0017.* |
 | `counter_created` | INTEGER | `NOT NULL` `DEFAULT 0` | 1: Diese Buchung hat MBM als Gegenbuchung angelegt. 0 bei beiden Seiten: von Hand oder automatisch verknüpft. *Seit 0022.* |
 | `counter_auto` | INTEGER | `NOT NULL` `DEFAULT 0` | 1 an beiden Seiten: MBM hat das Paar selbst verknüpft. *Seit 0023.* |
+| `counter_rule_id` | INTEGER | `→ rules SET NULL` | An beiden Seiten: die Regel, deren Aktion „Mit Gegenbuchung verknüpfen“ das Paar verknüpft oder „Gegenbuchung anlegen“ die Gegenbuchung angelegt hat; NULL: keine oder gelöscht. *Seit 0026.* |
+| `counter_edited` | INTEGER | `NOT NULL` `DEFAULT 0` | An einer Gegenbuchung, die MBM angelegt hat: 1, sobald ein Benutzer sie geändert hat (Betrag, Tag, Texte, Kategorie). Dann bleibt sie bei einer Rücklastschrift stehen. *Seit 0027.* |
+| `counter_dropped_at` | TEXT |  | An einer zurückgegebenen Buchung: wann MBM die Gegenbuchung, die es für sie angelegt hatte, wegen der Rücklastschrift gelöscht hat; NULL: nie. *Seit 0027.* |
+| `counter_dropped_account_id` | INTEGER | `→ accounts SET NULL` | Ebenso: das Konto, in dem diese Gegenbuchung lag. *Seit 0027.* |
 
 **Indizes:**
 
@@ -397,6 +418,8 @@ Eine Buchung, von der Bank abgerufen (bank), aus einer CSV-Datei (import) oder v
 - `transactions_return_of UNIQUE (return_of_id) WHERE return_of_id IS NOT NULL`
 - `transactions_import, transactions_counter, transactions_funding_of`
 - `transactions_deleted (account_id, deleted_at)`
+- `transactions_counter_rule (counter_rule_id)`
+- `transactions_counter_dropped_account (counter_dropped_account_id)`
 
 #### `imports`
 
@@ -499,6 +522,12 @@ Regel: Suchanfrage, dazu Kategorie, Textauszüge und Textänderungen. Bis 0007 h
 | `position` | INTEGER | `NOT NULL` | Reihenfolge; frühere Regeln gehen vor. |
 | `active` | INTEGER | `NOT NULL` `DEFAULT 1` |  |
 | `created_at` | TEXT | `NOT NULL` |  |
+| `link_query` | TEXT |  | Aktion „Mit Gegenbuchung verknüpfen“: Suche der Gegenseite, mit `betrag:gegen`, `abstand`, `konto:gleich`/`anders` und Ausschnitten; NULL: keine. *Seit 0026.* |
+| `create_account_id` | INTEGER | `→ accounts SET NULL` | Aktion „Gegenbuchung anlegen“: das Konto der Gegenbuchung; NULL: keine. Nicht zusammen mit `link_query`. Bevor ein Konto geht, nimmt der Dienst die Aktion heraus und schaltet eine Regel ohne Aktion ab. *Seit 0027.* |
+
+**Indizes:**
+
+- `rules_create_account (create_account_id)`
 
 #### `rule_accounts`
 
@@ -703,10 +732,10 @@ und Bearbeiten sicherstellt:
 - **Drei Selbstverweise:** `counter_transaction_id` verbindet eine Umbuchung zwischen eigenen
   Konten (beide Seiten zeigen aufeinander). `counter_created` sagt, ob MBM eine Seite als
   Gegenbuchung angelegt hat: Nur diese folgt der anderen und geht mit ihr. `return_of_id` zeigt von
-  einer Rücklastschrift auf die zurückgegebene Buchung, jede höchstens einmal. `funding_of_id` zeigt
-  von der Finanzierungsbuchung, die MBM für PayPal ergänzt, auf die Zahlung und verschwindet mit ihr.
+  einer Rücklastschrift auf die zurückgegebene Buchung, jede höchstens einmal. `funding_of_id` ist
+  seit 0028 unbenutzt.
 - **Kategorie als Anteil:** Auswertungen summieren `transaction_categories.amount`. Beim
-  Abruf vergeben nur Regeln Kategorien, auch für ergänzte PayPal-Buchungen.
+  Abruf vergeben nur Regeln Kategorien, auch für Gegenbuchungen, die Regeln anlegen.
 - **Überweisung und Buchung:** Eine Zeile in `transfers` trägt eine von MBM vergebene
   `end_to_end_id`. Bringt ein Abruf die Buchung mit dieser ID, setzt MBM `transfers.transaction_id`.
 
@@ -726,11 +755,11 @@ Die Löschregeln der Fremdschlüssel, nach dem Gelöschten geordnet. SQLite prü
 | --- | --- | --- | --- |
 | Benutzer | `devices`, `user_settings`, `dashboard_cards`, `bank_logins` (und deren `bank_login_accounts`), `transaction_unread` | `imports.user_id`, `transactions.created_by`, `activity_log.user_id`, `sync_runs.user_id`, `transfers.created_by` | Namen bleiben in `activity_log.user_name` und `transfers.created_by_name`. |
 | Bankzugang | `bank_logins`, `bank_ignored_accounts`, `sync_runs` | – | Gesperrt, solange Konten daran hängen: `deleteConnection` löst sie vorher (dann Offline-Konten) oder löscht sie. |
-| Konto | `transactions` mit allem, was daran hängt, `imports`, `balances`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers`, `rule_accounts` | `accounts.reference_account_id` anderer Konten, `sync_runs.account_id` | |
-| Buchung, endgültig | `transaction_categories`, `transaction_edits`, `transaction_unread`, PayPal-Finanzierungsbuchungen (`funding_of_id`) | `counter_transaction_id` und `return_of_id` anderer Buchungen, `transfers.transaction_id` | Buchungen von Bank, Import und PayPal-Ergänzung löscht MBM nur weich (`deleted_at`); endgültig die von Hand angelegten und, auf Wunsch, weich gelöschte Import-Buchungen (nicht in PayPal-Konten). |
+| Konto | `transactions` mit allem, was daran hängt, `imports`, `balances`, `balance_history`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers`, `rule_accounts` | `accounts.reference_account_id` anderer Konten, `sync_runs.account_id`, `rules.create_account_id`, `transactions.counter_dropped_account_id` | Regeln, die dort Gegenbuchungen anlegen, verlieren die Aktion vorher im Dienst; ohne Aktion werden sie abgeschaltet. |
+| Buchung, endgültig | `transaction_categories`, `transaction_edits`, `transaction_unread` | `counter_transaction_id` und `return_of_id` anderer Buchungen, `transfers.transaction_id` | Buchungen von Bank und Import löscht MBM nur weich (`deleted_at`); endgültig die von Hand angelegten und, auf Wunsch, weich gelöschte Import-Buchungen. |
 | Import | – | `transactions.import_id` | Die Buchungen bleiben. „Import rückgängig“ löscht sie im Dienst ausdrücklich. |
 | Kategorie | Unterkategorien, `transaction_categories` | `rules.category_id`, `uncategorized_slot.parent_id` | Betroffene Buchungen stehen danach unter „Ohne Kategorie“. |
-| Regel | `rule_accounts`, `rule_groups` | `transaction_categories.rule_id` | Gesetzte Kategorien und Texte bleiben. |
+| Regel | `rule_accounts`, `rule_groups` | `transaction_categories.rule_id`, `transactions.counter_rule_id` | Gesetzte Kategorien und Texte bleiben, verknüpfte Paare auch. |
 | Kontogruppe | `rule_groups` | `accounts.group_id`, `account_groups.parent_id` | Konten stehen danach ohne Gruppe, Untergruppen auf der obersten Ebene. `deleteGroup` rückt den Inhalt vorher eine Ebene nach oben und trägt ihn in den Regeln der Gruppe ein. |
 | Gerät oder Sitzung | – | `activity_log.device_id` | Normal wird eine Sitzung nur widerrufen (`revoked_at`). |
 
@@ -767,6 +796,12 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0022-counter-created` | transactions.counter_created: angelegte Gegenbuchungen von verknüpften Umsätzen unterscheiden. |
 | `0023-counter-auto` | transactions.counter_auto: automatisch verknüpfte Paare. |
 | `0024-drop-counter-default` | categories.counter_default entfällt. |
+| `0025-info-dates` | accounts.info_dates und account_groups.info_dates: eigene Termine. |
+| `0026-rule-link` | rules.link_query und transactions.counter_rule_id: Regel-Aktion „Mit Gegenbuchung verknüpfen“. |
+| `0027-rule-create` | accounts.accepts_counters, rules.create_account_id, transactions.counter_edited, counter_dropped_at und counter_dropped_account_id: Regel-Aktion „Gegenbuchung anlegen“ und Rücklastschrift bei angelegten Gegenbuchungen. |
+| `0028-paypal-from-rules` | Konten von PayPal-Zugängen dürfen Gegenbuchungen bekommen (`accepts_counters`). Die aus dem Saldo errechneten PayPal-Buchungen (`funding_of_id`) gehen samt ihren Verknüpfungen, der Anfangssaldo hält den Kontostand. `funding_of_id` bleibt unbenutzt. |
+| `0029-balance-history` | balance_history: der Saldo der Bank je Konto und Tag, beginnend mit dem Wert aus `balances`. |
+| `0030-voided-hint` | Die Marke `refund` in `transactions.raw` wird zum Hinweis `voided` ohne Tag; der Buchungstext „Erstattung zu abgelehnter Zahlung“ wird wieder „Erstattung“. |
 
 ## Diese Seite pflegen
 

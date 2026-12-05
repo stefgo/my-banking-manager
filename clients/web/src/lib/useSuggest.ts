@@ -3,7 +3,8 @@
 // Esc closes the list until the next input.
 
 import { useId, useMemo, useState, type KeyboardEvent, type RefObject, type SyntheticEvent } from "react";
-import { useAccounts, useCategoryIndex } from "./queries";
+import { useAccounts, useCategoryIndex, useMandates } from "./queries";
+import { mandateHint } from "./mandates";
 import type { QueryMode } from "./queryMode";
 import { applySuggestion, suggest, type Suggestion } from "./suggest";
 
@@ -14,10 +15,35 @@ export interface SuggestList {
     take: (i: number) => void;
 }
 
-export function useSuggest({ value, onChange, inputRef, mode = "search" }: { value: string; onChange: (text: string) => void; inputRef: RefObject<HTMLInputElement | null>; mode?: QueryMode }) {
+export function useSuggest({
+    value,
+    onChange,
+    inputRef,
+    mode = "search",
+    parts,
+}: {
+    value: string;
+    onChange: (text: string) => void;
+    inputRef: RefObject<HTMLInputElement | null>;
+    mode?: QueryMode;
+    /** The values a rule extracts, for {name} in the search for the other side. */
+    parts?: readonly string[];
+}) {
     const accounts = useAccounts().data;
     const { index } = useCategoryIndex();
-    const ctx = useMemo(() => ({ categories: [...index.byId.values()].map((c) => c.name), accounts: (accounts ?? []).map((a) => a.name), mode }), [index, accounts, mode]);
+    const partKey = (parts ?? []).join("\u0000");
+    // The mandates load only once the search names the field
+    const mandateList = useMandates(/mandate?:/i.test(value)).data;
+    const ctx = useMemo(
+        () => ({
+            categories: [...index.byId.values()].map((c) => c.name),
+            accounts: (accounts ?? []).map((a) => a.name),
+            mode,
+            parts: partKey ? partKey.split("\u0000") : [],
+            mandates: (mandateList ?? []).map((m) => ({ value: m.mandateId, hint: mandateHint(m, accounts ?? []) })),
+        }),
+        [index, accounts, mode, partKey, mandateList],
+    );
     const [caret, setCaret] = useState<number | null>(null);
     const [active, setActive] = useState(0);
     const [picked, setPicked] = useState(false);
