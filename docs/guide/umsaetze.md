@@ -272,20 +272,28 @@ das noch nicht.
 ## Abgelehnte Zahlung
 
 Meldet die Bank eine Zahlung als abgelehnt oder abgebrochen, übernimmt MBM sie trotzdem als gebuchte
-Ausgabe, so wie die Bank sie geschickt hat. Bei PayPal kommt das etwa vor, wenn du mit der Karte bezahlt
-hast und der Händler am selben Tag erstattet: PayPal meldet die Zahlung als abgelehnt, die Erstattung als
-gewöhnliche Gutschrift, und auf der Karte erscheint keins von beiden. In den Details der Zahlung steht
-dann **Als abgelehnt gemeldet** bzw. **Als abgebrochen gemeldet**.
+Ausgabe, so wie die Bank sie geschickt hat. In den Details der Zahlung steht dann **Als abgelehnt
+gemeldet** bzw. **Als abgebrochen gemeldet**.
+
+**Abgelehnt heißt nicht, dass kein Geld geflossen ist.** PayPal meldet so vor allem Zahlungen, die
+danach ganz oder teilweise erstattet wurden, und die Erstattung als gewöhnliche Gutschrift. Zwei
+Beispiele:
+
+- Du zahlst mit der Karte, der Händler erstattet am selben Tag. Auf der Karte erscheint keins von beiden.
+- Du kaufst für 500 € mit „Später bezahlen“ und schickst Ware für 400 € zurück. PayPal meldet den Kauf
+  als abgelehnt und die 400 € als Erstattung, nach 30 Tagen zahlst du 100 € zurück.
 
 ![Details einer Zahlung mit dem Abschnitt „Als abgelehnt gemeldet“](../assets/screenshots/umsatz-abgelehnt-dark.png)
 
 Ob die Zahlung Geld bewegt hat, entscheidest du. MBM verknüpft sie mit nichts und gibt ihr keine
 Kategorie:
 
-- **Mit Erstattung danach** (wie oben): Gib beiden dieselbe Kategorie, dann heben sie sich in den
-  Auswertungen auf. Im Saldo heben sie sich ohnehin auf.
-- **Ohne Erstattung**, etwa weil die Bank die Zahlung wirklich abgelehnt hat: Dann hat sie kein Geld
-  bewegt. Lösche sie; gelöscht bleibt sie gelöscht, auch beim nächsten Abruf.
+- **Mit Erstattung danach** (wie oben, auch über einen Teilbetrag): Lass beide stehen und gib ihnen
+  dieselbe Kategorie. Dann heben sie sich in den Auswertungen ganz oder bis auf den Betrag auf, den du
+  behalten hast. Im Saldo ebenso. Löschst du die Zahlung, bleibt die Erstattung als Einnahme stehen.
+- **Ohne Erstattung**: Sieh nach, ob es eine Erstattung derselben Gegenseite über einen kleineren
+  Betrag gibt; dann gilt der Punkt davor. Hat die Bank die Zahlung wirklich abgelehnt, hat sie kein
+  Geld bewegt. Lösche sie; gelöscht bleibt sie gelöscht, auch beim nächsten Abruf.
 - **Mit einer zweiten, gebuchten Zahlung** über denselben Betrag, etwa nach einem neuen Versuch: Lösche
   die, die kein Geld bewegt hat.
 
