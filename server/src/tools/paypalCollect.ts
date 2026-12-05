@@ -50,6 +50,7 @@ type DbRow = BookingRow & {
     counter_rule_id: number | null;
     counter_created: number;
     category_counts: number | null;
+    source: string;
 };
 
 /** Booked, not deleted; day and amount as the bank sent them, also where the user changed them. */
@@ -60,7 +61,7 @@ function bookings(db: Db, ids: number[]): DbRow[] {
             `SELECT t.id, t.account_id, COALESCE(t.original_booking_date, t.booking_date) AS booking_date, COALESCE(t.original_booking_date, t.booking_date) AS bank_date,
                     COALESCE(t.original_amount, t.amount) AS amount, t.value_date, t.counterparty_name, t.ultimate_party, t.counterparty_iban, t.remittance,
                     t.booking_text, t.reference, t.mandate_id, t.creditor_id, NULL AS category_id, t.is_return, json_extract(t.raw, '$.transfer') AS transfer,
-                    t.funding_of_id, t.counter_transaction_id, t.counter_auto, t.counter_rule_id, t.counter_created,
+                    t.funding_of_id, t.counter_transaction_id, t.counter_auto, t.counter_rule_id, t.counter_created, t.source,
                     (SELECT CASE WHEN COUNT(*) = 0 THEN NULL ELSE MAX(c.excluded_from_stats = 0) END
                      FROM transaction_categories tc JOIN categories c ON c.id = tc.category_id WHERE tc.transaction_id = t.id) AS category_counts
              FROM transactions t
@@ -91,6 +92,7 @@ const toRow = (r: DbRow): Row => ({
     counterRuleId: r.counter_rule_id,
     counterCreated: r.counter_created === 1,
     categoryCounts: r.category_counts === null ? null : r.category_counts === 1,
+    source: r.source,
 });
 
 /** The first active rule for each booking, as the rules themselves decide it. */

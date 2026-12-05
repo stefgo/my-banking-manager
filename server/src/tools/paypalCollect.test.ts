@@ -104,6 +104,9 @@ describe("paypal-info collect", () => {
         expect(rows.get(neutral)?.categoryCounts).toBe(false);
         expect(rows.get(split)?.categoryCounts).toBe(true);
         expect(rows.get(plain)?.categoryCounts).toBeNull();
+        const imported = booking(paypal, { amount: -700, source: "import" });
+        expect(collect(db()).rows.find((r) => r.id === imported)?.source).toBe("import");
+        expect(rows.get(plain)?.source).toBe("bank");
     });
 
     it("opens the data directory read only with the user's password, while the server has it open", async () => {

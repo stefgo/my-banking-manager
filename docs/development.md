@@ -129,6 +129,10 @@ npm run paypal-info -w server -- --data data      # data gilt ab server/, also s
   und IDs von Konten und Regeln, nie Namen, Händler, Beträge, Daten, IBANs, Mandate oder
   Referenzen. In den vorgeschlagenen Suchen steht höchstens die öffentliche IBAN von PayPal.
 - Sie zeigt:
+  - je Konto die Herkunft der Buchungen (Abruf, CSV-Import, von Hand) mit Zeitraum, bei PayPal
+    dazu importierte Buchungen neben abgerufenen über denselben Betrag (mögliche Doppelte, etwa
+    wegen des UTC-Tags) und wo PayPals „Typ“ in importierten Buchungen steht (Buchungstext oder
+    Zweck)
   - welche Merkmale die Lastschriften von PayPal im Girokonto finden (Gläubiger-ID, IBAN, Name,
     `PP.….PP` im Zweck) und wie PayPal auf der Karte erscheint
   - ob Händler und Betrag zu einer PayPal-Zahlung passen und mit welchem Abstand in Tagen
