@@ -1435,6 +1435,24 @@ paths:
                                         - status
                                       additionalProperties: false
                                     - type: "null"
+                                raw:
+                                  default: null
+                                  anyOf:
+                                    - type: object
+                                      properties:
+                                        format:
+                                          type: string
+                                          enum:
+                                            - enablebanking
+                                            - mt940
+                                            - camt
+                                            - kku
+                                        data: {}
+                                      required:
+                                        - format
+                                        - data
+                                      additionalProperties: false
+                                    - type: "null"
                               required:
                                 - bookingDate
                                 - valueDate
@@ -1460,6 +1478,7 @@ paths:
                                 - transfer
                                 - declined
                                 - voided
+                                - raw
                               additionalProperties: false
                         required:
                           - transactions
@@ -1766,6 +1785,24 @@ paths:
                                         - status
                                       additionalProperties: false
                                     - type: "null"
+                                raw:
+                                  default: null
+                                  anyOf:
+                                    - type: object
+                                      properties:
+                                        format:
+                                          type: string
+                                          enum:
+                                            - enablebanking
+                                            - mt940
+                                            - camt
+                                            - kku
+                                        data: {}
+                                      required:
+                                        - format
+                                        - data
+                                      additionalProperties: false
+                                    - type: "null"
                               required:
                                 - bookingDate
                                 - valueDate
@@ -1791,6 +1828,7 @@ paths:
                                 - transfer
                                 - declined
                                 - voided
+                                - raw
                               additionalProperties: false
                           balance:
                             anyOf:
@@ -6579,6 +6617,24 @@ paths:
                                         - status
                                       additionalProperties: false
                                     - type: "null"
+                                raw:
+                                  default: null
+                                  anyOf:
+                                    - type: object
+                                      properties:
+                                        format:
+                                          type: string
+                                          enum:
+                                            - enablebanking
+                                            - mt940
+                                            - camt
+                                            - kku
+                                        data: {}
+                                      required:
+                                        - format
+                                        - data
+                                      additionalProperties: false
+                                    - type: "null"
                               required:
                                 - bookingDate
                                 - valueDate
@@ -6604,6 +6660,7 @@ paths:
                                 - transfer
                                 - declined
                                 - voided
+                                - raw
                               additionalProperties: false
                           foreignCurrency:
                             default: 0

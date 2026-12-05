@@ -25,12 +25,14 @@
 // - The balance: the account's opening balance is set so that opening balance plus booked
 //   bookings equals the bank's booked balance (balance series and totals keep working).
 // - Moves between own pockets the connector marks (PayPal: repayment of "Pay in 30 days", payout)
-//   keep the mark in raw. A fetch from the start (`refetchAll`) gives stored bookings the marks too.
-//   Where the money came from is up to the rules.
+//   keep the mark in the column transfer. A fetch from the start (`refetchAll`) gives stored bookings
+//   the marks too. Where the money came from is up to the rules.
 // - A payment the bank reported as rejected or cancelled comes as booked with the mark `declined`,
-//   kept in raw and shown; the user decides whether it moved money (plans/paypal-abgelehnte-zahlungen.md).
+//   kept in its column and shown; the user decides whether it moved money (plans/paypal-abgelehnte-zahlungen.md).
 //   The mark goes into its fingerprint, so that it never shifts the running number of a stored booking.
 //   The hint `voided` of older connectors is ignored.
+// - What the bank sent for a booking goes into raw as it came (plans/rohdaten-umsaetze.md). A stored
+//   booking without it gets it when the bank sends the booking again; what raw holds stays.
 
 import { createHash } from "node:crypto";
 import { duplicateKey, normalizeText, sameCounterparty, todayIso, type ConnectorBalance, type ConnectorTransaction } from "@mbm/shared";
@@ -42,6 +44,7 @@ import { getTransaction, releaseCounter } from "./transactions.js";
 import { autoLinkCounters } from "./counterlink.js";
 import { linkBookedTransfers } from "./transfers.js";
 import { markNew, markNewFor } from "./unread.js";
+import { declinedMark, rawText, transferMark } from "./rawdata.js";
 
 const norm = (s: string | null | undefined): string => (s ?? "").toLowerCase().replace(/\s+/g, " ").trim();
 
@@ -146,14 +149,10 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
 
         const existing = new Set((db.prepare("SELECT fingerprint FROM transactions WHERE account_id = ? AND fingerprint IS NOT NULL").all(accountId) as { fingerprint: string }[]).map((r) => r.fingerprint));
         const insertTx = db.prepare(
-            `INSERT INTO transactions (account_id, fingerprint, booking_date, value_date, amount, currency, counterparty_name, ultimate_party, counterparty_iban, remittance, end_to_end_id, booking_text, reference, mandate_id, creditor_id, counterparty_bic, counterparty_account, counterparty_bank_code, customer_reference, bank_reference, is_return, return_reason, status, raw, first_seen_at, source, created_by)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'bank', ?)`,
+            `INSERT INTO transactions (account_id, fingerprint, booking_date, value_date, amount, currency, counterparty_name, ultimate_party, counterparty_iban, remittance, end_to_end_id, booking_text, reference, mandate_id, creditor_id, counterparty_bic, counterparty_account, counterparty_bank_code, customer_reference, bank_reference, is_return, return_reason, status, declined, transfer, raw, first_seen_at, source, created_by)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'bank', ?)`,
         );
-        const rawOf = (t: ConnectorTransaction) =>
-            JSON.stringify({ bookingText: t.bookingText, mandateId: t.mandateId, creditorId: t.creditorId, customerReference: t.customerReference, bankReference: t.bankReference, counterpartyBic: t.counterpartyBic,
-                ...(t.transfer ? { transfer: t.transfer } : {}),
-                ...(t.declined ? { declined: t.declined } : {}),
-            });
+        const rawOf = (t: ConnectorTransaction) => rawText(t.raw);
         const insertCat = db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) VALUES (?, ?, ?, ?, NULL)");
         // A single category takes the booking's amount; a split keeps its shares
         const carryCategories = (id: number, from: OldPending, amount: number) => {
@@ -177,7 +176,7 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         let newBooked = 0;
         const insert = (t: ConnectorTransaction, fp: string, carried: OldPending | undefined) => {
             const id = Number(
-                insertTx.run(accountId, fp, t.bookingDate, t.valueDate, t.amount, t.currency, t.counterpartyName, t.ultimateParty, t.counterpartyIban, t.remittance, t.endToEndId, t.bookingText, referenceOf(t), t.mandateId ?? "", t.creditorId ?? "", t.counterpartyBic ?? "", t.counterpartyAccount, t.counterpartyBankCode, refOf(t.customerReference), refOf(t.bankReference), t.isReturn ? 1 : 0, t.returnReason, t.status, rawOf(t), now, userId)
+                insertTx.run(accountId, fp, t.bookingDate, t.valueDate, t.amount, t.currency, t.counterpartyName, t.ultimateParty, t.counterpartyIban, t.remittance, t.endToEndId, t.bookingText, referenceOf(t), t.mandateId ?? "", t.creditorId ?? "", t.counterpartyBic ?? "", t.counterpartyAccount, t.counterpartyBankCode, refOf(t.customerReference), refOf(t.bankReference), t.isReturn ? 1 : 0, t.returnReason, t.status, declinedMark(t), transferMark(t), rawOf(t), now, userId)
                     .lastInsertRowid,
             );
             if (carried) {
@@ -240,7 +239,7 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
                 counterparty_account = COALESCE(NULLIF(?, ''), counterparty_account), counterparty_bank_code = COALESCE(NULLIF(?, ''), counterparty_bank_code),
                 customer_reference = COALESCE(NULLIF(?, ''), customer_reference), bank_reference = COALESCE(NULLIF(?, ''), bank_reference),
                 is_return = MAX(is_return, ?), return_reason = COALESCE(NULLIF(?, ''), return_reason),
-                status = 'booked', raw = ?, source = 'bank', import_id = NULL
+                declined = ?, transfer = ?, status = 'booked', raw = COALESCE(?, raw), source = 'bank', import_id = NULL
              WHERE id = ?`,
         );
         const hasCategory = db.prepare("SELECT 1 FROM transaction_categories WHERE transaction_id = ?");
@@ -263,7 +262,7 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
             `UPDATE transactions SET fingerprint = ?, counterparty_name = '', ultimate_party = '', counterparty_iban = NULL, counterparty_bic = '',
                 counterparty_account = '', counterparty_bank_code = '', remittance = ?, end_to_end_id = NULL, booking_text = ?, reference = '',
                 mandate_id = '', creditor_id = '', customer_reference = '', bank_reference = ?, is_return = CASE WHEN return_of_id IS NULL THEN ? ELSE is_return END,
-                return_reason = CASE WHEN return_of_id IS NULL THEN '' ELSE return_reason END, raw = ?
+                return_reason = CASE WHEN return_of_id IS NULL THEN '' ELSE return_reason END, raw = COALESCE(?, raw)
              WHERE account_id = ? AND fingerprint = ?`,
         );
 
@@ -291,16 +290,17 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
                 counterparty_bic = COALESCE(NULLIF(?, ''), counterparty_bic),
                 counterparty_account = COALESCE(NULLIF(?, ''), counterparty_account), counterparty_bank_code = COALESCE(NULLIF(?, ''), counterparty_bank_code),
                 customer_reference = COALESCE(NULLIF(?, ''), customer_reference), bank_reference = COALESCE(NULLIF(?, ''), bank_reference),
-                is_return = MAX(is_return, ?), return_reason = COALESCE(NULLIF(?, ''), return_reason), raw = ?
+                is_return = MAX(is_return, ?), return_reason = COALESCE(NULLIF(?, ''), return_reason), raw = COALESCE(?, raw)
              WHERE id = ?`,
         );
 
         // A fetch from the start: a stored booking takes the connector's mark and its texts
-        const storedId = db.prepare("SELECT id FROM transactions WHERE account_id = ? AND fingerprint = ?");
         const takeMark = db.prepare(
-            `UPDATE transactions SET booking_text = ?, counterparty_name = COALESCE(NULLIF(?, ''), counterparty_name),
-                raw = json_set(COALESCE(raw, '{}'), '$.transfer', ?) WHERE id = ?`,
+            `UPDATE transactions SET booking_text = ?, counterparty_name = COALESCE(NULLIF(?, ''), counterparty_name), transfer = ?
+             WHERE account_id = ? AND fingerprint = ?`,
         );
+        // Stored before raw held the bank's data, or by a connector that sent none
+        const fillRaw = db.prepare("UPDATE transactions SET raw = ? WHERE account_id = ? AND fingerprint = ? AND raw IS NULL");
 
         const bookedFps = fingerprints(booked);
         // Numbered over the whole list as before, so that equal bookings keep their old fingerprint
@@ -311,7 +311,9 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
                 if (t.isReturn) markReturn.run(t.returnReason, accountId, fp);
                 if (t.counterpartyAccount || t.counterpartyBankCode) fillAccount.run(t.counterpartyAccount, t.counterpartyBankCode, accountId, fp);
                 if (t.customerReference || t.bankReference) fillReferences.run(refOf(t.customerReference), refOf(t.bankReference), accountId, fp);
-                if (options.refetchAll && t.transfer) takeMark.run(t.bookingText, t.counterpartyName, t.transfer, (storedId.get(accountId, fp) as { id: number }).id);
+                if (options.refetchAll && transferMark(t)) takeMark.run(t.bookingText, t.counterpartyName, transferMark(t), accountId, fp);
+                const raw = rawOf(t);
+                if (raw !== null) fillRaw.run(raw, accountId, fp);
                 return;
             }
             const earlierFp = earlierFps[i]!;
@@ -328,7 +330,7 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
             }
             const importedId = takeImported(t);
             if (importedId !== undefined) {
-                adoptImported.run(fp, t.valueDate, t.currency, t.counterpartyName, t.ultimateParty, t.counterpartyIban, t.remittance, t.endToEndId, t.bookingText, referenceOf(t), t.mandateId ?? "", t.creditorId ?? "", t.counterpartyBic ?? "", t.counterpartyAccount, t.counterpartyBankCode, refOf(t.customerReference), refOf(t.bankReference), t.isReturn ? 1 : 0, t.returnReason, rawOf(t), importedId);
+                adoptImported.run(fp, t.valueDate, t.currency, t.counterpartyName, t.ultimateParty, t.counterpartyIban, t.remittance, t.endToEndId, t.bookingText, referenceOf(t), t.mandateId ?? "", t.creditorId ?? "", t.counterpartyBic ?? "", t.counterpartyAccount, t.counterpartyBankCode, refOf(t.customerReference), refOf(t.bankReference), t.isReturn ? 1 : 0, t.returnReason, declinedMark(t), transferMark(t), rawOf(t), importedId);
                 const carried = successorOf(t);
                 if (carried && !hasCategory.get(importedId)) carryCategories(importedId, carried, t.amount);
                 if (carried) carryEdits(importedId, carried);

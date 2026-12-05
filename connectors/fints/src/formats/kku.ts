@@ -69,6 +69,7 @@ function hikkuBooking(el: Element): Transaction | null {
         remittance: lines.join(" "),
         bookingText: "Kartenumsatz",
         bankReference: text(el, 24).trim() || null,
+        raw: rawOf(el),
     };
 }
 
@@ -90,8 +91,12 @@ function dikkuBooking(el: Element): Transaction | null {
         remittance: [purpose, location].filter(Boolean).join(" "),
         bookingText: "Kartenumsatz",
         bankReference: text(el, 3).trim() || null,
+        raw: rawOf(el),
     };
 }
+
+/** The components of the booking group as text, as the bank sent them. */
+const rawOf = (el: Element): Transaction["raw"] => ({ format: "kku", data: el.map((_, i) => text(el, i)) });
 
 /** Amount without sign (wrt, tolerating a leading + or -); null if empty or unreadable. */
 function unsigned(el: Element | undefined, i: number): number | null {

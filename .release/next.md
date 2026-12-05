@@ -76,7 +76,8 @@ Nothing inside an HTML comment is published.
 - **Abgelehnte Zahlungen kommen mit:** Meldet eine Bank über PSD2 (etwa PayPal) eine Zahlung als abgelehnt oder
   abgebrochen, übernimmt MBM sie jetzt als gebuchte Ausgabe, wie die Bank sie geschickt hat. Die Details nennen es
   („Als abgelehnt gemeldet“), `ist:abgelehnt` findet alle. MBM verknüpft sie mit nichts und setzt keine Kategorie:
-  Mit einer Erstattung danach heben sich beide auf, hat sie kein Geld bewegt, löschst du sie. Bisher fehlte die
+  Abgelehnt heißt bei PayPal meist „ganz oder teilweise erstattet“: Zahlung und Erstattung bleiben stehen und
+  heben sich ganz oder teilweise auf. Löschen nur, wenn es keine Erstattung gibt und sie kein Geld bewegt hat. Bisher fehlte die
   Zahlung, und ihre Erstattung stand allein da. Nach dem Update ruft MBM jedes PSD2-Konto einmal ab seiner ältesten
   abgerufenen Buchung ab, damit die abgelehnten Zahlungen nachkommen (bei PayPal höchstens zwei Jahre zurück). Der
   Buchungstext „Erstattung zu abgelehnter Zahlung“ wird wieder PayPals „Erstattung“; eine Regel mit
@@ -102,6 +103,9 @@ Nothing inside an HTML comment is published.
   Details eines Umsatzes den aufklappbaren Abschnitt „Technische Werte“: alles, was MBM zu der Buchung
   gespeichert hat, mit den Namen der Datenbank, dazu `raw`, die Anteile an Kategorien und die Änderungen an
   Gegenseite und Zweck. „Als JSON kopieren“ legt alles in die Zwischenablage. Der Schalter ist anfangs aus.
+  `raw` enthält jetzt, was die Bank (PSD2, MT940, camt, Kreditkarte) oder die CSV-Datei zu der Buchung geliefert
+  hat, unverändert. Bisher war es eine Auswahl von Werten, die auch in eigenen Spalten stehen. Ältere Buchungen
+  bekommen es beim nächsten Abruf, solange die Bank sie noch liefert. Früher importierte Buchungen bleiben ohne.
 
 ### Verbessert
 

@@ -35,6 +35,14 @@ describe("MT940", () => {
         expect(b).toMatchObject({ amount: 300, valueDate: "2026-01-02", bookingDate: "2025-12-31" });
     });
 
+    it("keeps the fields :61: and :86: of each booking as raw data, as they came", () => {
+        const text = [":60F:C261231EUR0,", ":61:2612310102RC10,5NTRFNONREF", ":86:117?00STORNO?20Rueck", "buchung", ":61:2601021231RD3,NTRFNONREF", ":62F:C260102EUR0,", ":86:Kontoinfo", "-"].join("\n");
+        const [a, b] = parseMt940(text, "booked");
+        expect(a!.raw).toEqual({ format: "mt940", data: ":61:2612310102RC10,5NTRFNONREF\n:86:117?00STORNO?20Rueck\nbuchung" });
+        // The :86: after the closing balance belongs to the statement
+        expect(b!.raw).toEqual({ format: "mt940", data: ":61:2601021231RD3,NTRFNONREF" });
+    });
+
     it("recognizes returns by mark, business code and text, and keeps the reason as sent", () => {
         const text = [
             ":60F:C261030EUR100,",
@@ -131,6 +139,11 @@ describe("camt.052", () => {
         const [debit] = parseCamt(CAMT_PAGE_2, "booked");
         expect(debit).toMatchObject({ amount: -4299, counterpartyName: "Stadtwerke Musterstadt", counterpartyIban: "DE44500105175407324931", endToEndId: null, mandateId: "M-77", creditorId: "DE98ZZZ09999999999", remittance: "Abschlag Strom November" });
         expect(salary!.customerReference).toBeNull();
+    });
+
+    it("keeps the entry Ntry as raw data", () => {
+        const [salary] = parseCamt(CAMT_PAGE_1, "booked");
+        expect(salary!.raw).toMatchObject({ format: "camt", data: { AcctSvcrRef: "REF-A", CdtDbtInd: "CRDT" } });
     });
 
     it("reads the customer reference from KREF in the remittance", () => {
@@ -249,6 +262,8 @@ describe("credit card statement", () => {
         const st = parseCardStatement(s!);
         expect(st.balance).toEqual({ cents: -31250, currency: "EUR", date: "2026-11-15" });
         expect(st.transactions).toEqual([expect.objectContaining({ bookingDate: "2026-11-03", amount: -5400, counterpartyName: "Buchhandlung", remittance: "BUCHHANDLUNG", bankReference: "KK1" })]);
+        // The components of the booking as raw data
+        expect(st.transactions[0]!.raw).toEqual({ format: "kku", data: ["4111000000001234", "20261103", "20261103", "", "20261103", "", "", "", "", "54,", "EUR", "D", "BUCHHANDLUNG", "", "", "", "", "", "", "", "DE", "Buchhandlung", "", "J", "KK1"] });
     });
 
     it("reads DIKKU with its own booking layout and a signed balance", () => {

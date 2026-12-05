@@ -31,7 +31,7 @@ export interface QueryRow {
     counter_created?: number;
     partner_created?: number | null;
     partner_account_id?: number | null;
-    /** For `ist:abgelehnt`: the connector's mark `declined` from raw; null without one. */
+    /** For `ist:abgelehnt`: the connector's mark `declined`; "" or null without one. */
     declined?: string | null;
 }
 

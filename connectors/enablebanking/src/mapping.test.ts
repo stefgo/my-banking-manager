@@ -127,6 +127,8 @@ describe("connectorTransaction", () => {
                 bankReference: "1AB23456CD789012E",
             }),
         });
+        // What the bank sent stays as it came
+        expect(m.kind === "ok" && m.tx.raw).toEqual({ format: "enablebanking", data: shop });
     });
 
     it("names a credit by the debtor's e-mail when the name is missing", () => {

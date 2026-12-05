@@ -119,6 +119,7 @@ function entry(n: unknown, fallback: "booked" | "pending", ownIban: string): Tra
         status,
         bookingText: str(at(n, "AddtlNtryInf")),
         bankReference: cleanRef(str(at(n, "AcctSvcrRef"))),
+        raw: { format: "camt", data: n },
     };
     if (!t.bookingDate) return null;
 
