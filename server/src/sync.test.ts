@@ -346,6 +346,32 @@ describe("fetching", () => {
         expect(fromOf()).toBe(daysAgo(54).slice(0, 10));
     });
 
+    it("reaches back once to the day an account is to be fetched from again, then as usual", async () => {
+        const { ids } = await setUpAccess();
+        const db = t.vault.database;
+        const fromOf = () => fc.received.filter((r) => r.route === "transactions").at(-1)?.body.from as string | undefined;
+        const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+        giroTxs = [tx({ amount: -700, remittance: "Zinsen", bookingDate: daysAgo(5).slice(0, 10) })];
+        await api("POST", "/api/sync", { accountId: ids.giro });
+        await waitFor((r) => r[0]?.status === "done");
+
+        // A day later than the usual start does not shorten it
+        db.prepare("UPDATE accounts SET transactions_fetched_at = ?, refetch_from = ? WHERE id = ?").run(daysAgo(3), daysAgo(10).slice(0, 10), ids.giro);
+        await api("POST", "/api/sync", { accountId: ids.giro });
+        await waitFor((r) => r.filter((x) => x.status === "done").length === 2);
+        expect(fromOf()).toBe(daysAgo(17).slice(0, 10));
+
+        db.prepare("UPDATE accounts SET transactions_fetched_at = ?, refetch_from = '2026-01-15' WHERE id = ?").run(daysAgo(3), ids.giro);
+        await api("POST", "/api/sync", { accountId: ids.giro });
+        await waitFor((r) => r.filter((x) => x.status === "done").length === 3);
+        expect(fromOf()).toBe("2026-01-15");
+        expect(db.prepare("SELECT refetch_from AS rf FROM accounts WHERE id = ?").get(ids.giro)).toEqual({ rf: null });
+
+        await api("POST", "/api/sync", { accountId: ids.giro });
+        await waitFor((r) => r.filter((x) => x.status === "done").length === 4);
+        expect(fromOf()).not.toBe("2026-01-15");
+    });
+
     it("corrects a batch stored under its first item, once and with its category", async () => {
         const { ids } = await setUpAccess();
         const first = { counterpartyIban: "DE89370400440532013000", remittance: "Rechnung 1", endToEndId: "E-1" };

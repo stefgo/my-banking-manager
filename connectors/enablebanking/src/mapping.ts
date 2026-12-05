@@ -221,10 +221,18 @@ function paypalTransfer(t: EbTransaction, debit: boolean): (Pick<ConnectorTransa
     return null;
 }
 
-/** One booking; rejected, cancelled and scheduled ones move no money and are left out. */
+/** Statuses of a payment the bank did not carry out: it comes as booked with the mark `declined`. */
+const DECLINED: Record<string, "rejected" | "cancelled"> = { RJCT: "rejected", CNCL: "cancelled" };
+
+/**
+ * One booking. Rejected and cancelled ones come as booked with the mark `declined`, as the bank sent
+ * them: whether they moved money is up to the user (plans/paypal-abgelehnte-zahlungen.md).
+ * Scheduled ones and other statuses are left out.
+ */
 export function connectorTransaction(t: EbTransaction, accountCurrencyCode: string, today: string): MappedTransaction {
     const status = text(t.status).toUpperCase();
-    if (status !== "BOOK" && status !== "PDNG" && status !== "HOLD") return { kind: "skipped" };
+    const declined = DECLINED[status] ?? null;
+    if (status !== "BOOK" && status !== "PDNG" && status !== "HOLD" && !declined) return { kind: "skipped" };
     const currency = text(t.transaction_amount?.currency).toUpperCase();
     if (currency && currency !== accountCurrencyCode) return { kind: "foreign_currency" };
     const cents = decimalToCents(t.transaction_amount?.amount);
@@ -246,7 +254,7 @@ export function connectorTransaction(t: EbTransaction, accountCurrencyCode: stri
             valueDate: dateOf(t.value_date),
             amount,
             currency: currency || accountCurrencyCode,
-            status: status === "BOOK" ? "booked" : "pending",
+            status: status === "BOOK" || declined ? "booked" : "pending",
             counterpartyName: name || email,
             ultimateParty: "",
             counterpartyIban: text(account?.iban).replace(/\s/g, "").toUpperCase() || null,
@@ -265,6 +273,7 @@ export function connectorTransaction(t: EbTransaction, accountCurrencyCode: stri
             returnReason: "",
             replaces: null,
             transfer: own?.transfer ?? null,
+            declined,
             voided: null,
             ...(own ? { bookingText: own.bookingText } : {}),
             ...(own?.counterpartyName ? { counterpartyName: own.counterpartyName } : {}),
@@ -272,31 +281,9 @@ export function connectorTransaction(t: EbTransaction, accountCurrencyCode: stri
     };
 }
 
-/** How far back a refund looks for the rejected payment it may give back (seen: up to 25 days). */
-export const VOID_REFUND_DAYS = 45;
-
-const partyKey = (party: EbParty | null | undefined): string => (text(party?.name) || text(party?.contact_details?.email_address)).toLowerCase();
-const dayNumber = (date: string): number => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
-
-/**
- * All bookings of one answer. Rejected and cancelled payments stay out (they moved no money that
- * stays booked). A credit of the same counterparty and amount on or up to 45 days after one of them
- * may give it back: it gets the hint `voided` with that payment's day and status. Only a hint,
- * found by a time window; its texts stay as PayPal sent them (plans/paypal-e9.md).
- * `from` leaves out what lies before it: the answer reaches back further only to see such payments.
- */
+/** All bookings of one answer; `from` leaves out what lies before it. */
 export function connectorTransactions(list: EbTransaction[], accountCurrencyCode: string, today: string, from?: string): { transactions: ConnectorTransaction[]; foreignCurrency: number } {
-    const voids = list
-        .filter((t) => ["RJCT", "CNCL"].includes(text(t.status).toUpperCase()) && text(t.credit_debit_indicator).toUpperCase() === "DBIT")
-        .map((t) => ({
-            key: partyKey(t.creditor),
-            cents: decimalToCents(t.transaction_amount?.amount),
-            date: dateOf(t.booking_date) ?? dateOf(t.transaction_date) ?? dateOf(t.value_date),
-            status: text(t.status).toUpperCase() === "CNCL" ? ("cancelled" as const) : ("rejected" as const),
-            used: false,
-        }))
-        .filter((v) => v.key && v.cents !== null && v.date);
-    const transactions: { tx: ConnectorTransaction; key: string }[] = [];
+    const transactions: ConnectorTransaction[] = [];
     let foreignCurrency = 0;
     for (const t of list) {
         const m = connectorTransaction(t, accountCurrencyCode, today);
@@ -304,16 +291,7 @@ export function connectorTransactions(list: EbTransaction[], accountCurrencyCode
         const date = m.kind === "ok" ? m.tx.bookingDate : (dateOf(t.booking_date) ?? dateOf(t.transaction_date) ?? today);
         if (from && date < from) continue;
         if (m.kind === "foreign_currency") foreignCurrency++;
-        else transactions.push({ tx: m.tx, key: partyKey(t.debtor) });
+        else transactions.push(m.tx);
     }
-    // Oldest refunds first, so that each rejected payment goes to its earliest one; the answer keeps the bank's order
-    const credits = transactions.filter(({ tx }) => tx.amount > 0 && !tx.transfer).sort((a, b) => a.tx.bookingDate.localeCompare(b.tx.bookingDate));
-    for (const { tx, key } of credits) {
-        const day = dayNumber(tx.bookingDate);
-        const voided = voids.find((v) => !v.used && v.key === key && Math.abs(v.cents!) === tx.amount && day - dayNumber(v.date!) >= 0 && day - dayNumber(v.date!) <= VOID_REFUND_DAYS);
-        if (!voided) continue;
-        voided.used = true;
-        tx.voided = { date: voided.date!, status: voided.status };
-    }
-    return { transactions: transactions.map((x) => x.tx), foreignCurrency };
+    return { transactions, foreignCurrency };
 }

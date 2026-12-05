@@ -258,27 +258,29 @@ Taucht später doch ein Beleg auf, etwa eine Lastschrift, die eine [Regel für
 PayPal](konten.md#abbuchungen-von-girokonto-und-karte) bucht, entferne den Ausgleich selbst. MBM erkennt
 das noch nicht.
 
-## Erstattung zu einer abgelehnten Zahlung?
+## Abgelehnte Zahlung
 
-Meldet PayPal eine Zahlung als abgelehnt oder abgebrochen, übernimmt MBM sie nicht, denn sie hat kein
-Geld bewegt. Kommt danach eine Gutschrift derselben Gegenseite über denselben Betrag, am selben Tag oder
-bis 45 Tage später, könnte sie diese Zahlung zurückgeben. Sicher ist das nicht: MBM schließt es nur aus
-Gegenseite, Betrag und Zeit. Deshalb zeigt es in den Details der Gutschrift nur den Hinweis **Zu einer
-abgelehnten Zahlung?** mit dem Tag der Zahlung und setzt nichts, weder Kategorie noch Verknüpfung.
+Meldet die Bank eine Zahlung als abgelehnt oder abgebrochen, übernimmt MBM sie trotzdem als gebuchte
+Ausgabe, so wie die Bank sie geschickt hat. Bei PayPal kommt das etwa vor, wenn du mit der Karte bezahlt
+hast und der Händler am selben Tag erstattet: PayPal meldet die Zahlung als abgelehnt, die Erstattung als
+gewöhnliche Gutschrift, und auf der Karte erscheint keins von beiden. In den Details der Zahlung steht
+dann **Als abgelehnt gemeldet** bzw. **Als abgebrochen gemeldet**.
 
-![Details einer Gutschrift mit dem Hinweis „Zu einer abgelehnten Zahlung?“](../assets/screenshots/umsatz-abgelehnt-dark.png)
+![Details einer Zahlung mit dem Abschnitt „Als abgelehnt gemeldet“](../assets/screenshots/umsatz-abgelehnt-dark.png)
 
-- **Zahlungen über denselben Betrag zeigen** öffnet die Umsätze des Kontos mit den Ausgaben über
-  denselben Betrag in den 45 Tagen davor. Die Suche nennt keinen Namen, denn eine importierte Datei
-  schreibt die Gegenseite oft anders als der Abruf.
-- **Gibt es eine gebuchte Zahlung dazu,** ist die Gutschrift eine gewöhnliche Erstattung. Gib ihr die
-  Kategorie des Kaufs, dann heben sich beide in den Auswertungen auf.
-- **Gibt es keine,** hat die Gutschrift kein Gegenstück. Ohne Kategorie zählt sie als Einnahme, mit einer
-  Kategorie, die nicht in Auswertungen zählt, etwa „Umbuchung“, zählt sie nicht.
+Ob die Zahlung Geld bewegt hat, entscheidest du. MBM verknüpft sie mit nichts und gibt ihr keine
+Kategorie:
 
-`ist:abgelehnt` in der [Suche](#suche) findet alle Gutschriften mit diesem Hinweis; in Regeln geht das
-wie jedes `ist:` nicht. Umsätze aus einem [CSV-Import](import.md) haben den Hinweis nie, die Datei sagt
-darüber nichts. Bei Gutschriften, die MBM schon früher erkannt hatte, fehlt der Tag der Zahlung.
+- **Mit Erstattung danach** (wie oben): Gib beiden dieselbe Kategorie, dann heben sie sich in den
+  Auswertungen auf. Im Saldo heben sie sich ohnehin auf.
+- **Ohne Erstattung**, etwa weil die Bank die Zahlung wirklich abgelehnt hat: Dann hat sie kein Geld
+  bewegt. Lösche sie; gelöscht bleibt sie gelöscht, auch beim nächsten Abruf.
+- **Mit einer zweiten, gebuchten Zahlung** über denselben Betrag, etwa nach einem neuen Versuch: Lösche
+  die, die kein Geld bewegt hat.
+
+`ist:abgelehnt` in der [Suche](#suche) findet alle Zahlungen, die die Bank so gemeldet hat; in Regeln geht
+das wie jedes `ist:` nicht. Umsätze aus einem [CSV-Import](import.md) haben die Markierung nie, die Datei
+sagt darüber nichts.
 
 ## Filter
 
@@ -373,7 +375,7 @@ Das ⓘ daneben zeigt die ganze Syntax.
 | `ist:verknüpft` | nur Umsätze mit [Gegenbuchung](#umsätze-verknüpfen) |
 | `ist:autoverknüpft` | nur Umsätze, die MBM [selbst verknüpft](#automatisch-beim-abruf) hat |
 | `ist:ausgeglichen` | nur [ausgeglichene Umsätze](#mit-unbekannter-buchung-ausgleichen) und ihre Ausgleiche |
-| `ist:abgelehnt` | nur Gutschriften, die [zu einer abgelehnten Zahlung](#erstattung-zu-einer-abgelehnten-zahlung) gehören könnten |
+| `ist:abgelehnt` | nur Zahlungen, die die Bank [als abgelehnt oder abgebrochen](#abgelehnte-zahlung) gemeldet hat |
 | `>50` · `<=12,99` · `<-100` | Betrag; negativ heißt Ausgabe |
 | `datum:3.2026` · `datum>=1.3.2026` | im März 2026, ab dem 1. März 2026 |
 | `datum:-30t` · `-2w` · `-3m` · `-1j` | letzte 30 Tage, 2 Wochen, 3 Monate, 1 Jahr |

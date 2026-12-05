@@ -8,7 +8,7 @@ import { z } from "zod";
 import { connectorRoutes, type ConnectorError, type ConnectorRouteDef, type ConnectorRoutes, type Psd2Credentials, type Psd2Login } from "@mbm/shared";
 import { createClient, EnableBankingError, type Client, type ClientOptions } from "../client.js";
 import { readPrivateKey } from "../jwt.js";
-import { connectorAccount, connectorBalance, connectorTransactions, distinctNames, storedAccount, VOID_REFUND_DAYS, type EbAccount, type EbBalance, type EbTransaction } from "../mapping.js";
+import { connectorAccount, connectorBalance, connectorTransactions, distinctNames, storedAccount, type EbAccount, type EbBalance, type EbTransaction } from "../mapping.js";
 import { addSession, allAccounts, latestEnd, parseState, serializeState, sessionEnd, type State, type StoredSession } from "../state.js";
 
 export interface ApiOptions {
@@ -237,8 +237,6 @@ export function buildApi(o: ApiOptions): { app: FastifyInstance } {
         const api = client(body.login);
         const headers = psuHeaders(state, body.psu);
         const raw: EbTransaction[] = [];
-        // Reaches back further than asked, to see the rejected payment a refund gives back
-        const lookBack = body.from ? new Date(Date.parse(`${body.from}T00:00:00Z`) - VOID_REFUND_DAYS * 86_400_000).toISOString().slice(0, 10) : undefined;
         let continuationKey: string | undefined;
         let pages = 0;
         do {
@@ -246,7 +244,7 @@ export function buildApi(o: ApiOptions): { app: FastifyInstance } {
                 `/accounts/${encodeURIComponent(account.uid)}/transactions`,
                 {
                     // Without a start: as far back as the bank allows (first fetch after an approval).
-                    ...(lookBack ? { date_from: lookBack } : { strategy: "longest" }),
+                    ...(body.from ? { date_from: body.from } : { strategy: "longest" }),
                     ...(continuationKey ? { continuation_key: continuationKey } : {}),
                 },
                 headers,

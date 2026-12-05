@@ -27,6 +27,7 @@ export const emptyTransaction = (): Transaction => ({
     returnReason: "",
     replaces: null,
     transfer: null,
+    declined: null,
     voided: null,
 });
 

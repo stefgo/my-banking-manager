@@ -130,7 +130,8 @@ widerrufen.
   damit du danach suchen kannst. Die PayPal-Transaktionsnummer steht in den Details als
   Bankreferenz.
 - Als **Umsatzart** „Zahlung“, „Erstattung“, „Rückzahlung Später bezahlen“ oder „Auszahlung auf
-  Bankkonto“. Abgelehnte und stornierte Zahlungen übernimmt MBM nicht.
+  Bankkonto“. Zahlungen, die PayPal als abgelehnt oder abgebrochen meldet, übernimmt MBM als gebuchte
+  Ausgabe mit einem [Hinweis](umsaetze.md#abgelehnte-zahlung); ob sie Geld bewegt haben, entscheidest du.
 - **Nur Euro.** Umsätze in einer anderen Währung übernimmt MBM nicht und sagt beim Abruf, wie viele
   es waren.
 - **Nicht, woher das Geld kam.** PayPal meldet die Zahlung an den Händler, aber nicht die Abbuchung
@@ -197,8 +198,9 @@ Diese Buchungen sind weder Einnahme noch Ausgabe. Gib ihnen über eine
 - die **Rückzahlung Später bezahlen**: Gezählt wird der Kauf, am Tag des Kaufs
 - die **Auszahlung auf Bankkonto**
 
-Eine Gutschrift, die zu einer **abgelehnten Zahlung** gehören könnte, trägt in den Details einen
-[Hinweis](umsaetze.md#erstattung-zu-einer-abgelehnten-zahlung). Ob sie zählt, entscheidest du dort.
+Eine Zahlung, die PayPal als **abgelehnt** gemeldet hat, steht als Ausgabe da. Hat sie kein Geld bewegt,
+löschst du sie; mit einer Erstattung danach heben sich beide auf ([Abgelehnte
+Zahlung](umsaetze.md#abgelehnte-zahlung)).
 
 !!! note "Nach dem Update"
 
