@@ -2,9 +2,9 @@
 // bookings of the PayPal accounts and of the FinTS current accounts and credit cards, and tells
 // which features find PayPal's debits there, how far they lie from the payment, how repayments of
 // "Pay in 30 days" are fetched, where refunds go, what is linked already, which rules hit these
-// bookings and which PayPal account each mandate and card belongs to; for E9 (plans/paypal-e9.md)
-// where the money of the refunds of rejected payments came from; and what came from a fetch and
-// what from a CSV import. The output holds counts, day spans,
+// bookings and which PayPal account each mandate and card belongs to; which payments PayPal reported
+// as rejected and what lies around them (plans/paypal-abgelehnte-zahlungen.md); and what came from a
+// fetch and what from a CSV import. The output holds counts, day spans,
 // shares and ids only: never names, shops, purposes, amounts, dates, IBANs, mandates or references.
 // Used by paypal-info; reads nothing itself.
 
@@ -35,8 +35,8 @@ export interface Row {
     isReturn: boolean;
     /** The connector's mark of a move of PayPal's own: repayment, credit, payout; refund from older connectors. */
     transfer: string | null;
-    /** The connector's hint at a rejected or cancelled payment this credit may give back. */
-    voided: boolean;
+    /** The connector's mark of a payment the bank reported as rejected or cancelled. */
+    declined: "rejected" | "cancelled" | null;
     /** Set on a booking MBM worked out for a PayPal payment. */
     fundingOfId: number | null;
     counterId: number | null;
@@ -78,11 +78,10 @@ export const WINDOWS = {
     payment: { min: -1, max: 14 },
     repayment: { min: -2, max: 10 },
     refund: { min: 0, max: 14 },
-    /**
-     * From the refund of a rejected payment to a bank debit of the same amount: the payment lies up to
-     * 45 days before the refund (as the connector looks), its debit up to 14 days after the payment.
-     */
-    voided: { min: -45, max: 14 },
+    /** From a rejected payment to a refund of the same amount, as the connector used to look. */
+    declinedRefund: { min: 0, max: 45 },
+    /** From a rejected payment to a booked one of the same amount: the one a refund gives back, or a new try. */
+    declinedBooked: { min: -45, max: 14 },
 } as const;
 
 /** Days added to the longest distance seen for the waiting time of Baustein 3. */
@@ -131,7 +130,7 @@ function distribution(lags: number[]): string {
 
 // ---------- Kinds ----------
 
-type PaypalKind = "payment" | "refund" | "income" | "repayment" | "credit" | "payout" | "refund_rejected" | "derived" | "created";
+type PaypalKind = "payment" | "refund" | "income" | "repayment" | "credit" | "payout" | "declined" | "derived" | "created";
 
 const PAYPAL_KIND_TEXT: Record<PaypalKind, string> = {
     payment: "Zahlung",
@@ -140,7 +139,7 @@ const PAYPAL_KIND_TEXT: Record<PaypalKind, string> = {
     repayment: "Rückzahlung „Später bezahlen“",
     credit: "Kredit „Später bezahlen“",
     payout: "Auszahlung",
-    refund_rejected: "Erstattung zu abgelehnter Zahlung",
+    declined: "als abgelehnt gemeldete Zahlung",
     derived: "von MBM errechnet",
     created: "von MBM angelegt",
 };
@@ -149,7 +148,7 @@ function paypalKind(r: Row): PaypalKind {
     if (r.fundingOfId !== null) return "derived";
     if (r.counterCreated) return "created";
     if (r.transfer === "repayment" || r.transfer === "credit" || r.transfer === "payout") return r.transfer;
-    if (r.voided || r.transfer === "refund") return "refund_rejected";
+    if (r.declined) return "declined";
     if (r.amount < 0) return "payment";
     // PayPal's German files call a refund received "Rückzahlung" as well; its repayments of Pay in 30 days carry the mark above
     return /erstattung|rückzahlung|refund/i.test(r.bookingText) ? "refund" : "income";
@@ -439,7 +438,6 @@ export function analyse(input: Input): string[] {
     }
     line("Erstattungen", refunds.length);
     line("Verbleib", listing(refundTo));
-    line("Erstattungen zu abgelehnten Zahlungen", real.filter((p) => p.kind === "refund_rejected").length);
 
     // ---------- H ----------
     head("H — Belastungen ohne passende Zahlung");
@@ -560,62 +558,36 @@ export function analyse(input: Input): string[] {
     line("Zuordnung", verdicts.join("; ") || "–");
 
     // ---------- N ----------
-    head("N — Erstattungen zu abgelehnten Zahlungen (E9)");
-    const voidedRefunds = real.filter((p) => p.kind === "refund_rejected");
-    line("Erstattungen zu abgelehnten Zahlungen", voidedRefunds.length);
-    /** Bank debits that belong to something else: a booked payment (pair) or a repayment. */
-    const taken = new Set([...pairs.map((p) => p.bank.row.id), ...repaymentBank]);
-    const voidedWhere = new Map<string, number>();
-    const voidedVerdict = new Map<string, number>();
-    const voidedDebits = new Map<string, number>();
-    const voidedLags: number[] = [];
-    const voidedLinks = new Map<string, number>();
-    const voidedCategory = new Map<string, number>();
-    const voidedOwnLink = new Map<string, number>();
-    const voidedAnyName = new Map<string, number>();
-    let otherPayment = 0;
-    let takenOnly = 0;
-    for (const r of voidedRefunds) {
-        // Forwarded to the card or the current account, as other refunds
-        const found = credits.filter((b) => b.row.amount === r.row.amount && inWindow(b.day - r.day, WINDOWS.refund) && !forwarded.has(b.row.id));
-        const to = found.find((b) => b.kind === "card") ?? found.find((b) => b.kind === "giro");
-        if (to) forwarded.add(to.row.id);
-        bump(voidedWhere, to ? (to.kind === "card" ? "an die Karte weitergeleitet" : "aufs Girokonto weitergeleitet") : "im Guthaben geblieben");
-        // A debit of the same amount around it: the money of the rejected payment taken from the bank?
-        const near = debits.filter((b) => -b.row.amount === r.row.amount && inWindow(b.day - r.day, WINDOWS.voided));
-        const free = near.filter((b) => !taken.has(b.row.id));
-        if (near.length && !free.length) takenOnly++;
-        bump(voidedDebits, `${oneOrMore(free.length)}${free.length ? ` (${[...new Set(free.map((b) => (b.kind === "giro" ? "Girokonto" : "Karte")))].join("/")})` : ""}`);
-        const linkOf = (b: BankBooking) => {
-            const partner = b.row.counterId === null ? undefined : byId.get(b.row.counterId);
-            return !partner ? "unverknüpft" : partner.counterCreated && kindOf.get(partner.accountId) === "paypal" ? "mit angelegter Gegenbuchung im PayPal-Konto" : "mit etwas anderem verknüpft";
-        };
-        for (const b of free) {
-            voidedLags.push(b.day - r.day);
-            bump(voidedLinks, linkOf(b));
+    head("N — Als abgelehnt gemeldete Zahlungen");
+    const declined = real.filter((p) => p.kind === "declined");
+    const declinedStatus = new Map<string, number>();
+    const declinedVerdict = new Map<string, number>();
+    const declinedDebits = new Map<string, number>();
+    const declinedCategory = new Map<string, number>();
+    const declinedRefundLags: number[] = [];
+    const usedRefunds = new Set<number>();
+    for (const d of declined) {
+        bump(declinedStatus, d.row.declined === "cancelled" ? "abgebrochen" : "abgelehnt");
+        // A refund of the same amount in the account after it, whatever the name (file and fetch write names apart)
+        const refund = refunds.find((r) => r.row.accountId === d.row.accountId && r.row.amount === -d.row.amount && inWindow(r.day - d.day, WINDOWS.declinedRefund) && !usedRefunds.has(r.row.id));
+        if (refund) {
+            usedRefunds.add(refund.row.id);
+            declinedRefundLags.push(refund.day - d.day);
         }
-        const created = free.some((b) => linkOf(b) === "mit angelegter Gegenbuchung im PayPal-Konto");
-        bump(voidedVerdict, to ? "weitergeleitet" : created ? "Belastung mit angelegter Gegenbuchung" : free.length ? "Belastung ohne angelegte Gegenbuchung" : "im Guthaben, ohne Belastung");
-        // A booked payment to the same counterparty and amount before it: then the payment was not rejected after all
-        if (payments.some((p) => p.party && p.party === compact(r.row.counterparty || r.row.ultimateParty) && -p.row.amount === r.row.amount && inWindow(r.day - p.day, { min: 0, max: -WINDOWS.voided.min }))) otherPayment++;
-        // What the button of E9 would show: debits of the same amount in the account, up to 45 days before, whatever the name
-        const sameAmount = payments.filter((p) => p.row.accountId === r.row.accountId && -p.row.amount === r.row.amount && inWindow(r.day - p.day, { min: 0, max: -WINDOWS.voided.min }));
-        const sources = [...new Set(sameAmount.map((p) => sourceText(p.row.source)))].sort();
-        bump(voidedAnyName, sameAmount.length ? `${oneOrMore(sameAmount.length)} (${sources.join(" und ")})` : "keiner");
-        bump(voidedCategory, r.row.categoryCounts === null ? "ohne Kategorie" : r.row.categoryCounts ? "zählt in Auswertungen" : "zählt nicht in Auswertungen");
-        const own = r.row.counterId === null ? undefined : byId.get(r.row.counterId);
-        bump(voidedOwnLink, !own ? "unverknüpft" : own.counterCreated ? "mit von MBM angelegter Buchung" : "mit vorhandener Buchung");
+        // A booked payment of the same amount around it: the one the refund gives back, or a new try
+        const booked = payments.some((p) => p.row.accountId === d.row.accountId && p.row.amount === d.row.amount && inWindow(p.day - d.day, WINDOWS.declinedBooked));
+        bump(declinedVerdict, refund ? (booked ? "Erstattung und gebuchte Zahlung (doppelt?)" : "Erstattung, keine gebuchte Zahlung") : booked ? "gebuchte Zahlung, keine Erstattung (neuer Versuch?)" : "weder noch (kein Geld bewegt?)");
+        // A debit of the same amount at the bank: then money moved after all
+        const debit = debits.find((b) => b.row.amount === d.row.amount && inWindow(b.day - d.day, WINDOWS.payment));
+        bump(declinedDebits, debit ? (debit.kind === "card" ? "auf der Karte" : "im Girokonto") : "keine");
+        bump(declinedCategory, d.row.categoryCounts === null ? "ohne Kategorie" : d.row.categoryCounts ? "zählt in Auswertungen" : "zählt nicht in Auswertungen");
     }
-    line("Verbleib", listing(voidedWhere));
-    line(`Belastung gleichen Betrags (${WINDOWS.voided.min} bis +${WINDOWS.voided.max} Tage)`, listing(voidedDebits));
-    line("  Tage der Belastung nach der Erstattung", distribution(voidedLags));
-    line("  diese Belastungen", listing(voidedLinks));
-    line("  nur Belastungen mit eigener Zahlung", takenOnly);
-    line("gebuchte Zahlung gleicher Gegenseite davor", otherPayment);
-    line("Zahlung gleichen Betrags davor, ohne Name", listing(voidedAnyName));
-    line("Kategorie der Erstattung", listing(voidedCategory));
-    line("Erstattung selbst", listing(voidedOwnLink));
-    line("Buchungstext „Erstattung zu abgelehnter …“", voidedRefunds.filter((p) => /zu abgelehnter/i.test(p.row.bookingText)).length);
+    line("Zahlungen", declined.length);
+    line("Status", listing(declinedStatus));
+    line("Was dabei liegt", listing(declinedVerdict));
+    line(`  Tage bis zur Erstattung (${WINDOWS.declinedRefund.min} bis ${WINDOWS.declinedRefund.max})`, distribution(declinedRefundLags));
+    line(`Belastung gleichen Betrags (${WINDOWS.payment.min} bis +${WINDOWS.payment.max} Tage)`, listing(declinedDebits));
+    line("Kategorie", listing(declinedCategory));
 
     // ---------- O ----------
     head("O — Importierte PayPal-Buchungen: wo steht PayPals „Typ“?");
@@ -664,7 +636,7 @@ export function analyse(input: Input): string[] {
     line("Erstattungen", listing(refundTo));
     line("Umfang E6", `${derived.length} errechnete Abbuchungen, ${debits.filter((b) => b.row.counterId !== null && byId.get(b.row.counterId)?.fundingOfId != null).length} Verknüpfungen zu lösen`);
     line("Zielkonto der Gegenbuchung", verdicts.join("; ") || "–");
-    line("E9", listing(voidedVerdict));
+    line("Als abgelehnt gemeldet", listing(declinedVerdict));
     const ppSources = new Map<string, number>();
     for (const p of paypal) bump(ppSources, sourceText(p.row.source));
     line("Herkunft der PayPal-Buchungen", listing(ppSources));

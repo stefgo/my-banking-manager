@@ -73,13 +73,14 @@ Nothing inside an HTML comment is published.
   Auswahlleiste. MBM bucht im selben Konto den entgegengesetzten Betrag als „Unbekannt“ und verknüpft beide. Der
   Saldo bleibt der der Bank, der Verlauf davor stimmt; der Umsatz behält seine Kategorie, der Ausgleich bekommt eine,
   die nicht in Auswertungen zählt. Nur bei Konten mit Saldo von der Bank. `ist:ausgeglichen` findet beide Seiten.
-- **Erstattung zu abgelehnter Zahlung nur noch als Hinweis:** Kommt bei PayPal eine Gutschrift derselben Gegenseite
-  über denselben Betrag bis 45 Tage nach einer abgelehnten oder abgebrochenen Zahlung, zeigen die Details der
-  Gutschrift „Zu einer abgelehnten Zahlung?“ mit dem Tag der Zahlung und „Zahlungen über denselben Betrag zeigen“.
-  Ob sie zu einer gebuchten Zahlung gehört und zählt, entscheidest du. Der Buchungstext bleibt der von PayPal
-  („Erstattung“), auch bei den schon erkannten Gutschriften, die den Hinweis ohne Tag behalten. Eine Regel mit
-  `umsatzart:"erstattung zu abgelehnter"` trifft nichts mehr; vergebene Kategorien bleiben. `ist:abgelehnt` findet
-  diese Gutschriften.
+- **Abgelehnte Zahlungen kommen mit:** Meldet eine Bank über PSD2 (etwa PayPal) eine Zahlung als abgelehnt oder
+  abgebrochen, übernimmt MBM sie jetzt als gebuchte Ausgabe, wie die Bank sie geschickt hat. Die Details nennen es
+  („Als abgelehnt gemeldet“), `ist:abgelehnt` findet alle. MBM verknüpft sie mit nichts und setzt keine Kategorie:
+  Mit einer Erstattung danach heben sich beide auf, hat sie kein Geld bewegt, löschst du sie. Bisher fehlte die
+  Zahlung, und ihre Erstattung stand allein da. Nach dem Update ruft MBM jedes PSD2-Konto einmal ab seiner ältesten
+  abgerufenen Buchung ab, damit die abgelehnten Zahlungen nachkommen (bei PayPal höchstens zwei Jahre zurück). Der
+  Buchungstext „Erstattung zu abgelehnter Zahlung“ wird wieder PayPals „Erstattung“; eine Regel mit
+  `umsatzart:"erstattung zu abgelehnter"` trifft nichts mehr, vergebene Kategorien bleiben.
 - **Rücklastschrift entfernt angelegte Gegenbuchung:** Gibt die Bank eine Lastschrift zurück, für die MBM eine
   Gegenbuchung angelegt hat (von Hand oder per Regel), entfernt MBM diese, denn das Geld ist nie angekommen. Die
   Details der Lastschrift nennen das. Hast du die Gegenbuchung geändert, bleibt sie, und die Details bieten

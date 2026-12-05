@@ -134,10 +134,22 @@ describe("connectorTransaction", () => {
         expect(m.kind === "ok" && m.tx).toMatchObject({ amount: 500, counterpartyName: "erika@example.com", remittance: "", bookingText: "Erstattung" });
     });
 
-    it("leaves out bookings that move no money and counts other currencies", () => {
-        expect(connectorTransaction(rejected!, "EUR", TODAY)).toEqual({ kind: "skipped" });
-        expect(connectorTransaction({ ...shop!, status: "CNCL" }, "EUR", TODAY)).toEqual({ kind: "skipped" });
+    it("keeps rejected and cancelled payments as booked with the mark declined", () => {
+        const m = connectorTransaction(rejected!, "EUR", TODAY);
+        expect(m.kind === "ok" && m.tx).toMatchObject({ status: "booked", declined: "rejected", amount: -750, transfer: null, voided: null });
+        const c = connectorTransaction({ ...shop!, status: "CNCL" }, "EUR", TODAY);
+        expect(c.kind === "ok" && c.tx).toMatchObject({ status: "booked", declined: "cancelled", bookingText: "Zahlung" });
+        expect(connectorTransaction(shop!, "EUR", TODAY)).toMatchObject({ tx: { declined: null } });
+    });
+
+    it("takes the day of a rejected payment from the transaction date when the booking date is missing", () => {
+        const m = connectorTransaction({ ...shop!, status: "RJCT", booking_date: null, transaction_date: "2026-11-18", value_date: "2026-11-19" }, "EUR", TODAY);
+        expect(m.kind === "ok" && m.tx.bookingDate).toBe("2026-11-18");
+    });
+
+    it("leaves out scheduled bookings and counts other currencies", () => {
         expect(connectorTransaction({ ...shop!, status: "SCHD" }, "EUR", TODAY)).toEqual({ kind: "skipped" });
+        expect(connectorTransaction({ ...shop!, status: "INFO" }, "EUR", TODAY)).toEqual({ kind: "skipped" });
         expect(connectorTransaction(foreign!, "EUR", TODAY)).toEqual({ kind: "foreign_currency" });
     });
 
@@ -229,70 +241,31 @@ describe("connectorTransactions", () => {
         bank_transaction_code: { code: "PAYMENT", sub_code: sub },
     });
 
-    it("hints at the rejected or cancelled payment a refund of the same counterparty may give back, keeping PayPal's text", () => {
+    it("keeps a rejected payment and its refund apart, each as the bank sent it", () => {
         const { transactions } = connectorTransactions(
-            [
-                base("4", "2026-11-20", "CRDT", "BOOK", "Shop C", "REFUND"),
-                base("3", "2026-11-12", "CRDT", "BOOK", "Shop D", "REFUND"),
-                base("2", "2026-11-05", "DBIT", "RJCT", "Shop C"),
-                base("1", "2026-11-05", "DBIT", "CNCL", "Shop D"),
-            ],
+            [base("3", "2026-11-05", "CRDT", "BOOK", "Shop C", "REFUND"), base("2", "2026-11-05", "DBIT", "RJCT", "Shop C"), base("1", "2026-11-04", "DBIT", "CNCL", "Shop D")],
             "EUR",
             TODAY,
         );
-        expect(transactions.map((t) => [t.bankReference, t.transfer, t.bookingText, t.voided])).toEqual([
-            ["4", null, "Erstattung", { date: "2026-11-05", status: "rejected" }],
-            ["3", null, "Erstattung", { date: "2026-11-05", status: "cancelled" }],
+        expect(transactions.map((t) => [t.bankReference, t.amount, t.status, t.declined, t.bookingText, t.voided])).toEqual([
+            ["3", 1500, "booked", null, "Erstattung", null],
+            ["2", -1500, "booked", "rejected", "Zahlung", null],
+            ["1", -1500, "booked", "cancelled", "Zahlung", null],
         ]);
     });
 
-    it("leaves a refund alone without such a payment: other counterparty, other amount, before it or too late", () => {
-        const { transactions } = connectorTransactions(
-            [
-                base("5", "2026-12-30", "CRDT", "BOOK", "Shop C", "REFUND"),
-                base("4", "2026-11-04", "CRDT", "BOOK", "Shop C", "REFUND"),
-                { ...base("3", "2026-11-06", "CRDT", "BOOK", "Shop C", "REFUND"), transaction_amount: { currency: "EUR", amount: "14.00" } },
-                base("2", "2026-11-06", "CRDT", "BOOK", "Shop X", "REFUND"),
-                base("1", "2026-11-05", "DBIT", "RJCT", "Shop C"),
-            ],
-            "EUR",
-            TODAY,
-        );
-        expect(transactions.map((t) => t.voided)).toEqual([null, null, null, null]);
-    });
-
-    it("looks 45 days back, the day of the payment included", () => {
-        const at = (day: string) => connectorTransactions([base("2", day, "CRDT", "BOOK", "Shop C", "REFUND"), base("1", "2026-11-05", "DBIT", "RJCT", "Shop C")], "EUR", TODAY).transactions[0]!.voided;
-        expect(at("2026-11-05")).toEqual({ date: "2026-11-05", status: "rejected" });
-        expect(at("2026-12-20")).toEqual({ date: "2026-11-05", status: "rejected" });
-        expect(at("2026-12-21")).toBeNull();
-        expect(at("2026-11-04")).toBeNull();
-    });
-
-    it("gives one rejected payment to one refund only, the earliest", () => {
-        const { transactions } = connectorTransactions(
-            [base("3", "2026-11-09", "CRDT", "BOOK", "Shop C"), base("2", "2026-11-07", "CRDT", "BOOK", "Shop C"), base("1", "2026-11-05", "DBIT", "RJCT", "Shop C")],
-            "EUR",
-            TODAY,
-        );
-        expect(transactions.map((t) => [t.bankReference, t.voided?.date ?? null])).toEqual([
-            ["3", null],
-            ["2", "2026-11-05"],
-        ]);
-    });
-
-    it("uses what lies before the start only to find such payments", () => {
+    it("leaves out what lies before the start and counts other currencies after it", () => {
         const { transactions, foreignCurrency } = connectorTransactions(
             [
                 base("3", "2026-11-12", "CRDT", "BOOK", "Shop C"),
-                { ...base("2", "2026-11-03", "DBIT", "BOOK", "Shop E"), transaction_amount: { currency: "USD", amount: "1.00" } },
+                { ...base("2", "2026-11-11", "DBIT", "BOOK", "Shop E"), transaction_amount: { currency: "USD", amount: "1.00" } },
                 base("1", "2026-11-01", "DBIT", "RJCT", "Shop C"),
             ],
             "EUR",
             TODAY,
             "2026-11-10",
         );
-        expect(transactions.map((t) => [t.bankReference, t.voided])).toEqual([["3", { date: "2026-11-01", status: "rejected" }]]);
-        expect(foreignCurrency).toBe(0);
+        expect(transactions.map((t) => t.bankReference)).toEqual(["3"]);
+        expect(foreignCurrency).toBe(1);
     });
 });

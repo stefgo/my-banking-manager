@@ -185,14 +185,17 @@ export const ConnectorTransaction = z.object({
      * Money moved between the user's own pockets, neither income nor expense: the repayment of a
      * credit ("repayment", PayPal "Pay in 30 days"), another credit booking ("credit"), a payout to
      * the own bank account ("payout"). Null for everything else. Older connectors leave it out;
-     * "refund" came from older connectors for what `voided` reports now.
+     * "refund" came from older connectors for a credit they took for the refund of a rejected
+     * payment; the server ignores it.
      */
     transfer: z.enum(["repayment", "credit", "payout", "refund"]).nullable().default(null),
     /**
-     * A hint, no fact: a credit that may give back a payment the bank reported as rejected or
-     * cancelled and did not book (same counterparty and amount, up to 45 days before). The server
-     * keeps it and shows it; it sets no category and links nothing. Null for everything else.
+     * The bank reported this payment as rejected ("rejected") or cancelled ("cancelled"). It comes
+     * as booked all the same, as the bank sent it; whether it moved money is up to the user. Null for
+     * everything else. Older connectors leave it out.
      */
+    declined: z.enum(["rejected", "cancelled"]).nullable().default(null),
+    /** Sent by older connectors: a hint at the refund of a rejected payment. The server ignores it. */
     voided: z.object({ date: IsoDate, status: z.enum(["rejected", "cancelled"]) }).nullable().default(null),
 });
 export type ConnectorTransaction = z.infer<typeof ConnectorTransaction>;
