@@ -139,9 +139,14 @@ describe("PSD2 bank access", () => {
         expect(account).toEqual({ kind: "giro", currency: "EUR", icon: "wallet", iban: null, name: "PayPal", counters: 1 });
 
         const run = await syncDone();
-        expect(run).toMatchObject({ status: "done", newTransactions: 2, foreignCurrency: 1, error: null });
-        const txs = t.vault.database.prepare("SELECT amount, booking_date AS d FROM transactions WHERE account_id = ? ORDER BY booking_date").all(accountId);
-        expect(txs).toEqual([{ amount: 500, d: "2026-11-18" }, { amount: -1999, d: "2026-11-20" }]);
+        expect(run).toMatchObject({ status: "done", newTransactions: 3, foreignCurrency: 1, error: null });
+        const txs = t.vault.database.prepare("SELECT amount, booking_date AS d, json_extract(raw, '$.declined') AS declined FROM transactions WHERE account_id = ? ORDER BY booking_date").all(accountId);
+        // The rejected payment comes as booked with its mark
+        expect(txs).toEqual([
+            { amount: -750, d: "2026-11-17", declined: "rejected" },
+            { amount: 500, d: "2026-11-18", declined: null },
+            { amount: -1999, d: "2026-11-20", declined: null },
+        ]);
         expect(t.vault.database.prepare("SELECT amount FROM balances WHERE account_id = ?").get(accountId)).toEqual({ amount: 12345 });
         const fetches = eb.calls.filter((c) => c.path.endsWith("/transactions"));
         expect(fetches[0]!.query).toEqual({ strategy: "longest" });

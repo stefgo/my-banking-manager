@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Dialog as RDialog } from "radix-ui";
-import { ArrowLeftRight, CheckCheck, CircleDot, CircleHelp, Copy, Link2, Pencil, RotateCcw, Scale, Send, Tag, Trash2, Undo2, Unlink, Wand2, X } from "lucide-react";
+import { ArrowLeftRight, Ban, CheckCheck, CircleDot, Copy, Link2, Pencil, RotateCcw, Scale, Send, Tag, Trash2, Undo2, Unlink, Wand2, X } from "lucide-react";
 import { groupIban, isOffline, quoteTxQueryValue, returnReasonText, routes, type RuleEdit } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useGroups, useRules, useTransferAccounts, useTxById } from "../lib/queries";
@@ -15,9 +15,8 @@ import { markTxs } from "../lib/unread";
 import { canPurge, confirmPurge, restoreTx } from "../lib/purge";
 import { ui, useUi } from "../lib/ui";
 import { useShowTx } from "../lib/useShowTx";
-import { useOpenTransactions } from "../lib/useOpenTransactions";
 import { useConnections } from "../lib/bank";
-import { voidedSearch, voidedText } from "../lib/voided";
+import { declinedText, declinedTitle } from "../lib/declined";
 import { INSPECTOR_QUERY, useMedia } from "../lib/media";
 import { Button } from "../components/common";
 import { CatTile, Ic, Sym } from "../components/icons";
@@ -54,7 +53,6 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
     const canTransfer = (useTransferAccounts().data ?? []).length > 0;
     const startTransfer = useStartTransfer();
     const showTx = useShowTx();
-    const openTransactions = useOpenTransactions();
     const connections = useConnections().data ?? [];
     // The rule offer belongs to the booking it was made for
     const [offerFor, setOfferFor] = useState<{ tx: number; category: number } | null>(null);
@@ -306,18 +304,12 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                             row("Gegenbuchung", <span className="muted">{tx.counterDropped.accountId !== null ? `in „${accounts.find((a) => a.id === tx.counterDropped!.accountId)?.name ?? "Konto"}“ ` : ""}entfernt wegen Rücklastschrift</span>)}
                     </dl>
                     <TxOriginal key={tx.id} tx={tx} />
-                    {tx.voided && (
+                    {tx.declined && (
                         <div className="offer">
                             <span>
-                                <Ic icon={CircleHelp} size={15} /> <b>Zu einer abgelehnten Zahlung?</b>{" "}
-                                {voidedText(tx.voided, connections.find((c) => c.id === account?.connectionId)?.bankName || "Die Bank")} Gibt es eine gebuchte Zahlung dazu, ist das eine gewöhnliche
-                                Erstattung. Sonst zählt sie nicht als Einnahme, wenn du ihr eine Kategorie gibst, die nicht in Auswertungen zählt.
+                                <Ic icon={Ban} size={15} /> <b>{declinedTitle(tx.declined)}</b>{" "}
+                                {declinedText(tx.declined, connections.find((c) => c.id === account?.connectionId)?.bankName || "Die Bank")}
                             </span>
-                            <div className="row">
-                                <button className="btn btn-sm" onClick={() => void openTransactions({ kind: "query", q: voidedSearch(tx), scope: `account:${tx.accountId}` })}>
-                                    Zahlungen über denselben Betrag zeigen
-                                </button>
-                            </div>
                         </div>
                     )}
                     {tx.returnedById !== null && tx.counterRole === "origin" && partner && (

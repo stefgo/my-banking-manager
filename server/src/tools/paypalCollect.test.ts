@@ -104,9 +104,9 @@ describe("paypal-info collect", () => {
         expect(rows.get(neutral)?.categoryCounts).toBe(false);
         expect(rows.get(split)?.categoryCounts).toBe(true);
         expect(rows.get(plain)?.categoryCounts).toBeNull();
-        const hinted = booking(paypal, { amount: 800, raw: '{"voided":{"date":null,"status":null}}' });
-        expect(collect(db()).rows.find((r) => r.id === hinted)?.voided).toBe(true);
-        expect(rows.get(plain)?.voided).toBe(false);
+        const declined = booking(paypal, { amount: -800, raw: '{"declined":"cancelled"}' });
+        expect(collect(db()).rows.find((r) => r.id === declined)?.declined).toBe("cancelled");
+        expect(rows.get(plain)?.declined).toBeNull();
         const imported = booking(paypal, { amount: -700, source: "import" });
         expect(collect(db()).rows.find((r) => r.id === imported)?.source).toBe("import");
         expect(rows.get(plain)?.source).toBe("bank");

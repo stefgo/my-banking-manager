@@ -124,8 +124,11 @@ const SHOTS: Shot[] = [
         route: `/transactions?scope=account:${fx.PAYPAL}`,
         themes: ["dark"],
         prepare: async (page) => {
-            await page.getByText("Buchladen Seitenwind", { exact: true }).first().click();
-            await page.getByText("Zu einer abgelehnten Zahlung?").waitFor();
+            // Payment and refund share the name: open the one with the mark
+            const shown = page.getByText("Als abgelehnt gemeldet.");
+            const rows = page.getByText("Buchladen Seitenwind", { exact: true });
+            for (let i = 0, n = await rows.count(); i < n && !(await shown.isVisible()); i++) await rows.nth(i).click();
+            await shown.waitFor();
         },
     },
     {

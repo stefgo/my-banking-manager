@@ -82,10 +82,10 @@ Socket) und eingebaut in `mbm-server-full`.
 
 - `src/mapping.ts`: Konten, Salden und Umsätze aus den Antworten von Enable Banking (Kontoart aus
   `cash_account_type`, `OTHR` wird Girokonto; Buchungstag notfalls aus `transaction_date`;
-  Vorzeichen aus `credit_debit_indicator`; abgelehnte, stornierte und geplante Umsätze fallen weg;
-  andere Währungen als die des Kontos werden gezählt, nicht übernommen). Eine Gutschrift derselben
-  Gegenseite über denselben Betrag bis 45 Tage nach einer abgelehnten oder abgebrochenen Zahlung
-  bekommt den Hinweis `voided` (Tag und Art der Zahlung); Texte und Kategorie bleiben unberührt.
+  Vorzeichen aus `credit_debit_indicator`; geplante Umsätze fallen weg; andere Währungen als die des
+  Kontos werden gezählt, nicht übernommen). Abgelehnte (`RJCT`) und abgebrochene (`CNCL`) Zahlungen
+  kommen als gebuchte Umsätze mit der Marke `declined` (`rejected` / `cancelled`); der Server legt
+  sie in `raw` ab und nimmt sie in den Fingerabdruck auf. Eine Paarung mit Erstattungen gibt es nicht.
 - `src/testing/`: ein simuliertes Enable Banking für die Tests von Konnektor und Server.
 - Ohne Startdatum holt `psd2Transactions` mit `strategy=longest` so weit zurück, wie die Bank
   erlaubt (PayPal: zwei Jahre).
@@ -142,9 +142,9 @@ npm run paypal-info -w server -- --data data      # data gilt ab server/, also s
   - wohin Erstattungen gehen
   - was schon verknüpft ist und welche Regeln diese Buchungen als erste treffen
   - zu welchem PayPal-Konto jedes Mandat und jede Kreditkarte gehört (bei mehreren PayPal-Konten)
-  - woher das Geld der Erstattungen zu abgelehnten Zahlungen kam (E9): weitergeleitet, aus einer
-    Belastung im Girokonto oder auf der Karte (mit oder ohne angelegte Gegenbuchung) oder aus keiner
-    davon; dazu die Kategorie der Erstattung
+  - was bei den als abgelehnt gemeldeten Zahlungen liegt: eine Erstattung über denselben Betrag
+    danach, eine gebuchte Zahlung über denselben Betrag (neuer Versuch oder Doppelte), beides oder
+    keins; dazu eine Belastung gleichen Betrags im Girokonto oder auf der Karte und die Kategorie
 - Buchungen, die MBM selbst angelegt hat (Gegenbuchungen, Ausgleiche), zählt sie für sich und nicht
   zu den Buchungen von PayPal.
 - Am Ende schlägt sie die Suchen der Vorlage-Regeln und eine Wartezeit vor.

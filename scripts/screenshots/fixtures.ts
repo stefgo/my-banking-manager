@@ -107,9 +107,8 @@ const ACCOUNT_SEEDS: AccountSeed[] = [
     { id: 2, kind: "credit_card", connectionId: 1, name: "Kreditkarte", icon: "credit-card", color: "violet", groupId: 2, position: 1, iban: null, cardNumber: "4910 •••• •••• 1234", start: 0 },
     // Most PayPal payments come from the current account. The purchase with "Später bezahlen" has no
     // booking for its credit yet, so the opening balance holds it, as the server's alignment does;
-    // less the settled payment at Bohnenglück, which the server moves out of it, and the refund at
-    // Seitenwind, which came on top of the bank's balance without its payment
-    { id: 6, kind: "giro", connectionId: 2, name: "PayPal", icon: "wallet", color: "sky", groupId: 2, position: 2, iban: null, cardNumber: null, start: 8900 - 1290 - 1650 },
+    // less the settled payment at Bohnenglück, which the server moves out of it
+    { id: 6, kind: "giro", connectionId: 2, name: "PayPal", icon: "wallet", color: "sky", groupId: 2, position: 2, iban: null, cardNumber: null, start: 8900 - 1290 },
     { id: 4, kind: "other", connectionId: null, name: "Bargeld", icon: "banknote", color: "green", groupId: 2, position: 3, iban: null, cardNumber: null, start: 15000 },
     { id: 3, kind: "savings", connectionId: 1, name: "Tagesgeld", icon: "piggy-bank", color: "teal", groupId: 3, position: 0, iban: "DE89370400440532013000", cardNumber: null, start: 1200000 },
     { id: 5, kind: "other", connectionId: null, name: "Urlaubskasse", icon: "tree-palm", color: "amber", groupId: 3, position: 1, iban: null, cardNumber: null, start: 60000 },
@@ -252,8 +251,8 @@ interface Booking {
     bookingText?: string;
     /** References the bank sent; none by default. */
     refs?: Partial<Pick<Transaction, "reference" | "customerReference" | "bankReference">>;
-    /** The connector's hint at a rejected payment this credit may give back. */
-    voided?: Transaction["voided"];
+    /** The bank reported this payment as rejected or cancelled. */
+    declined?: Transaction["declined"];
 }
 
 function bookingTextOf(b: Booking, kind: string): string {
@@ -300,7 +299,7 @@ function book(b: Booking): Transaction | null {
         counterEdited: false,
         // A counter booking made in the same account settles the other side
         settlement: b.counterOf && transactions.find((x) => x.id === b.counterOf)!.accountId === b.account ? "entry" : null,
-        voided: b.voided ?? null,
+        declined: b.declined ?? null,
         counterDropped: null,
         isReturn: false,
         returnReason: "",
@@ -417,17 +416,19 @@ paypal("2026-09-03", -4590, "Kartenhaus Tickets", "tickets@kartenhaus.example", 
 paypal("2026-10-05", -8900, "Möbelhaus Eichenhain", "kontakt@eichenhain.example", "Online-Handel", "Zahlung", "6FA78901BC234567K");
 paypal("2026-10-12", -2750, "Gartenwelt Online", "shop@gartenwelt.example", "Online-Handel", "Zahlung", "3CD45678EF901234G");
 paypal("2026-10-20", 2750, "Gartenwelt Online", "shop@gartenwelt.example", "Erstattungen", "Erstattung", "4DE56789FA012345H");
-// PayPal reported a payment of the same amount as rejected and booked none; the connector says so in a hint
+// Paid by card and refunded on the same day: PayPal reports the payment as rejected, MBM keeps it as
+// booked next to its refund; the card shows neither
+book({ account: PAYPAL, date: "2026-10-28", amount: 1650, name: "Buchladen Seitenwind", remittance: "info@seitenwind.example", category: null, bookingText: "Erstattung", refs: { bankReference: "8BC90123DE456789M" } });
 book({
     account: PAYPAL,
     date: "2026-10-28",
-    amount: 1650,
+    amount: -1650,
     name: "Buchladen Seitenwind",
     remittance: "info@seitenwind.example",
     category: null,
-    bookingText: "Erstattung",
-    refs: { bankReference: "8BC90123DE456789M" },
-    voided: { date: "2026-10-24", status: "rejected" },
+    bookingText: "Zahlung",
+    refs: { bankReference: "9CD01234EF567890N" },
+    declined: "rejected",
 });
 // The purchase at Eichenhain with "Pay in 30 days": its repayment, a move between own pockets
 book({ account: PAYPAL, date: "2026-11-04", amount: -8900, name: "PayPal (Europe) S.à r.l. et Cie, S.C.A.", remittance: "", category: "Umbuchung", bookingText: "Rückzahlung Später bezahlen", refs: { bankReference: "7AB89012CD345678L" } });

@@ -305,9 +305,15 @@ export class SyncManager {
             if (!isOpen(db(), t.id)) continue;
             // The day as the bank sent it, deleted bookings included: it is about what the bank delivered
             const newest = (db().prepare("SELECT MAX(COALESCE(original_booking_date, booking_date)) AS d FROM transactions WHERE account_id = ? AND source = 'bank' AND status = 'booked'").get(t.id) as { d: string | null }).d;
-            const { f: fetchedAt, r: refetchAll } = db().prepare("SELECT transactions_fetched_at AS f, refetch_all AS r FROM accounts WHERE id = ?").get(t.id) as { f: string | null; r: number };
-            // Once from the start, when stored bookings are to learn something new (see migration 0016)
-            const from = refetchAll ? undefined : fetchFrom(newest, fetchedAt);
+            const { f: fetchedAt, r: refetchAll, rf: refetchFrom } = db().prepare("SELECT transactions_fetched_at AS f, refetch_all AS r, refetch_from AS rf FROM accounts WHERE id = ?").get(t.id) as {
+                f: string | null;
+                r: number;
+                rf: string | null;
+            };
+            // Once from the start, when stored bookings are to learn something new (see migration 0016);
+            // once from a day, when the connector brings something new for a time fetched before (0031)
+            const regular = fetchFrom(newest, fetchedAt);
+            const from = refetchAll ? undefined : refetchFrom && (!regular || refetchFrom < regular) ? refetchFrom : regular;
             let txs: ConnectorTransaction[] = [];
             let balance = balances[withBalance.indexOf(t)] ?? null;
             const fetchesBookings = (t.kind === "credit_card" && !!t.caps.cardTransactions) || !!t.caps.transactions;
@@ -326,7 +332,7 @@ export class SyncManager {
             if (!isOpen(db(), t.id)) continue;
             const result = applyFetch(db(), t.id, checked.data, balance, run.userId, { refetchAll: !!refetchAll });
             // The start of the run: what the bank booked while it waited for an approval is not passed over
-            if (fetchesBookings) db().prepare("UPDATE accounts SET transactions_fetched_at = ?, refetch_all = 0 WHERE id = ?").run(run.api.startedAt, t.id);
+            if (fetchesBookings) db().prepare("UPDATE accounts SET transactions_fetched_at = ?, refetch_all = 0, refetch_from = NULL WHERE id = ?").run(run.api.startedAt, t.id);
             run.api.newTransactions += result.newTransactions;
             this.emit(run);
         }

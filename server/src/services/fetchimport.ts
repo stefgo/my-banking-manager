@@ -27,9 +27,10 @@
 // - Moves between own pockets the connector marks (PayPal: repayment of "Pay in 30 days", payout)
 //   keep the mark in raw. A fetch from the start (`refetchAll`) gives stored bookings the marks too.
 //   Where the money came from is up to the rules.
-// - The connector's hint that a credit may give back a rejected or cancelled payment (`voided`)
-//   goes to raw as well, also for a stored booking at every fetch that brings it. Only shown, it
-//   sets nothing (plans/paypal-e9.md).
+// - A payment the bank reported as rejected or cancelled comes as booked with the mark `declined`,
+//   kept in raw and shown; the user decides whether it moved money (plans/paypal-abgelehnte-zahlungen.md).
+//   The mark goes into its fingerprint, so that it never shifts the running number of a stored booking.
+//   The hint `voided` of older connectors is ignored.
 
 import { createHash } from "node:crypto";
 import { duplicateKey, normalizeText, sameCounterparty, todayIso, type ConnectorBalance, type ConnectorTransaction } from "@mbm/shared";
@@ -55,7 +56,8 @@ const refOf = (s: string | null | undefined): string => (s ?? "").trim();
 
 export const fingerprintBase = (t: ConnectorTransaction): string =>
     createHash("sha256")
-        .update([t.bookingDate, t.amount, t.counterpartyIban ?? "", norm(t.remittance), t.endToEndId ?? "", t.status].join("|"))
+        // The mark only where it is set: stored bookings keep their fingerprint
+        .update([t.bookingDate, t.amount, t.counterpartyIban ?? "", norm(t.remittance), t.endToEndId ?? "", t.status, ...(t.declined ? [t.declined] : [])].join("|"))
         .digest("hex")
         .slice(0, 32);
 
@@ -150,7 +152,7 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         const rawOf = (t: ConnectorTransaction) =>
             JSON.stringify({ bookingText: t.bookingText, mandateId: t.mandateId, creditorId: t.creditorId, customerReference: t.customerReference, bankReference: t.bankReference, counterpartyBic: t.counterpartyBic,
                 ...(t.transfer ? { transfer: t.transfer } : {}),
-                ...(t.voided ? { voided: t.voided } : {}),
+                ...(t.declined ? { declined: t.declined } : {}),
             });
         const insertCat = db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) VALUES (?, ?, ?, ?, NULL)");
         // A single category takes the booking's amount; a split keeps its shares
@@ -300,9 +302,6 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
                 raw = json_set(COALESCE(raw, '{}'), '$.transfer', ?) WHERE id = ?`,
         );
 
-        // The hint of the connector reaches a stored booking too; it stays when a later answer no longer sees the payment
-        const takeVoided = db.prepare("UPDATE transactions SET raw = json_set(COALESCE(raw, '{}'), '$.voided', json(?)) WHERE account_id = ? AND fingerprint = ?");
-
         const bookedFps = fingerprints(booked);
         // Numbered over the whole list as before, so that equal bookings keep their old fingerprint
         const earlierFps = fingerprints(booked.map((t) => (t.replaces ? { ...t, ...t.replaces } : t)));
@@ -312,7 +311,6 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
                 if (t.isReturn) markReturn.run(t.returnReason, accountId, fp);
                 if (t.counterpartyAccount || t.counterpartyBankCode) fillAccount.run(t.counterpartyAccount, t.counterpartyBankCode, accountId, fp);
                 if (t.customerReference || t.bankReference) fillReferences.run(refOf(t.customerReference), refOf(t.bankReference), accountId, fp);
-                if (t.voided) takeVoided.run(JSON.stringify(t.voided), accountId, fp);
                 if (options.refetchAll && t.transfer) takeMark.run(t.bookingText, t.counterpartyName, t.transfer, (storedId.get(accountId, fp) as { id: number }).id);
                 return;
             }
