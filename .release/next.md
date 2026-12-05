@@ -98,6 +98,10 @@ Nothing inside an HTML comment is published.
   Kategorie; ein Satz sagt, was für das Paar spricht. Passt einer der beiden auch zu anderen Umsätzen, stehen diese
   unter „Andere Möglichkeiten“ in der Spalte des Umsatzes, den sie ersetzen würden, mit dem Abstand in Tagen, zum
   Vergleichen und direkten Wählen.
+- **Technische Werte:** Unter Einstellungen → Profil schaltest du „Technische Werte zeigen“ ein. Dann haben die
+  Details eines Umsatzes den aufklappbaren Abschnitt „Technische Werte“: alles, was MBM zu der Buchung
+  gespeichert hat, mit den Namen der Datenbank, dazu `raw`, die Anteile an Kategorien und die Änderungen an
+  Gegenseite und Zweck. „Als JSON kopieren“ legt alles in die Zwischenablage. Der Schalter ist anfangs aus.
 
 ### Verbessert
 

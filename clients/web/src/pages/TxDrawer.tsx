@@ -3,7 +3,7 @@ import { Dialog as RDialog } from "radix-ui";
 import { ArrowLeftRight, Ban, CheckCheck, CircleDot, Copy, Link2, Pencil, RotateCcw, Scale, Send, Tag, Trash2, Undo2, Unlink, Wand2, X } from "lucide-react";
 import { groupIban, isOffline, quoteTxQueryValue, returnReasonText, routes, type RuleEdit } from "@mbm/shared";
 import { call } from "../lib/api";
-import { useAccounts, useAction, useCategoryIndex, useGroups, useRules, useTransferAccounts, useTxById } from "../lib/queries";
+import { useAccounts, useAction, useCategoryIndex, useGroups, useRules, useSettings, useTransferAccounts, useTxById } from "../lib/queries";
 import { useStartTransfer } from "../lib/transfer";
 import { canSettle, deleteText, isLinkable } from "../lib/counter";
 import { firstRuleFor } from "../lib/querytarget";
@@ -23,6 +23,7 @@ import { CatTile, Ic, Sym } from "../components/icons";
 import { Picker, PickerButton } from "../components/pickers";
 import { useCategoryItems } from "../components/pickItems";
 import { TxOriginal } from "./TxOriginal";
+import { TxTechnical } from "./TxTechnical";
 
 /**
  * Details of a booking. On wide screens a panel beside the list: the list stays usable and J/K
@@ -54,6 +55,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
     const startTransfer = useStartTransfer();
     const showTx = useShowTx();
     const connections = useConnections().data ?? [];
+    const showTechnical = useSettings()?.showTechnical ?? false;
     // The rule offer belongs to the booking it was made for
     const [offerFor, setOfferFor] = useState<{ tx: number; category: number } | null>(null);
     const offer = offerFor?.tx === id ? offerFor.category : null;
@@ -304,6 +306,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                             row("Gegenbuchung", <span className="muted">{tx.counterDropped.accountId !== null ? `in „${accounts.find((a) => a.id === tx.counterDropped!.accountId)?.name ?? "Konto"}“ ` : ""}entfernt wegen Rücklastschrift</span>)}
                     </dl>
                     <TxOriginal key={tx.id} tx={tx} />
+                    {showTechnical && <TxTechnical key={`tech-${tx.id}`} id={tx.id} />}
                     {tx.declined && (
                         <div className="offer">
                             <span>

@@ -123,6 +123,9 @@ export const useCounterCandidates = (id: number, days: number | undefined, enabl
         placeholderData: keepPreviousData,
     });
 
+/** Everything stored about a booking, fetched only while its section is open. */
+export const useTxTechnical = (id: number, enabled: boolean) =>
+    useQuery({ queryKey: ["transactions", "technical", id], queryFn: () => call(routes.transactionTechnical, { params: { id } }), enabled });
 /** Number of linked pairs of each kind. */
 export const useCounterLinkSummary = () => useQuery({ queryKey: ["transactions", "link-summary"], queryFn: () => call(routes.counterLinkSummary) });
 
