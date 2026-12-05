@@ -5690,6 +5690,27 @@ paths:
                                 - settled
                             - type: "null"
                           description: 'Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty "Unbekannt"), settled the booking it settles. null for any other booking'
+                        voided:
+                          anyOf:
+                            - type: object
+                              properties:
+                                date:
+                                  type:
+                                    - string
+                                    - "null"
+                                status:
+                                  anyOf:
+                                    - type: string
+                                      enum:
+                                        - rejected
+                                        - cancelled
+                                    - type: "null"
+                              required:
+                                - date
+                                - status
+                              additionalProperties: false
+                            - type: "null"
+                          description: "A hint of the bank's connector, no fact: this credit may give back a payment the bank reported as rejected (or cancelled) and did not book, of the same counterparty and amount up to 45 days before. null without such a hint"
                         counterDropped:
                           anyOf:
                             - type: object
@@ -5847,6 +5868,7 @@ paths:
                         - counterRule
                         - counterEdited
                         - settlement
+                        - voided
                         - counterDropped
                         - isReturn
                         - returnReason
@@ -6077,6 +6099,27 @@ paths:
                           - settled
                       - type: "null"
                     description: 'Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty "Unbekannt"), settled the booking it settles. null for any other booking'
+                  voided:
+                    anyOf:
+                      - type: object
+                        properties:
+                          date:
+                            type:
+                              - string
+                              - "null"
+                          status:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - rejected
+                                  - cancelled
+                              - type: "null"
+                        required:
+                          - date
+                          - status
+                        additionalProperties: false
+                      - type: "null"
+                    description: "A hint of the bank's connector, no fact: this credit may give back a payment the bank reported as rejected (or cancelled) and did not book, of the same counterparty and amount up to 45 days before. null without such a hint"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -6234,6 +6277,7 @@ paths:
                   - counterRule
                   - counterEdited
                   - settlement
+                  - voided
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -6441,6 +6485,27 @@ paths:
                           - settled
                       - type: "null"
                     description: 'Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty "Unbekannt"), settled the booking it settles. null for any other booking'
+                  voided:
+                    anyOf:
+                      - type: object
+                        properties:
+                          date:
+                            type:
+                              - string
+                              - "null"
+                          status:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - rejected
+                                  - cancelled
+                              - type: "null"
+                        required:
+                          - date
+                          - status
+                        additionalProperties: false
+                      - type: "null"
+                    description: "A hint of the bank's connector, no fact: this credit may give back a payment the bank reported as rejected (or cancelled) and did not book, of the same counterparty and amount up to 45 days before. null without such a hint"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -6598,6 +6663,7 @@ paths:
                   - counterRule
                   - counterEdited
                   - settlement
+                  - voided
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -6839,6 +6905,27 @@ paths:
                           - settled
                       - type: "null"
                     description: 'Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty "Unbekannt"), settled the booking it settles. null for any other booking'
+                  voided:
+                    anyOf:
+                      - type: object
+                        properties:
+                          date:
+                            type:
+                              - string
+                              - "null"
+                          status:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - rejected
+                                  - cancelled
+                              - type: "null"
+                        required:
+                          - date
+                          - status
+                        additionalProperties: false
+                      - type: "null"
+                    description: "A hint of the bank's connector, no fact: this credit may give back a payment the bank reported as rejected (or cancelled) and did not book, of the same counterparty and amount up to 45 days before. null without such a hint"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -6996,6 +7083,7 @@ paths:
                   - counterRule
                   - counterEdited
                   - settlement
+                  - voided
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -7344,6 +7432,27 @@ paths:
                           - settled
                       - type: "null"
                     description: 'Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty "Unbekannt"), settled the booking it settles. null for any other booking'
+                  voided:
+                    anyOf:
+                      - type: object
+                        properties:
+                          date:
+                            type:
+                              - string
+                              - "null"
+                          status:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - rejected
+                                  - cancelled
+                              - type: "null"
+                        required:
+                          - date
+                          - status
+                        additionalProperties: false
+                      - type: "null"
+                    description: "A hint of the bank's connector, no fact: this credit may give back a payment the bank reported as rejected (or cancelled) and did not book, of the same counterparty and amount up to 45 days before. null without such a hint"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -7501,6 +7610,7 @@ paths:
                   - counterRule
                   - counterEdited
                   - settlement
+                  - voided
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -7676,6 +7786,27 @@ paths:
                           - settled
                       - type: "null"
                     description: 'Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty "Unbekannt"), settled the booking it settles. null for any other booking'
+                  voided:
+                    anyOf:
+                      - type: object
+                        properties:
+                          date:
+                            type:
+                              - string
+                              - "null"
+                          status:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - rejected
+                                  - cancelled
+                              - type: "null"
+                        required:
+                          - date
+                          - status
+                        additionalProperties: false
+                      - type: "null"
+                    description: "A hint of the bank's connector, no fact: this credit may give back a payment the bank reported as rejected (or cancelled) and did not book, of the same counterparty and amount up to 45 days before. null without such a hint"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -7833,6 +7964,7 @@ paths:
                   - counterRule
                   - counterEdited
                   - settlement
+                  - voided
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -8022,6 +8154,27 @@ paths:
                           - settled
                       - type: "null"
                     description: 'Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty "Unbekannt"), settled the booking it settles. null for any other booking'
+                  voided:
+                    anyOf:
+                      - type: object
+                        properties:
+                          date:
+                            type:
+                              - string
+                              - "null"
+                          status:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - rejected
+                                  - cancelled
+                              - type: "null"
+                        required:
+                          - date
+                          - status
+                        additionalProperties: false
+                      - type: "null"
+                    description: "A hint of the bank's connector, no fact: this credit may give back a payment the bank reported as rejected (or cancelled) and did not book, of the same counterparty and amount up to 45 days before. null without such a hint"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -8179,6 +8332,7 @@ paths:
                   - counterRule
                   - counterEdited
                   - settlement
+                  - voided
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -8402,6 +8556,27 @@ paths:
                             - settled
                         - type: "null"
                       description: 'Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty "Unbekannt"), settled the booking it settles. null for any other booking'
+                    voided:
+                      anyOf:
+                        - type: object
+                          properties:
+                            date:
+                              type:
+                                - string
+                                - "null"
+                            status:
+                              anyOf:
+                                - type: string
+                                  enum:
+                                    - rejected
+                                    - cancelled
+                                - type: "null"
+                          required:
+                            - date
+                            - status
+                          additionalProperties: false
+                        - type: "null"
+                      description: "A hint of the bank's connector, no fact: this credit may give back a payment the bank reported as rejected (or cancelled) and did not book, of the same counterparty and amount up to 45 days before. null without such a hint"
                     counterDropped:
                       anyOf:
                         - type: object
@@ -8559,6 +8734,7 @@ paths:
                     - counterRule
                     - counterEdited
                     - settlement
+                    - voided
                     - counterDropped
                     - isReturn
                     - returnReason
@@ -8741,6 +8917,27 @@ paths:
                           - settled
                       - type: "null"
                     description: 'Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty "Unbekannt"), settled the booking it settles. null for any other booking'
+                  voided:
+                    anyOf:
+                      - type: object
+                        properties:
+                          date:
+                            type:
+                              - string
+                              - "null"
+                          status:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - rejected
+                                  - cancelled
+                              - type: "null"
+                        required:
+                          - date
+                          - status
+                        additionalProperties: false
+                      - type: "null"
+                    description: "A hint of the bank's connector, no fact: this credit may give back a payment the bank reported as rejected (or cancelled) and did not book, of the same counterparty and amount up to 45 days before. null without such a hint"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -8898,6 +9095,7 @@ paths:
                   - counterRule
                   - counterEdited
                   - settlement
+                  - voided
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -9080,6 +9278,27 @@ paths:
                           - settled
                       - type: "null"
                     description: 'Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty "Unbekannt"), settled the booking it settles. null for any other booking'
+                  voided:
+                    anyOf:
+                      - type: object
+                        properties:
+                          date:
+                            type:
+                              - string
+                              - "null"
+                          status:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - rejected
+                                  - cancelled
+                              - type: "null"
+                        required:
+                          - date
+                          - status
+                        additionalProperties: false
+                      - type: "null"
+                    description: "A hint of the bank's connector, no fact: this credit may give back a payment the bank reported as rejected (or cancelled) and did not book, of the same counterparty and amount up to 45 days before. null without such a hint"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -9237,6 +9456,7 @@ paths:
                   - counterRule
                   - counterEdited
                   - settlement
+                  - voided
                   - counterDropped
                   - isReturn
                   - returnReason

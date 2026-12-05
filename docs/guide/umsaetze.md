@@ -258,6 +258,28 @@ Taucht später doch ein Beleg auf, etwa eine Lastschrift, die eine [Regel für
 PayPal](konten.md#abbuchungen-von-girokonto-und-karte) bucht, entferne den Ausgleich selbst. MBM erkennt
 das noch nicht.
 
+## Erstattung zu einer abgelehnten Zahlung?
+
+Meldet PayPal eine Zahlung als abgelehnt oder abgebrochen, übernimmt MBM sie nicht, denn sie hat kein
+Geld bewegt. Kommt danach eine Gutschrift derselben Gegenseite über denselben Betrag, am selben Tag oder
+bis 45 Tage später, könnte sie diese Zahlung zurückgeben. Sicher ist das nicht: MBM schließt es nur aus
+Gegenseite, Betrag und Zeit. Deshalb zeigt es in den Details der Gutschrift nur den Hinweis **Zu einer
+abgelehnten Zahlung?** mit dem Tag der Zahlung und setzt nichts, weder Kategorie noch Verknüpfung.
+
+![Details einer Gutschrift mit dem Hinweis „Zu einer abgelehnten Zahlung?“](../assets/screenshots/umsatz-abgelehnt-dark.png)
+
+- **Zahlungen über denselben Betrag zeigen** öffnet die Umsätze des Kontos mit den Ausgaben über
+  denselben Betrag in den 45 Tagen davor. Die Suche nennt keinen Namen, denn eine importierte Datei
+  schreibt die Gegenseite oft anders als der Abruf.
+- **Gibt es eine gebuchte Zahlung dazu,** ist die Gutschrift eine gewöhnliche Erstattung. Gib ihr die
+  Kategorie des Kaufs, dann heben sich beide in den Auswertungen auf.
+- **Gibt es keine,** hat die Gutschrift kein Gegenstück. Ohne Kategorie zählt sie als Einnahme, mit einer
+  Kategorie, die nicht in Auswertungen zählt, etwa „Umbuchung“, zählt sie nicht.
+
+`ist:abgelehnt` in der [Suche](#suche) findet alle Gutschriften mit diesem Hinweis; in Regeln geht das
+wie jedes `ist:` nicht. Umsätze aus einem [CSV-Import](import.md) haben den Hinweis nie, die Datei sagt
+darüber nichts. Bei Gutschriften, die MBM schon früher erkannt hatte, fehlt der Tag der Zahlung.
+
 ## Filter
 
 Unter dem Suchfeld stehen vier Filter: **Kategorien**, **Auswertung**, **Eingänge und Ausgaben** und
@@ -351,6 +373,7 @@ Das ⓘ daneben zeigt die ganze Syntax.
 | `ist:verknüpft` | nur Umsätze mit [Gegenbuchung](#umsätze-verknüpfen) |
 | `ist:autoverknüpft` | nur Umsätze, die MBM [selbst verknüpft](#automatisch-beim-abruf) hat |
 | `ist:ausgeglichen` | nur [ausgeglichene Umsätze](#mit-unbekannter-buchung-ausgleichen) und ihre Ausgleiche |
+| `ist:abgelehnt` | nur Gutschriften, die [zu einer abgelehnten Zahlung](#erstattung-zu-einer-abgelehnten-zahlung) gehören könnten |
 | `>50` · `<=12,99` · `<-100` | Betrag; negativ heißt Ausgabe |
 | `datum:3.2026` · `datum>=1.3.2026` | im März 2026, ab dem 1. März 2026 |
 | `datum:-30t` · `-2w` · `-3m` · `-1j` | letzte 30 Tage, 2 Wochen, 3 Monate, 1 Jahr |

@@ -196,9 +196,9 @@ Diese Buchungen sind weder Einnahme noch Ausgabe. Gib ihnen über eine
   Kategorie
 - die **Rückzahlung Später bezahlen**: Gezählt wird der Kauf, am Tag des Kaufs
 - die **Auszahlung auf Bankkonto**
-- eine **Erstattung zu abgelehnter Zahlung**: PayPal hat die Zahlung als abgelehnt oder storniert
-  gemeldet, und MBM hat sie nicht übernommen. Die Erstattung über denselben Betrag von derselben
-  Gegenseite zählt dann auch nicht.
+
+Eine Gutschrift, die zu einer **abgelehnten Zahlung** gehören könnte, trägt in den Details einen
+[Hinweis](umsaetze.md#erstattung-zu-einer-abgelehnten-zahlung). Ob sie zählt, entscheidest du dort.
 
 !!! note "Nach dem Update"
 

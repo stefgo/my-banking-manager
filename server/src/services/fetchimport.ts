@@ -24,9 +24,12 @@
 //   account as its counterparty is corrected in place, since the corrected IBAN changes its fingerprint.
 // - The balance: the account's opening balance is set so that opening balance plus booked
 //   bookings equals the bank's booked balance (balance series and totals keep working).
-// - Moves between own pockets the connector marks (PayPal: repayment of "Pay in 30 days", payout,
-//   refund of a rejected payment) keep the mark in raw. A fetch from the start (`refetchAll`) gives
-//   stored bookings the marks too. Where the money came from is up to the rules.
+// - Moves between own pockets the connector marks (PayPal: repayment of "Pay in 30 days", payout)
+//   keep the mark in raw. A fetch from the start (`refetchAll`) gives stored bookings the marks too.
+//   Where the money came from is up to the rules.
+// - The connector's hint that a credit may give back a rejected or cancelled payment (`voided`)
+//   goes to raw as well, also for a stored booking at every fetch that brings it. Only shown, it
+//   sets nothing (plans/paypal-e9.md).
 
 import { createHash } from "node:crypto";
 import { duplicateKey, normalizeText, sameCounterparty, todayIso, type ConnectorBalance, type ConnectorTransaction } from "@mbm/shared";
@@ -145,7 +148,10 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'bank', ?)`,
         );
         const rawOf = (t: ConnectorTransaction) =>
-            JSON.stringify({ bookingText: t.bookingText, mandateId: t.mandateId, creditorId: t.creditorId, customerReference: t.customerReference, bankReference: t.bankReference, counterpartyBic: t.counterpartyBic, ...(t.transfer ? { transfer: t.transfer } : {}) });
+            JSON.stringify({ bookingText: t.bookingText, mandateId: t.mandateId, creditorId: t.creditorId, customerReference: t.customerReference, bankReference: t.bankReference, counterpartyBic: t.counterpartyBic,
+                ...(t.transfer ? { transfer: t.transfer } : {}),
+                ...(t.voided ? { voided: t.voided } : {}),
+            });
         const insertCat = db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) VALUES (?, ?, ?, ?, NULL)");
         // A single category takes the booking's amount; a split keeps its shares
         const carryCategories = (id: number, from: OldPending, amount: number) => {
@@ -294,6 +300,9 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
                 raw = json_set(COALESCE(raw, '{}'), '$.transfer', ?) WHERE id = ?`,
         );
 
+        // The hint of the connector reaches a stored booking too; it stays when a later answer no longer sees the payment
+        const takeVoided = db.prepare("UPDATE transactions SET raw = json_set(COALESCE(raw, '{}'), '$.voided', json(?)) WHERE account_id = ? AND fingerprint = ?");
+
         const bookedFps = fingerprints(booked);
         // Numbered over the whole list as before, so that equal bookings keep their old fingerprint
         const earlierFps = fingerprints(booked.map((t) => (t.replaces ? { ...t, ...t.replaces } : t)));
@@ -303,6 +312,7 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
                 if (t.isReturn) markReturn.run(t.returnReason, accountId, fp);
                 if (t.counterpartyAccount || t.counterpartyBankCode) fillAccount.run(t.counterpartyAccount, t.counterpartyBankCode, accountId, fp);
                 if (t.customerReference || t.bankReference) fillReferences.run(refOf(t.customerReference), refOf(t.bankReference), accountId, fp);
+                if (t.voided) takeVoided.run(JSON.stringify(t.voided), accountId, fp);
                 if (options.refetchAll && t.transfer) takeMark.run(t.bookingText, t.counterpartyName, t.transfer, (storedId.get(accountId, fp) as { id: number }).id);
                 return;
             }

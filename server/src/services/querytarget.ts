@@ -31,6 +31,8 @@ export interface QueryRow {
     counter_created?: number;
     partner_created?: number | null;
     partner_account_id?: number | null;
+    /** For `ist:abgelehnt`: the connector's hint from raw; null without one. */
+    voided_json?: string | null;
 }
 
 interface Node {
@@ -96,5 +98,6 @@ export function queryTargets(db: Db): (row: QueryRow) => TxQueryTarget {
             autoLinked: r.counter_transaction_id != null && r.counter_auto === 1,
             // A counter booking MBM made in the same account settles the other side (settlementOf)
             settled: r.counter_transaction_id != null && r.partner_account_id === r.account_id && (r.counter_created === 1 || r.partner_created === 1),
+            voided: r.voided_json != null,
         });
 }

@@ -189,7 +189,7 @@ dafür Regeln mit einer Kategorie an, die nicht in Auswertungen zählt, etwa „
 |---|---|
 | `iban:DE89370400440532013000` | Überweisungen auf oder von diesem eigenen Konto; je Konto eine Regel |
 | `gegenseite:paypal` | Lastschriften und Auszahlungen von PayPal auf deinem Bankkonto, wenn du dein PayPal-Konto in MBM hast; die [Regeln für PayPal](konten.md#abbuchungen-von-girokonto-und-karte) setzen die Kategorie schon |
-| `umsatzart:"rückzahlung später bezahlen" ODER umsatzart:"auszahlung auf bankkonto" ODER umsatzart:"erstattung zu abgelehnter"` | [Buchungen des PayPal-Kontos](konten.md#was-bei-paypal-nicht-zählen-soll), die nur Geld zwischen deinen Töpfen bewegen |
+| `umsatzart:"rückzahlung später bezahlen" ODER umsatzart:"auszahlung auf bankkonto"` | [Buchungen des PayPal-Kontos](konten.md#was-bei-paypal-nicht-zählen-soll), die nur Geld zwischen deinen Töpfen bewegen |
 
 Allgemeinere Regeln, die dieselben Umsätze treffen, gehören darunter. Nennt die Bank auf einer Seite keine
 IBAN, braucht diese Seite eine Regel mit Gegenseite oder Zweck.

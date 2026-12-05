@@ -158,6 +158,9 @@ export type CounterRole = z.infer<typeof CounterRole>;
 export const Settlement = z.enum(["entry", "settled"]);
 export type Settlement = z.infer<typeof Settlement>;
 export const CategorySource = z.enum(["rule", "manual", "auto"]);
+/** The connector's hint at a payment a credit may give back; day and status null where an older connector did not keep them. */
+export const VoidedHint = z.object({ date: IsoDate.nullable(), status: z.enum(["rejected", "cancelled"]).nullable() });
+export type VoidedHint = z.infer<typeof VoidedHint>;
 
 export const TxEditField = z.enum(["counterparty", "remittance"]);
 export type TxEditField = z.infer<typeof TxEditField>;
@@ -207,6 +210,9 @@ export const Transaction = z.object({
     counterEdited: z.boolean().describe("A counter booking MBM made that the user changed since (amount, date, texts or category)"),
     settlement: Settlement.nullable().describe(
         "Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty \"Unbekannt\"), settled the booking it settles. null for any other booking",
+    ),
+    voided: VoidedHint.nullable().describe(
+        "A hint of the bank's connector, no fact: this credit may give back a payment the bank reported as rejected (or cancelled) and did not book, of the same counterparty and amount up to 45 days before. null without such a hint",
     ),
     counterDropped: z
         .object({ at: Timestamp, accountId: Id.nullable() })

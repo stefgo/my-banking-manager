@@ -83,7 +83,9 @@ Socket) und eingebaut in `mbm-server-full`.
 - `src/mapping.ts`: Konten, Salden und Umsätze aus den Antworten von Enable Banking (Kontoart aus
   `cash_account_type`, `OTHR` wird Girokonto; Buchungstag notfalls aus `transaction_date`;
   Vorzeichen aus `credit_debit_indicator`; abgelehnte, stornierte und geplante Umsätze fallen weg;
-  andere Währungen als die des Kontos werden gezählt, nicht übernommen).
+  andere Währungen als die des Kontos werden gezählt, nicht übernommen). Eine Gutschrift derselben
+  Gegenseite über denselben Betrag bis 45 Tage nach einer abgelehnten oder abgebrochenen Zahlung
+  bekommt den Hinweis `voided` (Tag und Art der Zahlung); Texte und Kategorie bleiben unberührt.
 - `src/testing/`: ein simuliertes Enable Banking für die Tests von Konnektor und Server.
 - Ohne Startdatum holt `psd2Transactions` mit `strategy=longest` so weit zurück, wie die Bank
   erlaubt (PayPal: zwei Jahre).

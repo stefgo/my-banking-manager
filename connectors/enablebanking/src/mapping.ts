@@ -265,13 +265,14 @@ export function connectorTransaction(t: EbTransaction, accountCurrencyCode: stri
             returnReason: "",
             replaces: null,
             transfer: own?.transfer ?? null,
+            voided: null,
             ...(own ? { bookingText: own.bookingText } : {}),
             ...(own?.counterpartyName ? { counterpartyName: own.counterpartyName } : {}),
         },
     };
 }
 
-/** How far back a refund looks for the rejected payment it gives back (seen: up to 15 days). */
+/** How far back a refund looks for the rejected payment it may give back (seen: up to 25 days). */
 export const VOID_REFUND_DAYS = 45;
 
 const partyKey = (party: EbParty | null | undefined): string => (text(party?.name) || text(party?.contact_details?.email_address)).toLowerCase();
@@ -279,14 +280,21 @@ const dayNumber = (date: string): number => Date.parse(`${date}T00:00:00Z`) / 86
 
 /**
  * All bookings of one answer. Rejected and cancelled payments stay out (they moved no money that
- * stays booked); a credit of the same counterparty and amount on or up to 45 days after one of
- * them refunds it and is marked "refund": it must not count as income, the payment never did.
+ * stays booked). A credit of the same counterparty and amount on or up to 45 days after one of them
+ * may give it back: it gets the hint `voided` with that payment's day and status. Only a hint,
+ * found by a time window; its texts stay as PayPal sent them (plans/paypal-e9.md).
  * `from` leaves out what lies before it: the answer reaches back further only to see such payments.
  */
 export function connectorTransactions(list: EbTransaction[], accountCurrencyCode: string, today: string, from?: string): { transactions: ConnectorTransaction[]; foreignCurrency: number } {
     const voids = list
         .filter((t) => ["RJCT", "CNCL"].includes(text(t.status).toUpperCase()) && text(t.credit_debit_indicator).toUpperCase() === "DBIT")
-        .map((t) => ({ key: partyKey(t.creditor), cents: decimalToCents(t.transaction_amount?.amount), date: dateOf(t.booking_date) ?? dateOf(t.transaction_date) ?? dateOf(t.value_date), used: false }))
+        .map((t) => ({
+            key: partyKey(t.creditor),
+            cents: decimalToCents(t.transaction_amount?.amount),
+            date: dateOf(t.booking_date) ?? dateOf(t.transaction_date) ?? dateOf(t.value_date),
+            status: text(t.status).toUpperCase() === "CNCL" ? ("cancelled" as const) : ("rejected" as const),
+            used: false,
+        }))
         .filter((v) => v.key && v.cents !== null && v.date);
     const transactions: { tx: ConnectorTransaction; key: string }[] = [];
     let foreignCurrency = 0;
@@ -305,8 +313,7 @@ export function connectorTransactions(list: EbTransaction[], accountCurrencyCode
         const voided = voids.find((v) => !v.used && v.key === key && Math.abs(v.cents!) === tx.amount && day - dayNumber(v.date!) >= 0 && day - dayNumber(v.date!) <= VOID_REFUND_DAYS);
         if (!voided) continue;
         voided.used = true;
-        tx.transfer = "refund";
-        tx.bookingText = "Erstattung zu abgelehnter Zahlung";
+        tx.voided = { date: voided.date!, status: voided.status };
     }
     return { transactions: transactions.map((x) => x.tx), foreignCurrency };
 }

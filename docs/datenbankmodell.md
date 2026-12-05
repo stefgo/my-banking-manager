@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0029-balance-history`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0030-voided-hint`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -380,7 +380,7 @@ Eine Buchung, von der Bank abgerufen (bank), aus einer CSV-Datei (import) oder v
 | `remittance` | TEXT | `NOT NULL` `DEFAULT ''` | Verwendungszweck. |
 | `end_to_end_id` | TEXT |  | End-to-End-ID der Bank. Nur sie verknüpft eine Buchung mit einer Überweisung. |
 | `status` | TEXT | `NOT NULL` `CHECK booked / pending` | Gebucht oder vorgemerkt. Ein Abruf ersetzt alle vorgemerkten Buchungen der Bank. |
-| `raw` | TEXT |  | JSON: was der Konnektor geliefert hat. |
+| `raw` | TEXT |  | JSON: was der Konnektor geliefert hat, dazu seine Marke `transfer` (PayPal: `repayment`, `credit`, `payout`) und sein Hinweis `voided` (`{ date, status }`, Gutschrift zu einer abgelehnten Zahlung?; *seit 0030*). |
 | `first_seen_at` | TEXT | `NOT NULL` | Wann MBM die Buchung zuerst gesehen hat. |
 | `source` | TEXT | `NOT NULL` `CHECK bank / manual / import` | Herkunft. |
 | `import_id` | INTEGER | `→ imports SET NULL` | Der Import, aus dem sie stammt. |
@@ -801,6 +801,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0027-rule-create` | accounts.accepts_counters, rules.create_account_id, transactions.counter_edited, counter_dropped_at und counter_dropped_account_id: Regel-Aktion „Gegenbuchung anlegen“ und Rücklastschrift bei angelegten Gegenbuchungen. |
 | `0028-paypal-from-rules` | Konten von PayPal-Zugängen dürfen Gegenbuchungen bekommen (`accepts_counters`). Die aus dem Saldo errechneten PayPal-Buchungen (`funding_of_id`) gehen samt ihren Verknüpfungen, der Anfangssaldo hält den Kontostand. `funding_of_id` bleibt unbenutzt. |
 | `0029-balance-history` | balance_history: der Saldo der Bank je Konto und Tag, beginnend mit dem Wert aus `balances`. |
+| `0030-voided-hint` | Die Marke `refund` in `transactions.raw` wird zum Hinweis `voided` ohne Tag; der Buchungstext „Erstattung zu abgelehnter Zahlung“ wird wieder „Erstattung“. |
 
 ## Diese Seite pflegen
 

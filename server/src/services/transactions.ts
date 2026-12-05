@@ -18,6 +18,7 @@ import {
     type TxEdit,
     type TxEditField,
     type TxRange,
+    type VoidedHint,
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
@@ -61,6 +62,8 @@ interface TxRow {
     partner_created: number | null;
     /** Account of the other side; null without one. */
     partner_account_id: number | null;
+    /** The connector's hint `voided` from raw, as JSON; null without one. */
+    voided_json: string | null;
     is_return: number;
     return_reason: string;
     return_of_id: number | null;
@@ -83,7 +86,7 @@ const RETURNED_BY = "(SELECT rb.id FROM transactions rb WHERE rb.return_of_id = 
 
 /** The other side of a move between own accounts. */
 const PARTNER =
-    "(SELECT cp.counter_created FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_created, (SELECT cp.account_id FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_account_id, (SELECT CASE WHEN rl.name <> '' THEN rl.name ELSE rl.query END FROM rules rl WHERE rl.id = t.counter_rule_id) AS counter_rule_name";
+    "(SELECT cp.counter_created FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_created, (SELECT cp.account_id FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_account_id, (SELECT CASE WHEN rl.name <> '' THEN rl.name ELSE rl.query END FROM rules rl WHERE rl.id = t.counter_rule_id) AS counter_rule_name, CASE WHEN json_valid(t.raw) THEN json_extract(t.raw, '$.voided') END AS voided_json";
 
 /** Counterparty of the bookings that set the balance of an offline account. */
 export const BALANCE_ADJUSTMENT = "Saldo-Abgleich";
@@ -132,6 +135,21 @@ export function settlementOf(r: Pick<TxRow, "account_id" | "counter_transaction_
     return r.partner_created ? "settled" : null;
 }
 
+/** The connector's hint as stored in raw; anything else than its two values counts as unknown. */
+export function voidedOf(json: string | null | undefined): VoidedHint | null {
+    if (!json) return null;
+    try {
+        const v = JSON.parse(json) as { date?: unknown; status?: unknown } | null;
+        if (!v || typeof v !== "object") return null;
+        return {
+            date: typeof v.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v.date) ? v.date : null,
+            status: v.status === "rejected" || v.status === "cancelled" ? v.status : null,
+        };
+    } catch {
+        return null;
+    }
+}
+
 export const toTransaction = (r: TxRow): Transaction => ({
     id: r.id,
     accountId: r.account_id,
@@ -162,6 +180,7 @@ export const toTransaction = (r: TxRow): Transaction => ({
     counterRule: r.counter_transaction_id !== null && r.counter_rule_id !== null && r.counter_rule_name !== null ? { id: r.counter_rule_id, name: r.counter_rule_name } : null,
     counterEdited: r.counter_transaction_id !== null && r.counter_created === 1 && r.counter_edited === 1,
     settlement: settlementOf(r),
+    voided: voidedOf(r.voided_json),
     counterDropped: r.counter_dropped_at === null ? null : { at: r.counter_dropped_at, accountId: r.counter_dropped_account_id },
     isReturn: r.is_return === 1,
     returnReason: r.return_reason,
