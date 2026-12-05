@@ -180,7 +180,11 @@ Saldoverlauf des PayPal-Kontos kurz unter null gehen. Der Kontostand stimmt imme
 **Was noch fehlt:** Ein Kauf mit **„Später bezahlen“** hat noch keine Buchung für den Kredit. Er
 mindert das PayPal-Konto am Tag des Kaufs, die Abbuchung der Rückzahlung bucht die Vorlage für das
 Girokonto. Bis MBM den Kredit belegen kann, fängt der Anfangssaldo des Kontos den Unterschied auf.
-Ebenso, wenn Geld aus einer Quelle kommt, die MBM nicht abruft.
+
+**Zahlungen ohne Beleg:** Kam das Geld aus einer Quelle, die MBM nicht abruft, etwa aus einem
+Gutschein oder von einer anderen Karte, oder liegt die Zahlung vor deinen ersten Umsätzen im
+Girokonto, gibt es keine Abbuchung dazu. Solche Zahlungen gleichst du in den Details [mit einer
+unbekannten Buchung aus](umsaetze.md#mit-unbekannter-buchung-ausgleichen), auch mehrere auf einmal.
 
 ### Was bei PayPal nicht zählen soll
 

@@ -49,6 +49,14 @@ describe("GET /api/stats/forecast", () => {
         expect(f).toMatchObject({ weekly: null, asOf: null, rest: { perDay: 0, total: 0, missing: [giro] } });
     });
 
+    it("leaves out settled bookings and their settling bookings", async () => {
+        const wallet = await account("Wallet");
+        // A balance of the bank makes it an account that can settle
+        db().prepare("INSERT INTO balances (account_id, amount, currency, booked_at, fetched_at) VALUES (?, 100000, 'EUR', ?, ?)").run(wallet, TODAY, `${TODAY}T08:00:00Z`);
+        for (const id of monthly(wallet, "10", -4990, "STADTWERKE 4711", { creditor_id: "DE98ZZZ1", mandate_id: "M-1" })) expect((await api("POST", `/api/transactions/${id}/settle`, {})).status).toBe(200);
+        expect(brief(await forecast())).toEqual([]);
+    });
+
     it("expects what comes every month, named as shown", async () => {
         const giro = await account("Giro");
         const ids = monthly(giro, "10", -4990, "STADTWERKE 4711", { creditor_id: "DE98ZZZ1", mandate_id: "M-1" });

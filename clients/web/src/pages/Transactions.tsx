@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowDownUp, BarChart3, CalendarDays, ChartColumn, ChartLine, ChartNoAxesCombined, ChartPie, Check, CheckCheck, ChevronDown, CircleDot, Folder, Landmark, Link2, Plus, RefreshCw, Search, Send, Tag, Wand2, X } from "lucide-react";
+import { ArrowDownUp, BarChart3, CalendarDays, ChartColumn, ChartLine, ChartNoAxesCombined, ChartPie, Check, CheckCheck, ChevronDown, CircleDot, Folder, Landmark, Link2, Plus, RefreshCw, Scale, Search, Send, Tag, Wand2, X } from "lucide-react";
 import { isActive, startSync, useConnections, useSyncRuns } from "../lib/bank";
 import { addDaysIso, dateBounds, groupCardNumber, groupIban, isClosed, isOffline, isValidIsoDate, parseTxQuery, routes, todayIso, TxRange, type AccountScope, type Transaction, type TxDateBounds } from "@mbm/shared";
 import { transactionsRoute } from "../router";
@@ -18,7 +18,7 @@ import { useAllNodes } from "../lib/usePruneViews";
 import { useTxHead } from "../lib/useTxHead";
 import type { TxHead } from "../lib/txHead";
 import { listFlows } from "../lib/listFlows";
-import { canLinkPair } from "../lib/counter";
+import { canLinkPair, settleChoice } from "../lib/counter";
 import { listHolds } from "../lib/txJump";
 import { getUi, ui, useUi } from "../lib/ui";
 import { Amt, BalanceAmt, Button, Empty, Kbd, Modal, NoBankAccess } from "../components/common";
@@ -574,6 +574,7 @@ function TransactionList() {
                         }
                     />
                     <LinkPicked txs={order.filter((t) => picked.has(t.id))} />
+                    <SettlePicked txs={order.filter((t) => picked.has(t.id))} />
                     <ReadToggle txs={order.filter((t) => picked.has(t.id))} />
                     <button onClick={() => ui.pick(order.map((t) => t.id))}>Alle</button>
                     {selecting ? (
@@ -601,6 +602,19 @@ function LinkPicked({ txs }: { txs: Transaction[] }) {
         <button onClick={() => ui.open({ kind: "linkCounter", txId: a.id, otherId: b.id })}>
             <Ic icon={Link2} size={15} />
             Verknüpfen
+        </button>
+    );
+}
+
+/** Settles the picked bookings with unknown ones, offered when at least one of them can be. */
+function SettlePicked({ txs }: { txs: Transaction[] }) {
+    const accounts = useAccounts().data ?? [];
+    const { ok, sum, skipped } = settleChoice(txs, accounts);
+    if (!ok.length) return null;
+    return (
+        <button onClick={() => ui.open({ kind: "settle", txIds: ok.map((t) => t.id), sum, skipped })}>
+            <Ic icon={Scale} size={15} />
+            Ausgleichen
         </button>
     );
 }

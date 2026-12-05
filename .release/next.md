@@ -68,6 +68,11 @@ Nothing inside an HTML comment is published.
   eine Regel wie jede andere. Nach dem Einrichten eines PayPal-Zugangs öffnen sich die Vorlagen von selbst.
 - **„Vor diese Regeln setzen“:** Trifft eine neue Regel Umsätze, die schon eine andere Regel bekommt, setzt ein
   Schalter im Formular sie vor diese Regel. Bei den Vorlagen für PayPal ist er an.
+- **Mit unbekannter Buchung ausgleichen:** Kam das Geld für einen Umsatz aus einer Quelle, die MBM nicht kennt (bei
+  PayPal etwa ein Gutschein oder eine andere Karte), hältst du das in den Details fest, für mehrere Umsätze über die
+  Auswahlleiste. MBM bucht im selben Konto den entgegengesetzten Betrag als „Unbekannt“ und verknüpft beide. Der
+  Saldo bleibt der der Bank, der Verlauf davor stimmt; der Umsatz behält seine Kategorie, der Ausgleich bekommt eine,
+  die nicht in Auswertungen zählt. Nur bei Konten mit Saldo von der Bank. `ist:ausgeglichen` findet beide Seiten.
 - **Rücklastschrift entfernt angelegte Gegenbuchung:** Gibt die Bank eine Lastschrift zurück, für die MBM eine
   Gegenbuchung angelegt hat (von Hand oder per Regel), entfernt MBM diese, denn das Geld ist nie angekommen. Die
   Details der Lastschrift nennen das. Hast du die Gegenbuchung geändert, bleibt sie, und die Details bieten

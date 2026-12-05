@@ -27,6 +27,10 @@ export interface QueryRow {
     /** The counter booking, if any. Rules never pass it. */
     counter_transaction_id?: number | null;
     counter_auto?: number;
+    /** For `ist:ausgeglichen`: whether either side was made by MBM, and the account of the other side. */
+    counter_created?: number;
+    partner_created?: number | null;
+    partner_account_id?: number | null;
 }
 
 interface Node {
@@ -90,5 +94,7 @@ export function queryTargets(db: Db): (row: QueryRow) => TxQueryTarget {
             unread: r.unread === 1,
             linked: r.counter_transaction_id != null,
             autoLinked: r.counter_transaction_id != null && r.counter_auto === 1,
+            // A counter booking MBM made in the same account settles the other side (settlementOf)
+            settled: r.counter_transaction_id != null && r.partner_account_id === r.account_id && (r.counter_created === 1 || r.partner_created === 1),
         });
 }

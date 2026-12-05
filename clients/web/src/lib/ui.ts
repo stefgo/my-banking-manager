@@ -13,6 +13,8 @@ export type Dialog =
     /** `otherId`: both bookings are picked already. */
     | { kind: "linkCounter"; txId: number; otherId?: number }
     | { kind: "unlinkCounter"; txId: number }
+    /** Settle with an unknown booking; `sum` and `skipped` describe a choice of several. */
+    | { kind: "settle"; txIds: number[]; sum?: number; skipped?: number }
     /** `offline`: straight to the offline account form, without the choice of kind. */
     | { kind: "addAccount"; offline?: boolean }
     | { kind: "bankSetup"; connectionId?: number; start?: "accounts" }

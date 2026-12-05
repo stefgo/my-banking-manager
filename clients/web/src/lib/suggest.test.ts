@@ -36,7 +36,7 @@ describe("suggestions while typing", () => {
     it("offers names after English fields too", () => {
         expect(at("category:leb")?.items.map((i) => i.label)).toEqual(["Lebensmittel", "Lebensversicherung"]);
         expect(at("Account:geld")?.items.map((i) => i.insert)).toEqual(["Account:Bargeld "]);
-        expect(at("is:")?.items.map((i) => i.insert)).toEqual(["is:neu ", "is:verknüpft ", "is:autoverknüpft "]);
+        expect(at("is:")?.items.map((i) => i.insert)).toEqual(["is:neu ", "is:verknüpft ", "is:autoverknüpft ", "is:ausgeglichen "]);
     });
 
     it("stays quiet for operators, numbers and other words", () => {
@@ -54,7 +54,7 @@ describe("suggestions while typing", () => {
 
     it("offers the values of ist:", () => {
         expect(at("is")?.items.map((i) => i.label)).toEqual(["ist:"]);
-        expect(at("ist:")?.items.map((i) => i.insert)).toEqual(["ist:neu ", "ist:verknüpft ", "ist:autoverknüpft "]);
+        expect(at("ist:")?.items.map((i) => i.insert)).toEqual(["ist:neu ", "ist:verknüpft ", "ist:autoverknüpft ", "ist:ausgeglichen "]);
         expect(at("ist:verkn")?.items.map((i) => i.label)).toEqual(["verknüpft", "autoverknüpft"]);
         expect(at("ist:ne")?.items.map((i) => i.label)).toEqual(["neu"]);
     });

@@ -155,6 +155,8 @@ export const TxStatus = z.enum(["booked", "pending"]);
 export const TxSource = z.enum(["bank", "manual", "import"]);
 export const CounterRole = z.enum(["origin", "created", "linked"]);
 export type CounterRole = z.infer<typeof CounterRole>;
+export const Settlement = z.enum(["entry", "settled"]);
+export type Settlement = z.infer<typeof Settlement>;
 export const CategorySource = z.enum(["rule", "manual", "auto"]);
 
 export const TxEditField = z.enum(["counterparty", "remittance"]);
@@ -203,6 +205,9 @@ export const Transaction = z.object({
     counterAuto: z.boolean().describe("MBM found and linked the other side itself"),
     counterRule: z.object({ id: Id, name: z.string() }).nullable().describe("The rule that linked or made the other side; null when none did or it was deleted"),
     counterEdited: z.boolean().describe("A counter booking MBM made that the user changed since (amount, date, texts or category)"),
+    settlement: Settlement.nullable().describe(
+        "Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty \"Unbekannt\"), settled the booking it settles. null for any other booking",
+    ),
     counterDropped: z
         .object({ at: Timestamp, accountId: Id.nullable() })
         .nullable()
@@ -320,6 +325,25 @@ export const CounterBookingRequest = z.object({
     categoryId: Id.nullable().optional().describe("Category of both bookings. Missing or null: none, the booking keeps its own"),
 });
 
+export const SettleRequest = z.object({
+    categoryId: Id.nullable().optional().describe("Category of the settling booking only; the settled one keeps its own. Missing or null: none"),
+});
+
+export const SettleManyRequest = SettleRequest.extend({
+    ids: z.array(Id).min(1).max(5000).describe("Bookings to settle, each with its own settling booking"),
+});
+
+export const SettleSkipReason = z
+    .enum(["not_found", "deleted", "pending", "zero", "has_counter", "returned", "no_bank_balance", "closed"])
+    .describe("Why a booking was not settled");
+export type SettleSkipReason = z.infer<typeof SettleSkipReason>;
+
+export const SettleManyResponse = z.object({
+    settled: z.number().int(),
+    skipped: z.array(z.object({ id: Id, reason: SettleSkipReason })),
+});
+export type SettleManyResponse = z.infer<typeof SettleManyResponse>;
+
 export const LinkCounterRequest = z.object({
     transactionId: Id.describe("The booking with the opposite amount, on another account or the same"),
 });
@@ -329,7 +353,8 @@ export const LinkCounterRequest = z.object({
 export const CounterLinkSummary = z.object({
     auto: z.number().int().describe("Pairs MBM linked itself"),
     manual: z.number().int().describe("Pairs linked by hand"),
-    created: z.number().int().describe("Pairs with a counter booking MBM made"),
+    created: z.number().int().describe("Pairs with a counter booking MBM made in another account"),
+    settled: z.number().int().describe("Bookings settled with an unknown booking (a counter booking MBM made in the same account)"),
 });
 export type CounterLinkSummary = z.infer<typeof CounterLinkSummary>;
 

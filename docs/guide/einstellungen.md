@@ -21,7 +21,8 @@ Die Einstellungen (++g++ dann ++e++) haben zehn Bereiche.
 
 *Die Anzahl der Paare je Art.*
 
-Der Reiter zeigt, wie viele Paare automatisch verknüpft, von Hand verknüpft und als Gegenbuchung angelegt sind.
+Der Reiter zeigt, wie viele Paare automatisch verknüpft, von Hand verknüpft und als Gegenbuchung angelegt sind
+und wie viele Umsätze [mit unbekannter Buchung ausgeglichen](umsaetze.md#mit-unbekannter-buchung-ausgleichen).
 „Umsätze“ öffnet sie in der Liste. Was eine Verknüpfung ist und was der Abruf selbst verknüpft, steht unter
 [Umsätze verknüpfen](umsaetze.md#umsätze-verknüpfen).
 

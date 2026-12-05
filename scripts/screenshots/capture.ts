@@ -100,6 +100,26 @@ const SHOTS: Shot[] = [
     { name: "bargeld", route: `/transactions?scope=account:${fx.CASH}`, themes: ["dark"] },
     { name: "paypal", route: `/transactions?scope=account:${fx.PAYPAL}`, themes: ["dark"] },
     {
+        name: "ausgleichen",
+        route: `/transactions?scope=account:${fx.PAYPAL}`,
+        themes: ["dark"],
+        prepare: async (page) => {
+            // A payment without a debit anywhere: settled with an unknown booking
+            await page.getByText("Spielwerkstatt Holzwurm", { exact: true }).first().click();
+            await page.getByRole("button", { name: "Mit unbekannter Buchung ausgleichen …" }).click();
+            await page.getByRole("dialog", { name: "Mit unbekannter Buchung ausgleichen" }).waitFor();
+        },
+    },
+    {
+        name: "umsatz-ausgeglichen",
+        route: `/transactions?scope=account:${fx.PAYPAL}`,
+        themes: ["dark"],
+        prepare: async (page) => {
+            await page.getByText("Rösterei Bohnenglück", { exact: true }).first().click();
+            await page.getByText("Ausgeglichen", { exact: true }).waitFor();
+        },
+    },
+    {
         name: "ueberweisung-formular",
         route: "/transfer",
         themes: ["dark"],

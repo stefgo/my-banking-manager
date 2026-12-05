@@ -264,6 +264,26 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
         return OK;
     });
 
+    handle(app, ctx, routes.settleTransaction, ({ db, actor, params, body }) => {
+        const t = db.transaction(() => {
+            const entry = tx.settleWithUnknown(db, params.id, actor.userId, body.categoryId ?? null);
+            logActivity(db, actor, "settled", accounts.getAccount(db, entry.accountId).name, formatSignedCents(entry.amount));
+            return entry;
+        })();
+        events.changed("accounts", "transactions", "categories", "activity");
+        return t;
+    });
+
+    handle(app, ctx, routes.settleTransactions, ({ db, actor, body }) => {
+        const r = db.transaction(() => {
+            const result = tx.settleMany(db, body.ids, actor.userId, body.categoryId ?? null);
+            if (result.settled) logActivity(db, actor, "settled_many", null, `${result.settled} ${result.settled === 1 ? "Umsatz" : "Umsätze"}`);
+            return result;
+        })();
+        if (r.settled) events.changed("accounts", "transactions", "categories", "activity");
+        return r;
+    });
+
     handle(app, ctx, routes.counterLinkSummary, ({ db }) => counterlink.counterLinkSummary(db));
 
     handle(app, ctx, routes.previewCounterLinks, ({ db, query }) => counterlink.planCounterLinks(db, query));

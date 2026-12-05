@@ -217,6 +217,47 @@ denn PayPal nennt keine IBAN.
 Vorhandene Umsätze verknüpfst du unter [Einstellungen → Verknüpfungen](einstellungen.md#verknüpfungen). In den
 Details steht „automatisch verknüpft“, `ist:autoverknüpft` in der [Suche](#suche) findet diese Umsätze.
 
+## Mit unbekannter Buchung ausgleichen
+
+Manchmal kam das Geld für einen Umsatz aus einer Quelle, die MBM nicht kennt, oder es ging an ein
+unbekanntes Ziel. Bei PayPal etwa eine Zahlung mit einem Gutschein, mit einer Karte, die MBM nicht abruft,
+oder eine Zahlung aus der Zeit, bevor du dein Girokonto in MBM hattest. Es gibt dafür keinen Beleg, und es
+wird auch keinen geben. Das hältst du mit **Mit unbekannter Buchung ausgleichen …** in den Details fest.
+
+![Dialog „Mit unbekannter Buchung ausgleichen“](../assets/screenshots/ausgleichen-dark.png)
+
+MBM bucht dann im **selben Konto** den entgegengesetzten Betrag am Tag des Umsatzes, mit der Gegenseite
+„Unbekannt“ und der Umsatzart „Ausgleich“, und verknüpft beide. Der Zweck ist der des Umsatzes, ohne
+Zweck seine Gegenseite.
+
+- **Der Saldo bleibt der der Bank.** Ohne Ausgleich steckt der Betrag im Anfangssaldo, und der Verlauf
+  zeigt vor dem Tag Geld, das es auf dem Konto nie gab. Mit Ausgleich ist der Verlauf davor um den Betrag
+  niedriger, am Tag heben sich beide auf.
+- **Der Umsatz behält seine Kategorie.** Eine Zahlung zählt weiter als Ausgabe. Der Ausgleich bekommt
+  die Kategorie, die du im Dialog wählst. Vorbelegt ist die erste Kategorie, die nicht in Auswertungen
+  zählt, etwa „Umbuchung“; so zählt er nicht als Einnahme.
+- **Immer der ganze Betrag:** Wie jede Gegenbuchung hat der Ausgleich genau den entgegengesetzten Betrag.
+- **Nur bei Konten mit Saldo von der Bank**, also bei Bankkonten und PayPal. In einem
+  [Offline-Konto](konten.md#offline-konten) würde der Ausgleich den Saldo ändern; dort gleichst du den
+  Saldo ab. Vorgemerkte Umsätze, Umsätze mit einer Gegenbuchung und Rückbuchungen lassen sich nicht ausgleichen.
+
+![Details eines ausgeglichenen Umsatzes](../assets/screenshots/umsatz-ausgeglichen-dark.png)
+
+In den Details des Umsatzes steht danach **Ausgeglichen** mit einem Link zum Ausgleich, in denen des
+Ausgleichs **Ausgleich für** und als Herkunft „von dir ausgeglichen“. **Entfernen** daneben löscht den
+Ausgleich; der Umsatz gilt dann wieder als nicht ausgeglichen. Löschst du den Umsatz, geht der Ausgleich
+mit. Änderst du Betrag oder Tag des Umsatzes, zieht der Ausgleich mit. In der Liste tragen beide das
+Verknüpfungssymbol, `ist:ausgeglichen` in der [Suche](#suche) findet beide Seiten. Regeln nehmen einen
+ausgeglichenen Umsatz nicht mehr, die Prognose in [„Saldo mit Verlauf“](uebersicht.md#die-karten) lässt das Paar aus.
+
+**Mehrere auf einmal:** Wähle die Umsätze in der Liste aus und klicke in der Auswahlleiste
+**Ausgleichen**. Der Dialog nennt, wie viele Umsätze welchen Betrag ausgleichen und wie viele übersprungen
+werden. Jeder Umsatz bekommt seinen eigenen Ausgleich.
+
+Taucht später doch ein Beleg auf, etwa eine Lastschrift, die eine [Regel für
+PayPal](konten.md#abbuchungen-von-girokonto-und-karte) bucht, entferne den Ausgleich selbst. MBM erkennt
+das noch nicht.
+
 ## Filter
 
 Unter dem Suchfeld stehen vier Filter: **Kategorien**, **Auswertung**, **Eingänge und Ausgaben** und
@@ -309,6 +350,7 @@ Das ⓘ daneben zeigt die ganze Syntax.
 | `ist:neu` | nur neue Umsätze |
 | `ist:verknüpft` | nur Umsätze mit [Gegenbuchung](#umsätze-verknüpfen) |
 | `ist:autoverknüpft` | nur Umsätze, die MBM [selbst verknüpft](#automatisch-beim-abruf) hat |
+| `ist:ausgeglichen` | nur [ausgeglichene Umsätze](#mit-unbekannter-buchung-ausgleichen) und ihre Ausgleiche |
 | `>50` · `<=12,99` · `<-100` | Betrag; negativ heißt Ausgabe |
 | `datum:3.2026` · `datum>=1.3.2026` | im März 2026, ab dem 1. März 2026 |
 | `datum:-30t` · `-2w` · `-3m` · `-1j` | letzte 30 Tage, 2 Wochen, 3 Monate, 1 Jahr |
