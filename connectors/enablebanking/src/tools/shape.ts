@@ -85,23 +85,53 @@ export class Shape {
         }
     }
 
+    /** The counts, kinds and details of one field, as `lines` shows them after the path. */
+    describe(path: string): string {
+        const s = this.fields.get(path);
+        const count = `${s?.items ?? 0}/${this.count}`.padStart(9);
+        if (!s) return `${count}  absent`;
+        const kinds = [...s.kinds].map(([k, n]) => `${k} ${n}`).join(", ");
+        const details: string[] = [];
+        if (s.maxLength >= 0) details.push(s.minLength === s.maxLength ? `length ${s.minLength}` : `length ${s.minLength}–${s.maxLength}`);
+        if (s.kinds.has("decimal")) details.push(`negative ${s.negative}`);
+        if (s.values.size) {
+            const top = [...s.values].sort((a, b) => b[1] - a[1]);
+            details.push(top.slice(0, 15).map(([v, n]) => `${JSON.stringify(v)} ${n}`).join(", ") + (top.length > 15 ? ` … (${top.length} values)` : ""));
+        }
+        return `${count}  ${kinds}${details.length ? `  · ${details.join(" · ")}` : ""}`;
+    }
+
+    /**
+     * What tells two groups apart in a field, without counts: whether it occurs in none, some or all
+     * items, its kinds and the values shown. Equal signatures: the field does not tell them apart.
+     */
+    signature(path: string): string {
+        const s = this.fields.get(path);
+        const items = s?.items ?? 0;
+        const presence = items === 0 ? "none" : items === this.count ? "all" : "some";
+        if (!s) return presence;
+        return [presence, [...s.kinds.keys()].sort().join(","), [...s.values.keys()].sort().join(",")].join(" | ");
+    }
+
     /** One line per field, sorted by path. */
     lines(): string[] {
-        const out: string[] = [];
         const paths = [...this.fields.keys()].filter((p) => p !== "(item)").sort();
         const width = Math.max(20, ...paths.map((p) => p.length));
-        for (const path of paths) {
-            const s = this.fields.get(path)!;
-            const kinds = [...s.kinds].map(([k, n]) => `${k} ${n}`).join(", ");
-            const details: string[] = [];
-            if (s.maxLength >= 0) details.push(s.minLength === s.maxLength ? `length ${s.minLength}` : `length ${s.minLength}–${s.maxLength}`);
-            if (s.kinds.has("decimal")) details.push(`negative ${s.negative}`);
-            if (s.values.size) {
-                const top = [...s.values].sort((a, b) => b[1] - a[1]);
-                details.push(top.slice(0, 15).map(([v, n]) => `${JSON.stringify(v)} ${n}`).join(", ") + (top.length > 15 ? ` … (${top.length} values)` : ""));
-            }
-            out.push(`  ${path.padEnd(width)}  ${`${s.items}/${this.count}`.padStart(9)}  ${kinds}${details.length ? `  · ${details.join(" · ")}` : ""}`);
-        }
-        return out;
+        return paths.map((path) => `  ${path.padEnd(width)}  ${this.describe(path)}`);
     }
+}
+
+/**
+ * The fields in which two groups of items differ (see `Shape.signature`), each with how both groups
+ * show it. Fields alike in both are left out.
+ */
+export function compareShapes(a: Shape, b: Shape, labels: [string, string]): string[] {
+    const paths = [...new Set([...a.fields.keys(), ...b.fields.keys()])].filter((p) => p !== "(item)").sort();
+    const width = Math.max(...labels.map((l) => l.length));
+    const out: string[] = [];
+    for (const path of paths) {
+        if (a.signature(path) === b.signature(path)) continue;
+        out.push(`  ${path}`, `      ${labels[0].padEnd(width)}  ${a.describe(path)}`, `      ${labels[1].padEnd(width)}  ${b.describe(path)}`);
+    }
+    return out;
 }

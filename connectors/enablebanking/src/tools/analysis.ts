@@ -1,10 +1,12 @@
 // What the form of the answers cannot tell: which bookings belong together (same amount within a
 // few days), whether the balance adds up with the bookings, who the counterparties are, how
-// PayPal's "Pay in 30 days" (sub code LOAN) shows. The output holds counts, day spans and shares
+// PayPal's "Pay in 30 days" (sub code LOAN) shows, and whether any field tells its purchases and
+// their refunds from the others. The output holds counts, day spans, shares, field names and codes
 // only, never names, e-mail addresses, amounts, dates or references. Used by eb-info.
 
 import { minimalStart, PAY_LATER_DAYS, payLaterPairs as sharedPayLaterPairs, runFunding } from "./funding.js";
 import { decimalToCents } from "../mapping.js";
+import { compareShapes, Shape } from "./shape.js";
 
 type Raw = Record<string, unknown>;
 
@@ -38,6 +40,8 @@ export interface AnalysisInput {
     balances: Raw[];
     /** The name of the account as the bank sends it; PayPal: the holder. Only compared, never shown. */
     accountName: string;
+    /** Fields whose values the comparison of forms shows (codes such as status), as eb-info's shape of the bookings. */
+    showValues?: ReadonlySet<string>;
 }
 
 // ---------- Reading ----------
@@ -172,6 +176,38 @@ export function payLaterPairs(bookings: Booking[]): Map<Booking, Booking> {
         purchase: b.status === "BOOK" && b.subCode === "PAYMENT" && b.debit,
     }));
     return new Map([...sharedPayLaterPairs(items.filter((i) => i.date))].map(([p, r]) => [p.b, r.b]));
+}
+
+export interface PayLaterPurchase {
+    repayment: Booking;
+    /** "same amount" (`payLaterPairs`) or "after refunds" (the refunds leave the repayment). */
+    way: "same amount" | "after refunds";
+    /** The credits of the same counterparty between purchase and repayment that the way counts. */
+    refunds: Booking[];
+}
+
+const isRepayment = (b: Booking) => b.status === "BOOK" && b.subCode === "LOAN" && b.debit && b.party === "PayPal";
+
+/**
+ * Purchases with "Pay in 30 days", for a look at their form only: first by `payLaterPairs` (one booked
+ * payment of the same amount), then, for each repayment left, a payment of any status (also rejected
+ * or cancelled) 25–35 days before it from which the booked credits of the same counterparty up to the
+ * repayment leave exactly the repayment, where exactly one payment fits. A guess by amount and window:
+ * nothing is booked by it.
+ */
+export function payLaterPurchases(all: Booking[]): Map<Booking, PayLaterPurchase> {
+    const found = new Map<Booking, PayLaterPurchase>();
+    for (const [p, r] of payLaterPairs(all)) found.set(p, { repayment: r, way: "same amount", refunds: [] });
+    const paired = new Set([...found.values()].map((f) => f.repayment));
+    const repayments = all.filter((r) => isRepayment(r) && !paired.has(r) && !Number.isNaN(r.day)).sort((a, b) => a.day - b.day);
+    for (const r of repayments) {
+        const fits = all
+            .filter((p) => p.debit && p.subCode === "PAYMENT" && p.partyKey !== "" && !found.has(p) && r.day - p.day >= PAY_LATER_DAYS.min && r.day - p.day <= PAY_LATER_DAYS.max)
+            .map((p) => ({ p, refunds: all.filter((c) => !c.debit && c.status === "BOOK" && c.subCode !== "LOAN" && c.partyKey === p.partyKey && c.day >= p.day && c.day <= r.day) }))
+            .filter(({ p, refunds }) => refunds.length > 0 && p.cents + refunds.reduce((sum, c) => sum + c.cents, 0) === r.cents);
+        if (fits.length === 1) found.set(fits[0]!.p, { repayment: r, way: "after refunds", refunds: fits[0]!.refunds });
+    }
+    return found;
 }
 
 function currentBalance(balances: Raw[], currency: string): { type: string; cents: number } | null {
@@ -467,6 +503,46 @@ export function analyse(input: AnalysisInput): string[] {
                 `${c.day - before.day} d after a repayment, ${c.cents === -before.cents ? "same amount" : c.cents < -before.cents ? "smaller" : "larger"}; ` +
                     (purchase ? (refund ? `its purchase was refunded ${refund.day - before.day >= 0 ? "after" : "before"} the repayment, ${refund.cents === c.cents ? "by this amount" : "by another amount"}` : "its purchase has no refund") : "that repayment has no unique purchase"),
             );
+        }
+    }
+
+    head("Pay in 30 days: form of purchases and refunds");
+    const repaymentCount = all.filter(isRepayment).length;
+    line("repayments (LOAN/DBIT to PayPal)", String(repaymentCount));
+    if (repaymentCount) {
+        const onCreditPurchases = payLaterPurchases(all);
+        const ways = new Map<string, number>();
+        const statuses = new Map<string, number>();
+        for (const [p, f] of onCreditPurchases) {
+            bump(ways, f.way);
+            bump(statuses, p.status);
+        }
+        line("purchases found", `${onCreditPurchases.size}${onCreditPurchases.size ? ` (${listing(ways)})` : ""}`);
+        if (onCreditPurchases.size) line("their status", listing(statuses));
+        const theirRefunds = new Set([...onCreditPurchases.values()].flatMap((f) => f.refunds));
+        line("refunds to them", String(theirRefunds.size));
+        const raw = (list: Booking[]) => {
+            const shape = new Shape(input.showValues);
+            for (const b of list) shape.add(input.transactions[b.index]);
+            return shape;
+        };
+        const compare = (title: string, mine: Booking[], others: Booking[]) => {
+            out.push(`  ${title}, ${mine.length} against ${others.length}:`);
+            if (!mine.length || !others.length) {
+                out.push("    nothing to compare");
+                return;
+            }
+            const diff = compareShapes(raw(mine), raw(others), ["these", "others"]);
+            out.push(...(diff.length ? diff.map((l) => `  ${l}`) : ["    no field tells them apart"]));
+        };
+        const payments = all.filter((b) => b.debit && b.subCode === "PAYMENT");
+        compare("Purchases on credit against other payments", [...onCreditPurchases.keys()], payments.filter((b) => !onCreditPurchases.has(b)));
+        const refunds = all.filter((b) => !b.debit && b.subCode === "REFUND");
+        compare("Their refunds against other refunds", [...theirRefunds], refunds.filter((b) => !theirRefunds.has(b)));
+        const loanCredits = all.filter((b) => b.subCode === "LOAN" && !b.debit);
+        if (loanCredits.length) {
+            const shape = raw(loanCredits);
+            out.push(`  Form of the LOAN/CRDT, ${loanCredits.length}:`, ...shape.lines().map((l) => `  ${l}`));
         }
     }
 
