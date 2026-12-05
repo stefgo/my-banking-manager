@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyse, bookingOf, chronological, simulate, startBalance } from "./analysis.js";
+import { analyse, bookingOf, chronological, payLaterPurchases, simulate, startBalance } from "./analysis.js";
 
 const HOLDER = "Alex Beispiel";
 
@@ -107,6 +107,62 @@ describe("Pay in 30 days and refunded payments", () => {
 
     it("shows none of the names", () => {
         for (const secret of ["Shop", "Freund", "Europe", "2026-"]) expect(text).not.toContain(secret);
+    });
+});
+
+describe("form of purchases with Pay in 30 days", () => {
+    const d = (n: number) => new Date(Date.UTC(2026, 2, 1 + n)).toISOString().slice(0, 10);
+    const showValues = new Set(["status", "bank_transaction_code.sub_code"]);
+    // Invented: a purchase repaid in full; one reported as rejected, partly refunded and repaid for
+    // the rest; an ordinary payment and refund. The two on credit carry a field the others lack.
+    const list = [
+        tx("L2", d(31), "10.00", "DBIT", "LOAN", { name: "PayPal Europe" }),
+        tx("L1", d(30), "40.00", "DBIT", "LOAN", { name: "PayPal Europe" }),
+        tx("R2", d(12), "5.00", "CRDT", "REFUND", { contact_details: { email_address: "d@example.com" } }),
+        tx("R1", d(10), "40.00", "CRDT", "REFUND", { name: "Shop B" }),
+        tx("O1", d(5), "12.00", "DBIT", "PAYMENT", { name: "Shop C" }),
+        tx("X1", d(2), "50.00", "DBIT", "PAYMENT", { name: "Shop B" }, { status: "RJCT", funding_hint: "QXQXQ" }),
+        tx("P1", d(0), "40.00", "DBIT", "PAYMENT", { name: "Shop A" }, { funding_hint: "QXQXQ" }),
+    ];
+    const text = analyse({ transactions: list, balances: [], accountName: HOLDER, showValues }).join("\n");
+
+    it("finds purchases by the same amount and, rejected ones too, after their refunds", () => {
+        const all = list.map((t, i) => bookingOf(t, i, HOLDER)!);
+        const found = payLaterPurchases(all);
+        expect([...found].map(([p, f]) => [list[p.index]!.entry_reference, f.way, list[f.repayment.index]!.entry_reference, f.refunds.map((r) => list[r.index]!.entry_reference)])).toEqual([
+            ["P1", "same amount", "L1", []],
+            ["X1", "after refunds", "L2", ["R1"]],
+        ]);
+        expect(text).toMatch(/repayments \(LOAN\/DBIT to PayPal\)\s+2/);
+        expect(text).toMatch(/purchases found\s+2 \(after refunds 1, same amount 1\)/);
+        expect(text).toMatch(/their status\s+BOOK 1, RJCT 1/);
+        expect(text).toMatch(/refunds to them\s+1/);
+    });
+
+    it("names the fields that tell them apart, with codes but no values", () => {
+        expect(text).toMatch(/Purchases on credit against other payments, 2 against 1:\n\s+funding_hint\n\s+these\s+2\/2 {2}text 2 {2}· length 5\n\s+others\s+0\/1 {2}absent/);
+        expect(text).toMatch(/status\n\s+these\s+2\/2 {2}text 2 {2}· length 4 · "BOOK" 1, "RJCT" 1\n\s+others\s+1\/1 {2}text 1 {2}· length 4 · "BOOK" 1/);
+        expect(text).toMatch(/Their refunds against other refunds, 1 against 1:\n\s+debtor\.contact_details\n/);
+        for (const secret of ["Shop", "Europe", "example.com", "QXQXQ", "40.00", "4000", "2026-", "L1", "X1"]) expect(text).not.toContain(secret);
+    });
+
+    it("pairs nothing where two purchases fit", () => {
+        const twice = [
+            tx("L1", d(30), "10.00", "DBIT", "LOAN", { name: "PayPal Europe" }),
+            tx("R1", d(10), "40.00", "CRDT", "REFUND", { name: "Shop B" }),
+            tx("X2", d(3), "50.00", "DBIT", "PAYMENT", { name: "Shop B" }, { status: "RJCT" }),
+            tx("X1", d(2), "50.00", "DBIT", "PAYMENT", { name: "Shop B" }, { status: "RJCT" }),
+        ];
+        expect(payLaterPurchases(twice.map((t, i) => bookingOf(t, i, HOLDER)!)).size).toBe(0);
+        const out = analyse({ transactions: twice, balances: [], accountName: HOLDER }).join("\n");
+        expect(out).toMatch(/purchases found\s+0\n\s+refunds to them\s+0\n\s+Purchases on credit against other payments, 0 against 2:\n\s+nothing to compare/);
+    });
+
+    it("says no field differs where none does, and stops without repayments", () => {
+        const alike = [tx("L1", d(30), "40.00", "DBIT", "LOAN", { name: "PayPal Europe" }), tx("O1", d(5), "12.00", "DBIT", "PAYMENT", { name: "Shop C" }), tx("P1", d(0), "40.00", "DBIT", "PAYMENT", { name: "Shop A" })];
+        expect(analyse({ transactions: alike, balances: [], accountName: HOLDER, showValues }).join("\n")).toMatch(/1 against 1:\n\s+no field tells them apart/);
+        const none = analyse({ transactions: alike.slice(1), balances: [], accountName: HOLDER }).join("\n");
+        expect(none).toMatch(/repayments \(LOAN\/DBIT to PayPal\)\s+0\n\n\s+-- MONEY_TRANSFER --/);
     });
 });
 
