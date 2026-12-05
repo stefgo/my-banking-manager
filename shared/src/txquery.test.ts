@@ -195,10 +195,10 @@ describe("fields", () => {
         expect(error("ist:alt")).toBe("„alt“ gibt es bei ist: nicht – möglich sind ist:neu, ist:verknüpft, ist:autoverknüpft, ist:ausgeglichen und ist:abgelehnt");
     });
 
-    it("finds credits with the connector's hint at a rejected payment with ist:abgelehnt, also in English", () => {
+    it("finds payments the bank reported as rejected with ist:abgelehnt, also in English", () => {
         expect(matches("ist:abgelehnt", base)).toBe(false);
-        expect(matches("ist:abgelehnt", { ...base, voided: true })).toBe(true);
-        expect(matches("is:voided", { ...base, voided: true })).toBe(true);
+        expect(matches("ist:abgelehnt", { ...base, declined: true })).toBe(true);
+        expect(matches("is:declined", { ...base, declined: true })).toBe(true);
         expect(error("ist:abgelehnt", "rule")).toMatch(/^ist: geht in Regeln nicht/);
     });
 

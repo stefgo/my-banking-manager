@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0030-voided-hint`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0031-declined-payments`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -302,6 +302,7 @@ Ein Konto: Girokonto, Sparkonto, Kreditkarte, Darlehen, PayPal oder ein selbst g
 | `closed_on` | TEXT |  | Aufgelöst: der Tag, ab dem das Konto nicht mehr zählt und nicht mehr abgerufen wird; NULL: offen. *Seit 0019.* |
 | `info_dates` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, date, amount }]: eigene Termine, nach Datum sortiert; amount in Cent oder NULL. *Seit 0025.* |
 | `accepts_counters` | INTEGER | `NOT NULL` `DEFAULT 0` | 1: MBM darf in diesem Bankkonto Gegenbuchungen anlegen (von Hand oder per Regel); setzt nur der Server, bei Konten eines PayPal-Zugangs (seit 0028). Offline-Konten dürfen es immer. *Seit 0027.* |
+| `refetch_from` | TEXT |  | Der nächste Abruf reicht einmal bis zu diesem Tag zurück, danach NULL; NULL: wie immer. *Seit 0031.* |
 
 **Bedingungen:**
 
@@ -380,7 +381,7 @@ Eine Buchung, von der Bank abgerufen (bank), aus einer CSV-Datei (import) oder v
 | `remittance` | TEXT | `NOT NULL` `DEFAULT ''` | Verwendungszweck. |
 | `end_to_end_id` | TEXT |  | End-to-End-ID der Bank. Nur sie verknüpft eine Buchung mit einer Überweisung. |
 | `status` | TEXT | `NOT NULL` `CHECK booked / pending` | Gebucht oder vorgemerkt. Ein Abruf ersetzt alle vorgemerkten Buchungen der Bank. |
-| `raw` | TEXT |  | JSON: was der Konnektor geliefert hat, dazu seine Marke `transfer` (PayPal: `repayment`, `credit`, `payout`) und sein Hinweis `voided` (`{ date, status }`, Gutschrift zu einer abgelehnten Zahlung?; *seit 0030*). |
+| `raw` | TEXT |  | JSON: was der Konnektor geliefert hat, dazu seine Marke `transfer` (PayPal: `repayment`, `credit`, `payout`) und seine Marke `declined` (`rejected` / `cancelled`: von der Bank als abgelehnt bzw. abgebrochen gemeldet, trotzdem gebucht; *seit 0031*). |
 | `first_seen_at` | TEXT | `NOT NULL` | Wann MBM die Buchung zuerst gesehen hat. |
 | `source` | TEXT | `NOT NULL` `CHECK bank / manual / import` | Herkunft. |
 | `import_id` | INTEGER | `→ imports SET NULL` | Der Import, aus dem sie stammt. |
@@ -802,6 +803,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0028-paypal-from-rules` | Konten von PayPal-Zugängen dürfen Gegenbuchungen bekommen (`accepts_counters`). Die aus dem Saldo errechneten PayPal-Buchungen (`funding_of_id`) gehen samt ihren Verknüpfungen, der Anfangssaldo hält den Kontostand. `funding_of_id` bleibt unbenutzt. |
 | `0029-balance-history` | balance_history: der Saldo der Bank je Konto und Tag, beginnend mit dem Wert aus `balances`. |
 | `0030-voided-hint` | Die Marke `refund` in `transactions.raw` wird zum Hinweis `voided` ohne Tag; der Buchungstext „Erstattung zu abgelehnter Zahlung“ wird wieder „Erstattung“. |
+| `0031-declined-payments` | accounts.refetch_from: Konten von PSD2-Zugängen werden einmal ab ihrem ältesten Bank-Tag abgerufen, damit die als abgelehnt gemeldeten Zahlungen nachkommen. Der Hinweis `voided` in `transactions.raw` entfällt. |
 
 ## Diese Seite pflegen
 

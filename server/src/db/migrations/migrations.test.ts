@@ -28,6 +28,7 @@ import { infoDates } from "./0025-info-dates.js";
 import { paypalFromRules } from "./0028-paypal-from-rules.js";
 import { balanceHistory } from "./0029-balance-history.js";
 import { voidedHint } from "./0030-voided-hint.js";
+import { declinedPayments } from "./0031-declined-payments.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -1059,5 +1060,45 @@ describe("0030-voided-hint", () => {
 
     it("starts no fetch from the start", () => {
         expect(db.prepare("SELECT refetch_all FROM accounts").get()).toEqual({ refetch_all: 0 });
+    });
+});
+
+describe("0031-declined-payments", () => {
+    let db: Database.Database;
+
+    beforeEach(() => {
+        db = before(declinedPayments);
+        db.exec(`
+            INSERT INTO bank_connections (id, name, connector, bank_name, blz, fints_url, icon, color, created_at, aspsp, country) VALUES (1, 'PayPal', 'enablebanking', 'PayPal', '', '', 'wallet', 'blue', '${T0}', 'PayPal', 'DE');
+            INSERT INTO bank_connections (id, name, connector, bank_name, blz, fints_url, icon, color, created_at) VALUES (2, 'Bank', 'fints', 'Bank', '12030000', 'https://bank.example/', 'landmark', 'blue', '${T0}');
+            INSERT INTO accounts (id, connection_id, external_id, kind, name, icon, color, position, created_at) VALUES
+                (1, 1, 'P', 'giro', 'PayPal', 'wallet', 'blue', 0, '${T0}'),
+                (2, 1, 'Q', 'giro', 'PayPal leer', 'wallet', 'blue', 1, '${T0}'),
+                (3, 2, 'G', 'giro', 'Girokonto', 'wallet', 'blue', 2, '${T0}');
+        `);
+        const tx = db.prepare("INSERT INTO transactions (id, account_id, booking_date, original_booking_date, amount, counterparty_name, status, raw, first_seen_at, source) VALUES (?, ?, ?, ?, ?, 'Laden', ?, ?, ?, ?)");
+        // Imported before the fetch, a pending one and one the user moved: none sets the day but the bank's
+        tx.run(1, 1, "2024-11-20", null, -500, "booked", null, T0, "import");
+        tx.run(2, 1, "2025-01-10", null, 1650, "booked", JSON.stringify({ bookingText: "Erstattung", voided: { date: null, status: null } }), T0, "bank");
+        tx.run(3, 1, "2024-12-01", "2025-01-05", -300, "booked", JSON.stringify({ bookingText: "Zahlung" }), T0, "bank");
+        tx.run(4, 1, "2024-12-15", null, -200, "pending", null, T0, "bank");
+        tx.run(5, 3, "2024-01-01", null, -100, "booked", JSON.stringify({ bookingText: "Lastschrift" }), T0, "bank");
+        applyMigration(db, declinedPayments);
+    });
+    afterEach(() => db.close());
+
+    it("fetches each PSD2 account once from the bank's oldest booked day, no other account", () => {
+        expect(db.prepare("SELECT id, refetch_from AS rf, refetch_all AS r FROM accounts ORDER BY id").all()).toEqual([
+            { id: 1, rf: "2025-01-05", r: 0 },
+            { id: 2, rf: null, r: 0 },
+            { id: 3, rf: null, r: 0 },
+        ]);
+    });
+
+    it("drops the hint voided and keeps the rest of raw", () => {
+        const raw = (id: number) => (db.prepare("SELECT raw FROM transactions WHERE id = ?").get(id) as { raw: string | null }).raw;
+        expect(JSON.parse(raw(2)!)).toEqual({ bookingText: "Erstattung" });
+        expect(JSON.parse(raw(3)!)).toEqual({ bookingText: "Zahlung" });
+        expect(raw(1)).toBeNull();
     });
 });
