@@ -30,6 +30,8 @@ export const SETTINGS = {
     theme: { perClient: true, schema: Theme, default: "dark" as const },
     hideAmountsOnStart: { perClient: true, schema: z.boolean(), default: false },
     maxWidth: { perClient: true, schema: MaxWidth, default: 1460 as MaxWidth },
+    /** The booking details offer the stored values of a booking as they are (column names, raw). */
+    showTechnical: { perClient: true, schema: z.boolean(), default: false },
 } as const;
 
 export type SettingKey = keyof typeof SETTINGS;

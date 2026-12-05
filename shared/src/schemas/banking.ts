@@ -237,6 +237,19 @@ export const Transaction = z.object({
 });
 export type Transaction = z.infer<typeof Transaction>;
 
+/** A stored value as the database holds it. */
+const DbValue = z.union([z.string(), z.number(), z.null()]);
+
+/** What MBM stored about a booking, as it is: for the booking details of users who want to see it. */
+export const TxTechnical = z.object({
+    columns: z.record(z.string(), DbValue).describe("Every column of the booking's row in transactions under its name, raw left out"),
+    raw: z.unknown().describe("The column raw: parsed when it holds JSON, its text when not, null when empty"),
+    createdByName: z.string().nullable().describe("Name of the user in created_by; null without one"),
+    categories: z.array(z.record(z.string(), DbValue)).describe("Its rows in transaction_categories"),
+    edits: z.array(z.record(z.string(), DbValue)).describe("Its rows in transaction_edits"),
+});
+export type TxTechnical = z.infer<typeof TxTechnical>;
+
 const TxCategoryFilter = z.string().regex(/^(all|(none|\d+)(,(none|\d+)){0,99})$/).default("all").describe("all, or a comma-separated list of category ids and none");
 const TxDirFilter = z.enum(["all", "in", "out"]).default("all");
 const TxStatsFilter = z
