@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight, Copy } from "lucide-react";
 import { copyText } from "../lib/clipboard";
 import { useTxTechnical } from "../lib/queries";
-import { AMOUNT_COLUMNS, rawText, storedValue, technicalJson } from "../lib/technical";
+import { AMOUNT_COLUMNS, rawView, storedValue, technicalJson } from "../lib/technical";
 import { SkeletonRows } from "../components/Skeleton";
 import { Ic } from "../components/icons";
 
@@ -11,7 +11,7 @@ export function TxTechnical({ id }: { id: number }) {
     const [open, setOpen] = useState(false);
     const q = useTxTechnical(id, open);
     const t = q.data;
-    const raw = t ? rawText(t.raw) : null;
+    const raw = t ? rawView(t.raw) : null;
     return (
         <section className="tx-orig tx-tech">
             <button type="button" className="tx-orig-head" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -43,8 +43,12 @@ export function TxTechnical({ id }: { id: number }) {
                             );
                         })}
                     </dl>
-                    <span className="faint small mono">raw</span>
-                    {raw === null ? <span className="faint small mono">NULL</span> : <pre className="tx-tech-pre">{raw}</pre>}
+                    <span className="faint small">
+                        <span className="mono">raw</span>
+                        {raw?.format && ` · geliefert als ${raw.format}`}
+                    </span>
+                    {/* What the bank or the file sent holds amounts too */}
+                    {raw === null ? <span className="faint small mono">NULL</span> : <pre className="tx-tech-pre has-amt">{raw.text}</pre>}
                     <span className="faint small mono">transaction_categories</span>
                     {t.categories.length ? <pre className="tx-tech-pre has-amt">{JSON.stringify(t.categories, null, 2)}</pre> : <span className="faint small">keine Zeilen</span>}
                     <span className="faint small mono">transaction_edits</span>

@@ -5,6 +5,7 @@ import { badRequest, notFound } from "../http/errors.js";
 import { keepBankBalance, requireAccount } from "./accounts.js";
 import { createCategory } from "./categories.js";
 import { formatCandidates } from "./importFormats.js";
+import { csvRaw, rawText } from "./rawdata.js";
 import { activeRules, ruleBookings, writeRuleCategories, writeRuleTexts, type StoredResult } from "./rules.js";
 import { dropCountersOfReturns, inheritReturnCategories, linkReturns } from "./returns.js";
 import { markNew } from "./unread.js";
@@ -161,7 +162,7 @@ function chooseFormat(db: Db, content: string, selection: ImportSelection): { fo
 /** The format for a file by its header, before an account is chosen. */
 export const detectImportFormat = (db: Db, content: string): { format: ImportFormatDefinition; formatKey: string | null } => chooseFormat(db, content, {});
 
-function plan(db: Db, accountId: number, content: string, selection: ImportSelection): { header: string[]; columns: ColumnMap; format: ImportFormatDefinition; formatKey: string | null; rows: Planned[] } {
+function plan(db: Db, accountId: number, content: string, selection: ImportSelection): { header: string[]; columns: ColumnMap; format: ImportFormatDefinition; formatKey: string | null; rows: Planned[]; cells: string[][] } {
     const isBankAccount = requireAccount(db, accountId).connection_id !== null;
     const { format, formatKey } = chooseFormat(db, content, selection);
     const table = readWithFormat(content, format);
@@ -246,7 +247,7 @@ function plan(db: Db, accountId: number, content: string, selection: ImportSelec
         const ruleCategory = ruleResult?.categoryId ?? null;
         return { ...r, state: "new", ...NO_CATEGORY, categoryId: ruleCategory, categorySource: ruleCategory !== null ? "rule" : null, ruleId: ruleCategory !== null ? ruleResult!.rule.id : null, ruleResult, missing };
     });
-    return { header: table.header, columns: columnsFromFormat(format, table.header), format, formatKey, rows };
+    return { header: table.header, columns: columnsFromFormat(format, table.header), format, formatKey, rows, cells: table.rows };
 }
 
 /**
@@ -413,14 +414,16 @@ export function commitImport(
         ).lastInsertRowid,
     );
     const insertTx = db.prepare(
-        `INSERT INTO transactions (account_id, booking_date, value_date, amount, counterparty_name, counterparty_iban, counterparty_account, counterparty_bank_code, remittance, booking_text, reference, customer_reference, bank_reference, mandate_id, creditor_id, counterparty_bic, is_return, status, first_seen_at, source, import_id, created_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'import', ?, ?)`,
+        `INSERT INTO transactions (account_id, booking_date, value_date, amount, counterparty_name, counterparty_iban, counterparty_account, counterparty_bank_code, remittance, booking_text, reference, customer_reference, bank_reference, mandate_id, creditor_id, counterparty_bic, is_return, status, raw, first_seen_at, source, import_id, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'import', ?, ?)`,
     );
     const insertCat = db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) VALUES (?, ?, ?, ?, ?)");
     const ids: number[] = [];
     const ruleResults = new Map<number, StoredResult>();
+    // The row of the file as it was read, before the format's steps (plans/rohdaten-umsaetze.md)
+    const rawOf = (r: Planned): string | null => rawText(csvRaw(r.line, p.header, p.cells[r.line - 1] ?? []));
     for (const r of fresh) {
-        const id = Number(insertTx.run(accountId, r.date, r.valueDate ?? r.date, r.amount, r.name, r.iban, r.counterpartyAccount, r.counterpartyBankCode, r.purpose, r.bookingText, r.reference, r.customerReference, r.bankReference, r.mandateId, r.creditorId, r.counterpartyBic, isReturnText(r.bookingText) ? 1 : 0, r.pending ? "pending" : "booked", now, importId, userId).lastInsertRowid);
+        const id = Number(insertTx.run(accountId, r.date, r.valueDate ?? r.date, r.amount, r.name, r.iban, r.counterpartyAccount, r.counterpartyBankCode, r.purpose, r.bookingText, r.reference, r.customerReference, r.bankReference, r.mandateId, r.creditorId, r.counterpartyBic, isReturnText(r.bookingText) ? 1 : 0, r.pending ? "pending" : "booked", rawOf(r), now, importId, userId).lastInsertRowid);
         // The category of a rule follows once the returns are linked; the one of the file stays
         if (r.categoryId && r.categorySource !== "rule") insertCat.run(id, r.categoryId, r.amount, r.categorySource ?? "auto", r.ruleId);
         if (r.ruleResult) ruleResults.set(id, r.ruleResult);

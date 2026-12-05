@@ -61,7 +61,7 @@ function bookings(db: Db, ids: number[]): DbRow[] {
         .prepare(
             `SELECT t.id, t.account_id, COALESCE(t.original_booking_date, t.booking_date) AS booking_date, COALESCE(t.original_booking_date, t.booking_date) AS bank_date,
                     COALESCE(t.original_amount, t.amount) AS amount, t.value_date, t.counterparty_name, t.ultimate_party, t.counterparty_iban, t.remittance,
-                    t.booking_text, t.reference, t.mandate_id, t.creditor_id, NULL AS category_id, t.is_return, json_extract(t.raw, '$.transfer') AS transfer, json_extract(t.raw, '$.declined') AS declined,
+                    t.booking_text, t.reference, t.mandate_id, t.creditor_id, NULL AS category_id, t.is_return, NULLIF(t.transfer, '') AS transfer, NULLIF(t.declined, '') AS declined,
                     t.funding_of_id, t.counter_transaction_id, t.counter_auto, t.counter_rule_id, t.counter_created, t.source,
                     (SELECT CASE WHEN COUNT(*) = 0 THEN NULL ELSE MAX(c.excluded_from_stats = 0) END
                      FROM transaction_categories tc JOIN categories c ON c.id = tc.category_id WHERE tc.transaction_id = t.id) AS category_counts

@@ -29,6 +29,7 @@ import { paypalFromRules } from "./0028-paypal-from-rules.js";
 import { balanceHistory } from "./0029-balance-history.js";
 import { voidedHint } from "./0030-voided-hint.js";
 import { declinedPayments } from "./0031-declined-payments.js";
+import { transactionMarks } from "./0032-transaction-marks.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -1100,5 +1101,46 @@ describe("0031-declined-payments", () => {
         expect(JSON.parse(raw(2)!)).toEqual({ bookingText: "Erstattung" });
         expect(JSON.parse(raw(3)!)).toEqual({ bookingText: "Zahlung" });
         expect(raw(1)).toBeNull();
+    });
+});
+
+describe("0032-transaction-marks", () => {
+    let db: Database.Database;
+
+    beforeEach(() => {
+        db = before(transactionMarks);
+        db.exec(`
+            INSERT INTO accounts (id, kind, name, icon, color, position, created_at) VALUES (1, 'giro', 'PayPal', 'wallet', 'blue', 0, '${T0}');
+        `);
+        const tx = db.prepare("INSERT INTO transactions (id, account_id, booking_date, amount, status, raw, first_seen_at, source) VALUES (?, 1, '2026-11-01', -500, 'booked', ?, ?, ?)");
+        tx.run(1, JSON.stringify({ bookingText: "Zahlung", declined: "rejected" }), T0, "bank");
+        tx.run(2, JSON.stringify({ bookingText: "Rückzahlung", transfer: "repayment" }), T0, "bank");
+        tx.run(3, JSON.stringify({ declined: "cancelled", transfer: "payout" }), T0, "bank");
+        // No marks: values that are none, a mark of older connectors, no JSON, nothing
+        tx.run(4, JSON.stringify({ declined: "weg", transfer: "refund" }), T0, "bank");
+        tx.run(5, "kein JSON", T0, "bank");
+        tx.run(6, null, T0, "manual");
+        applyMigration(db, transactionMarks);
+    });
+    afterEach(() => db.close());
+
+    it("takes the valid marks from raw into their columns", () => {
+        expect(db.prepare("SELECT id, declined, transfer FROM transactions ORDER BY id").all()).toEqual([
+            { id: 1, declined: "rejected", transfer: "" },
+            { id: 2, declined: "", transfer: "repayment" },
+            { id: 3, declined: "cancelled", transfer: "payout" },
+            { id: 4, declined: "", transfer: "" },
+            { id: 5, declined: "", transfer: "" },
+            { id: 6, declined: "", transfer: "" },
+        ]);
+    });
+
+    it("empties raw, whose rest were copies of columns", () => {
+        expect(db.prepare("SELECT COUNT(*) AS n FROM transactions WHERE raw IS NOT NULL").get()).toEqual({ n: 0 });
+    });
+
+    it("refuses values that are no marks", () => {
+        expect(() => db.prepare("UPDATE transactions SET declined = 'weg' WHERE id = 1").run()).toThrow(/CHECK/);
+        expect(() => db.prepare("UPDATE transactions SET transfer = 'refund' WHERE id = 1").run()).toThrow(/CHECK/);
     });
 });

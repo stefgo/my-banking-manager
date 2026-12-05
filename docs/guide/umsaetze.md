@@ -120,8 +120,14 @@ Hast du unter [Einstellungen → Profil](einstellungen.md#profil) **Technische W
 eingeschaltet, steht unter „Originaldaten“ der Abschnitt **Technische Werte**. Aufgeklappt zeigt er
 alles, was MBM zu der Buchung gespeichert hat, mit den Namen der Datenbank: jede Spalte, auch leere
 („leer“) und nicht gesetzte („NULL“), etwa Kennung, Fingerprint, End-to-End-ID und wann MBM die Buchung zuerst gesehen hat.
-Darunter stehen `raw` mit dem, was der Konnektor zusätzlich abgelegt hat, die Anteile an Kategorien
-und was du oder eine Regel an Gegenseite und Zweck geändert habt. **Als JSON kopieren** legt alles in
+Darunter steht `raw`: was die Bank oder die CSV-Datei zu der Buchung geliefert hat, unverändert und
+mit dem Format, in dem es kam. Bei PSD2 (etwa PayPal) ist das der Umsatz, wie Enable Banking ihn
+schickt, bei FinTS die Zeilen `:61:` und `:86:` aus MT940, der Eintrag aus camt oder die Angaben der
+Kreditkartenbuchung, bei einem Import die Zeile der Datei mit ihren Spaltenköpfen. Buchungen von vor
+dieser Version bekommen `raw` beim nächsten Abruf, solange die Bank sie noch liefert. Früher
+importierte und von Hand erfasste Buchungen haben keins. Bei ausgeblendeten Beträgen ist `raw`
+unscharf, denn es enthält auch den Betrag. Es folgen die Anteile an Kategorien und was du oder eine
+Regel an Gegenseite und Zweck geändert habt. **Als JSON kopieren** legt alles in
 die Zwischenablage. Ändern lässt sich hier nichts. Die Bedeutung der Spalten steht im
 [Datenbankmodell](../datenbankmodell.md#transactions).
 

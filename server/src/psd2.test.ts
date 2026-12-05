@@ -140,13 +140,17 @@ describe("PSD2 bank access", () => {
 
         const run = await syncDone();
         expect(run).toMatchObject({ status: "done", newTransactions: 3, foreignCurrency: 1, error: null });
-        const txs = t.vault.database.prepare("SELECT amount, booking_date AS d, json_extract(raw, '$.declined') AS declined FROM transactions WHERE account_id = ? ORDER BY booking_date").all(accountId);
+        const txs = t.vault.database.prepare("SELECT amount, booking_date AS d, NULLIF(declined, '') AS declined FROM transactions WHERE account_id = ? ORDER BY booking_date").all(accountId);
         // The rejected payment comes as booked with its mark
         expect(txs).toEqual([
             { amount: -750, d: "2026-11-17", declined: "rejected" },
             { amount: 500, d: "2026-11-18", declined: null },
             { amount: -1999, d: "2026-11-20", declined: null },
         ]);
+        // What the bank sent for each booking stays as it came
+        const raws = (t.vault.database.prepare("SELECT raw FROM transactions WHERE account_id = ? ORDER BY booking_date").all(accountId) as { raw: string }[]).map((r) => JSON.parse(r.raw));
+        expect(raws.map((r) => r.format)).toEqual(["enablebanking", "enablebanking", "enablebanking"]);
+        expect(raws[0].data).toMatchObject({ status: "RJCT" });
         expect(t.vault.database.prepare("SELECT amount FROM balances WHERE account_id = ?").get(accountId)).toEqual({ amount: 12345 });
         const fetches = eb.calls.filter((c) => c.path.endsWith("/transactions"));
         expect(fetches[0]!.query).toEqual({ strategy: "longest" });
