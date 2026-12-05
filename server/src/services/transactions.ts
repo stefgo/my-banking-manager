@@ -63,8 +63,8 @@ interface TxRow {
     partner_created: number | null;
     /** Account of the other side; null without one. */
     partner_account_id: number | null;
-    /** The connector's mark `declined` from raw; null without one. */
-    declined: string | null;
+    /** The connector's mark `declined`; "" without one. */
+    declined: string;
     is_return: number;
     return_reason: string;
     return_of_id: number | null;
@@ -87,7 +87,7 @@ const RETURNED_BY = "(SELECT rb.id FROM transactions rb WHERE rb.return_of_id = 
 
 /** The other side of a move between own accounts. */
 const PARTNER =
-    "(SELECT cp.counter_created FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_created, (SELECT cp.account_id FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_account_id, (SELECT CASE WHEN rl.name <> '' THEN rl.name ELSE rl.query END FROM rules rl WHERE rl.id = t.counter_rule_id) AS counter_rule_name, CASE WHEN json_valid(t.raw) THEN json_extract(t.raw, '$.declined') END AS declined";
+    "(SELECT cp.counter_created FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_created, (SELECT cp.account_id FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_account_id, (SELECT CASE WHEN rl.name <> '' THEN rl.name ELSE rl.query END FROM rules rl WHERE rl.id = t.counter_rule_id) AS counter_rule_name";
 
 /** Counterparty of the bookings that set the balance of an offline account. */
 export const BALANCE_ADJUSTMENT = "Saldo-Abgleich";
@@ -136,7 +136,7 @@ export function settlementOf(r: Pick<TxRow, "account_id" | "counter_transaction_
     return r.partner_created ? "settled" : null;
 }
 
-/** The connector's mark `declined` as stored in raw; anything else than its two values counts as none. */
+/** The connector's mark `declined` as stored; anything else than its two values counts as none. */
 export function declinedOf(value: string | null | undefined): Declined | null {
     return value === "rejected" || value === "cancelled" ? value : null;
 }

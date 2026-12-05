@@ -198,8 +198,9 @@ Diese Buchungen sind weder Einnahme noch Ausgabe. Gib ihnen über eine
 - die **Rückzahlung Später bezahlen**: Gezählt wird der Kauf, am Tag des Kaufs
 - die **Auszahlung auf Bankkonto**
 
-Eine Zahlung, die PayPal als **abgelehnt** gemeldet hat, steht als Ausgabe da. Hat sie kein Geld bewegt,
-löschst du sie; mit einer Erstattung danach heben sich beide auf ([Abgelehnte
+Eine Zahlung, die PayPal als **abgelehnt** gemeldet hat, steht als Ausgabe da. Meist wurde sie ganz
+oder teilweise erstattet: Lass Zahlung und Erstattung stehen, dann heben sie sich ganz oder teilweise
+auf. Löschen nur, wenn es keine Erstattung gibt und sie kein Geld bewegt hat ([Abgelehnte
 Zahlung](umsaetze.md#abgelehnte-zahlung)).
 
 !!! note "Nach dem Update"

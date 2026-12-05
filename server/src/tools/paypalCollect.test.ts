@@ -29,7 +29,7 @@ function account(connectionId: number | null, kind: string, externalId: string |
 }
 
 function booking(accountId: number, over: Record<string, unknown>): number {
-    const row: Record<string, unknown> = { account_id: accountId, booking_date: "2026-02-01", amount: -1000, counterparty_name: "", status: "booked", raw: "{}", first_seen_at: NOW, source: "bank", ...over };
+    const row: Record<string, unknown> = { account_id: accountId, booking_date: "2026-02-01", amount: -1000, counterparty_name: "", status: "booked", first_seen_at: NOW, source: "bank", ...over };
     const keys = Object.keys(row);
     return Number(
         db()
@@ -57,7 +57,7 @@ describe("paypal-info collect", () => {
         const offline = account(null, "giro", null);
 
         const pay = booking(paypal, { counterparty_name: "Shop", booking_text: "Zahlung" });
-        const repay = booking(paypal, { counterparty_name: "PayPal", raw: '{"transfer":"repayment"}', amount: -500 });
+        const repay = booking(paypal, { counterparty_name: "PayPal", transfer: "repayment", amount: -500 });
         const debit = booking(giro, { counterparty_name: "PayPal Europe", counterparty_iban: PAYPAL_IBAN, creditor_id: PAYPAL_CREDITOR_ID, booking_date: "2026-02-04", original_booking_date: "2026-02-03" });
         booking(card, { counterparty_name: "PAYPAL *SHOP", booking_date: "2026-02-02", amount: -2000 });
         booking(giro, { counterparty_name: "PayPal Europe", status: "pending" });
@@ -104,7 +104,7 @@ describe("paypal-info collect", () => {
         expect(rows.get(neutral)?.categoryCounts).toBe(false);
         expect(rows.get(split)?.categoryCounts).toBe(true);
         expect(rows.get(plain)?.categoryCounts).toBeNull();
-        const declined = booking(paypal, { amount: -800, raw: '{"declined":"cancelled"}' });
+        const declined = booking(paypal, { amount: -800, declined: "cancelled" });
         expect(collect(db()).rows.find((r) => r.id === declined)?.declined).toBe("cancelled");
         expect(rows.get(plain)?.declined).toBeNull();
         const imported = booking(paypal, { amount: -700, source: "import" });

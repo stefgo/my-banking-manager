@@ -12,7 +12,8 @@
 //       closed at the end. Optional: MBM_EB_REDIRECT_URL (default https://localhost/bank-callback),
 //       MBM_EB_DAYS (bookings of the last n days, default 90), MBM_EB_STRATEGY=longest (as far back
 //       as the bank allows). After the bookings of each account follows an analysis without values:
-//       which bookings belong together, whether the balance adds up, how LOAN bookings show.
+//       which bookings belong together, whether the balance adds up, how LOAN bookings show and
+//       whether a field tells purchases with "Pay in 30 days" and their refunds from the others.
 
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -224,7 +225,7 @@ async function probe(api: Client, bankName: string, country: string): Promise<vo
             }
             if (earliest) console.log(`  Earliest booking: ${Math.round((Date.now() - Date.parse(earliest)) / 86_400_000)} days ago`);
             console.log("\nAnalysis (counts, day spans and shares only):");
-            for (const l of analyse({ transactions: rawTxs, balances: rawBalances, accountName: typeof account.name === "string" ? account.name : "" })) console.log(l);
+            for (const l of analyse({ transactions: rawTxs, balances: rawBalances, accountName: typeof account.name === "string" ? account.name : "", showValues: TRANSACTION_VALUES })) console.log(l);
         }
     } finally {
         await api

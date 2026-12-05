@@ -143,6 +143,18 @@ export const ConnectorBalance = z.object({
 });
 export type ConnectorBalance = z.infer<typeof ConnectorBalance>;
 
+/**
+ * What the bank sent for one booking, as it came: the transaction of the PSD2 API ("enablebanking"),
+ * the fields :61: and :86: of MT940 as text ("mt940"), the camt entry `Ntry` as the XML parser gives
+ * it ("camt"), the components of a credit card booking ("kku"). The server stores it and never
+ * reads it.
+ */
+export const ConnectorRaw = z.object({
+    format: z.enum(["enablebanking", "mt940", "camt", "kku"]),
+    data: z.unknown(),
+});
+export type ConnectorRaw = z.infer<typeof ConnectorRaw>;
+
 export const ConnectorTransaction = z.object({
     bookingDate: IsoDate,
     valueDate: IsoDate.nullable(),
@@ -197,6 +209,8 @@ export const ConnectorTransaction = z.object({
     declined: z.enum(["rejected", "cancelled"]).nullable().default(null),
     /** Sent by older connectors: a hint at the refund of a rejected payment. The server ignores it. */
     voided: z.object({ date: IsoDate, status: z.enum(["rejected", "cancelled"]) }).nullable().default(null),
+    /** What the bank sent for this booking. Older connectors leave it out. */
+    raw: ConnectorRaw.nullable().default(null),
 });
 export type ConnectorTransaction = z.infer<typeof ConnectorTransaction>;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { kindOf, Shape } from "./shape.js";
+import { compareShapes, kindOf, Shape } from "./shape.js";
 
 describe("Shape", () => {
     it("shows the form of the fields but no free text", () => {
@@ -38,5 +38,21 @@ describe("Shape", () => {
         expect(kindOf("2026-11-26T10:00:00Z")).toBe("datetime");
         expect(kindOf("-0.99")).toBe("decimal");
         expect(kindOf("Zahlung")).toBe("text");
+    });
+
+    it("compares two groups by the fields that tell them apart", () => {
+        const values = new Set(["status"]);
+        const a = new Shape(values);
+        a.add({ status: "RJCT", note: "Erika", amount: "1.00" });
+        a.add({ status: "BOOK", note: "Max", amount: "2.00" });
+        const b = new Shape(values);
+        b.add({ status: "BOOK", amount: "3.00" });
+        const text = compareShapes(a, b, ["these", "others"]).join("\n");
+        expect(text).toContain("  note\n      these   ");
+        expect(text).toMatch(/others\s+0\/1 {2}absent/);
+        expect(text).toContain('"RJCT" 1');
+        expect(text).not.toContain("amount");
+        expect(text).not.toContain("Erika");
+        expect(a.signature("amount")).toBe(b.signature("amount"));
     });
 });
