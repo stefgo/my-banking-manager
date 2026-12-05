@@ -26,6 +26,7 @@ import { counterAuto } from "./0023-counter-auto.js";
 import { dropCounterDefault } from "./0024-drop-counter-default.js";
 import { infoDates } from "./0025-info-dates.js";
 import { paypalFromRules } from "./0028-paypal-from-rules.js";
+import { balanceHistory } from "./0029-balance-history.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -989,5 +990,39 @@ describe("0028-paypal-from-rules", () => {
     it("keeps the column, empty, with its index", () => {
         expect(db.prepare("SELECT count(*) AS n FROM transactions WHERE funding_of_id IS NOT NULL").get()).toEqual({ n: 0 });
         expect(db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'transactions_funding_of'").all()).toHaveLength(1);
+    });
+});
+
+describe("0029-balance-history", () => {
+    let db: Database.Database;
+
+    beforeEach(() => {
+        db = before(balanceHistory);
+        db.exec(`
+            INSERT INTO bank_connections (id, name, bank_name, blz, fints_url, icon, color, created_at) VALUES (1, 'Sparkasse', 'Sparkasse', '37050299', 'https://x.invalid', 'landmark', 'red', '${T0}');
+            INSERT INTO accounts (id, connection_id, external_id, kind, name, icon, color, position, created_at) VALUES
+                (1, 1, 'A', 'giro', 'Giro', 'landmark', 'blue', 0, '${T0}'),
+                (2, 1, 'B', 'savings', 'Tagesgeld', 'landmark', 'blue', 1, '${T0}'),
+                (3, NULL, NULL, 'other', 'Bargeld', 'wallet', 'green', 2, '${T0}');
+            INSERT INTO balances (account_id, amount, currency, booked_at, fetched_at) VALUES
+                (1, 12345, 'EUR', '2026-11-15', '2026-11-17T08:00:00.000Z'),
+                (2, 500000, 'EUR', NULL, '2026-11-17T12:00:00.000Z');
+        `);
+        applyMigration(db, balanceHistory);
+    });
+    afterEach(() => db.close());
+
+    it("starts with the balance held now, on the bank's date or the day of the fetch", () => {
+        expect(db.prepare("SELECT id, account_id AS a, day, amount, fetched_at AS f FROM balance_history ORDER BY account_id").all()).toEqual([
+            { id: 1, a: 1, day: "2026-11-15", amount: 12345, f: "2026-11-17T08:00:00.000Z" },
+            { id: 2, a: 2, day: "2026-11-17", amount: 500000, f: "2026-11-17T12:00:00.000Z" },
+        ]);
+    });
+
+    it("holds one balance per account and day, and goes with the account", () => {
+        expect(() => db.prepare("INSERT INTO balance_history (account_id, day, amount, fetched_at) VALUES (1, '2026-11-15', 1, ?)").run(T0)).toThrow(/UNIQUE/);
+        db.prepare("DELETE FROM balances WHERE account_id = 1").run();
+        db.prepare("DELETE FROM accounts WHERE id = 1").run();
+        expect(db.prepare("SELECT account_id AS a FROM balance_history").all()).toEqual([{ a: 2 }]);
     });
 });
