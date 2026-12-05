@@ -2,8 +2,10 @@
 // bookings of the PayPal accounts and of the FinTS current accounts and credit cards, and tells
 // which features find PayPal's debits there, how far they lie from the payment, how repayments of
 // "Pay in 30 days" are fetched, where refunds go, what is linked already, which rules hit these
-// bookings and which PayPal account each mandate and card belongs to. The output holds counts, day spans, shares and ids only: never names, shops, purposes,
-// amounts, dates, IBANs, mandates or references. Used by paypal-info; reads nothing itself.
+// bookings and which PayPal account each mandate and card belongs to; for E9 (plans/paypal-e9.md)
+// where the money of the refunds of rejected payments came from. The output holds counts, day spans,
+// shares and ids only: never names, shops, purposes, amounts, dates, IBANs, mandates or references.
+// Used by paypal-info; reads nothing itself.
 
 import { foldText } from "@mbm/shared";
 
@@ -37,6 +39,10 @@ export interface Row {
     counterId: number | null;
     counterAuto: boolean;
     counterRuleId: number | null;
+    /** Made by MBM: a counter booking it created (by rule or by hand) or a settlement. */
+    counterCreated: boolean;
+    /** null: no category; true: a share counts in figures; false: all shares are left out of figures. */
+    categoryCounts: boolean | null;
 }
 
 /** The first active rule that hits a booking. */
@@ -67,6 +73,11 @@ export const WINDOWS = {
     payment: { min: -1, max: 14 },
     repayment: { min: -2, max: 10 },
     refund: { min: 0, max: 14 },
+    /**
+     * From the refund of a rejected payment to a bank debit of the same amount: the payment lies up to
+     * 45 days before the refund (as the connector looks), its debit up to 14 days after the payment.
+     */
+    voided: { min: -45, max: 14 },
 } as const;
 
 /** Days added to the longest distance seen for the waiting time of Baustein 3. */
@@ -113,7 +124,7 @@ function distribution(lags: number[]): string {
 
 // ---------- Kinds ----------
 
-type PaypalKind = "payment" | "refund" | "income" | "repayment" | "credit" | "payout" | "refund_rejected" | "derived";
+type PaypalKind = "payment" | "refund" | "income" | "repayment" | "credit" | "payout" | "refund_rejected" | "derived" | "created";
 
 const PAYPAL_KIND_TEXT: Record<PaypalKind, string> = {
     payment: "Zahlung",
@@ -124,10 +135,12 @@ const PAYPAL_KIND_TEXT: Record<PaypalKind, string> = {
     payout: "Auszahlung",
     refund_rejected: "Erstattung zu abgelehnter Zahlung",
     derived: "von MBM errechnet",
+    created: "von MBM angelegt",
 };
 
 function paypalKind(r: Row): PaypalKind {
     if (r.fundingOfId !== null) return "derived";
+    if (r.counterCreated) return "created";
     if (r.transfer === "repayment" || r.transfer === "credit" || r.transfer === "payout") return r.transfer;
     if (r.transfer === "refund") return "refund_rejected";
     if (r.amount < 0) return "payment";
@@ -202,7 +215,8 @@ export function analyse(input: Input): string[] {
     const ofKind = (k: AccountKind) => input.rows.filter((r) => kindOf.get(r.accountId) === k);
 
     const paypal: PaypalBooking[] = ofKind("paypal").map((r) => ({ row: r, kind: paypalKind(r), day: dayOf(r.date), party: compact(r.counterparty || r.ultimateParty) }));
-    const real = paypal.filter((p) => p.kind !== "derived");
+    // Only what PayPal sent: no bookings MBM worked out or made (counter bookings of rules, settlements)
+    const real = paypal.filter((p) => p.kind !== "derived" && p.kind !== "created");
     const giroRows = ofKind("giro");
     const cardRows = ofKind("card");
     const giroPaypal = giroRows.filter((r) => anyFeature(giroFeatures(r)));
@@ -503,6 +517,58 @@ export function analyse(input: Input): string[] {
     }
     line("Zuordnung", verdicts.join("; ") || "–");
 
+    // ---------- N ----------
+    head("N — Erstattungen zu abgelehnten Zahlungen (E9)");
+    const voidedRefunds = real.filter((p) => p.kind === "refund_rejected");
+    line("Erstattungen zu abgelehnten Zahlungen", voidedRefunds.length);
+    /** Bank debits that belong to something else: a booked payment (pair) or a repayment. */
+    const taken = new Set([...pairs.map((p) => p.bank.row.id), ...repaymentBank]);
+    const voidedWhere = new Map<string, number>();
+    const voidedVerdict = new Map<string, number>();
+    const voidedDebits = new Map<string, number>();
+    const voidedLags: number[] = [];
+    const voidedLinks = new Map<string, number>();
+    const voidedCategory = new Map<string, number>();
+    const voidedOwnLink = new Map<string, number>();
+    let otherPayment = 0;
+    let takenOnly = 0;
+    for (const r of voidedRefunds) {
+        // Forwarded to the card or the current account, as other refunds
+        const found = credits.filter((b) => b.row.amount === r.row.amount && inWindow(b.day - r.day, WINDOWS.refund) && !forwarded.has(b.row.id));
+        const to = found.find((b) => b.kind === "card") ?? found.find((b) => b.kind === "giro");
+        if (to) forwarded.add(to.row.id);
+        bump(voidedWhere, to ? (to.kind === "card" ? "an die Karte weitergeleitet" : "aufs Girokonto weitergeleitet") : "im Guthaben geblieben");
+        // A debit of the same amount around it: the money of the rejected payment taken from the bank?
+        const near = debits.filter((b) => -b.row.amount === r.row.amount && inWindow(b.day - r.day, WINDOWS.voided));
+        const free = near.filter((b) => !taken.has(b.row.id));
+        if (near.length && !free.length) takenOnly++;
+        bump(voidedDebits, `${oneOrMore(free.length)}${free.length ? ` (${[...new Set(free.map((b) => (b.kind === "giro" ? "Girokonto" : "Karte")))].join("/")})` : ""}`);
+        const linkOf = (b: BankBooking) => {
+            const partner = b.row.counterId === null ? undefined : byId.get(b.row.counterId);
+            return !partner ? "unverknüpft" : partner.counterCreated && kindOf.get(partner.accountId) === "paypal" ? "mit angelegter Gegenbuchung im PayPal-Konto" : "mit etwas anderem verknüpft";
+        };
+        for (const b of free) {
+            voidedLags.push(b.day - r.day);
+            bump(voidedLinks, linkOf(b));
+        }
+        const created = free.some((b) => linkOf(b) === "mit angelegter Gegenbuchung im PayPal-Konto");
+        bump(voidedVerdict, to ? "weitergeleitet" : created ? "Belastung mit angelegter Gegenbuchung" : free.length ? "Belastung ohne angelegte Gegenbuchung" : "im Guthaben, ohne Belastung");
+        // A booked payment to the same counterparty and amount before it: then the payment was not rejected after all
+        if (payments.some((p) => p.party && p.party === compact(r.row.counterparty || r.row.ultimateParty) && -p.row.amount === r.row.amount && inWindow(r.day - p.day, { min: 0, max: -WINDOWS.voided.min }))) otherPayment++;
+        bump(voidedCategory, r.row.categoryCounts === null ? "ohne Kategorie" : r.row.categoryCounts ? "zählt in Auswertungen" : "zählt nicht in Auswertungen");
+        const own = r.row.counterId === null ? undefined : byId.get(r.row.counterId);
+        bump(voidedOwnLink, !own ? "unverknüpft" : own.counterCreated ? "mit von MBM angelegter Buchung" : "mit vorhandener Buchung");
+    }
+    line("Verbleib", listing(voidedWhere));
+    line(`Belastung gleichen Betrags (${WINDOWS.voided.min} bis +${WINDOWS.voided.max} Tage)`, listing(voidedDebits));
+    line("  Tage der Belastung nach der Erstattung", distribution(voidedLags));
+    line("  diese Belastungen", listing(voidedLinks));
+    line("  nur Belastungen mit eigener Zahlung", takenOnly);
+    line("gebuchte Zahlung gleicher Gegenseite davor", otherPayment);
+    line("Kategorie der Erstattung", listing(voidedCategory));
+    line("Erstattung selbst", listing(voidedOwnLink));
+    line("Buchungstext „Erstattung zu abgelehnter …“", voidedRefunds.filter((p) => /zu abgelehnter/i.test(p.row.bookingText)).length);
+
     // ---------- Result ----------
     head("Ergebnis");
     const covers = (pick: (f: Features) => boolean) => feats.length > 0 && feats.every(pick);
@@ -528,6 +594,7 @@ export function analyse(input: Input): string[] {
     line("Erstattungen", listing(refundTo));
     line("Umfang E6", `${derived.length} errechnete Abbuchungen, ${debits.filter((b) => b.row.counterId !== null && byId.get(b.row.counterId)?.fundingOfId != null).length} Verknüpfungen zu lösen`);
     line("Zielkonto der Gegenbuchung", verdicts.join("; ") || "–");
+    line("E9", listing(voidedVerdict));
     line("Regeln vor der Vorlage (IDs)", [...perRule.values()].sort((a, b) => a.hit.rank - b.hit.rank).map((e) => e.hit.ruleId).join(", ") || "keine");
     return out;
 }

@@ -81,6 +81,31 @@ describe("paypal-info collect", () => {
         expect(analyse(input).join("\n")).toContain("Regel");
     });
 
+    it("tells which bookings MBM made and whether their category counts in figures", () => {
+        const paypal = account(connection("enablebanking", "PayPal"), "giro", "pp");
+        const made = booking(paypal, { amount: 1000, counter_created: 1 });
+        const counted = booking(paypal, { amount: -300 });
+        const neutral = booking(paypal, { amount: -400 });
+        const split = booking(paypal, { amount: -500 });
+        const plain = booking(paypal, { amount: -600 });
+        const cat = (name: string, excluded: number) =>
+            Number(db().prepare("INSERT INTO categories (parent_id, name, icon, color, position, excluded_from_stats) VALUES (NULL, ?, 'tag', 'green', 0, ?)").run(name, excluded).lastInsertRowid);
+        const food = cat("Essen", 0);
+        const move = cat("Umbuchung", 1);
+        const share = db().prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source) VALUES (?, ?, ?, 'manual')");
+        share.run(counted, food, -300);
+        share.run(neutral, move, -400);
+        share.run(split, move, -200);
+        share.run(split, food, -300);
+
+        const rows = new Map(collect(db()).rows.map((r) => [r.id, r]));
+        expect(rows.get(made)).toMatchObject({ counterCreated: true, categoryCounts: null });
+        expect(rows.get(counted)).toMatchObject({ counterCreated: false, categoryCounts: true });
+        expect(rows.get(neutral)?.categoryCounts).toBe(false);
+        expect(rows.get(split)?.categoryCounts).toBe(true);
+        expect(rows.get(plain)?.categoryCounts).toBeNull();
+    });
+
     it("opens the data directory read only with the user's password, while the server has it open", async () => {
         const paypal = account(connection("enablebanking", "PayPal"), "giro", "pp");
         booking(paypal, { counterparty_name: "Shop" });
