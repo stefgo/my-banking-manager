@@ -3,7 +3,8 @@
 // which features find PayPal's debits there, how far they lie from the payment, how repayments of
 // "Pay in 30 days" are fetched, where refunds go, what is linked already, which rules hit these
 // bookings and which PayPal account each mandate and card belongs to; for E9 (plans/paypal-e9.md)
-// where the money of the refunds of rejected payments came from. The output holds counts, day spans,
+// where the money of the refunds of rejected payments came from; and what came from a fetch and
+// what from a CSV import. The output holds counts, day spans,
 // shares and ids only: never names, shops, purposes, amounts, dates, IBANs, mandates or references.
 // Used by paypal-info; reads nothing itself.
 
@@ -43,6 +44,8 @@ export interface Row {
     counterCreated: boolean;
     /** null: no category; true: a share counts in figures; false: all shares are left out of figures. */
     categoryCounts: boolean | null;
+    /** bank: from a fetch (also an imported one a fetch took over); import: from a CSV file; manual: by hand. */
+    source: string;
 }
 
 /** The first active rule that hits a booking. */
@@ -104,6 +107,8 @@ const listing = (m: Map<string, number>) => sorted(m).map(([k, n]) => `${k} ${n}
 const share = (part: number, whole: number) => (whole === 0 ? "–" : `${Math.round((100 * part) / whole)} %`);
 const inWindow = (lag: number, w: { min: number; max: number }) => lag >= w.min && lag <= w.max;
 const oneOrMore = (n: number) => (n === 0 ? "keiner" : n === 1 ? "genau einer" : "mehrere");
+const SOURCE_TEXT: Record<string, string> = { bank: "Abruf", import: "Import", manual: "von Hand" };
+const sourceText = (source: string) => SOURCE_TEXT[source] ?? source;
 
 /** The value at `p` (0–1) of numbers sorted ascending. */
 function percentile(values: number[], p: number): number {
@@ -144,7 +149,8 @@ function paypalKind(r: Row): PaypalKind {
     if (r.transfer === "repayment" || r.transfer === "credit" || r.transfer === "payout") return r.transfer;
     if (r.transfer === "refund") return "refund_rejected";
     if (r.amount < 0) return "payment";
-    return /erstattung|refund/i.test(r.bookingText) ? "refund" : "income";
+    // PayPal's German files call a refund received "Rückzahlung" as well; its repayments of Pay in 30 days carry the mark above
+    return /erstattung|rückzahlung|refund/i.test(r.bookingText) ? "refund" : "income";
 }
 
 interface Features {
@@ -236,6 +242,17 @@ export function analyse(input: Input): string[] {
     const bankSpan = span([...giroRows, ...cardRows]);
     const common = paypalSpan && bankSpan ? { from: Math.max(paypalSpan.from, bankSpan.from), to: Math.min(paypalSpan.to, bankSpan.to) } : null;
     const inCommon = (d: number) => common !== null && d >= common.from && d <= common.to;
+    /** Where bookings lie, counted back from the latest booking of all: no dates. */
+    const latest = input.rows.length ? Math.max(...input.rows.map((r) => dayOf(r.date))) : 0;
+    const agoText = (rows: Row[]) => {
+        const s = span(rows);
+        return s ? `von vor ${latest - s.from} bis vor ${latest - s.to} Tagen` : "–";
+    };
+    const overlapDays = (x: Row[], y: Row[]) => {
+        const a = span(x);
+        const b = span(y);
+        return a && b ? Math.max(0, Math.min(a.to, b.to) - Math.max(a.from, b.from) + 1) : 0;
+    };
 
     // ---------- A ----------
     head("A — Konten");
@@ -245,12 +262,39 @@ export function analyse(input: Input): string[] {
         const overlap = s && paypalSpan ? Math.max(0, Math.min(s.to, paypalSpan.to) - Math.max(s.from, paypalSpan.from) + 1) : 0;
         const kind = a.kind === "paypal" ? "PayPal" : a.kind === "giro" ? "Girokonto" : "Kreditkarte";
         line(`Konto ${a.id} (${kind})`, `${rows.length} Buchungen, ${s ? s.to - s.from + 1 : 0} Tage${a.kind === "paypal" ? "" : `, mit PayPal gemeinsam ${overlap} Tage`}`);
+        const bySource = new Map<string, Row[]>();
+        for (const r of rows) bySource.set(r.source, [...(bySource.get(r.source) ?? []), r]);
+        line(
+            "  Herkunft",
+            [...bySource]
+                .sort((x, y) => y[1].length - x[1].length)
+                .map(([src, list]) => `${sourceText(src)} ${list.length} (${agoText(list)})`)
+                .join(", ") || "–",
+        );
+        if (a.kind === "paypal") {
+            // An imported booking a fetch did not take over, next to a fetched one of the same amount 0 or 1 day apart: the same booking twice?
+            const fetched = rows.filter((r) => r.source === "bank" && !r.counterCreated);
+            const imported = rows.filter((r) => r.source === "import");
+            const twice = new Map<string, number>();
+            for (const r of imported) {
+                const near = fetched.filter((f) => f.amount === r.amount && Math.abs(dayOf(f.date) - dayOf(r.date)) <= 1);
+                if (near.length) bump(twice, near.some((f) => f.date === r.date) ? "am selben Tag" : "einen Tag auseinander");
+            }
+            const both = bySource.has("bank") && bySource.has("import") ? overlapDays(bySource.get("bank")!, bySource.get("import")!) : 0;
+            line("  Abruf und Import überschneiden sich", `${both} Tage`);
+            line("  Import neben Abruf, gleicher Betrag", listing(twice));
+        }
     }
     if (!paypalSpan) out.push("  Kein PayPal-Konto mit Buchungen.");
     line("gemeinsamer Zeitraum", common && common.to >= common.from ? `${common.to - common.from + 1} Tage` : "keiner");
     const kinds = new Map<string, number>();
     for (const p of paypal) bump(kinds, PAYPAL_KIND_TEXT[p.kind]);
     line("PayPal-Buchungen nach Art", listing(kinds));
+    for (const src of [...new Set(paypal.map((p) => p.row.source))].sort()) {
+        const k = new Map<string, number>();
+        for (const p of paypal.filter((x) => x.row.source === src)) bump(k, PAYPAL_KIND_TEXT[p.kind]);
+        line(`  davon ${sourceText(src)}`, listing(k));
+    }
 
     // ---------- B ----------
     head("B — PayPal im Girokonto erkennen");
@@ -481,11 +525,7 @@ export function analyse(input: Input): string[] {
 
     // ---------- M ----------
     head("M — Mandate, Karten und PayPal-Konten");
-    const latest = input.rows.length ? Math.max(...input.rows.map((r) => dayOf(r.date))) : 0;
-    const spanText = (rows: Row[]) => {
-        const s = span(rows);
-        return s ? `von vor ${latest - s.from} bis vor ${latest - s.to} Tagen` : "–";
-    };
+    const spanText = agoText;
     for (const a of input.accounts.filter((x) => x.kind === "paypal")) {
         line(`PayPal-Konto ${a.id}`, spanText(real.filter((p) => p.row.accountId === a.id).map((p) => p.row)));
     }
@@ -530,6 +570,7 @@ export function analyse(input: Input): string[] {
     const voidedLinks = new Map<string, number>();
     const voidedCategory = new Map<string, number>();
     const voidedOwnLink = new Map<string, number>();
+    const voidedAnyName = new Map<string, number>();
     let otherPayment = 0;
     let takenOnly = 0;
     for (const r of voidedRefunds) {
@@ -555,6 +596,10 @@ export function analyse(input: Input): string[] {
         bump(voidedVerdict, to ? "weitergeleitet" : created ? "Belastung mit angelegter Gegenbuchung" : free.length ? "Belastung ohne angelegte Gegenbuchung" : "im Guthaben, ohne Belastung");
         // A booked payment to the same counterparty and amount before it: then the payment was not rejected after all
         if (payments.some((p) => p.party && p.party === compact(r.row.counterparty || r.row.ultimateParty) && -p.row.amount === r.row.amount && inWindow(r.day - p.day, { min: 0, max: -WINDOWS.voided.min }))) otherPayment++;
+        // What the button of E9 would show: debits of the same amount in the account, up to 45 days before, whatever the name
+        const sameAmount = payments.filter((p) => p.row.accountId === r.row.accountId && -p.row.amount === r.row.amount && inWindow(r.day - p.day, { min: 0, max: -WINDOWS.voided.min }));
+        const sources = [...new Set(sameAmount.map((p) => sourceText(p.row.source)))].sort();
+        bump(voidedAnyName, sameAmount.length ? `${oneOrMore(sameAmount.length)} (${sources.join(" und ")})` : "keiner");
         bump(voidedCategory, r.row.categoryCounts === null ? "ohne Kategorie" : r.row.categoryCounts ? "zählt in Auswertungen" : "zählt nicht in Auswertungen");
         const own = r.row.counterId === null ? undefined : byId.get(r.row.counterId);
         bump(voidedOwnLink, !own ? "unverknüpft" : own.counterCreated ? "mit von MBM angelegter Buchung" : "mit vorhandener Buchung");
@@ -565,9 +610,32 @@ export function analyse(input: Input): string[] {
     line("  diese Belastungen", listing(voidedLinks));
     line("  nur Belastungen mit eigener Zahlung", takenOnly);
     line("gebuchte Zahlung gleicher Gegenseite davor", otherPayment);
+    line("Zahlung gleichen Betrags davor, ohne Name", listing(voidedAnyName));
     line("Kategorie der Erstattung", listing(voidedCategory));
     line("Erstattung selbst", listing(voidedOwnLink));
     line("Buchungstext „Erstattung zu abgelehnter …“", voidedRefunds.filter((p) => /zu abgelehnter/i.test(p.row.bookingText)).length);
+
+    // ---------- O ----------
+    head("O — Importierte PayPal-Buchungen: wo steht PayPals „Typ“?");
+    const importedPp = paypal.filter((p) => p.row.source === "import");
+    line("importiert, vom Abruf nicht übernommen", importedPp.length);
+    if (importedPp.length) {
+        const filled = importedPp.filter((p) => p.row.bookingText.trim()).length;
+        line("mit Buchungstext", `${filled} (${share(filled, importedPp.length)})`);
+        const word = (re: RegExp) => {
+            const inText = importedPp.filter((p) => re.test(p.row.bookingText)).length;
+            const inPurpose = importedPp.filter((p) => !re.test(p.row.bookingText) && re.test(p.row.remittance)).length;
+            return `im Buchungstext ${inText}, nur im Zweck ${inPurpose}`;
+        };
+        line("„Erstattung“ oder „Rückzahlung“", word(/erstattung|rückzahlung|refund/i));
+        line("„Storniert“, „Abgelehnt“ oder „Abgebrochen“", word(/storn|abgelehnt|abgebrochen|cancel|denied|reversed/i));
+        line("„Bankgutschrift“ oder „Abbuchung“", word(/bankgutschrift|abbuchung|bank deposit|withdrawal/i));
+        line("„Einbehaltung“ oder „Freigabe“", word(/einbehalt|freigabe|hold|release/i));
+        line("„Währungsumrechnung“", word(/währungsumrechnung|currency conversion/i));
+        line("als Erstattung erkannt (Art)", importedPp.filter((p) => p.kind === "refund").length);
+        const positive = importedPp.filter((p) => p.row.amount > 0).length;
+        line("Gutschriften / Belastungen", `${positive} / ${importedPp.length - positive}`);
+    }
 
     // ---------- Result ----------
     head("Ergebnis");
@@ -595,6 +663,9 @@ export function analyse(input: Input): string[] {
     line("Umfang E6", `${derived.length} errechnete Abbuchungen, ${debits.filter((b) => b.row.counterId !== null && byId.get(b.row.counterId)?.fundingOfId != null).length} Verknüpfungen zu lösen`);
     line("Zielkonto der Gegenbuchung", verdicts.join("; ") || "–");
     line("E9", listing(voidedVerdict));
+    const ppSources = new Map<string, number>();
+    for (const p of paypal) bump(ppSources, sourceText(p.row.source));
+    line("Herkunft der PayPal-Buchungen", listing(ppSources));
     line("Regeln vor der Vorlage (IDs)", [...perRule.values()].sort((a, b) => a.hit.rank - b.hit.rank).map((e) => e.hit.ruleId).join(", ") || "keine");
     return out;
 }

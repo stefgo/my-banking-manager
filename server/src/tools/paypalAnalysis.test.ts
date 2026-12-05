@@ -41,6 +41,7 @@ function row(accountId: number, day: number, amount: number, over: Partial<Row> 
         counterRuleId: null,
         counterCreated: false,
         categoryCounts: null,
+        source: "bank",
         ...over,
     };
 }
@@ -150,6 +151,15 @@ describe("paypal-info analysis", () => {
         expect(value(lines, "Verbleib")).toBe("an die Karte weitergeleitet 1, aufs Girokonto weitergeleitet 1, im Guthaben geblieben 1");
     });
 
+    it("takes a credit with „Rückzahlung“ from a German file as a refund, a debit with it as a payment", () => {
+        const lines = run([
+            row(PAYPAL, 0, 1500, { bookingText: "Rückzahlung", source: "import" }),
+            row(PAYPAL, 1, -900, { bookingText: "Rückzahlung", source: "import" }),
+            row(PAYPAL, 2, 700, { bookingText: "Allgemeine Zahlung", source: "import" }),
+        ]);
+        expect(value(lines, "PayPal-Buchungen nach Art")).toBe("Eingang 1, Erstattung 1, Zahlung 1");
+    });
+
     it("counts the links to bookings MBM worked out, by how they came about", () => {
         const p = payment(0, -1000, "Shop");
         const derivedAuto = row(PAYPAL, 0, 1000, { fundingOfId: p.id });
@@ -234,6 +244,50 @@ describe("refunds of rejected payments (E9)", () => {
         expect(value(lines, "PayPal-Buchungen nach Art")).toBe("Erstattung zu abgelehnter Zahlung 1, von MBM angelegt 1, Zahlung 1");
         const all = lines.join("\n");
         expect(all).not.toMatch(/4711|47,11|Quaxel|Zauberladen/);
+    });
+});
+
+describe("where bookings came from: fetch or CSV import", () => {
+    it("splits each account by source, finds imported bookings next to fetched ones and where PayPal's type went", () => {
+        const imp = (day: number, amount: number, over: Partial<Row> = {}) => row(PAYPAL, day, amount, { source: "import", counterparty: "Laden", ...over });
+        const lines = run([
+            imp(0, -1000, { remittance: "Allgemeine Zahlung" }),
+            imp(5, 500, { remittance: "Rückzahlung" }),
+            imp(6, -700, { remittance: "Zahlung storniert" }),
+            imp(9, -300, { bookingText: "Erstattung" }),
+            // The same booking as the import a day apart (UTC day), and one on the same day
+            imp(20, -250),
+            payment(19, -250, "Laden"),
+            imp(22, -400),
+            payment(22, -400, "Laden"),
+            payment(30, -900, "Laden"),
+            row(PAYPAL, 31, 900, { counterparty: "Girokonto", counterCreated: true, source: "manual" }),
+        ]);
+        // The lines of the PayPal account in section A, after the empty card and current account
+        const own = lines.slice(lines.findIndex((l) => l.trimStart().startsWith("Konto 1 (PayPal)")));
+        expect(value(own, "Herkunft")).toBe("Import 6 (von vor 31 bis vor 9 Tagen), Abruf 3 (von vor 12 bis vor 1 Tagen), von Hand 1 (von vor 0 bis vor 0 Tagen)");
+        expect(value(lines, "Abruf und Import überschneiden sich")).toBe("4 Tage");
+        expect(value(lines, "Import neben Abruf, gleicher Betrag")).toBe("am selben Tag 1, einen Tag auseinander 1");
+        expect(value(lines, "davon Import")).toBe("Zahlung 5, Eingang 1");
+        expect(value(lines, "davon von Hand")).toBe("von MBM angelegt 1");
+        expect(value(lines, "importiert, vom Abruf nicht übernommen")).toBe("6");
+        expect(value(lines, "mit Buchungstext")).toBe("1 (17 %)");
+        expect(value(lines, "„Erstattung“ oder „Rückzahlung“")).toBe("im Buchungstext 1, nur im Zweck 1");
+        expect(value(lines, "„Storniert“, „Abgelehnt“ oder „Abgebrochen“")).toBe("im Buchungstext 0, nur im Zweck 1");
+        expect(value(lines, "als Erstattung erkannt (Art)")).toBe("0");
+        expect(value(lines, "Gutschriften / Belastungen")).toBe("1 / 5");
+        expect(value(lines, "Herkunft der PayPal-Buchungen")).toBe("Import 6, Abruf 3, von Hand 1");
+    });
+
+    it("finds a payment of the same amount before a refund of a rejected payment, whatever its name and source", () => {
+        const lines = run([
+            row(PAYPAL, 0, -1500, { counterparty: "LADEN GMBH", source: "import" }),
+            payment(10, -1500, "Laden"),
+            row(PAYPAL, 20, 1500, { counterparty: "Laden", transfer: "refund" }),
+            row(PAYPAL, 70, 800, { counterparty: "Anderer", transfer: "refund" }),
+        ]);
+        expect(value(lines, "gebuchte Zahlung gleicher Gegenseite davor")).toBe("1");
+        expect(value(lines, "Zahlung gleichen Betrags davor, ohne Name")).toBe("keiner 1, mehrere (Abruf und Import) 1");
     });
 });
 
