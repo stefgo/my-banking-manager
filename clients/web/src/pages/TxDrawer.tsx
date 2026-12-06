@@ -24,6 +24,7 @@ import { Picker, PickerButton } from "../components/pickers";
 import { useCategoryItems } from "../components/pickItems";
 import { TxOriginal } from "./TxOriginal";
 import { TxTechnical } from "./TxTechnical";
+import { TxFundingRow } from "./TxFundingRow";
 
 /**
  * Details of a booking. On wide screens a panel beside the list: the list stays usable and J/K
@@ -248,7 +249,8 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                         {tx.counterpartyAccount && row("Kontonummer", <span className="mono">{tx.counterpartyAccount}</span>)}
                         {tx.counterpartyBankCode && row("BLZ", <span className="mono">{tx.counterpartyBankCode}</span>)}
                         {tx.counterpartyBic && row("BIC", <span className="mono">{tx.counterpartyBic}</span>)}
-                        {row("Herkunft", originText(tx))}
+                        {row("Quelle", originText(tx))}
+                        {tx.funding && <TxFundingRow tx={tx} f={tx.funding} />}
                         {tx.settlement &&
                             row(
                                 tx.settlement === "settled" ? "Ausgeglichen" : "Ausgleich für",
@@ -308,14 +310,14 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                     {tx.declined && (
                         <div className="offer">
                             <span>
-                                <Ic icon={Ban} size={15} /> <b>{declinedTitle(tx.declined)}</b> {declinedText(tx.declined, bankName)}
+                                <Ic icon={Ban} size={15} /> <b>{declinedTitle(tx.declined)}</b> {declinedText(tx.declined, bankName, !!tx.funding)}
                             </span>
                         </div>
                     )}
                     {tx.refund && (
                         <div className="offer">
                             <span>
-                                <Ic icon={Undo2} size={15} /> <b>{REFUND_TITLE}</b> {refundText(bankName)}
+                                <Ic icon={Undo2} size={15} /> <b>{REFUND_TITLE}</b> {refundText(bankName, !!tx.funding)}
                             </span>
                         </div>
                     )}

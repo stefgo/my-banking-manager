@@ -36,7 +36,7 @@ describe("suggestions while typing", () => {
     it("offers names after English fields too", () => {
         expect(at("category:leb")?.items.map((i) => i.label)).toEqual(["Lebensmittel", "Lebensversicherung"]);
         expect(at("Account:geld")?.items.map((i) => i.insert)).toEqual(["Account:Bargeld "]);
-        expect(at("is:")?.items.map((i) => i.insert)).toEqual(["is:neu ", "is:verknüpft ", "is:autoverknüpft ", "is:ausgeglichen ", "is:abgelehnt "]);
+        expect(at("is:")?.items.map((i) => i.insert)).toEqual(["is:neu ", "is:verknüpft ", "is:autoverknüpft ", "is:ausgeglichen ", "is:abgelehnt ", "is:herkunft-offen "]);
     });
 
     it("stays quiet for operators, numbers and other words", () => {
@@ -54,7 +54,9 @@ describe("suggestions while typing", () => {
 
     it("offers the values of ist:", () => {
         expect(at("is")?.items.map((i) => i.label)).toEqual(["ist:"]);
-        expect(at("ist:")?.items.map((i) => i.insert)).toEqual(["ist:neu ", "ist:verknüpft ", "ist:autoverknüpft ", "ist:ausgeglichen ", "ist:abgelehnt "]);
+        expect(at("ist:")?.items.map((i) => i.insert)).toEqual(["ist:neu ", "ist:verknüpft ", "ist:autoverknüpft ", "ist:ausgeglichen ", "ist:abgelehnt ", "ist:herkunft-offen "]);
+        expect(at("herkunft:")?.items.map((i) => i.insert)).toEqual(["herkunft:kredit ", "herkunft:guthaben ", "herkunft:abbuchung ", "herkunft:erstattet "]);
+        expect(at("herk")?.items.map((i) => i.label)).toEqual(["herkunft:"]);
         expect(at("ist:verkn")?.items.map((i) => i.label)).toEqual(["verknüpft", "autoverknüpft"]);
         expect(at("ist:ne")?.items.map((i) => i.label)).toEqual(["neu"]);
     });
@@ -71,6 +73,8 @@ describe("suggestions while typing", () => {
         expect(at("ko", rule)?.items.map((i) => i.label)).toEqual(["konto:"]);
         expect(at("is", rule)).toBeNull();
         expect(at("ist:", rule)).toBeNull();
+        expect(at("herk", rule)).toBeNull();
+        expect(at("herkunft:", rule)).toBeNull();
     });
 
     it("offers the category but not ist: in the review of an import and for pairs", () => {
@@ -80,6 +84,7 @@ describe("suggestions while typing", () => {
             expect(at("kat:leb", c)?.items.map((i) => i.label)).toEqual(["Lebensmittel", "Lebensversicherung"]);
             expect(at("is", c)).toBeNull();
             expect(at("ist:", c)).toBeNull();
+            expect(at("herkunft:", c)).toBeNull();
         }
     });
 

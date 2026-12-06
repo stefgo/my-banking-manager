@@ -21,6 +21,7 @@ export * from "./api.js";
 export * from "./schemas/connector.js";
 export * from "./schemas/orders.js";
 export * from "./schemas/transfers.js";
+export * from "./schemas/funding.js";
 export * from "./orders.js";
 export * from "./forecast.js";
 export * from "./connector-api.js";

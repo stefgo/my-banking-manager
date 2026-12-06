@@ -17,6 +17,7 @@ import { loadWebClient } from "./http/webclient.js";
 import { SESSION_COOKIE, sessionOf, type AppContext } from "./http/route.js";
 import { registerBankRoutes } from "./routes/bank.js";
 import { registerDataRoutes } from "./routes/data.js";
+import { registerFundingRoutes } from "./routes/funding.js";
 import { registerSystemRoutes } from "./routes/system.js";
 import { registerTransferRoutes } from "./routes/transfers.js";
 import type { Vault } from "./vault.js";
@@ -103,6 +104,7 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
 
     registerSystemRoutes(app, ctx);
     registerDataRoutes(app, ctx);
+    registerFundingRoutes(app, ctx);
     registerBankRoutes(app, ctx);
     registerTransferRoutes(app, ctx);
 

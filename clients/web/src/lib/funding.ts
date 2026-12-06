@@ -1,0 +1,95 @@
+// Texts of the origin of payments (plans/herkunft-zuordner.md): the names of the sources and
+// levels, what MBM books for each source, the features of "Warum?" and the hint at the account.
+// The matcher knows no bank; only these texts name what PayPal calls things.
+
+import type { FundingLevel, FundingSource, FundingSummary, FundingTask, TxFunding } from "@mbm/shared";
+import { plural } from "./format";
+
+export const SOURCE_NAME: Record<FundingSource, string> = {
+    credit: "Später bezahlen",
+    balance: "Guthaben",
+    debit: "Abbuchung",
+    settled: "Erstattet, Herkunft offen",
+};
+
+/** What the source means and what MBM books for it, for the choice in "Herkunft ändern". */
+export const SOURCE_TEXT: Record<FundingSource, string> = {
+    credit: "Bezahlt mit „Später bezahlen“. MBM bucht am Kauf einen Kredit über den Betrag, die Rückzahlung tilgt ihn. Erstattungen tilgen den Kredit, MBM gleicht sie aus.",
+    balance: "Bezahlt aus dem Guthaben. MBM bucht nichts dazu: Zahlung und Erstattungen bewegen das Guthaben wirklich.",
+    debit: "Abgebucht vom Girokonto oder von der Karte. Die Gegenbuchung kommt von der Regel für die Abbuchung, MBM bucht nichts dazu.",
+    settled: "Das Geld kam zurück, woher es kam, ist offen. MBM gleicht die Zahlung und jede Erstattung im Saldo aus, wie bisher.",
+};
+
+export const LEVEL_NAME: Record<FundingLevel, string> = { sure: "sicher", likely: "wahrscheinlich", possible: "möglich", low: "unsicher" };
+
+export const percent = (p: number): string => `${Math.round(p * 100)} %`;
+
+/** Who decided and how sure: "automatisch, sicher (97 %)", "von dir", "offen, Vorschlag möglich". */
+export function decidedText(f: Pick<TxFunding, "madeBy" | "level" | "open">, probability?: number): string {
+    if (f.madeBy === "user") return "von dir";
+    const level = `${LEVEL_NAME[f.level]}${probability !== undefined ? ` (${percent(probability)})` : ""}`;
+    return f.open ? `offen, Vorschlag ${level}` : `automatisch, ${level}`;
+}
+
+export const STALE_TEXT = "würde heute anders zuordnen";
+
+const FEATURE_NAME: Record<string, string> = {
+    R: "Rückzahlung",
+    M1: "Rest zur Rückzahlung",
+    M2: "Abstand Kauf → Rückzahlung",
+    M3: "Abbuchung in der Nähe",
+    M4: "Erstattungen",
+    M5: "Saldo je Abruf",
+    M6: "Gegenseite früher",
+    M7: "Status",
+    M8: "Erstattung weitergeleitet",
+    P1: "Gegenseite",
+    P2: "Betrag",
+    P3: "Abstand Zahlung → Erstattung",
+    P4: "Status der Zahlung",
+};
+
+const STATUS: Record<string, string> = { declined: "abgelehnt oder abgebrochen", booked: "gebucht", unknown: "unbekannt (Import)" };
+
+const VALUE_TEXT: Record<string, Record<string, string>> = {
+    R: { yes: "passende gefunden", no: "keine" },
+    M1: { "0": "kein Rest", le1: "höchstens 1 €", tol: "innerhalb der Toleranz" },
+    M3: { shop: "mit Händler und Betrag", amount: "nur der Betrag", none: "keine, Wartezeit vorbei", pending: "Wartezeit läuft noch" },
+    M4: { none: "keine", partial: "teilweise", full: "voll" },
+    M5: { drop: "Guthaben sank um den Betrag", nodrop: "Guthaben sank nicht" },
+    M7: STATUS,
+    M8: { yes: "ja", no: "nein" },
+    P1: { same: "gleich", similar: "ähnlich", other: "anders" },
+    P2: { full: "voller Betrag", part: "Teilbetrag" },
+    P3: { "0-7": "0–7 Tage", "8-30": "8–30 Tage", "31-90": "31–90 Tage", "91-365": "91–365 Tage" },
+    P4: STATUS,
+};
+
+export const featureName = (key: string): string => FEATURE_NAME[key] ?? key;
+
+export function featureValue(key: string, value: string): string {
+    if (key === "M2") return value === "1" ? "1 Tag" : `${value} Tage`;
+    if (key === "M6") return `zuletzt ${SOURCE_NAME[value as FundingSource] ?? value}`;
+    return VALUE_TEXT[key]?.[value] ?? value;
+}
+
+/** What a learnt distribution is about: a source, or whether a pairing fits. */
+export function labelName(task: FundingTask, label: string): string {
+    if (task === "source") return SOURCE_NAME[label as FundingSource] ?? label;
+    const what = task === "refundPair" ? "Erstattung" : "Rückzahlung";
+    return label === "yes" ? `${what} gehört dazu` : `${what} gehört nicht dazu`;
+}
+
+/** Points of a feature, signed with one decimal: "+2,3", "−0,4". */
+export function pointsText(p: number): string {
+    const v = Math.round(p * 10) / 10;
+    if (v === 0) return "0";
+    return `${v > 0 ? "+" : "−"}${Math.abs(v).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}`;
+}
+
+/** The hint at the account, e.g. "Herkunft: 3 neu, 1 geändert, 2 offen"; null with nothing to see. */
+export function fundingHint(s: FundingSummary[number] | undefined): string | null {
+    if (!s) return null;
+    const parts = [s.fresh && `${s.fresh} neu`, s.changed && `${s.changed} geändert`, s.open && `${s.open} offen`, s.stale && `${plural(s.stale, "würde", "würden")} heute anders`].filter(Boolean);
+    return parts.length ? `Herkunft: ${parts.join(", ")}` : null;
+}

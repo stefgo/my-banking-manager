@@ -111,6 +111,25 @@ const SHOTS: Shot[] = [
         },
     },
     {
+        name: "herkunft",
+        route: `/transactions?scope=account:${fx.PAYPAL}`,
+        themes: ["dark"],
+        prepare: async (page) => {
+            await page.getByRole("button", { name: /^Herkunft: / }).click();
+            const dialog = page.getByRole("dialog", { name: /^Herkunft von Zahlungen/ });
+            await dialog.getByRole("button", { name: "Warum?" }).first().click();
+        },
+    },
+    {
+        name: "umsatz-herkunft",
+        route: `/transactions?scope=account:${fx.PAYPAL}`,
+        themes: ["dark"],
+        prepare: async (page) => {
+            await page.getByText("Möbelhaus Eichenhain", { exact: true }).last().click();
+            await page.getByRole("button", { name: "Herkunft ändern …" }).waitFor();
+        },
+    },
+    {
         name: "umsatz-ausgeglichen",
         route: `/transactions?scope=account:${fx.PAYPAL}`,
         themes: ["dark"],
@@ -375,6 +394,12 @@ const ANSWERS: Partial<Record<keyof typeof routes, Answer>> = {
     listTransfers: () => fx.transfers,
     getTransfer: (r) => fx.transfers.find((t) => t.id === r.params.id),
     listPayees: () => fx.transferPayees,
+    fundingSummary: () => fx.fundingSummary,
+    funding: (r) => fx.fundingOverview(Number(r.params.id)),
+    fundingSeen: () => OK,
+    fundingSettings: () => fx.fundingSettings,
+    fundingModel: () => fx.fundingModel,
+    fundingCandidates: (r) => fx.fundingCandidates(Number(r.params.id)),
 };
 
 // Fixed paths before paths with a placeholder, as Fastify decides: /api/transfers/payees is not

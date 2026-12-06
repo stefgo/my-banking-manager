@@ -94,6 +94,15 @@ Nothing inside an HTML comment is published.
   Ausgleich der abgelehnten Zahlungen und Erstattungen wie bisher; das Update legt dafür keine Buchung neu an und
   entfernt keine. Unsichere Fälle bleiben offen und buchen wie bisher. Löschst oder trennst du einen Kredit oder
   Ausgleich, kommt er nicht wieder; MBM lernt aus solchen Korrekturen. Berechnet wird alles auf deinem Server.
+  Die Details einer Zahlung zeigen unter **Herkunft**, was MBM entschieden hat, ob automatisch oder von dir und
+  wie sicher, dazu Rückzahlung und Erstattungen. Dort korrigierst du: „Herkunft ändern …“, „Rückzahlung …“ und
+  „Falsch zugeordnet“ an der Zahlung, „Andere Zahlung …“ und „Keine“ an der Erstattung, „Anderer Kauf …“ und
+  „Kein Kauf“ an der Rückzahlung. Hat MBM etwas Neues entschieden oder offen gelassen, steht am Konto ein Hinweis
+  wie „Herkunft: 1 neu, 2 offen“; er öffnet „Herkunft von Zahlungen“ (auch im Menü des Kontos) mit den Reitern
+  Offen, Zugeordnet und Beim Startwissen, je Fall mit „Warum?“ und den Punkten je Merkmal, dazu Einstellungen und
+  „Was MBM gelernt hat“. Die Suche findet die Fälle mit `herkunft:kredit`, `herkunft:guthaben`,
+  `herkunft:abbuchung`, `herkunft:erstattet` und `ist:herkunft-offen`. Die bisherige Zeile „Herkunft“ der Details
+  (Abruf, Import, von Hand) heißt jetzt „Quelle“.
 - **Rücklastschrift entfernt angelegte Gegenbuchung:** Gibt die Bank eine Lastschrift zurück, für die MBM eine
   Gegenbuchung angelegt hat (von Hand oder per Regel), entfernt MBM diese, denn das Geld ist nie angekommen. Die
   Details der Lastschrift nennen das. Hast du die Gegenbuchung geändert, bleibt sie, und die Details bieten

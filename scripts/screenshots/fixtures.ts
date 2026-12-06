@@ -37,6 +37,15 @@ import {
     type RuleCreateMatch,
     type Mandate,
     type PaypalTemplates,
+    DEFAULT_FUNDING_SETTINGS,
+    FUNDING_FEATURES,
+    FUNDING_MODEL_VERSION,
+    type FundingCaseView,
+    type FundingModelView,
+    type FundingOverview,
+    type FundingSettingsData,
+    type FundingSummary,
+    type TxFunding,
     type RuleResult,
     type RuleEdit,
     type RuleExtract,
@@ -304,6 +313,7 @@ function book(b: Booking): Transaction | null {
         declined: b.declined ?? null,
         refund: b.refund ?? false,
         autoSettled: false,
+        funding: null,
         counterDropped: null,
         isReturn: false,
         returnReason: "",
@@ -436,6 +446,182 @@ book({ account: PAYPAL, date: "2026-11-04", amount: -8900, name: "PayPal (Europe
 const roastery = paypal("2026-11-15", -1290, "Rösterei Bohnenglück", "hallo@bohnenglueck.example", "Freizeit", "Zahlung", "5EF67890AB123456J");
 // Paid with a voucher: no debit anywhere, settled with an unknown booking
 if (roastery) book({ account: PAYPAL, date: "2026-11-15", amount: 1290, name: "Unbekannt", remittance: roastery.remittance, category: "Umbuchung", bookingText: "Ausgleich", counterOf: roastery.id });
+
+// ---------- Origin of payments ----------
+// What the matcher decided about the PayPal bookings (plans/herkunft-zuordner.md): the two refunded
+// payments stay at the start knowledge (settled, as before); the purchase at Eichenhain was paid
+// later, so it gets a credit and its repayment belongs to it.
+const byRef = (ref: string) => transactions.find((t) => t.bankReference === ref);
+const settlingOf = (t: Transaction | undefined) => transactions.find((x) => x.counterTransactionId === t?.id && x.accountId === t?.accountId && x.settlement === "entry");
+const eichenhain = byRef("6FA78901BC234567K");
+const credit = eichenhain && book({ account: PAYPAL, date: eichenhain.bookingDate, amount: -eichenhain.amount, name: eichenhain.counterpartyName, remittance: eichenhain.remittance, category: "Umbuchung", bookingText: "Kredit", counterOf: eichenhain.id });
+if (credit && eichenhain) {
+    credit.autoSettled = true;
+    eichenhain.autoSettled = true;
+}
+interface FundingFixture {
+    id: number;
+    payment: Transaction | undefined;
+    refunds: Transaction[];
+    repayment: Transaction | undefined;
+    source: FundingCaseView["source"];
+    probability: number;
+    priorOnly: boolean;
+    fresh: FundingCaseView["fresh"];
+    points: FundingCaseView["points"];
+    repaymentPoints: FundingCaseView["repaymentPoints"];
+    alternatives: FundingCaseView["alternatives"];
+}
+const fundingFixtures: FundingFixture[] = [
+    {
+        id: 1,
+        payment: byRef("3CD45678EF901234G"),
+        refunds: [byRef("4DE56789FA012345H")].filter((t) => !!t),
+        repayment: undefined,
+        source: "settled",
+        probability: 0.97,
+        priorOnly: true,
+        fresh: null,
+        points: [
+            { key: "M7", value: "declined", points: 3.4 },
+            { key: "M4", value: "full", points: 0.3 },
+            { key: "R", value: "no", points: 0 },
+        ],
+        repaymentPoints: [],
+        alternatives: [
+            { source: "settled", probability: 0.97 },
+            { source: "balance", probability: 0.02 },
+            { source: "debit", probability: 0.01 },
+            { source: "credit", probability: 0 },
+        ],
+    },
+    {
+        id: 2,
+        payment: byRef("9CD01234EF567890N"),
+        refunds: [byRef("8BC90123DE456789M")].filter((t) => !!t),
+        repayment: undefined,
+        source: "settled",
+        probability: 0.97,
+        priorOnly: true,
+        fresh: null,
+        points: [
+            { key: "M7", value: "declined", points: 3.4 },
+            { key: "M4", value: "full", points: 0.3 },
+            { key: "R", value: "no", points: 0 },
+        ],
+        repaymentPoints: [],
+        alternatives: [
+            { source: "settled", probability: 0.97 },
+            { source: "balance", probability: 0.02 },
+            { source: "debit", probability: 0.01 },
+            { source: "credit", probability: 0 },
+        ],
+    },
+    {
+        id: 3,
+        payment: eichenhain,
+        refunds: [],
+        repayment: byRef("7AB89012CD345678L"),
+        source: "credit",
+        probability: 0.99,
+        priorOnly: false,
+        fresh: "new",
+        points: [
+            { key: "R", value: "yes", points: 6.9 },
+            { key: "M7", value: "booked", points: 0.2 },
+            { key: "M4", value: "none", points: 0.4 },
+            { key: "M3", value: "none", points: 0.1 },
+        ],
+        repaymentPoints: [
+            { key: "M1", value: "0", points: 0.7 },
+            { key: "M2", value: "30", points: 2.6 },
+            { key: "M3", value: "none", points: 0.8 },
+        ],
+        alternatives: [
+            { source: "credit", probability: 0.99 },
+            { source: "balance", probability: 0.01 },
+            { source: "debit", probability: 0 },
+            { source: "settled", probability: 0 },
+        ],
+    },
+];
+for (const d of fundingFixtures) {
+    const common: Omit<TxFunding, "role"> = {
+        decisionId: d.id,
+        source: d.source,
+        madeBy: "auto",
+        level: "sure",
+        open: false,
+        stale: false,
+        paymentId: d.payment?.id ?? null,
+        repaymentId: d.repayment?.id ?? null,
+        refundIds: d.refunds.map((t) => t.id),
+    };
+    if (d.payment) d.payment.funding = { ...common, role: "payment" };
+    if (d.repayment) d.repayment.funding = { ...common, role: "repayment" };
+    for (const r of d.refunds) r.funding = { ...common, role: "refund" };
+    for (const e of [d.payment, ...d.refunds].map(settlingOf)) if (e) e.funding = { ...common, role: "booking" };
+}
+
+/** GET /api/accounts/:id/funding of the PayPal account. */
+export function fundingOverview(accountId: number): FundingOverview {
+    const own = accountId === PAYPAL ? fundingFixtures : [];
+    const cases = own.map((d) => ({
+        decisionId: d.id,
+        paymentId: d.payment?.id ?? null,
+        refundIds: d.refunds.map((t) => t.id),
+        repaymentId: d.repayment?.id ?? null,
+        source: d.source,
+        madeBy: "auto" as const,
+        level: "sure" as const,
+        probability: d.probability,
+        open: false,
+        stale: false,
+        priorOnly: d.priorOnly,
+        fresh: d.fresh,
+        createdAt: at(d.payment?.bookingDate ?? TODAY, "09:29:12"),
+        points: d.points,
+        repaymentPoints: d.repaymentPoints,
+        alternatives: d.alternatives,
+    }));
+    const bookings = own.flatMap((d) => [d.payment, ...d.refunds, d.repayment]).filter((t) => !!t);
+    return { enabled: true, cases, unpaired: [], bookings };
+}
+
+/** GET /api/funding: the PayPal account, with the credit at Eichenhain as new. */
+export const fundingSummary: FundingSummary = [{ accountId: PAYPAL, fresh: fundingFixtures.filter((d) => d.fresh === "new").length, changed: 0, open: 0, stale: 0 }];
+
+export const fundingSettings: FundingSettingsData = {
+    enabled: true,
+    repaymentDays: DEFAULT_FUNDING_SETTINGS.repaymentDays,
+    refundDays: DEFAULT_FUNDING_SETTINGS.refundDays,
+    toleranceCents: DEFAULT_FUNDING_SETTINGS.toleranceCents,
+    waitDays: DEFAULT_FUNDING_SETTINGS.waitDays,
+    quietDays: DEFAULT_FUNDING_SETTINGS.quietDays,
+    assignLevel: DEFAULT_FUNDING_SETTINGS.assignLevel,
+    levels: DEFAULT_FUNDING_SETTINGS.levels,
+};
+
+/** GET /api/accounts/:id/funding-model: nothing learnt yet, every value at the start knowledge. */
+export const fundingModel: FundingModelView = {
+    modelVersion: FUNDING_MODEL_VERSION,
+    examples: 0,
+    corrections: 0,
+    kept: { left: 1, of: 1 },
+    priorOnly: fundingFixtures.filter((d) => d.priorOnly).length,
+    features: FUNDING_FEATURES.flatMap((f) => Object.entries(f.start).map(([label, dist]) => ({ key: f.key, task: f.task, label, values: f.values.map((value) => ({ value, start: dist[value] ?? 0, now: dist[value] ?? 0 })) }))),
+    corrected: [],
+};
+
+/** GET /api/transactions/:id/funding/candidates: the payments of the PayPal account before it. */
+export function fundingCandidates(txId: number): Transaction[] {
+    const t = transactions.find((x) => x.id === txId);
+    if (!t) return [];
+    return transactions
+        .filter((x) => x.accountId === t.accountId && x.id !== t.id && x.amount < 0 && x.source === "bank" && !x.bookingText.startsWith("Rückzahlung") && x.bookingDate <= t.bookingDate && -x.amount >= Math.abs(t.amount) * (t.refund ? 1 : 0))
+        .sort((a, b) => Math.abs(Math.abs(a.amount) - Math.abs(t.amount)) - Math.abs(Math.abs(b.amount) - Math.abs(t.amount)) || b.bookingDate.localeCompare(a.bookingDate))
+        .slice(0, 50);
+}
 // What PayPal does not report: its direct debits on the current account. The rule saved from "Regeln
 // für PayPal" books each of them in the PayPal account (see PAYPAL_RULE below)
 export const PAYPAL_MANDATE = { mandateId: "5RT22X9JQ3KLP", creditorId: "LU96ZZZ0000000000000000058" };
@@ -559,6 +745,9 @@ function targetOf(t: Transaction) {
         linked: t.counterTransactionId !== null,
         autoLinked: t.counterAuto,
         settled: t.settlement !== null,
+        declined: t.declined !== null,
+        origin: t.funding?.source ?? null,
+        fundingOpen: !!t.funding && (t.funding.open || t.funding.stale),
     });
 }
 

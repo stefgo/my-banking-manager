@@ -7,7 +7,12 @@ import type { InfoTarget } from "./info";
 import { pruneViews, type AllNodes, type TxViewKey } from "./search";
 
 export type Dialog =
-    | { kind: "booking"; accountId?: number; txId?: number }
+        /** The origin of payments of an account (plans/herkunft-zuordner.md). */
+    | { kind: "funding"; accountId: number }
+    | { kind: "fundingSource"; txId: number }
+    /** Picks the other booking: the payment of a refund, the purchase of a repayment, the repayment of a purchase. */
+    | { kind: "fundingPick"; txId: number; as: "refund" | "repayment" | "payment" }
+| { kind: "booking"; accountId?: number; txId?: number }
     | { kind: "reconcile"; accountId: number }
     | { kind: "counterBooking"; txId: number }
     /** `otherId`: both bookings are picked already. */

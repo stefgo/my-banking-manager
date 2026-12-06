@@ -192,7 +192,19 @@ describe("fields", () => {
         expect(matches("ist:neu", { ...base, unread: true })).toBe(true);
         expect(matches("Ist:Neu rewe", { ...base, unread: true })).toBe(true);
         expect(matches("-ist:neu", { ...base, unread: true })).toBe(false);
-        expect(error("ist:alt")).toBe("„alt“ gibt es bei ist: nicht – möglich sind ist:neu, ist:verknüpft, ist:autoverknüpft, ist:ausgeglichen und ist:abgelehnt");
+        expect(error("ist:alt")).toBe("„alt“ gibt es bei ist: nicht – möglich sind ist:neu, ist:verknüpft, ist:autoverknüpft, ist:ausgeglichen, ist:abgelehnt und ist:herkunft-offen");
+    });
+
+    it("finds bookings by the origin of their payment with herkunft:, and open cases with ist:herkunft-offen", () => {
+        expect(matches("herkunft:kredit", base)).toBe(false);
+        expect(matches("herkunft:kredit", { ...base, origin: "credit" })).toBe(true);
+        expect(matches("herkunft:guthaben", { ...base, origin: "credit" })).toBe(false);
+        expect(matches("Herkunft:Erstattet", { ...base, origin: "settled" })).toBe(true);
+        expect(matches("origin:debit", { ...base, origin: "debit" })).toBe(true);
+        expect(matches("ist:herkunft-offen", { ...base, origin: "settled" })).toBe(false);
+        expect(matches("ist:herkunft-offen", { ...base, fundingOpen: true })).toBe(true);
+        expect(error("herkunft:karte")).toBe("„karte“ gibt es bei herkunft: nicht – möglich sind herkunft:kredit, herkunft:guthaben, herkunft:abbuchung und herkunft:erstattet");
+        expect(error("herkunft:kredit", "rule")).toMatch(/^herkunft: geht in Regeln nicht/);
     });
 
     it("finds payments the bank reported as rejected with ist:abgelehnt, also in English", () => {
@@ -450,16 +462,16 @@ describe("mandat:", () => {
 });
 
 describe("field names", () => {
-    const sample = (field: string) => (TX_QUERY_FIELDS[field] === "amount" ? "5" : TX_QUERY_FIELDS[field] === "date" ? "2026" : TX_QUERY_FIELDS[field] === "flag" ? "neu" : "x");
+    const sample = (field: string) => (TX_QUERY_FIELDS[field] === "amount" ? "5" : TX_QUERY_FIELDS[field] === "date" ? "2026" : TX_QUERY_FIELDS[field] === "flag" ? "neu" : TX_QUERY_FIELDS[field] === "origin" ? "kredit" : "x");
 
     it("lists every field the parser reads", () => {
-        expect(Object.keys(TX_QUERY_FIELDS).sort()).toEqual(["art", "betrag", "datum", "gegenseite", "iban", "ist", "kat", "kategorie", "konto", "mandat", "name", "umsatzart", "verwendungszweck", "zweck"]);
+        expect(Object.keys(TX_QUERY_FIELDS).sort()).toEqual(["art", "betrag", "datum", "gegenseite", "herkunft", "iban", "ist", "kat", "kategorie", "konto", "mandat", "name", "umsatzart", "verwendungszweck", "zweck"]);
         for (const f of Object.keys(TX_QUERY_FIELDS)) expect(parseTxQuery(`${f}:${sample(f)}`).ok, f).toBe(true);
     });
 
     it("leaves the category and ist: out of rules", () => {
         for (const f of Object.keys(TX_QUERY_FIELDS)) {
-            expect(parseTxQuery(`${f}:${sample(f)}`, { mode: "rule" }).ok, f).toBe(TX_QUERY_FIELDS[f] !== "category" && TX_QUERY_FIELDS[f] !== "flag");
+            expect(parseTxQuery(`${f}:${sample(f)}`, { mode: "rule" }).ok, f).toBe(TX_QUERY_FIELDS[f] !== "category" && TX_QUERY_FIELDS[f] !== "flag" && TX_QUERY_FIELDS[f] !== "origin");
         }
     });
 
@@ -475,6 +487,7 @@ describe("field names", () => {
             amount: "amount",
             date: "date",
             is: "flag",
+            origin: "origin",
         });
         const tree = (q: string, mode?: "rule") => {
             const r = parseTxQuery(q, { today: "2026-11-20", mode });

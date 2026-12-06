@@ -19,6 +19,7 @@ import {
     type TxEditField,
     type TxRange,
     type TxTechnical,
+    type TxFunding,
     type Declined,
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
@@ -73,6 +74,8 @@ interface TxRow {
     counter_match_id: number | null;
     /** counter_match_id of the other side; null without one. */
     partner_match: number | null;
+    /** JSON of the active decision of the matcher this booking belongs to (FUNDING); null without one. */
+    funding_json: string | null;
     is_return: number;
     return_reason: string;
     return_of_id: number | null;
@@ -97,6 +100,20 @@ const RETURNED_BY = "(SELECT rb.id FROM transactions rb WHERE rb.return_of_id = 
 const PARTNER =
     "(SELECT cp.counter_created FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_created, (SELECT cp.account_id FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_account_id, (SELECT cp.declined <> '' OR cp.refund = 1 FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_marked, (SELECT cp.counter_match_id FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_match, (SELECT CASE WHEN rl.name <> '' THEN rl.name ELSE rl.query END FROM rules rl WHERE rl.id = t.counter_rule_id) AS counter_rule_name";
 
+/**
+ * The active decision of the matcher a booking belongs to (plans/herkunft-zuordner.md): as its
+ * payment, repayment or one of its refunds, or as the credit or settlement it booked. Only bookings
+ * that can belong to one look (a refund among the refunds of its account's decisions).
+ */
+const FUNDING = `(SELECT json_object('id', d.id, 'paymentId', d.payment_id, 'repaymentId', d.repayment_id, 'refundIds', json(d.refund_ids), 'source', d.source,
+        'madeBy', d.made_by, 'open', d.open, 'stale', d.stale,
+        'level', CASE WHEN d.made_by = 'user' OR d.confidence >= COALESCE(fs.level_sure, 950) THEN 'sure' WHEN d.confidence >= COALESCE(fs.level_likely, 700) THEN 'likely'
+                      WHEN d.confidence >= COALESCE(fs.level_possible, 300) THEN 'possible' ELSE 'low' END)
+    FROM funding_decisions d LEFT JOIN funding_settings fs ON fs.account_id = d.account_id
+    WHERE d.state = 'active' AND (d.id = t.counter_match_id OR d.payment_id = t.id OR d.repayment_id = t.id
+        OR (t.refund = 1 AND d.account_id = t.account_id AND EXISTS (SELECT 1 FROM json_each(d.refund_ids) j WHERE j.value = t.id)))
+    LIMIT 1) AS funding_json`;
+
 /** Counterparty of the bookings that set the balance of an offline account. */
 export const BALANCE_ADJUSTMENT = "Saldo-Abgleich";
 
@@ -119,12 +136,12 @@ const TX_JOINS = `transactions t
     LEFT JOIN transaction_edits er ON er.transaction_id = t.id AND er.field = 'remittance'`;
 
 const TX_SELECT = `
-    SELECT t.*, ${RETURNED_BY}, ${PARTNER}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS}
+    SELECT t.*, ${RETURNED_BY}, ${PARTNER}, ${FUNDING}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS}
     FROM ${TX_JOINS}`;
 
 /** Like TX_SELECT, with `unread` for the user given as the first parameter; a deleted booking is never new. */
 const TX_SELECT_FOR_USER = `
-    SELECT t.*, ${RETURNED_BY}, ${PARTNER}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS},
+    SELECT t.*, ${RETURNED_BY}, ${PARTNER}, ${FUNDING}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS},
            (t.deleted_at IS NULL AND EXISTS (SELECT 1 FROM transaction_unread u WHERE u.transaction_id = t.id AND u.user_id = ?)) AS unread
     FROM ${TX_JOINS}`;
 
@@ -152,6 +169,24 @@ function autoSettledOf(r: TxRow): boolean {
     const settlement = settlementOf(r);
     if (settlement === "settled") return r.partner_match !== null || ((declinedOf(r.declined) !== null || r.refund === 1) && r.partner_created === 1);
     return settlement === "entry" && (r.counter_match_id !== null || r.partner_marked === 1);
+}
+
+/** The decision of the matcher a booking belongs to, from `FUNDING`. */
+function fundingOf(r: TxRow): TxFunding | null {
+    if (!r.funding_json) return null;
+    const d = JSON.parse(r.funding_json) as { id: number; paymentId: number | null; repaymentId: number | null; refundIds: number[]; source: TxFunding["source"]; madeBy: TxFunding["madeBy"]; open: number; stale: number; level: TxFunding["level"] };
+    return {
+        decisionId: d.id,
+        role: r.counter_match_id === d.id ? "booking" : d.paymentId === r.id ? "payment" : d.repaymentId === r.id ? "repayment" : "refund",
+        source: d.source,
+        madeBy: d.madeBy,
+        level: d.level,
+        open: d.open === 1,
+        stale: d.stale === 1,
+        paymentId: d.paymentId,
+        repaymentId: d.repaymentId,
+        refundIds: d.refundIds,
+    };
 }
 
 /** The connector's mark `declined` as stored; anything else than its two values counts as none. */
@@ -192,6 +227,7 @@ export const toTransaction = (r: TxRow): Transaction => ({
     declined: declinedOf(r.declined),
     refund: r.refund === 1,
     autoSettled: autoSettledOf(r),
+    funding: fundingOf(r),
     counterDropped: r.counter_dropped_at === null ? null : { at: r.counter_dropped_at, accountId: r.counter_dropped_account_id },
     isReturn: r.is_return === 1,
     returnReason: r.return_reason,

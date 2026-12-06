@@ -10,6 +10,7 @@ import * as B from "./schemas/banking.js";
 import * as K from "./schemas/bankaccess.js";
 import * as O from "./schemas/orders.js";
 import * as T from "./schemas/transfers.js";
+import * as F from "./schemas/funding.js";
 
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -112,6 +113,20 @@ export const routes = {
     deleteCounterBooking: r({ method: "DELETE", path: "/api/transactions/:id/counter", summary: "Separate a booking from its counter booking, or delete the counter booking", tag: "Transactions", access: "user", params: IdParam, query: B.DeleteCounterQuery, response: Ok }),
     settleTransaction: r({ method: "POST", path: "/api/transactions/:id/settle", summary: "Settle a booking without evidence: book the opposite amount as \"Unbekannt\" in the same account and link both (accounts with a bank balance only); returns the settling booking", tag: "Transactions", access: "user", params: IdParam, body: B.SettleRequest, response: B.Transaction }),
     settleTransactions: r({ method: "POST", path: "/api/transactions/settle", summary: "Settle several bookings, each with its own settling booking; skips those that cannot be settled", tag: "Transactions", access: "user", body: B.SettleManyRequest, response: B.SettleManyResponse }),
+
+    // ---------- Origin of payments (plans/herkunft-zuordner.md) ----------
+    fundingSummary: r({ method: "GET", path: "/api/funding", summary: "Accounts with decisions of the matcher: new, changed, open and stale ones", tag: "Funding", access: "user", response: F.FundingSummary }),
+    funding: r({ method: "GET", path: "/api/accounts/:id/funding", summary: "What the matcher decided for an account, with why, and the repayments without a purchase", tag: "Funding", access: "user", params: IdParam, response: F.FundingOverview }),
+    fundingSeen: r({ method: "POST", path: "/api/accounts/:id/funding/seen", summary: "The user looked at the decisions of an account: they are no longer new", tag: "Funding", access: "user", params: IdParam, response: Ok }),
+    setFundingSource: r({ method: "POST", path: "/api/transactions/:id/funding/source", summary: "Set where the money of a payment came from; the matcher keeps it and learns from it", tag: "Funding", access: "user", params: IdParam, body: F.FundingSourceRequest, response: Ok }),
+    setFundingRepayment: r({ method: "POST", path: "/api/transactions/:id/funding/repayment", summary: "Pair a repayment with a purchase, from either side, or say there is none", tag: "Funding", access: "user", params: IdParam, body: F.FundingRepaymentRequest, response: Ok }),
+    setFundingRefund: r({ method: "POST", path: "/api/transactions/:id/funding/refund", summary: "Pair a refund with a payment, or say it has none", tag: "Funding", access: "user", params: IdParam, body: F.FundingRefundRequest, response: Ok }),
+    fundingCandidates: r({ method: "GET", path: "/api/transactions/:id/funding/candidates", summary: "Bookings to pick from in a correction: payments of a refund, purchases of a repayment, repayments of a purchase", tag: "Funding", access: "user", params: IdParam, response: F.FundingCandidates }),
+    retryFunding: r({ method: "POST", path: "/api/funding/:id/retry", summary: "Wrongly decided: the matcher looks again without the origin and the repayment of this decision", tag: "Funding", access: "user", params: IdParam, response: Ok }),
+    fundingSettings: r({ method: "GET", path: "/api/accounts/:id/funding-settings", summary: "Settings of the matcher of an account", tag: "Funding", access: "user", params: IdParam, response: F.FundingSettingsData }),
+    updateFundingSettings: r({ method: "PUT", path: "/api/accounts/:id/funding-settings", summary: "Change the settings of the matcher of an account; it runs again", tag: "Funding", access: "user", params: IdParam, body: F.FundingSettingsData, response: F.FundingSettingsData }),
+    fundingModel: r({ method: "GET", path: "/api/accounts/:id/funding-model", summary: "What the matcher of an account learnt: start knowledge and learnt distributions, corrections", tag: "Funding", access: "user", params: IdParam, response: F.FundingModelView }),
+    resetFundingModel: r({ method: "POST", path: "/api/accounts/:id/funding-model/reset", summary: "Take every decision so far out of learning; the bookings stay", tag: "Funding", access: "user", params: IdParam, response: Ok }),
     counterLinkSummary: r({ method: "GET", path: "/api/counter-links/summary", summary: "Number of linked pairs of each kind", tag: "Transactions", access: "user", response: B.CounterLinkSummary }),
     previewCounterLinks: r({ method: "GET", path: "/api/counter-links/preview", summary: "Pairs among the stored bookings that can be linked; writes nothing", tag: "Transactions", access: "user", query: B.CounterLinkQuery, response: B.CounterLinkPreview }),
     applyCounterLinks: r({ method: "POST", path: "/api/counter-links/apply", summary: "Link the chosen pairs of a checked preview", tag: "Transactions", access: "user", body: B.ApplyCounterLinksRequest, response: B.ApplyCounterLinksResponse }),

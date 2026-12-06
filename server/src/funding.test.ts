@@ -2,7 +2,7 @@
 // it keeps its decisions and books what follows; corrections of the user stay and are not undone.
 // On a FinTS account here: the matcher knows no bank (G1).
 
-import { ConnectorTransaction, type Transaction } from "@mbm/shared";
+import { ConnectorTransaction, type FundingModelView, type FundingOverview, type FundingSettingsData, type FundingSummary, type Transaction } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
 import { fundingExamples, fundingModel, resetFundingLearning, retryFunding, runAccountFunding, setFundingRefund, setFundingRepayment, setFundingSource, type FundingDecisionRow } from "./services/funding.js";
@@ -303,7 +303,9 @@ describe("learning", () => {
         features: JSON.stringify({ source: { R: "yes" }, repayment: { M1: "0", M2: "30" } }),
         prior_only: 0,
         stale: 0,
+        confidence: 1000,
         created_at: "2026-10-01T00:00:00Z",
+        changed_at: "2026-10-01T00:00:00Z",
         learn: 1,
         ...over,
     });
@@ -324,5 +326,107 @@ describe("learning", () => {
 
     it("turns a pairing the user threw out into a counterexample", () => {
         expect(fundingExamples([row({ state: "rejected", rejects: '["repayment","source"]' })], "2026-10-02", 30)).toEqual([{ task: "repaymentPair", label: "no", values: { M1: "0", M2: "30" }, weight: 1 }]);
+    });
+});
+
+describe("the API", () => {
+    const get = async <T>(path: string) => (await api<T>("GET", path)).body;
+    const tx1 = async (id: number) => (await get<{ items: Transaction[] }>("/api/transactions?scope=all&range=all")).items.find((i) => i.id === id)!;
+
+    it("tells each booking what the matcher decided about it", async () => {
+        fetched([tx("2026-09-01", -50000, "Big Shop", { declined: "rejected", bankReference: "K1" }), tx("2026-09-11", 40000, "Big Shop", { refund: true, bankReference: "E1" }), repayment("2026-10-01", -10000, "R1")]);
+        const [k, e, r] = [bankId("Big Shop", -50000), bankId("Big Shop", 40000), bankId("PayPal", -10000)];
+        const d = active()[0]!.id;
+        const common = { decisionId: d, source: "credit", madeBy: "auto", level: "sure", open: false, stale: false, paymentId: k, repaymentId: r, refundIds: [e] };
+        expect((await tx1(k)).funding).toEqual({ ...common, role: "payment" });
+        expect((await tx1(e)).funding).toEqual({ ...common, role: "refund" });
+        expect((await tx1(r)).funding).toEqual({ ...common, role: "repayment" });
+        expect((await tx1(entries()[0]!.id)).funding).toEqual({ ...common, role: "booking" });
+        const search = async (q: string) => (await get<{ items: Transaction[] }>(`/api/transactions?scope=all&range=all&q=${encodeURIComponent(q)}`)).items.map((i) => i.id).sort();
+        expect(await search("herkunft:kredit")).toEqual([k, e, r, entries()[0]!.id, entries()[1]!.id].sort());
+        expect(await search("herkunft:guthaben")).toEqual([]);
+        expect(await search("ist:herkunft-offen")).toEqual([]);
+    });
+
+    it("shows the cases with why, the hint until the user looked, and the repayments without a purchase", async () => {
+        fetched([tx("2026-09-01", -8000, "Gartenwelt", { bankReference: "K1" }), repayment("2026-10-01", -8000, "R1"), repayment("2026-10-02", -777, "R2")]);
+        const k = bankId("Gartenwelt", -8000);
+        const view = await get<FundingOverview>(`/api/accounts/${account}/funding`);
+        expect(view.enabled).toBe(true);
+        expect(view.cases).toEqual([expect.objectContaining({ paymentId: k, source: "credit", level: "sure", fresh: "new", madeBy: "auto" })]);
+        expect(view.cases[0]!.points.map((p) => p.key)).toEqual(expect.arrayContaining(["R", "M3", "M4", "M7"]));
+        expect(view.cases[0]!.repaymentPoints.map((p) => p.key)).toEqual(["M1", "M2", "M3"]);
+        expect(view.unpaired).toEqual([{ repaymentId: bankId("PayPal", -777), best: null }]);
+        expect(view.bookings.map((b) => b.id).sort()).toEqual([k, bankId("PayPal", -8000), bankId("PayPal", -777)].sort());
+        expect(await get<FundingSummary>("/api/funding")).toEqual([{ accountId: account, fresh: 1, changed: 0, open: 0, stale: 0 }]);
+        expect((await api("POST", `/api/accounts/${account}/funding/seen`)).status).toBe(200);
+        expect(await get<FundingSummary>("/api/funding")).toEqual([{ accountId: account, fresh: 0, changed: 0, open: 0, stale: 0 }]);
+        expect((await get<FundingOverview>(`/api/accounts/${account}/funding`)).cases[0]!.fresh).toBeNull();
+    });
+
+    it("takes the corrections and logs them", async () => {
+        fetched([tx("2026-10-12", -2750, "Gartenwelt", { declined: "rejected", bankReference: "A1" }), tx("2026-10-20", 2750, "Gartenwelt", { refund: true, bankReference: "A2" })]);
+        const [k, e] = [bankId("Gartenwelt", -2750), bankId("Gartenwelt", 2750)];
+        expect((await api("POST", `/api/transactions/${k}/funding/source`, { source: "debit" })).status).toBe(200);
+        expect((await tx1(k)).funding).toMatchObject({ source: "debit", madeBy: "user", level: "sure" });
+        expect(entries()).toEqual([]);
+        expect((await api("POST", `/api/transactions/${e}/funding/refund`, { paymentId: null })).status).toBe(200);
+        expect(entries().map((x) => x.forId)).toEqual([e]);
+        expect((await api("POST", `/api/transactions/${e}/funding/source`, { source: "credit" })).status).toBe(400);
+        expect((await api("POST", `/api/transactions/${k}/funding/refund`, { paymentId: null })).status).toBe(400);
+        const actions = (db().prepare("SELECT action FROM activity_log ORDER BY id").all() as { action: string }[]).map((a) => a.action);
+        expect(actions.filter((a) => a.startsWith("funding_"))).toEqual(["funding_source", "funding_refund"]);
+    });
+
+    it("looks again on retry and pairs a repayment from either side", async () => {
+        fetched([tx("2026-09-01", -8000, "Alpha", { bankReference: "K1" }), repayment("2026-10-01", -8000, "R1")]);
+        const [k, r] = [bankId("Alpha", -8000), bankId("PayPal", -8000)];
+        expect((await api("POST", `/api/funding/${active()[0]!.id}/retry`)).status).toBe(200);
+        expect(entries()).toEqual([]);
+        expect((await api("POST", `/api/transactions/${k}/funding/repayment`, { otherId: r })).status).toBe(200);
+        expect((await tx1(k)).funding).toMatchObject({ source: "credit", madeBy: "user", repaymentId: r });
+        expect((await api("POST", `/api/funding/999999/retry`)).status).toBe(404);
+    });
+
+    it("offers the bookings to pick from in a correction", async () => {
+        fetched([
+            tx("2026-09-01", -8000, "Alpha", { bankReference: "K1" }),
+            tx("2026-09-05", -3000, "Beta", { bankReference: "K2" }),
+            tx("2026-09-10", 2000, "Beta", { refund: true, bankReference: "E1" }),
+            repayment("2026-10-01", -8000, "R1"),
+        ]);
+        const [k1, k2, e, r] = [bankId("Alpha", -8000), bankId("Beta", -3000), bankId("Beta", 2000), bankId("PayPal", -8000)];
+        const ids = async (id: number) => (await get<Transaction[]>(`/api/transactions/${id}/funding/candidates`)).map((t) => t.id);
+        // A refund: payments over at least its amount, before it
+        expect(await ids(e)).toEqual([k2, k1]);
+        // A repayment: purchases before it, the nearest amount first
+        expect(await ids(r)).toEqual([k1, k2]);
+        // A purchase: repayments after it
+        expect(await ids(k1)).toEqual([r]);
+        expect((await api("GET", `/api/transactions/${entries()[0]?.id ?? 999999}/funding/candidates`)).status).toBeGreaterThanOrEqual(400);
+    });
+
+    it("keeps the settings and runs again: switched off, no credit", async () => {
+        fetched([tx("2026-09-01", -8000, "Gartenwelt", { bankReference: "K1" }), repayment("2026-10-01", -8000, "R1")]);
+        const settings = await get<FundingSettingsData>(`/api/accounts/${account}/funding-settings`);
+        expect(settings).toEqual({ enabled: true, repaymentDays: 60, refundDays: 365, toleranceCents: 0, waitDays: 10, quietDays: 30, assignLevel: "likely", levels: { sure: 0.95, likely: 0.7, possible: 0.3 } });
+        const off = (await api<FundingSettingsData>("PUT", `/api/accounts/${account}/funding-settings`, { ...settings, enabled: false })).body;
+        expect(off.enabled).toBe(false);
+        expect(entries()).toEqual([]);
+        expect((await api("PUT", `/api/accounts/${account}/funding-settings`, { ...settings, levels: { sure: 0.5, likely: 0.7, possible: 0.3 } })).status).toBe(400);
+        await api("PUT", `/api/accounts/${account}/funding-settings`, settings);
+        expect(entries().map((e) => e.text)).toEqual(["Kredit"]);
+    });
+
+    it("shows what it learnt and resets it", async () => {
+        fetched([tx("2026-10-12", -2750, "Gartenwelt", { declined: "rejected", bankReference: "A1" })]);
+        await api("POST", `/api/transactions/${bankId("Gartenwelt", -2750)}/funding/source`, { source: "balance" });
+        const model = await get<FundingModelView>(`/api/accounts/${account}/funding-model`);
+        expect(model).toMatchObject({ corrections: 2, examples: 1 });
+        expect(model.corrected[0]).toMatchObject({ madeBy: "user", source: "balance", state: "active" });
+        const m7 = model.features.find((f) => f.key === "M7" && f.label === "balance")!;
+        expect(m7.values.find((v) => v.value === "declined")!.now).toBeGreaterThan(m7.values.find((v) => v.value === "declined")!.start);
+        expect((await api("POST", `/api/accounts/${account}/funding-model/reset`)).status).toBe(200);
+        expect((await get<FundingModelView>(`/api/accounts/${account}/funding-model`)).examples).toBe(0);
     });
 });

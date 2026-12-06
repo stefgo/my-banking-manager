@@ -35,7 +35,8 @@ const TOPIC_KEYS: Record<Topic, string[][]> = {
     // Not the rules: counting their hits goes through every booking. The rules page fetches
     // them again when opened (`useRules({ fresh: true })`).
     // Deleting bookings also changes what is new
-    transactions: [["transactions"], ["stats"], ["payees"], ["mandates"], ["transfer-payees"], ["transfers"], ["unread"]],
+    // A fetch also lets the matcher decide anew
+    transactions: [["transactions"], ["stats"], ["payees"], ["mandates"], ["transfer-payees"], ["transfers"], ["unread"], ["funding"]],
     categories: [["categories"], ["paypal-templates"]],
     rules: [["rules"], ["paypal-templates"]],
     imports: [["imports"]],
@@ -51,6 +52,8 @@ const TOPIC_KEYS: Record<Topic, string[][]> = {
     bankDirectory: [["bank-directory"], ["banks"], ["bank-of"]],
     // Marked on another device of this user: the counts and the marks in the lists
     unread: [["unread"], ["transactions"]],
+    // The origin of payments shows in the bookings (their details, the search)
+    funding: [["funding"], ["transactions"]],
 };
 
 export function invalidate(...topics: Topic[]): void {
@@ -128,6 +131,18 @@ export const useTxTechnical = (id: number, enabled: boolean) =>
     useQuery({ queryKey: ["transactions", "technical", id], queryFn: () => call(routes.transactionTechnical, { params: { id } }), enabled });
 /** Number of linked pairs of each kind. */
 export const useCounterLinkSummary = () => useQuery({ queryKey: ["transactions", "link-summary"], queryFn: () => call(routes.counterLinkSummary) });
+
+// ---------- Origin of payments ----------
+
+/** Accounts with decisions of the matcher, with what there is to look at. */
+export const useFundingSummary = () => useQuery({ queryKey: ["funding", "summary"], queryFn: () => call(routes.fundingSummary) });
+export const useFundingOverview = (accountId: number) => useQuery({ queryKey: ["funding", "overview", accountId], queryFn: () => call(routes.funding, { params: { id: accountId } }) });
+export const useFundingSettings = (accountId: number) => useQuery({ queryKey: ["funding", "settings", accountId], queryFn: () => call(routes.fundingSettings, { params: { id: accountId } }) });
+export const useFundingModel = (accountId: number, enabled: boolean) =>
+    useQuery({ queryKey: ["funding", "model", accountId], queryFn: () => call(routes.fundingModel, { params: { id: accountId } }), enabled });
+/** Bookings to pick from in a correction; asked anew for each dialog. */
+export const useFundingCandidates = (txId: number) =>
+    useQuery({ queryKey: ["funding", "candidates", txId], queryFn: () => call(routes.fundingCandidates, { params: { id: txId } }), staleTime: 0, gcTime: 0 });
 
 export const useSeries = (scope: AccountScope, days: number, range?: TxRange, span?: TxDateBounds) =>
     useQuery({

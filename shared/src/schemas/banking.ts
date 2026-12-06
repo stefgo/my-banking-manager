@@ -162,6 +162,25 @@ export const CategorySource = z.enum(["rule", "manual", "auto"]);
 export const Declined = z.enum(["rejected", "cancelled"]);
 export type Declined = z.infer<typeof Declined>;
 
+/** Where the money of a payment came from (plans/herkunft-zuordner.md). */
+export const FundingOrigin = z.enum(["credit", "balance", "debit", "settled"]);
+export const FundingLevelSchema = z.enum(["sure", "likely", "possible", "low"]);
+
+/** What the matcher decided about a booking: as the payment, a refund or repayment of it, or as its credit or settlement. */
+export const TxFunding = z.object({
+    decisionId: Id,
+    role: z.enum(["payment", "refund", "repayment", "booking"]).describe("booking: a credit or settlement the matcher booked"),
+    source: FundingOrigin.nullable().describe("null: a repayment the user said has no purchase"),
+    madeBy: z.enum(["auto", "user"]),
+    level: FundingLevelSchema.describe("How sure the matcher was; sure for the user's decisions"),
+    open: z.boolean().describe("Not sure enough: source is a proposal, MBM books as before (0033)"),
+    stale: z.boolean().describe("The matcher would decide otherwise today, though not sure enough to change it"),
+    paymentId: Id.nullable(),
+    repaymentId: Id.nullable(),
+    refundIds: z.array(Id),
+});
+export type TxFunding = z.infer<typeof TxFunding>;
+
 export const TxEditField = z.enum(["counterparty", "remittance"]);
 export type TxEditField = z.infer<typeof TxEditField>;
 export const TxEdit = z.object({
@@ -218,6 +237,7 @@ export const Transaction = z.object({
     autoSettled: z
         .boolean()
         .describe("The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"),
+    funding: TxFunding.nullable().describe("The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing"),
     counterDropped: z
         .object({ at: Timestamp, accountId: Id.nullable() })
         .nullable()

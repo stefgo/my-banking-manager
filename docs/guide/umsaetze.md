@@ -56,7 +56,7 @@ oder mit **Alle als gelesen markieren** im Menü eines Kontos.
 
 Ein Klick auf einen Umsatz öffnet die Details daneben: Kategorie, Verwendungszweck, Umsatzart der Bank (etwa „Kartenzahlung“ oder
 „Lastschrift“), Referenz, Kundenreferenz, Bankreferenz, Mandat, Gläubiger-ID, Daten, Konto, IBAN
-oder Kontonummer und BLZ, BIC und Herkunft, soweit die Bank oder die
+oder Kontonummer und BLZ, BIC und Quelle, soweit die Bank oder die
 [importierte Datei](import.md#umsatzart-und-weitere-angaben) sie nennt.
 
 Die **Referenz** ist die End-to-End-Referenz, die der Auftraggeber der Zahlung mitgibt. Die
@@ -261,7 +261,7 @@ Zweck seine Gegenseite.
 ![Details eines ausgeglichenen Umsatzes](../assets/screenshots/umsatz-ausgeglichen-dark.png)
 
 In den Details des Umsatzes steht danach **Ausgeglichen** mit einem Link zum Ausgleich, in denen des
-Ausgleichs **Ausgleich für** und als Herkunft „von dir ausgeglichen“. **Entfernen** daneben löscht den
+Ausgleichs **Ausgleich für** und als Quelle „von dir ausgeglichen“. **Entfernen** daneben löscht den
 Ausgleich; der Umsatz gilt dann wieder als nicht ausgeglichen. Löschst du den Umsatz, geht der Ausgleich
 mit. Änderst du Betrag oder Tag des Umsatzes, zieht der Ausgleich mit. In der Liste tragen beide das
 Verknüpfungssymbol, `ist:ausgeglichen` in der [Suche](#suche) findet beide Seiten. Regeln nehmen einen

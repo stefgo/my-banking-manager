@@ -23,4 +23,10 @@ describe("accountMenu", () => {
         expect(closed).toContain("Importieren …");
         expect(labels(account({ connectionId: 1, closedOn: "2026-11-01" }))).toContain("Konto wieder öffnen");
     });
+
+    it("offers the origin of payments where the matcher decided something", () => {
+        const menu = (funding: boolean) => accountMenu(account({ connectionId: 1 }), {} as Parameters<typeof accountMenu>[1], () => undefined, undefined, 0, undefined, funding).flatMap((e) => e.label ?? []);
+        expect(menu(false)).not.toContain("Herkunft von Zahlungen …");
+        expect(menu(true)).toContain("Herkunft von Zahlungen …");
+    });
 });

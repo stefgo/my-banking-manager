@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowDownUp, BarChart3, CalendarDays, ChartColumn, ChartLine, ChartNoAxesCombined, ChartPie, Check, CheckCheck, ChevronDown, CircleDot, Folder, Landmark, Link2, Plus, RefreshCw, Scale, Search, Send, Tag, Wand2, X } from "lucide-react";
+import { ArrowDownUp, BarChart3, CalendarDays, ChartColumn, ChartLine, ChartNoAxesCombined, ChartPie, Check, CheckCheck, ChevronDown, CircleDot, Folder, Landmark, Link2, Plus, RefreshCw, Route, Scale, Search, Send, Tag, Wand2, X } from "lucide-react";
 import { isActive, startSync, useConnections, useSyncRuns } from "../lib/bank";
 import { addDaysIso, dateBounds, groupCardNumber, groupIban, isClosed, isOffline, isValidIsoDate, parseTxQuery, routes, todayIso, TxRange, type AccountScope, type Transaction, type TxDateBounds } from "@mbm/shared";
 import { transactionsRoute } from "../router";
 import { call } from "../lib/api";
-import { useAccounts, useAction, useCategoryIndex, useGroups, useRules, useSeries, useTransactions, useTransferAccounts } from "../lib/queries";
+import { useAccounts, useAction, useCategoryIndex, useFundingSummary, useGroups, useRules, useSeries, useTransactions, useTransferAccounts } from "../lib/queries";
+import { fundingHint } from "../lib/funding";
 import { useStartTransfer } from "../lib/transfer";
 import { readLocalSetting, writeLocalSetting } from "../lib/localSettings";
 import { accountsInScope, categoryColor, categoryPath, categorySubtree, hasBalance, scopeName } from "../lib/tree";
@@ -713,6 +714,7 @@ function ContextHeader({
     const transferAccounts = useTransferAccounts().data;
     const startTransfer = useStartTransfer();
     const unreadOf = useUnreadByAccount();
+    const fundingSummary = useFundingSummary().data;
     const stackedHead = useStackedHead();
     const peekHead = usePeekHead();
 
@@ -809,6 +811,9 @@ function ContextHeader({
     // A group is fetched when it holds at least one bank account, in it or in a subgroup
     const bankIds = account ? (offline || isClosed(account) ? [] : [account.id]) : group ? openIds.filter((a) => !isOffline(a)).map((a) => a.id) : [];
     const syncing = (syncRuns ?? []).some((r) => isActive(r) && r.accountIds.some((id) => bankIds.includes(id)));
+    // The origin of payments: shown where the matcher decided something new or left something open
+    const funding = account ? fundingSummary?.find((s) => s.accountId === account.id) : undefined;
+    const fundingNote = fundingHint(funding);
 
     return (
         <section className="hero ctx peek" ref={peekHead}>
@@ -915,6 +920,12 @@ function ContextHeader({
                         Abrufen
                     </button>
                 )}
+                {account && fundingNote && (
+                    <button className="btn btn-sm" title="Herkunft von Zahlungen: was der Zuordner entschieden hat und was offen ist" onClick={() => ui.open({ kind: "funding", accountId: account.id })}>
+                        <Ic icon={Route} size={14} />
+                        {fundingNote}
+                    </button>
+                )}
                 {account && transferAccounts?.some((a) => a.id === account.id) && (
                     <button className="btn btn-sm" onClick={() => startTransfer({ accountId: account.id })}>
                         <Ic icon={Send} size={14} />
@@ -925,7 +936,7 @@ function ContextHeader({
                 {node && <InfoToggle info={node.info} open={infoOpen} onToggle={toggleInfo} />}
                 {node && (
                     <MenuButton
-                        items={account ? accountMenu(account, action, () => setStyleOpen(true), undefined, unreadOf.get(account.id) ?? 0) : groupMenu(group!, action, () => setStyleOpen(true))}
+                        items={account ? accountMenu(account, action, () => setStyleOpen(true), undefined, unreadOf.get(account.id) ?? 0, undefined, !!funding) : groupMenu(group!, action, () => setStyleOpen(true))}
                         label={account ? "Weitere Aktionen für das Konto" : "Weitere Aktionen für die Gruppe"}
                         className="btn btn-sm btn-more"
                     />
