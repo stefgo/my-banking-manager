@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
 import { fundingExamples, fundingModel, resetFundingLearning, retryFunding, runAccountFunding, setFundingRefund, setFundingRepayment, setFundingSource, type FundingDecisionRow } from "./services/funding.js";
 import { createConnection } from "./services/bankaccess.js";
+import { DECISION_COLUMNS, entryOf, setDecisionState, setEntry, writeCase } from "./services/fundingstore.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
 let t: TestApp;
@@ -49,10 +50,15 @@ interface Entry {
 }
 /** MBM's own bookings in the account: settlements and credits. */
 const entries = () =>
-    db().prepare("SELECT id, counter_transaction_id AS forId, amount, booking_text AS text, counter_match_id AS decision FROM transactions WHERE account_id = ? AND source = 'manual' ORDER BY id").all(account) as Entry[];
+    db().prepare(`SELECT t.id, t.counter_transaction_id AS forId, t.amount, t.booking_text AS text, ${entryOf("t")} AS decision FROM transactions t WHERE t.account_id = ? AND t.source = 'manual' ORDER BY t.id`).all(account) as Entry[];
 const bankId = (name: string, amount: number) => (db().prepare("SELECT id FROM transactions WHERE account_id = ? AND source = 'bank' AND counterparty_name = ? AND amount = ?").get(account, name, amount) as { id: number }).id;
 const decisions = () =>
-    db().prepare("SELECT id, payment_id AS payment, refund_ids AS refunds, repayment_id AS repayment, source, state, made_by AS by, open, prior_only AS prior, stale, rejects FROM funding_decisions WHERE account_id = ? ORDER BY id").all(account) as {
+    db()
+        .prepare(
+            `SELECT id, payment_id AS payment, refund_ids AS refunds, repayment_id AS repayment, source, state, made_by AS by, open, prior_only AS prior, stale, rejects
+             FROM (SELECT ${DECISION_COLUMNS} FROM funding_decisions d WHERE d.account_id = ?) ORDER BY id`,
+        )
+        .all(account) as {
         id: number;
         payment: number | null;
         refunds: string;
@@ -117,13 +123,15 @@ describe("a fetch runs the matcher", () => {
         fetched([tx("2026-10-12", -2750, "Gartenwelt", { declined: "rejected", bankReference: "A1" }), tx("2026-10-20", 2750, "Gartenwelt", { refund: true, bankReference: "A2" })]);
         // As the migration leaves it: one decision per settled booking, on the start knowledge
         const [pay, ref] = [bankId("Gartenwelt", -2750), bankId("Gartenwelt", 2750)];
-        db().prepare("UPDATE transactions SET counter_match_id = NULL").run();
         db().prepare("DELETE FROM funding_decisions").run();
-        const add = db().prepare("INSERT INTO funding_decisions (account_id, payment_id, refund_ids, source, made_by, confidence, prior_only, model_version, created_at, changed_at) VALUES (?, ?, ?, 'settled', 'auto', 1000, 1, 1, ?, ?)");
-        const d1 = add.run(account, pay, "[]", NOW, NOW).lastInsertRowid;
-        const d2 = add.run(account, null, `[${ref}]`, NOW, NOW).lastInsertRowid;
-        db().prepare("UPDATE transactions SET counter_match_id = ? WHERE counter_transaction_id = ? AND source = 'manual'").run(d1, pay);
-        db().prepare("UPDATE transactions SET counter_match_id = ? WHERE counter_transaction_id = ? AND source = 'manual'").run(d2, ref);
+        const add = db().prepare("INSERT INTO funding_decisions (account_id, source, made_by, confidence, prior_only, model_version, created_at, changed_at) VALUES (?, 'settled', 'auto', 1000, 1, 1, ?, ?)");
+        const d1 = Number(add.run(account, NOW, NOW).lastInsertRowid);
+        const d2 = Number(add.run(account, NOW, NOW).lastInsertRowid);
+        writeCase(db(), d1, { paymentId: pay, refundIds: [], repaymentId: null });
+        writeCase(db(), d2, { paymentId: null, refundIds: [ref], repaymentId: null });
+        const entryFor = (forId: number) => (db().prepare("SELECT id FROM transactions WHERE counter_transaction_id = ? AND source = 'manual'").get(forId) as { id: number }).id;
+        setEntry(db(), entryFor(pay), d1);
+        setEntry(db(), entryFor(ref), d2);
         const ids = entries().map((e) => e.id);
         expect(run()).toMatchObject({ booked: 0, removed: 0, replaced: 2 });
         expect(entries().map((e) => e.id)).toEqual(ids);
@@ -194,8 +202,11 @@ describe("corrections of the user", () => {
     it("never changes what the user decided: a payment from the balance gets no settlement", () => {
         fetched([tx("2026-10-12", -2750, "Gartenwelt", { declined: "rejected", bankReference: "A1" })]);
         const pay = bankId("Gartenwelt", -2750);
-        db().prepare("UPDATE funding_decisions SET state = 'rejected', rejects = '[\"source\"]'").run();
-        db().prepare("INSERT INTO funding_decisions (account_id, payment_id, source, made_by, confidence, model_version, created_at, changed_at) VALUES (?, ?, 'balance', 'user', 1000, 1, ?, ?)").run(account, pay, NOW, NOW);
+        for (const d of active()) setDecisionState(db(), d.id, "rejected", ["source"]);
+        const mine = Number(
+            db().prepare("INSERT INTO funding_decisions (account_id, source, made_by, confidence, model_version, created_at, changed_at) VALUES (?, 'balance', 'user', 1000, 1, ?, ?)").run(account, NOW, NOW).lastInsertRowid,
+        );
+        writeCase(db(), mine, { paymentId: pay, refundIds: [], repaymentId: null });
         run();
         expect(entries()).toEqual([]);
         expect(active()).toEqual([expect.objectContaining({ payment: pay, source: "balance", by: "user" })]);

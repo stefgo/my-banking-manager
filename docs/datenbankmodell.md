@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0039-bank-access`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0040-funding-members`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -9,8 +9,8 @@ Stand: Schema nach Migration `0039-bank-access`. Maßgeblich bleibt der Code in
 | --- | --- |
 | Datenbank | SQLite über better-sqlite3-multiple-ciphers |
 | Verschlüsselung | die ganze Datei samt WAL, SQLCipher-kompatibel (AES-256 + HMAC) |
-| Tabellen | 36, davon `migrations` für Umzug |
-| Migrationen | 39 |
+| Tabellen | 38, davon `migrations` für Umzug |
+| Migrationen | 40 |
 
 ## Speicher und Schlüssel
 
@@ -454,7 +454,6 @@ Eine Buchung, von der Bank abgerufen (bank), aus einer CSV-Datei (import) oder v
 | `declined` | TEXT | `NOT NULL` `DEFAULT ''` `CHECK '' / rejected / cancelled` | Marke des Konnektors: von der Bank als abgelehnt bzw. abgebrochen gemeldet, trotzdem gebucht (PayPal: ganz oder teilweise erstattet). Geht in den Fingerprint ein. Bekommt die Buchung die Marke, gleicht MBM sie im Saldo aus. *Seit 0032*, vorher in `raw`. |
 | `transfer` | TEXT | `NOT NULL` `DEFAULT ''` `CHECK '' / repayment / credit / payout` | Marke des Konnektors für eine Bewegung zwischen eigenen Töpfen (PayPal: Rückzahlung von „Später bezahlen“, andere Gutschrift aus Kredit, Auszahlung aufs Bankkonto). *Seit 0032*, vorher in `raw`. |
 | `refund` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | Marke des Konnektors: 1, wenn die Bank die Buchung als Erstattung einer Zahlung gemeldet hat (PayPal: `sub_code` `REFUND`). Nicht im Fingerprint; ein Abruf trägt sie bei gespeicherten Buchungen nach. Bekommt die Buchung die Marke, gleicht MBM sie im Saldo aus. *Seit 0033.* |
-| `counter_match_id` | INTEGER | `→ funding_decisions SET NULL` | An einem Kredit oder Ausgleich, den der Zuordner angelegt hat: seine Entscheidung. NULL bei allen anderen Buchungen, auch bei einem Ausgleich von Hand. *Seit 0034.* |
 | `paid_tx_id` | INTEGER | `→ transactions SET NULL` | An einer Gegenbuchung, die eine Regel mit „Zahlung suchen“ angelegt hat: die Zahlung, die sie bezahlt hat. Die Gegenbuchung steht dann am Tag der Zahlung. *Seit 0036.* |
 | `paid_released` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | 1: Der Benutzer hat die Zahlung gelöst; die Suche ordnet dieser Gegenbuchung keine mehr zu. *Seit 0036.* |
 
@@ -468,7 +467,6 @@ Eine Buchung, von der Bank abgerufen (bank), aus einer CSV-Datei (import) oder v
 - `transactions_deleted (account_id, deleted_at)`
 - `transactions_counter_rule (counter_rule_id)`
 - `transactions_counter_dropped_account (counter_dropped_account_id)`
-- `transactions_counter_match (counter_match_id)`
 - `transactions_paid (paid_tx_id)`
 
 #### `imports`
@@ -528,22 +526,20 @@ Der Zuordner entscheidet, woher das Geld einer Zahlung kam, und bucht, was darau
 
 Eine Entscheidung über einen Fall: eine Zahlung mit ihren Erstattungen und ihrer Rückzahlung, eine
 Erstattung ohne Zahlung oder eine Rückzahlung ohne Kauf. *Seit 0034.* Je Zahlung und je Rückzahlung
-ist höchstens eine Entscheidung aktiv; für Erstattungen prüft das der Dienst. Kredit und Ausgleich,
-die daraus folgen, zeigen mit `transactions.counter_match_id` auf sie. Die Migration legt für jeden
-Ausgleich, den 0033 oder ein Abruf seitdem angelegt hat, eine Entscheidung `settled` an.
+Welche Buchungen dazugehören, steht in [`funding_decision_members`](#funding_decision_members), was
+der Benutzer verworfen hat, in [`funding_rejections`](#funding_rejections) (beides seit 0040, vorher
+Spalten und JSON-Listen hier). Den Zustand ändert nur `setDecisionState` in
+`server/src/services/fundingstore.ts`, zusammen mit `active` der Beteiligten. Die Migration 0034 legte
+für jeden Ausgleich, den 0033 oder ein Abruf seitdem angelegt hatte, eine Entscheidung `settled` an.
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
 | `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `account_id` | INTEGER | `NOT NULL` `→ accounts CASCADE` |  |
-| `payment_id` | INTEGER | `→ transactions SET NULL` | Die Zahlung; NULL bei einer Erstattung ohne Zahlung oder einer Rückzahlung ohne Kauf. |
-| `refund_ids` | TEXT | `NOT NULL` `DEFAULT '[]'` | JSON-Liste der Erstattungen, die zur Zahlung gehören. |
-| `repayment_id` | INTEGER | `→ transactions SET NULL` | Die Rückzahlung von „Später bezahlen“. |
 | `source` | TEXT | `CHECK credit / balance / debit / settled` | Herkunft: Kredit, Guthaben, Abbuchung, erstattet mit offener Herkunft. NULL nur, wenn eine Rückzahlung ausdrücklich zu keinem Kauf gehört. |
 | `state` | TEXT | `NOT NULL` `DEFAULT active` `CHECK active / rejected / replaced` | Gilt; vom Benutzer verworfen; vom Zuordner beim Neubewerten ersetzt. |
 | `made_by` | TEXT | `NOT NULL` `CHECK auto / user` | Vom Zuordner oder vom Benutzer. Was der Benutzer entschieden hat, ändert der Zuordner nie. |
 | `open` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | 1: Die Sicherheit reichte nicht. `source` ist dann ein Vorschlag, gebucht ist, was 0033 gebucht hätte. |
-| `rejects` | TEXT | `NOT NULL` `DEFAULT '[]'` | An einer verworfenen Entscheidung: JSON-Liste dessen, was der Benutzer verworfen hat (`source`, `repayment`, `refund:‹id›`, `entry:‹id›`). Der Zuordner wählt es nicht wieder. |
 | `features` | TEXT | `NOT NULL` `DEFAULT '{}'` | JSON: die Stufe jedes Merkmals beim Entscheiden, je Herkunft, Rückzahlung und Erstattung. Ohne Beträge und Namen. |
 | `confidence` | INTEGER | `NOT NULL` `CHECK 0–1000` | Sicherheit beim Entscheiden, in Promille. |
 | `prior_only` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | 1: Kein Merkmal hatte Daten, die Entscheidung folgt dem Startwissen. Aus ihr wird nicht gelernt. |
@@ -557,9 +553,44 @@ Ausgleich, den 0033 oder ein Abruf seitdem angelegt hat, eine Entscheidung `sett
 **Indizes:**
 
 - `funding_decisions_account (account_id, state)`
-- `funding_decisions_payment UNIQUE (payment_id) WHERE state = 'active' AND payment_id IS NOT NULL`
-- `funding_decisions_repayment UNIQUE (repayment_id) WHERE state = 'active' AND repayment_id IS NOT NULL`
-- `funding_decisions_payment_all (payment_id)`, `funding_decisions_repayment_all (repayment_id)`
+
+#### `funding_decision_members`
+
+Die Buchungen einer Entscheidung, *seit 0040*: Zahlung, Erstattungen, Rückzahlung und der Kredit oder
+Ausgleich, den der Zuordner dazu angelegt hat. Eine Buchung steht in höchstens einer aktiven
+Entscheidung; das sichert der Index `fdm_active`. Die Reihenfolge der Erstattungen ist die der Zeilen.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `decision_id` | INTEGER | `PK` `→ funding_decisions CASCADE` |  |
+| `transaction_id` | INTEGER | `PK` `→ transactions CASCADE` |  |
+| `role` | TEXT | `NOT NULL` `CHECK payment / refund / repayment / entry` | Zahlung, Erstattung, Rückzahlung von „Später bezahlen“ oder eigene Buchung des Zuordners (Kredit oder Ausgleich; vorher `transactions.counter_match_id`). |
+| `active` | INTEGER | `NOT NULL` `CHECK 0 / 1` | Kopie von `state = 'active'` der Entscheidung, weil ein teilweiser Index nicht in eine andere Tabelle schauen kann. |
+
+**Indizes:**
+
+- `fdm_active UNIQUE (transaction_id) WHERE active = 1`
+- `fdm_payment UNIQUE (decision_id) WHERE role = 'payment'`, `fdm_repayment UNIQUE (decision_id) WHERE role = 'repayment'`
+- `fdm_transaction (transaction_id, role)`
+
+#### `funding_rejections`
+
+Was der Benutzer aus einer Entscheidung verworfen hat, *seit 0040*. Der Zuordner wählt es nicht wieder
+und lernt daraus. Die Reihenfolge ist die der Zeilen.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `decision_id` | INTEGER | `NOT NULL` `→ funding_decisions CASCADE` |  |
+| `part` | TEXT | `NOT NULL` `CHECK source / repayment / refund / entry` | Die Herkunft, die Rückzahlung, eine Erstattung oder der Kredit oder Ausgleich zu einer Buchung. |
+| `transaction_id` | INTEGER | `→ transactions CASCADE` | Bei `repayment` die Rückzahlung, bei `refund` die Erstattung, bei `entry` die Buchung, für die der gelöschte Kredit oder Ausgleich war; NULL bei `source`. |
+
+**Bedingungen:**
+
+- (part = 'source') = (transaction_id IS NULL)
+
+**Indizes:**
+
+- `funding_rejections_decision (decision_id)`, `funding_rejections_transaction (transaction_id)`
 
 #### `funding_settings`
 
@@ -869,8 +900,8 @@ Die Löschregeln der Fremdschlüssel, nach dem Gelöschten geordnet. SQLite prü
 | --- | --- | --- | --- |
 | Benutzer | `devices`, `user_settings`, `dashboard_cards`, `bank_logins` (und deren `bank_login_accounts` und `bank_consents`), `transaction_unread` | `imports.user_id`, `transactions.created_by`, `funding_decisions.user_id`, `activity_log.user_id`, `sync_runs.user_id`, `transfers.created_by` | Namen bleiben in `activity_log.user_name` und `transfers.created_by_name`. |
 | Bankzugang | `fints_connections` oder `psd2_connections`, `bank_logins` (und deren `bank_consents`), `bank_ignored_accounts`, `sync_runs` | – | Gesperrt, solange Konten daran hängen: `deleteConnection` löst sie vorher (dann Offline-Konten) oder löscht sie. |
-| Konto | `transactions` mit allem, was daran hängt, `account_sync_state`, `imports`, `balances`, `balance_history`, `funding_decisions`, `funding_settings`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers`, `rule_accounts` | `sync_runs.account_id`, `rules.create_account_id`, `transactions.counter_dropped_account_id` | Regeln, die dort Gegenbuchungen anlegen, verlieren die Aktion vorher im Dienst; ohne Aktion werden sie abgeschaltet. |
-| Buchung, endgültig | `transaction_categories`, `transaction_edits`, `transaction_unread` | `counter_transaction_id` und `return_of_id` anderer Buchungen, `transfers.transaction_id`, `funding_decisions.payment_id` und `repayment_id` | Buchungen von Bank und Import löscht MBM nur weich (`deleted_at`); endgültig die von Hand angelegten und, auf Wunsch, weich gelöschte Import-Buchungen. |
+| Konto | `transactions` mit allem, was daran hängt, `account_sync_state`, `imports`, `balances`, `balance_history`, `funding_decisions` (mit Beteiligten und Verworfenem), `funding_settings`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers`, `rule_accounts` | `sync_runs.account_id`, `rules.create_account_id`, `transactions.counter_dropped_account_id` | Regeln, die dort Gegenbuchungen anlegen, verlieren die Aktion vorher im Dienst; ohne Aktion werden sie abgeschaltet. |
+| Buchung, endgültig | `transaction_categories`, `transaction_edits`, `transaction_unread`, ihre Zeilen in `funding_decision_members` und `funding_rejections` | `counter_transaction_id` und `return_of_id` anderer Buchungen, `transfers.transaction_id` | Buchungen von Bank und Import löscht MBM nur weich (`deleted_at`); endgültig die von Hand angelegten und, auf Wunsch, weich gelöschte Import-Buchungen. |
 | Import | – | `transactions.import_id` | Die Buchungen bleiben. „Import rückgängig“ löscht sie im Dienst ausdrücklich. |
 | Kategorie | Unterkategorien, `transaction_categories` | `rules.category_id`, `uncategorized_slot.parent_id` | Betroffene Buchungen stehen danach unter „Ohne Kategorie“. |
 | Regel | `rule_accounts`, `rule_groups` | `transaction_categories.rule_id`, `transactions.counter_rule_id` | Gesetzte Kategorien und Texte bleiben, verknüpfte Paare auch. |
@@ -925,6 +956,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0037-funding-credit-from-gap` | funding_settings.credit_from_gap: Kredit aus einer Lücke im Saldo schließen. |
 | `0038-account-sync-state` | account_sync_state: Abrufzustand der Konten aus `accounts` übernommen (`refetch_all` wird `all`, sonst gilt `refetch_from`). `accounts` wird ohne diese vier Spalten und ohne das unbenutzte `reference_account_id` neu gebaut; Kennungen, Zeilen und Zähler bleiben. |
 | `0039-bank-access` | fints_connections und psd2_connections: Bankleitzahl, FinTS-Adresse, BIC, ASPSP und Land aus `bank_connections`, eine Zeile je Zugang. bank_consents: je Anmeldung eine Zustimmung je Ende ihrer Konten und ihrem eigenen Ende; `bank_login_accounts.consent_until` wird `consent_id`, `bank_logins.consent_until` entfällt. Konten einer Anmeldung ohne eigenes Ende (neue Anwendung) behalten keine Zustimmung. |
+| `0040-funding-members` | funding_decision_members und funding_rejections: Zahlung, Erstattungen, Rückzahlung und `transactions.counter_match_id` werden Zeilen, `rejects` ebenso. `funding_decisions` verliert `payment_id`, `refund_ids`, `repayment_id` und `rejects`, `transactions` verliert `counter_match_id` (beide neu gebaut). Kennungen ohne Buchung entfallen; steht eine Buchung in zwei aktiven Entscheidungen, bleibt sie in der jüngsten. |
 
 ## Diese Seite pflegen
 

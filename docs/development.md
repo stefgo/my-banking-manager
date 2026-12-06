@@ -102,7 +102,7 @@ Socket) und eingebaut in `mbm-server-full`.
   und Rückzahlungen mit Käufen, unscharf über Merkmale mit Punkten (naiver Bayes mit Startwissen).
   Daraus folgen im selben Konto ein Kredit (Umsatzart „Kredit“) oder Ausgleiche (Umsatzart
   „Ausgleich“, Gegenseite des Umsatzes, erste Kategorie, die nicht zählt), verknüpft mit ihrem Umsatz
-  und über `counter_match_id` mit ihrer Entscheidung in `funding_decisions`. Ohne Hinweis bucht er,
+  und als Rolle `entry` in `funding_decision_members` mit ihrer Entscheidung in `funding_decisions`. Ohne Hinweis bucht er,
   was der feste Ausgleich von 0033 gebucht hat: jede abgelehnte Zahlung und jede Erstattung
   ausgeglichen. Was der Benutzer entschieden hat, bleibt; was er löscht oder trennt, kommt nicht
   wieder und zählt als Korrektur. Eigene Entscheidungen ändert ein neuer Lauf nur, wo sie unter
@@ -265,7 +265,8 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
   ausdrücken kann, sichert genau eine Funktion im Dienst, über die jeder Weg geht. Beispiele: Einen
   Bankzugang mit der Zeile seines Konnektors legen nur `createConnection` und
   `createPsd2Connection` an, den Abrufzustand eines Kontos schreibt nur
-  `server/src/services/syncstate.ts`. Tests legen solche Daten über diese Funktionen an, nicht per
+  `server/src/services/syncstate.ts`, Beteiligte, Verworfenes und Zustand einer Entscheidung des
+  Zuordners nur `server/src/services/fundingstore.ts` (ein Test sucht nach anderen Stellen). Tests legen solche Daten über diese Funktionen an, nicht per
   SQL.
 - Passwörter stehen nicht in der Datenbank: Sie werden gegen `keystore.json` geprüft
   (`server/src/crypto/keystore.ts`). Wer Benutzer anlegt, löscht oder ein Passwort

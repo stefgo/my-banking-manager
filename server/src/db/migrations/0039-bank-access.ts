@@ -1,5 +1,5 @@
-import type Database from "better-sqlite3-multiple-ciphers";
 import type { Migration } from "./index.js";
+import { keepSequence, sequence } from "./rebuild.js";
 
 // Step 2 of plans/datenbank-neuordnung.md: what only one connector has gets a table of its own.
 // - fints_connections: bank code, address and BIC of a FinTS access; psd2_connections: the bank as
@@ -141,15 +141,3 @@ export const bankAccess: Migration = {
         }
     },
 };
-
-/** The AUTOINCREMENT counter of a table: dropping the table drops it. */
-function sequence(db: Database.Database, table: string): number {
-    return (db.prepare("SELECT seq FROM sqlite_sequence WHERE name = ?").get(table) as { seq: number } | undefined)?.seq ?? 0;
-}
-
-/** Sets the counter of a rebuilt table back to at least `seq`: an id of a deleted row never comes back. */
-function keepSequence(db: Database.Database, table: string, seq: number): void {
-    const now = (db.prepare("SELECT seq FROM sqlite_sequence WHERE name = ?").get(table) as { seq: number } | undefined)?.seq;
-    if (now === undefined && seq > 0) db.prepare("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)").run(table, seq);
-    else if (now !== undefined && now < seq) db.prepare("UPDATE sqlite_sequence SET seq = ? WHERE name = ?").run(seq, table);
-}

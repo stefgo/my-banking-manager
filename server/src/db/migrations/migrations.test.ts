@@ -34,6 +34,7 @@ import { refundSettlements } from "./0033-refund-settlements.js";
 import { fundingDecisions } from "./0034-funding-decisions.js";
 import { accountSyncState } from "./0038-account-sync-state.js";
 import { bankAccess } from "./0039-bank-access.js";
+import { fundingMembers } from "./0040-funding-members.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -1448,5 +1449,98 @@ describe("0039-bank-access", () => {
         expect(db.prepare("SELECT count(*) AS n FROM psd2_connections WHERE connection_id = 2").get()).toEqual({ n: 0 });
         expect(db.prepare("SELECT count(*) AS n FROM bank_consents").get()).toEqual({ n: 0 });
         expect(db.prepare("SELECT count(*) AS n FROM sync_runs").get()).toEqual({ n: 0 });
+    });
+});
+
+describe("0040-funding-members", () => {
+    let db: Database.Database;
+    let indexesBefore: string[];
+    const bookings = () => db.prepare("SELECT id, account_id, amount, counter_transaction_id AS counter FROM transactions ORDER BY id").all();
+    let bookingsBefore: unknown[];
+
+    beforeEach(() => {
+        db = before(fundingMembers);
+        db.exec(`
+            INSERT INTO accounts (id, kind, name, icon, color, position, created_at, opening_balance) VALUES (1, 'giro', 'PayPal', 'wallet', 'blue', 0, '${T0}', 0);
+            INSERT INTO transactions (id, account_id, booking_date, amount, status, first_seen_at, source, refund, transfer) VALUES
+                (1, 1, '2026-10-01', -5000, 'booked', '${T0}', 'bank', 0, ''),
+                (2, 1, '2026-10-02', 1000, 'booked', '${T0}', 'bank', 1, ''),
+                (3, 1, '2026-10-03', 2000, 'booked', '${T0}', 'bank', 1, ''),
+                (4, 1, '2026-11-01', 5000, 'booked', '${T0}', 'bank', 0, 'repayment'),
+                (5, 1, '2026-10-05', -700, 'booked', '${T0}', 'bank', 0, ''),
+                (6, 1, '2026-10-06', -900, 'booked', '${T0}', 'bank', 0, ''),
+                (20, 1, '2026-10-01', 5000, 'booked', '${T0}', 'manual', 0, ''),
+                (30, 1, '2026-10-07', -100, 'booked', '${T0}', 'manual', 0, '');
+            DELETE FROM transactions WHERE id = 30;
+            UPDATE transactions SET counter_transaction_id = 20, counter_created = 0 WHERE id = 1;
+            UPDATE transactions SET counter_transaction_id = 1, counter_created = 1 WHERE id = 20;
+            INSERT INTO funding_decisions (id, account_id, payment_id, refund_ids, repayment_id, source, state, made_by, rejects, confidence, model_version, created_at, changed_at) VALUES
+                -- replaced: refunds in their order, one id without a booking
+                (1, 1, 1, '[3, 999, 2]', NULL, 'credit', 'replaced', 'auto', '[]', 800, 1, '${T0}', '${T0}'),
+                -- rejected: every kind of part, two without a booking, one in an unknown form
+                (2, 1, 5, '[]', 4, 'credit', 'rejected', 'auto', '["source", "repayment", "refund:2", "refund:999", "entry:6", "entry:30", "nonsense"]', 700, 1, '${T0}', '${T0}'),
+                -- active, with its credit
+                (3, 1, 1, '[3, 2]', 4, 'credit', 'active', 'auto', '[]', 900, 1, '${T0}', '${T0}'),
+                -- active as well, older than 4, with refund 2 that 4 has too
+                (4, 1, NULL, '[2]', NULL, 'settled', 'active', 'user', '[]', 1000, 1, '${T0}', '${T0}'),
+                (5, 1, 6, '[2]', NULL, 'balance', 'active', 'user', '[]', 1000, 1, '${T0}', '${T0}');
+            UPDATE transactions SET counter_match_id = 3 WHERE id = 20;
+        `);
+        indexesBefore = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'transactions' AND sql IS NOT NULL ORDER BY name").all() as { name: string }[]).map((r) => r.name);
+        bookingsBefore = bookings();
+        applyMigration(db, fundingMembers);
+    });
+    afterEach(() => db.close());
+
+    const members = () => db.prepare("SELECT decision_id AS d, transaction_id AS t, role, active FROM funding_decision_members ORDER BY decision_id, rowid").all();
+
+    it("makes a row of each booking of a decision, refunds in their order, and keeps a booking in the newest active decision only", () => {
+        expect(members()).toEqual([
+            { d: 1, t: 1, role: "payment", active: 0 },
+            { d: 1, t: 3, role: "refund", active: 0 },
+            { d: 1, t: 2, role: "refund", active: 0 },
+            { d: 2, t: 5, role: "payment", active: 0 },
+            { d: 2, t: 4, role: "repayment", active: 0 },
+            { d: 3, t: 1, role: "payment", active: 1 },
+            { d: 3, t: 4, role: "repayment", active: 1 },
+            { d: 3, t: 3, role: "refund", active: 1 },
+            { d: 3, t: 20, role: "entry", active: 1 },
+            // Refund 2 is active in decision 5, the newest: 3 and 4 lose it
+            { d: 5, t: 6, role: "payment", active: 1 },
+            { d: 5, t: 2, role: "refund", active: 1 },
+        ]);
+    });
+
+    it("keeps what was thrown out, in its order, without the parts that name no booking", () => {
+        expect(db.prepare("SELECT decision_id AS d, part, transaction_id AS t FROM funding_rejections ORDER BY rowid").all()).toEqual([
+            { d: 2, part: "source", t: null },
+            { d: 2, part: "repayment", t: 4 },
+            { d: 2, part: "refund", t: 2 },
+            { d: 2, part: "entry", t: 6 },
+        ]);
+        expect(() => db.exec("INSERT INTO funding_rejections (decision_id, part, transaction_id) VALUES (2, 'source', 1)")).toThrow(/CHECK/);
+        expect(() => db.exec("INSERT INTO funding_rejections (decision_id, part) VALUES (2, 'refund')")).toThrow(/CHECK/);
+    });
+
+    it("drops the old columns and keeps the bookings, their indexes and the ids", () => {
+        expect(columns(db, "funding_decisions")).toEqual(["id", "account_id", "source", "state", "made_by", "open", "features", "confidence", "prior_only", "stale", "model_version", "user_id", "created_at", "changed_at", "learn"]);
+        expect(columns(db, "transactions")).not.toContain("counter_match_id");
+        expect(bookings()).toEqual(bookingsBefore);
+        const indexes = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'transactions' AND sql IS NOT NULL ORDER BY name").all() as { name: string }[]).map((r) => r.name);
+        expect(indexes).toEqual(indexesBefore.filter((n) => n !== "transactions_counter_match"));
+        expect(db.pragma("foreign_key_check")).toEqual([]);
+        // Ids of deleted bookings and decisions do not come back
+        expect(db.prepare("INSERT INTO transactions (account_id, booking_date, amount, status, first_seen_at, source) VALUES (1, '2026-11-02', -1, 'booked', ?, 'manual')").run(T0).lastInsertRowid).toBe(31);
+        expect(db.prepare("INSERT INTO funding_decisions (account_id, made_by, confidence, model_version, created_at, changed_at) VALUES (1, 'auto', 0, 1, ?, ?)").run(T0, T0).lastInsertRowid).toBe(6);
+    });
+
+    it("lets a booking be in one active decision only, and members and rejections go with their booking or decision", () => {
+        expect(() => db.exec("INSERT INTO funding_decision_members (decision_id, transaction_id, role, active) VALUES (4, 1, 'payment', 1)")).toThrow(/UNIQUE/);
+        expect(() => db.exec("INSERT INTO funding_decision_members (decision_id, transaction_id, role, active) VALUES (3, 6, 'payment', 0)")).toThrow(/UNIQUE/);
+        db.exec("INSERT INTO funding_decision_members (decision_id, transaction_id, role, active) VALUES (4, 1, 'payment', 0)");
+        db.exec("DELETE FROM transactions WHERE id = 20");
+        expect(db.prepare("SELECT count(*) AS n FROM funding_decision_members WHERE role = 'entry'").get()).toEqual({ n: 0 });
+        db.exec("DELETE FROM funding_decisions WHERE id = 2");
+        expect(db.prepare("SELECT count(*) AS n FROM funding_rejections").get()).toEqual({ n: 0 });
     });
 });

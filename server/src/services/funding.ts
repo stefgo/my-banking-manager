@@ -38,6 +38,7 @@ import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, notFound } from "../http/errors.js";
 import { neutralCategory } from "./categories.js";
+import { clearCase, DECISION_COLUMNS, entryOf, notEntry, setDecisionState, setEntry, writeCase } from "./fundingstore.js";
 import { fundingSections } from "./reconcile.js";
 import { checkPaid } from "./rulepaid.js";
 import { BANK_DAY, CREDIT_TEXT, getTransaction, insertFundingEntry, matchingIds, removeFundingEntry, SETTLE_TEXT } from "./transactions.js";
@@ -86,6 +87,7 @@ export function fundingSettings(db: Db, accountId: number): FundingAccountSettin
 
 // ---------- Decisions ----------
 
+/** A decision with its bookings (`DECISION_COLUMNS`): payment_id, refund_ids, repayment_id and rejects come from fundingstore.ts. */
 export interface FundingDecisionRow {
     id: number;
     payment_id: number | null;
@@ -207,7 +209,7 @@ function fundingBookings(db: Db, accountId: number, noEntry: ReadonlySet<number>
     const rows = db
         .prepare(
             `SELECT t.id, ${BANK_DAY} AS date, t.amount, t.counterparty_name, t.ultimate_party, t.remittance, t.booking_text, t.source, t.declined, t.refund, t.transfer,
-                    t.counter_transaction_id AS counter, t.counter_created, t.counter_match_id, p.account_id AS partner_account, p.counter_match_id AS partner_match,
+                    t.counter_transaction_id AS counter, t.counter_created, ${entryOf("t")} AS counter_match_id, p.account_id AS partner_account, ${entryOf("p")} AS partner_match,
                     t.paid_tx_id, (SELECT pb.id FROM transactions pb WHERE pb.paid_tx_id = t.id AND pb.deleted_at IS NULL LIMIT 1) AS paid_by
              FROM transactions t LEFT JOIN transactions p ON p.id = t.counter_transaction_id
              WHERE t.account_id = ? AND t.deleted_at IS NULL AND t.status = 'booked'
@@ -294,12 +296,12 @@ function neverCreditOf(db: Db, accountId: number, query: string | null, today: s
 
 /** What the matcher makes of the account now, without writing anything; null where nothing is to do. */
 function assess(db: Db, accountId: number, today: string): Assessment | null {
-    const rows = db.prepare("SELECT * FROM funding_decisions WHERE account_id = ? ORDER BY id").all(accountId) as FundingDecisionRow[];
+    const rows = db.prepare(`SELECT ${DECISION_COLUMNS} FROM funding_decisions d WHERE d.account_id = ? ORDER BY d.id`).all(accountId) as FundingDecisionRow[];
     const { exclude, noEntry } = thrownOut(rows);
     const bookings = fundingBookings(db, accountId, noEntry);
     const active = rows.filter((r) => r.state === "active");
     const marked = bookings.some((b) => b.declined || b.role === "refund" || b.role === "repayment");
-    const entries = db.prepare("SELECT 1 FROM transactions WHERE account_id = ? AND counter_match_id IS NOT NULL LIMIT 1").get(accountId);
+    const entries = db.prepare("SELECT 1 FROM transactions t JOIN funding_decision_members m ON m.transaction_id = t.id AND m.role = 'entry' WHERE t.account_id = ? LIMIT 1").get(accountId);
     // The balance says what it says without the matcher's own bookings (M5); a gap alone makes a case (C3)
     const sections = fundingSections(db, accountId, today);
     const gap = sections.some((x) => x.status !== "pending" && x.rest > 0);
@@ -334,7 +336,12 @@ export function runAccountFunding(db: Db, accountId: number, today = todayIso())
         const a = assess(db, accountId, today);
         if (!a) return null;
         const { active, result, kept, stale } = a;
-        const entries = db.prepare("SELECT id, counter_transaction_id AS forId, amount, booking_text AS text, counter_match_id AS decision FROM transactions WHERE account_id = ? AND counter_match_id IS NOT NULL").all(accountId) as {
+        const entries = db
+            .prepare(
+                `SELECT t.id, t.counter_transaction_id AS forId, t.amount, t.booking_text AS text, m.decision_id AS decision
+                 FROM transactions t JOIN funding_decision_members m ON m.transaction_id = t.id AND m.role = 'entry' WHERE t.account_id = ?`,
+            )
+            .all(accountId) as {
             id: number;
             forId: number | null;
             amount: number;
@@ -349,36 +356,37 @@ export function runAccountFunding(db: Db, accountId: number, today = todayIso())
         let replaced = 0;
         for (const r of active) {
             if (keptIds.has(r.id)) continue;
-            db.prepare("UPDATE funding_decisions SET state = 'replaced', changed_at = ? WHERE id = ?").run(now, r.id);
+            setDecisionState(db, r.id, "replaced", [], now);
             if (r.made_by === "auto") replaced++;
         }
         const insert = db.prepare(
-            `INSERT INTO funding_decisions (account_id, payment_id, refund_ids, repayment_id, source, made_by, open, features, confidence, prior_only, model_version, created_at, changed_at)
-             VALUES (?, ?, ?, ?, ?, 'auto', ?, ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO funding_decisions (account_id, source, made_by, open, features, confidence, prior_only, model_version, created_at, changed_at)
+             VALUES (?, ?, 'auto', ?, ?, ?, ?, ?, ?, ?)`,
         );
-        const update = db.prepare("UPDATE funding_decisions SET payment_id = ?, refund_ids = ?, repayment_id = ?, stale = ?, changed_at = CASE WHEN stale <> ? THEN ? ELSE changed_at END WHERE id = ?");
+        const update = db.prepare("UPDATE funding_decisions SET stale = ?, changed_at = CASE WHEN stale <> ? THEN ? ELSE changed_at END WHERE id = ?");
         let decidedNew = 0;
         const decisionOf: number[] = result.cases.map((c, i) => {
             const id = kept[i];
-            const refundIds = JSON.stringify(c.refundIds);
             if (id !== null && id !== undefined) {
                 const s = staleIds.has(id) ? 1 : 0;
-                update.run(c.paymentId, refundIds, c.repaymentId, s, s, now, id);
+                update.run(s, s, now, id);
+                // Its bookings are written below, once no kept decision holds them any more
+                clearCase(db, id);
                 return id;
             }
             if (!c.priorOnly) decidedNew++;
             return Number(
-                insert.run(accountId, c.paymentId, refundIds, c.repaymentId, c.source, c.assigned ? 0 : 1, JSON.stringify(featuresOf(c, result)), Math.round(c.probability * 1000), c.priorOnly ? 1 : 0, FUNDING_MODEL_VERSION, now, now)
-                    .lastInsertRowid,
+                insert.run(accountId, c.source, c.assigned ? 0 : 1, JSON.stringify(featuresOf(c, result)), Math.round(c.probability * 1000), c.priorOnly ? 1 : 0, FUNDING_MODEL_VERSION, now, now).lastInsertRowid,
             );
         });
+        result.cases.forEach((c, i) => writeCase(db, decisionOf[i]!, c));
 
         // ---------- Bookings ----------
         // The same booking at the same booking stays (it may change its decision and its kind); the rest goes or comes
         const wanted = result.cases.flatMap((c, i) => c.entries.map((e) => ({ ...e, decision: decisionOf[i]! })));
         const pool = [...entries];
         const missing: typeof wanted = [];
-        const relabel = db.prepare("UPDATE transactions SET counter_match_id = ?, booking_text = ? WHERE id = ?");
+        const relabel = db.prepare("UPDATE transactions SET booking_text = ? WHERE id = ?");
         for (const w of wanted) {
             const at = pool.findIndex((e) => e.forId === w.forId && e.amount === w.amount);
             if (at < 0) {
@@ -387,7 +395,8 @@ export function runAccountFunding(db: Db, accountId: number, today = todayIso())
             }
             const [e] = pool.splice(at, 1);
             const text = w.kind === "credit" ? CREDIT_TEXT : SETTLE_TEXT;
-            if (e!.decision !== w.decision || e!.text !== text) relabel.run(w.decision, text, e!.id);
+            if (e!.decision !== w.decision) setEntry(db, e!.id, w.decision);
+            if (e!.text !== text) relabel.run(text, e!.id);
         }
         for (const e of pool) removeFundingEntry(db, e.id);
         const categoryId = missing.length ? neutralCategory(db) : null;
@@ -422,10 +431,14 @@ function requireBooking(db: Db, id: number): Booking {
     return row;
 }
 
-const activeDecision = (db: Db, accountId: number, where: string, id: number): FundingDecisionRow | undefined =>
-    db.prepare(`SELECT * FROM funding_decisions WHERE account_id = ? AND state = 'active' AND ${where}`).get(accountId, id) as FundingDecisionRow | undefined;
-const decisionWithRefund = (db: Db, accountId: number, refundId: number): FundingDecisionRow | undefined =>
-    (db.prepare("SELECT * FROM funding_decisions WHERE account_id = ? AND state = 'active'").all(accountId) as FundingDecisionRow[]).find((r) => parse<number[]>(r.refund_ids, []).includes(refundId));
+/** The active decision of the account in which booking `id` has role `role`. */
+const activeDecision = (db: Db, accountId: number, role: "payment" | "repayment" | "refund", id: number): FundingDecisionRow | undefined =>
+    db
+        .prepare(
+            `SELECT ${DECISION_COLUMNS} FROM funding_decision_members m JOIN funding_decisions d ON d.id = m.decision_id
+             WHERE m.transaction_id = ? AND m.role = ? AND m.active = 1 AND d.account_id = ?`,
+        )
+        .get(id, role, accountId) as FundingDecisionRow | undefined;
 
 /**
  * Takes decision `d` out: one of the matcher's counts as thrown out (`parts` say what, they are not
@@ -433,8 +446,8 @@ const decisionWithRefund = (db: Db, accountId: number, refundId: number): Fundin
  */
 function takeOut(db: Db, d: FundingDecisionRow | undefined, parts: string[]): void {
     if (!d) return;
-    if (d.made_by === "auto" && parts.length) db.prepare("UPDATE funding_decisions SET state = 'rejected', rejects = ?, changed_at = ? WHERE id = ?").run(JSON.stringify(parts), nowIso(), d.id);
-    else db.prepare("UPDATE funding_decisions SET state = 'replaced', changed_at = ? WHERE id = ?").run(nowIso(), d.id);
+    if (d.made_by === "auto" && parts.length) setDecisionState(db, d.id, "rejected", parts);
+    else setDecisionState(db, d.id, "replaced");
 }
 
 function insertUserDecision(
@@ -445,10 +458,15 @@ function insertUserDecision(
     userId: number | null,
 ): void {
     const now = nowIso();
-    db.prepare(
-        `INSERT INTO funding_decisions (account_id, payment_id, refund_ids, repayment_id, source, made_by, features, confidence, model_version, user_id, created_at, changed_at)
-         VALUES (?, ?, ?, ?, ?, 'user', ?, 1000, ?, ?, ?, ?)`,
-    ).run(accountId, c.paymentId, JSON.stringify(c.refundIds), c.repaymentId, c.source, JSON.stringify(features), FUNDING_MODEL_VERSION, userId, now, now);
+    const id = Number(
+        db
+            .prepare(
+                `INSERT INTO funding_decisions (account_id, source, made_by, features, confidence, model_version, user_id, created_at, changed_at)
+                 VALUES (?, ?, 'user', ?, 1000, ?, ?, ?, ?)`,
+            )
+            .run(accountId, c.source, JSON.stringify(features), FUNDING_MODEL_VERSION, userId, now, now).lastInsertRowid,
+    );
+    writeCase(db, id, c);
 }
 
 /** The features `d` saw, for the user's decision that takes its place; only the parts it keeps. */
@@ -466,7 +484,7 @@ export function setFundingSource(db: Db, paymentId: number, source: FundingSourc
     const p = requireBooking(db, paymentId);
     if (p.amount >= 0 || p.transfer !== "") throw badRequest("Die Herkunft lässt sich nur bei einer Zahlung festlegen.", "not_payment");
     return db.transaction(() => {
-        const d = activeDecision(db, p.account_id, "payment_id = ?", paymentId);
+        const d = activeDecision(db, p.account_id, "payment", paymentId);
         const refundIds = d ? parse<number[]>(d.refund_ids, []) : [];
         const repaymentId = source === "credit" ? (d?.repayment_id ?? null) : null;
         // Not paid later: its repayment was none of its own either
@@ -489,8 +507,8 @@ export function setFundingRepayment(db: Db, txId: number, otherId: number | null
     const repaymentId = fromRepayment ? tx.id : (other?.id ?? null);
     const paymentId = fromRepayment ? (other?.id ?? null) : tx.id;
     return db.transaction(() => {
-        const dR = repaymentId === null ? undefined : activeDecision(db, tx.account_id, "repayment_id = ?", repaymentId);
-        const dK = paymentId === null ? undefined : activeDecision(db, tx.account_id, "payment_id = ?", paymentId);
+        const dR = repaymentId === null ? undefined : activeDecision(db, tx.account_id, "repayment", repaymentId);
+        const dK = paymentId === null ? undefined : activeDecision(db, tx.account_id, "payment", paymentId);
         if (repaymentId !== null && paymentId !== null) {
             if (dR && dR.payment_id !== paymentId) takeOut(db, dR, ["repayment"]);
             if (dK && dK.id !== dR?.id) takeOut(db, dK, dK.repayment_id !== null && dK.repayment_id !== repaymentId ? ["repayment"] : []);
@@ -517,12 +535,12 @@ export function setFundingRefund(db: Db, refundId: number, paymentId: number | n
     const p = paymentId === null ? null : requireBooking(db, paymentId);
     if (p && (p.account_id !== e.account_id || p.amount >= 0 || p.transfer !== "" || -p.amount < e.amount)) throw badRequest("Diese Buchungen passen nicht zusammen.", "mismatch");
     return db.transaction(() => {
-        const dE = decisionWithRefund(db, e.account_id, refundId);
+        const dE = activeDecision(db, e.account_id, "refund", refundId);
         if (paymentId === null) {
             takeOut(db, dE, [`refund:${refundId}`]);
             insertUserDecision(db, e.account_id, { paymentId: null, refundIds: [refundId], repaymentId: null, source: "settled" }, {}, userId);
         } else {
-            const dK = activeDecision(db, e.account_id, "payment_id = ?", paymentId);
+            const dK = activeDecision(db, e.account_id, "payment", paymentId);
             if (dE && dE.payment_id !== paymentId) takeOut(db, dE, [`refund:${refundId}`]);
             if (dK) takeOut(db, dK, []);
             const refundIds = [...new Set([...(dK ? parse<number[]>(dK.refund_ids, []) : []), refundId])];
@@ -540,10 +558,10 @@ export function setFundingRefund(db: Db, refundId: number, paymentId: number | n
 
 /** "Falsch zugeordnet": the matcher looks again, without the origin and the repayment of decision `id`; returns its account. */
 export function retryFunding(db: Db, id: number): number {
-    const d = db.prepare("SELECT * FROM funding_decisions WHERE id = ? AND state = 'active'").get(id) as (FundingDecisionRow & { account_id: number }) | undefined;
+    const d = db.prepare(`SELECT ${DECISION_COLUMNS} FROM funding_decisions d WHERE d.id = ? AND d.state = 'active'`).get(id) as (FundingDecisionRow & { account_id: number }) | undefined;
     if (!d) throw notFound("Entscheidung");
     db.transaction(() => {
-        db.prepare("UPDATE funding_decisions SET state = 'rejected', rejects = ?, changed_at = ? WHERE id = ?").run(JSON.stringify(["source", ...(d.repayment_id !== null ? ["repayment"] : [])]), nowIso(), id);
+        setDecisionState(db, id, "rejected", ["source", ...(d.repayment_id !== null ? ["repayment"] : [])]);
         runAccountFunding(db, d.account_id);
     })();
     return d.account_id;
@@ -570,7 +588,7 @@ export function fundingCandidates(db: Db, txId: number): Transaction[] {
     const ids = db
         .prepare(
             `SELECT t.id FROM transactions t
-             WHERE t.account_id = ? AND t.id <> ? AND t.deleted_at IS NULL AND t.status = 'booked' AND t.source <> 'manual' AND t.counter_match_id IS NULL AND ${where}
+             WHERE t.account_id = ? AND t.id <> ? AND t.deleted_at IS NULL AND t.status = 'booked' AND t.source <> 'manual' AND ${notEntry("t")} AND ${where}
              ORDER BY ABS(ABS(t.amount) - ?), ${BANK_DAY} DESC, t.id DESC LIMIT 50`,
         )
         .all(tx.account_id, tx.id, ...args, Math.abs(tx.amount)) as { id: number }[];
@@ -582,7 +600,7 @@ export function fundingCandidates(db: Db, txId: number): Transaction[] {
 
 /** The learnt distributions of an account against the start knowledge, and the corrections. */
 export function fundingModel(db: Db, accountId: number, today = todayIso()): FundingModelView {
-    const rows = db.prepare("SELECT * FROM funding_decisions WHERE account_id = ? ORDER BY id").all(accountId) as FundingDecisionRow[];
+    const rows = db.prepare(`SELECT ${DECISION_COLUMNS} FROM funding_decisions d WHERE d.account_id = ? ORDER BY d.id`).all(accountId) as FundingDecisionRow[];
     const settings = fundingSettings(db, accountId);
     const examples = fundingExamples(rows, today, settings.quietDays);
     const start = learnWeights([]);
@@ -684,8 +702,9 @@ function freshOf(r: FundingDecisionRow, rows: readonly FundingDecisionRow[], see
 function overdueDecisions(db: Db, accountId: number, repaymentDays: number, today: string): Set<number> {
     const rows = db
         .prepare(
-            `SELECT d.id FROM funding_decisions d JOIN transactions p ON p.id = d.payment_id
-             WHERE d.account_id = ? AND d.state = 'active' AND d.source = 'credit' AND d.repayment_id IS NULL AND d.open = 0 AND p.deleted_at IS NULL
+            `SELECT d.id FROM funding_decisions d JOIN funding_decision_members m ON m.decision_id = d.id AND m.role = 'payment' JOIN transactions p ON p.id = m.transaction_id
+             WHERE d.account_id = ? AND d.state = 'active' AND d.source = 'credit' AND d.open = 0 AND p.deleted_at IS NULL
+                 AND NOT EXISTS (SELECT 1 FROM funding_decision_members r WHERE r.decision_id = d.id AND r.role = 'repayment')
                  AND COALESCE(p.original_booking_date, p.booking_date) < date(?, ?)`,
         )
         .all(accountId, today, `-${repaymentDays} days`) as { id: number }[];
@@ -698,7 +717,7 @@ export function fundingSummary(db: Db, userId: number, today = todayIso()): Fund
     const accounts = (db.prepare("SELECT DISTINCT account_id AS id FROM funding_decisions WHERE state = 'active'").all() as { id: number }[]).map((r) => r.id);
     const out: FundingSummary = [];
     for (const accountId of accounts) {
-        const rows = db.prepare("SELECT * FROM funding_decisions WHERE account_id = ? ORDER BY id").all(accountId) as FundingDecisionRow[];
+        const rows = db.prepare(`SELECT ${DECISION_COLUMNS} FROM funding_decisions d WHERE d.account_id = ? ORDER BY d.id`).all(accountId) as FundingDecisionRow[];
         const active = rows.filter((r) => r.state === "active");
         const fresh = active.map((r) => freshOf(r, rows, seen[String(accountId)] ?? 0));
         const item = {
@@ -718,7 +737,7 @@ export function fundingSummary(db: Db, userId: number, today = todayIso()): Fund
 export function fundingOverview(db: Db, accountId: number, userId: number, today = todayIso()): FundingOverview {
     const settings = fundingSettings(db, accountId);
     const a = fundable(db, accountId) ? assess(db, accountId, today) : null;
-    const rows = a?.rows ?? (db.prepare("SELECT * FROM funding_decisions WHERE account_id = ? ORDER BY id").all(accountId) as FundingDecisionRow[]);
+    const rows = a?.rows ?? (db.prepare(`SELECT ${DECISION_COLUMNS} FROM funding_decisions d WHERE d.account_id = ? ORDER BY d.id`).all(accountId) as FundingDecisionRow[]);
     const seen = seenOf(db, userId)[String(accountId)] ?? 0;
     const overdue = overdueDecisions(db, accountId, settings.repaymentDays, today);
     const caseOf = new Map<number, FundingCase>();

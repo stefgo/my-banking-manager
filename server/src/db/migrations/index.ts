@@ -38,6 +38,7 @@ import { rulePaid } from "./0036-rule-paid.js";
 import { fundingCreditFromGap } from "./0037-funding-credit-from-gap.js";
 import { accountSyncState } from "./0038-account-sync-state.js";
 import { bankAccess } from "./0039-bank-access.js";
+import { fundingMembers } from "./0040-funding-members.js";
 
 export interface Migration {
     name: string;
@@ -54,7 +55,7 @@ export interface Migration {
 export const migrations: Migration[] = [initial, unread, bookingDetails, importFormats, bookingReturns, counterpartyAccount, ruleActions, bookingReferences, transactionsFetchedAt, orderWrites,
     foreignKeyIndexes, bookingGuards, accountKind, transferChecks, psd2Connections, paypalFunding, bookingEdits, psd2AccountConsents, accountClosed, stableIds, ruleGroups, counterCreated, counterAuto, dropCounterDefault,
     infoDates, ruleLink, ruleCreate, paypalFromRules, balanceHistory, voidedHint, declinedPayments, transactionMarks, refundSettlements, fundingDecisions, fundingNeverCredit, rulePaid, fundingCreditFromGap,
-    accountSyncState, bankAccess];
+    accountSyncState, bankAccess, fundingMembers];
 
 /** Runs one migration inside a transaction. */
 export function applyMigration(db: Database.Database, m: Migration): void {

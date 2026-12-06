@@ -16,6 +16,7 @@ import { matchTxQuery, type RuleResult } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { notFound, badRequest } from "../http/errors.js";
 import { queryTargets, type QueryRow } from "./querytarget.js";
+import { notEntry } from "./fundingstore.js";
 import { BANK_DAY, unlinkPaid } from "./transactions.js";
 
 /** How far back a fetch looks for counter bookings still without their payment. */
@@ -28,7 +29,7 @@ interface PaymentRow extends QueryRow {
 const PAYMENTS = `SELECT t.id, t.account_id, t.booking_date, ${BANK_DAY} AS bank_date, t.amount, t.counterparty_name, t.ultimate_party, t.counterparty_iban,
         t.remittance, t.booking_text, t.mandate_id, NULL AS category_id
     FROM transactions t
-    WHERE t.account_id = ? AND t.amount = ? AND t.amount < 0 AND t.deleted_at IS NULL AND t.status = 'booked' AND t.source <> 'manual' AND t.counter_match_id IS NULL
+    WHERE t.account_id = ? AND t.amount = ? AND t.amount < 0 AND t.deleted_at IS NULL AND t.status = 'booked' AND t.source <> 'manual' AND ${notEntry("t")}
         AND NOT EXISTS (SELECT 1 FROM transactions x WHERE x.paid_tx_id = t.id AND x.deleted_at IS NULL)`;
 
 /** The counter booking a search is relative to: its account, amount and the bank's day of what it counters. */

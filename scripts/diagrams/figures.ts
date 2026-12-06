@@ -13,6 +13,7 @@ const R1 = 286;
 const R2 = 382;
 const R3 = 484;
 const R4 = 579;
+const R5 = 674;
 
 /** A table: its centre in column `col` at height `y`; `sub` names references not drawn as an edge. */
 const table = (id: string, col: number, y: number, cls: string, sub: string[] = []): Box => ({ id, x: COL[col]!, y, w: 178, h: 32 + sub.length * 13, cls, sub });
@@ -42,8 +43,11 @@ const tables: Box[] = [
     table("balances", 4, R1, "d-acc"),
     table("funding_settings", 6, R0, "d-tx", ["→ accounts"]),
     table("funding_decisions", 5, R0, "d-tx", ["→ accounts, users"]),
+    // Wider than the rest: the longest table name
+    { ...table("funding_decision_members", 5, R5, "d-tx", ["→ funding_decisions,", "transactions"]), w: 212 },
+    table("funding_rejections", 6, R5, "d-tx", ["→ funding_decisions,", "transactions"]),
 
-    table("transactions", 4, R2, "d-tx", ["↺ counter_transaction_id, return_of_id,", "funding_of_id, paid_tx_id", "→ users, funding_decisions"]),
+    table("transactions", 4, R2, "d-tx", ["↺ counter_transaction_id, return_of_id,", "funding_of_id, paid_tx_id", "→ users"]),
     table("imports", 4, R3, "d-tx", ["→ users"]),
     table("transaction_edits", 5, R1, "d-tx"),
     table("transaction_unread", 5, R3, "d-tx", ["→ users"]),
@@ -90,7 +94,6 @@ const references: Edge[] = [
     { from: "transfers", to: "scheduled_transfers", style: "logical" },
 
     { from: "transaction_edits", to: "transactions" },
-    { from: "funding_decisions", to: "transactions", style: "setnull" },
     { from: "transaction_unread", to: "transactions" },
     { from: "transaction_categories", to: "transactions" },
     { from: "transaction_categories", to: "categories" },
@@ -105,7 +108,7 @@ const references: Edge[] = [
 
 export const overview: Diagram = {
     width: 1300,
-    height: 624,
+    height: 744,
     title: "Tabellen der MBM-Datenbank, farbig nach Bereich. Pfeile zeigen vom Fremdschlüssel zur Tabelle, auf die er verweist; durchgezogen ON DELETE CASCADE, gestrichelt SET NULL, orange ohne Löschregel, gepunktet ohne Fremdschlüssel.",
     boxes: tables,
     edges: references,
