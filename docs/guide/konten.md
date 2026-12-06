@@ -131,13 +131,14 @@ widerrufen.
   damit du danach suchen kannst. Die PayPal-Transaktionsnummer steht in den Details als
   Bankreferenz.
 - Als **Umsatzart** „Zahlung“, „Erstattung“, „Rückzahlung Später bezahlen“ oder „Auszahlung auf
-  Bankkonto“. Wird eine Zahlung erstattet, meldet PayPal sie von da an als abgelehnt. MBM [gleicht
-  solche Zahlungen und ihre Erstattungen im Saldo aus](umsaetze.md#abgelehnte-zahlung-und-erstattung).
+  Bankkonto“. Wird eine Zahlung erstattet, meldet PayPal sie von da an als abgelehnt
+  ([Abgelehnte Zahlung und Erstattung](umsaetze.md#abgelehnte-zahlung-und-erstattung)).
 - **Nur Euro.** Umsätze in einer anderen Währung übernimmt MBM nicht und sagt beim Abruf, wie viele
   es waren.
 - **Nicht, woher das Geld kam.** PayPal meldet die Zahlung an den Händler, aber nicht die Abbuchung
   von deinem Girokonto oder deiner Karte. Die bucht MBM über Regeln, die du einrichtest (siehe
-  unten).
+  unten). Ob eine Zahlung über „Später bezahlen“ lief, aus dem Guthaben kam oder erstattet wurde,
+  entscheidet MBM selbst ([Herkunft von Zahlungen](#herkunft-von-zahlungen)).
 
 ### Abbuchungen von Girokonto und Karte
 
@@ -179,18 +180,102 @@ Die Gegenbuchung steht am Tag der Bank, meist ein bis drei Tage nach der Zahlung
 Saldoverlauf des PayPal-Kontos kurz unter null gehen. Der Kontostand stimmt immer mit dem von PayPal
 überein.
 
-**Was noch fehlt:** Ein Kauf mit **„Später bezahlen“** hat noch keine Buchung für den Kredit. Er
-mindert das PayPal-Konto am Tag des Kaufs, die Abbuchung der Rückzahlung bucht die Vorlage für das
-Girokonto. Bis MBM den Kredit belegen kann, fängt der Anfangssaldo des Kontos den Unterschied auf.
-Ausnahme: Schickst du einen Teil zurück, meldet PayPal den Kauf als abgelehnt. Dann stimmt der Saldo
-durch den [Ausgleich](umsaetze.md#abgelehnte-zahlung-und-erstattung).
+**„Später bezahlen“:** Ein solcher Kauf mindert das PayPal-Konto am Tag des Kaufs, die Abbuchung der
+Rückzahlung bucht die Vorlage für das Girokonto. Den Kredit dazwischen bucht MBM, sobald die
+Rückzahlung da ist ([Herkunft von Zahlungen](#herkunft-von-zahlungen)).
 
 **Zahlungen ohne Beleg:** Kam das Geld aus einer Quelle, die MBM nicht abruft, etwa aus einem
 Gutschein oder von einer anderen Karte, oder liegt die Zahlung vor deinen ersten Umsätzen im
 Girokonto, gibt es keine Abbuchung dazu. Solche Zahlungen gleichst du in den Details [mit einer
 unbekannten Buchung aus](umsaetze.md#mit-unbekannter-buchung-ausgleichen), auch mehrere auf einmal.
 
+### Herkunft von Zahlungen
+
+Zu manchen PayPal-Zahlungen fehlt im Konto eine Buchung, oder es ist eine zu viel. Welche, hängt davon
+ab, **woher das Geld kam**. Nach jedem Abruf entscheidet MBM das je Zahlung, ordnet Erstattungen ihrer
+Zahlung und Rückzahlungen ihrem Kauf zu und bucht, was daraus folgt:
+
+| Herkunft | Was MBM an der Zahlung bucht | an jeder Erstattung | an der Rückzahlung |
+|---|---|---|---|
+| **Später bezahlen** | **Kredit** über den Betrag, am Tag des Kaufs | **Ausgleich**, die Erstattung tilgt den Kredit | nichts, das bucht die Vorlage für das Girokonto |
+| **Guthaben** | nichts | nichts | – |
+| **Abbuchung** (Girokonto oder Karte) | nichts, das bucht die Vorlage | nichts | – |
+| **Erstattet, Herkunft offen** | **Ausgleich** über den Betrag | **Ausgleich** | – |
+
+Kredit und Ausgleich stehen im selben Konto, mit der Gegenseite der Zahlung, der Umsatzart „Kredit“
+bzw. „Ausgleich“ und der ersten Kategorie, die nicht in Auswertungen zählt. Sie sind mit ihrer Zahlung
+verknüpft. Der Kontostand bleibt der von PayPal, aber der **Saldoverlauf** stimmt: Ein Kauf über 80 €
+mit „Später bezahlen“ und seine Rückzahlung ergeben zusammen mit dem Kredit und der Lastschrift im
+Girokonto 0 €, nicht −80 €.
+
+**Wie MBM entscheidet:** Es gibt keine feste Regel. Jedes Merkmal bringt Punkte für oder gegen eine
+Herkunft, daraus ergibt sich eine Sicherheit:
+
+- eine **Rückzahlung** über den Betrag, meist 30 Tage nach dem Kauf: „Später bezahlen“
+- eine **Abbuchung** in der Nähe, etwa eine Lastschrift von PayPal mit dem Händler im Text:
+  Girokonto oder Karte. Bis zu 10 Tage nach der Zahlung wartet MBM darauf.
+- der **Saldo je Abruf**: Sinkt das Guthaben um den Betrag, kam das Geld daher.
+- **Erstattungen** und der **Status**: Eine abgelehnte Zahlung ist meist erstattet worden.
+- eine Erstattung, die PayPal an Karte oder Girokonto **weitergeleitet** hat
+- die **Gegenseite**: welche Herkunft du bei ihr früher festgelegt hast
+
+Für die Zuordnung einer Erstattung zählen Gegenseite, Betrag, Abstand und ob die Zahlung abgelehnt ist.
+Ohne solche Hinweise bleibt MBM beim **Startwissen**: Abgelehnte Zahlungen und Erstattungen werden
+ausgeglichen, wie es MBM schon vorher tat.
+
+**Sicher, wahrscheinlich, offen:** Ab „wahrscheinlich“ (70 %) ordnet MBM zu und bucht, ohne zu fragen.
+Darunter bleibt der Fall **offen**: MBM bucht dann wie beim Startwissen und zeigt dir den Fall. Kommen
+neue Umsätze oder Salden, rechnet MBM neu. Eine eigene Zuordnung ändert es nur, wenn sie unter
+„möglich“ (30 %) fällt und die neue sicher genug ist; sonst steht an ihr „würde heute anders
+zuordnen“. Was du festgelegt hast, ändert MBM nie.
+
+**Der Hinweis am Konto:** Hat MBM etwas Neues entschieden oder offen gelassen, steht im Kopf des Kontos
+etwa **Herkunft: 1 neu, 2 offen**. Er öffnet **Herkunft von Zahlungen**, das du auch jederzeit im Menü
+des Kontos findest. Nach dem Öffnen gilt alles als gesehen.
+
+![Der Dialog „Herkunft von Zahlungen“ mit „Warum?“ zu einem Kauf mit „Später bezahlen“](../assets/screenshots/herkunft-dark.png)
+
+- **Offen:** Fälle unter der Schwelle, Fälle mit „würde heute anders zuordnen“ und Rückzahlungen ohne
+  Kauf. **Vorschlag übernehmen** legt fest, was MBM vorschlägt; bei einer Rückzahlung wählst du auch
+  selbst einen Kauf oder **Kein Kauf**, etwa für einen Kauf vor deinen ersten Umsätzen.
+- **Zugeordnet:** was MBM über das Startwissen hinaus entschieden hat, mit Herkunft, Sicherheit und
+  „automatisch“ oder „von dir“.
+- **Beim Startwissen:** Fälle ohne Hinweis, gebucht wie bisher.
+- **Warum?** zeigt die Punkte je Merkmal: positiv spricht für die gewählte Herkunft, negativ dagegen.
+
+**Korrigieren** geht in den [Details des Umsatzes](umsaetze.md#herkunft-in-den-details): an der Zahlung
+„Herkunft ändern …“, an der Erstattung „Andere Zahlung …“, an der Rückzahlung „Anderer Kauf …“.
+Löschst du einen Kredit oder Ausgleich von MBM oder trennst ihn, kommt er nicht wieder.
+
+**Lernen:** Jede Korrektur zählt als Beispiel für das Gewählte und als Gegenbeispiel für das Verworfene.
+Zuordnungen, die du 30 Tage lang nicht korrigierst, zählen mit einem Viertel als richtig. Fälle beim
+Startwissen zählen nicht. Mit wenigen Beispielen bestimmt das Startwissen das Ergebnis, mit vielen
+bestimmen es deine. **Was MBM gelernt hat** im Dialog zeigt je Merkmal und Wert, wie oft er im
+Startwissen und heute vorkommt; **Gelerntes zurücksetzen** nimmt alle bisherigen Zuordnungen aus dem
+Lernen, Buchungen und deine Festlegungen bleiben. Gerechnet wird auf deinem Server, ohne Dienst und
+ohne Sprachmodell; bei gleichen Daten kommt immer dasselbe heraus.
+
+![„Was MBM gelernt hat“: Werte, die zwei Korrekturen verschoben haben](../assets/screenshots/herkunft-gelernt-dark.png)
+
+**Einstellungen** im Dialog, je Konto:
+
+| Einstellung | Vorgabe | Bedeutung |
+|---|---|---|
+| Zuordner für dieses Konto | an | Aus: Abgelehnte Zahlungen und Erstattungen werden ausgeglichen wie bisher, was du festgelegt hast, bleibt. |
+| Rückzahlung bis Tage nach dem Kauf | 60 | So weit sucht MBM einen Kauf zur Rückzahlung. |
+| Erstattung bis Tage nach der Zahlung | 365 | So weit sucht MBM eine Zahlung zur Erstattung. |
+| Wartezeit auf eine Abbuchung | 10 Tage | So lange bleibt offen, ob Girokonto oder Karte zahlten. |
+| Ruhezeit | 30 Tage | Erst danach zählt eine Zuordnung, die du nicht korrigiert hast, beim Lernen. |
+| Toleranz zur Rückzahlung | 0 Cent | Wie weit Kauf und Rückzahlung voneinander abweichen dürfen. |
+| Zuordnen ab | wahrscheinlich | Oder erst ab „sicher“. |
+| Schwellen | 95 / 70 / 30 % | ab wann „sicher“, „wahrscheinlich“ und „möglich“ gelten |
+
+MBM entscheidet nur in Konten mit Saldo von der Bank. Ratenzahlungen (mehrere Rückzahlungen zu einem
+Kauf) erkennt es noch nicht. `herkunft:kredit`, `herkunft:guthaben`, `herkunft:abbuchung`,
+`herkunft:erstattet` und `ist:herkunft-offen` in der [Suche](umsaetze.md#suche) finden die Fälle.
+
 ### Was bei PayPal nicht zählen soll
+
 
 Diese Buchungen sind weder Einnahme noch Ausgabe. Gib ihnen über eine
 [Regel](kategorien-regeln.md#umbuchungen) eine Kategorie, die nicht in Auswertungen zählt, etwa
@@ -198,13 +283,14 @@ Diese Buchungen sind weder Einnahme noch Ausgabe. Gib ihnen über eine
 
 - die Gegenbuchungen der Lastschriften und Kartenumsätze; die Vorlagen geben ihnen schon so eine
   Kategorie
-- die **Rückzahlung Später bezahlen**: Gezählt wird der Kauf, am Tag des Kaufs
+- die **Rückzahlung Später bezahlen**: Gezählt wird der Kauf, am Tag des Kaufs. Den Kredit dazu
+  bucht MBM schon mit so einer Kategorie.
 - die **Auszahlung auf Bankkonto**
 
 Eine Zahlung, die PayPal als **abgelehnt** gemeldet hat, und eine **Erstattung** zählen in
 Auswertungen mit ihrer Kategorie. Gib beiden dieselbe, dann heben sie sich ganz oder bis auf den
-Betrag auf, den du behalten hast. Ihren Ausgleich im Saldo zählt MBM nicht mit ([Abgelehnte Zahlung
-und Erstattung](umsaetze.md#abgelehnte-zahlung-und-erstattung)).
+Betrag auf, den du behalten hast. Kredit und Ausgleich zählt MBM nicht mit ([Herkunft von
+Zahlungen](#herkunft-von-zahlungen)).
 
 !!! note "Nach dem Update"
 

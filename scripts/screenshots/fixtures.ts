@@ -602,14 +602,23 @@ export const fundingSettings: FundingSettingsData = {
     levels: DEFAULT_FUNDING_SETTINGS.levels,
 };
 
-/** GET /api/accounts/:id/funding-model: nothing learnt yet, every value at the start knowledge. */
+/** What two corrections moved: per feature and label, the values that gained weight. */
+const LEARNT: Record<string, Record<string, number>> = { "M7:balance": { declined: 0.12 }, "M6:balance": { balance: 0.15 }, "M6:settled": { balance: 0.1 } };
+/** GET /api/accounts/:id/funding-model: two corrections, a few values moved from the start knowledge. */
 export const fundingModel: FundingModelView = {
     modelVersion: FUNDING_MODEL_VERSION,
-    examples: 0,
-    corrections: 0,
+    examples: 2,
+    corrections: 2,
     kept: { left: 1, of: 1 },
     priorOnly: fundingFixtures.filter((d) => d.priorOnly).length,
-    features: FUNDING_FEATURES.flatMap((f) => Object.entries(f.start).map(([label, dist]) => ({ key: f.key, task: f.task, label, values: f.values.map((value) => ({ value, start: dist[value] ?? 0, now: dist[value] ?? 0 })) }))),
+    features: FUNDING_FEATURES.flatMap((f) =>
+        Object.entries(f.start).map(([label, dist]) => {
+            const gain = LEARNT[`${f.key}:${label}`] ?? {};
+            const raw = f.values.map((value) => (dist[value] ?? 0) + (gain[value] ?? 0));
+            const sum = raw.reduce((s, x) => s + x, 0);
+            return { key: f.key, task: f.task, label, values: f.values.map((value, i) => ({ value, start: dist[value] ?? 0, now: raw[i]! / sum })) };
+        }),
+    ),
     corrected: [],
 };
 

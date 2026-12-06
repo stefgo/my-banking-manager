@@ -121,6 +121,16 @@ const SHOTS: Shot[] = [
         },
     },
     {
+        name: "herkunft-gelernt",
+        route: `/transactions?scope=account:${fx.PAYPAL}`,
+        themes: ["dark"],
+        prepare: async (page) => {
+            await page.getByRole("button", { name: /^Herkunft: / }).click();
+            await page.getByRole("button", { name: "Was MBM gelernt hat" }).click();
+            await page.getByRole("dialog", { name: "Was MBM gelernt hat" }).waitFor();
+        },
+    },
+    {
         name: "umsatz-herkunft",
         route: `/transactions?scope=account:${fx.PAYPAL}`,
         themes: ["dark"],
