@@ -182,8 +182,10 @@ Zahlung im PayPal-Konto: `konto:gleich gegenseite:{haendler} betrag:gegen abstan
 also dieselbe Gegenseite, derselbe Betrag, bis zu 13 Tage vor der Abbuchung. Findet die Suche genau
 eine Zahlung, rückt die Gegenbuchung auf deren Tag, und die Zahlung gilt als **bezahlt** durch die
 Abbuchung ([Zahlung suchen](kategorien-regeln.md#gegenbuchungen-anlegen)). Regeln, die du vorher aus
-den Vorlagen angelegt hast, ändert MBM nicht; ergänze dort Ausschnitt und Suche, wenn du sie nutzen
-willst.
+den Vorlagen angelegt hast, ändert MBM nicht von sich aus. In **Regeln für PayPal …** steht bei
+jeder solchen Regel **Zahlung suchen ergänzen …**: Der Knopf öffnet die Regel im Formular, Ausschnitt
+und Suche sind schon eingetragen. Prüfe in der Probe, ob die Suche je Abbuchung genau eine Zahlung
+findet, und speichere; **Speichern & ausführen** ordnet auch die vorhandenen Gegenbuchungen zu.
 
 Ohne zugeordnete Zahlung steht die Gegenbuchung am Tag der Bank, meist ein bis drei Tage nach der
 Zahlung. Bis dahin kann der Saldoverlauf des PayPal-Kontos kurz unter null gehen. Der Kontostand

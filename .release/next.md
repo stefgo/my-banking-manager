@@ -108,7 +108,8 @@ Nothing inside an HTML comment is published.
     bezahlt hat. Findet die Suche genau eine, rückt die Gegenbuchung auf den Tag der Zahlung, und die Zahlung gilt als
     belegt durch die Abbuchung. Die Details zeigen „Bezahlt mit“ bzw. „Bezahlt“, „Lösen“ hebt die Zuordnung für
     immer auf. Die PayPal-Vorlagen für Lastschriften und Kreditkarte bringen Händler-Ausschnitt und Suche mit;
-    vorhandene Regeln ändert MBM nicht.
+    vorhandene Regeln ändert MBM nicht von sich aus. In „Regeln für PayPal …“ öffnet „Zahlung suchen ergänzen …“
+    eine solche Regel mit Ausschnitt und Suche schon eingetragen; du prüfst die Probe und speicherst.
   - **Kredit schon am Kauf:** Fehlt im Saldo der Bank genau der Betrag einer Zahlung, schlägt MBM „Später
     bezahlen“ vor, auch vor der Rückzahlung. Mit der Einstellung „Kredit aus dem Saldo schließen“ bucht MBM den
     Kredit selbst (Vorgabe: aus, der Fall bleibt offen). Ein Kredit ohne Rückzahlung nach dem Suchfenster steht unter

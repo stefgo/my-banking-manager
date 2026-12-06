@@ -23,6 +23,12 @@ export function RulesTab() {
     const [intent] = useState<RuleIntent | null>(() => takeRuleIntent());
     const [editing, setEditing] = useState<number | null>(intent?.kind === "edit" ? intent.ruleId : null);
     const [draft, setDraft] = useState(intent?.kind === "draft" ? intent.draft : undefined);
+    // Changes to a stored rule the user still checks (e.g. "Zahlung suchen ergänzen"); only for the first edit
+    const [patch, setPatch] = useState(intent?.kind === "edit" ? intent.patch : undefined);
+    const stopEditing = () => {
+        setEditing(null);
+        setPatch(undefined);
+    };
     const { new: adding } = settingsRoute.useSearch();
     const navigate = useNavigate();
     const formOpen = adding === true || draft !== undefined;
@@ -44,7 +50,7 @@ export function RulesTab() {
     const update = async (rule: Rule, values: RuleValues, run: boolean) => {
         const r = await action.run(() => call(routes.updateRule, { params: { id: rule.id }, body: values }), { topics: ["rules"], ok: "Regel gespeichert" });
         if (!r) return;
-        setEditing(null);
+        stopEditing();
         if (run && r.active) openRunRules(r.id);
     };
 
@@ -72,11 +78,12 @@ export function RulesTab() {
                     editing === r.id ? (
                         <div key={r.id} className="rule-edit">
                             <RuleForm
-                                initial={r}
+                                initial={patch ? { ...r, ...(patch.extracts ? { extracts: patch.extracts } : {}), ...(patch.create !== undefined ? { create: patch.create } : {}) } : r}
                                 ruleId={r.id}
                                 canRun={r.active}
                                 onSubmit={(values, run) => update(r, values, run)}
-                                onCancel={() => setEditing(null)}
+                                onCancel={stopEditing}
+                                note={patch?.note}
                                 autoFocus
                             />
                         </div>
@@ -86,7 +93,10 @@ export function RulesTab() {
                             r={r}
                             index={i}
                             count={rules.length}
-                            onEdit={() => setEditing(r.id)}
+                            onEdit={() => {
+                                setPatch(undefined);
+                                setEditing(r.id);
+                            }}
                             onMove={(to) => order(i, to)}
                             drop={dropAt?.id === r.id ? dropAt.pos : null}
                             drag={{
