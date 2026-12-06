@@ -5,6 +5,7 @@ import { ConnectorTransaction, type Account, type CategoryList, type SettleManyR
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { balanceAt } from "./services/accounts.js";
 import { applyFetch } from "./services/fetchimport.js";
+import { createPsd2Connection } from "./services/bankaccess.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
 let t: TestApp;
@@ -27,9 +28,7 @@ const fetched = (accountId: number, txs: Record<string, unknown>[], booked: numb
 
 function bankAccount(name: string): number {
     const conn = Number(
-        db()
-            .prepare("INSERT INTO bank_connections (name, connector, bank_name, blz, fints_url, icon, color, created_at, aspsp, country) VALUES (?, 'enablebanking', 'Bank', '', '', 'landmark', 'blue', ?, ?, 'DE')")
-            .run(name, NOW, name).lastInsertRowid,
+        createPsd2Connection(db(), { aspsp: name, country: "DE", name }).id,
     );
     return Number(db().prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, created_at) VALUES (?, ?, 'giro', ?, 'wallet', 'blue', 0, ?)").run(conn, name, name, NOW).lastInsertRowid);
 }

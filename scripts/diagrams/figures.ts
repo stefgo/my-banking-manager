@@ -26,11 +26,14 @@ const tables: Box[] = [
     table("import_formats", 6, Y0, "d-misc"),
     table("migrations", 6, Y1, "d-misc"),
 
+    table("fints_connections", 1, R0, "d-bank"),
+    table("psd2_connections", 2, R0, "d-bank"),
     table("bank_ignored_accounts", 1, R1, "d-bank"),
     table("bank_connections", 2, R1, "d-bank"),
     table("sync_runs", 1, R2, "d-bank", ["→ users, accounts"]),
     table("bank_logins", 2, R2, "d-bank", ["→ users"]),
     table("bank_login_accounts", 2, R3, "d-bank"),
+    table("bank_consents", 1, R3, "d-bank"),
 
     table("account_groups", 3, R1, "d-acc", ["↺ parent_id"]),
     table("accounts", 3, R2, "d-acc"),
@@ -65,12 +68,16 @@ const references: Edge[] = [
     { from: "dashboard_cards", to: "users" },
     { from: "activity_log", to: "devices", style: "setnull" },
 
+    { from: "fints_connections", to: "bank_connections" },
+    { from: "psd2_connections", to: "bank_connections" },
     { from: "bank_ignored_accounts", to: "bank_connections" },
     { from: "bank_logins", to: "bank_connections" },
     { from: "sync_runs", to: "bank_logins", style: "setnull" },
     { from: "sync_runs", to: "bank_connections" },
     { from: "bank_login_accounts", to: "bank_logins" },
     { from: "bank_login_accounts", to: "accounts" },
+    { from: "bank_login_accounts", to: "bank_consents", style: "setnull" },
+    { from: "bank_consents", to: "bank_logins" },
     { from: "accounts", to: "bank_connections", style: "restrict", label: "sperrt Löschen", dx: 6, dy: -14 },
 
     { from: "accounts", to: "account_groups", style: "setnull" },

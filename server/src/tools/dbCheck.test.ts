@@ -47,7 +47,7 @@ describe("db-check", () => {
 
     it("counts contradictions of every step and prints no names or amounts", () => {
         const conn = Number(
-            db().prepare("INSERT INTO bank_connections (name, connector, bank_name, blz, fints_url, icon, color, created_at) VALUES ('Bank', 'fints', 'Bank', '12030000', 'https://bank.example/', 'landmark', 'blue', ?)").run(NOW).lastInsertRowid,
+            db().prepare("INSERT INTO bank_connections (name, connector, bank_name, blz, fints_url, icon, color, created_at) VALUES ('Bank', 'fints', 'Bank', '37050299', 'https://bank.example/', 'landmark', 'blue', ?)").run(NOW).lastInsertRowid,
         );
         const giro = Number(db().prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, created_at) VALUES (?, 'G', 'giro', 'Giro', 'landmark', 'blue', 0, ?)").run(conn, NOW).lastInsertRowid);
         const cash = Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, opening_balance, created_at) VALUES ('other', 'Bar', 'wallet', 'teal', 1, 0, ?)").run(NOW).lastInsertRowid);

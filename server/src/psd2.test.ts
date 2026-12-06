@@ -93,6 +93,10 @@ describe("PSD2 bank access", () => {
         const b = await api<BankConnection>("POST", "/api/psd2/connections", { aspsp: "PayPal", country: "DE" });
         expect(b.body.id).toBe(a.body.id);
         expect(a.body).toMatchObject({ kind: "psd2", psd2: { aspsp: "PayPal", country: "DE" }, name: "PayPal", icon: "wallet", blz: "", fintsUrl: "", myLogin: null });
+        // One row in the table of its connector, none in the other
+        const db = t.vault.database;
+        expect(db.prepare("SELECT connection_id AS id, aspsp, country FROM psd2_connections").all()).toEqual([{ id: a.body.id, aspsp: "PayPal", country: "DE" }]);
+        expect(db.prepare("SELECT count(*) AS n FROM fints_connections").get()).toEqual({ n: 0 });
         expect((await api("PUT", `/api/bank-connections/${a.body.id}/login`, { loginName: "x", pin: "1" })).status).toBe(409);
         expect((await api("PUT", `/api/bank-connections/${a.body.id}/login/tan-method`, { tanMethod: "942" })).status).toBe(409);
     });
@@ -192,7 +196,8 @@ describe("PSD2 bank access", () => {
     it("does not ask Enable Banking once the approval is past its end", async () => {
         const id = await approvedAccess();
         await takeOver(id);
-        t.vault.database.prepare("UPDATE bank_logins SET consent_until = '2020-01-01T00:00:00.000Z'").run();
+        // Every approval of the access ended in 2020, each at its own second
+        t.vault.database.prepare("UPDATE bank_consents SET valid_until = strftime('%Y-%m-%dT%H:%M:%fZ', '2020-01-01', '+' || id || ' seconds')").run();
         const before = eb.calls.length;
         const run = await syncDone({ connectionId: id });
         expect(run).toMatchObject({ status: "error", error: "consent_expired" });
@@ -294,6 +299,42 @@ describe("several approvals at one PSD2 access", () => {
         // Approved again with the first account: both are fetched again
         await approveMore(id, [0]);
         expect((await syncDone({ connectionId: id })).consentEndedAccounts).toEqual([]);
+    });
+
+    it("keeps one row per approval and end, and drops those no account names any more", async () => {
+        const db = t.vault.database;
+        const consents = () => db.prepare("SELECT id, valid_until AS until FROM bank_consents ORDER BY id").all() as { id: number; until: string }[];
+        const consentOf = (account: number) => (db.prepare("SELECT consent_id AS c FROM bank_login_accounts WHERE account_id = ?").get(account) as { c: number | null }).c;
+
+        const id = await approvedAccess(api, [0]);
+        const first = await takeOver(id);
+        await approveMore(id, [1]);
+        const second = await takeOver(id, 1);
+        const [a, b] = consents();
+        expect([consentOf(first), consentOf(second)]).toEqual([a!.id, b!.id]);
+        // The login's end is the latest one
+        let login = (await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]!.myLogin!;
+        expect(login.consentUntil).toBe(b!.until);
+
+        // Renewed for the first account: its old approval goes, the other stays
+        await approveMore(id, [0]);
+        const [kept, renewed] = consents();
+        expect(kept).toEqual(b);
+        expect(renewed!.until > b!.until).toBe(true);
+        expect([consentOf(first), consentOf(second)]).toEqual([renewed!.id, b!.id]);
+        login = (await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]!.myLogin!;
+        expect(login.consentUntil).toBe(renewed!.until);
+        expect(login.accountConsents).toEqual([
+            { accountId: first, until: renewed!.until },
+            { accountId: second, until: b!.until },
+        ]);
+
+        // A new application: no approval of the old one is left
+        expect((await api("PUT", `/api/bank-connections/${id}/psd2-login`, { credentials })).status).toBe(200);
+        expect(consents()).toEqual([]);
+        expect([consentOf(first), consentOf(second)]).toEqual([null, null]);
+        login = (await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]!.myLogin!;
+        expect(login).toMatchObject({ consentUntil: null, accountConsents: [] });
     });
 
     it("ends all approvals when the login goes", async () => {

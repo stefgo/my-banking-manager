@@ -3,6 +3,7 @@
 import type { CategoryList, PaypalTemplates, Rule } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { acceptCountersIfPaypal, isPaypalAccount, requirePaypalAccount } from "./services/paypal.js";
+import { createConnection, createPsd2Connection } from "./services/bankaccess.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
 let t: TestApp;
@@ -12,11 +13,7 @@ const db = () => t.vault.database;
 
 function connection(connector: "fints" | "enablebanking", aspsp = ""): number {
     const fints = connector === "fints";
-    return Number(
-        db()
-            .prepare("INSERT INTO bank_connections (name, connector, bank_name, blz, fints_url, icon, color, created_at, aspsp, country) VALUES ('B', ?, 'B', ?, ?, 'landmark', 'blue', ?, ?, ?)")
-            .run(connector, fints ? "12030000" : "", fints ? "https://bank.example/" : "", NOW, aspsp, fints ? "" : "DE").lastInsertRowid,
-    );
+    return fints ? createConnection(db(), { blz: "37050299", fintsUrl: "https://bank.example/", bankName: "B", name: "B" }, null).id : createPsd2Connection(db(), { aspsp, country: "DE", name: "B" }).id;
 }
 const account = (conn: number | null, name: string): number =>
     Number(db().prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, created_at) VALUES (?, ?, 'giro', ?, 'wallet', 'blue', 0, ?)").run(conn, conn === null ? null : name, name, NOW).lastInsertRowid);

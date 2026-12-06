@@ -2,7 +2,7 @@
 
 import { ConnectorTransaction } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { detachAccount } from "./services/bankaccess.js";
+import { createPsd2Connection, detachAccount } from "./services/bankaccess.js";
 import { applyFetch } from "./services/fetchimport.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
@@ -23,9 +23,7 @@ beforeEach(async () => {
     t = await createTestApp();
     await setUpSignedIn(t);
     const conn = Number(
-        db()
-            .prepare("INSERT INTO bank_connections (name, connector, bank_name, blz, fints_url, icon, color, created_at, aspsp, country) VALUES ('PayPal', 'enablebanking', 'PayPal', '', '', 'wallet', 'blue', ?, 'PayPal', 'DE')")
-            .run(NOW).lastInsertRowid,
+        createPsd2Connection(db(), { aspsp: "PayPal", country: "DE" }).id,
     );
     account = Number(db().prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, created_at) VALUES (?, 'x', 'giro', 'PayPal', 'wallet', 'blue', 0, ?)").run(conn, NOW).lastInsertRowid);
 });

@@ -256,6 +256,17 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
   die Antworten der wichtigsten Routen mit `server/src/__snapshots__/neuordnung.json`. Ein Umbau der
   Tabellen muss dieselben Antworten liefern. Ändert er eine absichtlich, schreibt
   `npx vitest run server/src/neuordnung.test.ts -u` die Datei neu, und der Commit nennt den Grund.
+- **Neubau einer Tabelle:** SQLite entfernt eine Spalte mit Fremdschlüssel oder Index nur durch
+  einen Neubau. Die Migration läuft dann mit `foreignKeysOff`, kopiert die Zeilen samt `id` in die
+  neue Tabelle, legt deren Indizes neu an und setzt den Zähler von `AUTOINCREMENT` mindestens auf
+  den alten Stand (er geht mit der alten Tabelle verloren). Sie zählt die Zeilen vorher und nachher
+  und bricht ab, wenn etwas fehlt. Beispiele: `0038-account-sync-state`, `0039-bank-access`.
+- **Keine Trigger:** Regeln über mehrere Zeilen sichern eindeutige Indizes. Was ein Index nicht
+  ausdrücken kann, sichert genau eine Funktion im Dienst, über die jeder Weg geht. Beispiele: Einen
+  Bankzugang mit der Zeile seines Konnektors legen nur `createConnection` und
+  `createPsd2Connection` an, den Abrufzustand eines Kontos schreibt nur
+  `server/src/services/syncstate.ts`. Tests legen solche Daten über diese Funktionen an, nicht per
+  SQL.
 - Passwörter stehen nicht in der Datenbank: Sie werden gegen `keystore.json` geprüft
   (`server/src/crypto/keystore.ts`). Wer Benutzer anlegt, löscht oder ein Passwort
   setzt, pflegt dort den Eintrag über `Vault`.

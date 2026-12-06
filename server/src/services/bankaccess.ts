@@ -12,6 +12,11 @@ import { acceptCountersIfPaypal } from "./paypal.js";
 
 // ---------- Connections and logins ----------
 
+/**
+ * A bank access with the row of its connector's table (migration 0039). For the other connector
+ * the fields stay empty, as the API has them: blz and fints_url "", bic null for PSD2, aspsp and
+ * country "" for FinTS.
+ */
 interface ConnectionRow {
     id: number;
     name: string;
@@ -41,8 +46,16 @@ export interface LoginRow {
     status: BankLogin["status"];
     last_sync_at: string | null;
     last_error: string | null;
+    /** PSD2: when the latest approval ends (bank_consents); null for FinTS and without an approval. */
     consent_until: string | null;
 }
+
+const CONNECTION_SELECT = `SELECT c.id, c.name, c.connector, c.bank_name, c.icon, c.color, c.created_at,
+        COALESCE(f.blz, '') AS blz, f.bic, COALESCE(f.fints_url, '') AS fints_url, COALESCE(p.aspsp, '') AS aspsp, COALESCE(p.country, '') AS country
+    FROM bank_connections c LEFT JOIN fints_connections f ON f.connection_id = c.id LEFT JOIN psd2_connections p ON p.connection_id = c.id`;
+
+/** The columns of a LoginRow for a query over bank_logins as `l`. */
+export const LOGIN_COLUMNS = "l.*, (SELECT MAX(bc.valid_until) FROM bank_consents bc WHERE bc.login_id = l.id) AS consent_until";
 
 export interface Credentials {
     loginName: string;
@@ -70,21 +83,24 @@ const toLogin = (db: Db, r: LoginRow): BankLogin => ({
     // The approval of a closed account needs no renewing
     accountConsents: db
         .prepare(
-            `SELECT bla.account_id AS accountId, bla.consent_until AS until FROM bank_login_accounts bla JOIN accounts a ON a.id = bla.account_id
-             WHERE bla.login_id = ? AND bla.consent_until IS NOT NULL AND a.closed_on IS NULL ORDER BY bla.account_id`,
+            `SELECT bla.account_id AS accountId, bc.valid_until AS until FROM bank_login_accounts bla JOIN accounts a ON a.id = bla.account_id
+             JOIN bank_consents bc ON bc.id = bla.consent_id
+             WHERE bla.login_id = ? AND a.closed_on IS NULL ORDER BY bla.account_id`,
         )
         .all(r.id) as BankLogin["accountConsents"],
 });
 
 export function requireConnection(db: Db, id: number): ConnectionRow {
-    const row = db.prepare("SELECT * FROM bank_connections WHERE id = ?").get(id) as ConnectionRow | undefined;
+    const row = db.prepare(`${CONNECTION_SELECT} WHERE c.id = ?`).get(id) as ConnectionRow | undefined;
     if (!row) throw notFound("Bankzugang");
     return row;
 }
 
 export function getConnection(db: Db, id: number, userId: number): BankConnection {
     const c = requireConnection(db, id);
-    const logins = db.prepare("SELECT l.*, u.name AS user_name FROM bank_logins l JOIN users u ON u.id = l.user_id WHERE l.connection_id = ? ORDER BY u.name").all(id) as (LoginRow & { user_name: string })[];
+    const logins = db.prepare(`SELECT ${LOGIN_COLUMNS}, u.name AS user_name FROM bank_logins l JOIN users u ON u.id = l.user_id WHERE l.connection_id = ? ORDER BY u.name`).all(id) as (LoginRow & {
+        user_name: string;
+    })[];
     const mine = logins.find((l) => l.user_id === userId);
     const accountCount = (db.prepare("SELECT count(*) AS n FROM accounts WHERE connection_id = ?").get(id) as { n: number }).n;
     return {
@@ -107,20 +123,27 @@ export function getConnection(db: Db, id: number, userId: number): BankConnectio
 export const listConnections = (db: Db, userId: number): BankConnection[] =>
     (db.prepare("SELECT id FROM bank_connections ORDER BY name, id").all() as { id: number }[]).map((r) => getConnection(db, r.id, userId));
 
-/** Creates the connection, or returns the existing one for the same bank code and address. */
+/** Creates the connection, or returns the existing one for the same bank code and address. The only way to a FinTS access. */
 export function createConnection(
     db: Db,
     input: { blz: string; fintsUrl: string; bankName: string; name?: string; icon?: string; color?: string },
     dir: { name: string; bic: string } | null,
 ): { id: number; created: boolean } {
-    const existing = db.prepare("SELECT id FROM bank_connections WHERE blz = ? AND fints_url = ?").get(input.blz, input.fintsUrl) as { id: number } | undefined;
+    const existing = db.prepare("SELECT connection_id AS id FROM fints_connections WHERE blz = ? AND fints_url = ?").get(input.blz, input.fintsUrl) as { id: number } | undefined;
     if (existing) return { id: existing.id, created: false };
-    const id = Number(
-        db
-            .prepare("INSERT INTO bank_connections (name, connector, bank_name, blz, bic, fints_url, icon, color, created_at) VALUES (?, 'fints', ?, ?, ?, ?, ?, ?, ?)")
-            .run(input.name ?? dir?.name ?? input.bankName, input.bankName, input.blz, dir?.bic || null, input.fintsUrl, input.icon ?? "landmark", input.color ?? "red", nowIso()).lastInsertRowid,
-    );
+    const id = db.transaction(() => {
+        const id = insertConnection(db, "fints", input.name ?? dir?.name ?? input.bankName, input.bankName, input.icon ?? "landmark", input.color ?? "red");
+        db.prepare("INSERT INTO fints_connections (connection_id, blz, fints_url, bic) VALUES (?, ?, ?, ?)").run(id, input.blz, input.fintsUrl, dir?.bic || null);
+        return id;
+    })();
     return { id, created: true };
+}
+
+/** The part of an access every connector has; its connector's row follows in the same transaction. */
+function insertConnection(db: Db, connector: string, name: string, bankName: string, icon: string, color: string): number {
+    return Number(
+        db.prepare("INSERT INTO bank_connections (name, connector, bank_name, icon, color, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(name, connector, bankName, icon, color, nowIso()).lastInsertRowid,
+    );
 }
 
 // ---------- PSD2 through Enable Banking ----------
@@ -129,15 +152,15 @@ export const PSD2_CONNECTOR = "enablebanking";
 export const isPsd2 = (c: Pick<ConnectionRow, "connector">): boolean => c.connector === PSD2_CONNECTOR;
 export const psd2Bank = (c: Pick<ConnectionRow, "aspsp" | "country">): Psd2Bank => ({ aspsp: c.aspsp, country: c.country });
 
-/** Creates the PSD2 access, or returns the existing one for the same bank. */
+/** Creates the PSD2 access, or returns the existing one for the same bank. The only way to a PSD2 access. */
 export function createPsd2Connection(db: Db, input: Psd2Bank & { name?: string; icon?: string; color?: string }): { id: number; created: boolean } {
-    const existing = db.prepare("SELECT id FROM bank_connections WHERE connector = ? AND aspsp = ? AND country = ?").get(PSD2_CONNECTOR, input.aspsp, input.country) as { id: number } | undefined;
+    const existing = db.prepare("SELECT connection_id AS id FROM psd2_connections WHERE aspsp = ? AND country = ?").get(input.aspsp, input.country) as { id: number } | undefined;
     if (existing) return { id: existing.id, created: false };
-    const id = Number(
-        db
-            .prepare("INSERT INTO bank_connections (name, connector, bank_name, blz, bic, fints_url, icon, color, created_at, aspsp, country) VALUES (?, ?, ?, '', NULL, '', ?, ?, ?, ?, ?)")
-            .run(input.name ?? input.aspsp, PSD2_CONNECTOR, input.aspsp, input.icon ?? (/paypal/i.test(input.aspsp) ? "wallet" : "landmark"), input.color ?? "blue", nowIso(), input.aspsp, input.country).lastInsertRowid,
-    );
+    const id = db.transaction(() => {
+        const id = insertConnection(db, PSD2_CONNECTOR, input.name ?? input.aspsp, input.aspsp, input.icon ?? (/paypal/i.test(input.aspsp) ? "wallet" : "landmark"), input.color ?? "blue");
+        db.prepare("INSERT INTO psd2_connections (connection_id, aspsp, country) VALUES (?, ?, ?)").run(id, input.aspsp, input.country);
+        return id;
+    })();
     return { id, created: true };
 }
 
@@ -145,7 +168,7 @@ const psd2Hint = (applicationId: string): string => `App ••••${applicati
 
 /**
  * Sets (or replaces) the user's Enable Banking application for this access. A new application
- * needs a new approval: state and approval end are cleared.
+ * needs a new approval: the state and every approval of the old one go.
  */
 export function setPsd2Login(db: Db, connectionId: number, userId: number, userKey: Buffer, creds: Psd2Credentials): LoginRow {
     const conn = requireConnection(db, connectionId);
@@ -156,9 +179,13 @@ export function setPsd2Login(db: Db, connectionId: number, userId: number, userK
         row = findLogin(db, connectionId, userId)!;
     }
     const sealed = sealForUser(userKey, JSON.stringify({ applicationId: creds.applicationId, privateKey: creds.privateKey }), credAad(row.id));
-    db.prepare(
-        "UPDATE bank_logins SET login_hint = ?, sealed_credentials = ?, sealed_connector_state = NULL, consent_until = NULL, save_pin = 1, tan_method = NULL, tan_method_name = NULL, tan_medium = NULL, status = 'setup', last_error = NULL WHERE id = ?",
-    ).run(psd2Hint(creds.applicationId), sealed, row.id);
+    const loginId = row.id;
+    db.transaction(() => {
+        db.prepare(
+            "UPDATE bank_logins SET login_hint = ?, sealed_credentials = ?, sealed_connector_state = NULL, save_pin = 1, tan_method = NULL, tan_method_name = NULL, tan_medium = NULL, status = 'setup', last_error = NULL WHERE id = ?",
+        ).run(psd2Hint(creds.applicationId), sealed, loginId);
+        db.prepare("DELETE FROM bank_consents WHERE login_id = ?").run(loginId);
+    })();
     return loginById(db, row.id);
 }
 
@@ -181,8 +208,9 @@ export function psd2Login(row: LoginRow, userKey: Buffer): Psd2Login {
 }
 
 /**
- * Stores a new approval: the state of all approvals, when the last one ends, and the end for the
- * accounts of the new one the login already reaches; ready if the login already reaches accounts.
+ * Stores a new approval: the state of all approvals, when the last one ends (`validUntil`), and the
+ * approval of each account of the new one the login already reaches; ready if the login already
+ * reaches accounts. Approvals no account names any more go, apart from the latest end.
  */
 export function setConsent(db: Db, loginId: number, userKey: Buffer, out: { state: string; validUntil: string; accounts: ConnectorAccount[] }): void {
     const row = loginById(db, loginId);
@@ -190,11 +218,22 @@ export function setConsent(db: Db, loginId: number, userKey: Buffer, out: { stat
         for (const acc of out.accounts) {
             const accountId = accountIdOf(db, row.connection_id, acc.externalId);
             if (accountId === null || !acc.consentUntil) continue;
-            db.prepare("UPDATE bank_login_accounts SET consent_until = ?, missing_since = NULL WHERE login_id = ? AND account_id = ?").run(acc.consentUntil, loginId, accountId);
+            db.prepare("UPDATE bank_login_accounts SET consent_id = ?, missing_since = NULL WHERE login_id = ? AND account_id = ?").run(consentId(db, loginId, acc.consentUntil), loginId, accountId);
         }
+        const latest = consentId(db, loginId, out.validUntil);
+        db.prepare(
+            "DELETE FROM bank_consents WHERE login_id = ? AND id <> ? AND id NOT IN (SELECT consent_id FROM bank_login_accounts WHERE login_id = ? AND consent_id IS NOT NULL)",
+        ).run(loginId, latest, loginId);
         const linked = db.prepare("SELECT 1 FROM bank_login_accounts WHERE login_id = ? LIMIT 1").get(loginId) !== undefined;
-        db.prepare("UPDATE bank_logins SET sealed_connector_state = ?, consent_until = ?, status = ?, last_error = NULL WHERE id = ?").run(sealForUser(userKey, out.state, stateAad(loginId)), out.validUntil, linked ? "ready" : "setup", loginId);
+        db.prepare("UPDATE bank_logins SET sealed_connector_state = ?, status = ?, last_error = NULL WHERE id = ?").run(sealForUser(userKey, out.state, stateAad(loginId)), linked ? "ready" : "setup", loginId);
     })();
+}
+
+/** The approval of a login that ends at `until`, made if there is none yet. Null without an end (FinTS). */
+function consentId(db: Db, loginId: number, until: string | undefined): number | null {
+    if (!until) return null;
+    db.prepare("INSERT INTO bank_consents (login_id, valid_until, created_at) VALUES (?, ?, ?) ON CONFLICT (login_id, valid_until) DO NOTHING").run(loginId, until, nowIso());
+    return (db.prepare("SELECT id FROM bank_consents WHERE login_id = ? AND valid_until = ?").get(loginId, until) as { id: number }).id;
 }
 
 /** Accounts of the list the login does not reach yet and that are neither hidden, closed nor beyond MBM. */
@@ -250,7 +289,7 @@ export function detachAccount(db: Db, accountId: number, mode: "keep" | "delete"
 }
 
 export function findLogin(db: Db, connectionId: number, userId: number): LoginRow | undefined {
-    return db.prepare("SELECT * FROM bank_logins WHERE connection_id = ? AND user_id = ?").get(connectionId, userId) as LoginRow | undefined;
+    return db.prepare(`SELECT ${LOGIN_COLUMNS} FROM bank_logins l WHERE l.connection_id = ? AND l.user_id = ?`).get(connectionId, userId) as LoginRow | undefined;
 }
 
 export function requireLogin(db: Db, connectionId: number, userId: number): LoginRow {
@@ -260,7 +299,7 @@ export function requireLogin(db: Db, connectionId: number, userId: number): Logi
     return row;
 }
 
-export const loginById = (db: Db, id: number): LoginRow => db.prepare("SELECT * FROM bank_logins WHERE id = ?").get(id) as LoginRow;
+export const loginById = (db: Db, id: number): LoginRow => db.prepare(`SELECT ${LOGIN_COLUMNS} FROM bank_logins l WHERE l.id = ?`).get(id) as LoginRow;
 export const loginToApi = (db: Db, id: number): BankLogin => toLogin(db, loginById(db, id));
 
 /** Sets (or replaces) the user's login; the TAN method is chosen afresh afterwards. */
@@ -392,8 +431,8 @@ export function takeOverAccount(
     db.prepare("DELETE FROM bank_ignored_accounts WHERE connection_id = ? AND external_id = ?").run(connectionId, acc.externalId);
     const ref = JSON.stringify({ accountNumber: acc.accountNumber, subAccount: acc.subAccount, iban: acc.iban, bic: acc.bic });
     db.prepare(
-        `INSERT INTO bank_login_accounts (login_id, account_id, account_ref, allowed_operations, last_seen_at, consent_until) VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT (login_id, account_id) DO UPDATE SET account_ref = excluded.account_ref, allowed_operations = excluded.allowed_operations, last_seen_at = excluded.last_seen_at, missing_since = NULL, consent_until = excluded.consent_until`,
-    ).run(loginId, accountId, ref, JSON.stringify(acc.capabilities), nowIso(), acc.consentUntil ?? null);
+        `INSERT INTO bank_login_accounts (login_id, account_id, account_ref, allowed_operations, last_seen_at, consent_id) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (login_id, account_id) DO UPDATE SET account_ref = excluded.account_ref, allowed_operations = excluded.allowed_operations, last_seen_at = excluded.last_seen_at, missing_since = NULL, consent_id = excluded.consent_id`,
+    ).run(loginId, accountId, ref, JSON.stringify(acc.capabilities), nowIso(), consentId(db, loginId, acc.consentUntil));
     return { accountId, created };
 }

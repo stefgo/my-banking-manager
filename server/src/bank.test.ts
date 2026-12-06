@@ -58,6 +58,9 @@ describe("bank directory and connections", () => {
         const b = await api<{ id: number }>("POST", "/api/bank-connections", { blz: BLZ, fintsUrl: URL_ });
         expect(b.body.id).toBe(a.body.id);
         expect(fc.received.filter((r) => r.route === "checkBank")[0]?.body).toEqual({ bank: { blz: BLZ, url: URL_ } });
+        // One row in the table of its connector, none in the other
+        expect(t.vault.database.prepare("SELECT connection_id AS id, blz, fints_url AS url, bic FROM fints_connections").all()).toEqual([{ id: a.body.id, blz: BLZ, url: URL_, bic: "COKSDE33XXX" }]);
+        expect(t.vault.database.prepare("SELECT count(*) AS n FROM psd2_connections").get()).toEqual({ n: 0 });
     });
 
     it("reports an unreachable connector", async () => {
@@ -228,6 +231,7 @@ describe("taking over accounts", () => {
         const accounts = await api<{ id: number; kind: string; connectionId: null }[]>("GET", "/api/accounts");
         expect(accounts.body.find((a) => a.id === body.created[0])).toMatchObject({ kind: "giro", connectionId: null });
         expect((await api<unknown[]>("GET", "/api/bank-connections")).body).toEqual([]);
+        expect(t.vault.database.prepare("SELECT count(*) AS n FROM fints_connections").get()).toEqual({ n: 0 });
     });
 });
 

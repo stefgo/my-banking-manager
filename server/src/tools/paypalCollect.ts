@@ -7,16 +7,17 @@ import type { Db } from "../db/database.js";
 import { activeRules, ruleBookings, type BookingRow } from "../services/rules.js";
 import type { AccountInfo, BalanceDay, Input, Row, RuleHit } from "./paypalAnalysis.js";
 
-/** The oldest schema the queries below read: the fetch state in account_sync_state. */
-export const NEEDED_MIGRATION = "0038-account-sync-state";
+/** The oldest schema the queries below read: the bank of a PSD2 access in psd2_connections. */
+export const NEEDED_MIGRATION = "0039-bank-access";
 
 export const isRecentEnough = (db: Db): boolean => db.prepare("SELECT 1 FROM migrations WHERE name = ?").get(NEEDED_MIGRATION) !== undefined;
 
 function accounts(db: Db): AccountInfo[] {
     const rows = db
         .prepare(
-            `SELECT a.id, a.kind, c.connector, lower(COALESCE(c.aspsp, '')) AS aspsp, s.transactions_fetched_at AS fetched_at
-             FROM accounts a JOIN bank_connections c ON c.id = a.connection_id LEFT JOIN account_sync_state s ON s.account_id = a.id ORDER BY a.id`,
+            `SELECT a.id, a.kind, c.connector, lower(COALESCE(p.aspsp, '')) AS aspsp, s.transactions_fetched_at AS fetched_at
+             FROM accounts a JOIN bank_connections c ON c.id = a.connection_id LEFT JOIN psd2_connections p ON p.connection_id = c.id
+             LEFT JOIN account_sync_state s ON s.account_id = a.id ORDER BY a.id`,
         )
         .all() as { id: number; kind: string; connector: string; aspsp: string; fetched_at: string | null }[];
     return rows.flatMap((r): AccountInfo[] => {

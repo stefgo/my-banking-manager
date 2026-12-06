@@ -164,7 +164,7 @@ export class SyncManager {
             (db.prepare("SELECT bla.account_id FROM bank_login_accounts bla JOIN accounts a ON a.id = bla.account_id WHERE bla.login_id = ? AND bla.missing_since IS NULL AND a.closed_on IS NULL ORDER BY bla.account_id").all(loginId) as { account_id: number }[]).map((r) => r.account_id);
         if (req.accountId !== undefined) {
             const row = db
-                .prepare("SELECT l.* FROM bank_login_accounts bla JOIN bank_logins l ON l.id = bla.login_id WHERE bla.account_id = ? AND l.user_id = ?")
+                .prepare(`SELECT ${bank.LOGIN_COLUMNS} FROM bank_login_accounts bla JOIN bank_logins l ON l.id = bla.login_id WHERE bla.account_id = ? AND l.user_id = ?`)
                 .get(req.accountId, userId) as bank.LoginRow | undefined;
             if (!row) {
                 const conn = db.prepare("SELECT c.name FROM accounts a JOIN bank_connections c ON c.id = a.connection_id WHERE a.id = ?").get(req.accountId) as { name: string } | undefined;
@@ -179,9 +179,9 @@ export class SyncManager {
                 ? [bank.requireLogin(db, req.connectionId, userId)]
                 : (db
                       .prepare(
-                          `SELECT l.* FROM bank_logins l JOIN bank_connections c ON c.id = l.connection_id
+                          `SELECT ${bank.LOGIN_COLUMNS} FROM bank_logins l JOIN bank_connections c ON c.id = l.connection_id
                            WHERE l.user_id = ? AND l.status != 'credentials_lost'
-                             AND (l.tan_method IS NOT NULL OR (c.connector = '${bank.PSD2_CONNECTOR}' AND l.consent_until IS NOT NULL))
+                             AND (l.tan_method IS NOT NULL OR (c.connector = '${bank.PSD2_CONNECTOR}' AND EXISTS (SELECT 1 FROM bank_consents bc WHERE bc.login_id = l.id)))
                            ORDER BY l.id`,
                       )
                       .all(userId) as bank.LoginRow[]);
@@ -282,7 +282,7 @@ export class SyncManager {
         const targets = run.api.accountIds
             .filter((id) => !run.api.missingAccounts.includes(id) && isOpen(db(), id))
             .map((id) => {
-                const row = db().prepare("SELECT a.kind, a.external_id, bla.account_ref, bla.allowed_operations, bla.consent_until FROM accounts a JOIN bank_login_accounts bla ON bla.account_id = a.id WHERE a.id = ? AND bla.login_id = ?").get(id, run.loginId) as
+                const row = db().prepare("SELECT a.kind, a.external_id, bla.account_ref, bla.allowed_operations, bc.valid_until AS consent_until FROM accounts a JOIN bank_login_accounts bla ON bla.account_id = a.id LEFT JOIN bank_consents bc ON bc.id = bla.consent_id WHERE a.id = ? AND bla.login_id = ?").get(id, run.loginId) as
                     | { kind: string; external_id: string; account_ref: string; allowed_operations: string; consent_until: string | null }
                     | undefined;
                 if (!row) return null;

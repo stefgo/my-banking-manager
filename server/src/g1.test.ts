@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { ConnectorTransaction, type PaypalTemplates, type Rule, type TransactionList } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
+import { createConnection, createPsd2Connection } from "./services/bankaccess.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
@@ -59,14 +60,10 @@ let banks = 0;
 function account(connector: "fints" | "enablebanking", kind: string, name: string): number {
     const fints = connector === "fints";
     banks++;
-    const known = fints ? undefined : (db().prepare("SELECT id FROM bank_connections WHERE connector = 'enablebanking'").get() as { id: number } | undefined);
-    const conn =
-        known?.id ??
-        Number(
-            db()
-                .prepare("INSERT INTO bank_connections (name, connector, bank_name, blz, fints_url, icon, color, created_at, aspsp, country) VALUES (?, ?, 'Bank', ?, ?, 'landmark', 'blue', ?, ?, ?)")
-                .run(name, connector, fints ? `1203${banks}000` : "", fints ? `https://bank${banks}.example/` : "", NOW, fints ? "" : "PayPal", fints ? "" : "DE").lastInsertRowid,
-        );
+    // The PayPal access exists once; a second PayPal account joins it
+    const conn = fints
+        ? createConnection(db(), { blz: "37050299", fintsUrl: `https://bank${banks}.example/`, bankName: "Bank", name }, null).id
+        : createPsd2Connection(db(), { aspsp: "PayPal", country: "DE", name }).id;
     return Number(
         db()
             .prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, created_at, accepts_counters) VALUES (?, ?, ?, ?, 'landmark', 'blue', 0, ?, ?)")

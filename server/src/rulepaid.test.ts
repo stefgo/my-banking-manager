@@ -6,6 +6,7 @@
 import { ConnectorTransaction, type FundingOverview, type Rule, type RulePreview, type RuleTestResult, type Transaction, type TransactionList } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
+import { createConnection } from "./services/bankaccess.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
 const NOW = "2026-01-01T00:00:00Z";
@@ -19,9 +20,7 @@ const db = () => t.vault.database;
 let banks = 0;
 const bankAccount = (name: string, accepts: boolean) => {
     const conn = Number(
-        db()
-            .prepare("INSERT INTO bank_connections (name, connector, bank_name, blz, fints_url, icon, color, created_at, aspsp, country) VALUES ('Bank', 'fints', 'Bank', ?, 'https://fints.example/', 'landmark', 'blue', ?, '', '')")
-            .run(String(12030000 + banks++), NOW).lastInsertRowid,
+        createConnection(db(), { blz: "37050299", fintsUrl: `https://fints${banks++}.example/`, bankName: "Bank" }, null).id,
     );
     return Number(
         db()

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addDaysIso, type ForecastResponse } from "@mbm/shared";
+import { createConnection } from "./services/bankaccess.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
 const TODAY = "2026-11-17";
@@ -149,7 +150,7 @@ describe("GET /api/stats/forecast", () => {
         expect(f.points.at(-1)!.balance).toBeCloseTo(f.start.balance + f.rest.total, -1);
 
         // As a bank account, fetched four days ago: these days are made up for
-        const conn = db().prepare("INSERT INTO bank_connections (name, bank_name, blz, fints_url, icon, color, created_at) VALUES ('B', 'B', '37050299', 'https://bank.example.invalid/fints', 'landmark', 'violet', '2026-01-01T00:00:00Z')").run().lastInsertRowid;
+        const conn = createConnection(db(), { blz: "37050299", fintsUrl: "https://bank.example.invalid/fints", bankName: "B", color: "violet" }, null).id;
         db().prepare("UPDATE accounts SET external_id = 'X1', connection_id = ? WHERE id = ?").run(conn, giro);
         db().prepare("INSERT INTO account_sync_state (account_id, transactions_fetched_at) VALUES (?, ?)").run(giro, new Date(2026, 10, 13, 8).toISOString());
         const stale = await forecast();

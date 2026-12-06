@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0038-account-sync-state`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0039-bank-access`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -9,8 +9,8 @@ Stand: Schema nach Migration `0038-account-sync-state`. Maßgeblich bleibt der C
 | --- | --- |
 | Datenbank | SQLite über better-sqlite3-multiple-ciphers |
 | Verschlüsselung | die ganze Datei samt WAL, SQLCipher-kompatibel (AES-256 + HMAC) |
-| Tabellen | 33, davon `migrations` für Umzug |
-| Migrationen | 38 |
+| Tabellen | 36, davon `migrations` für Umzug |
+| Migrationen | 39 |
 
 ## Speicher und Schlüssel
 
@@ -158,36 +158,50 @@ Protokoll: wer wann was getan hat. Bleibt lesbar, wenn Benutzer oder Gerät gel�
 
 ### Bankzugänge
 
-Ein Bankzugang (bank_connections) ist die Bank selbst und wird von allen Benutzern geteilt. Jeder Benutzer hat daran höchstens eine eigene Anmeldung (bank_logins) mit eigenen, versiegelten Zugangsdaten. bank_login_accounts hält fest, welche Anmeldung welches Konto erreicht und was sie dort darf.
+Ein Bankzugang (bank_connections) ist die Bank selbst und wird von allen Benutzern geteilt. Was nur ein Konnektor kennt, steht in dessen Tabelle: fints_connections oder psd2_connections. Jeder Benutzer hat am Zugang höchstens eine eigene Anmeldung (bank_logins) mit eigenen, versiegelten Zugangsdaten. bank_login_accounts hält fest, welche Anmeldung welches Konto erreicht und was sie dort darf; bank_consents die Zustimmungen bei PSD2.
 
 #### `bank_connections`
 
-Eine Bank, über FinTS (Bankleitzahl und FinTS-Adresse) oder über PSD2 bei Enable Banking (ASPSP und Land).
+Eine Bank, über FinTS oder über PSD2 bei Enable Banking. Jeder Zugang hat genau eine Zeile in der Tabelle seines Konnektors. Das sichern `createConnection` und `createPsd2Connection` in `server/src/services/bankaccess.ts`: Nur sie legen Zugänge an, Haupt- und Untertabelle in einer Transaktion. Bis 0039 standen Bankleitzahl, FinTS-Adresse, BIC, ASPSP und Land hier, jeweils leer beim anderen Konnektor.
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
 | `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `name` | TEXT | `NOT NULL` | Anzeigename des Zugangs. |
-| `connector` | TEXT | `NOT NULL` `DEFAULT fints` `CHECK fints / enablebanking` | Welcher Konnektor mit der Bank spricht. |
+| `connector` | TEXT | `NOT NULL` `CHECK fints / enablebanking` | Welcher Konnektor mit der Bank spricht. |
 | `bank_name` | TEXT | `NOT NULL` | Name der Bank. |
-| `blz` | TEXT | `NOT NULL` | Bankleitzahl; leer bei PSD2. |
-| `bic` | TEXT |  |  |
-| `fints_url` | TEXT | `NOT NULL` | FinTS-Adresse; leer bei PSD2. |
 | `icon` | TEXT | `NOT NULL` | Symbolname. |
 | `color` | TEXT | `NOT NULL` | Farbname. |
 | `created_at` | TEXT | `NOT NULL` |  |
-| `aspsp` | TEXT | `NOT NULL` `DEFAULT ''` | PSD2: die Bank, wie Enable Banking sie nennt (z. B. PayPal); leer bei FinTS. *Seit 0015.* |
-| `country` | TEXT | `NOT NULL` `DEFAULT ''` | PSD2: Land der Bank (DE …); leer bei FinTS. *Seit 0015.* |
+
+#### `fints_connections`
+
+Was ein FinTS-Zugang braucht, *seit 0039*. Eine Zeile je Zugang mit `connector = 'fints'`.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `connection_id` | INTEGER | `PK` `→ bank_connections CASCADE` |  |
+| `blz` | TEXT | `NOT NULL` `CHECK nicht leer` | Bankleitzahl. |
+| `fints_url` | TEXT | `NOT NULL` `CHECK nicht leer` | FinTS-Adresse. |
+| `bic` | TEXT |  | Aus dem BLZ-Verzeichnis der Bundesbank, wenn bekannt. |
 
 **Bedingungen:**
 
-- FinTS genau dann, wenn aspsp und country leer sind
-- FinTS genau dann, wenn blz und fints_url gefüllt sind
+- UNIQUE (blz, fints_url): ein Zugang je Bank und Adresse
 
-**Indizes:**
+#### `psd2_connections`
 
-- `bank_connections_fints UNIQUE (blz, fints_url) WHERE connector = 'fints'`
-- `bank_connections_psd2 UNIQUE (aspsp, country) WHERE connector = 'enablebanking'`
+Was ein PSD2-Zugang über Enable Banking braucht, *seit 0039*. Eine Zeile je Zugang mit `connector = 'enablebanking'`.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `connection_id` | INTEGER | `PK` `→ bank_connections CASCADE` |  |
+| `aspsp` | TEXT | `NOT NULL` `CHECK nicht leer` | Die Bank, wie Enable Banking sie nennt (z. B. PayPal). |
+| `country` | TEXT | `NOT NULL` `CHECK nicht leer` | Land der Bank (DE …). |
+
+**Bedingungen:**
+
+- UNIQUE (aspsp, country): ein Zugang je Bank
 
 #### `bank_logins`
 
@@ -209,7 +223,6 @@ Die Anmeldung eines Benutzers an einem Bankzugang: Zugangsdaten, TAN-Verfahren u
 | `last_sync_at` | TEXT |  | Letzter erfolgreicher Abruf. |
 | `last_error` | TEXT |  | Letzte Fehlermeldung. |
 | `created_at` | TEXT | `NOT NULL` |  |
-| `consent_until` | TEXT |  | PSD2: wann die letzte Zustimmung bei der Bank endet (ein Zugang kann mehrere halten); NULL bei FinTS und vor der ersten Zustimmung. *Seit 0015.* |
 
 **Bedingungen:**
 
@@ -227,11 +240,30 @@ Welche Anmeldung welches Konto erreicht, wie der Konnektor es anspricht und welc
 | `allowed_operations` | TEXT | `NOT NULL` | JSON: was die Bank dieser Anmeldung für das Konto erlaubt (Umsätze, Überweisung, Daueraufträge …). |
 | `last_seen_at` | TEXT |  | Zuletzt von der Bank gemeldet. |
 | `missing_since` | TEXT |  | Seit wann die Bank das Konto nicht mehr meldet. |
-| `consent_until` | TEXT |  | PSD2: wann die Zustimmung endet, die das Konto erreicht (bei PayPal eine je Konto); NULL bei FinTS. *Seit 0018.* |
+| `consent_id` | INTEGER | `→ bank_consents SET NULL` | PSD2: die Zustimmung, die das Konto erreicht (bei PayPal eine je Konto); NULL bei FinTS. *Seit 0039, vorher das Ende als `consent_until`.* |
 
 **Indizes:**
 
 - `bank_login_accounts_account (account_id)`
+- `bank_login_accounts_consent (consent_id)`
+
+#### `bank_consents`
+
+Die Zustimmungen einer PSD2-Anmeldung bei der Bank, *seit 0039*. Eine Zeile je Zustimmung und Ende. Ohne Zeile hat die Anmeldung keine Zustimmung und wird nicht abgerufen. Wann die Zustimmungen der Anmeldung enden (`consentUntil` in der API), ist das späteste `valid_until`.
+
+- Eine neue Zustimmung (`setConsent`) trägt ihr Ende und das der erreichten Konten ein. Sie löscht Zustimmungen, auf die kein Konto mehr verweist, außer der mit dem spätesten Ende.
+- Eine neue Anwendung bei Enable Banking (`setPsd2Login`) löscht alle Zustimmungen der Anmeldung.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
+| `login_id` | INTEGER | `NOT NULL` `→ bank_logins CASCADE` |  |
+| `valid_until` | TEXT | `NOT NULL` | Wann die Zustimmung endet; mit `login_id` eindeutig. |
+| `created_at` | TEXT | `NOT NULL` |  |
+
+**Bedingungen:**
+
+- UNIQUE (login_id, valid_until)
 
 #### `bank_ignored_accounts`
 
@@ -835,8 +867,8 @@ Die Löschregeln der Fremdschlüssel, nach dem Gelöschten geordnet. SQLite prü
 
 | Gelöscht wird | Geht mit (CASCADE) | Verweis wird geleert (SET NULL) | Hinweis |
 | --- | --- | --- | --- |
-| Benutzer | `devices`, `user_settings`, `dashboard_cards`, `bank_logins` (und deren `bank_login_accounts`), `transaction_unread` | `imports.user_id`, `transactions.created_by`, `funding_decisions.user_id`, `activity_log.user_id`, `sync_runs.user_id`, `transfers.created_by` | Namen bleiben in `activity_log.user_name` und `transfers.created_by_name`. |
-| Bankzugang | `bank_logins`, `bank_ignored_accounts`, `sync_runs` | – | Gesperrt, solange Konten daran hängen: `deleteConnection` löst sie vorher (dann Offline-Konten) oder löscht sie. |
+| Benutzer | `devices`, `user_settings`, `dashboard_cards`, `bank_logins` (und deren `bank_login_accounts` und `bank_consents`), `transaction_unread` | `imports.user_id`, `transactions.created_by`, `funding_decisions.user_id`, `activity_log.user_id`, `sync_runs.user_id`, `transfers.created_by` | Namen bleiben in `activity_log.user_name` und `transfers.created_by_name`. |
+| Bankzugang | `fints_connections` oder `psd2_connections`, `bank_logins` (und deren `bank_consents`), `bank_ignored_accounts`, `sync_runs` | – | Gesperrt, solange Konten daran hängen: `deleteConnection` löst sie vorher (dann Offline-Konten) oder löscht sie. |
 | Konto | `transactions` mit allem, was daran hängt, `account_sync_state`, `imports`, `balances`, `balance_history`, `funding_decisions`, `funding_settings`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers`, `rule_accounts` | `sync_runs.account_id`, `rules.create_account_id`, `transactions.counter_dropped_account_id` | Regeln, die dort Gegenbuchungen anlegen, verlieren die Aktion vorher im Dienst; ohne Aktion werden sie abgeschaltet. |
 | Buchung, endgültig | `transaction_categories`, `transaction_edits`, `transaction_unread` | `counter_transaction_id` und `return_of_id` anderer Buchungen, `transfers.transaction_id`, `funding_decisions.payment_id` und `repayment_id` | Buchungen von Bank und Import löscht MBM nur weich (`deleted_at`); endgültig die von Hand angelegten und, auf Wunsch, weich gelöschte Import-Buchungen. |
 | Import | – | `transactions.import_id` | Die Buchungen bleiben. „Import rückgängig“ löscht sie im Dienst ausdrücklich. |
@@ -892,6 +924,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0036-rule-paid` | rules.create_match_query, transactions.paid_tx_id und paid_released: Gegenbuchung der Zahlung zuordnen, die sie bezahlt hat (Baustein 2). |
 | `0037-funding-credit-from-gap` | funding_settings.credit_from_gap: Kredit aus einer Lücke im Saldo schließen. |
 | `0038-account-sync-state` | account_sync_state: Abrufzustand der Konten aus `accounts` übernommen (`refetch_all` wird `all`, sonst gilt `refetch_from`). `accounts` wird ohne diese vier Spalten und ohne das unbenutzte `reference_account_id` neu gebaut; Kennungen, Zeilen und Zähler bleiben. |
+| `0039-bank-access` | fints_connections und psd2_connections: Bankleitzahl, FinTS-Adresse, BIC, ASPSP und Land aus `bank_connections`, eine Zeile je Zugang. bank_consents: je Anmeldung eine Zustimmung je Ende ihrer Konten und ihrem eigenen Ende; `bank_login_accounts.consent_until` wird `consent_id`, `bank_logins.consent_until` entfällt. Konten einer Anmeldung ohne eigenes Ende (neue Anwendung) behalten keine Zustimmung. |
 
 ## Diese Seite pflegen
 

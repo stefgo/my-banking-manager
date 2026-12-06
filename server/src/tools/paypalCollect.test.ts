@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { WrongSecretError } from "../crypto/keystore.js";
 import type { Db } from "../db/database.js";
+import { createConnection, createPsd2Connection } from "../services/bankaccess.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "../testing/testApp.js";
 import { analyse, PAYPAL_CREDITOR_ID, PAYPAL_IBAN } from "./paypalAnalysis.js";
 import { openReadOnly } from "./cli.js";
@@ -14,11 +15,9 @@ const db = (): Db => t.vault.database;
 
 function connection(connector: "fints" | "enablebanking", aspsp = ""): number {
     const fints = connector === "fints";
-    return Number(
-        db()
-            .prepare("INSERT INTO bank_connections (name, connector, bank_name, blz, fints_url, icon, color, created_at, aspsp, country) VALUES ('Bank', ?, 'Bank', ?, ?, 'landmark', 'blue', ?, ?, ?)")
-            .run(connector, fints ? "12030000" : "", fints ? "https://fints.example/" : "", NOW, aspsp, fints ? "" : "DE").lastInsertRowid,
-    );
+    return fints
+        ? createConnection(db(), { blz: "37050299", fintsUrl: "https://fints.example/", bankName: "Bank", name: "Bank" }, null).id
+        : createPsd2Connection(db(), { aspsp, country: "DE", name: "Bank" }).id;
 }
 
 function account(connectionId: number | null, kind: string, externalId: string | null): number {

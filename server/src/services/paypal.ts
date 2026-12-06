@@ -13,13 +13,13 @@ import { neutralCategory } from "./categories.js";
 const PAYOUT_TEXT = "Auszahlung auf Bankkonto";
 /** Days the bank books a payout after PayPal; weekends and holidays included. */
 const PAYOUT_DAYS = 8;
-/** SQL: a bank access to PayPal. */
-const PAYPAL_CONNECTION = "connector = 'enablebanking' AND lower(aspsp) = 'paypal'";
+/** SQL: the ids of the bank accesses to PayPal. */
+const PAYPAL_CONNECTIONS = "SELECT connection_id FROM psd2_connections WHERE lower(aspsp) = 'paypal'";
 
 /** An account of a PayPal access. */
 export function isPaypalAccount(db: Db, accountId: number): boolean {
     return !!db
-        .prepare(`SELECT 1 FROM accounts WHERE id = ? AND connection_id IN (SELECT id FROM bank_connections WHERE ${PAYPAL_CONNECTION})`)
+        .prepare(`SELECT 1 FROM accounts WHERE id = ? AND connection_id IN (${PAYPAL_CONNECTIONS})`)
         .get(accountId);
 }
 
@@ -33,7 +33,7 @@ export function requirePaypalAccount(db: Db, accountId: number): void {
  * from current account or card, so the rules book them. Other accounts are left alone.
  */
 export function acceptCountersIfPaypal(db: Db, accountId: number): void {
-    db.prepare(`UPDATE accounts SET accepts_counters = 1 WHERE id = ? AND connection_id IN (SELECT id FROM bank_connections WHERE ${PAYPAL_CONNECTION})`).run(accountId);
+    db.prepare(`UPDATE accounts SET accepts_counters = 1 WHERE id = ? AND connection_id IN (${PAYPAL_CONNECTIONS})`).run(accountId);
 }
 
 /**

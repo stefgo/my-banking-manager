@@ -29,7 +29,7 @@ function documented(): Map<string, string[]> {
     const result = new Map<string, string[]>();
     let current: string[] | null = null;
     for (const line of readFileSync(PAGE, "utf8").split("\n")) {
-        const heading = /^#### `([a-z_]+)`\s*$/.exec(line);
+        const heading = /^#### `([a-z0-9_]+)`\s*$/.exec(line);
         if (heading) {
             current = [];
             result.set(heading[1]!, current);
@@ -39,7 +39,7 @@ function documented(): Map<string, string[]> {
             current = null;
             continue;
         }
-        const row = /^\| `([a-z_]+)` \|/.exec(line);
+        const row = /^\| `([a-z0-9_]+)` \|/.exec(line);
         if (row && current) current.push(row[1]!);
     }
     return result;

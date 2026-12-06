@@ -33,6 +33,7 @@ import { transactionMarks } from "./0032-transaction-marks.js";
 import { refundSettlements } from "./0033-refund-settlements.js";
 import { fundingDecisions } from "./0034-funding-decisions.js";
 import { accountSyncState } from "./0038-account-sync-state.js";
+import { bankAccess } from "./0039-bank-access.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -1351,5 +1352,101 @@ describe("0038-account-sync-state", () => {
         db.exec("DELETE FROM accounts WHERE id = 1");
         expect(db.prepare("SELECT account_id AS a FROM account_sync_state ORDER BY account_id").all()).toEqual([{ a: 2 }, { a: 4 }]);
         expect(db.prepare("SELECT count(*) AS n FROM transactions").get()).toEqual({ n: 0 });
+    });
+});
+
+describe("0039-bank-access", () => {
+    let db: Database.Database;
+
+    beforeEach(() => {
+        db = before(bankAccess);
+        db.exec(`
+            INSERT INTO users (id, name, created_at) VALUES (1, 'Anna', '${T0}'), (2, 'Ben', '${T0}');
+            INSERT INTO bank_connections (id, name, connector, bank_name, blz, bic, fints_url, icon, color, created_at, aspsp, country) VALUES
+                (1, 'Sparkasse', 'fints', 'Kreissparkasse Köln', '37050299', 'COKSDE33XXX', 'https://fints.example.invalid/', 'landmark', 'red', '${T0}', '', ''),
+                (2, 'PayPal', 'enablebanking', 'PayPal', '', NULL, '', 'wallet', 'blue', '${T0}', 'PayPal', 'DE'),
+                (3, 'Neobank', 'enablebanking', 'Neobank', '', NULL, '', 'landmark', 'teal', '${T0}', 'Neobank', 'DE'),
+                (5, 'Weg', 'fints', 'Weg', '37050299', NULL, 'https://weg.example.invalid/', 'landmark', 'red', '${T0}', '', '');
+            DELETE FROM bank_connections WHERE id = 5;
+            INSERT INTO bank_logins (id, connection_id, user_id, login_hint, status, tan_method, created_at, consent_until) VALUES
+                (1, 1, 1, '••••7731', 'ready', '942', '${T0}', NULL),
+                (2, 2, 1, 'App ••••0001', 'ready', NULL, '${T0}', '2027-06-01T00:00:00.000Z'),
+                (3, 3, 1, 'App ••••0002', 'setup', NULL, '${T0}', NULL),
+                (4, 2, 2, 'App ••••0003', 'ready', NULL, '${T0}', '2027-07-01T00:00:00.000Z'),
+                (9, 3, 2, 'App ••••0009', 'setup', NULL, '${T0}', NULL);
+            DELETE FROM bank_logins WHERE id = 9;
+            INSERT INTO accounts (id, connection_id, external_id, kind, name, icon, color, position, created_at) VALUES
+                (1, 1, 'G', 'giro', 'Giro', 'landmark', 'red', 0, '${T0}'),
+                (2, 2, 'P1', 'giro', 'PayPal', 'wallet', 'blue', 1, '${T0}'),
+                (3, 2, 'P2', 'giro', 'PayPal 2', 'wallet', 'blue', 2, '${T0}'),
+                (4, 3, 'N', 'giro', 'Neo', 'landmark', 'teal', 3, '${T0}');
+            INSERT INTO bank_login_accounts (login_id, account_id, account_ref, allowed_operations, last_seen_at, missing_since, consent_until) VALUES
+                (1, 1, '{}', '{"transactions":true}', '${T0}', NULL, NULL),
+                (2, 2, '{}', '{}', '${T0}', NULL, '2027-06-01T00:00:00.000Z'),
+                (2, 3, '{}', '{}', '${T0}', '2026-11-01T00:00:00Z', '2027-03-01T00:00:00.000Z'),
+                (3, 4, '{}', '{}', '${T0}', NULL, '2027-04-01T00:00:00.000Z'),
+                (4, 2, '{}', '{}', '${T0}', NULL, '2027-05-01T00:00:00.000Z');
+            INSERT INTO sync_runs (connection_id, login_id, user_id, account_id, started_at, trigger) VALUES (2, 2, 1, 2, '${T0}', 'manual');
+        `);
+        applyMigration(db, bankAccess);
+    });
+    afterEach(() => db.close());
+
+    it("moves what only one connector has into its own table, one row per access", () => {
+        expect(columns(db, "bank_connections")).toEqual(["id", "name", "connector", "bank_name", "icon", "color", "created_at"]);
+        expect(db.prepare("SELECT id, name, connector, bank_name AS bank, icon, color FROM bank_connections ORDER BY id").all()).toEqual([
+            { id: 1, name: "Sparkasse", connector: "fints", bank: "Kreissparkasse Köln", icon: "landmark", color: "red" },
+            { id: 2, name: "PayPal", connector: "enablebanking", bank: "PayPal", icon: "wallet", color: "blue" },
+            { id: 3, name: "Neobank", connector: "enablebanking", bank: "Neobank", icon: "landmark", color: "teal" },
+        ]);
+        expect(db.prepare("SELECT * FROM fints_connections").all()).toEqual([{ connection_id: 1, blz: "37050299", fints_url: "https://fints.example.invalid/", bic: "COKSDE33XXX" }]);
+        expect(db.prepare("SELECT * FROM psd2_connections ORDER BY connection_id").all()).toEqual([
+            { connection_id: 2, aspsp: "PayPal", country: "DE" },
+            { connection_id: 3, aspsp: "Neobank", country: "DE" },
+        ]);
+        expect(() => db.exec("INSERT INTO psd2_connections (connection_id, aspsp, country) VALUES (1, 'PayPal', 'DE')")).toThrow(/UNIQUE/);
+        expect(() => db.exec("INSERT INTO fints_connections (connection_id, blz, fints_url) VALUES (2, '37050299', '')")).toThrow(/CHECK/);
+    });
+
+    it("makes one approval per login and end, keeps the login's end and drops the approvals of a login without one", () => {
+        expect(db.prepare("SELECT login_id AS login, valid_until AS until FROM bank_consents ORDER BY login_id, valid_until").all()).toEqual([
+            { login: 2, until: "2027-03-01T00:00:00.000Z" },
+            { login: 2, until: "2027-06-01T00:00:00.000Z" },
+            { login: 4, until: "2027-05-01T00:00:00.000Z" },
+            { login: 4, until: "2027-07-01T00:00:00.000Z" },
+        ]);
+        expect(
+            db.prepare("SELECT a.login_id AS login, a.account_id AS account, a.missing_since AS missing, c.valid_until AS until FROM bank_login_accounts a LEFT JOIN bank_consents c ON c.id = a.consent_id ORDER BY 1, 2").all(),
+        ).toEqual([
+            { login: 1, account: 1, missing: null, until: null },
+            { login: 2, account: 2, missing: null, until: "2027-06-01T00:00:00.000Z" },
+            { login: 2, account: 3, missing: "2026-11-01T00:00:00Z", until: "2027-03-01T00:00:00.000Z" },
+            { login: 3, account: 4, missing: null, until: null },
+            { login: 4, account: 2, missing: null, until: "2027-05-01T00:00:00.000Z" },
+        ]);
+        // When the approvals of a login end, as bank_logins.consent_until had it
+        expect(db.prepare("SELECT l.id, (SELECT MAX(valid_until) FROM bank_consents c WHERE c.login_id = l.id) AS until FROM bank_logins l ORDER BY l.id").all()).toEqual([
+            { id: 1, until: null },
+            { id: 2, until: "2027-06-01T00:00:00.000Z" },
+            { id: 3, until: null },
+            { id: 4, until: "2027-07-01T00:00:00.000Z" },
+        ]);
+        expect(columns(db, "bank_logins")).not.toContain("consent_until");
+        expect(() => db.exec("INSERT INTO bank_consents (login_id, valid_until, created_at) VALUES (2, '2027-06-01T00:00:00.000Z', '2026-01-01')")).toThrow(/UNIQUE/);
+    });
+
+    it("keeps the ids, the links of other tables and the deletion rules", () => {
+        expect(db.pragma("foreign_key_check")).toEqual([]);
+        expect(db.prepare("SELECT tan_method AS tan, status FROM bank_logins WHERE id = 1").get()).toEqual({ tan: "942", status: "ready" });
+        expect(db.prepare("INSERT INTO bank_connections (name, connector, bank_name, icon, color, created_at) VALUES ('Neu', 'fints', 'Neu', 'x', 'x', ?)").run(T0).lastInsertRowid).toBe(6);
+        expect(db.prepare("INSERT INTO bank_logins (connection_id, user_id, login_hint, created_at) VALUES (3, 2, 'x', ?)").run(T0).lastInsertRowid).toBe(10);
+        // An approval that goes leaves the account linked
+        db.exec("DELETE FROM bank_consents WHERE login_id = 4");
+        expect(db.prepare("SELECT consent_id AS c FROM bank_login_accounts WHERE login_id = 4").get()).toEqual({ c: null });
+        // An access that goes takes its row, logins and approvals with it
+        db.exec("DELETE FROM accounts WHERE connection_id = 2; DELETE FROM bank_connections WHERE id = 2");
+        expect(db.prepare("SELECT count(*) AS n FROM psd2_connections WHERE connection_id = 2").get()).toEqual({ n: 0 });
+        expect(db.prepare("SELECT count(*) AS n FROM bank_consents").get()).toEqual({ n: 0 });
+        expect(db.prepare("SELECT count(*) AS n FROM sync_runs").get()).toEqual({ n: 0 });
     });
 });
