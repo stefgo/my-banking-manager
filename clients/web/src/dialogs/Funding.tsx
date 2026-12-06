@@ -83,7 +83,7 @@ export function FundingDialog({ accountId }: { accountId: number }) {
 
 const TAB_NAME: Record<Tab, string> = { open: "Offen", assigned: "Zugeordnet", start: "Beim Startwissen" };
 
-const tabOf = (c: FundingCaseView): Tab => (c.open || c.stale ? "open" : c.priorOnly ? "start" : "assigned");
+const tabOf = (c: FundingCaseView): Tab => (c.open || c.stale || c.overdue ? "open" : c.priorOnly ? "start" : "assigned");
 
 function Cases({ data, fresh }: { data: FundingOverview; fresh: ReadonlyMap<number, "new" | "changed"> }) {
     const counts: Record<Tab, number> = { open: data.unpaired.length, assigned: 0, start: 0 };
@@ -164,6 +164,7 @@ function CaseRow({ c, byId, fresh }: { c: FundingCaseView; byId: ReadonlyMap<num
                         {nameOf(main)}
                         {fresh && <span className="pill">{fresh === "new" ? "neu" : "geändert"}</span>}
                         {c.stale && <span className="pill">{STALE_TEXT}</span>}
+                        {c.overdue && <span className="pill">Kredit ohne Rückzahlung, fehlt ein Beleg?</span>}
                     </b>
                     <small>
                         <TxLink t={main} />
@@ -221,6 +222,12 @@ function Why({ c }: { c: FundingCaseView }) {
             {c.points.length > 0 && <Points title={`Für „${SOURCE_NAME[c.source ?? "settled"]}“ gegen die nächstbeste Herkunft`} points={c.points} />}
             {c.repaymentPoints.length > 0 && <Points title="Rückzahlung zum Kauf" points={c.repaymentPoints} />}
             {c.neverCredit && <p className="muted small">Nie auf Kredit: Die Zahlung passt zur Suche in den Einstellungen, „Später bezahlen“ kommt nicht in Frage.</p>}
+            {c.source === "credit" && c.repaymentId === null && (
+                <p className="muted small">
+                    Dem Saldo der Bank fehlt genau dieser Betrag, eine Rückzahlung gibt es {c.overdue ? "auch nach dem Suchfenster nicht. Fehlt eine Abbuchung, passe die Regel an oder ändere die Herkunft." : "noch nicht."}
+                    {c.open && " Ob MBM den Kredit selbst bucht, legst du in den Einstellungen fest („Kredit aus dem Saldo schließen“)."}
+                </p>
+            )}
             {others.length > 0 && (
                 <p className="muted small">
                     Sonst: {others.map((a) => `${SOURCE_NAME[a.source]} ${percent(a.probability)}`).join(", ")}. Zugeordnet wird ab „{LEVEL_NAME.likely}“, darunter bleibt der Fall offen.
@@ -361,6 +368,16 @@ function SettingsForm({ accountId, initial, onDone }: { accountId: number; initi
             </div>
             {!ordered && <Hint tone="bad">Die Schwellen müssen von „sicher“ nach „möglich“ fallen.</Hint>}
             <NeverCredit accountId={accountId} value={s.neverCreditQuery ?? ""} onChange={(v) => set({ neverCreditQuery: v })} />
+            <div className="switch-row">
+                <span>
+                    <b>Kredit aus dem Saldo schließen</b>
+                    <small>
+                        Fehlt im Saldo der Bank genau der Betrag einer Zahlung, bucht MBM „Später bezahlen“ schon vor der Rückzahlung. Nur einschalten, wenn deine Regeln alle
+                        Abbuchungen von Girokonto und Karte erfassen. Aus: Der Fall bleibt offen mit dem Vorschlag.
+                    </small>
+                </span>
+                <Switch checked={s.creditFromGap} onChange={(creditFromGap) => set({ creditFromGap })} label="Kredit aus dem Saldo schließen" />
+            </div>
             <div className="actions">
                 <Button className="btn-primary" type="submit" busy={action.pending} disabled={!ordered || !neverCreditOk}>
                     Speichern

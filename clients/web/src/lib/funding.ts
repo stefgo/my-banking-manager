@@ -39,7 +39,7 @@ const FEATURE_NAME: Record<string, string> = {
     M2: "Abstand Kauf → Rückzahlung",
     M3: "Abbuchung in der Nähe",
     M4: "Erstattungen",
-    M5: "Saldo je Abruf",
+    M5: "Saldo der Bank",
     M6: "Gegenseite früher",
     M7: "Status",
     M8: "Erstattung weitergeleitet",
@@ -52,11 +52,11 @@ const FEATURE_NAME: Record<string, string> = {
 const STATUS: Record<string, string> = { declined: "abgelehnt oder abgebrochen", booked: "gebucht", unknown: "unbekannt (Import)" };
 
 const VALUE_TEXT: Record<string, Record<string, string>> = {
-    R: { yes: "passende gefunden", no: "keine" },
+    R: { yes: "passende gefunden", no: "keine", pending: "kann noch kommen" },
     M1: { "0": "kein Rest", le1: "höchstens 1 €", tol: "innerhalb der Toleranz" },
     M3: { shop: "mit Händler und Betrag", amount: "nur der Betrag", none: "keine, Wartezeit vorbei", pending: "Wartezeit läuft noch" },
     M4: { none: "keine", partial: "teilweise", full: "voll" },
-    M5: { drop: "Guthaben sank um den Betrag", nodrop: "Guthaben sank nicht" },
+    M5: { drop: "erklärt die Zahlung", nodrop: "Lücke über den Betrag" },
     M7: STATUS,
     M8: { yes: "ja", no: "nein" },
     P1: { same: "gleich", similar: "ähnlich", other: "anders" },
@@ -90,6 +90,12 @@ export function pointsText(p: number): string {
 /** The hint at the account, e.g. "Herkunft: 3 neu, 1 geändert, 2 offen"; null with nothing to see. */
 export function fundingHint(s: FundingSummary[number] | undefined): string | null {
     if (!s) return null;
-    const parts = [s.fresh && `${s.fresh} neu`, s.changed && `${s.changed} geändert`, s.open && `${s.open} offen`, s.stale && `${plural(s.stale, "würde", "würden")} heute anders`].filter(Boolean);
+    const parts = [
+        s.fresh && `${s.fresh} neu`,
+        s.changed && `${s.changed} geändert`,
+        s.open && `${s.open} offen`,
+        s.stale && `${plural(s.stale, "würde", "würden")} heute anders`,
+        s.overdue && `${s.overdue} ohne Rückzahlung`,
+    ].filter(Boolean);
     return parts.length ? `Herkunft: ${parts.join(", ")}` : null;
 }

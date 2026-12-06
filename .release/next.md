@@ -109,10 +109,18 @@ Nothing inside an HTML comment is published.
     belegt durch die Abbuchung. Die Details zeigen „Bezahlt mit“ bzw. „Bezahlt“, „Lösen“ hebt die Zuordnung für
     immer auf. Die PayPal-Vorlagen für Lastschriften und Kreditkarte bringen Händler-Ausschnitt und Suche mit;
     vorhandene Regeln ändert MBM nicht.
+  - **Kredit schon am Kauf:** Fehlt im Saldo der Bank genau der Betrag einer Zahlung, schlägt MBM „Später
+    bezahlen“ vor, auch vor der Rückzahlung. Mit der Einstellung „Kredit aus dem Saldo schließen“ bucht MBM den
+    Kredit selbst (Vorgabe: aus, der Fall bleibt offen). Ein Kredit ohne Rückzahlung nach dem Suchfenster steht unter
+    „Offen“ und im Hinweis am Konto („1 ohne Rückzahlung“); MBM nimmt ihn nicht selbst weg.
   - **Suche:** `herkunft:kredit`, `herkunft:guthaben`, `herkunft:abbuchung`, `herkunft:erstattet`,
     `ist:herkunft-offen` und `ist:bezahlt`.
   - Berechnet wird alles auf deinem Server, ohne Dienst und ohne Sprachmodell.
   - Die bisherige Zeile „Herkunft“ in den Details (Abruf, Import, von Hand) heißt jetzt „Quelle“.
+- **Abgleich mit dem Saldo der Bank:** MBM vergleicht die Salden der Bank zwischen zwei Abrufen mit den Umsätzen.
+  Was nicht belegt ist, steht im Kopf des Kontos („34,80 € nicht belegt“); der Dialog zeigt je Abschnitt Saldo,
+  Umsätze, Differenz und Status. Differenzen, die sich binnen 13 Tagen aufheben, verrechnet MBM. Für alle Konten mit
+  Saldo von der Bank, im Menü unter „Abgleich mit dem Saldo der Bank …“.
 - **Rücklastschrift entfernt angelegte Gegenbuchung:** Gibt die Bank eine Lastschrift zurück, für die MBM eine
   Gegenbuchung angelegt hat (von Hand oder per Regel), entfernt MBM diese, denn das Geld ist nie angekommen. Die
   Details der Lastschrift nennen das. Hast du die Gegenbuchung geändert, bleibt sie, und die Details bieten

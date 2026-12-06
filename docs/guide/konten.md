@@ -220,12 +220,16 @@ Girokonto 0 €, nicht −80 €.
 **Wie MBM entscheidet:** Es gibt keine feste Regel. Jedes Merkmal bringt Punkte für oder gegen eine
 Herkunft, daraus ergibt sich eine Sicherheit:
 
-- eine **Rückzahlung** über den Betrag, meist 30 Tage nach dem Kauf: „Später bezahlen“
+- eine **Rückzahlung** über den Betrag, meist 30 Tage nach dem Kauf: „Später bezahlen“. Solange der
+  Kauf jünger ist als das Suchfenster (60 Tage), spricht eine fehlende Rückzahlung für nichts.
 - eine **Abbuchung** in der Nähe, etwa eine Lastschrift von PayPal mit dem Händler im Text:
   Girokonto oder Karte. Bis zu 10 Tage nach der Zahlung wartet MBM darauf. Hat die Suche einer Regel
   die Zahlung zur Abbuchung gefunden, ist sie **belegt**: Herkunft „Abbuchung“, sicher, ohne Punkte.
   Ändern lässt sich das nur, indem du in den Details die Zuordnung löst.
-- der **Saldo je Abruf**: Sinkt das Guthaben um den Betrag, kam das Geld daher.
+- der **Saldo der Bank** aus dem [Abgleich](#abgleich-mit-dem-saldo-der-bank), ohne die Buchungen von
+  MBM selbst: Bleibt im Abschnitt der Zahlung nichts übrig, erklärt der Saldo die Zahlung (Guthaben oder
+  Abbuchung). Fehlt genau ihr Betrag und passt keine andere Auswahl von bis zu drei Zahlungen des
+  Abschnitts, spricht das für „Später bezahlen“.
 - **Erstattungen** und der **Status**: Eine abgelehnte Zahlung ist meist erstattet worden.
 - eine Erstattung, die PayPal an Karte oder Girokonto **weitergeleitet** hat
 - die **Gegenseite**: welche Herkunft du bei ihr früher festgelegt hast
@@ -240,14 +244,27 @@ neue Umsätze oder Salden, rechnet MBM neu. Eine eigene Zuordnung ändert es nur
 „möglich“ (30 %) fällt und die neue sicher genug ist; sonst steht an ihr „würde heute anders
 zuordnen“. Was du festgelegt hast, ändert MBM nie.
 
+**Kredit schon am Kauf:** Fehlt im Saldo der Bank genau der Betrag einer Zahlung ohne Marke, wird sie
+zum Fall, Vorschlag „Später bezahlen“, auch ohne Rückzahlung. Ob MBM den Kredit dann selbst bucht, legt
+die Einstellung **Kredit aus dem Saldo schließen** fest: Aus (Vorgabe) bleibt der Fall offen, MBM bucht
+nichts, und du übernimmst den Vorschlag mit einem Klick. Ein bucht MBM den Kredit am Tag des Kaufs.
+Schalte das nur ein, wenn deine Regeln alle Abbuchungen von Girokonto und Karte erfassen; sonst sähe eine
+übersehene Lastschrift oder ein Gutschein aus wie ein Kredit. Kommt die Rückzahlung, gehört sie zum
+Kauf, der Kredit bleibt derselbe.
+
+**Kredit ohne Rückzahlung:** Ist ein Kredit älter als das Suchfenster der Rückzahlung und hat noch
+keine, steht er unter „Offen“ mit **Kredit ohne Rückzahlung, fehlt ein Beleg?**, und der Hinweis am
+Konto zählt ihn („1 ohne Rückzahlung“). MBM nimmt den Kredit nicht selbst weg. Hat eine Regel die
+Lastschrift übersehen, passe sie an und wähle in den Details „Herkunft ändern …“, etwa „Abbuchung“.
+
 **Der Hinweis am Konto:** Hat MBM etwas Neues entschieden oder offen gelassen, steht im Kopf des Kontos
 etwa **Herkunft: 1 neu, 2 offen**. Er öffnet **Herkunft von Zahlungen**, das du auch jederzeit im Menü
 des Kontos findest. Nach dem Öffnen gilt alles als gesehen.
 
 ![Der Dialog „Herkunft von Zahlungen“ mit „Warum?“ zu einem Kauf mit „Später bezahlen“](../assets/screenshots/herkunft-dark.png)
 
-- **Offen:** Fälle unter der Schwelle, Fälle mit „würde heute anders zuordnen“ und Rückzahlungen ohne
-  Kauf. **Vorschlag übernehmen** legt fest, was MBM vorschlägt; bei einer Rückzahlung wählst du auch
+- **Offen:** Fälle unter der Schwelle, Vorschläge aus einer Lücke im Saldo, Fälle mit „würde heute
+  anders zuordnen“, Kredite ohne Rückzahlung und Rückzahlungen ohne Kauf. **Vorschlag übernehmen** legt fest, was MBM vorschlägt; bei einer Rückzahlung wählst du auch
   selbst einen Kauf oder **Kein Kauf**, etwa für einen Kauf vor deinen ersten Umsätzen.
 - **Zugeordnet:** was MBM über das Startwissen hinaus entschieden hat, mit Herkunft, Sicherheit und
   „automatisch“ oder „von dir“.
@@ -281,6 +298,7 @@ ohne Sprachmodell; bei gleichen Daten kommt immer dasselbe heraus.
 | Zuordnen ab | wahrscheinlich | Oder erst ab „sicher“. |
 | Schwellen | 95 / 70 / 30 % | ab wann „sicher“, „wahrscheinlich“ und „möglich“ gelten |
 | Nie auf Kredit | leer | Eine Suche wie `gegenseite:Steam ODER gegenseite:Spotify`. Zahlungen, die sie findet, bekommen keine Rückzahlung und nie „Später bezahlen“; „Warum?“ nennt das. Was du selbst festgelegt hast, bleibt. Darunter steht, wie viele Zahlungen sie jetzt trifft. |
+| Kredit aus dem Saldo schließen | aus | Ein: Fehlt im Saldo der Bank genau der Betrag einer Zahlung, bucht MBM „Später bezahlen“ schon vor der Rückzahlung. Aus: Der Fall bleibt offen mit dem Vorschlag. |
 
 MBM entscheidet nur in Konten mit Saldo von der Bank. Ratenzahlungen (mehrere Rückzahlungen zu einem
 Kauf) erkennt es noch nicht. `herkunft:kredit`, `herkunft:guthaben`, `herkunft:abbuchung`,
@@ -310,6 +328,36 @@ Zahlungen](#herkunft-von-zahlungen)).
     aus dem Saldo errechnet. Diese Buchungen entfernt MBM beim Update, auch gelöschte, und löst ihre
     Verknüpfungen. Der Kontostand bleibt. Richte danach die [Regeln für
     PayPal](#abbuchungen-von-girokonto-und-karte) ein und führe sie für die vorhandenen Umsätze aus.
+
+## Abgleich mit dem Saldo der Bank
+
+Jeder Abruf mit Saldo merkt sich den Saldo der Bank für den Tag. Zwischen zwei solchen Tagen sollten die
+Umsätze des Kontos erklären, wie sich der Saldo geändert hat: die Umsätze der Bank, die Gegenbuchungen
+deiner Regeln, deine Ausgleiche und die Buchungen des Zuordners. Vorgemerkte und gelöschte Umsätze
+zählen nicht. Was übrig bleibt, ist eine **Differenz**.
+
+- **Verrechnen:** Differenzen mit entgegengesetztem Vorzeichen, höchstens 13 Tage auseinander, heben sich
+  auf, die nächste zuerst. Das ist nur ein anderer Tag bei der Bank, etwa eine Zahlung, die erst im
+  nächsten Saldo steht.
+- **Vorläufig** ist ein Abschnitt in den ersten 13 Tagen nach seinem Ende, denn bis dahin kann noch etwas
+  kommen.
+- **Belegt:** Es bleibt nichts übrig.
+- **Nicht belegt:** Es kam mehr Geld, als die Umsätze erklären, etwa ein Kauf, zu dem keine Regel eine
+  Abbuchung gegenbucht und für den MBM keinen Kredit gebucht hat.
+- **Überbelegt:** Es kam weniger Geld, etwa ein Ausgleich, zu dem doch noch ein Beleg kam.
+
+Gibt es etwas, das nicht belegt ist, steht im Kopf des Kontos **„34,80 € nicht belegt“**. Der Hinweis
+und **Abgleich mit dem Saldo der Bank …** im Menü des Kontos öffnen den Dialog: je Abschnitt Zeitraum,
+Saldo von und bis, die Umsätze, Differenz und Status, mit **Nur offene** auf die nicht und überbelegten
+beschränkt. **Umsätze** zeigt die Umsätze des Abschnitts in der Liste; **Herkunft von Zahlungen …**
+steht dort, wo der Zuordner eine [Lücke über den Betrag einer Zahlung](#herkunft-von-zahlungen) erkannt
+hat. Einzelne Zahlungen gleichst du in den Details [mit einer unbekannten Buchung
+aus](umsaetze.md#mit-unbekannter-buchung-ausgleichen).
+
+![Der Dialog „Abgleich mit dem Saldo der Bank“ mit einem nicht belegten Abschnitt](../assets/screenshots/abgleich-dark.png)
+
+Der Abgleich gilt für jedes Konto mit einem Saldo der Bank. Bei einem Girokonto, das die Bank vollständig
+liefert, bleibt er belegt.
 
 ## Abrufen
 

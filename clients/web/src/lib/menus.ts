@@ -78,7 +78,13 @@ export function accountMenu(a: Account, action: Action, openStyle: () => void, o
                       run: () => confirmDeleteAccount(a, action),
                   },
               ]
-            : [...(order ? [{ separator: true }] : []), { label: "Buchung erfassen", icon: Plus, run: () => ui.open({ kind: "booking", accountId: a.id }) }, { separator: true }, close]),
+            : [
+                  ...(order ? [{ separator: true }] : []),
+                  { label: "Buchung erfassen", icon: Plus, run: () => ui.open({ kind: "booking", accountId: a.id }) },
+                  ...(closed ? [] : [{ label: "Abgleich mit dem Saldo der Bank …", icon: Scale, run: () => ui.open({ kind: "bankBalance", accountId: a.id }) }]),
+                  { separator: true },
+                  close,
+              ]),
     ];
 }
 

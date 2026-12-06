@@ -333,7 +333,7 @@ ihn danach nicht mehr und lernt aus ihr ([Herkunft von Zahlungen](konten.md#herk
 
 | Umsatz | Die Zeile zeigt | Korrekturen |
 |---|---|---|
-| Zahlung | die Herkunft, bei „Später bezahlen“ den Tag der Rückzahlung | **Herkunft ändern …** (mit dem, was MBM je Herkunft bucht), **Rückzahlung …** (eine andere oder keine), **Falsch zugeordnet** (MBM sucht Herkunft und Rückzahlung neu, ohne diese) |
+| Zahlung | die Herkunft, bei „Später bezahlen“ den Tag der Rückzahlung oder „Rückzahlung steht aus“, nach dem Suchfenster mit „seit n Tagen. Fehlt ein Beleg?“ | **Herkunft ändern …** (mit dem, was MBM je Herkunft bucht), **Rückzahlung …** (eine andere oder keine), **Falsch zugeordnet** (MBM sucht Herkunft und Rückzahlung neu, ohne diese) |
 | Erstattung | die Zahlung, zu der sie gehört | **Andere Zahlung …**, **Keine** |
 | Rückzahlung | den Kauf, den sie bezahlt | **Anderer Kauf …**, **Kein Kauf** |
 | Kredit oder Ausgleich von MBM | „angelegt vom Zuordner“ und die Zahlung | **entfernen** in der Zeile „Ausgleich für“ (kommt nicht wieder) |

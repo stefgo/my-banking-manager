@@ -403,6 +403,99 @@ components:
         - create
         - gap
       additionalProperties: false
+    ReconcileSection:
+      type: object
+      properties:
+        from:
+          type: string
+          description: Day of the balance before; its bookings belong to the section before
+        to:
+          type: string
+          description: Day of the balance at the end; its bookings belong to this section
+        startBalance:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+        endBalance:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+        booked:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+          description: Sum of the booked bookings with a bank day in (from, to]
+        count:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+        diff:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+          description: endBalance − startBalance − booked
+        rest:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+          description: What is left of diff once opposite differences at most 13 days apart cancelled out
+        status:
+          type: string
+          enum:
+            - pending
+            - proven
+            - unproven
+            - overproven
+          description: "pending: younger than 13 days; proven: rest 0; unproven: rest positive; overproven: rest negative"
+        gap:
+          type: boolean
+          description: The matcher saw a gap over the amount of a payment in it
+      required:
+        - from
+        - to
+        - startBalance
+        - endBalance
+        - booked
+        - count
+        - diff
+        - rest
+        - status
+        - gap
+      additionalProperties: false
+    Reconciliation:
+      type: object
+      properties:
+        accountId:
+          type: integer
+          exclusiveMinimum: 0
+          maximum: 9007199254740991
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReconcileSection"
+          description: Newest first
+        unproven:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+          description: Sum of the rests of the unproven sections
+        overproven:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+          description: Sum of the rests of the overproven sections, as a positive amount
+        pending:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+          description: Sections still pending
+      required:
+        - accountId
+        - sections
+        - unproven
+        - overproven
+        - pending
+      additionalProperties: false
     ReferenceKind:
       type: string
       enum:
@@ -3572,6 +3665,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /api/accounts/{id}/reconciliation:
+    get:
+      operationId: reconciliation
+      summary: "The bank's balance against the bookings of an account: sections between two days with a balance, what is left over and its status"
+      tags:
+        - Accounts
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                description: The bank's balance against the bookings, between every two days with a balance
+                $ref: "#/components/schemas/Reconciliation"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/account-tree/move:
     post:
       operationId: moveTreeNode
@@ -3880,6 +4004,11 @@ paths:
                     acceptsCounters:
                       type: boolean
                       description: 'MBM may book counter bookings here (by hand or by the rule action "Gegenbuchung anlegen"): always for offline accounts, for bank accounts only where the server allows it'
+                    unproven:
+                      type: integer
+                      minimum: -9007199254740991
+                      maximum: 9007199254740991
+                      description: Cents the bookings do not explain in the sections of the reconciliation with the bank's balance that count; 0 without a balance history
                   required:
                     - id
                     - kind
@@ -3902,6 +4031,7 @@ paths:
                     - createdAt
                     - info
                     - acceptsCounters
+                    - unproven
                   additionalProperties: false
         default:
           description: Error
@@ -4274,6 +4404,11 @@ paths:
                   acceptsCounters:
                     type: boolean
                     description: 'MBM may book counter bookings here (by hand or by the rule action "Gegenbuchung anlegen"): always for offline accounts, for bank accounts only where the server allows it'
+                  unproven:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: Cents the bookings do not explain in the sections of the reconciliation with the bank's balance that count; 0 without a balance history
                 required:
                   - id
                   - kind
@@ -4296,6 +4431,7 @@ paths:
                   - createdAt
                   - info
                   - acceptsCounters
+                  - unproven
                 additionalProperties: false
         default:
           description: Error
@@ -4720,6 +4856,11 @@ paths:
                   acceptsCounters:
                     type: boolean
                     description: 'MBM may book counter bookings here (by hand or by the rule action "Gegenbuchung anlegen"): always for offline accounts, for bank accounts only where the server allows it'
+                  unproven:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: Cents the bookings do not explain in the sections of the reconciliation with the bank's balance that count; 0 without a balance history
                 required:
                   - id
                   - kind
@@ -4742,6 +4883,7 @@ paths:
                   - createdAt
                   - info
                   - acceptsCounters
+                  - unproven
                 additionalProperties: false
         default:
           description: Error
@@ -5051,6 +5193,11 @@ paths:
                   acceptsCounters:
                     type: boolean
                     description: 'MBM may book counter bookings here (by hand or by the rule action "Gegenbuchung anlegen"): always for offline accounts, for bank accounts only where the server allows it'
+                  unproven:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: Cents the bookings do not explain in the sections of the reconciliation with the bank's balance that count; 0 without a balance history
                 required:
                   - id
                   - kind
@@ -5073,6 +5220,7 @@ paths:
                   - createdAt
                   - info
                   - acceptsCounters
+                  - unproven
                 additionalProperties: false
         default:
           description: Error
@@ -5334,6 +5482,11 @@ paths:
                   acceptsCounters:
                     type: boolean
                     description: 'MBM may book counter bookings here (by hand or by the rule action "Gegenbuchung anlegen"): always for offline accounts, for bank accounts only where the server allows it'
+                  unproven:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: Cents the bookings do not explain in the sections of the reconciliation with the bank's balance that count; 0 without a balance history
                 required:
                   - id
                   - kind
@@ -5356,6 +5509,7 @@ paths:
                   - createdAt
                   - info
                   - acceptsCounters
+                  - unproven
                 additionalProperties: false
         default:
           description: Error
@@ -5786,6 +5940,13 @@ paths:
                                     type: integer
                                     exclusiveMinimum: 0
                                     maximum: 9007199254740991
+                                overdueDays:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                  description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
                               required:
                                 - decisionId
                                 - role
@@ -5797,6 +5958,7 @@ paths:
                                 - paymentId
                                 - repaymentId
                                 - refundIds
+                                - overdueDays
                               additionalProperties: false
                             - type: "null"
                           description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
@@ -6284,6 +6446,13 @@ paths:
                               type: integer
                               exclusiveMinimum: 0
                               maximum: 9007199254740991
+                          overdueDays:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                            description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
                         required:
                           - decisionId
                           - role
@@ -6295,6 +6464,7 @@ paths:
                           - paymentId
                           - repaymentId
                           - refundIds
+                          - overdueDays
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
@@ -6759,6 +6929,13 @@ paths:
                               type: integer
                               exclusiveMinimum: 0
                               maximum: 9007199254740991
+                          overdueDays:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                            description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
                         required:
                           - decisionId
                           - role
@@ -6770,6 +6947,7 @@ paths:
                           - paymentId
                           - repaymentId
                           - refundIds
+                          - overdueDays
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
@@ -7347,6 +7525,13 @@ paths:
                               type: integer
                               exclusiveMinimum: 0
                               maximum: 9007199254740991
+                          overdueDays:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                            description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
                         required:
                           - decisionId
                           - role
@@ -7358,6 +7543,7 @@ paths:
                           - paymentId
                           - repaymentId
                           - refundIds
+                          - overdueDays
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
@@ -7963,6 +8149,13 @@ paths:
                               type: integer
                               exclusiveMinimum: 0
                               maximum: 9007199254740991
+                          overdueDays:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                            description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
                         required:
                           - decisionId
                           - role
@@ -7974,6 +8167,7 @@ paths:
                           - paymentId
                           - repaymentId
                           - refundIds
+                          - overdueDays
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
@@ -8406,6 +8600,13 @@ paths:
                               type: integer
                               exclusiveMinimum: 0
                               maximum: 9007199254740991
+                          overdueDays:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                            description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
                         required:
                           - decisionId
                           - role
@@ -8417,6 +8618,7 @@ paths:
                           - paymentId
                           - repaymentId
                           - refundIds
+                          - overdueDays
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
@@ -8863,6 +9065,13 @@ paths:
                               type: integer
                               exclusiveMinimum: 0
                               maximum: 9007199254740991
+                          overdueDays:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                            description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
                         required:
                           - decisionId
                           - role
@@ -8874,6 +9083,7 @@ paths:
                           - paymentId
                           - repaymentId
                           - refundIds
+                          - overdueDays
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
@@ -9354,6 +9564,13 @@ paths:
                                 type: integer
                                 exclusiveMinimum: 0
                                 maximum: 9007199254740991
+                            overdueDays:
+                              anyOf:
+                                - type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                - type: "null"
+                              description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
                           required:
                             - decisionId
                             - role
@@ -9365,6 +9582,7 @@ paths:
                             - paymentId
                             - repaymentId
                             - refundIds
+                            - overdueDays
                           additionalProperties: false
                         - type: "null"
                       description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
@@ -9804,6 +10022,13 @@ paths:
                               type: integer
                               exclusiveMinimum: 0
                               maximum: 9007199254740991
+                          overdueDays:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                            description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
                         required:
                           - decisionId
                           - role
@@ -9815,6 +10040,7 @@ paths:
                           - paymentId
                           - repaymentId
                           - refundIds
+                          - overdueDays
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
@@ -10291,6 +10517,13 @@ paths:
                               type: integer
                               exclusiveMinimum: 0
                               maximum: 9007199254740991
+                          overdueDays:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                            description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
                         required:
                           - decisionId
                           - role
@@ -10302,6 +10535,7 @@ paths:
                           - paymentId
                           - repaymentId
                           - refundIds
+                          - overdueDays
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
@@ -10585,7 +10819,7 @@ paths:
   /api/funding:
     get:
       operationId: fundingSummary
-      summary: "Accounts with decisions of the matcher: new, changed, open and stale ones"
+      summary: "Accounts with decisions of the matcher: new, changed, open, stale ones and credits without a repayment"
       tags:
         - Funding
       security:
@@ -10623,12 +10857,18 @@ paths:
                       type: integer
                       minimum: -9007199254740991
                       maximum: 9007199254740991
+                    overdue:
+                      type: integer
+                      minimum: -9007199254740991
+                      maximum: 9007199254740991
+                      description: Credits without a repayment, older than the window of the repayment
                   required:
                     - accountId
                     - fresh
                     - changed
                     - open
                     - stale
+                    - overdue
                   additionalProperties: false
                 description: Accounts with decisions of the matcher; the hint shows where one of the counts is not 0
         default:
@@ -10801,6 +11041,9 @@ paths:
                               maximum: 9007199254740991
                             - type: "null"
                           description: "The counter booking that paid the payment: the origin debit is proven"
+                        overdue:
+                          type: boolean
+                          description: "A credit without a repayment, older than the window of the repayment: a proof may be missing"
                       required:
                         - decisionId
                         - paymentId
@@ -10820,6 +11063,7 @@ paths:
                         - alternatives
                         - neverCredit
                         - paidBy
+                        - overdue
                       additionalProperties: false
                   unpaired:
                     type: array
@@ -11056,6 +11300,13 @@ paths:
                                     type: integer
                                     exclusiveMinimum: 0
                                     maximum: 9007199254740991
+                                overdueDays:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                  description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
                               required:
                                 - decisionId
                                 - role
@@ -11067,6 +11318,7 @@ paths:
                                 - paymentId
                                 - repaymentId
                                 - refundIds
+                                - overdueDays
                               additionalProperties: false
                             - type: "null"
                           description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
@@ -11697,6 +11949,13 @@ paths:
                                 type: integer
                                 exclusiveMinimum: 0
                                 maximum: 9007199254740991
+                            overdueDays:
+                              anyOf:
+                                - type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                - type: "null"
+                              description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
                           required:
                             - decisionId
                             - role
@@ -11708,6 +11967,7 @@ paths:
                             - paymentId
                             - repaymentId
                             - refundIds
+                            - overdueDays
                           additionalProperties: false
                         - type: "null"
                       description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
@@ -12023,6 +12283,9 @@ paths:
                         maxLength: 200
                       - type: "null"
                     description: "Search: payments it finds never run on credit; null: none"
+                  creditFromGap:
+                    type: boolean
+                    description: "A gap in the balance over a payment's amount closes as pay later without a repayment; false: the case stays open with the proposal"
                 required:
                   - enabled
                   - repaymentDays
@@ -12033,6 +12296,7 @@ paths:
                   - assignLevel
                   - levels
                   - neverCreditQuery
+                  - creditFromGap
                 additionalProperties: false
         default:
           description: Error
@@ -12115,6 +12379,9 @@ paths:
                       maxLength: 200
                     - type: "null"
                   description: "Search: payments it finds never run on credit; null: none"
+                creditFromGap:
+                  type: boolean
+                  description: "A gap in the balance over a payment's amount closes as pay later without a repayment; false: the case stays open with the proposal"
               required:
                 - enabled
                 - repaymentDays
@@ -12125,6 +12392,7 @@ paths:
                 - assignLevel
                 - levels
                 - neverCreditQuery
+                - creditFromGap
       responses:
         "200":
           description: OK
@@ -12186,6 +12454,9 @@ paths:
                         maxLength: 200
                       - type: "null"
                     description: "Search: payments it finds never run on credit; null: none"
+                  creditFromGap:
+                    type: boolean
+                    description: "A gap in the balance over a payment's amount closes as pay later without a repayment; false: the case stays open with the proposal"
                 required:
                   - enabled
                   - repaymentDays
@@ -12196,6 +12467,7 @@ paths:
                   - assignLevel
                   - levels
                   - neverCreditQuery
+                  - creditFromGap
                 additionalProperties: false
         default:
           description: Error

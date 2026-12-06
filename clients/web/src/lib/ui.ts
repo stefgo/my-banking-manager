@@ -14,6 +14,8 @@ export type Dialog =
     | { kind: "fundingPick"; txId: number; as: "refund" | "repayment" | "payment" }
 | { kind: "booking"; accountId?: number; txId?: number }
     | { kind: "reconcile"; accountId: number }
+    /** The bank's balance against the bookings of a bank account (plans/herkunft-schritt-4b-5-6.md, C1). */
+    | { kind: "bankBalance"; accountId: number }
     | { kind: "counterBooking"; txId: number }
     /** `otherId`: both bookings are picked already. */
     | { kind: "linkCounter"; txId: number; otherId?: number }

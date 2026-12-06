@@ -38,6 +38,7 @@ import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, notFound } from "../http/errors.js";
 import { neutralCategory } from "./categories.js";
+import { fundingSections } from "./reconcile.js";
 import { checkPaid } from "./rulepaid.js";
 import { BANK_DAY, CREDIT_TEXT, getTransaction, insertFundingEntry, matchingIds, removeFundingEntry, SETTLE_TEXT } from "./transactions.js";
 
@@ -62,6 +63,7 @@ interface SettingsRow {
     level_likely: number;
     level_possible: number;
     never_credit_query: string | null;
+    credit_from_gap: number;
 }
 
 /** The matcher's settings of an account; the defaults where none are stored. */
@@ -78,6 +80,7 @@ export function fundingSettings(db: Db, accountId: number): FundingAccountSettin
         quietDays: row.quiet_days,
         assignLevel: row.assign_level,
         levels: { sure: row.level_sure / 1000, likely: row.level_likely / 1000, possible: row.level_possible / 1000 },
+        creditFromGap: row.credit_from_gap === 1,
     };
 }
 
@@ -297,23 +300,25 @@ function assess(db: Db, accountId: number, today: string): Assessment | null {
     const active = rows.filter((r) => r.state === "active");
     const marked = bookings.some((b) => b.declined || b.role === "refund" || b.role === "repayment");
     const entries = db.prepare("SELECT 1 FROM transactions WHERE account_id = ? AND counter_match_id IS NOT NULL LIMIT 1").get(accountId);
-    if (!marked && !active.length && !entries) return null;
+    // The balance says what it says without the matcher's own bookings (M5); a gap alone makes a case (C3)
+    const sections = fundingSections(db, accountId, today);
+    const gap = sections.some((x) => x.status !== "pending" && x.rest > 0);
+    if (!marked && !active.length && !entries && !gap) return null;
 
     const settings = fundingSettings(db, accountId);
     const decided = active.map(toDecided);
     if (!settings.enabled) {
         // What the user decided stays; everything else as migration 0033 booked it
         const fixed = decided.filter((d) => d.madeBy === "user");
-        const result = runFunding({ bookings, balances: [], today, startOnly: true, fixed });
+        const result = runFunding({ bookings, today, startOnly: true, fixed });
         const kept = result.cases.map((c) => c.fixedId ?? decided.find((d) => d.madeBy === "auto" && sameCase(c, d))?.id ?? null);
         return { rows, active, settings, result, kept, stale: [] };
     }
     const counterparty = new Map(bookings.map((b) => [b.id, b.counterparty]));
     const partyHistory = new Map<string, FundingSource>();
     for (const r of active) if (r.made_by === "user" && r.payment_id !== null && r.source !== null && counterparty.has(r.payment_id)) partyHistory.set(partyWords(counterparty.get(r.payment_id)!).join(" "), r.source);
-    const balances = db.prepare("SELECT day, amount FROM balance_history WHERE account_id = ? ORDER BY day").all(accountId) as { day: string; amount: number }[];
     const neverCredit = neverCreditOf(db, accountId, settings.neverCreditQuery, today);
-    const out = reassess({ bookings, balances, today, settings, weights: learnWeights(fundingExamples(rows, today, settings.quietDays)), partyHistory, exclude, neverCredit }, decided);
+    const out = reassess({ bookings, sections, today, settings, weights: learnWeights(fundingExamples(rows, today, settings.quietDays)), partyHistory, exclude, neverCredit }, decided);
     return { rows, active, settings, ...out };
 }
 
@@ -614,11 +619,11 @@ export function setFundingSettings(db: Db, accountId: number, s: FundingSettings
         if (!parsed.ok) throw badRequest(`Nie auf Kredit: ${parsed.error}`, "bad_query");
     }
     db.prepare(
-        `INSERT INTO funding_settings (account_id, enabled, repayment_days, refund_days, tolerance_cents, wait_days, quiet_days, assign_level, level_sure, level_likely, level_possible, never_credit_query)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO funding_settings (account_id, enabled, repayment_days, refund_days, tolerance_cents, wait_days, quiet_days, assign_level, level_sure, level_likely, level_possible, never_credit_query, credit_from_gap)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (account_id) DO UPDATE SET enabled = excluded.enabled, repayment_days = excluded.repayment_days, refund_days = excluded.refund_days, tolerance_cents = excluded.tolerance_cents,
              wait_days = excluded.wait_days, quiet_days = excluded.quiet_days, assign_level = excluded.assign_level, level_sure = excluded.level_sure, level_likely = excluded.level_likely, level_possible = excluded.level_possible,
-             never_credit_query = excluded.never_credit_query`,
+             never_credit_query = excluded.never_credit_query, credit_from_gap = excluded.credit_from_gap`,
     ).run(
         accountId,
         s.enabled ? 1 : 0,
@@ -632,13 +637,14 @@ export function setFundingSettings(db: Db, accountId: number, s: FundingSettings
         Math.round(s.levels.likely * 1000),
         Math.round(s.levels.possible * 1000),
         neverCredit,
+        s.creditFromGap ? 1 : 0,
     );
     return fundingSettingsData(db, accountId);
 }
 
 export function fundingSettingsData(db: Db, accountId: number): FundingSettingsData {
-    const { enabled, repaymentDays, refundDays, toleranceCents, waitDays, quietDays, assignLevel, levels, neverCreditQuery } = fundingSettings(db, accountId);
-    return { enabled, repaymentDays, refundDays, toleranceCents, waitDays, quietDays, assignLevel, levels, neverCreditQuery };
+    const { enabled, repaymentDays, refundDays, toleranceCents, waitDays, quietDays, assignLevel, levels, neverCreditQuery, creditFromGap } = fundingSettings(db, accountId);
+    return { enabled, repaymentDays, refundDays, toleranceCents, waitDays, quietDays, assignLevel, levels, neverCreditQuery, creditFromGap };
 }
 
 /** user_settings key: per account, the last decision the user saw in the view (F9). */
@@ -671,8 +677,23 @@ function freshOf(r: FundingDecisionRow, rows: readonly FundingDecisionRow[], see
     return rows.some((x) => x.id < r.id && x.state === "replaced" && x.made_by === "auto" && bookingIds(x).some((id) => own.includes(id))) ? "changed" : "new";
 }
 
+/**
+ * Decisions of a credit without a repayment whose purchase is older than the window of the repayment
+ * ("Kredit ohne Rückzahlung"): a proof may be missing. MBM leaves the credit; the user looks.
+ */
+function overdueDecisions(db: Db, accountId: number, repaymentDays: number, today: string): Set<number> {
+    const rows = db
+        .prepare(
+            `SELECT d.id FROM funding_decisions d JOIN transactions p ON p.id = d.payment_id
+             WHERE d.account_id = ? AND d.state = 'active' AND d.source = 'credit' AND d.repayment_id IS NULL AND d.open = 0 AND p.deleted_at IS NULL
+                 AND COALESCE(p.original_booking_date, p.booking_date) < date(?, ?)`,
+        )
+        .all(accountId, today, `-${repaymentDays} days`) as { id: number }[];
+    return new Set(rows.map((r) => r.id));
+}
+
 /** Accounts with decisions of the matcher, with what there is to look at, for the hint at the account. */
-export function fundingSummary(db: Db, userId: number): FundingSummary {
+export function fundingSummary(db: Db, userId: number, today = todayIso()): FundingSummary {
     const seen = seenOf(db, userId);
     const accounts = (db.prepare("SELECT DISTINCT account_id AS id FROM funding_decisions WHERE state = 'active'").all() as { id: number }[]).map((r) => r.id);
     const out: FundingSummary = [];
@@ -686,6 +707,7 @@ export function fundingSummary(db: Db, userId: number): FundingSummary {
             changed: fresh.filter((f) => f === "changed").length,
             open: active.filter((r) => r.open === 1).length,
             stale: active.filter((r) => r.stale === 1).length,
+            overdue: overdueDecisions(db, accountId, fundingSettings(db, accountId).repaymentDays, today).size,
         };
         out.push(item);
     }
@@ -698,6 +720,7 @@ export function fundingOverview(db: Db, accountId: number, userId: number, today
     const a = fundable(db, accountId) ? assess(db, accountId, today) : null;
     const rows = a?.rows ?? (db.prepare("SELECT * FROM funding_decisions WHERE account_id = ? ORDER BY id").all(accountId) as FundingDecisionRow[]);
     const seen = seenOf(db, userId)[String(accountId)] ?? 0;
+    const overdue = overdueDecisions(db, accountId, settings.repaymentDays, today);
     const caseOf = new Map<number, FundingCase>();
     a?.result.cases.forEach((c, i) => {
         const id = a.kept[i];
@@ -728,6 +751,7 @@ export function fundingOverview(db: Db, accountId: number, userId: number, today
                 alternatives: r.made_by === "user" ? [] : (c?.alternatives ?? []),
                 neverCredit: c?.neverCredit ?? false,
                 paidBy: c?.paidBy ?? null,
+                overdue: overdue.has(r.id),
             };
         });
     const unpaired = (a?.result.repayments ?? []).filter((r) => r.paymentId === null).map((r) => ({ repaymentId: r.id, best: r.best }));

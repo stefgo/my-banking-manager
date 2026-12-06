@@ -10,7 +10,7 @@ import { fundingHint } from "../lib/funding";
 import { useStartTransfer } from "../lib/transfer";
 import { readLocalSetting, writeLocalSetting } from "../lib/localSettings";
 import { accountsInScope, categoryColor, categoryPath, categorySubtree, hasBalance, scopeName } from "../lib/tree";
-import { dateText, plural } from "../lib/format";
+import { dateText, fmt, plural } from "../lib/format";
 import { withDateRange, withoutDate } from "../lib/dateQuery";
 import { fieldProps, focusFirstError, type FieldErrors } from "../lib/fields";
 import { catList, catParam, cleanFilter, filterOf, isCategoryView, parseTxSearch, RANGE_LABELS, txViewOf, viewKeyOf, withFilter, type TxSearch } from "../lib/search";
@@ -924,6 +924,12 @@ function ContextHeader({
                     <button className="btn btn-sm" title="Herkunft von Zahlungen: was der Zuordner entschieden hat und was offen ist" onClick={() => ui.open({ kind: "funding", accountId: account.id })}>
                         <Ic icon={Route} size={14} />
                         {fundingNote}
+                    </button>
+                )}
+                {account && account.unproven > 0 && (
+                    <button className="btn btn-sm" title="Abgleich mit dem Saldo der Bank: Umsätze, die die Änderung des Saldos nicht erklären" onClick={() => ui.open({ kind: "bankBalance", accountId: account.id })}>
+                        <Ic icon={Scale} size={14} />
+                        {fmt(account.unproven)} nicht belegt
                     </button>
                 )}
                 {account && transferAccounts?.some((a) => a.id === account.id) && (

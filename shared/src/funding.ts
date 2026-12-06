@@ -14,9 +14,11 @@
 // under another. The start knowledge is a set of distributions; the user's decisions add counts to
 // them (`learnWeights`). Nothing here knows a bank: the marks come from the connector.
 
+import type { ReconcileSection } from "./reconcile.js";
 import { foldText, parseTxQuery, txQueryHas, type TxQueryResult } from "./txquery.js";
 
-export const FUNDING_MODEL_VERSION = 1;
+/** 2: R knows "pending", M5 comes from the reconciliation with the balance (plans/herkunft-schritt-4b-5-6.md, C). */
+export const FUNDING_MODEL_VERSION = 2;
 
 export type FundingSource = "credit" | "balance" | "debit" | "settled";
 export const FUNDING_SOURCES: readonly FundingSource[] = ["credit", "balance", "debit", "settled"];
@@ -53,17 +55,17 @@ export interface FundingBooking {
      */
     settledByHand: boolean;
     /**
-     * Evidence of a debit (plans/paypal-baustein2.md): at a payment, the counter booking that paid it;
-     * at a debitCounter, the payment it paid. null or missing: none.
+     * Evidence of a debit (plans/herkunft-schritt-4b-5-6.md, B): at a payment, the counter booking
+     * that paid it; at a debitCounter, the payment it paid. null or missing: none.
      */
     paid?: number | null;
 }
 
-/** The balance the bank reported on a day (the last fetch of that day). */
-export interface FundingBalance {
-    day: string;
-    amount: number;
-}
+/**
+ * A section of the reconciliation with the bank's balance (reconcile.ts), worked out without the
+ * matcher's own bookings: what the balance says about the payments in it (M5).
+ */
+export type FundingSection = Pick<ReconcileSection, "from" | "to" | "rest" | "status">;
 
 export interface FundingSettings {
     /** Days from a purchase to its repayment. */
@@ -79,6 +81,11 @@ export interface FundingSettings {
     assignLevel: "sure" | "likely";
     /** Days before a decision the user left as it was counts as an example (with a small weight). */
     quietDays: number;
+    /**
+     * A gap in the balance over a payment's amount may close as "pay later" without a repayment
+     * (C3); false: such a case stays open with the proposal, nothing is booked.
+     */
+    creditFromGap: boolean;
 }
 
 export const DEFAULT_FUNDING_SETTINGS: FundingSettings = {
@@ -89,6 +96,7 @@ export const DEFAULT_FUNDING_SETTINGS: FundingSettings = {
     levels: { sure: 0.95, likely: 0.7, possible: 0.3 },
     assignLevel: "likely",
     quietDays: 30,
+    creditFromGap: false,
 };
 
 /**
@@ -217,12 +225,13 @@ export const FUNDING_FEATURES: readonly FeatureSpec[] = [
     {
         key: "R",
         task: "source",
-        values: ["yes", "no"],
-        start: perSource(["yes", "no"], {
-            credit: [0.99, 0.01],
-            balance: [0.001, 0.999],
-            debit: [0.001, 0.999],
-            settled: [0.001, 0.999],
+        // pending: younger than the window of the repayment, which may still come; says nothing
+        values: ["yes", "no", "pending"],
+        start: perSource(["yes", "no", "pending"], {
+            credit: [0.69, 0.01, 0.3],
+            balance: [0.001, 0.699, 0.3],
+            debit: [0.001, 0.699, 0.3],
+            settled: [0.001, 0.699, 0.3],
         }),
     },
     {
@@ -244,12 +253,14 @@ export const FUNDING_FEATURES: readonly FeatureSpec[] = [
     },
     {
         key: "M5",
+        // drop: the balance explains the payment (nothing left over in its section); nodrop: the
+        // section lacks exactly its amount, and no other choice of payments fits
         task: "source",
         values: ["drop", "nodrop"],
         start: perSource(["drop", "nodrop"], {
             credit: [0.02, 0.98],
             balance: [0.95, 0.05],
-            debit: [0.05, 0.95],
+            debit: [0.9, 0.1],
             settled: [0.01, 0.99],
         }),
     },
@@ -430,6 +441,24 @@ function fitting(items: readonly FundingBooking[], target: number, tolerance: nu
     return null;
 }
 
+/** Payments of a section beyond which a gap counts as not unique: the choices grow too many. */
+const GAP_MAX_PAYMENTS = 40;
+
+/** How many choices of at most 3 bookings make up `target` exactly, counting no further than `limit`. */
+function choices(items: readonly FundingBooking[], target: number, limit: number): number {
+    let found = 0;
+    const pick = (from: number, left: number, sum: number) => {
+        if (found >= limit) return;
+        for (let i = from; i < items.length && found < limit; i++) {
+            const next = sum - items[i]!.amount;
+            if (next === target) found++;
+            if (left > 1) pick(i + 1, left - 1, next);
+        }
+    };
+    pick(0, 3, 0);
+    return found;
+}
+
 function lagBucket(days: number): (typeof LAG_BUCKETS)[number] {
     return days <= 7 ? "0-7" : days <= 30 ? "8-30" : days <= 90 ? "31-90" : "91-365";
 }
@@ -438,7 +467,8 @@ function lagBucket(days: number): (typeof LAG_BUCKETS)[number] {
 
 export interface FundingInput {
     bookings: readonly FundingBooking[];
-    balances: readonly FundingBalance[];
+    /** The reconciliation with the bank's balance, without the matcher's own bookings; none: no M5. */
+    sections?: readonly FundingSection[];
     /** Today, YYYY-MM-DD: a payment younger than the waiting time may still get its debit. */
     today: string;
     settings?: FundingSettings;
@@ -726,16 +756,16 @@ export function runFunding(input: FundingInput): FundingResult {
     for (const r of repaymentPairings) if (r.paymentId !== null) repaymentOf.set(r.paymentId, r);
 
     // ---------- Balance (M5) ----------
-    const balances = [...input.balances].sort((a, b) => a.day.localeCompare(b.day));
-    const reported = input.bookings.filter((b) => b.role !== "debitCounter");
+    const sections = [...(input.sections ?? [])].sort((a, b) => a.from.localeCompare(b.from));
+    const unpaid = payments.filter((p) => p.paid == null);
     const balanceOf = (p: FundingBooking): "drop" | "nodrop" | undefined => {
-        const before = [...balances].reverse().find((b) => b.day < p.date);
-        const after = balances.find((b) => b.day > p.date);
-        if (!before || !after) return undefined;
-        // Only where the payment is the one booking the bank reported between the two fetches
-        if (reported.some((b) => b.id !== p.id && b.date > before.day && b.date <= after.day)) return undefined;
-        const change = after.amount - before.amount;
-        return change === p.amount ? "drop" : change === 0 ? "nodrop" : undefined;
+        const sec = sections.find((x) => x.from < p.date && p.date <= x.to);
+        if (!sec || sec.status === "pending") return undefined;
+        if (sec.rest === 0) return "drop";
+        if (sec.rest !== -p.amount) return undefined;
+        // Only where no other choice of at most 3 payments of the section makes up the gap
+        const inSection = unpaid.filter((x) => sec.from < x.date && x.date <= sec.to);
+        return inSection.length <= GAP_MAX_PAYMENTS && choices(inSection, sec.rest, 2) === 1 ? "nodrop" : undefined;
     };
 
     // ---------- 3. Origin ----------
@@ -743,7 +773,7 @@ export function runFunding(input: FundingInput): FundingResult {
     const sourceValues = (p: FundingBooking, es: readonly FundingBooking[], rep: boolean): Record<string, string> => {
         const refunded = es.reduce((sum, e) => sum + e.amount, 0);
         const values: Record<string, string> = {
-            R: rep ? "yes" : "no",
+            R: rep ? "yes" : today - dayOf(p.date) <= s.repaymentDays ? "pending" : "no",
             M3: debitNear(p),
             M4: refunded === 0 ? "none" : refunded === -p.amount ? "full" : "partial",
             M7: p.declined ? "declined" : p.statusKnown ? "booked" : "unknown",
@@ -762,7 +792,8 @@ export function runFunding(input: FundingInput): FundingResult {
     for (const p of freePayments) {
         const es = refundsOf.get(p.id) ?? [];
         const rep = repaymentOf.get(p.id);
-        if (!p.declined && !es.length && !rep) continue;
+        // A payment without a mark is a case only where the balance lacks its amount (C3)
+        if (!p.declined && !es.length && !rep && (p.paid != null || balanceOf(p) !== "nodrop")) continue;
         if (p.paid != null) {
             // Proven: the debit paid it; nothing to weigh, nothing to book
             const values = sourceValues(p, es, false);
@@ -786,7 +817,8 @@ export function runFunding(input: FundingInput): FundingResult {
             continue;
         }
         const values = sourceValues(p, es, rep !== undefined);
-        const allowed = FUNDING_SOURCES.filter((src) => !noSource.has(`${p.id}|${src}`) && (src === "credit" ? rep !== undefined : src === "settled" ? p.declined || es.length > 0 : true));
+        // Pay later needs its repayment, or a gap in the balance over the amount
+        const allowed = FUNDING_SOURCES.filter((src) => !noSource.has(`${p.id}|${src}`) && (src === "credit" ? rep !== undefined || values.M5 === "nodrop" : src === "settled" ? p.declined || es.length > 0 : true));
         const score = (src: FundingSource) => ln(w.prior[src]) + Object.entries(values).reduce((sum, [k, v]) => sum + ln(w.dist.source[k]?.[src]?.[v] ?? 0), 0);
         const scores = allowed.map(score);
         const probs = softmax(scores);
@@ -795,7 +827,8 @@ export function runFunding(input: FundingInput): FundingResult {
         const second = order[1];
         // The repayment's pairing counts as well: a credit is no surer than its repayment
         const probability = top.source === "credit" && rep ? top.probability * rep.probability : top.probability;
-        const assigned = reaches(probability, s);
+        // A credit from the gap alone is a proposal unless the user lets the balance close it
+        const assigned = reaches(probability, s) && (top.source !== "credit" || rep !== undefined || s.creditFromGap);
         const priorOnly = !rep && (values.M3 === "none" || values.M3 === "pending") && !values.M5 && values.M8 !== "yes" && !values.M6;
         const points = Object.entries(values).map(([key, value]) => ({
             key,
@@ -937,6 +970,7 @@ export function reassess(input: FundingInput, decided: readonly FundingDecided[]
     const bookingsOf = (d: FundingDecided) => [...(d.paymentId !== null ? [d.paymentId] : []), ...d.refundIds, ...(d.repaymentId !== null ? [d.repaymentId] : [])];
     const entryKey = (e: FundingEntry) => `${e.forId}|${e.amount}`;
     const held: FundingDecided[] = [];
+    const quiet: FundingDecided[] = [];
     for (const d of decided) {
         if (d.madeBy !== "auto" || d.priorOnly || d.open) continue;
         const own = bookingsOf(d);
@@ -950,6 +984,11 @@ export function reassess(input: FundingInput, decided: readonly FundingDecided[]
         const was = d.source === null ? [] : entriesFor(d.source, d.paymentId !== null ? byId.get(d.paymentId)! : null, d.refundIds.map((id) => byId.get(id)!));
         const now = touching.flatMap((c) => c.entries).filter((e) => own.includes(e.forId));
         if (was.map(entryKey).sort().join() === now.map(entryKey).sort().join()) continue;
+        // A credit still waiting for its repayment stays: MBM never takes it away by itself ("Kredit ohne Rückzahlung")
+        if (d.source === "credit" && d.repaymentId === null) {
+            quiet.push(d);
+            continue;
+        }
         // How likely the decision is now: its origin and its repayment
         const caseNow = d.paymentId !== null ? free.cases.find((c) => c.paymentId === d.paymentId) : undefined;
         // Without a case of its payment a credit is as likely as its repayment's pairing
@@ -959,7 +998,7 @@ export function reassess(input: FundingInput, decided: readonly FundingDecided[]
         if (likelihood < s.levels.possible && touching.length > 0 && touching.every((c) => c.assigned)) continue;
         held.push(d);
     }
-    const result = held.length ? runFunding({ ...input, fixed: [...(input.fixed ?? []), ...userFixed, ...held.map(fixedOf)] }) : free;
+    const result = held.length || quiet.length ? runFunding({ ...input, fixed: [...(input.fixed ?? []), ...userFixed, ...[...held, ...quiet].map(fixedOf)] }) : free;
     const kept = result.cases.map((c) => c.fixedId ?? decided.find((d) => sameCase(c, d))?.id ?? null);
     return { result, kept, stale: held.map((d) => d.id) };
 }

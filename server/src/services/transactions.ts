@@ -113,7 +113,8 @@ const PARTNER =
  * that can belong to one look (a refund among the refunds of its account's decisions).
  */
 const FUNDING = `(SELECT json_object('id', d.id, 'paymentId', d.payment_id, 'repaymentId', d.repayment_id, 'refundIds', json(d.refund_ids), 'source', d.source,
-        'madeBy', d.made_by, 'open', d.open, 'stale', d.stale,
+        'madeBy', d.made_by, 'open', d.open, 'stale', d.stale, 'repaymentDays', COALESCE(fs.repayment_days, 60),
+        'paymentDay', (SELECT COALESCE(pp.original_booking_date, pp.booking_date) FROM transactions pp WHERE pp.id = d.payment_id),
         'level', CASE WHEN d.made_by = 'user' OR d.confidence >= COALESCE(fs.level_sure, 950) THEN 'sure' WHEN d.confidence >= COALESCE(fs.level_likely, 700) THEN 'likely'
                       WHEN d.confidence >= COALESCE(fs.level_possible, 300) THEN 'possible' ELSE 'low' END)
     FROM funding_decisions d LEFT JOIN funding_settings fs ON fs.account_id = d.account_id
@@ -181,7 +182,22 @@ function autoSettledOf(r: TxRow): boolean {
 /** The decision of the matcher a booking belongs to, from `FUNDING`. */
 function fundingOf(r: TxRow): TxFunding | null {
     if (!r.funding_json) return null;
-    const d = JSON.parse(r.funding_json) as { id: number; paymentId: number | null; repaymentId: number | null; refundIds: number[]; source: TxFunding["source"]; madeBy: TxFunding["madeBy"]; open: number; stale: number; level: TxFunding["level"] };
+    const d = JSON.parse(r.funding_json) as {
+        id: number;
+        paymentId: number | null;
+        repaymentId: number | null;
+        refundIds: number[];
+        source: TxFunding["source"];
+        madeBy: TxFunding["madeBy"];
+        open: number;
+        stale: number;
+        level: TxFunding["level"];
+        repaymentDays: number;
+        paymentDay: string | null;
+    };
+    // A credit still without its repayment after the window: a proof may be missing
+    const age = d.paymentDay ? Math.round((Date.parse(`${todayIso()}T00:00:00Z`) - Date.parse(`${d.paymentDay}T00:00:00Z`)) / 86_400_000) : 0;
+    const overdue = d.source === "credit" && d.repaymentId === null && d.open === 0 && age > d.repaymentDays;
     return {
         decisionId: d.id,
         role: r.counter_match_id === d.id ? "booking" : d.paymentId === r.id ? "payment" : d.repaymentId === r.id ? "repayment" : "refund",
@@ -193,6 +209,7 @@ function fundingOf(r: TxRow): TxFunding | null {
         paymentId: d.paymentId,
         repaymentId: d.repaymentId,
         refundIds: d.refundIds,
+        overdueDays: overdue ? age : null,
     };
 }
 

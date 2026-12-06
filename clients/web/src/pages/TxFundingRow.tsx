@@ -55,7 +55,14 @@ export function TxFundingRow({ tx, f }: { tx: Transaction; f: TxFunding }) {
             what = (
                 <>
                     {source}
-                    {f.source === "credit" && (f.repaymentId !== null ? <>, Rückzahlung am {link(repayment, f.repaymentId)}</> : ", Rückzahlung steht aus")}
+                    {f.source === "credit" &&
+                        (f.repaymentId !== null ? (
+                            <>, Rückzahlung am {link(repayment, f.repaymentId)}</>
+                        ) : f.overdueDays !== null ? (
+                            `, Rückzahlung steht aus, seit ${f.overdueDays} Tagen. Fehlt ein Beleg?`
+                        ) : (
+                            ", Rückzahlung steht aus"
+                        ))}
                 </>
             );
             tools = (

@@ -117,7 +117,18 @@ const SHOTS: Shot[] = [
         prepare: async (page) => {
             await page.getByRole("button", { name: /^Herkunft: / }).click();
             const dialog = page.getByRole("dialog", { name: /^Herkunft von Zahlungen/ });
+            // The open proposal shows first; the picture is about the credit at Eichenhain
+            await dialog.getByRole("button", { name: /^Zugeordnet/ }).click();
             await dialog.getByRole("button", { name: "Warum?" }).first().click();
+        },
+    },
+    {
+        name: "abgleich",
+        route: `/transactions?scope=account:${fx.PAYPAL}`,
+        themes: ["dark"],
+        prepare: async (page) => {
+            await page.getByRole("button", { name: /nicht belegt$/ }).click();
+            await page.getByRole("dialog", { name: /^Abgleich mit dem Saldo der Bank/ }).waitFor();
         },
     },
     {
@@ -405,6 +416,7 @@ const ANSWERS: Partial<Record<keyof typeof routes, Answer>> = {
     getTransfer: (r) => fx.transfers.find((t) => t.id === r.params.id),
     listPayees: () => fx.transferPayees,
     fundingSummary: () => fx.fundingSummary,
+    reconciliation: (r) => fx.reconciliation(Number(r.params.id)),
     funding: (r) => fx.fundingOverview(Number(r.params.id)),
     fundingSeen: () => OK,
     fundingSettings: () => fx.fundingSettings,

@@ -27,8 +27,9 @@ describe("texts of the origin of payments", () => {
 
     it("hints at an account only with something to see", () => {
         expect(fundingHint(undefined)).toBeNull();
-        expect(fundingHint({ accountId: 1, fresh: 0, changed: 0, open: 0, stale: 0 })).toBeNull();
-        expect(fundingHint({ accountId: 1, fresh: 3, changed: 1, open: 2, stale: 0 })).toBe("Herkunft: 3 neu, 1 geändert, 2 offen");
-        expect(fundingHint({ accountId: 1, fresh: 0, changed: 0, open: 0, stale: 1 })).toBe("Herkunft: 1 würde heute anders");
+        expect(fundingHint({ accountId: 1, fresh: 0, changed: 0, open: 0, stale: 0, overdue: 0 })).toBeNull();
+        expect(fundingHint({ accountId: 1, fresh: 3, changed: 1, open: 2, stale: 0, overdue: 0 })).toBe("Herkunft: 3 neu, 1 geändert, 2 offen");
+        expect(fundingHint({ accountId: 1, fresh: 0, changed: 0, open: 0, stale: 1, overdue: 0 })).toBe("Herkunft: 1 würde heute anders");
+        expect(fundingHint({ accountId: 1, fresh: 0, changed: 0, open: 1, stale: 0, overdue: 1 })).toBe("Herkunft: 1 offen, 1 ohne Rückzahlung");
     });
 });

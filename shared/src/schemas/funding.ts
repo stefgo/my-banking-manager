@@ -31,6 +31,7 @@ export const FundingCaseView = z.object({
     alternatives: z.array(z.object({ source: FundingOrigin, probability: z.number() })),
     neverCredit: z.boolean().describe("The payment never runs on credit (search in the settings)"),
     paidBy: Id.nullable().describe("The counter booking that paid the payment: the origin debit is proven"),
+    overdue: z.boolean().describe("A credit without a repayment, older than the window of the repayment: a proof may be missing"),
 });
 export type FundingCaseView = z.infer<typeof FundingCaseView>;
 
@@ -50,6 +51,7 @@ export const FundingSummaryItem = z.object({
     changed: z.number().int().describe("Decided in place of an earlier decision since then"),
     open: z.number().int(),
     stale: z.number().int(),
+    overdue: z.number().int().describe("Credits without a repayment, older than the window of the repayment"),
 });
 export const FundingSummary = z.array(FundingSummaryItem).describe("Accounts with decisions of the matcher; the hint shows where one of the counts is not 0");
 export const FundingCandidates = z.array(Transaction).describe("For a refund its payments, for a repayment its purchases, for a purchase its repayments; the likeliest first");
@@ -67,6 +69,7 @@ export const FundingSettingsData = z.object({
         .object({ sure: z.number().min(0).max(1), likely: z.number().min(0).max(1), possible: z.number().min(0).max(1) })
         .refine((l) => l.sure >= l.likely && l.likely >= l.possible, "Die Schwellen müssen von „sicher“ nach „möglich“ fallen."),
     neverCreditQuery: z.string().max(TXQUERY_MAX_LENGTH).nullable().describe("Search: payments it finds never run on credit; null: none"),
+    creditFromGap: z.boolean().describe("A gap in the balance over a payment's amount closes as pay later without a repayment; false: the case stays open with the proposal"),
 });
 export type FundingSettingsData = z.infer<typeof FundingSettingsData>;
 

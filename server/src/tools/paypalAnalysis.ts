@@ -8,7 +8,7 @@
 // shares and ids only: never names, shops, purposes, amounts, dates, IBANs, mandates or references.
 // Used by paypal-info; reads nothing itself.
 
-import { foldText, runFunding, todayIso, type FundingBooking, type FundingCase, type FundingSource } from "@mbm/shared";
+import { foldText, reconcile, runFunding, todayIso, type FundingBooking, type FundingCase, type FundingSource } from "@mbm/shared";
 
 export type AccountKind = "paypal" | "giro" | "card";
 
@@ -650,12 +650,14 @@ export function analyse(input: Input): string[] {
     head("Q — Zuordner: Herkunft von Zahlungen (plans/herkunft-zuordner.md), Vergleich mit heute");
     const ORIGIN_TEXT: Record<FundingSource, string> = { credit: "Später bezahlen", balance: "Guthaben", debit: "Abbuchung", settled: "erstattet, Herkunft offen" };
     const LEVEL_TEXT: Record<string, string> = { sure: "sicher", likely: "wahrscheinlich", possible: "möglich", low: "darunter" };
+    const SECTION_TEXT: Record<string, string> = { pending: "vorläufig", proven: "belegt", unproven: "nicht belegt", overproven: "überbelegt" };
     const today = input.today ?? todayIso();
     const allCases: FundingCase[] = [];
     const repaymentPairings: ReturnType<typeof runFunding>["repayments"] = [];
     const refundPairings: ReturnType<typeof runFunding>["refunds"] = [];
     const paymentStatus = new Map<number, string>();
     let balanceDays = 0;
+    const sectionState = new Map<string, number>();
     for (const a of input.accounts.filter((x) => x.kind === "paypal")) {
         const fb: FundingBooking[] = [];
         for (const { row: r } of paypal.filter((p) => p.row.accountId === a.id)) {
@@ -684,7 +686,12 @@ export function analyse(input: Input): string[] {
         }
         const balances = (input.balances ?? []).filter((b) => b.accountId === a.id);
         balanceDays += balances.length;
-        const res = runFunding({ bookings: fb, balances, today });
+        // The reconciliation with the balance, without MBM's settlements (as the matcher reads M5)
+        const mbmOwn = (r: Row) => r.fundingOfId !== null || (r.counterCreated && r.createdBy === null && byId.get(r.counterId ?? -1)?.accountId === r.accountId);
+        const own = paypal.filter((p) => p.row.accountId === a.id && !mbmOwn(p.row)).map((p) => ({ date: p.row.date, amount: p.row.amount }));
+        const sections = reconcile(balances, own, today);
+        for (const sec of sections) bump(sectionState, SECTION_TEXT[sec.status]);
+        const res = runFunding({ bookings: fb, sections, today });
         allCases.push(...res.cases);
         repaymentPairings.push(...res.repayments);
         refundPairings.push(...res.refunds);
@@ -755,7 +762,9 @@ export function analyse(input: Input): string[] {
         return listing(m);
     };
     line("Merkmal M3 Abbuchung in der Nähe", featureData("M3"));
-    line("Merkmal M5 Saldo je Abruf", `${featureData("M5")} (${balanceDays} Tage mit Saldo)`);
+    line("Abschnitte je Status (ohne MBM)", `${listing(sectionState) || "keine"} (${balanceDays} Tage mit Saldo)`);
+    line("Merkmal M5 Saldo des Abschnitts", featureData("M5"));
+    line("  Fälle allein aus einer Lücke (ohne Marke)", allCases.filter((c) => c.paymentId !== null && c.values.M5 === "nodrop" && !c.refundIds.length && c.repaymentId === null && c.values.M7 === "booked").length);
     line("Merkmal M8 weitergeleitet", featureData("M8"));
 
     // Compared with today: what MBM booked (settlements by MBM, not by hand) and what the matcher would book

@@ -410,7 +410,8 @@ describe("the matcher (Q)", () => {
         ];
         const lines = q({ rows: [...linked(rejected, settling(rejected)), ...linked(back, settling(back))], balances });
         expect(value(lines, "nach Herkunft")).toBe("Guthaben 1");
-        expect(value(lines, "Merkmal M5 Saldo je Abruf")).toBe("drop 1 (2 Tage mit Saldo)");
+        expect(value(lines, "Merkmal M5 Saldo des Abschnitts")).toBe("drop 1");
+        expect(value(lines, "Abschnitte je Status (ohne MBM)")).toBe("belegt 1 (2 Tage mit Saldo)");
         expect(value(lines, "Vergleich mit heute (je Buchung)")).toBe("Ausgleich entfällt 2");
         expect(value(lines, "Grund der Änderungen")).toBe("M5=drop 1");
     });

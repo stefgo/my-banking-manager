@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_FUNDING_SETTINGS, FUNDING_FEATURES, learnWeights, partySimilarity, partyWords, reassess, runFunding, startCases, type FundingBalance, type FundingBooking, type FundingDecided, type FundingInput } from "./funding.js";
+import { DEFAULT_FUNDING_SETTINGS, FUNDING_FEATURES, learnWeights, partySimilarity, partyWords, reassess, runFunding, startCases, type FundingSection, type FundingBooking, type FundingDecided, type FundingInput } from "./funding.js";
 
 const TODAY = "2026-12-06";
 /** Day `n` after 2026-06-01. */
@@ -20,7 +20,7 @@ const b = (role: FundingBooking["role"], day: number, amount: number, counterpar
 const payment = (day: number, amount: number, party: string, over: Partial<FundingBooking> = {}) => b("payment", day, amount, party, over);
 const refund = (day: number, amount: number, party: string) => b("refund", day, amount, party);
 const repayment = (day: number, amount: number) => b("repayment", day, amount, "PayPal");
-const run = (bookings: FundingBooking[], over: Partial<FundingInput> = {}) => runFunding({ bookings, balances: [], today: TODAY, ...over });
+const run = (bookings: FundingBooking[], over: Partial<FundingInput> = {}) => runFunding({ bookings, today: TODAY, ...over });
 const caseOf = (r: ReturnType<typeof run>, paymentId: number) => r.cases.find((c) => c.paymentId === paymentId)!;
 
 describe("start knowledge", () => {
@@ -151,14 +151,11 @@ describe("bookings with a mark outside the cases", () => {
 });
 
 describe("evidence against settling", () => {
-    it("takes the balance where it dropped by the payment", () => {
+    it("takes the balance where its section has nothing left over", () => {
         const p = payment(10, -10000, "Shop", { declined: true });
         const e = refund(20, 3000, "Shop");
-        const balances: FundingBalance[] = [
-            { day: d(9), amount: 50000 },
-            { day: d(11), amount: 40000 },
-        ];
-        const c = caseOf(run([p, e], { balances }), p.id);
+        const sections: FundingSection[] = [{ from: d(9), to: d(11), rest: 0, status: "proven" }];
+        const c = caseOf(run([p, e], { sections }), p.id);
         expect(c.values.M5).toBe("drop");
         expect(c.source).toBe("balance");
         expect(c.priorOnly).toBe(false);
@@ -166,16 +163,13 @@ describe("evidence against settling", () => {
         expect(c.before.length).toBe(2);
     });
 
-    it("ignores the balance where other bookings lie between the fetches", () => {
+    it("ignores a section still pending, and a rest that is not the amount", () => {
         const p = payment(10, -10000, "Shop", { declined: true });
-        const other = b("other", 10, 2000, "Someone");
-        const balances: FundingBalance[] = [
-            { day: d(9), amount: 50000 },
-            { day: d(11), amount: 42000 },
-        ];
-        const c = caseOf(run([p, other], { balances }), p.id);
-        expect(c.values.M5).toBeUndefined();
-        expect(c.source).toBe("settled");
+        for (const sec of [{ from: d(9), to: d(11), rest: 0, status: "pending" as const }, { from: d(9), to: d(11), rest: 4000, status: "unproven" as const }]) {
+            const c = caseOf(run([p], { sections: [sec] }), p.id);
+            expect(c.values.M5).toBeUndefined();
+            expect(c.source).toBe("settled");
+        }
     });
 
     it("takes a debit where the refund was forwarded to the card", () => {
@@ -356,7 +350,7 @@ describe("assessing again", () => {
     it("changes decisions of the start knowledge freely: two settled bookings become one case", () => {
         const k = payment(0, -3000, "Shop", { declined: true });
         const e = refund(4, 3000, "Shop");
-        const out = reassess({ bookings: [k, e], balances: [], today: TODAY }, [decided({ id: 1, paymentId: k.id, priorOnly: true }), decided({ id: 2, refundIds: [e.id], priorOnly: true })]);
+        const out = reassess({ bookings: [k, e], today: TODAY }, [decided({ id: 1, paymentId: k.id, priorOnly: true }), decided({ id: 2, refundIds: [e.id], priorOnly: true })]);
         expect(out.result.cases.map((c) => [c.paymentId, c.refundIds])).toEqual([[k.id, [e.id]]]);
         expect(out.kept).toEqual([null]);
         expect(out.stale).toEqual([]);
@@ -365,7 +359,7 @@ describe("assessing again", () => {
     it("keeps an unchanged decision and what the user decided", () => {
         const k = payment(0, -3000, "Shop", { declined: true });
         const k2 = payment(3, -500, "Other", { declined: true });
-        const out = reassess({ bookings: [k, k2], balances: [], today: TODAY }, [decided({ id: 1, paymentId: k.id, priorOnly: true }), decided({ id: 2, paymentId: k2.id, source: "balance", madeBy: "user" })]);
+        const out = reassess({ bookings: [k, k2], today: TODAY }, [decided({ id: 1, paymentId: k.id, priorOnly: true }), decided({ id: 2, paymentId: k2.id, source: "balance", madeBy: "user" })]);
         expect(out.kept.sort()).toEqual([1, 2]);
         expect(out.result.cases.find((c) => c.paymentId === k2.id)).toMatchObject({ source: "balance", entries: [] });
     });
@@ -375,7 +369,7 @@ describe("assessing again", () => {
         const k1 = payment(3, -8000, "Shop A");
         const k2 = payment(0, -8000, "Shop B");
         const r = repayment(30, -8000);
-        const out = reassess({ bookings: [k1, k2, r], balances: [], today: TODAY }, [decided({ id: 5, paymentId: k1.id, repaymentId: r.id, source: "credit" })]);
+        const out = reassess({ bookings: [k1, k2, r], today: TODAY }, [decided({ id: 5, paymentId: k1.id, repaymentId: r.id, source: "credit" })]);
         expect(run([k1, k2, r]).repayments[0]!.options.map((o) => o.paymentId)).toEqual([k2.id, k1.id]);
         expect(out.stale).toEqual([5]);
         expect(out.result.cases).toEqual([expect.objectContaining({ paymentId: k1.id, repaymentId: r.id, fixedId: 5 })]);
@@ -387,7 +381,7 @@ describe("assessing again", () => {
         const e = refund(10, 8000, "Shop A");
         const k2 = payment(2, -8000, "Shop B");
         const r = repayment(32, -8000);
-        const out = reassess({ bookings: [k1, e, k2, r], balances: [], today: TODAY }, [decided({ id: 5, paymentId: k1.id, repaymentId: r.id, source: "credit" })]);
+        const out = reassess({ bookings: [k1, e, k2, r], today: TODAY }, [decided({ id: 5, paymentId: k1.id, repaymentId: r.id, source: "credit" })]);
         expect(out.stale).toEqual([]);
         expect(caseOf(out.result, k2.id)).toMatchObject({ repaymentId: r.id, source: "credit" });
         expect(out.kept.every((k) => k === null)).toBe(true);
@@ -397,7 +391,7 @@ describe("assessing again", () => {
         const k = payment(0, -50000, "Big Shop", { declined: true });
         const e = refund(10, 40000, "Big Shop");
         const r = repayment(30, -10000);
-        const out = reassess({ bookings: [k, e, r], balances: [], today: TODAY }, [decided({ id: 9, paymentId: k.id, refundIds: [e.id] })]);
+        const out = reassess({ bookings: [k, e, r], today: TODAY }, [decided({ id: 9, paymentId: k.id, refundIds: [e.id] })]);
         expect(out.stale).toEqual([]);
         expect(caseOf(out.result, k.id)).toMatchObject({ source: "credit", repaymentId: r.id });
         expect(out.kept).toEqual([null]);
@@ -428,10 +422,60 @@ describe("never on credit", () => {
     it("replaces an own credit it now rules out, keeps the user's", () => {
         const k = payment(0, -8000, "Game Store");
         const r = repayment(30, -8000);
-        const own = reassess({ bookings: [k, r], balances: [], today: TODAY, neverCredit: new Set([k.id]) }, [decided({ id: 3, paymentId: k.id, repaymentId: r.id, source: "credit" })]);
+        const own = reassess({ bookings: [k, r], today: TODAY, neverCredit: new Set([k.id]) }, [decided({ id: 3, paymentId: k.id, repaymentId: r.id, source: "credit" })]);
         expect(own.stale).toEqual([]);
         expect(own.result.cases.some((c) => c.paymentId === k.id)).toBe(false);
-        const user = reassess({ bookings: [k, r], balances: [], today: TODAY, neverCredit: new Set([k.id]) }, [decided({ id: 4, paymentId: k.id, repaymentId: r.id, source: "credit", madeBy: "user" })]);
+        const user = reassess({ bookings: [k, r], today: TODAY, neverCredit: new Set([k.id]) }, [decided({ id: 4, paymentId: k.id, repaymentId: r.id, source: "credit", madeBy: "user" })]);
         expect(caseOf(user.result, k.id)).toMatchObject({ source: "credit", fixedId: 4 });
+    });
+});
+
+describe("a gap in the balance (C3)", () => {
+    // Day 170 is 2026-11-18: younger than the window of the repayment on TODAY
+    const gap = (from: number, to: number, rest: number): FundingSection => ({ from: d(from), to: d(to), rest, status: "unproven" });
+    const decided = (over: Partial<FundingDecided> & { id: number }): FundingDecided => ({ paymentId: null, refundIds: [], repaymentId: null, source: "credit", madeBy: "auto", priorOnly: false, open: false, ...over });
+
+    it("makes a case of a payment without a mark whose section lacks exactly its amount; open, nothing booked", () => {
+        const p = payment(170, -8000, "Shop");
+        const other = payment(171, -1200, "Other");
+        const c = caseOf(run([p, other], { sections: [gap(168, 172, 8000)] }), p.id);
+        expect(c).toMatchObject({ source: "credit", repaymentId: null, assigned: false, entries: [], priorOnly: false });
+        expect(c.values).toMatchObject({ M5: "nodrop", R: "pending" });
+        expect(run([p, other], { sections: [gap(168, 172, 8000)] }).cases.find((x) => x.paymentId === other.id)).toBeUndefined();
+    });
+
+    it("books the credit on the day of the purchase where the balance may close it", () => {
+        const p = payment(170, -8000, "Shop");
+        const c = caseOf(run([p], { sections: [gap(168, 172, 8000)], settings: { ...DEFAULT_FUNDING_SETTINGS, creditFromGap: true } }), p.id);
+        expect(c).toMatchObject({ source: "credit", assigned: true, entries: [{ forId: p.id, amount: 8000, kind: "credit" }] });
+    });
+
+    it("makes no case where another choice of payments fits the gap as well", () => {
+        const p = payment(170, -8000, "Shop");
+        const twin = payment(171, -8000, "Twin");
+        expect(run([p, twin], { sections: [gap(168, 172, 8000)] }).cases).toEqual([]);
+        const a = payment(170, -5000, "A");
+        const b2 = payment(171, -3000, "B");
+        expect(run([p, a, b2], { sections: [gap(168, 172, 8000)] }).cases).toEqual([]);
+    });
+
+    it("takes the repayment when it comes: the same credit, now with its repayment", () => {
+        const p = payment(140, -8000, "Shop");
+        const r = repayment(170, -8000);
+        const c = caseOf(run([p, r], { sections: [gap(138, 142, 8000)], settings: { ...DEFAULT_FUNDING_SETTINGS, creditFromGap: true } }), p.id);
+        expect(c).toMatchObject({ source: "credit", repaymentId: r.id, assigned: true, entries: [{ forId: p.id, amount: 8000, kind: "credit" }] });
+    });
+
+    it("counts a repayment that may still come as no evidence, a missing one after the window against credit", () => {
+        expect(caseOf(run([payment(170, -500, "Shop", { declined: true })]), nextId - 1).values.R).toBe("pending");
+        expect(caseOf(run([payment(10, -500, "Shop", { declined: true })]), nextId - 1).values.R).toBe("no");
+    });
+
+    it("never takes away a credit still waiting for its repayment, and does not mark it stale", () => {
+        const p = payment(10, -8000, "Shop");
+        const out = reassess({ bookings: [p], today: TODAY, sections: [gap(8, 12, 8000)] }, [decided({ id: 7, paymentId: p.id })]);
+        expect(out.stale).toEqual([]);
+        expect(out.kept).toEqual([7]);
+        expect(caseOf(out.result, p.id)).toMatchObject({ source: "credit", fixedId: 7, entries: [{ forId: p.id, amount: 8000, kind: "credit" }] });
     });
 });

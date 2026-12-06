@@ -1,8 +1,9 @@
-import { todayIso, type Account, type AccountGroup, type AccountInfo, type AccountScope } from "@mbm/shared";
+import { reconcileTotals, todayIso, type Account, type AccountGroup, type AccountInfo, type AccountScope } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, conflict, HttpError, notFound } from "../http/errors.js";
 import { accountInfoValues, readAccountInfo, type AccountInfoColumns } from "./info.js";
+import { accountSections, unprovenByAccount } from "./reconcile.js";
 
 // ---------- Groups ----------
 
@@ -221,7 +222,7 @@ const ACCOUNT_SELECT = `
         (SELECT count(*) FROM transactions t WHERE t.account_id = a.id AND t.deleted_at IS NULL) AS tx_count
     FROM accounts a`;
 
-const toAccount = (r: AccountRow & { balance: number; pending_sum: number; pending_count: number; tx_count: number }): Account => ({
+const toAccount = (r: AccountRow & { balance: number; pending_sum: number; pending_count: number; tx_count: number }, unproven = 0): Account => ({
     id: r.id,
     kind: r.kind,
     connectionId: r.connection_id,
@@ -243,14 +244,19 @@ const toAccount = (r: AccountRow & { balance: number; pending_sum: number; pendi
     createdAt: r.created_at,
     info: readAccountInfo(r),
     acceptsCounters: acceptsCounters(r),
+    // A closed account is not fetched any more: nothing to prove
+    unproven: r.closed_on === null ? unproven : 0,
 });
 
-export const listAccounts = (db: Db): Account[] => (db.prepare(`${ACCOUNT_SELECT} ORDER BY a.position, a.id`).all() as Parameters<typeof toAccount>[0][]).map(toAccount);
+export function listAccounts(db: Db): Account[] {
+    const unproven = unprovenByAccount(db);
+    return (db.prepare(`${ACCOUNT_SELECT} ORDER BY a.position, a.id`).all() as Parameters<typeof toAccount>[0][]).map((r) => toAccount(r, unproven.get(r.id)));
+}
 
 export function getAccount(db: Db, id: number): Account {
     const row = db.prepare(`${ACCOUNT_SELECT} WHERE a.id = ?`).get(id) as Parameters<typeof toAccount>[0] | undefined;
     if (!row) throw notFound("Konto");
-    return toAccount(row);
+    return toAccount(row, reconcileTotals(accountSections(db, id)).unproven);
 }
 
 export function createOfflineAccount(

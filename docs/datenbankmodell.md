@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0036-rule-paid`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0037-funding-credit-from-gap`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -348,8 +348,9 @@ früheren Werte stehen in [`balance_history`](#balance_history).
 
 Der gebuchte Saldo der Bank je Konto und Tag, *seit 0029*. Jeder Abruf mit Saldo schreibt den Wert
 des Tages; ruft MBM am selben Tag noch einmal ab, gilt der letzte Abruf. Die Migration übernimmt den
-Wert aus `balances` als ersten Eintrag. Wird ein Konto zum Offline-Konto, bleibt die Historie. Noch
-zeigt und rechnet MBM nichts damit; sie ist der Vorrat für einen späteren Abgleich der Salden.
+Wert aus `balances` als ersten Eintrag. Wird ein Konto zum Offline-Konto, bleibt die Historie. Aus ihr
+rechnet MBM den Abgleich mit dem Saldo der Bank (Abschnitte zwischen zwei Tagen) und das Merkmal M5
+des Zuordners.
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
@@ -538,6 +539,7 @@ Einstellungen des Zuordners je Konto. *Seit 0034.* Ohne Zeile gelten die Vorgabe
 | `level_likely` | INTEGER | `NOT NULL` `DEFAULT 700` | Schwelle für „wahrscheinlich“. |
 | `level_possible` | INTEGER | `NOT NULL` `DEFAULT 300` | Schwelle für „möglich“. |
 | `never_credit_query` | TEXT |  | Suche: Zahlungen, die sie findet, laufen nie auf Kredit (keine Rückzahlung, nie Herkunft „Später bezahlen“). NULL: keine. *Seit 0035.* |
+| `credit_from_gap` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | 1: Fehlt im Saldo genau der Betrag einer Zahlung, bucht der Zuordner „Später bezahlen“ ohne Rückzahlung; 0: der Fall bleibt offen mit dem Vorschlag. *Seit 0037.* |
 
 ### Kategorien und Regeln
 
@@ -880,6 +882,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0034-funding-decisions` | funding_decisions, funding_settings und transactions.counter_match_id: der Zuordner für die Herkunft von Zahlungen. Jeder Ausgleich aus 0033 bekommt eine Entscheidung `settled`; keine Buchung kommt dazu oder geht. |
 | `0035-funding-never-credit` | funding_settings.never_credit_query: Suche für Zahlungen, die nie auf Kredit laufen. |
 | `0036-rule-paid` | rules.create_match_query, transactions.paid_tx_id und paid_released: Gegenbuchung der Zahlung zuordnen, die sie bezahlt hat (Baustein 2). |
+| `0037-funding-credit-from-gap` | funding_settings.credit_from_gap: Kredit aus einer Lücke im Saldo schließen. |
 
 ## Diese Seite pflegen
 

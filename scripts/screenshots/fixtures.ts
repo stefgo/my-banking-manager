@@ -45,6 +45,9 @@ import {
     type FundingOverview,
     type FundingSettingsData,
     type FundingSummary,
+    type Reconciliation,
+    reconcile,
+    reconcileTotals,
     type TxFunding,
     type RuleResult,
     type RuleEdit,
@@ -446,6 +449,8 @@ settle(paypal("2026-10-28", -1650, "Buchladen Seitenwind", "info@seitenwind.exam
 // The purchase at Eichenhain with "Pay in 30 days": its repayment, a move between own pockets
 book({ account: PAYPAL, date: "2026-11-04", amount: -8900, name: "PayPal (Europe) S.à r.l. et Cie, S.C.A.", remittance: "", category: "Umbuchung", bookingText: "Rückzahlung Später bezahlen", refs: { bankReference: "7AB89012CD345678L" } });
 const roastery = paypal("2026-11-15", -1290, "Rösterei Bohnenglück", "hallo@bohnenglueck.example", "Freizeit", "Zahlung", "5EF67890AB123456J");
+// Paid later, but neither the repayment nor a credit is there yet: the bank's balance lacks it (see reconciliation)
+paypal("2026-10-30", -3480, "Fahrradladen Speiche", "service@speiche.example", "Freizeit", "Zahlung", "AB12CD34EF56GH78P");
 // Paid with a voucher: no debit anywhere, settled with an unknown booking
 if (roastery) book({ account: PAYPAL, date: "2026-11-15", amount: 1290, name: "Unbekannt", remittance: roastery.remittance, category: "Umbuchung", bookingText: "Ausgleich", counterOf: roastery.id });
 
@@ -473,6 +478,8 @@ interface FundingFixture {
     points: FundingCaseView["points"];
     repaymentPoints: FundingCaseView["repaymentPoints"];
     alternatives: FundingCaseView["alternatives"];
+    /** A proposal the matcher left open. */
+    open?: boolean;
 }
 const fundingFixtures: FundingFixture[] = [
     {
@@ -546,6 +553,30 @@ const fundingFixtures: FundingFixture[] = [
             { source: "settled", probability: 0 },
         ],
     },
+    {
+        // The gap in the balance over its amount: pay later, a proposal ("Kredit aus dem Saldo schließen" is off)
+        id: 4,
+        payment: byRef("AB12CD34EF56GH78P"),
+        refunds: [],
+        repayment: undefined,
+        source: "credit",
+        probability: 0.96,
+        priorOnly: false,
+        fresh: null,
+        open: true,
+        points: [
+            { key: "M5", value: "nodrop", points: 3 },
+            { key: "M4", value: "none", points: 0.4 },
+            { key: "M7", value: "booked", points: 0.2 },
+            { key: "M3", value: "none", points: 0.1 },
+            { key: "R", value: "pending", points: 0 },
+        ],
+        repaymentPoints: [],
+        alternatives: [
+            { source: "balance", probability: 0.03 },
+            { source: "debit", probability: 0.01 },
+        ],
+    },
 ];
 for (const d of fundingFixtures) {
     const common: Omit<TxFunding, "role"> = {
@@ -553,11 +584,12 @@ for (const d of fundingFixtures) {
         source: d.source,
         madeBy: "auto",
         level: "sure",
-        open: false,
+        open: d.open ?? false,
         stale: false,
         paymentId: d.payment?.id ?? null,
         repaymentId: d.repayment?.id ?? null,
         refundIds: d.refunds.map((t) => t.id),
+        overdueDays: null,
     };
     if (d.payment) d.payment.funding = { ...common, role: "payment" };
     if (d.repayment) d.repayment.funding = { ...common, role: "repayment" };
@@ -577,7 +609,7 @@ export function fundingOverview(accountId: number): FundingOverview {
         madeBy: "auto" as const,
         level: "sure" as const,
         probability: d.probability,
-        open: false,
+        open: d.open ?? false,
         stale: false,
         priorOnly: d.priorOnly,
         fresh: d.fresh,
@@ -587,13 +619,14 @@ export function fundingOverview(accountId: number): FundingOverview {
         alternatives: d.alternatives,
         neverCredit: false,
         paidBy: null,
+        overdue: false,
     }));
     const bookings = own.flatMap((d) => [d.payment, ...d.refunds, d.repayment]).filter((t) => !!t);
     return { enabled: true, cases, unpaired: [], bookings };
 }
 
 /** GET /api/funding: the PayPal account, with the credit at Eichenhain as new. */
-export const fundingSummary: FundingSummary = [{ accountId: PAYPAL, fresh: fundingFixtures.filter((d) => d.fresh === "new").length, changed: 0, open: 0, stale: 0 }];
+export const fundingSummary: FundingSummary = [{ accountId: PAYPAL, fresh: fundingFixtures.filter((d) => d.fresh === "new").length, changed: 0, open: fundingFixtures.filter((d) => d.open).length, stale: 0, overdue: 0 }];
 
 export const fundingSettings: FundingSettingsData = {
     enabled: true,
@@ -605,6 +638,7 @@ export const fundingSettings: FundingSettingsData = {
     assignLevel: DEFAULT_FUNDING_SETTINGS.assignLevel,
     levels: DEFAULT_FUNDING_SETTINGS.levels,
     neverCreditQuery: null,
+    creditFromGap: DEFAULT_FUNDING_SETTINGS.creditFromGap,
 };
 
 /** What two corrections moved: per feature and label, the values that gained weight. */
@@ -682,6 +716,29 @@ export const deletedTransactions: Transaction[] = [
 
 const sumOf = (list: Transaction[]) => list.reduce((s, t) => s + t.amount, 0);
 
+// The bank's balance of the PayPal account on the days it was fetched (balance_history): it did not drop
+// for the purchase at the bicycle shop, whose credit MBM has not booked (a proposal, see fundingFixtures)
+const PAYPAL_FETCH_DAYS = ["2026-08-08", "2026-08-22", "2026-09-05", "2026-09-19", "2026-10-03", "2026-10-17", "2026-10-31", "2026-11-07", "2026-11-14", "2026-11-19"];
+const PAYPAL_GAP = { day: "2026-10-30", amount: 3480 };
+
+/** GET /api/accounts/:id/reconciliation, worked out as the server does: the PayPal account has a history. */
+export function reconciliation(accountId: number): Reconciliation {
+    const booked = transactions.filter((t) => t.accountId === accountId && t.status === "booked");
+    const now = sumOf(booked);
+    const history =
+        accountId === PAYPAL
+            ? PAYPAL_FETCH_DAYS.map((day) => ({ day, amount: now - sumOf(booked.filter((t) => t.bookingDate > day)) - (day < PAYPAL_GAP.day ? PAYPAL_GAP.amount : 0) }))
+            : [];
+    const sections = reconcile(history, booked.map((t) => ({ date: t.bookingDate, amount: t.amount })), TODAY);
+    const gap = (from: string, to: string) => accountId === PAYPAL && from < PAYPAL_GAP.day && PAYPAL_GAP.day <= to;
+    return {
+        accountId,
+        sections: sections.map((x) => ({ ...x, gap: gap(x.from, x.to) })).reverse(),
+        ...reconcileTotals(sections),
+        pending: sections.filter((x) => x.status === "pending").length,
+    };
+}
+
 export const accounts: Account[] = ACCOUNT_SEEDS.map((s) => {
     const own = transactions.filter((t) => t.accountId === s.id);
     const pending = own.filter((t) => t.status === "pending");
@@ -713,6 +770,7 @@ export const accounts: Account[] = ACCOUNT_SEEDS.map((s) => {
                   : NO_ACCOUNT_INFO,
         // Offline accounts, and PayPal: the server lets its accounts take counter bookings
         acceptsCounters: s.connectionId === null || s.id === PAYPAL,
+        unproven: reconciliation(s.id).unproven,
     };
 });
 

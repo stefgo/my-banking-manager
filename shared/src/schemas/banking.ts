@@ -111,8 +111,36 @@ export const Account = z.object({
     createdAt: Timestamp,
     info: AccountInfo,
     acceptsCounters: z.boolean().describe("MBM may book counter bookings here (by hand or by the rule action \"Gegenbuchung anlegen\"): always for offline accounts, for bank accounts only where the server allows it"),
+    unproven: Cents.describe("Cents the bookings do not explain in the sections of the reconciliation with the bank's balance that count; 0 without a balance history"),
 });
 export type Account = z.infer<typeof Account>;
+
+export const ReconcileSectionView = z
+    .object({
+        from: IsoDate.describe("Day of the balance before; its bookings belong to the section before"),
+        to: IsoDate.describe("Day of the balance at the end; its bookings belong to this section"),
+        startBalance: Cents,
+        endBalance: Cents,
+        booked: Cents.describe("Sum of the booked bookings with a bank day in (from, to]"),
+        count: z.number().int(),
+        diff: Cents.describe("endBalance − startBalance − booked"),
+        rest: Cents.describe("What is left of diff once opposite differences at most 13 days apart cancelled out"),
+        status: z.enum(["pending", "proven", "unproven", "overproven"]).describe("pending: younger than 13 days; proven: rest 0; unproven: rest positive; overproven: rest negative"),
+        gap: z.boolean().describe("The matcher saw a gap over the amount of a payment in it"),
+    })
+    .meta({ id: "ReconcileSection" });
+export type ReconcileSectionView = z.infer<typeof ReconcileSectionView>;
+export const Reconciliation = z
+    .object({
+        accountId: Id,
+        sections: z.array(ReconcileSectionView).describe("Newest first"),
+        unproven: Cents.describe("Sum of the rests of the unproven sections"),
+        overproven: Cents.describe("Sum of the rests of the overproven sections, as a positive amount"),
+        pending: z.number().int().describe("Sections still pending"),
+    })
+    .meta({ id: "Reconciliation" })
+    .describe("The bank's balance against the bookings, between every two days with a balance");
+export type Reconciliation = z.infer<typeof Reconciliation>;
 
 /** An offline account has no bank access: its bookings are entered or imported, never fetched. */
 export const isOffline = (account: Pick<Account, "connectionId">): boolean => account.connectionId === null;
@@ -178,6 +206,7 @@ export const TxFunding = z.object({
     paymentId: Id.nullable(),
     repaymentId: Id.nullable(),
     refundIds: z.array(Id),
+    overdueDays: z.number().int().nullable().describe("A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"),
 });
 export type TxFunding = z.infer<typeof TxFunding>;
 

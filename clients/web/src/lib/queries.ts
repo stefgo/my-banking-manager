@@ -53,7 +53,7 @@ const TOPIC_KEYS: Record<Topic, string[][]> = {
     // Marked on another device of this user: the counts and the marks in the lists
     unread: [["unread"], ["transactions"]],
     // The origin of payments shows in the bookings (their details, the search)
-    funding: [["funding"], ["transactions"]],
+    funding: [["funding"], ["transactions"], ["accounts", "reconciliation"]],
 };
 
 export function invalidate(...topics: Topic[]): void {
@@ -135,6 +135,8 @@ export const useCounterLinkSummary = () => useQuery({ queryKey: ["transactions",
 // ---------- Origin of payments ----------
 
 /** Accounts with decisions of the matcher, with what there is to look at. */
+/** The bank's balance against the bookings of an account; changes with the accounts (a fetch brings both). */
+export const useReconciliation = (accountId: number) => useQuery({ queryKey: ["accounts", "reconciliation", accountId], queryFn: () => call(routes.reconciliation, { params: { id: accountId } }) });
 export const useFundingSummary = () => useQuery({ queryKey: ["funding", "summary"], queryFn: () => call(routes.fundingSummary) });
 export const useFundingOverview = (accountId: number) => useQuery({ queryKey: ["funding", "overview", accountId], queryFn: () => call(routes.funding, { params: { id: accountId } }) });
 export const useFundingSettings = (accountId: number) => useQuery({ queryKey: ["funding", "settings", accountId], queryFn: () => call(routes.fundingSettings, { params: { id: accountId } }) });

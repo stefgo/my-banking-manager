@@ -84,6 +84,7 @@ export const routes = {
     createGroup: r({ method: "POST", path: "/api/account-groups", summary: "Add a group", tag: "Accounts", access: "user", body: B.CreateGroupRequest, response: B.AccountGroup }),
     updateGroup: r({ method: "PATCH", path: "/api/account-groups/:id", summary: "Rename a group, change symbol or colour", tag: "Accounts", access: "user", params: IdParam, body: B.UpdateGroupRequest, response: B.AccountGroup }),
     deleteGroup: r({ method: "DELETE", path: "/api/account-groups/:id", summary: "Dissolve a group; its content moves up", tag: "Accounts", access: "user", params: IdParam, response: Ok }),
+    reconciliation: r({ method: "GET", path: "/api/accounts/:id/reconciliation", summary: "The bank's balance against the bookings of an account: sections between two days with a balance, what is left over and its status", tag: "Accounts", access: "user", params: IdParam, response: B.Reconciliation }),
     moveTreeNode: r({ method: "POST", path: "/api/account-tree/move", summary: "Move a group or an account in the tree", tag: "Accounts", access: "user", body: B.MoveTreeNodeRequest, response: Ok }),
     listAccounts: r({ method: "GET", path: "/api/accounts", summary: "Accounts with balance", tag: "Accounts", access: "user", response: List(B.Account) }),
     createOfflineAccount: r({ method: "POST", path: "/api/accounts", summary: "Add an offline account", tag: "Accounts", access: "user", body: B.CreateOfflineAccountRequest, response: B.Account }),
@@ -116,7 +117,7 @@ export const routes = {
     settleTransactions: r({ method: "POST", path: "/api/transactions/settle", summary: "Settle several bookings, each with its own settling booking; skips those that cannot be settled", tag: "Transactions", access: "user", body: B.SettleManyRequest, response: B.SettleManyResponse }),
 
     // ---------- Origin of payments (plans/herkunft-zuordner.md) ----------
-    fundingSummary: r({ method: "GET", path: "/api/funding", summary: "Accounts with decisions of the matcher: new, changed, open and stale ones", tag: "Funding", access: "user", response: F.FundingSummary }),
+    fundingSummary: r({ method: "GET", path: "/api/funding", summary: "Accounts with decisions of the matcher: new, changed, open, stale ones and credits without a repayment", tag: "Funding", access: "user", response: F.FundingSummary }),
     funding: r({ method: "GET", path: "/api/accounts/:id/funding", summary: "What the matcher decided for an account, with why, and the repayments without a purchase", tag: "Funding", access: "user", params: IdParam, response: F.FundingOverview }),
     fundingSeen: r({ method: "POST", path: "/api/accounts/:id/funding/seen", summary: "The user looked at the decisions of an account: they are no longer new", tag: "Funding", access: "user", params: IdParam, response: Ok }),
     setFundingSource: r({ method: "POST", path: "/api/transactions/:id/funding/source", summary: "Set where the money of a payment came from; the matcher keeps it and learns from it", tag: "Funding", access: "user", params: IdParam, body: F.FundingSourceRequest, response: Ok }),

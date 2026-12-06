@@ -337,7 +337,7 @@ describe("the API", () => {
         fetched([tx("2026-09-01", -50000, "Big Shop", { declined: "rejected", bankReference: "K1" }), tx("2026-09-11", 40000, "Big Shop", { refund: true, bankReference: "E1" }), repayment("2026-10-01", -10000, "R1")]);
         const [k, e, r] = [bankId("Big Shop", -50000), bankId("Big Shop", 40000), bankId("PayPal", -10000)];
         const d = active()[0]!.id;
-        const common = { decisionId: d, source: "credit", madeBy: "auto", level: "sure", open: false, stale: false, paymentId: k, repaymentId: r, refundIds: [e] };
+        const common = { decisionId: d, source: "credit", madeBy: "auto", level: "sure", open: false, stale: false, paymentId: k, repaymentId: r, refundIds: [e], overdueDays: null };
         expect((await tx1(k)).funding).toEqual({ ...common, role: "payment" });
         expect((await tx1(e)).funding).toEqual({ ...common, role: "refund" });
         expect((await tx1(r)).funding).toEqual({ ...common, role: "repayment" });
@@ -358,9 +358,9 @@ describe("the API", () => {
         expect(view.cases[0]!.repaymentPoints.map((p) => p.key)).toEqual(["M1", "M2", "M3"]);
         expect(view.unpaired).toEqual([{ repaymentId: bankId("PayPal", -777), best: null }]);
         expect(view.bookings.map((b) => b.id).sort()).toEqual([k, bankId("PayPal", -8000), bankId("PayPal", -777)].sort());
-        expect(await get<FundingSummary>("/api/funding")).toEqual([{ accountId: account, fresh: 1, changed: 0, open: 0, stale: 0 }]);
+        expect(await get<FundingSummary>("/api/funding")).toEqual([{ accountId: account, fresh: 1, changed: 0, open: 0, stale: 0, overdue: 0 }]);
         expect((await api("POST", `/api/accounts/${account}/funding/seen`)).status).toBe(200);
-        expect(await get<FundingSummary>("/api/funding")).toEqual([{ accountId: account, fresh: 0, changed: 0, open: 0, stale: 0 }]);
+        expect(await get<FundingSummary>("/api/funding")).toEqual([{ accountId: account, fresh: 0, changed: 0, open: 0, stale: 0, overdue: 0 }]);
         expect((await get<FundingOverview>(`/api/accounts/${account}/funding`)).cases[0]!.fresh).toBeNull();
     });
 
@@ -409,7 +409,7 @@ describe("the API", () => {
     it("keeps the settings and runs again: switched off, no credit", async () => {
         fetched([tx("2026-09-01", -8000, "Gartenwelt", { bankReference: "K1" }), repayment("2026-10-01", -8000, "R1")]);
         const settings = await get<FundingSettingsData>(`/api/accounts/${account}/funding-settings`);
-        expect(settings).toEqual({ enabled: true, repaymentDays: 60, refundDays: 365, toleranceCents: 0, waitDays: 10, quietDays: 30, assignLevel: "likely", levels: { sure: 0.95, likely: 0.7, possible: 0.3 }, neverCreditQuery: null });
+        expect(settings).toEqual({ enabled: true, repaymentDays: 60, refundDays: 365, toleranceCents: 0, waitDays: 10, quietDays: 30, assignLevel: "likely", levels: { sure: 0.95, likely: 0.7, possible: 0.3 }, neverCreditQuery: null, creditFromGap: false });
         const off = (await api<FundingSettingsData>("PUT", `/api/accounts/${account}/funding-settings`, { ...settings, enabled: false })).body;
         expect(off.enabled).toBe(false);
         expect(entries()).toEqual([]);

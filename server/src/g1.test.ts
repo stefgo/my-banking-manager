@@ -23,6 +23,8 @@ const GENERAL = [
     "server/src/services/rulelink.ts",
     "server/src/services/rulecreate.ts",
     "server/src/services/rulepaid.ts",
+    "server/src/services/reconcile.ts",
+    "shared/src/reconcile.ts",
     "server/src/services/returns.ts",
     "server/src/services/querytarget.ts",
     "server/src/services/counterlink.ts",

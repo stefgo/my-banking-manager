@@ -12,6 +12,7 @@ import * as importFormats from "../services/importFormats.js";
 import * as imports from "../services/imports.js";
 import * as orders from "../services/orders.js";
 import { paypalTemplates } from "../services/paypal.js";
+import { reconciliation } from "../services/reconcile.js";
 import { releasePaid } from "../services/rulepaid.js";
 import * as profile from "../services/profile.js";
 import * as rules from "../services/rules.js";
@@ -103,6 +104,11 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
     });
 
     handle(app, ctx, routes.listAccounts, ({ db }) => accounts.listAccounts(db));
+
+    handle(app, ctx, routes.reconciliation, ({ db, params }) => {
+        accounts.getAccount(db, params.id);
+        return reconciliation(db, params.id);
+    });
 
     handle(app, ctx, routes.createOfflineAccount, ({ db, actor, body }) => {
         const account = accounts.createOfflineAccount(db, body);

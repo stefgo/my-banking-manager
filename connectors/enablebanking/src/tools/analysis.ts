@@ -189,7 +189,7 @@ function matcherBookings(all: Booking[]): FundingBooking[] {
 
 /** What the matcher makes of the bookings (no debits of other accounts, no balances: those features stay without data). */
 export function matcherResult(all: Booking[], today = todayIso()): FundingResult {
-    return runMatcher({ bookings: matcherBookings(all), balances: [], today });
+    return runMatcher({ bookings: matcherBookings(all), today });
 }
 
 export interface PayLaterPurchase {
