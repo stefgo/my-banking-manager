@@ -12,6 +12,7 @@ import * as importFormats from "../services/importFormats.js";
 import * as imports from "../services/imports.js";
 import * as orders from "../services/orders.js";
 import { paypalTemplates } from "../services/paypal.js";
+import { releasePaid } from "../services/rulepaid.js";
 import * as profile from "../services/profile.js";
 import * as rules from "../services/rules.js";
 import * as tx from "../services/transactions.js";
@@ -271,6 +272,16 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
         return OK;
     });
 
+    handle(app, ctx, routes.releasePaid, ({ db, actor, params }) => {
+        db.transaction(() => {
+            const accountId = releasePaid(db, params.id);
+            runAccountFunding(db, accountId);
+            logActivity(db, actor, "paid_released", ...describe(db, tx.getTransaction(db, params.id)));
+        })();
+        events.changed("accounts", "transactions", "funding", "activity");
+        return OK;
+    });
+
     handle(app, ctx, routes.settleTransaction, ({ db, actor, params, body }) => {
         const t = db.transaction(() => {
             const entry = tx.settleWithUnknown(db, params.id, actor.userId, body.categoryId ?? null);
@@ -394,6 +405,8 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
     handle(app, ctx, routes.applyRules, ({ db, actor, body }) => {
         const changed = db.transaction(() => {
             const n = rules.commitRuleRun(db, body);
+            // Counter bookings of the rules find their payment, older ones too (plans/herkunft-schritt-4b-5-6.md, B)
+            for (const accountId of rules.linkPaidCounters(db, null)) runAccountFunding(db, accountId);
             // Counts only: rule texts and booking values stay out of the log
             if (n) logActivity(db, actor, "rules_applied", null, `${n} Umsätze`);
             return n;

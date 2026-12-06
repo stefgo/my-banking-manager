@@ -45,7 +45,8 @@ import { createHash } from "node:crypto";
 import { duplicateKey, normalizeText, sameCounterparty, todayIso, type ConnectorBalance, type ConnectorTransaction } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { alignBankBalance } from "./accounts.js";
-import { createByRules, evaluateNew, linkByRules, writeRuleCategories, writeRuleTexts } from "./rules.js";
+import { createByRules, evaluateNew, linkByRules, linkPaidCounters, writeRuleCategories, writeRuleTexts } from "./rules.js";
+import { PAID_CATCH_UP_DAYS } from "./rulepaid.js";
 import { cleanIban, dropCountersOfReturns, inheritReturnCategories, linkReturns } from "./returns.js";
 import { runAccountFunding } from "./funding.js";
 import { getTransaction, releaseCounter } from "./transactions.js";
@@ -428,6 +429,9 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         createByRules(db, toCheck);
         autoLinkCounters(db, toCheck);
         linkByRules(db, toCheck);
+        // Counter bookings find the payment they paid, also those made before the payment came; the
+        // matcher of those accounts looks again (plans/herkunft-schritt-4b-5-6.md, B)
+        for (const id of linkPaidCounters(db, PAID_CATCH_UP_DAYS)) runAccountFunding(db, id);
         return { newTransactions: newBooked, newIds };
     })();
 }

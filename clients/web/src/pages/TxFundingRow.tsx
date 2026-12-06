@@ -15,6 +15,8 @@ const TOPICS = ["accounts", "transactions", "funding", "activity"] as const;
 export function TxFundingRow({ tx, f }: { tx: Transaction; f: TxFunding }) {
     const payment = useTxById(f.role !== "payment" ? f.paymentId : null);
     const repayment = useTxById(f.role === "payment" ? f.repaymentId : null);
+    // Proven by the payment search of a rule: only releasing the link changes it (row "Bezahlt mit")
+    const paidBy = useTxById(f.role === "payment" ? tx.paidBy : null);
     const action = useAction();
     const showTx = useShowTx();
     const source = SOURCE_NAME[f.source ?? "settled"];
@@ -39,6 +41,17 @@ export function TxFundingRow({ tx, f }: { tx: Transaction; f: TxFunding }) {
     let tools: React.ReactNode = null;
     switch (f.role) {
         case "payment":
+            if (tx.paidBy !== null) {
+                what = (
+                    <>
+                        {source}, belegt durch die Abbuchung vom{" "}
+                        <button className="link" onClick={() => showTx({ id: tx.paidBy!, accountId: tx.accountId })}>
+                            {paidBy ? dateText(paidBy.valueDate ?? paidBy.bookingDate) : "Umsatz"}
+                        </button>
+                    </>
+                );
+                break;
+            }
             what = (
                 <>
                     {source}

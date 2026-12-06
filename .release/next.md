@@ -104,8 +104,13 @@ Nothing inside an HTML comment is published.
     Einstellungen und „Was MBM gelernt hat“.
   - **Nie auf Kredit:** In den Einstellungen nennt eine Suche wie `gegenseite:Steam` die Zahlungen, die nie mit
     „Später bezahlen“ laufen. Sie bekommen keine Rückzahlung und keinen Kredit.
-  - **Suche:** `herkunft:kredit`, `herkunft:guthaben`, `herkunft:abbuchung`, `herkunft:erstattet` und
-    `ist:herkunft-offen`.
+  - **Zahlung suchen:** Die Aktion „Gegenbuchung anlegen“ einer Regel kann die Zahlung suchen, die die Abbuchung
+    bezahlt hat. Findet die Suche genau eine, rückt die Gegenbuchung auf den Tag der Zahlung, und die Zahlung gilt als
+    belegt durch die Abbuchung. Die Details zeigen „Bezahlt mit“ bzw. „Bezahlt“, „Lösen“ hebt die Zuordnung für
+    immer auf. Die PayPal-Vorlagen für Lastschriften und Kreditkarte bringen Händler-Ausschnitt und Suche mit;
+    vorhandene Regeln ändert MBM nicht.
+  - **Suche:** `herkunft:kredit`, `herkunft:guthaben`, `herkunft:abbuchung`, `herkunft:erstattet`,
+    `ist:herkunft-offen` und `ist:bezahlt`.
   - Berechnet wird alles auf deinem Server, ohne Dienst und ohne Sprachmodell.
   - Die bisherige Zeile „Herkunft“ in den Details (Abruf, Import, von Hand) heißt jetzt „Quelle“.
 - **Rücklastschrift entfernt angelegte Gegenbuchung:** Gibt die Bank eine Lastschrift zurück, für die MBM eine

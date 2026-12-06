@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0035-funding-never-credit`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0036-rule-paid`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -414,6 +414,8 @@ Eine Buchung, von der Bank abgerufen (bank), aus einer CSV-Datei (import) oder v
 | `transfer` | TEXT | `NOT NULL` `DEFAULT ''` `CHECK '' / repayment / credit / payout` | Marke des Konnektors für eine Bewegung zwischen eigenen Töpfen (PayPal: Rückzahlung von „Später bezahlen“, andere Gutschrift aus Kredit, Auszahlung aufs Bankkonto). *Seit 0032*, vorher in `raw`. |
 | `refund` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | Marke des Konnektors: 1, wenn die Bank die Buchung als Erstattung einer Zahlung gemeldet hat (PayPal: `sub_code` `REFUND`). Nicht im Fingerprint; ein Abruf trägt sie bei gespeicherten Buchungen nach. Bekommt die Buchung die Marke, gleicht MBM sie im Saldo aus. *Seit 0033.* |
 | `counter_match_id` | INTEGER | `→ funding_decisions SET NULL` | An einem Kredit oder Ausgleich, den der Zuordner angelegt hat: seine Entscheidung. NULL bei allen anderen Buchungen, auch bei einem Ausgleich von Hand. *Seit 0034.* |
+| `paid_tx_id` | INTEGER | `→ transactions SET NULL` | An einer Gegenbuchung, die eine Regel mit „Zahlung suchen“ angelegt hat: die Zahlung, die sie bezahlt hat. Die Gegenbuchung steht dann am Tag der Zahlung. *Seit 0036.* |
+| `paid_released` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | 1: Der Benutzer hat die Zahlung gelöst; die Suche ordnet dieser Gegenbuchung keine mehr zu. *Seit 0036.* |
 
 **Indizes:**
 
@@ -426,6 +428,7 @@ Eine Buchung, von der Bank abgerufen (bank), aus einer CSV-Datei (import) oder v
 - `transactions_counter_rule (counter_rule_id)`
 - `transactions_counter_dropped_account (counter_dropped_account_id)`
 - `transactions_counter_match (counter_match_id)`
+- `transactions_paid (paid_tx_id)`
 
 #### `imports`
 
@@ -591,6 +594,7 @@ Regel: Suchanfrage, dazu Kategorie, Textauszüge und Textänderungen. Bis 0007 h
 | `created_at` | TEXT | `NOT NULL` |  |
 | `link_query` | TEXT |  | Aktion „Mit Gegenbuchung verknüpfen“: Suche der Gegenseite, mit `betrag:gegen`, `abstand`, `konto:gleich`/`anders` und Ausschnitten; NULL: keine. *Seit 0026.* |
 | `create_account_id` | INTEGER | `→ accounts SET NULL` | Aktion „Gegenbuchung anlegen“: das Konto der Gegenbuchung; NULL: keine. Nicht zusammen mit `link_query`. Bevor ein Konto geht, nimmt der Dienst die Aktion heraus und schaltet eine Regel ohne Aktion ab. *Seit 0027.* |
+| `create_match_query` | TEXT |  | Zur Aktion „Gegenbuchung anlegen“: Suche der Zahlung im Zielkonto, die die Gegenbuchung bezahlt hat, mit `betrag:gegen`, `abstand`, `konto:gleich` und Ausschnitten; NULL: keine. *Seit 0036.* |
 
 **Indizes:**
 
@@ -875,6 +879,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0033-refund-settlements` | transactions.refund: Marke für Erstattungen. Dieselbe Zahlung, einmal als gebucht und einmal als abgelehnt gespeichert (gleiches Konto, gleiche `bank_reference`, gleicher Betrag), wird zu einer Buchung mit der Marke. Abgelehnte und abgebrochene Zahlungen bekommen ihren Ausgleich im selben Konto; der Saldo bleibt der der Bank. |
 | `0034-funding-decisions` | funding_decisions, funding_settings und transactions.counter_match_id: der Zuordner für die Herkunft von Zahlungen. Jeder Ausgleich aus 0033 bekommt eine Entscheidung `settled`; keine Buchung kommt dazu oder geht. |
 | `0035-funding-never-credit` | funding_settings.never_credit_query: Suche für Zahlungen, die nie auf Kredit laufen. |
+| `0036-rule-paid` | rules.create_match_query, transactions.paid_tx_id und paid_released: Gegenbuchung der Zahlung zuordnen, die sie bezahlt hat (Baustein 2). |
 
 ## Diese Seite pflegen
 

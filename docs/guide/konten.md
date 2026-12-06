@@ -176,9 +176,18 @@ Dafür gibt es unter **Einstellungen → Konten** bei jedem PayPal-Konto den Kno
 
 ![Das PayPal-Konto mit den Gegenbuchungen der Lastschriften](../assets/screenshots/paypal-dark.png)
 
-Die Gegenbuchung steht am Tag der Bank, meist ein bis drei Tage nach der Zahlung. Bis dahin kann der
-Saldoverlauf des PayPal-Kontos kurz unter null gehen. Der Kontostand stimmt immer mit dem von PayPal
-überein.
+**Zahlung suchen:** Die Vorlagen für Lastschriften und Kreditkarte lesen den Händler aus der
+Abbuchung (Ausschnitt `{haendler}` aus „Ihr Einkauf bei …“ bzw. „PAYPAL \*…“) und suchen damit die
+Zahlung im PayPal-Konto: `konto:gleich gegenseite:{haendler} betrag:gegen abstand>=-13 abstand<=1`,
+also dieselbe Gegenseite, derselbe Betrag, bis zu 13 Tage vor der Abbuchung. Findet die Suche genau
+eine Zahlung, rückt die Gegenbuchung auf deren Tag, und die Zahlung gilt als **bezahlt** durch die
+Abbuchung ([Zahlung suchen](kategorien-regeln.md#gegenbuchungen-anlegen)). Regeln, die du vorher aus
+den Vorlagen angelegt hast, ändert MBM nicht; ergänze dort Ausschnitt und Suche, wenn du sie nutzen
+willst.
+
+Ohne zugeordnete Zahlung steht die Gegenbuchung am Tag der Bank, meist ein bis drei Tage nach der
+Zahlung. Bis dahin kann der Saldoverlauf des PayPal-Kontos kurz unter null gehen. Der Kontostand
+stimmt immer mit dem von PayPal überein.
 
 **„Später bezahlen“:** Ein solcher Kauf mindert das PayPal-Konto am Tag des Kaufs, die Abbuchung der
 Rückzahlung bucht die Vorlage für das Girokonto. Den Kredit dazwischen bucht MBM, sobald die
@@ -213,7 +222,9 @@ Herkunft, daraus ergibt sich eine Sicherheit:
 
 - eine **Rückzahlung** über den Betrag, meist 30 Tage nach dem Kauf: „Später bezahlen“
 - eine **Abbuchung** in der Nähe, etwa eine Lastschrift von PayPal mit dem Händler im Text:
-  Girokonto oder Karte. Bis zu 10 Tage nach der Zahlung wartet MBM darauf.
+  Girokonto oder Karte. Bis zu 10 Tage nach der Zahlung wartet MBM darauf. Hat die Suche einer Regel
+  die Zahlung zur Abbuchung gefunden, ist sie **belegt**: Herkunft „Abbuchung“, sicher, ohne Punkte.
+  Ändern lässt sich das nur, indem du in den Details die Zuordnung löst.
 - der **Saldo je Abruf**: Sinkt das Guthaben um den Betrag, kam das Geld daher.
 - **Erstattungen** und der **Status**: Eine abgelehnte Zahlung ist meist erstattet worden.
 - eine Erstattung, die PayPal an Karte oder Girokonto **weitergeleitet** hat

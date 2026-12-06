@@ -174,9 +174,17 @@ geht, das keine Bank meldet, etwa eine Abhebung am Geldautomaten in dein Offline
   aufgelöst war. Eine angelegte Gegenbuchung bekommt nie selbst eine.
 - **Rücklastschrift:** Gibt die Bank den Umsatz später zurück, entfernt MBM die angelegte Gegenbuchung,
   denn das Geld ist nie angekommen. Mehr unter [Details eines Umsatzes](umsaetze.md#details-eines-umsatzes).
+- **Zahlung suchen** (optional): Bucht die Regel Abbuchungen gegen, die eine Zahlung im Zielkonto
+  bezahlt haben, etwa die Lastschriften von PayPal, findet diese Suche die Zahlung. Sie folgt den
+  Regeln der [Suche nach der anderen Seite](#gegenbuchungen-verknüpfen), immer im Zielkonto und mit dem
+  entgegengesetzten Betrag der Gegenbuchung. Findet sie genau eine Zahlung, die keine andere
+  Gegenbuchung schon gefunden hat, ordnet MBM beide einander zu: Die Gegenbuchung rückt auf den Tag
+  der Zahlung, die Wertstellung bleibt der Tag der Abbuchung. Findet sie keine oder mehrere, bleibt
+  alles, wie es ist. Die Probe zeigt je Umsatz, was die Suche findet.
 
 Neue Umsätze von der Bank bekommen ihre Gegenbuchung einmal, wenn sie gebucht ankommen, noch vor dem
-Verknüpfen. Für vorhandene Umsätze nutzt du [Regeln ausführen](#regeln-ausführen). Löschst du das
+Verknüpfen. Die Zahlung sucht MBM bei jedem Abruf für Gegenbuchungen der letzten 30 Tage, die noch
+keine haben, denn PayPal meldet sie manchmal erst nach der Abbuchung. Für vorhandene Umsätze nutzt du [Regeln ausführen](#regeln-ausführen). Löschst du das
 Zielkonto, verliert die Regel die Aktion; bleibt ihr keine andere, schaltet MBM sie ab.
 
 ### Umbuchungen

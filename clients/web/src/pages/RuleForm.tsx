@@ -219,16 +219,16 @@ function EditFields({ edit, n, onChange }: { edit: RuleEdit; n: number; onChange
     );
 }
 
-/** The search for the other side of a pair, with suggestions for the values of the rule. */
-function LinkFields({ query, parts, onChange }: { query: string; parts: readonly string[]; onChange: (query: string) => void }) {
+/** The search for the other side of a pair (or for the payment a counter booking paid), with suggestions for the values of the rule. */
+function LinkFields({ query, parts, onChange, label = "Suche der Gegenseite", placeholder = LINK_START }: { query: string; parts: readonly string[]; onChange: (query: string) => void; label?: string; placeholder?: string }) {
     const ref = useRef<HTMLInputElement>(null);
     const hints = useSuggest({ value: query, onChange, inputRef: ref, mode: "counter", parts });
     return (
         <span className="rf-grow q-field">
             <input
                 ref={ref}
-                aria-label="Suche der Gegenseite"
-                placeholder={LINK_START}
+                aria-label={label}
+                placeholder={placeholder}
                 spellCheck={false}
                 autoComplete="off"
                 maxLength={200}
@@ -268,15 +268,25 @@ const SKIP_TEXT: Record<NonNullable<RuleCreateMatch["skip"]>, string> = {
     zero: "Betrag 0",
 };
 
-/** What "Gegenbuchung anlegen" of a draft does with one booking. */
+/** What "Gegenbuchung anlegen" of a draft does with one booking, and which payment "Zahlung suchen" finds. */
 function CreateProbe({ create, amount, accountName }: { create: RuleCreateMatch; amount: number; accountName: (id: number) => string }) {
-    if (create.skip === null)
-        return (
+    if (create.skip !== null) return <small>Keine Gegenbuchung: {SKIP_TEXT[create.skip]}</small>;
+    const paid = create.paid;
+    return (
+        <>
             <span className="rf-new">
                 <Ic icon={ArrowLeftRight} size={13} /> {accountName(create.accountId)} · <span className="amt">{fmtSigned(-amount)}</span>
             </span>
-        );
-    return <small>Keine Gegenbuchung: {SKIP_TEXT[create.skip]}</small>;
+            {paid &&
+                (paid.other ? (
+                    <span className="rf-new">
+                        <Ic icon={Link2} size={13} /> bezahlt {paid.other.counterparty || "Zahlung"} · {dayMonth(paid.other.bookingDate)} · <span className="amt">{fmtSigned(paid.other.amount)}</span>
+                    </span>
+                ) : (
+                    <small>{paid.matches === 0 ? "Keine Zahlung gefunden, die Gegenbuchung bleibt am Tag der Bank" : `${plural(paid.matches, "Zahlung", "Zahlungen")} gefunden, MBM ordnet keine zu`}</small>
+                ))}
+        </>
+    );
 }
 
 function Probe({ result, ruleName, accountName }: { result: RuleTestResult; ruleName: (id: number) => string; accountName: (id: number) => string }) {
@@ -360,6 +370,8 @@ export function RuleForm({
     const [hasCreate, setHasCreate] = useState(initial?.create != null);
     const [createIn, setCreateIn] = useState<number | null>(initial?.create?.accountId ?? null);
     const [createOpen, setCreateOpen] = useState(false);
+    // "Zahlung suchen" of "Gegenbuchung anlegen": optional, "" for none
+    const [createMatch, setCreateMatch] = useState(initial?.create?.matchQuery ?? "");
     const [error, setError] = useState("");
     const [busy, setBusy] = useState<"save" | "run" | null>(null);
     const [probe, setProbe] = useState<RuleTestResult | null>(null);
@@ -377,7 +389,7 @@ export function RuleForm({
         extracts,
         edits,
         link: link === null ? null : { query: link.trim() },
-        create: hasCreate && createIn !== null ? { accountId: createIn } : null,
+        create: hasCreate && createIn !== null ? { accountId: createIn, matchQuery: createMatch.trim() || null } : null,
     };
     const check = parseTxQuery(values.query, { mode: "rule" });
     const structural = draftProblem(values, hasCat);
@@ -556,8 +568,19 @@ export function RuleForm({
                         </ActionRow>
                     )}
                     {hasCreate && (
+                        <div className="rf-act rf-sub">
+                            <span />
+                            <span className="rf-act-kind">Zahlung suchen</span>
+                            <span className="rf-act-body">
+                                <LinkFields query={createMatch} parts={linkParts} onChange={setCreateMatch} label="Zahlung suchen" placeholder="optional, z. B. gegenseite:{haendler} betrag:gegen abstand>=-13 abstand<=1" />
+                            </span>
+                            <span />
+                        </div>
+                    )}
+                    {hasCreate && (
                         <p className="muted small rf-link-note">
-                            MBM bucht beim Abruf den entgegengesetzten Betrag in diesem Konto und verknüpft beide. Die Kategorie der Regel bekommen beide Seiten.
+                            MBM bucht beim Abruf den entgegengesetzten Betrag in diesem Konto und verknüpft beide. Die Kategorie der Regel bekommen beide Seiten. Mit „Zahlung suchen“ sucht MBM im Konto die Zahlung, die
+                            die Gegenbuchung bezahlt hat; findet die Suche genau eine, steht die Gegenbuchung an ihrem Tag.
                         </p>
                     )}
                     <MenuButton

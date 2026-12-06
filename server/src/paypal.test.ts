@@ -21,6 +21,7 @@ function connection(connector: "fints" | "enablebanking", aspsp = ""): number {
 const account = (conn: number | null, name: string): number =>
     Number(db().prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, created_at) VALUES (?, ?, 'giro', ?, 'wallet', 'blue', 0, ?)").run(conn, conn === null ? null : name, name, NOW).lastInsertRowid);
 const counters = (id: number) => (db().prepare("SELECT accepts_counters AS c FROM accounts WHERE id = ?").get(id) as { c: number }).c;
+const SEARCH = "konto:gleich gegenseite:{haendler} betrag:gegen abstand>=-13 abstand<=1";
 const templates = (id: number) => api<PaypalTemplates>("GET", `/api/accounts/${id}/paypal-templates`);
 
 let paypal: number;
@@ -68,14 +69,35 @@ describe("the rule drafts", () => {
         const umbuchung = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.name === "Umbuchung")!.id;
         const { templates: list, rules } = (await templates(paypal)).body;
         expect(list).toEqual([
-            { key: "debits", name: "PayPal: Lastschriften", query: "gegenseite:paypal <-0 mandat:", categoryId: umbuchung, accountIds: null, link: null, create: { accountId: paypal }, gap: "mandate" },
-            { key: "card", name: "PayPal: Kreditkarte", query: "paypal", categoryId: umbuchung, accountIds: [], link: null, create: { accountId: paypal }, gap: "accounts" },
+            {
+                key: "debits",
+                name: "PayPal: Lastschriften",
+                query: "gegenseite:paypal <-0 mandat:",
+                categoryId: umbuchung,
+                accountIds: null,
+                extracts: [{ id: "a", input: { field: "remittance" }, type: "pattern", pattern: "Ihr Einkauf bei {haendler:wort}" }],
+                link: null,
+                create: { accountId: paypal, matchQuery: SEARCH },
+                gap: "mandate",
+            },
+            {
+                key: "card",
+                name: "PayPal: Kreditkarte",
+                query: "paypal",
+                categoryId: umbuchung,
+                accountIds: [],
+                extracts: [{ id: "a", input: { field: "party" }, type: "pattern", pattern: "PAYPAL \\*{haendler:wort}" }],
+                link: null,
+                create: { accountId: paypal, matchQuery: SEARCH },
+                gap: "accounts",
+            },
             {
                 key: "payouts",
                 name: "PayPal: Auszahlungen",
                 query: 'umsatzart:"Auszahlung auf Bankkonto"',
                 categoryId: umbuchung,
                 accountIds: [paypal],
+                extracts: [],
                 link: { query: "konto:anders gegenseite:paypal abstand>=0 abstand<=8" },
                 create: null,
                 gap: null,
@@ -87,9 +109,9 @@ describe("the rule drafts", () => {
     it("cannot be saved before the gaps are filled", async () => {
         db().prepare("UPDATE accounts SET accepts_counters = 1 WHERE id = ?").run(paypal);
         const [debits, card] = (await templates(paypal)).body.templates;
-        expect((await api("POST", "/api/rules", { query: debits!.query, create: debits!.create })).status).toBe(400);
-        expect((await api("POST", "/api/rules", { query: card!.query, accountIds: card!.accountIds, create: card!.create })).status).toBe(400);
-        const saved = await api<Rule>("POST", "/api/rules", { query: `${debits!.query}M1`, create: debits!.create });
+        expect((await api("POST", "/api/rules", { query: debits!.query, extracts: debits!.extracts, create: debits!.create })).status).toBe(400);
+        expect((await api("POST", "/api/rules", { query: card!.query, accountIds: card!.accountIds, extracts: card!.extracts, create: card!.create })).status).toBe(400);
+        const saved = await api<Rule>("POST", "/api/rules", { query: `${debits!.query}M1`, extracts: debits!.extracts, create: debits!.create });
         expect(saved.status).toBe(200);
         expect((await templates(paypal)).body.rules).toEqual([saved.body.id]);
     });

@@ -53,6 +53,11 @@ export interface RuleLinkDefinition {
 
 export interface RuleCreateDefinition {
     accountId: number;
+    /**
+     * "Zahlung suchen": a search in the target account for the payment the counter booking paid,
+     * relative to the counter booking (betrag:gegen, abstand, konto:gleich, {name}); null or missing: none.
+     */
+    matchQuery?: string | null;
 }
 
 type CompiledExtract = RuleExtract & { parsed?: readonly PatternPart[] };
@@ -70,6 +75,8 @@ export interface CompiledRule<R extends RuleDefinition = RuleDefinition> {
     edits: readonly CompiledEdit[];
     /** The search for the other side of a pair; null without the action. */
     link: TxQueryNode | null;
+    /** The search for the payment a counter booking paid; null without it. */
+    paid: TxQueryNode | null;
     /** Pieces a later step or a template reads; the others stay in the rest of their step. */
     used: ReadonlySet<string>;
     needed: readonly string[];
@@ -87,6 +94,11 @@ export interface RuleResult<R extends RuleDefinition = RuleDefinition> {
     link: { node: TxQueryNode; values: Record<string, string> } | null;
     /** The account a counter booking goes to; null without the action. */
     create: RuleCreateDefinition | null;
+    /**
+     * The search for the payment the counter booking paid, with the values it reads; null without
+     * it or where a value is missing (the counter booking is made all the same).
+     */
+    paid: { node: TxQueryNode; values: Record<string, string> } | null;
 }
 
 const piecesOf = (e: RuleExtract, parts: readonly PatternPart[] | undefined): string[] => {
@@ -154,9 +166,10 @@ export function ruleIssues(
             }
         }
     });
-    if (rule.link) {
+    const searches = [...(rule.link ? [rule.link.query] : []), ...(rule.create?.matchQuery ? [rule.create.matchQuery] : [])];
+    for (const search of searches) {
         const where = `Aktion ${rule.extracts.length + rule.edits.length + (hasCategory ? 1 : 0) + 1}`;
-        const parsed = parseTxQuery(rule.link.query, { mode: "counter" });
+        const parsed = parseTxQuery(search, { mode: "counter" });
         if (!parsed.ok) issues.push(`${where}: ${parsed.error}`);
         else
             for (const name of txQueryParts(parsed.query)) {
@@ -188,12 +201,16 @@ export function compileRule<R extends RuleDefinition>(rule: R): CompiledRule<R> 
     const linkQuery = rule.link ? parseTxQuery(rule.link.query, { mode: "counter" }) : null;
     if (linkQuery && (!linkQuery.ok || !linkQuery.query)) return null;
     const link = linkQuery?.ok ? linkQuery.query : null;
+    // A search for the payment that does not read leaves the counter booking without one, it is no reason to hit nothing
+    const paidQuery = rule.create?.matchQuery ? parseTxQuery(rule.create.matchQuery, { mode: "counter" }) : null;
+    const paid = paidQuery?.ok ? paidQuery.query : null;
     const needed = [...new Set([...edits.flatMap((e) => (e.op === "remove" ? [] : e.template.flatMap((p) => (p.k === "value" ? [p.name] : [])))), ...txQueryParts(link)])];
     const stepOf = new Map(extracts.flatMap((e) => piecesOf(e, e.parsed).map((n) => [n, e.id] as const)));
     const used = new Set<string>();
     for (const n of needed) if (stepOf.has(n)) used.add(partKey(stepOf.get(n)!, n));
+    for (const n of txQueryParts(paid)) if (stepOf.has(n)) used.add(partKey(stepOf.get(n)!, n));
     for (const e of extracts) if ("step" in e.input && e.input.part !== REST_PART) used.add(partKey(e.input.step, e.input.part));
-    return { rule, node: query.query, accounts: rule.accountIds ? new Set(rule.accountIds) : null, groups: new Set(rule.groupIds), extracts, edits, link, used, needed };
+    return { rule, node: query.query, accounts: rule.accountIds ? new Set(rule.accountIds) : null, groups: new Set(rule.groupIds), extracts, edits, link, paid, used, needed };
 }
 
 export const compileRules = <R extends RuleDefinition>(rules: readonly R[]): CompiledRule<R>[] => rules.flatMap((r) => compileRule(r) ?? []);
@@ -305,7 +322,16 @@ export function evaluateRule<R extends RuleDefinition>(c: CompiledRule<R>, b: Ru
         values: Object.fromEntries(named),
         link: c.link ? { node: c.link, values: Object.fromEntries(txQueryParts(c.link).map((n) => [n, value(n)!])) } : null,
         create: c.rule.create ?? null,
+        paid: paidSearch(c.paid, value),
     };
+}
+
+/** The search for the payment with its values; null without it or where one is missing or empty. */
+function paidSearch(node: TxQueryNode | null, value: (name: string) => string | undefined): RuleResult["paid"] {
+    if (!node) return null;
+    const names = txQueryParts(node);
+    if (names.some((n) => !value(n))) return null;
+    return { node, values: Object.fromEntries(names.map((n) => [n, value(n)!])) };
 }
 
 /** Texts count as equal when only surrounding or repeated spaces differ. */

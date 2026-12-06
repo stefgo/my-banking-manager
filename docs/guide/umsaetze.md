@@ -341,6 +341,14 @@ ihn danach nicht mehr und lernt aus ihr ([Herkunft von Zahlungen](konten.md#herk
 **Alle Fälle** öffnet [Herkunft von Zahlungen](konten.md#herkunft-von-zahlungen) des Kontos. Woher ein
 Umsatz selbst stammt (Abruf von der Bank, CSV-Import, von Hand), steht in der Zeile **Quelle**.
 
+**Bezahlt mit** und **Bezahlt:** Hat die [Suche einer Regel](kategorien-regeln.md#gegenbuchungen-anlegen)
+die Zahlung zu einer Abbuchung gefunden, nennt die Zahlung in **Bezahlt mit** die Gegenbuchung der
+Abbuchung, die Gegenbuchung in **Bezahlt** die Zahlung, je als Link. Die Herkunft der Zahlung ist dann
+„Abbuchung, belegt“, ohne Korrekturen. **Lösen** in einer der beiden Zeilen hebt die Zuordnung auf: Die
+Gegenbuchung kehrt auf den Tag der Abbuchung zurück, MBM ordnet die Zahlung wieder selbst zu, und die
+Suche ordnet die beiden nie wieder einander zu. Von selbst geht die Zuordnung, wenn du die Zahlung
+löschst, ihr Betrag sich ändert oder du Tag oder Betrag der Gegenbuchung änderst.
+
 ## Filter
 
 Unter dem Suchfeld stehen vier Filter: **Kategorien**, **Auswertung**, **Eingänge und Ausgaben** und
@@ -436,6 +444,7 @@ Das ⓘ daneben zeigt die ganze Syntax.
 | `ist:ausgeglichen` | nur ausgeglichene Umsätze und ihre Ausgleiche, [von dir](#mit-unbekannter-buchung-ausgleichen) oder [von MBM](#abgelehnte-zahlung-und-erstattung) |
 | `ist:abgelehnt` | nur Zahlungen, die die Bank [als abgelehnt oder abgebrochen](#abgelehnte-zahlung-und-erstattung) gemeldet hat |
 | `herkunft:kredit` · `guthaben` · `abbuchung` · `erstattet` | Zahlungen mit dieser [Herkunft](konten.md#herkunft-von-zahlungen), dazu ihre Erstattungen, Rückzahlung, Kredit und Ausgleiche |
+| `ist:bezahlt` | Zahlungen mit einer zugeordneten Abbuchung und deren Gegenbuchungen ([Bezahlt mit](#herkunft-in-den-details)) |
 | `ist:herkunft-offen` | Fälle, die MBM offen gelassen hat oder heute anders zuordnen würde |
 | `>50` · `<=12,99` · `<-100` | Betrag; negativ heißt Ausgabe |
 | `datum:3.2026` · `datum>=1.3.2026` | im März 2026, ab dem 1. März 2026 |

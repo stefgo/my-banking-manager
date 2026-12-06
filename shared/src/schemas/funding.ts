@@ -30,6 +30,7 @@ export const FundingCaseView = z.object({
     repaymentPoints: z.array(FundingPointView).describe("Why the repayment belongs to the purchase"),
     alternatives: z.array(z.object({ source: FundingOrigin, probability: z.number() })),
     neverCredit: z.boolean().describe("The payment never runs on credit (search in the settings)"),
+    paidBy: Id.nullable().describe("The counter booking that paid the payment: the origin debit is proven"),
 });
 export type FundingCaseView = z.infer<typeof FundingCaseView>;
 

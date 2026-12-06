@@ -38,6 +38,7 @@ import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, notFound } from "../http/errors.js";
 import { neutralCategory } from "./categories.js";
+import { checkPaid } from "./rulepaid.js";
 import { BANK_DAY, CREDIT_TEXT, getTransaction, insertFundingEntry, matchingIds, removeFundingEntry, SETTLE_TEXT } from "./transactions.js";
 
 // ---------- Settings ----------
@@ -194,6 +195,8 @@ interface BookingRow {
     counter_match_id: number | null;
     partner_account: number | null;
     partner_match: number | null;
+    paid_tx_id: number | null;
+    paid_by: number | null;
 }
 
 /** The bookings of an account as the matcher sees them; MBM's own in the same account are left out. */
@@ -201,7 +204,8 @@ function fundingBookings(db: Db, accountId: number, noEntry: ReadonlySet<number>
     const rows = db
         .prepare(
             `SELECT t.id, ${BANK_DAY} AS date, t.amount, t.counterparty_name, t.ultimate_party, t.remittance, t.booking_text, t.source, t.declined, t.refund, t.transfer,
-                    t.counter_transaction_id AS counter, t.counter_created, t.counter_match_id, p.account_id AS partner_account, p.counter_match_id AS partner_match
+                    t.counter_transaction_id AS counter, t.counter_created, t.counter_match_id, p.account_id AS partner_account, p.counter_match_id AS partner_match,
+                    t.paid_tx_id, (SELECT pb.id FROM transactions pb WHERE pb.paid_tx_id = t.id AND pb.deleted_at IS NULL LIMIT 1) AS paid_by
              FROM transactions t LEFT JOIN transactions p ON p.id = t.counter_transaction_id
              WHERE t.account_id = ? AND t.deleted_at IS NULL AND t.status = 'booked'
              ORDER BY t.id`,
@@ -213,7 +217,7 @@ function fundingBookings(db: Db, accountId: number, noEntry: ReadonlySet<number>
         if (r.counter_created === 1) {
             // A settlement in the same account is MBM's own; a counter booking of a debit elsewhere is a feature (M3, M8)
             if (r.partner_account === accountId || r.partner_account === null) continue;
-            out.push({ id: r.id, date: r.date, amount: r.amount, counterparty: r.counterparty_name, text: `${r.counterparty_name} ${r.remittance}`, role: "debitCounter", declined: false, statusKnown: true, settledByHand: false });
+            out.push({ id: r.id, date: r.date, amount: r.amount, counterparty: r.counterparty_name, text: `${r.counterparty_name} ${r.remittance}`, role: "debitCounter", declined: false, statusKnown: true, settledByHand: false, paid: r.paid_tx_id });
             continue;
         }
         if (r.source === "manual") continue;
@@ -229,6 +233,7 @@ function fundingBookings(db: Db, accountId: number, noEntry: ReadonlySet<number>
             statusKnown: r.source === "bank",
             // Linked to something else than a booking of the matcher, or the user took its booking away
             settledByHand: (r.counter !== null && r.partner_match === null) || noEntry.has(r.id),
+            paid: r.paid_by,
         });
     }
     return out;
@@ -317,6 +322,8 @@ function assess(db: Db, accountId: number, today: string): Assessment | null {
  * bank balance (a settlement needs one). Returns what changed; null where nothing was to do.
  */
 export function runAccountFunding(db: Db, accountId: number, today = todayIso()): FundingRunSummary | null {
+    // A counter booking whose payment is gone or of another amount pays it no longer
+    checkPaid(db, accountId);
     if (!fundable(db, accountId)) return null;
     return db.transaction(() => {
         const a = assess(db, accountId, today);
@@ -720,6 +727,7 @@ export function fundingOverview(db: Db, accountId: number, userId: number, today
                 repaymentPoints: repayment?.points ?? [],
                 alternatives: r.made_by === "user" ? [] : (c?.alternatives ?? []),
                 neverCredit: c?.neverCredit ?? false,
+                paidBy: c?.paidBy ?? null,
             };
         });
     const unpaired = (a?.result.repayments ?? []).filter((r) => r.paymentId === null).map((r) => ({ repaymentId: r.id, best: r.best }));

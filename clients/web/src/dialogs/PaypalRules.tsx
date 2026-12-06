@@ -42,7 +42,7 @@ export function PaypalRulesDialog({ accountId }: { accountId: number }) {
         ui.close();
         openRuleForm({
             kind: "draft",
-            draft: { name: d.name, query: d.query, categoryId: d.categoryId, edits: [], accountIds: d.accountIds, link: d.link, create: d.create, placeFirst: true, gap: d.gap, note: TEXTS[d.key].note(account.name) },
+            draft: { name: d.name, query: d.query, categoryId: d.categoryId, extracts: d.extracts, edits: [], accountIds: d.accountIds, link: d.link, create: d.create, placeFirst: true, gap: d.gap, note: TEXTS[d.key].note(account.name) },
         });
     };
     const rules = data?.rules.length ?? 0;

@@ -50,6 +50,8 @@ export type TxQueryNode =
     | { k: "autolinked" }
     | { k: "settled" }
     | { k: "declined" }
+    /** A counter booking and the payment it paid (ist:bezahlt). */
+    | { k: "paid" }
     /** Decided by the matcher of the origin of payments with this source (herkunft:). */
     | { k: "origin"; source: TxQueryOrigin }
     /** The matcher left its case open, or would decide it differently today (ist:herkunft-offen). */
@@ -108,6 +110,7 @@ export interface TxQueryTarget {
     autoLinked: boolean;
     settled: boolean;
     declined: boolean;
+    paid: boolean;
     /** The origin the matcher decided for the case of this booking; null without one. */
     origin: TxQueryOrigin | null;
     fundingOpen: boolean;
@@ -163,6 +166,8 @@ export interface TxQueryInput {
     settled?: boolean;
     /** The bank reported this payment as rejected or cancelled (for `ist:abgelehnt`); rules never see it. */
     declined?: boolean;
+    /** A counter booking that paid a payment, or that payment (for `ist:bezahlt`); rules never see it. */
+    paid?: boolean;
     /** Where the money of the case of this booking came from, as the matcher decided (for `herkunft:`); rules never see it. */
     origin?: TxQueryOrigin | null;
     /** The matcher left the case open or would decide it differently today (for `ist:herkunft-offen`); rules never see it. */
@@ -197,6 +202,7 @@ export function toTxQueryTarget(t: TxQueryInput): TxQueryTarget {
         autoLinked: t.autoLinked ?? false,
         settled: t.settled ?? false,
         declined: t.declined ?? false,
+        paid: t.paid ?? false,
         origin: t.origin ?? null,
         fundingOpen: t.fundingOpen ?? false,
         extra: (t.extra ?? []).filter(Boolean).map(foldText),
@@ -262,6 +268,8 @@ function matchTerm(node: Exclude<TxQueryNode, { k: "and" | "or" | "not" }>, t: T
             return t.settled;
         case "declined":
             return t.declined;
+        case "paid":
+            return t.paid;
         case "origin":
             return t.origin === node.source;
         case "fundingOpen":
@@ -529,9 +537,9 @@ const FIELDS_EN: Record<string, QueryField> = {
 const ALL_FIELDS: Record<string, QueryField> = { ...FIELDS, ...FIELDS_EN };
 
 /** German values of `ist:`; for suggestions while typing. */
-export const TX_QUERY_FLAGS = ["neu", "verknüpft", "autoverknüpft", "ausgeglichen", "abgelehnt", "herkunft-offen"] as const;
+export const TX_QUERY_FLAGS = ["neu", "verknüpft", "autoverknüpft", "ausgeglichen", "abgelehnt", "bezahlt", "herkunft-offen"] as const;
 /** All values of `ist:`, folded, in every spelling and in English. */
-const FLAG_VALUES = new Map<string, "unread" | "linked" | "autolinked" | "settled" | "declined" | "fundingOpen">([
+const FLAG_VALUES = new Map<string, "unread" | "linked" | "autolinked" | "settled" | "declined" | "paid" | "fundingOpen">([
     ["neu", "unread"],
     ["new", "unread"],
     ["verknupft", "linked"],
@@ -544,6 +552,8 @@ const FLAG_VALUES = new Map<string, "unread" | "linked" | "autolinked" | "settle
     ["settled", "settled"],
     ["abgelehnt", "declined"],
     ["declined", "declined"],
+    ["bezahlt", "paid"],
+    ["paid", "paid"],
     ["herkunft-offen", "fundingOpen"],
     ["origin-open", "fundingOpen"],
 ]);

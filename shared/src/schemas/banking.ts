@@ -238,6 +238,8 @@ export const Transaction = z.object({
         .boolean()
         .describe("The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"),
     funding: TxFunding.nullable().describe("The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing"),
+    paidTxId: Id.nullable().describe("At a counter booking a rule made with \"Zahlung suchen\": the payment it paid; null otherwise"),
+    paidBy: Id.nullable().describe("At a payment: the counter booking that paid it; null otherwise"),
     counterDropped: z
         .object({ at: Timestamp, accountId: Id.nullable() })
         .nullable()
@@ -669,7 +671,22 @@ export const RuleLink = z
 export type RuleLink = z.infer<typeof RuleLink>;
 
 export const RuleCreate = z
-    .strictObject({ accountId: Id.describe("Account the counter booking goes to; it must accept counter bookings") })
+    .strictObject({
+        accountId: Id.describe("Account the counter booking goes to; it must accept counter bookings"),
+        matchQuery: z
+            .string()
+            .trim()
+            .max(200)
+            .superRefine((v, ctx) => {
+                const r = parseTxQuery(v, { mode: "counter" });
+                if (!r.ok) ctx.addIssue({ code: "custom", message: r.error });
+            })
+            .nullable()
+            .optional()
+            .describe(
+                "\"Zahlung suchen\": search in the target account for the payment the counter booking paid, relative to the counter booking (betrag:gegen, abstand, konto:gleich, {name}); only a single payment is taken. null or missing: none",
+            ),
+    })
     .meta({ id: "RuleCreate" })
     .describe("The action \"Gegenbuchung anlegen\": books the opposite amount of the booking the rule wins in this account and links the two");
 export type RuleCreate = z.infer<typeof RuleCreate>;
@@ -764,6 +781,7 @@ export const PaypalTemplate = z
         query: z.string().describe("Search syntax; with gap mandate it ends in mandat: for the user to fill in"),
         categoryId: Id.nullable().describe("The first category left out of figures, in the order of the tree; null when there is none"),
         accountIds: z.array(Id).nullable().describe("null: all accounts; empty with gap accounts"),
+        extracts: z.array(RuleExtract).describe("Pieces the actions use, e.g. the shop for the payment search"),
         link: RuleLink.nullable(),
         create: RuleCreate.nullable(),
         gap: PaypalTemplateGap.nullable().describe("What the user fills in before the rule can be saved; null: nothing"),
@@ -808,6 +826,7 @@ export const RuleCreateMatch = z
     .object({
         accountId: Id,
         skip: RuleCreateSkip.nullable().describe("null: MBM makes the counter booking"),
+        paid: RuleCounterMatch.nullable().describe("What the search for the payment finds (\"Zahlung suchen\"), relative to the counter booking; null without the search"),
     })
     .describe("What the action \"Gegenbuchung anlegen\" does with a booking");
 export type RuleCreateMatch = z.infer<typeof RuleCreateMatch>;

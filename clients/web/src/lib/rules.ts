@@ -2,12 +2,13 @@
 // this file does not import it. A draft stays in memory only: it holds bank texts, which never go
 // into a URL or the browser's storage.
 
-import type { RuleCreate, RuleEdit, RuleLink } from "@mbm/shared";
+import type { RuleCreate, RuleEdit, RuleExtract, RuleLink } from "@mbm/shared";
 
 export interface RuleDraft {
     name?: string;
     query: string;
     categoryId: number | null;
+    extracts?: RuleExtract[];
     edits: RuleEdit[];
     /** null: all accounts; empty: to be chosen. Missing: all accounts. */
     accountIds?: number[] | null;

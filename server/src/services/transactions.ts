@@ -77,6 +77,10 @@ interface TxRow {
     partner_match: number | null;
     /** JSON of the active decision of the matcher this booking belongs to (FUNDING); null without one. */
     funding_json: string | null;
+    /** At a counter booking: the payment it paid. */
+    paid_tx_id: number | null;
+    /** At a payment: the counter booking that paid it (PAID_BY). */
+    paid_by: number | null;
     is_return: number;
     return_reason: string;
     return_of_id: number | null;
@@ -96,6 +100,8 @@ interface TxRow {
 }
 
 const RETURNED_BY = "(SELECT rb.id FROM transactions rb WHERE rb.return_of_id = t.id AND rb.deleted_at IS NULL) AS returned_by_id";
+/** The counter booking that paid a payment (plans/herkunft-schritt-4b-5-6.md, B). */
+const PAID_BY = "(SELECT pb.id FROM transactions pb WHERE pb.paid_tx_id = t.id AND pb.deleted_at IS NULL LIMIT 1) AS paid_by";
 
 /** The other side of a move between own accounts. */
 const PARTNER =
@@ -137,12 +143,12 @@ const TX_JOINS = `transactions t
     LEFT JOIN transaction_edits er ON er.transaction_id = t.id AND er.field = 'remittance'`;
 
 const TX_SELECT = `
-    SELECT t.*, ${RETURNED_BY}, ${PARTNER}, ${FUNDING}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS}
+    SELECT t.*, ${RETURNED_BY}, ${PAID_BY}, ${PARTNER}, ${FUNDING}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS}
     FROM ${TX_JOINS}`;
 
 /** Like TX_SELECT, with `unread` for the user given as the first parameter; a deleted booking is never new. */
 const TX_SELECT_FOR_USER = `
-    SELECT t.*, ${RETURNED_BY}, ${PARTNER}, ${FUNDING}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS},
+    SELECT t.*, ${RETURNED_BY}, ${PAID_BY}, ${PARTNER}, ${FUNDING}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS},
            (t.deleted_at IS NULL AND EXISTS (SELECT 1 FROM transaction_unread u WHERE u.transaction_id = t.id AND u.user_id = ?)) AS unread
     FROM ${TX_JOINS}`;
 
@@ -229,6 +235,8 @@ export const toTransaction = (r: TxRow): Transaction => ({
     refund: r.refund === 1,
     autoSettled: autoSettledOf(r),
     funding: fundingOf(r),
+    paidTxId: r.paid_tx_id,
+    paidBy: r.paid_by,
     counterDropped: r.counter_dropped_at === null ? null : { at: r.counter_dropped_at, accountId: r.counter_dropped_account_id },
     isReturn: r.is_return === 1,
     returnReason: r.return_reason,
@@ -495,6 +503,10 @@ export function updateTransaction(db: Db, id: number, input: Partial<ManualInput
     const tx = getTransaction(db, id);
     requireLive(tx);
     markCounterEdited(db, id);
+    const moves = (input.amount !== undefined && input.amount !== tx.amount) || (input.bookingDate !== undefined && input.bookingDate !== tx.bookingDate);
+    // A counter booking the user moves, or a payment of another amount, no longer pays or is paid
+    if (tx.paidTxId !== null && moves) unlinkPaid(db, id, false);
+    if (tx.paidBy !== null && input.amount !== undefined && input.amount !== tx.amount) unlinkPaid(db, tx.paidBy, false);
     if (tx.source === "manual") updateManual(db, tx, input);
     else {
         if (MANUAL_ONLY.some((k) => input[k] !== undefined)) throw badRequest("Bei diesem Umsatz lassen sich nur Datum und Betrag ändern.", "not_manual");
@@ -542,7 +554,11 @@ function followCounter(db: Db, tx: Transaction, input: Partial<ManualInput>): vo
     const before = db.prepare("SELECT account_id, amount FROM transactions WHERE id = ? AND source = 'manual'").get(tx.counterTransactionId) as { account_id: number; amount: number } | undefined;
     if (!before) return;
     const amount = -(input.amount ?? tx.amount);
-    db.prepare("UPDATE transactions SET amount = ?, booking_date = ?, value_date = ? WHERE id = ?").run(amount, input.bookingDate ?? tx.bookingDate, input.bookingDate ?? tx.bookingDate, tx.counterTransactionId);
+    // A counter booking that paid a payment stays on its day; of another amount it pays it no longer
+    const paid = db.prepare("SELECT paid_tx_id FROM transactions WHERE id = ? AND paid_tx_id IS NOT NULL").get(tx.counterTransactionId) !== undefined;
+    if (paid && amount !== before.amount) unlinkPaid(db, tx.counterTransactionId, false);
+    if (paid && amount === before.amount) db.prepare("UPDATE transactions SET amount = ? WHERE id = ?").run(amount, tx.counterTransactionId);
+    else db.prepare("UPDATE transactions SET amount = ?, booking_date = ?, value_date = ? WHERE id = ?").run(amount, input.bookingDate ?? tx.bookingDate, input.bookingDate ?? tx.bookingDate, tx.counterTransactionId);
     followAmount(db, tx.counterTransactionId, amount);
     // In an account with a bank balance (PayPal, a settling booking) the balance stays the bank's
     keepBankBalance(db, before.account_id, amount - before.amount);
@@ -701,6 +717,29 @@ export function createCounterByRule(db: Db, txId: number, targetId: number, rule
     if (categoryId !== null)
         db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) SELECT id, ?, amount, 'rule', ? FROM transactions WHERE id = ?").run(categoryId, ruleId, id);
     return id;
+}
+
+// ---------- Counter bookings that paid a payment ----------
+
+/**
+ * Counter booking `counterId` paid payment `paymentId` (plans/herkunft-schritt-4b-5-6.md, B): it moves to the
+ * payment's day, within its account; the balance stays as it is.
+ */
+export function linkPaid(db: Db, counterId: number, paymentId: number): void {
+    db.prepare("UPDATE transactions SET paid_tx_id = ?, booking_date = (SELECT p.booking_date FROM transactions p WHERE p.id = ?) WHERE id = ?").run(paymentId, paymentId, counterId);
+}
+
+/**
+ * Takes the payment of counter booking `counterId` away. It goes back to the day of the booking it
+ * counters, unless the user changed it. `released`: the user took it away, the search never gives
+ * it one again.
+ */
+export function unlinkPaid(db: Db, counterId: number, released: boolean): void {
+    db.prepare(
+        `UPDATE transactions SET paid_tx_id = NULL, paid_released = MAX(paid_released, ?),
+             booking_date = CASE WHEN counter_edited = 0 THEN COALESCE((SELECT o.booking_date FROM transactions o WHERE o.id = transactions.counter_transaction_id), booking_date) ELSE booking_date END
+         WHERE id = ? AND paid_tx_id IS NOT NULL`,
+    ).run(released ? 1 : 0, counterId);
 }
 
 // ---------- Settling with an unknown booking ----------

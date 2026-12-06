@@ -175,8 +175,8 @@ text { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "L
 <rect class="box" x="671" y="346.5" width="178" height="71" rx="7"/>
 <rect class="stripe" x="671" y="346.5" width="5" height="71" rx="2"/>
 <text class="name" x="762" y="367" text-anchor="middle">transactions</text>
-<text class="sub" x="762" y="381" text-anchor="middle">↺ counter_transaction_id,</text>
-<text class="sub" x="762" y="394" text-anchor="middle">return_of_id, funding_of_id</text>
+<text class="sub" x="762" y="381" text-anchor="middle">↺ counter_transaction_id, return_of_id,</text>
+<text class="sub" x="762" y="394" text-anchor="middle">funding_of_id, paid_tx_id</text>
 <text class="sub" x="762" y="407" text-anchor="middle">→ users, funding_decisions</text>
 </g>
 <g class="d-tx">

@@ -244,9 +244,9 @@ describe("a rule run and the sample", () => {
         const [booked] = await on(giro);
         const test = async (body: object) => (await api<RuleTestResult>("POST", "/api/rules/test", { ...cashRule(), ...body })).body;
         const samples = (await test({})).samples;
-        expect(samples.find((s) => s.transactionId === booked!.id)!.create).toEqual({ accountId: cash, skip: null });
-        expect(samples.find((s) => s.transactionId !== booked!.id)!.create).toEqual({ accountId: cash, skip: "pending" });
-        expect((await test({ create: { accountId: giro } })).samples.find((s) => s.transactionId === booked!.id)!.create).toEqual({ accountId: giro, skip: "same_account" });
+        expect(samples.find((s) => s.transactionId === booked!.id)!.create).toEqual({ accountId: cash, skip: null, paid: null });
+        expect(samples.find((s) => s.transactionId !== booked!.id)!.create).toEqual({ accountId: cash, skip: "pending", paid: null });
+        expect((await test({ create: { accountId: giro } })).samples.find((s) => s.transactionId === booked!.id)!.create).toEqual({ accountId: giro, skip: "same_account", paid: null });
         const plain = bankAccount("Bank", false);
         expect((await test({ create: { accountId: plain } })).samples[0]!.create!.skip).toBe("not_allowed");
         await addRule(cashRule());

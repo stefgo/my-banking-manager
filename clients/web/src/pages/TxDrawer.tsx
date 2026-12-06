@@ -52,6 +52,8 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
     const partner = useTxById(tx?.counterTransactionId ?? null);
     const returnLink = tx?.returnOfId ?? tx?.returnedById ?? null;
     const returnPartner = useTxById(returnLink);
+    // The payment a debit's counter booking paid, or that counter booking (plans/herkunft-schritt-4b-5-6.md, B)
+    const paidOther = useTxById(tx?.paidBy ?? tx?.paidTxId ?? null);
     const canTransfer = (useTransferAccounts().data ?? []).length > 0;
     const startTransfer = useStartTransfer();
     const showTx = useShowTx();
@@ -124,6 +126,15 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
         if (!first) setOffer(categoryId);
         else if (first.rule.categoryId === null) setBlockedFor({ tx: tx.id, rule: first.rule.id, name: first.rule.name || first.rule.query });
     };
+
+    /** Takes the payment away from the counter booking; the search never links the two again. */
+    const releasePaid = () =>
+        ui.confirm({
+            title: "Zuordnung lösen?",
+            text: "Die Gegenbuchung kehrt auf den Tag der Abbuchung zurück, die Zahlung bekommt wieder eine Herkunft vom Zuordner. Die Suche der Regel ordnet die beiden nicht wieder zu.",
+            confirm: "Lösen",
+            onConfirm: () => action.succeeds(() => call(routes.releasePaid, { params: { id: tx.id } }), { topics: ["accounts", "transactions", "funding", "activity"], ok: "Zuordnung gelöst" }),
+        });
 
     const row = (k: string, v: React.ReactNode) => (
         <div>
@@ -299,6 +310,26 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                         tx.counterAuto && <span className="muted small" style={{ display: "block" }}>automatisch verknüpft</span>
                                     )}
                                     {tx.counterRole === "created" && tx.counterEdited && <span className="muted small" style={{ display: "block" }}>von Hand geändert</span>}
+                                </>,
+                            )}
+                        {(tx.paidBy !== null || tx.paidTxId !== null) &&
+                            row(
+                                tx.paidBy !== null ? "Bezahlt mit" : "Bezahlt",
+                                <>
+                                    <button className="link" onClick={() => showTx({ id: tx.paidBy ?? tx.paidTxId, accountId: tx.accountId })}>
+                                        {!paidOther
+                                            ? "Umsatz öffnen"
+                                            : tx.paidBy !== null
+                                              ? <>Abbuchung vom {dateText(paidOther.valueDate ?? paidOther.bookingDate)} · <span className="amt">{fmtSigned(paidOther.amount)}</span></>
+                                              : <>Zahlung vom {dateText(paidOther.bookingDate)} an {shownParty(paidOther) || "Unbekannt"} · <span className="amt">{fmtSigned(paidOther.amount)}</span></>}
+                                    </button>
+                                    <button className="link" style={{ marginLeft: 10 }} disabled={action.pending} onClick={releasePaid}>
+                                        <Ic icon={Unlink} size={13} />
+                                        lösen
+                                    </button>
+                                    <span className="muted small" style={{ display: "block" }}>
+                                        {tx.paidBy !== null ? "gefunden durch die Suche der Regel, die die Abbuchung gegenbucht" : "gefunden durch die Suche der Regel; die Gegenbuchung steht auf dem Tag der Zahlung"}
+                                    </span>
                                 </>,
                             )}
                         {!tx.counterTransactionId &&

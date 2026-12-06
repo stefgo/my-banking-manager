@@ -52,6 +52,11 @@ export interface FundingBooking {
      * they deleted what the matcher booked for it. The matcher books nothing for it.
      */
     settledByHand: boolean;
+    /**
+     * Evidence of a debit (plans/paypal-baustein2.md): at a payment, the counter booking that paid it;
+     * at a debitCounter, the payment it paid. null or missing: none.
+     */
+    paid?: number | null;
 }
 
 /** The balance the bank reported on a day (the last fetch of that day). */
@@ -524,6 +529,8 @@ export interface FundingCase {
     fixedId?: number;
     /** The payment never runs on credit (`FundingInput.neverCredit`). */
     neverCredit?: boolean;
+    /** A counter booking paid the payment: the origin "debit" is proven, nothing is weighed. */
+    paidBy?: number;
 }
 
 export interface FundingResult {
@@ -598,8 +605,10 @@ export function runFunding(input: FundingInput): FundingResult {
     const pairKey = (a: number, b: number) => `${a}|${b}`;
     const noRefund = new Set((input.exclude?.refundPairs ?? []).map(([e, p]) => pairKey(e, p)));
     const noRepayment = new Set((input.exclude?.repaymentPairs ?? []).map(([r, p]) => pairKey(r, p)));
-    const noSource = new Set([...(input.exclude?.sources ?? []).map(([p, src]) => `${p}|${src}`), ...[...(input.neverCredit ?? [])].map((p) => `${p}|credit`)]);
     const payments = input.bookings.filter((b) => b.role === "payment" && b.amount < 0);
+    // A payment a debit paid never runs on credit
+    const paidIds = payments.filter((p) => p.paid != null).map((p) => p.id);
+    const noSource = new Set([...(input.exclude?.sources ?? []).map(([p, src]) => `${p}|${src}`), ...[...(input.neverCredit ?? []), ...paidIds].map((p) => `${p}|credit`)]);
     const freePayments = input.startOnly ? [] : payments.filter((p) => !taken.has(p.id));
     // A refund or repayment the bank reported as rejected did not happen: it keeps its settlement (below)
     const refunds = input.bookings.filter((b) => b.role === "refund" && b.amount > 0 && !b.declined && !taken.has(b.id));
@@ -653,7 +662,8 @@ export function runFunding(input: FundingInput): FundingResult {
 
     // ---------- Debit nearby (M3) ----------
     const debitNear = (p: FundingBooking): "shop" | "amount" | "none" | "pending" => {
-        const near = counters.filter((c) => c.amount === -p.amount && dayOf(c.date) - dayOf(p.date) >= -1 && dayOf(c.date) - dayOf(p.date) <= s.waitDays);
+        // A counter booking that paid another payment is no hint for this one
+        const near = counters.filter((c) => c.amount === -p.amount && (c.paid == null || c.paid === p.id) && dayOf(c.date) - dayOf(p.date) >= -1 && dayOf(c.date) - dayOf(p.date) <= s.waitDays);
         if (near.some((c) => namesParty(c.text, p.counterparty))) return "shop";
         if (near.length) return "amount";
         return today - dayOf(p.date) > s.waitDays ? "none" : "pending";
@@ -753,6 +763,28 @@ export function runFunding(input: FundingInput): FundingResult {
         const es = refundsOf.get(p.id) ?? [];
         const rep = repaymentOf.get(p.id);
         if (!p.declined && !es.length && !rep) continue;
+        if (p.paid != null) {
+            // Proven: the debit paid it; nothing to weigh, nothing to book
+            const values = sourceValues(p, es, false);
+            delete values.M3;
+            cases.push({
+                paymentId: p.id,
+                refundIds: es.map((e) => e.id),
+                repaymentId: null,
+                source: "debit",
+                probability: 1,
+                level: "sure",
+                assigned: true,
+                priorOnly: false,
+                values,
+                points: [],
+                alternatives: [],
+                entries: [],
+                before: startEntries(p, es),
+                paidBy: p.paid,
+            });
+            continue;
+        }
         const values = sourceValues(p, es, rep !== undefined);
         const allowed = FUNDING_SOURCES.filter((src) => !noSource.has(`${p.id}|${src}`) && (src === "credit" ? rep !== undefined : src === "settled" ? p.declined || es.length > 0 : true));
         const score = (src: FundingSource) => ln(w.prior[src]) + Object.entries(values).reduce((sum, [k, v]) => sum + ln(w.dist.source[k]?.[src]?.[v] ?? 0), 0);

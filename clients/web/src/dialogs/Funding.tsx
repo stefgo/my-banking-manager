@@ -150,6 +150,7 @@ function CaseRow({ c, byId, fresh }: { c: FundingCaseView; byId: ReadonlyMap<num
     const action = useAction();
     const main = byId.get(c.paymentId ?? c.refundIds[0] ?? -1);
     const repayment = c.repaymentId !== null ? byId.get(c.repaymentId) : undefined;
+    const paidBy = c.paidBy !== null ? byId.get(c.paidBy) : undefined;
     const refunds = c.refundIds.map((id) => byId.get(id));
     const source = c.source ?? "settled";
     const take = (s: FundingSource) =>
@@ -170,6 +171,12 @@ function CaseRow({ c, byId, fresh }: { c: FundingCaseView; byId: ReadonlyMap<num
                             <>
                                 {" · Rückzahlung "}
                                 <TxLink t={repayment} />
+                            </>
+                        )}
+                        {paidBy && (
+                            <>
+                                {" · belegt durch Abbuchung vom "}
+                                <TxLink t={paidBy}>{dateText(paidBy.valueDate ?? paidBy.bookingDate)}</TxLink>
                             </>
                         )}
                         {refunds.length > 0 && <> · {plural(refunds.length, "Erstattung", "Erstattungen")} </>}
@@ -204,6 +211,8 @@ function CaseRow({ c, byId, fresh }: { c: FundingCaseView; byId: ReadonlyMap<num
 }
 
 function Why({ c }: { c: FundingCaseView }) {
+    if (c.paidBy !== null)
+        return <p className="muted small fd-why">Belegt: Die Suche der Regel, die die Abbuchung gegenbucht, hat genau diese Zahlung gefunden. Es gibt nichts zu gewichten und nichts zu buchen.</p>;
     if (c.priorOnly)
         return <p className="muted small fd-why">Kein Merkmal hatte Daten. Der Zuordner bleibt beim Startwissen und bucht wie bisher: abgelehnte Zahlungen und Erstattungen werden ausgeglichen.</p>;
     const others = c.alternatives.filter((a) => a.source !== c.source && a.probability >= 0.01);

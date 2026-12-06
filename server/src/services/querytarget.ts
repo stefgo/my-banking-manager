@@ -35,6 +35,9 @@ export interface QueryRow {
     declined?: string | null;
     /** For `herkunft:` and `ist:herkunft-offen`: the active decision of the matcher of the origin of payments (JSON). */
     funding_json?: string | null;
+    /** For `ist:bezahlt`: the payment a counter booking paid, and the counter booking that paid a payment. */
+    paid_tx_id?: number | null;
+    paid_by?: number | null;
 }
 
 interface Node {
@@ -102,6 +105,7 @@ export function queryTargets(db: Db): (row: QueryRow) => TxQueryTarget {
             // A counter booking MBM made in the same account settles the other side (settlementOf)
             settled: r.counter_transaction_id != null && r.partner_account_id === r.account_id && (r.counter_created === 1 || r.partner_created === 1),
             declined: r.declined === "rejected" || r.declined === "cancelled",
+            paid: r.paid_tx_id != null || r.paid_by != null,
             origin: funding?.source ?? null,
             fundingOpen: !!funding && (funding.open === 1 || funding.stale === 1),
         });

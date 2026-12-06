@@ -368,6 +368,11 @@ components:
                 maximum: 9007199254740991
             - type: "null"
           description: "null: all accounts; empty with gap accounts"
+        extracts:
+          type: array
+          items:
+            $ref: "#/components/schemas/RuleExtract"
+          description: Pieces the actions use, e.g. the shop for the payment search
         link:
           anyOf:
             - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the only other booking its search finds'
@@ -393,6 +398,7 @@ components:
         - query
         - categoryId
         - accountIds
+        - extracts
         - link
         - create
         - gap
@@ -411,6 +417,12 @@ components:
           exclusiveMinimum: 0
           maximum: 9007199254740991
           description: Account the counter booking goes to; it must accept counter bookings
+        matchQuery:
+          description: '"Zahlung suchen": search in the target account for the payment the counter booking paid, relative to the counter booking (betrag:gegen, abstand, konto:gleich, {name}); only a single payment is taken. null or missing: none'
+          anyOf:
+            - type: string
+              maxLength: 200
+            - type: "null"
       required:
         - accountId
       additionalProperties: false
@@ -5788,6 +5800,20 @@ paths:
                               additionalProperties: false
                             - type: "null"
                           description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                        paidTxId:
+                          anyOf:
+                            - type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                        paidBy:
+                          anyOf:
+                            - type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: "At a payment: the counter booking that paid it; null otherwise"
                         counterDropped:
                           anyOf:
                             - type: object
@@ -5949,6 +5975,8 @@ paths:
                         - refund
                         - autoSettled
                         - funding
+                        - paidTxId
+                        - paidBy
                         - counterDropped
                         - isReturn
                         - returnReason
@@ -6270,6 +6298,20 @@ paths:
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                  paidTxId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                  paidBy:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: "At a payment: the counter booking that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -6431,6 +6473,8 @@ paths:
                   - refund
                   - autoSettled
                   - funding
+                  - paidTxId
+                  - paidBy
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -6729,6 +6773,20 @@ paths:
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                  paidTxId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                  paidBy:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: "At a payment: the counter booking that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -6890,6 +6948,8 @@ paths:
                   - refund
                   - autoSettled
                   - funding
+                  - paidTxId
+                  - paidBy
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -7301,6 +7361,20 @@ paths:
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                  paidTxId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                  paidBy:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: "At a payment: the counter booking that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -7462,6 +7536,8 @@ paths:
                   - refund
                   - autoSettled
                   - funding
+                  - paidTxId
+                  - paidBy
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -7901,6 +7977,20 @@ paths:
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                  paidTxId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                  paidBy:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: "At a payment: the counter booking that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -8062,6 +8152,8 @@ paths:
                   - refund
                   - autoSettled
                   - funding
+                  - paidTxId
+                  - paidBy
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -8328,6 +8420,20 @@ paths:
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                  paidTxId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                  paidBy:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: "At a payment: the counter booking that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -8489,6 +8595,8 @@ paths:
                   - refund
                   - autoSettled
                   - funding
+                  - paidTxId
+                  - paidBy
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -8769,6 +8877,20 @@ paths:
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                  paidTxId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                  paidBy:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: "At a payment: the counter booking that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -8930,6 +9052,8 @@ paths:
                   - refund
                   - autoSettled
                   - funding
+                  - paidTxId
+                  - paidBy
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -9244,6 +9368,20 @@ paths:
                           additionalProperties: false
                         - type: "null"
                       description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                    paidTxId:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                      description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                    paidBy:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                      description: "At a payment: the counter booking that paid it; null otherwise"
                     counterDropped:
                       anyOf:
                         - type: object
@@ -9405,6 +9543,8 @@ paths:
                     - refund
                     - autoSettled
                     - funding
+                    - paidTxId
+                    - paidBy
                     - counterDropped
                     - isReturn
                     - returnReason
@@ -9678,6 +9818,20 @@ paths:
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                  paidTxId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                  paidBy:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: "At a payment: the counter booking that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -9839,6 +9993,8 @@ paths:
                   - refund
                   - autoSettled
                   - funding
+                  - paidTxId
+                  - paidBy
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -9851,6 +10007,43 @@ paths:
                   - edits
                   - original
                   - deletedAt
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/transactions/{id}/paid:
+    delete:
+      operationId: releasePaid
+      summary: Take the payment away from the counter booking that paid it, from either side; the search never gives it one again
+      tags:
+        - Transactions
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                required:
+                  - ok
                 additionalProperties: false
         default:
           description: Error
@@ -10112,6 +10305,20 @@ paths:
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                  paidTxId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                  paidBy:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: "At a payment: the counter booking that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -10273,6 +10480,8 @@ paths:
                   - refund
                   - autoSettled
                   - funding
+                  - paidTxId
+                  - paidBy
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -10585,6 +10794,13 @@ paths:
                         neverCredit:
                           type: boolean
                           description: The payment never runs on credit (search in the settings)
+                        paidBy:
+                          anyOf:
+                            - type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: "The counter booking that paid the payment: the origin debit is proven"
                       required:
                         - decisionId
                         - paymentId
@@ -10603,6 +10819,7 @@ paths:
                         - repaymentPoints
                         - alternatives
                         - neverCredit
+                        - paidBy
                       additionalProperties: false
                   unpaired:
                     type: array
@@ -10853,6 +11070,20 @@ paths:
                               additionalProperties: false
                             - type: "null"
                           description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                        paidTxId:
+                          anyOf:
+                            - type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                        paidBy:
+                          anyOf:
+                            - type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: "At a payment: the counter booking that paid it; null otherwise"
                         counterDropped:
                           anyOf:
                             - type: object
@@ -11014,6 +11245,8 @@ paths:
                         - refund
                         - autoSettled
                         - funding
+                        - paidTxId
+                        - paidBy
                         - counterDropped
                         - isReturn
                         - returnReason
@@ -11478,6 +11711,20 @@ paths:
                           additionalProperties: false
                         - type: "null"
                       description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                    paidTxId:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                      description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                    paidBy:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                      description: "At a payment: the counter booking that paid it; null otherwise"
                     counterDropped:
                       anyOf:
                         - type: object
@@ -11639,6 +11886,8 @@ paths:
                     - refund
                     - autoSettled
                     - funding
+                    - paidTxId
+                    - paidBy
                     - counterDropped
                     - isReturn
                     - returnReason
@@ -14847,9 +15096,60 @@ paths:
                                       description: "Why no counter booking is made: has_counter: the booking has one already; pending: not booked yet; returned: a return or given back; same_account: the target is the booking's own account; closed: the target was closed before the booking; not_allowed: the target accepts no counter bookings; zero: amount 0"
                                     - type: "null"
                                   description: "null: MBM makes the counter booking"
+                                paid:
+                                  anyOf:
+                                    - type: object
+                                      properties:
+                                        matches:
+                                          type: integer
+                                          minimum: -9007199254740991
+                                          maximum: 9007199254740991
+                                          description: Bookings the search for the other side finds
+                                        other:
+                                          anyOf:
+                                            - type: object
+                                              properties:
+                                                transactionId:
+                                                  type: integer
+                                                  exclusiveMinimum: 0
+                                                  maximum: 9007199254740991
+                                                accountId:
+                                                  type: integer
+                                                  exclusiveMinimum: 0
+                                                  maximum: 9007199254740991
+                                                bookingDate:
+                                                  type: string
+                                                amount:
+                                                  type: integer
+                                                  minimum: -9007199254740991
+                                                  maximum: 9007199254740991
+                                                counterparty:
+                                                  type: string
+                                                  description: Bank's value
+                                                remittance:
+                                                  type: string
+                                                  description: Bank's value
+                                              required:
+                                                - transactionId
+                                                - accountId
+                                                - bookingDate
+                                                - amount
+                                                - counterparty
+                                                - remittance
+                                              additionalProperties: false
+                                            - type: "null"
+                                          description: The other side when there is exactly one and no other booking finds it as well; nothing is linked otherwise
+                                      required:
+                                        - matches
+                                        - other
+                                      additionalProperties: false
+                                      description: What the action "Mit Gegenbuchung verknüpfen" finds
+                                    - type: "null"
+                                  description: What the search for the payment finds ("Zahlung suchen"), relative to the counter booking; null without the search
                               required:
                                 - accountId
                                 - skip
+                                - paid
                               additionalProperties: false
                               description: What the action "Gegenbuchung anlegen" does with a booking
                             - type: "null"

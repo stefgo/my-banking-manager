@@ -314,6 +314,8 @@ function book(b: Booking): Transaction | null {
         refund: b.refund ?? false,
         autoSettled: false,
         funding: null,
+        paidTxId: null,
+        paidBy: null,
         counterDropped: null,
         isReturn: false,
         returnReason: "",
@@ -584,6 +586,7 @@ export function fundingOverview(accountId: number): FundingOverview {
         repaymentPoints: d.repaymentPoints,
         alternatives: d.alternatives,
         neverCredit: false,
+        paidBy: null,
     }));
     const bookings = own.flatMap((d) => [d.payment, ...d.refunds, d.repayment]).filter((t) => !!t);
     return { enabled: true, cases, unpaired: [], bookings };
@@ -823,7 +826,7 @@ function ruleBooking(t: Transaction): RuleBooking {
 }
 
 /** What "Gegenbuchung anlegen" does with booking `t`, as the server works it out. */
-function createOf(t: Transaction, create: RuleResult["create"]): RuleCreateMatch | null {
+function createOf(t: Transaction, create: RuleResult["create"], paid: RuleResult["paid"] = null): RuleCreateMatch | null {
     if (!create) return null;
     const skip = !accounts.find((a) => a.id === create.accountId)?.acceptsCounters
         ? "not_allowed"
@@ -834,7 +837,22 @@ function createOf(t: Transaction, create: RuleResult["create"]): RuleCreateMatch
             : t.accountId === create.accountId
               ? "same_account"
               : null;
-    return { accountId: create.accountId, skip };
+    return { accountId: create.accountId, skip, paid: skip === null ? paidOf(t, create.accountId, paid) : null };
+}
+
+/** What "Zahlung suchen" finds for the counter booking of `t` in account `accountId`, as services/rulepaid.ts does. */
+function paidOf(t: Transaction, accountId: number, paid: RuleResult["paid"]): RuleCounterMatch | null {
+    if (!paid) return null;
+    const ref = { amount: -t.amount, date: t.bookingDate, accountId, values: paid.values };
+    const found = transactions.filter((c) => c.accountId === accountId && c.amount === t.amount && c.amount < 0 && c.source !== "manual" && c.status === "booked" && matchTxQuery(paid.node, targetOf(c), ref));
+    const side = found[0];
+    return {
+        matches: found.length,
+        other:
+            found.length === 1 && side
+                ? { transactionId: side.id, accountId: side.accountId, bookingDate: side.bookingDate, amount: side.amount, counterparty: side.ultimateParty || side.counterpartyName, remittance: side.remittance }
+                : null,
+    };
 }
 
 /** What the rule's search for the other side finds for booking `t`, as the server works it out. */
@@ -872,7 +890,7 @@ export function testRule(draft: Omit<Rule, "id" | "position" | "active" | "hits"
         result.hits++;
         const first = evaluateRules(upper, booking);
         if (!first) result.wins++;
-        if (samples.length < 5) samples.push({ transactionId: t.id, bookingDate: t.bookingDate, amount: t.amount, counterparty: t.ultimateParty || t.counterpartyName, remittance: t.remittance, values: hit.values, newCounterparty: hit.counterparty, newRemittance: hit.remittance, hit: true, takenBy: first?.rule.id ?? null, counter: counterOf(t, hit.link), create: createOf(t, hit.create) });
+        if (samples.length < 5) samples.push({ transactionId: t.id, bookingDate: t.bookingDate, amount: t.amount, counterparty: t.ultimateParty || t.counterpartyName, remittance: t.remittance, values: hit.values, newCounterparty: hit.counterparty, newRemittance: hit.remittance, hit: true, takenBy: first?.rule.id ?? null, counter: counterOf(t, hit.link), create: createOf(t, hit.create, hit.paid) });
     }
     return { ...result, samples };
 }
@@ -1252,15 +1270,37 @@ export function mandates(): Mandate[] {
     return [{ ...PAYPAL_MANDATE, counterparty: debits[0]!.counterpartyName, accountId: GIRO, count: debits.length, first: days[0]!, last: days.at(-1)! }];
 }
 
+const PAID_SEARCH = "konto:gleich gegenseite:{haendler} betrag:gegen abstand>=-13 abstand<=1";
+
 /** The rule drafts of the PayPal account, as services/paypal.ts makes them. */
 export function paypalTemplates(accountId: number): PaypalTemplates {
     const name = accounts.find((a) => a.id === accountId)!.name;
     const categoryId = cat("Umbuchung");
     return {
         templates: [
-            { key: "debits", name: `${name}: Lastschriften`, query: "gegenseite:paypal <-0 mandat:", categoryId, accountIds: null, link: null, create: { accountId }, gap: "mandate" },
-            { key: "card", name: `${name}: Kreditkarte`, query: "paypal", categoryId, accountIds: [], link: null, create: { accountId }, gap: "accounts" },
-            { key: "payouts", name: `${name}: Auszahlungen`, query: 'umsatzart:"Auszahlung auf Bankkonto"', categoryId, accountIds: [accountId], link: { query: "konto:anders gegenseite:paypal abstand>=0 abstand<=8" }, create: null, gap: null },
+            {
+                key: "debits",
+                name: `${name}: Lastschriften`,
+                query: "gegenseite:paypal <-0 mandat:",
+                categoryId,
+                accountIds: null,
+                extracts: [{ id: "a", input: { field: "remittance" }, type: "pattern", pattern: "Ihr Einkauf bei {haendler:wort}" }],
+                link: null,
+                create: { accountId, matchQuery: PAID_SEARCH },
+                gap: "mandate",
+            },
+            {
+                key: "card",
+                name: `${name}: Kreditkarte`,
+                query: "paypal",
+                categoryId,
+                accountIds: [],
+                extracts: [{ id: "a", input: { field: "party" }, type: "pattern", pattern: "PAYPAL \\*{haendler:wort}" }],
+                link: null,
+                create: { accountId, matchQuery: PAID_SEARCH },
+                gap: "accounts",
+            },
+            { key: "payouts", name: `${name}: Auszahlungen`, query: 'umsatzart:"Auszahlung auf Bankkonto"', categoryId, accountIds: [accountId], extracts: [], link: { query: "konto:anders gegenseite:paypal abstand>=0 abstand<=8" }, create: null, gap: null },
         ],
         rules: rules.filter((r) => r.create?.accountId === accountId).map((r) => r.id),
     };
