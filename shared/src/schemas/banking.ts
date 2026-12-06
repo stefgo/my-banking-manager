@@ -111,8 +111,36 @@ export const Account = z.object({
     createdAt: Timestamp,
     info: AccountInfo,
     acceptsCounters: z.boolean().describe("MBM may book counter bookings here (by hand or by the rule action \"Gegenbuchung anlegen\"): always for offline accounts, for bank accounts only where the server allows it"),
+    unproven: Cents.describe("Cents the bookings do not explain in the sections of the reconciliation with the bank's balance that count; 0 without a balance history"),
 });
 export type Account = z.infer<typeof Account>;
+
+export const ReconcileSectionView = z
+    .object({
+        from: IsoDate.describe("Day of the balance before; its bookings belong to the section before"),
+        to: IsoDate.describe("Day of the balance at the end; its bookings belong to this section"),
+        startBalance: Cents,
+        endBalance: Cents,
+        booked: Cents.describe("Sum of the booked bookings with a bank day in (from, to]"),
+        count: z.number().int(),
+        diff: Cents.describe("endBalance − startBalance − booked"),
+        rest: Cents.describe("What is left of diff once opposite differences at most 13 days apart cancelled out"),
+        status: z.enum(["pending", "proven", "unproven", "overproven"]).describe("pending: younger than 13 days; proven: rest 0; unproven: rest positive; overproven: rest negative"),
+        gap: z.boolean().describe("The matcher saw a gap over the amount of a payment in it"),
+    })
+    .meta({ id: "ReconcileSection" });
+export type ReconcileSectionView = z.infer<typeof ReconcileSectionView>;
+export const Reconciliation = z
+    .object({
+        accountId: Id,
+        sections: z.array(ReconcileSectionView).describe("Newest first"),
+        unproven: Cents.describe("Sum of the rests of the unproven sections"),
+        overproven: Cents.describe("Sum of the rests of the overproven sections, as a positive amount"),
+        pending: z.number().int().describe("Sections still pending"),
+    })
+    .meta({ id: "Reconciliation" })
+    .describe("The bank's balance against the bookings, between every two days with a balance");
+export type Reconciliation = z.infer<typeof Reconciliation>;
 
 /** An offline account has no bank access: its bookings are entered or imported, never fetched. */
 export const isOffline = (account: Pick<Account, "connectionId">): boolean => account.connectionId === null;
@@ -161,6 +189,26 @@ export const CategorySource = z.enum(["rule", "manual", "auto"]);
 /** A payment the bank reported as rejected or cancelled and that MBM keeps as booked all the same. */
 export const Declined = z.enum(["rejected", "cancelled"]);
 export type Declined = z.infer<typeof Declined>;
+
+/** Where the money of a payment came from (plans/herkunft-zuordner.md). */
+export const FundingOrigin = z.enum(["credit", "balance", "debit", "settled"]);
+export const FundingLevelSchema = z.enum(["sure", "likely", "possible", "low"]);
+
+/** What the matcher decided about a booking: as the payment, a refund or repayment of it, or as its credit or settlement. */
+export const TxFunding = z.object({
+    decisionId: Id,
+    role: z.enum(["payment", "refund", "repayment", "booking"]).describe("booking: a credit or settlement the matcher booked"),
+    source: FundingOrigin.nullable().describe("null: a repayment the user said has no purchase"),
+    madeBy: z.enum(["auto", "user"]),
+    level: FundingLevelSchema.describe("How sure the matcher was; sure for the user's decisions"),
+    open: z.boolean().describe("Not sure enough: source is a proposal, MBM books as before (0033)"),
+    stale: z.boolean().describe("The matcher would decide otherwise today, though not sure enough to change it"),
+    paymentId: Id.nullable(),
+    repaymentId: Id.nullable(),
+    refundIds: z.array(Id),
+    overdueDays: z.number().int().nullable().describe("A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"),
+});
+export type TxFunding = z.infer<typeof TxFunding>;
 
 export const TxEditField = z.enum(["counterparty", "remittance"]);
 export type TxEditField = z.infer<typeof TxEditField>;
@@ -218,6 +266,9 @@ export const Transaction = z.object({
     autoSettled: z
         .boolean()
         .describe("The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"),
+    funding: TxFunding.nullable().describe("The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing"),
+    paidTxId: Id.nullable().describe("At a counter booking a rule made with \"Zahlung suchen\": the payment it paid; null otherwise"),
+    paidBy: Id.nullable().describe("At a payment: the counter booking that paid it; null otherwise"),
     counterDropped: z
         .object({ at: Timestamp, accountId: Id.nullable() })
         .nullable()
@@ -649,7 +700,22 @@ export const RuleLink = z
 export type RuleLink = z.infer<typeof RuleLink>;
 
 export const RuleCreate = z
-    .strictObject({ accountId: Id.describe("Account the counter booking goes to; it must accept counter bookings") })
+    .strictObject({
+        accountId: Id.describe("Account the counter booking goes to; it must accept counter bookings"),
+        matchQuery: z
+            .string()
+            .trim()
+            .max(200)
+            .superRefine((v, ctx) => {
+                const r = parseTxQuery(v, { mode: "counter" });
+                if (!r.ok) ctx.addIssue({ code: "custom", message: r.error });
+            })
+            .nullable()
+            .optional()
+            .describe(
+                "\"Zahlung suchen\": search in the target account for the payment the counter booking paid, relative to the counter booking (betrag:gegen, abstand, konto:gleich, {name}); only a single payment is taken. null or missing: none",
+            ),
+    })
     .meta({ id: "RuleCreate" })
     .describe("The action \"Gegenbuchung anlegen\": books the opposite amount of the booking the rule wins in this account and links the two");
 export type RuleCreate = z.infer<typeof RuleCreate>;
@@ -744,6 +810,7 @@ export const PaypalTemplate = z
         query: z.string().describe("Search syntax; with gap mandate it ends in mandat: for the user to fill in"),
         categoryId: Id.nullable().describe("The first category left out of figures, in the order of the tree; null when there is none"),
         accountIds: z.array(Id).nullable().describe("null: all accounts; empty with gap accounts"),
+        extracts: z.array(RuleExtract).describe("Pieces the actions use, e.g. the shop for the payment search"),
         link: RuleLink.nullable(),
         create: RuleCreate.nullable(),
         gap: PaypalTemplateGap.nullable().describe("What the user fills in before the rule can be saved; null: nothing"),
@@ -788,6 +855,7 @@ export const RuleCreateMatch = z
     .object({
         accountId: Id,
         skip: RuleCreateSkip.nullable().describe("null: MBM makes the counter booking"),
+        paid: RuleCounterMatch.nullable().describe("What the search for the payment finds (\"Zahlung suchen\"), relative to the counter booking; null without the search"),
     })
     .describe("What the action \"Gegenbuchung anlegen\" does with a booking");
 export type RuleCreateMatch = z.infer<typeof RuleCreateMatch>;

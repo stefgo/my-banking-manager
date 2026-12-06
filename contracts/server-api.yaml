@@ -368,6 +368,11 @@ components:
                 maximum: 9007199254740991
             - type: "null"
           description: "null: all accounts; empty with gap accounts"
+        extracts:
+          type: array
+          items:
+            $ref: "#/components/schemas/RuleExtract"
+          description: Pieces the actions use, e.g. the shop for the payment search
         link:
           anyOf:
             - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the only other booking its search finds'
@@ -393,9 +398,103 @@ components:
         - query
         - categoryId
         - accountIds
+        - extracts
         - link
         - create
         - gap
+      additionalProperties: false
+    ReconcileSection:
+      type: object
+      properties:
+        from:
+          type: string
+          description: Day of the balance before; its bookings belong to the section before
+        to:
+          type: string
+          description: Day of the balance at the end; its bookings belong to this section
+        startBalance:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+        endBalance:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+        booked:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+          description: Sum of the booked bookings with a bank day in (from, to]
+        count:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+        diff:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+          description: endBalance − startBalance − booked
+        rest:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+          description: What is left of diff once opposite differences at most 13 days apart cancelled out
+        status:
+          type: string
+          enum:
+            - pending
+            - proven
+            - unproven
+            - overproven
+          description: "pending: younger than 13 days; proven: rest 0; unproven: rest positive; overproven: rest negative"
+        gap:
+          type: boolean
+          description: The matcher saw a gap over the amount of a payment in it
+      required:
+        - from
+        - to
+        - startBalance
+        - endBalance
+        - booked
+        - count
+        - diff
+        - rest
+        - status
+        - gap
+      additionalProperties: false
+    Reconciliation:
+      type: object
+      properties:
+        accountId:
+          type: integer
+          exclusiveMinimum: 0
+          maximum: 9007199254740991
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReconcileSection"
+          description: Newest first
+        unproven:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+          description: Sum of the rests of the unproven sections
+        overproven:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+          description: Sum of the rests of the overproven sections, as a positive amount
+        pending:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+          description: Sections still pending
+      required:
+        - accountId
+        - sections
+        - unproven
+        - overproven
+        - pending
       additionalProperties: false
     ReferenceKind:
       type: string
@@ -411,6 +510,12 @@ components:
           exclusiveMinimum: 0
           maximum: 9007199254740991
           description: Account the counter booking goes to; it must accept counter bookings
+        matchQuery:
+          description: '"Zahlung suchen": search in the target account for the payment the counter booking paid, relative to the counter booking (betrag:gegen, abstand, konto:gleich, {name}); only a single payment is taken. null or missing: none'
+          anyOf:
+            - type: string
+              maxLength: 200
+            - type: "null"
       required:
         - accountId
       additionalProperties: false
@@ -3560,6 +3665,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /api/accounts/{id}/reconciliation:
+    get:
+      operationId: reconciliation
+      summary: "The bank's balance against the bookings of an account: sections between two days with a balance, what is left over and its status"
+      tags:
+        - Accounts
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                description: The bank's balance against the bookings, between every two days with a balance
+                $ref: "#/components/schemas/Reconciliation"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/account-tree/move:
     post:
       operationId: moveTreeNode
@@ -3868,6 +4004,11 @@ paths:
                     acceptsCounters:
                       type: boolean
                       description: 'MBM may book counter bookings here (by hand or by the rule action "Gegenbuchung anlegen"): always for offline accounts, for bank accounts only where the server allows it'
+                    unproven:
+                      type: integer
+                      minimum: -9007199254740991
+                      maximum: 9007199254740991
+                      description: Cents the bookings do not explain in the sections of the reconciliation with the bank's balance that count; 0 without a balance history
                   required:
                     - id
                     - kind
@@ -3890,6 +4031,7 @@ paths:
                     - createdAt
                     - info
                     - acceptsCounters
+                    - unproven
                   additionalProperties: false
         default:
           description: Error
@@ -4262,6 +4404,11 @@ paths:
                   acceptsCounters:
                     type: boolean
                     description: 'MBM may book counter bookings here (by hand or by the rule action "Gegenbuchung anlegen"): always for offline accounts, for bank accounts only where the server allows it'
+                  unproven:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: Cents the bookings do not explain in the sections of the reconciliation with the bank's balance that count; 0 without a balance history
                 required:
                   - id
                   - kind
@@ -4284,6 +4431,7 @@ paths:
                   - createdAt
                   - info
                   - acceptsCounters
+                  - unproven
                 additionalProperties: false
         default:
           description: Error
@@ -4708,6 +4856,11 @@ paths:
                   acceptsCounters:
                     type: boolean
                     description: 'MBM may book counter bookings here (by hand or by the rule action "Gegenbuchung anlegen"): always for offline accounts, for bank accounts only where the server allows it'
+                  unproven:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: Cents the bookings do not explain in the sections of the reconciliation with the bank's balance that count; 0 without a balance history
                 required:
                   - id
                   - kind
@@ -4730,6 +4883,7 @@ paths:
                   - createdAt
                   - info
                   - acceptsCounters
+                  - unproven
                 additionalProperties: false
         default:
           description: Error
@@ -5039,6 +5193,11 @@ paths:
                   acceptsCounters:
                     type: boolean
                     description: 'MBM may book counter bookings here (by hand or by the rule action "Gegenbuchung anlegen"): always for offline accounts, for bank accounts only where the server allows it'
+                  unproven:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: Cents the bookings do not explain in the sections of the reconciliation with the bank's balance that count; 0 without a balance history
                 required:
                   - id
                   - kind
@@ -5061,6 +5220,7 @@ paths:
                   - createdAt
                   - info
                   - acceptsCounters
+                  - unproven
                 additionalProperties: false
         default:
           description: Error
@@ -5322,6 +5482,11 @@ paths:
                   acceptsCounters:
                     type: boolean
                     description: 'MBM may book counter bookings here (by hand or by the rule action "Gegenbuchung anlegen"): always for offline accounts, for bank accounts only where the server allows it'
+                  unproven:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: Cents the bookings do not explain in the sections of the reconciliation with the bank's balance that count; 0 without a balance history
                 required:
                   - id
                   - kind
@@ -5344,6 +5509,7 @@ paths:
                   - createdAt
                   - info
                   - acceptsCounters
+                  - unproven
                 additionalProperties: false
         default:
           description: Error
@@ -5711,6 +5877,105 @@ paths:
                         autoSettled:
                           type: boolean
                           description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                        funding:
+                          anyOf:
+                            - type: object
+                              properties:
+                                decisionId:
+                                  type: integer
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                role:
+                                  type: string
+                                  enum:
+                                    - payment
+                                    - refund
+                                    - repayment
+                                    - booking
+                                  description: "booking: a credit or settlement the matcher booked"
+                                source:
+                                  anyOf:
+                                    - type: string
+                                      enum:
+                                        - credit
+                                        - balance
+                                        - debit
+                                        - settled
+                                    - type: "null"
+                                  description: "null: a repayment the user said has no purchase"
+                                madeBy:
+                                  type: string
+                                  enum:
+                                    - auto
+                                    - user
+                                level:
+                                  type: string
+                                  enum:
+                                    - sure
+                                    - likely
+                                    - possible
+                                    - low
+                                  description: How sure the matcher was; sure for the user's decisions
+                                open:
+                                  type: boolean
+                                  description: "Not sure enough: source is a proposal, MBM books as before (0033)"
+                                stale:
+                                  type: boolean
+                                  description: The matcher would decide otherwise today, though not sure enough to change it
+                                paymentId:
+                                  anyOf:
+                                    - type: integer
+                                      exclusiveMinimum: 0
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                repaymentId:
+                                  anyOf:
+                                    - type: integer
+                                      exclusiveMinimum: 0
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                refundIds:
+                                  type: array
+                                  items:
+                                    type: integer
+                                    exclusiveMinimum: 0
+                                    maximum: 9007199254740991
+                                overdueDays:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                  description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
+                              required:
+                                - decisionId
+                                - role
+                                - source
+                                - madeBy
+                                - level
+                                - open
+                                - stale
+                                - paymentId
+                                - repaymentId
+                                - refundIds
+                                - overdueDays
+                              additionalProperties: false
+                            - type: "null"
+                          description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                        paidTxId:
+                          anyOf:
+                            - type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                        paidBy:
+                          anyOf:
+                            - type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: "At a payment: the counter booking that paid it; null otherwise"
                         counterDropped:
                           anyOf:
                             - type: object
@@ -5871,6 +6136,9 @@ paths:
                         - declined
                         - refund
                         - autoSettled
+                        - funding
+                        - paidTxId
+                        - paidBy
                         - counterDropped
                         - isReturn
                         - returnReason
@@ -6115,6 +6383,105 @@ paths:
                   autoSettled:
                     type: boolean
                     description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                  funding:
+                    anyOf:
+                      - type: object
+                        properties:
+                          decisionId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          role:
+                            type: string
+                            enum:
+                              - payment
+                              - refund
+                              - repayment
+                              - booking
+                            description: "booking: a credit or settlement the matcher booked"
+                          source:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - credit
+                                  - balance
+                                  - debit
+                                  - settled
+                              - type: "null"
+                            description: "null: a repayment the user said has no purchase"
+                          madeBy:
+                            type: string
+                            enum:
+                              - auto
+                              - user
+                          level:
+                            type: string
+                            enum:
+                              - sure
+                              - likely
+                              - possible
+                              - low
+                            description: How sure the matcher was; sure for the user's decisions
+                          open:
+                            type: boolean
+                            description: "Not sure enough: source is a proposal, MBM books as before (0033)"
+                          stale:
+                            type: boolean
+                            description: The matcher would decide otherwise today, though not sure enough to change it
+                          paymentId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                          repaymentId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                          refundIds:
+                            type: array
+                            items:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                          overdueDays:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                            description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
+                        required:
+                          - decisionId
+                          - role
+                          - source
+                          - madeBy
+                          - level
+                          - open
+                          - stale
+                          - paymentId
+                          - repaymentId
+                          - refundIds
+                          - overdueDays
+                        additionalProperties: false
+                      - type: "null"
+                    description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                  paidTxId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                  paidBy:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: "At a payment: the counter booking that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -6275,6 +6642,9 @@ paths:
                   - declined
                   - refund
                   - autoSettled
+                  - funding
+                  - paidTxId
+                  - paidBy
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -6496,6 +6866,105 @@ paths:
                   autoSettled:
                     type: boolean
                     description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                  funding:
+                    anyOf:
+                      - type: object
+                        properties:
+                          decisionId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          role:
+                            type: string
+                            enum:
+                              - payment
+                              - refund
+                              - repayment
+                              - booking
+                            description: "booking: a credit or settlement the matcher booked"
+                          source:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - credit
+                                  - balance
+                                  - debit
+                                  - settled
+                              - type: "null"
+                            description: "null: a repayment the user said has no purchase"
+                          madeBy:
+                            type: string
+                            enum:
+                              - auto
+                              - user
+                          level:
+                            type: string
+                            enum:
+                              - sure
+                              - likely
+                              - possible
+                              - low
+                            description: How sure the matcher was; sure for the user's decisions
+                          open:
+                            type: boolean
+                            description: "Not sure enough: source is a proposal, MBM books as before (0033)"
+                          stale:
+                            type: boolean
+                            description: The matcher would decide otherwise today, though not sure enough to change it
+                          paymentId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                          repaymentId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                          refundIds:
+                            type: array
+                            items:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                          overdueDays:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                            description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
+                        required:
+                          - decisionId
+                          - role
+                          - source
+                          - madeBy
+                          - level
+                          - open
+                          - stale
+                          - paymentId
+                          - repaymentId
+                          - refundIds
+                          - overdueDays
+                        additionalProperties: false
+                      - type: "null"
+                    description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                  paidTxId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                  paidBy:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: "At a payment: the counter booking that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -6656,6 +7125,9 @@ paths:
                   - declined
                   - refund
                   - autoSettled
+                  - funding
+                  - paidTxId
+                  - paidBy
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -6990,6 +7462,105 @@ paths:
                   autoSettled:
                     type: boolean
                     description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                  funding:
+                    anyOf:
+                      - type: object
+                        properties:
+                          decisionId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          role:
+                            type: string
+                            enum:
+                              - payment
+                              - refund
+                              - repayment
+                              - booking
+                            description: "booking: a credit or settlement the matcher booked"
+                          source:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - credit
+                                  - balance
+                                  - debit
+                                  - settled
+                              - type: "null"
+                            description: "null: a repayment the user said has no purchase"
+                          madeBy:
+                            type: string
+                            enum:
+                              - auto
+                              - user
+                          level:
+                            type: string
+                            enum:
+                              - sure
+                              - likely
+                              - possible
+                              - low
+                            description: How sure the matcher was; sure for the user's decisions
+                          open:
+                            type: boolean
+                            description: "Not sure enough: source is a proposal, MBM books as before (0033)"
+                          stale:
+                            type: boolean
+                            description: The matcher would decide otherwise today, though not sure enough to change it
+                          paymentId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                          repaymentId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                          refundIds:
+                            type: array
+                            items:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                          overdueDays:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                            description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
+                        required:
+                          - decisionId
+                          - role
+                          - source
+                          - madeBy
+                          - level
+                          - open
+                          - stale
+                          - paymentId
+                          - repaymentId
+                          - refundIds
+                          - overdueDays
+                        additionalProperties: false
+                      - type: "null"
+                    description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                  paidTxId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                  paidBy:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: "At a payment: the counter booking that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -7150,6 +7721,9 @@ paths:
                   - declined
                   - refund
                   - autoSettled
+                  - funding
+                  - paidTxId
+                  - paidBy
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -7512,6 +8086,105 @@ paths:
                   autoSettled:
                     type: boolean
                     description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                  funding:
+                    anyOf:
+                      - type: object
+                        properties:
+                          decisionId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          role:
+                            type: string
+                            enum:
+                              - payment
+                              - refund
+                              - repayment
+                              - booking
+                            description: "booking: a credit or settlement the matcher booked"
+                          source:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - credit
+                                  - balance
+                                  - debit
+                                  - settled
+                              - type: "null"
+                            description: "null: a repayment the user said has no purchase"
+                          madeBy:
+                            type: string
+                            enum:
+                              - auto
+                              - user
+                          level:
+                            type: string
+                            enum:
+                              - sure
+                              - likely
+                              - possible
+                              - low
+                            description: How sure the matcher was; sure for the user's decisions
+                          open:
+                            type: boolean
+                            description: "Not sure enough: source is a proposal, MBM books as before (0033)"
+                          stale:
+                            type: boolean
+                            description: The matcher would decide otherwise today, though not sure enough to change it
+                          paymentId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                          repaymentId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                          refundIds:
+                            type: array
+                            items:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                          overdueDays:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                            description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
+                        required:
+                          - decisionId
+                          - role
+                          - source
+                          - madeBy
+                          - level
+                          - open
+                          - stale
+                          - paymentId
+                          - repaymentId
+                          - refundIds
+                          - overdueDays
+                        additionalProperties: false
+                      - type: "null"
+                    description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                  paidTxId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                  paidBy:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: "At a payment: the counter booking that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -7672,6 +8345,9 @@ paths:
                   - declined
                   - refund
                   - autoSettled
+                  - funding
+                  - paidTxId
+                  - paidBy
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -7861,6 +8537,105 @@ paths:
                   autoSettled:
                     type: boolean
                     description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                  funding:
+                    anyOf:
+                      - type: object
+                        properties:
+                          decisionId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          role:
+                            type: string
+                            enum:
+                              - payment
+                              - refund
+                              - repayment
+                              - booking
+                            description: "booking: a credit or settlement the matcher booked"
+                          source:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - credit
+                                  - balance
+                                  - debit
+                                  - settled
+                              - type: "null"
+                            description: "null: a repayment the user said has no purchase"
+                          madeBy:
+                            type: string
+                            enum:
+                              - auto
+                              - user
+                          level:
+                            type: string
+                            enum:
+                              - sure
+                              - likely
+                              - possible
+                              - low
+                            description: How sure the matcher was; sure for the user's decisions
+                          open:
+                            type: boolean
+                            description: "Not sure enough: source is a proposal, MBM books as before (0033)"
+                          stale:
+                            type: boolean
+                            description: The matcher would decide otherwise today, though not sure enough to change it
+                          paymentId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                          repaymentId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                          refundIds:
+                            type: array
+                            items:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                          overdueDays:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                            description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
+                        required:
+                          - decisionId
+                          - role
+                          - source
+                          - madeBy
+                          - level
+                          - open
+                          - stale
+                          - paymentId
+                          - repaymentId
+                          - refundIds
+                          - overdueDays
+                        additionalProperties: false
+                      - type: "null"
+                    description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                  paidTxId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                  paidBy:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: "At a payment: the counter booking that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -8021,6 +8796,9 @@ paths:
                   - declined
                   - refund
                   - autoSettled
+                  - funding
+                  - paidTxId
+                  - paidBy
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -8224,6 +9002,105 @@ paths:
                   autoSettled:
                     type: boolean
                     description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                  funding:
+                    anyOf:
+                      - type: object
+                        properties:
+                          decisionId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          role:
+                            type: string
+                            enum:
+                              - payment
+                              - refund
+                              - repayment
+                              - booking
+                            description: "booking: a credit or settlement the matcher booked"
+                          source:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - credit
+                                  - balance
+                                  - debit
+                                  - settled
+                              - type: "null"
+                            description: "null: a repayment the user said has no purchase"
+                          madeBy:
+                            type: string
+                            enum:
+                              - auto
+                              - user
+                          level:
+                            type: string
+                            enum:
+                              - sure
+                              - likely
+                              - possible
+                              - low
+                            description: How sure the matcher was; sure for the user's decisions
+                          open:
+                            type: boolean
+                            description: "Not sure enough: source is a proposal, MBM books as before (0033)"
+                          stale:
+                            type: boolean
+                            description: The matcher would decide otherwise today, though not sure enough to change it
+                          paymentId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                          repaymentId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                          refundIds:
+                            type: array
+                            items:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                          overdueDays:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                            description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
+                        required:
+                          - decisionId
+                          - role
+                          - source
+                          - madeBy
+                          - level
+                          - open
+                          - stale
+                          - paymentId
+                          - repaymentId
+                          - refundIds
+                          - overdueDays
+                        additionalProperties: false
+                      - type: "null"
+                    description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                  paidTxId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                  paidBy:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: "At a payment: the counter booking that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -8384,6 +9261,9 @@ paths:
                   - declined
                   - refund
                   - autoSettled
+                  - funding
+                  - paidTxId
+                  - paidBy
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -8621,6 +9501,105 @@ paths:
                     autoSettled:
                       type: boolean
                       description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                    funding:
+                      anyOf:
+                        - type: object
+                          properties:
+                            decisionId:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            role:
+                              type: string
+                              enum:
+                                - payment
+                                - refund
+                                - repayment
+                                - booking
+                              description: "booking: a credit or settlement the matcher booked"
+                            source:
+                              anyOf:
+                                - type: string
+                                  enum:
+                                    - credit
+                                    - balance
+                                    - debit
+                                    - settled
+                                - type: "null"
+                              description: "null: a repayment the user said has no purchase"
+                            madeBy:
+                              type: string
+                              enum:
+                                - auto
+                                - user
+                            level:
+                              type: string
+                              enum:
+                                - sure
+                                - likely
+                                - possible
+                                - low
+                              description: How sure the matcher was; sure for the user's decisions
+                            open:
+                              type: boolean
+                              description: "Not sure enough: source is a proposal, MBM books as before (0033)"
+                            stale:
+                              type: boolean
+                              description: The matcher would decide otherwise today, though not sure enough to change it
+                            paymentId:
+                              anyOf:
+                                - type: integer
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                - type: "null"
+                            repaymentId:
+                              anyOf:
+                                - type: integer
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                - type: "null"
+                            refundIds:
+                              type: array
+                              items:
+                                type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                            overdueDays:
+                              anyOf:
+                                - type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                - type: "null"
+                              description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
+                          required:
+                            - decisionId
+                            - role
+                            - source
+                            - madeBy
+                            - level
+                            - open
+                            - stale
+                            - paymentId
+                            - repaymentId
+                            - refundIds
+                            - overdueDays
+                          additionalProperties: false
+                        - type: "null"
+                      description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                    paidTxId:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                      description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                    paidBy:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                      description: "At a payment: the counter booking that paid it; null otherwise"
                     counterDropped:
                       anyOf:
                         - type: object
@@ -8781,6 +9760,9 @@ paths:
                     - declined
                     - refund
                     - autoSettled
+                    - funding
+                    - paidTxId
+                    - paidBy
                     - counterDropped
                     - isReturn
                     - returnReason
@@ -8977,6 +9959,105 @@ paths:
                   autoSettled:
                     type: boolean
                     description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                  funding:
+                    anyOf:
+                      - type: object
+                        properties:
+                          decisionId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          role:
+                            type: string
+                            enum:
+                              - payment
+                              - refund
+                              - repayment
+                              - booking
+                            description: "booking: a credit or settlement the matcher booked"
+                          source:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - credit
+                                  - balance
+                                  - debit
+                                  - settled
+                              - type: "null"
+                            description: "null: a repayment the user said has no purchase"
+                          madeBy:
+                            type: string
+                            enum:
+                              - auto
+                              - user
+                          level:
+                            type: string
+                            enum:
+                              - sure
+                              - likely
+                              - possible
+                              - low
+                            description: How sure the matcher was; sure for the user's decisions
+                          open:
+                            type: boolean
+                            description: "Not sure enough: source is a proposal, MBM books as before (0033)"
+                          stale:
+                            type: boolean
+                            description: The matcher would decide otherwise today, though not sure enough to change it
+                          paymentId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                          repaymentId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                          refundIds:
+                            type: array
+                            items:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                          overdueDays:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                            description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
+                        required:
+                          - decisionId
+                          - role
+                          - source
+                          - madeBy
+                          - level
+                          - open
+                          - stale
+                          - paymentId
+                          - repaymentId
+                          - refundIds
+                          - overdueDays
+                        additionalProperties: false
+                      - type: "null"
+                    description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                  paidTxId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                  paidBy:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: "At a payment: the counter booking that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -9137,6 +10218,9 @@ paths:
                   - declined
                   - refund
                   - autoSettled
+                  - funding
+                  - paidTxId
+                  - paidBy
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -9149,6 +10233,43 @@ paths:
                   - edits
                   - original
                   - deletedAt
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/transactions/{id}/paid:
+    delete:
+      operationId: releasePaid
+      summary: Take the payment away from the counter booking that paid it, from either side; the search never gives it one again
+      tags:
+        - Transactions
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                required:
+                  - ok
                 additionalProperties: false
         default:
           description: Error
@@ -9333,6 +10454,105 @@ paths:
                   autoSettled:
                     type: boolean
                     description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                  funding:
+                    anyOf:
+                      - type: object
+                        properties:
+                          decisionId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          role:
+                            type: string
+                            enum:
+                              - payment
+                              - refund
+                              - repayment
+                              - booking
+                            description: "booking: a credit or settlement the matcher booked"
+                          source:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - credit
+                                  - balance
+                                  - debit
+                                  - settled
+                              - type: "null"
+                            description: "null: a repayment the user said has no purchase"
+                          madeBy:
+                            type: string
+                            enum:
+                              - auto
+                              - user
+                          level:
+                            type: string
+                            enum:
+                              - sure
+                              - likely
+                              - possible
+                              - low
+                            description: How sure the matcher was; sure for the user's decisions
+                          open:
+                            type: boolean
+                            description: "Not sure enough: source is a proposal, MBM books as before (0033)"
+                          stale:
+                            type: boolean
+                            description: The matcher would decide otherwise today, though not sure enough to change it
+                          paymentId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                          repaymentId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                          refundIds:
+                            type: array
+                            items:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                          overdueDays:
+                            anyOf:
+                              - type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              - type: "null"
+                            description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
+                        required:
+                          - decisionId
+                          - role
+                          - source
+                          - madeBy
+                          - level
+                          - open
+                          - stale
+                          - paymentId
+                          - repaymentId
+                          - refundIds
+                          - overdueDays
+                        additionalProperties: false
+                      - type: "null"
+                    description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                  paidTxId:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                  paidBy:
+                    anyOf:
+                      - type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      - type: "null"
+                    description: "At a payment: the counter booking that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -9493,6 +10713,9 @@ paths:
                   - declined
                   - refund
                   - autoSettled
+                  - funding
+                  - paidTxId
+                  - paidBy
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -9586,6 +10809,1863 @@ paths:
                 required:
                   - settled
                   - skipped
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/funding:
+    get:
+      operationId: fundingSummary
+      summary: "Accounts with decisions of the matcher: new, changed, open, stale ones and credits without a repayment"
+      tags:
+        - Funding
+      security:
+        - session: []
+        - device: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    accountId:
+                      type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                    fresh:
+                      type: integer
+                      minimum: -9007199254740991
+                      maximum: 9007199254740991
+                      description: Decided anew since the user last opened the view
+                    changed:
+                      type: integer
+                      minimum: -9007199254740991
+                      maximum: 9007199254740991
+                      description: Decided in place of an earlier decision since then
+                    open:
+                      type: integer
+                      minimum: -9007199254740991
+                      maximum: 9007199254740991
+                    stale:
+                      type: integer
+                      minimum: -9007199254740991
+                      maximum: 9007199254740991
+                    overdue:
+                      type: integer
+                      minimum: -9007199254740991
+                      maximum: 9007199254740991
+                      description: Credits without a repayment, older than the window of the repayment
+                  required:
+                    - accountId
+                    - fresh
+                    - changed
+                    - open
+                    - stale
+                    - overdue
+                  additionalProperties: false
+                description: Accounts with decisions of the matcher; the hint shows where one of the counts is not 0
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/accounts/{id}/funding:
+    get:
+      operationId: funding
+      summary: What the matcher decided for an account, with why, and the repayments without a purchase
+      tags:
+        - Funding
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled:
+                    type: boolean
+                  cases:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        decisionId:
+                          type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        paymentId:
+                          anyOf:
+                            - type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                        refundIds:
+                          type: array
+                          items:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                        repaymentId:
+                          anyOf:
+                            - type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                        source:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - credit
+                                - balance
+                                - debit
+                                - settled
+                            - type: "null"
+                        madeBy:
+                          type: string
+                          enum:
+                            - auto
+                            - user
+                        level:
+                          type: string
+                          enum:
+                            - sure
+                            - likely
+                            - possible
+                            - low
+                        probability:
+                          type: number
+                          minimum: 0
+                          maximum: 1
+                          description: When it was decided
+                        open:
+                          type: boolean
+                        stale:
+                          type: boolean
+                        priorOnly:
+                          type: boolean
+                          description: "No feature had data: the start knowledge (as migration 0033)"
+                        fresh:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - new
+                                - changed
+                            - type: "null"
+                          description: "Decided since the user last opened the view: new, or in place of an earlier decision"
+                        createdAt:
+                          type: string
+                          description: ISO 8601 date and time
+                        points:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              key:
+                                type: string
+                                description: Feature key (R, M1–M8, P1–P4)
+                              value:
+                                type: string
+                              points:
+                                type: number
+                                description: "Points for the decided hypothesis against the runner-up; positive: speaks for it"
+                            required:
+                              - key
+                              - value
+                              - points
+                            additionalProperties: false
+                          description: "Why: the points of each feature today; empty for the user's decisions"
+                        repaymentPoints:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              key:
+                                type: string
+                                description: Feature key (R, M1–M8, P1–P4)
+                              value:
+                                type: string
+                              points:
+                                type: number
+                                description: "Points for the decided hypothesis against the runner-up; positive: speaks for it"
+                            required:
+                              - key
+                              - value
+                              - points
+                            additionalProperties: false
+                          description: Why the repayment belongs to the purchase
+                        alternatives:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              source:
+                                type: string
+                                enum:
+                                  - credit
+                                  - balance
+                                  - debit
+                                  - settled
+                              probability:
+                                type: number
+                            required:
+                              - source
+                              - probability
+                            additionalProperties: false
+                        neverCredit:
+                          type: boolean
+                          description: The payment never runs on credit (search in the settings)
+                        paidBy:
+                          anyOf:
+                            - type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: "The counter booking that paid the payment: the origin debit is proven"
+                        overdue:
+                          type: boolean
+                          description: "A credit without a repayment, older than the window of the repayment: a proof may be missing"
+                      required:
+                        - decisionId
+                        - paymentId
+                        - refundIds
+                        - repaymentId
+                        - source
+                        - madeBy
+                        - level
+                        - probability
+                        - open
+                        - stale
+                        - priorOnly
+                        - fresh
+                        - createdAt
+                        - points
+                        - repaymentPoints
+                        - alternatives
+                        - neverCredit
+                        - paidBy
+                        - overdue
+                      additionalProperties: false
+                  unpaired:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        repaymentId:
+                          type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        best:
+                          anyOf:
+                            - type: object
+                              properties:
+                                paymentId:
+                                  type: integer
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                probability:
+                                  type: number
+                              required:
+                                - paymentId
+                                - probability
+                              additionalProperties: false
+                            - type: "null"
+                      required:
+                        - repaymentId
+                        - best
+                      additionalProperties: false
+                    description: "Repayments without a purchase: open, with the best candidate where there is one"
+                  bookings:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        accountId:
+                          type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        bookingDate:
+                          type: string
+                        valueDate:
+                          type:
+                            - string
+                            - "null"
+                        amount:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        currency:
+                          type: string
+                          const: EUR
+                        counterpartyName:
+                          type: string
+                        ultimateParty:
+                          type: string
+                        counterpartyIban:
+                          type:
+                            - string
+                            - "null"
+                        remittance:
+                          type: string
+                        bookingText:
+                          type: string
+                        reference:
+                          type: string
+                        customerReference:
+                          type: string
+                          description: Customer reference (KREF) the payer gave the order; "" if none
+                        bankReference:
+                          type: string
+                          description: The bank's own reference of the booking; "" if none
+                        mandateId:
+                          type: string
+                        creditorId:
+                          type: string
+                        counterpartyBic:
+                          type: string
+                          description: BIC of the counterparty; "" if none
+                        counterpartyAccount:
+                          type: string
+                          description: Account of the counterparty when the bank names no IBAN; "" if none
+                        counterpartyBankCode:
+                          type: string
+                          description: National bank code that goes with counterpartyAccount; "" if none
+                        status:
+                          type: string
+                          enum:
+                            - booked
+                            - pending
+                        source:
+                          type: string
+                          enum:
+                            - bank
+                            - manual
+                            - import
+                        importId:
+                          anyOf:
+                            - type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                        counterTransactionId:
+                          anyOf:
+                            - type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: The other side of a move between own accounts; both sides name each other
+                        counterRole:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - origin
+                                - created
+                                - linked
+                            - type: "null"
+                          description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
+                        counterAccountId:
+                          anyOf:
+                            - type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: Account of the other side; null without one
+                        counterAuto:
+                          type: boolean
+                          description: MBM found and linked the other side itself
+                        counterRule:
+                          anyOf:
+                            - type: object
+                              properties:
+                                id:
+                                  type: integer
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                name:
+                                  type: string
+                              required:
+                                - id
+                                - name
+                              additionalProperties: false
+                            - type: "null"
+                          description: The rule that linked or made the other side; null when none did or it was deleted
+                        counterEdited:
+                          type: boolean
+                          description: A counter booking MBM made that the user changed since (amount, date, texts or category)
+                        settlement:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - entry
+                                - settled
+                            - type: "null"
+                          description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
+                        declined:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - rejected
+                                - cancelled
+                            - type: "null"
+                          description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
+                        refund:
+                          type: boolean
+                          description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                        autoSettled:
+                          type: boolean
+                          description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                        funding:
+                          anyOf:
+                            - type: object
+                              properties:
+                                decisionId:
+                                  type: integer
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                role:
+                                  type: string
+                                  enum:
+                                    - payment
+                                    - refund
+                                    - repayment
+                                    - booking
+                                  description: "booking: a credit or settlement the matcher booked"
+                                source:
+                                  anyOf:
+                                    - type: string
+                                      enum:
+                                        - credit
+                                        - balance
+                                        - debit
+                                        - settled
+                                    - type: "null"
+                                  description: "null: a repayment the user said has no purchase"
+                                madeBy:
+                                  type: string
+                                  enum:
+                                    - auto
+                                    - user
+                                level:
+                                  type: string
+                                  enum:
+                                    - sure
+                                    - likely
+                                    - possible
+                                    - low
+                                  description: How sure the matcher was; sure for the user's decisions
+                                open:
+                                  type: boolean
+                                  description: "Not sure enough: source is a proposal, MBM books as before (0033)"
+                                stale:
+                                  type: boolean
+                                  description: The matcher would decide otherwise today, though not sure enough to change it
+                                paymentId:
+                                  anyOf:
+                                    - type: integer
+                                      exclusiveMinimum: 0
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                repaymentId:
+                                  anyOf:
+                                    - type: integer
+                                      exclusiveMinimum: 0
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                refundIds:
+                                  type: array
+                                  items:
+                                    type: integer
+                                    exclusiveMinimum: 0
+                                    maximum: 9007199254740991
+                                overdueDays:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                  description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
+                              required:
+                                - decisionId
+                                - role
+                                - source
+                                - madeBy
+                                - level
+                                - open
+                                - stale
+                                - paymentId
+                                - repaymentId
+                                - refundIds
+                                - overdueDays
+                              additionalProperties: false
+                            - type: "null"
+                          description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                        paidTxId:
+                          anyOf:
+                            - type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                        paidBy:
+                          anyOf:
+                            - type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: "At a payment: the counter booking that paid it; null otherwise"
+                        counterDropped:
+                          anyOf:
+                            - type: object
+                              properties:
+                                at:
+                                  type: string
+                                  description: ISO 8601 date and time
+                                accountId:
+                                  anyOf:
+                                    - type: integer
+                                      exclusiveMinimum: 0
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                              required:
+                                - at
+                                - accountId
+                              additionalProperties: false
+                            - type: "null"
+                          description: "MBM deleted the counter booking it had made for this booking, since the bank gave the booking back (return debit); accountId: where it was, null when that account is gone"
+                        isReturn:
+                          type: boolean
+                          description: Gives back an earlier booking (return debit, cancellation)
+                        returnReason:
+                          type: string
+                          description: Reason code of the return as the bank sends it; "" if none
+                        returnOfId:
+                          anyOf:
+                            - type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: The booking this return gives back
+                        returnedById:
+                          anyOf:
+                            - type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                          description: The return that gave this booking back
+                        categoryId:
+                          anyOf:
+                            - type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                        categorySource:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - rule
+                                - manual
+                                - auto
+                            - type: "null"
+                        createdAt:
+                          type: string
+                          description: ISO 8601 date and time
+                        unread:
+                          type: boolean
+                          description: "New: not looked at yet by the signed-in user"
+                        edits:
+                          type: object
+                          properties:
+                            counterparty:
+                              anyOf:
+                                - type: object
+                                  properties:
+                                    value:
+                                      description: "The text to show; null: the bank's value, chosen on purpose"
+                                      type:
+                                        - string
+                                        - "null"
+                                    source:
+                                      type: string
+                                      enum:
+                                        - rule
+                                        - manual
+                                  required:
+                                    - value
+                                    - source
+                                  additionalProperties: false
+                                - type: "null"
+                            remittance:
+                              anyOf:
+                                - type: object
+                                  properties:
+                                    value:
+                                      description: "The text to show; null: the bank's value, chosen on purpose"
+                                      type:
+                                        - string
+                                        - "null"
+                                    source:
+                                      type: string
+                                      enum:
+                                        - rule
+                                        - manual
+                                  required:
+                                    - value
+                                    - source
+                                  additionalProperties: false
+                                - type: "null"
+                          required:
+                            - counterparty
+                            - remittance
+                          additionalProperties: false
+                          description: Values shown instead of the bank's. All other fields keep the bank's values
+                        original:
+                          anyOf:
+                            - type: object
+                              properties:
+                                amount:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                bookingDate:
+                                  type: string
+                              required:
+                                - amount
+                                - bookingDate
+                              additionalProperties: false
+                            - type: "null"
+                          description: "The bank's (or the file's) amount and booking date once the user changed one of them; amount and bookingDate hold the values that count. null: unchanged"
+                        deletedAt:
+                          anyOf:
+                            - type: string
+                              description: ISO 8601 date and time
+                            - type: "null"
+                          description: "Deleted by the user: kept so that no fetch brings it back, left out of lists and figures; null for others"
+                      required:
+                        - id
+                        - accountId
+                        - bookingDate
+                        - valueDate
+                        - amount
+                        - currency
+                        - counterpartyName
+                        - ultimateParty
+                        - counterpartyIban
+                        - remittance
+                        - bookingText
+                        - reference
+                        - customerReference
+                        - bankReference
+                        - mandateId
+                        - creditorId
+                        - counterpartyBic
+                        - counterpartyAccount
+                        - counterpartyBankCode
+                        - status
+                        - source
+                        - importId
+                        - counterTransactionId
+                        - counterRole
+                        - counterAccountId
+                        - counterAuto
+                        - counterRule
+                        - counterEdited
+                        - settlement
+                        - declined
+                        - refund
+                        - autoSettled
+                        - funding
+                        - paidTxId
+                        - paidBy
+                        - counterDropped
+                        - isReturn
+                        - returnReason
+                        - returnOfId
+                        - returnedById
+                        - categoryId
+                        - categorySource
+                        - createdAt
+                        - unread
+                        - edits
+                        - original
+                        - deletedAt
+                      additionalProperties: false
+                    description: Every booking the cases and repayments name
+                required:
+                  - enabled
+                  - cases
+                  - unpaired
+                  - bookings
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/accounts/{id}/funding/seen:
+    post:
+      operationId: fundingSeen
+      summary: "The user looked at the decisions of an account: they are no longer new"
+      tags:
+        - Funding
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                required:
+                  - ok
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/transactions/{id}/funding/source:
+    post:
+      operationId: setFundingSource
+      summary: Set where the money of a payment came from; the matcher keeps it and learns from it
+      tags:
+        - Funding
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                source:
+                  type: string
+                  enum:
+                    - credit
+                    - balance
+                    - debit
+                    - settled
+              required:
+                - source
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                required:
+                  - ok
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/transactions/{id}/funding/repayment:
+    post:
+      operationId: setFundingRepayment
+      summary: Pair a repayment with a purchase, from either side, or say there is none
+      tags:
+        - Funding
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                otherId:
+                  anyOf:
+                    - type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                    - type: "null"
+                  description: "From a repayment: its purchase; from a purchase: its repayment. null: none"
+              required:
+                - otherId
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                required:
+                  - ok
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/transactions/{id}/funding/refund:
+    post:
+      operationId: setFundingRefund
+      summary: Pair a refund with a payment, or say it has none
+      tags:
+        - Funding
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                paymentId:
+                  anyOf:
+                    - type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                    - type: "null"
+                  description: "The payment the refund belongs to; null: none"
+              required:
+                - paymentId
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                required:
+                  - ok
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/transactions/{id}/funding/candidates:
+    get:
+      operationId: fundingCandidates
+      summary: "Bookings to pick from in a correction: payments of a refund, purchases of a repayment, repayments of a purchase"
+      tags:
+        - Funding
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                    accountId:
+                      type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                    bookingDate:
+                      type: string
+                    valueDate:
+                      type:
+                        - string
+                        - "null"
+                    amount:
+                      type: integer
+                      minimum: -9007199254740991
+                      maximum: 9007199254740991
+                    currency:
+                      type: string
+                      const: EUR
+                    counterpartyName:
+                      type: string
+                    ultimateParty:
+                      type: string
+                    counterpartyIban:
+                      type:
+                        - string
+                        - "null"
+                    remittance:
+                      type: string
+                    bookingText:
+                      type: string
+                    reference:
+                      type: string
+                    customerReference:
+                      type: string
+                      description: Customer reference (KREF) the payer gave the order; "" if none
+                    bankReference:
+                      type: string
+                      description: The bank's own reference of the booking; "" if none
+                    mandateId:
+                      type: string
+                    creditorId:
+                      type: string
+                    counterpartyBic:
+                      type: string
+                      description: BIC of the counterparty; "" if none
+                    counterpartyAccount:
+                      type: string
+                      description: Account of the counterparty when the bank names no IBAN; "" if none
+                    counterpartyBankCode:
+                      type: string
+                      description: National bank code that goes with counterpartyAccount; "" if none
+                    status:
+                      type: string
+                      enum:
+                        - booked
+                        - pending
+                    source:
+                      type: string
+                      enum:
+                        - bank
+                        - manual
+                        - import
+                    importId:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                    counterTransactionId:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                      description: The other side of a move between own accounts; both sides name each other
+                    counterRole:
+                      anyOf:
+                        - type: string
+                          enum:
+                            - origin
+                            - created
+                            - linked
+                        - type: "null"
+                      description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
+                    counterAccountId:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                      description: Account of the other side; null without one
+                    counterAuto:
+                      type: boolean
+                      description: MBM found and linked the other side itself
+                    counterRule:
+                      anyOf:
+                        - type: object
+                          properties:
+                            id:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            name:
+                              type: string
+                          required:
+                            - id
+                            - name
+                          additionalProperties: false
+                        - type: "null"
+                      description: The rule that linked or made the other side; null when none did or it was deleted
+                    counterEdited:
+                      type: boolean
+                      description: A counter booking MBM made that the user changed since (amount, date, texts or category)
+                    settlement:
+                      anyOf:
+                        - type: string
+                          enum:
+                            - entry
+                            - settled
+                        - type: "null"
+                      description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
+                    declined:
+                      anyOf:
+                        - type: string
+                          enum:
+                            - rejected
+                            - cancelled
+                        - type: "null"
+                      description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
+                    refund:
+                      type: boolean
+                      description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                    autoSettled:
+                      type: boolean
+                      description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                    funding:
+                      anyOf:
+                        - type: object
+                          properties:
+                            decisionId:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            role:
+                              type: string
+                              enum:
+                                - payment
+                                - refund
+                                - repayment
+                                - booking
+                              description: "booking: a credit or settlement the matcher booked"
+                            source:
+                              anyOf:
+                                - type: string
+                                  enum:
+                                    - credit
+                                    - balance
+                                    - debit
+                                    - settled
+                                - type: "null"
+                              description: "null: a repayment the user said has no purchase"
+                            madeBy:
+                              type: string
+                              enum:
+                                - auto
+                                - user
+                            level:
+                              type: string
+                              enum:
+                                - sure
+                                - likely
+                                - possible
+                                - low
+                              description: How sure the matcher was; sure for the user's decisions
+                            open:
+                              type: boolean
+                              description: "Not sure enough: source is a proposal, MBM books as before (0033)"
+                            stale:
+                              type: boolean
+                              description: The matcher would decide otherwise today, though not sure enough to change it
+                            paymentId:
+                              anyOf:
+                                - type: integer
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                - type: "null"
+                            repaymentId:
+                              anyOf:
+                                - type: integer
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                - type: "null"
+                            refundIds:
+                              type: array
+                              items:
+                                type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                            overdueDays:
+                              anyOf:
+                                - type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                - type: "null"
+                              description: "A credit without a repayment older than the window of the repayment: days since the purchase; null otherwise"
+                          required:
+                            - decisionId
+                            - role
+                            - source
+                            - madeBy
+                            - level
+                            - open
+                            - stale
+                            - paymentId
+                            - repaymentId
+                            - refundIds
+                            - overdueDays
+                          additionalProperties: false
+                        - type: "null"
+                      description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+                    paidTxId:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                      description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
+                    paidBy:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                      description: "At a payment: the counter booking that paid it; null otherwise"
+                    counterDropped:
+                      anyOf:
+                        - type: object
+                          properties:
+                            at:
+                              type: string
+                              description: ISO 8601 date and time
+                            accountId:
+                              anyOf:
+                                - type: integer
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                - type: "null"
+                          required:
+                            - at
+                            - accountId
+                          additionalProperties: false
+                        - type: "null"
+                      description: "MBM deleted the counter booking it had made for this booking, since the bank gave the booking back (return debit); accountId: where it was, null when that account is gone"
+                    isReturn:
+                      type: boolean
+                      description: Gives back an earlier booking (return debit, cancellation)
+                    returnReason:
+                      type: string
+                      description: Reason code of the return as the bank sends it; "" if none
+                    returnOfId:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                      description: The booking this return gives back
+                    returnedById:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                      description: The return that gave this booking back
+                    categoryId:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                    categorySource:
+                      anyOf:
+                        - type: string
+                          enum:
+                            - rule
+                            - manual
+                            - auto
+                        - type: "null"
+                    createdAt:
+                      type: string
+                      description: ISO 8601 date and time
+                    unread:
+                      type: boolean
+                      description: "New: not looked at yet by the signed-in user"
+                    edits:
+                      type: object
+                      properties:
+                        counterparty:
+                          anyOf:
+                            - type: object
+                              properties:
+                                value:
+                                  description: "The text to show; null: the bank's value, chosen on purpose"
+                                  type:
+                                    - string
+                                    - "null"
+                                source:
+                                  type: string
+                                  enum:
+                                    - rule
+                                    - manual
+                              required:
+                                - value
+                                - source
+                              additionalProperties: false
+                            - type: "null"
+                        remittance:
+                          anyOf:
+                            - type: object
+                              properties:
+                                value:
+                                  description: "The text to show; null: the bank's value, chosen on purpose"
+                                  type:
+                                    - string
+                                    - "null"
+                                source:
+                                  type: string
+                                  enum:
+                                    - rule
+                                    - manual
+                              required:
+                                - value
+                                - source
+                              additionalProperties: false
+                            - type: "null"
+                      required:
+                        - counterparty
+                        - remittance
+                      additionalProperties: false
+                      description: Values shown instead of the bank's. All other fields keep the bank's values
+                    original:
+                      anyOf:
+                        - type: object
+                          properties:
+                            amount:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            bookingDate:
+                              type: string
+                          required:
+                            - amount
+                            - bookingDate
+                          additionalProperties: false
+                        - type: "null"
+                      description: "The bank's (or the file's) amount and booking date once the user changed one of them; amount and bookingDate hold the values that count. null: unchanged"
+                    deletedAt:
+                      anyOf:
+                        - type: string
+                          description: ISO 8601 date and time
+                        - type: "null"
+                      description: "Deleted by the user: kept so that no fetch brings it back, left out of lists and figures; null for others"
+                  required:
+                    - id
+                    - accountId
+                    - bookingDate
+                    - valueDate
+                    - amount
+                    - currency
+                    - counterpartyName
+                    - ultimateParty
+                    - counterpartyIban
+                    - remittance
+                    - bookingText
+                    - reference
+                    - customerReference
+                    - bankReference
+                    - mandateId
+                    - creditorId
+                    - counterpartyBic
+                    - counterpartyAccount
+                    - counterpartyBankCode
+                    - status
+                    - source
+                    - importId
+                    - counterTransactionId
+                    - counterRole
+                    - counterAccountId
+                    - counterAuto
+                    - counterRule
+                    - counterEdited
+                    - settlement
+                    - declined
+                    - refund
+                    - autoSettled
+                    - funding
+                    - paidTxId
+                    - paidBy
+                    - counterDropped
+                    - isReturn
+                    - returnReason
+                    - returnOfId
+                    - returnedById
+                    - categoryId
+                    - categorySource
+                    - createdAt
+                    - unread
+                    - edits
+                    - original
+                    - deletedAt
+                  additionalProperties: false
+                description: For a refund its payments, for a repayment its purchases, for a purchase its repayments; the likeliest first
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/funding/{id}/retry:
+    post:
+      operationId: retryFunding
+      summary: "Wrongly decided: the matcher looks again without the origin and the repayment of this decision"
+      tags:
+        - Funding
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                required:
+                  - ok
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/accounts/{id}/funding-settings:
+    get:
+      operationId: fundingSettings
+      summary: Settings of the matcher of an account
+      tags:
+        - Funding
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled:
+                    type: boolean
+                  repaymentDays:
+                    type: integer
+                    minimum: 1
+                    maximum: 365
+                  refundDays:
+                    type: integer
+                    minimum: 1
+                    maximum: 730
+                  toleranceCents:
+                    type: integer
+                    minimum: 0
+                    maximum: 10000
+                  waitDays:
+                    type: integer
+                    minimum: 0
+                    maximum: 60
+                  quietDays:
+                    type: integer
+                    minimum: 0
+                    maximum: 365
+                  assignLevel:
+                    type: string
+                    enum:
+                      - sure
+                      - likely
+                  levels:
+                    type: object
+                    properties:
+                      sure:
+                        type: number
+                        minimum: 0
+                        maximum: 1
+                      likely:
+                        type: number
+                        minimum: 0
+                        maximum: 1
+                      possible:
+                        type: number
+                        minimum: 0
+                        maximum: 1
+                    required:
+                      - sure
+                      - likely
+                      - possible
+                    additionalProperties: false
+                  neverCreditQuery:
+                    anyOf:
+                      - type: string
+                        maxLength: 200
+                      - type: "null"
+                    description: "Search: payments it finds never run on credit; null: none"
+                  creditFromGap:
+                    type: boolean
+                    description: "A gap in the balance over a payment's amount closes as pay later without a repayment; false: the case stays open with the proposal"
+                required:
+                  - enabled
+                  - repaymentDays
+                  - refundDays
+                  - toleranceCents
+                  - waitDays
+                  - quietDays
+                  - assignLevel
+                  - levels
+                  - neverCreditQuery
+                  - creditFromGap
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    put:
+      operationId: updateFundingSettings
+      summary: Change the settings of the matcher of an account; it runs again
+      tags:
+        - Funding
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                enabled:
+                  type: boolean
+                repaymentDays:
+                  type: integer
+                  minimum: 1
+                  maximum: 365
+                refundDays:
+                  type: integer
+                  minimum: 1
+                  maximum: 730
+                toleranceCents:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000
+                waitDays:
+                  type: integer
+                  minimum: 0
+                  maximum: 60
+                quietDays:
+                  type: integer
+                  minimum: 0
+                  maximum: 365
+                assignLevel:
+                  type: string
+                  enum:
+                    - sure
+                    - likely
+                levels:
+                  type: object
+                  properties:
+                    sure:
+                      type: number
+                      minimum: 0
+                      maximum: 1
+                    likely:
+                      type: number
+                      minimum: 0
+                      maximum: 1
+                    possible:
+                      type: number
+                      minimum: 0
+                      maximum: 1
+                  required:
+                    - sure
+                    - likely
+                    - possible
+                neverCreditQuery:
+                  anyOf:
+                    - type: string
+                      maxLength: 200
+                    - type: "null"
+                  description: "Search: payments it finds never run on credit; null: none"
+                creditFromGap:
+                  type: boolean
+                  description: "A gap in the balance over a payment's amount closes as pay later without a repayment; false: the case stays open with the proposal"
+              required:
+                - enabled
+                - repaymentDays
+                - refundDays
+                - toleranceCents
+                - waitDays
+                - quietDays
+                - assignLevel
+                - levels
+                - neverCreditQuery
+                - creditFromGap
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled:
+                    type: boolean
+                  repaymentDays:
+                    type: integer
+                    minimum: 1
+                    maximum: 365
+                  refundDays:
+                    type: integer
+                    minimum: 1
+                    maximum: 730
+                  toleranceCents:
+                    type: integer
+                    minimum: 0
+                    maximum: 10000
+                  waitDays:
+                    type: integer
+                    minimum: 0
+                    maximum: 60
+                  quietDays:
+                    type: integer
+                    minimum: 0
+                    maximum: 365
+                  assignLevel:
+                    type: string
+                    enum:
+                      - sure
+                      - likely
+                  levels:
+                    type: object
+                    properties:
+                      sure:
+                        type: number
+                        minimum: 0
+                        maximum: 1
+                      likely:
+                        type: number
+                        minimum: 0
+                        maximum: 1
+                      possible:
+                        type: number
+                        minimum: 0
+                        maximum: 1
+                    required:
+                      - sure
+                      - likely
+                      - possible
+                    additionalProperties: false
+                  neverCreditQuery:
+                    anyOf:
+                      - type: string
+                        maxLength: 200
+                      - type: "null"
+                    description: "Search: payments it finds never run on credit; null: none"
+                  creditFromGap:
+                    type: boolean
+                    description: "A gap in the balance over a payment's amount closes as pay later without a repayment; false: the case stays open with the proposal"
+                required:
+                  - enabled
+                  - repaymentDays
+                  - refundDays
+                  - toleranceCents
+                  - waitDays
+                  - quietDays
+                  - assignLevel
+                  - levels
+                  - neverCreditQuery
+                  - creditFromGap
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/accounts/{id}/funding-model:
+    get:
+      operationId: fundingModel
+      summary: "What the matcher of an account learnt: start knowledge and learnt distributions, corrections"
+      tags:
+        - Funding
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  modelVersion:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                  examples:
+                    type: number
+                    description: Weighted examples the learning counts
+                  corrections:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                  kept:
+                    type: object
+                    properties:
+                      left:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      of:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                    required:
+                      - left
+                      - of
+                    additionalProperties: false
+                    description: Own decisions beyond the start knowledge the user left as they were
+                  priorOnly:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: "Cases at the start knowledge: no feature had data"
+                  features:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key:
+                          type: string
+                        task:
+                          type: string
+                          enum:
+                            - refundPair
+                            - repaymentPair
+                            - source
+                        label:
+                          type: string
+                          description: yes/no for a pairing, a source for the origin
+                        values:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              value:
+                                type: string
+                              start:
+                                type: number
+                              now:
+                                type: number
+                            required:
+                              - value
+                              - start
+                              - now
+                            additionalProperties: false
+                      required:
+                        - key
+                        - task
+                        - label
+                        - values
+                      additionalProperties: false
+                  corrected:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        decisionId:
+                          type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        paymentId:
+                          anyOf:
+                            - type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            - type: "null"
+                        state:
+                          type: string
+                          enum:
+                            - active
+                            - rejected
+                            - replaced
+                        madeBy:
+                          type: string
+                          enum:
+                            - auto
+                            - user
+                        source:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - credit
+                                - balance
+                                - debit
+                                - settled
+                            - type: "null"
+                        rejects:
+                          type: array
+                          items:
+                            type: string
+                        changedAt:
+                          type: string
+                          description: ISO 8601 date and time
+                      required:
+                        - decisionId
+                        - paymentId
+                        - state
+                        - madeBy
+                        - source
+                        - rejects
+                        - changedAt
+                      additionalProperties: false
+                required:
+                  - modelVersion
+                  - examples
+                  - corrections
+                  - kept
+                  - priorOnly
+                  - features
+                  - corrected
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/accounts/{id}/funding-model/reset:
+    post:
+      operationId: resetFundingModel
+      summary: Take every decision so far out of learning; the bookings stay
+      tags:
+        - Funding
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                required:
+                  - ok
                 additionalProperties: false
         default:
           description: Error
@@ -12288,9 +15368,60 @@ paths:
                                       description: "Why no counter booking is made: has_counter: the booking has one already; pending: not booked yet; returned: a return or given back; same_account: the target is the booking's own account; closed: the target was closed before the booking; not_allowed: the target accepts no counter bookings; zero: amount 0"
                                     - type: "null"
                                   description: "null: MBM makes the counter booking"
+                                paid:
+                                  anyOf:
+                                    - type: object
+                                      properties:
+                                        matches:
+                                          type: integer
+                                          minimum: -9007199254740991
+                                          maximum: 9007199254740991
+                                          description: Bookings the search for the other side finds
+                                        other:
+                                          anyOf:
+                                            - type: object
+                                              properties:
+                                                transactionId:
+                                                  type: integer
+                                                  exclusiveMinimum: 0
+                                                  maximum: 9007199254740991
+                                                accountId:
+                                                  type: integer
+                                                  exclusiveMinimum: 0
+                                                  maximum: 9007199254740991
+                                                bookingDate:
+                                                  type: string
+                                                amount:
+                                                  type: integer
+                                                  minimum: -9007199254740991
+                                                  maximum: 9007199254740991
+                                                counterparty:
+                                                  type: string
+                                                  description: Bank's value
+                                                remittance:
+                                                  type: string
+                                                  description: Bank's value
+                                              required:
+                                                - transactionId
+                                                - accountId
+                                                - bookingDate
+                                                - amount
+                                                - counterparty
+                                                - remittance
+                                              additionalProperties: false
+                                            - type: "null"
+                                          description: The other side when there is exactly one and no other booking finds it as well; nothing is linked otherwise
+                                      required:
+                                        - matches
+                                        - other
+                                      additionalProperties: false
+                                      description: What the action "Mit Gegenbuchung verknüpfen" finds
+                                    - type: "null"
+                                  description: What the search for the payment finds ("Zahlung suchen"), relative to the counter booking; null without the search
                               required:
                                 - accountId
                                 - skip
+                                - paid
                               additionalProperties: false
                               description: What the action "Gegenbuchung anlegen" does with a booking
                             - type: "null"

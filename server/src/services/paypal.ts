@@ -42,6 +42,12 @@ export function acceptCountersIfPaypal(db: Db, accountId: number): void {
  * and its payouts to a bank account. The first two book the counter booking in the PayPal account,
  * the third links the payout with the credit at the bank.
  */
+/**
+ * The payment a debit or card charge paid: the bank names the shop, PayPal books the payment up to
+ * 13 days before (plans/herkunft-schritt-4b-5-6.md, B). Linked only where exactly one fits.
+ */
+const PAID_SEARCH = "konto:gleich gegenseite:{haendler} betrag:gegen abstand>=-13 abstand<=1";
+
 export function paypalTemplates(db: Db, accountId: number): PaypalTemplates {
     requirePaypalAccount(db, accountId);
     const account = db.prepare("SELECT name FROM accounts WHERE id = ?").get(accountId) as { name: string } | undefined;
@@ -49,14 +55,35 @@ export function paypalTemplates(db: Db, accountId: number): PaypalTemplates {
     const categoryId = neutralCategory(db);
     const name = (what: string) => `${account.name}: ${what}`.slice(0, 80);
     const templates: PaypalTemplate[] = [
-        { key: "debits", name: name("Lastschriften"), query: "gegenseite:paypal <-0 mandat:", categoryId, accountIds: null, link: null, create: { accountId }, gap: "mandate" },
-        { key: "card", name: name("Kreditkarte"), query: "paypal", categoryId, accountIds: [], link: null, create: { accountId }, gap: "accounts" },
+        {
+            key: "debits",
+            name: name("Lastschriften"),
+            query: "gegenseite:paypal <-0 mandat:",
+            categoryId,
+            accountIds: null,
+            extracts: [{ id: "a", input: { field: "remittance" }, type: "pattern", pattern: "Ihr Einkauf bei {haendler:wort}" }],
+            link: null,
+            create: { accountId, matchQuery: PAID_SEARCH },
+            gap: "mandate",
+        },
+        {
+            key: "card",
+            name: name("Kreditkarte"),
+            query: "paypal",
+            categoryId,
+            accountIds: [],
+            extracts: [{ id: "a", input: { field: "party" }, type: "pattern", pattern: "PAYPAL \\*{haendler:wort}" }],
+            link: null,
+            create: { accountId, matchQuery: PAID_SEARCH },
+            gap: "accounts",
+        },
         {
             key: "payouts",
             name: name("Auszahlungen"),
             query: `umsatzart:"${PAYOUT_TEXT}"`,
             categoryId,
             accountIds: [accountId],
+            extracts: [],
             link: { query: `konto:anders gegenseite:paypal abstand>=0 abstand<=${PAYOUT_DAYS}` },
             create: null,
             gap: null,

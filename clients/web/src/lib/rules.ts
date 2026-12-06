@@ -2,12 +2,13 @@
 // this file does not import it. A draft stays in memory only: it holds bank texts, which never go
 // into a URL or the browser's storage.
 
-import type { RuleCreate, RuleEdit, RuleLink } from "@mbm/shared";
+import type { RuleCreate, RuleEdit, RuleExtract, RuleLink } from "@mbm/shared";
 
 export interface RuleDraft {
     name?: string;
     query: string;
     categoryId: number | null;
+    extracts?: RuleExtract[];
     edits: RuleEdit[];
     /** null: all accounts; empty: to be chosen. Missing: all accounts. */
     accountIds?: number[] | null;
@@ -21,7 +22,15 @@ export interface RuleDraft {
     note?: string;
 }
 
-export type RuleIntent = { kind: "draft"; draft: RuleDraft } | { kind: "edit"; ruleId: number };
+/** Changes the form shows on top of a stored rule, still to be checked and saved by the user. */
+export interface RulePatch {
+    extracts?: RuleExtract[];
+    create?: RuleCreate | null;
+    /** A line above the form. */
+    note?: string;
+}
+
+export type RuleIntent = { kind: "draft"; draft: RuleDraft } | { kind: "edit"; ruleId: number; patch?: RulePatch };
 
 let goRun: ((ruleId?: number) => void) | null = null;
 let goRules: (() => void) | null = null;

@@ -1,6 +1,7 @@
 // Search syntax of the transaction list and of category rules: words, quoted phrases, wildcards
-// (* ?), fields (gegenseite: zweck: umsatzart: iban: mandat: konto: kategorie: betrag: datum: ist:, also
-// in English: counterparty: purpose: type: mandate: account: category: amount: date: is:), comparisons
+// (* ?), fields (gegenseite: zweck: umsatzart: iban: mandat: konto: kategorie: betrag: datum: ist:
+// herkunft:, also in English: counterparty: purpose: type: mandate: account: category: amount: date:
+// is: origin:), comparisons
 // (> >= < <= =) for amounts and dates (absolute, partial or relative), UND / ODER / NICHT (or
 // AND / OR / NOT, upper case only), "-" for NICHT and parentheses. Whitespace between terms means
 // UND; UND binds stronger than ODER.
@@ -32,6 +33,9 @@ export function quoteTxQueryValue(s: string): string {
 }
 
 type TextField = "counterparty" | "remittance" | "bookingText" | "iban" | "mandate" | "account" | "category" | "amount";
+type QueryField = TextField | "date" | "flag" | "origin";
+/** The sources of the origin of payments (`FundingSource` of `funding.ts`). */
+export type TxQueryOrigin = "credit" | "balance" | "debit" | "settled";
 type Cmp = ">" | ">=" | "<" | "<=" | "=";
 
 export type TxQueryNode =
@@ -46,6 +50,12 @@ export type TxQueryNode =
     | { k: "autolinked" }
     | { k: "settled" }
     | { k: "declined" }
+    /** A counter booking and the payment it paid (ist:bezahlt). */
+    | { k: "paid" }
+    /** Decided by the matcher of the origin of payments with this source (herkunft:). */
+    | { k: "origin"; source: TxQueryOrigin }
+    /** The matcher left its case open, or would decide it differently today (ist:herkunft-offen). */
+    | { k: "fundingOpen" }
     /** Counter mode: the opposite amount of the booking the rule hit. */
     | { k: "opposite" }
     /** Counter mode: days from the booking the rule hit to this one; "~" means at most `days` either way. */
@@ -100,6 +110,10 @@ export interface TxQueryTarget {
     autoLinked: boolean;
     settled: boolean;
     declined: boolean;
+    paid: boolean;
+    /** The origin the matcher decided for the case of this booking; null without one. */
+    origin: TxQueryOrigin | null;
+    fundingOpen: boolean;
     /** Further texts only a word without field searches (references of an import line). */
     extra: string[];
 }
@@ -152,6 +166,12 @@ export interface TxQueryInput {
     settled?: boolean;
     /** The bank reported this payment as rejected or cancelled (for `ist:abgelehnt`); rules never see it. */
     declined?: boolean;
+    /** A counter booking that paid a payment, or that payment (for `ist:bezahlt`); rules never see it. */
+    paid?: boolean;
+    /** Where the money of the case of this booking came from, as the matcher decided (for `herkunft:`); rules never see it. */
+    origin?: TxQueryOrigin | null;
+    /** The matcher left the case open or would decide it differently today (for `ist:herkunft-offen`); rules never see it. */
+    fundingOpen?: boolean;
     /** Further texts only a word without field searches (references of an import line). */
     extra?: string[];
 }
@@ -182,6 +202,9 @@ export function toTxQueryTarget(t: TxQueryInput): TxQueryTarget {
         autoLinked: t.autoLinked ?? false,
         settled: t.settled ?? false,
         declined: t.declined ?? false,
+        paid: t.paid ?? false,
+        origin: t.origin ?? null,
+        fundingOpen: t.fundingOpen ?? false,
         extra: (t.extra ?? []).filter(Boolean).map(foldText),
     };
 }
@@ -245,6 +268,12 @@ function matchTerm(node: Exclude<TxQueryNode, { k: "and" | "or" | "not" }>, t: T
             return t.settled;
         case "declined":
             return t.declined;
+        case "paid":
+            return t.paid;
+        case "origin":
+            return t.origin === node.source;
+        case "fundingOpen":
+            return t.fundingOpen;
         case "amount": {
             const v = node.signed ? t.amount : Math.abs(t.amount);
             return compare(v, node.op, node.cents);
@@ -472,7 +501,7 @@ export function parseDateSpec(s: string, today = todayIso()): { from: string; to
 
 // ---------- Parsing ----------
 
-const FIELDS: Record<string, TextField | "date" | "flag"> = {
+const FIELDS: Record<string, QueryField> = {
     gegenseite: "counterparty",
     name: "counterparty",
     zweck: "remittance",
@@ -487,10 +516,11 @@ const FIELDS: Record<string, TextField | "date" | "flag"> = {
     betrag: "amount",
     datum: "date",
     ist: "flag",
+    herkunft: "origin",
 };
 
 /** English names of the fields; the parser reads them like the German ones. */
-const FIELDS_EN: Record<string, TextField | "date" | "flag"> = {
+const FIELDS_EN: Record<string, QueryField> = {
     counterparty: "counterparty",
     purpose: "remittance",
     type: "bookingText",
@@ -501,14 +531,15 @@ const FIELDS_EN: Record<string, TextField | "date" | "flag"> = {
     amount: "amount",
     date: "date",
     is: "flag",
+    origin: "origin",
 };
 
-const ALL_FIELDS: Record<string, TextField | "date" | "flag"> = { ...FIELDS, ...FIELDS_EN };
+const ALL_FIELDS: Record<string, QueryField> = { ...FIELDS, ...FIELDS_EN };
 
 /** German values of `ist:`; for suggestions while typing. */
-export const TX_QUERY_FLAGS = ["neu", "verknüpft", "autoverknüpft", "ausgeglichen", "abgelehnt"] as const;
+export const TX_QUERY_FLAGS = ["neu", "verknüpft", "autoverknüpft", "ausgeglichen", "abgelehnt", "bezahlt", "herkunft-offen"] as const;
 /** All values of `ist:`, folded, in every spelling and in English. */
-const FLAG_VALUES = new Map<string, "unread" | "linked" | "autolinked" | "settled" | "declined">([
+const FLAG_VALUES = new Map<string, "unread" | "linked" | "autolinked" | "settled" | "declined" | "paid" | "fundingOpen">([
     ["neu", "unread"],
     ["new", "unread"],
     ["verknupft", "linked"],
@@ -521,17 +552,35 @@ const FLAG_VALUES = new Map<string, "unread" | "linked" | "autolinked" | "settle
     ["settled", "settled"],
     ["abgelehnt", "declined"],
     ["declined", "declined"],
+    ["bezahlt", "paid"],
+    ["paid", "paid"],
+    ["herkunft-offen", "fundingOpen"],
+    ["origin-open", "fundingOpen"],
 ]);
+/** German values of `herkunft:`; for suggestions while typing. */
+export const TX_QUERY_ORIGINS = ["kredit", "guthaben", "abbuchung", "erstattet"] as const;
+/** All values of `herkunft:`, folded, also in English. */
+const ORIGIN_VALUES = new Map<string, TxQueryOrigin>([
+    ["kredit", "credit"],
+    ["credit", "credit"],
+    ["guthaben", "balance"],
+    ["balance", "balance"],
+    ["abbuchung", "debit"],
+    ["debit", "debit"],
+    ["erstattet", "settled"],
+    ["refunded", "settled"],
+]);
+const ORIGIN_LIST = TX_QUERY_ORIGINS.map((f) => `herkunft:${f}`).join(", ").replace(/, ([^,]*)$/, " und $1");
 const FLAG_LIST = TX_QUERY_FLAGS.map((f) => `ist:${f}`).join(", ").replace(/, ([^,]*)$/, " und $1");
 
 /** German field names of the search syntax and what they search; for suggestions while typing. */
-export const TX_QUERY_FIELDS: Readonly<Record<string, TextField | "date" | "flag">> = FIELDS;
+export const TX_QUERY_FIELDS: Readonly<Record<string, QueryField>> = FIELDS;
 
 /** English field names (counterparty:, purpose:, amount: …) and what they search. */
-export const TX_QUERY_FIELDS_EN: Readonly<Record<string, TextField | "date" | "flag">> = FIELDS_EN;
+export const TX_QUERY_FIELDS_EN: Readonly<Record<string, QueryField>> = FIELDS_EN;
 
 /** What a field name of either language searches, case-insensitive; undefined if it is none. */
-export function txQueryField(name: string): TextField | "date" | "flag" | undefined {
+export function txQueryField(name: string): QueryField | undefined {
     const key = name.toLowerCase();
     return Object.hasOwn(ALL_FIELDS, key) ? ALL_FIELDS[key] : undefined;
 }
@@ -765,6 +814,8 @@ class Lexer {
         if (field === "category" && this.rule) throw new QueryError("kategorie: geht in Regeln nicht, weil Regeln gespeicherte Kategorien nicht sehen", at);
         if (field === "flag" && this.rule) throw new QueryError("ist: geht in Regeln nicht, weil Regeln nur die Werte der Bank sehen", at);
         if (field === "flag" && this.noFlags) throw new QueryError(this.noFlags, at);
+        if (field === "origin" && this.rule) throw new QueryError("herkunft: geht in Regeln nicht, weil Regeln nur die Werte der Bank sehen", at);
+        if (field === "origin" && this.noFlags) throw new QueryError(this.noFlags.replace("ist:", "herkunft:"), at);
         let op = f[2] as Cmp | ":";
         let rest = glued ? "" : f[3]!;
         // betrag:>50 is the same as betrag>50
@@ -794,6 +845,10 @@ class Lexer {
             const flag = FLAG_VALUES.get(foldText(value).trim());
             if (!flag) throw new QueryError(`„${value}“ gibt es bei ist: nicht – möglich sind ${FLAG_LIST}`, at);
             this.tokens.push({ t: "term", at, node: { k: flag } });
+        } else if (field === "origin") {
+            const source = ORIGIN_VALUES.get(foldText(value).trim());
+            if (!source) throw new QueryError(`„${value}“ gibt es bei herkunft: nicht – möglich sind ${ORIGIN_LIST}`, at);
+            this.tokens.push({ t: "term", at, node: { k: "origin", source } });
         } else if (field === "date") this.tokens.push({ t: "term", at, node: this.dateNode(op, value, at) });
         else if (field === "amount" && op !== ":") this.tokens.push({ t: "term", at, node: amountNode(op, value, at) });
         else if (field === "category" && (value.trim() === "-" || foldText(value).trim() === "ohne kategorie")) this.tokens.push({ t: "term", at, node: { k: "nocat" } });
@@ -912,6 +967,12 @@ export function parseTxQuery(input: string, options: TxQueryOptions = {}): TxQue
         if (e instanceof QueryError) return { ok: false, error: e.message, at: e.at };
         throw e;
     }
+}
+
+/** Whether the search has a term of one of these kinds. */
+export function txQueryHas(node: TxQueryNode | null, kinds: readonly TxQueryNode["k"][]): boolean {
+    const walk = (n: TxQueryNode): boolean => kinds.includes(n.k) || (n.k === "and" || n.k === "or" ? n.items.some(walk) : n.k === "not" ? walk(n.item) : false);
+    return node !== null && walk(node);
 }
 
 /** The names of the values a search for the other side reads ({name}), each once. */

@@ -1,6 +1,7 @@
-import { ArrowLeftRight, CreditCard, Landmark, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, CreditCard, Landmark, SearchCheck, type LucideIcon } from "lucide-react";
 import type { PaypalTemplate, PaypalTemplateKey } from "@mbm/shared";
-import { useAccounts, usePaypalTemplates } from "../lib/queries";
+import { useAccounts, usePaypalTemplates, useRules } from "../lib/queries";
+import { paidSearchPatch, templateFor } from "../lib/paypalRules";
 import { openRuleForm, openRules } from "../lib/rules";
 import { ui } from "../lib/ui";
 import { plural } from "../lib/format";
@@ -35,17 +36,36 @@ const TEXTS: Record<PaypalTemplateKey, { icon: LucideIcon; title: string; text: 
  * form; saved, it is a rule like any other.
  */
 export function PaypalRulesDialog({ accountId }: { accountId: number }) {
-    const account = (useAccounts().data ?? []).find((a) => a.id === accountId);
+    const accounts = useAccounts().data ?? [];
+    const account = accounts.find((a) => a.id === accountId);
     const { data, error } = usePaypalTemplates(accountId);
+    const allRules = useRules().data ?? [];
     if (!account) return null;
     const open = (d: PaypalTemplate) => {
         ui.close();
         openRuleForm({
             kind: "draft",
-            draft: { name: d.name, query: d.query, categoryId: d.categoryId, edits: [], accountIds: d.accountIds, link: d.link, create: d.create, placeFirst: true, gap: d.gap, note: TEXTS[d.key].note(account.name) },
+            draft: { name: d.name, query: d.query, categoryId: d.categoryId, extracts: d.extracts, edits: [], accountIds: d.accountIds, link: d.link, create: d.create, placeFirst: true, gap: d.gap, note: TEXTS[d.key].note(account.name) },
         });
     };
     const rules = data?.rules.length ?? 0;
+    // Rules from the drafts before they searched the payment: the form opens with what is missing
+    const missing = (data?.rules ?? []).flatMap((id) => {
+        const rule = allRules.find((r) => r.id === id);
+        const patch = rule && data ? paidSearchPatch(rule, templateFor(rule, data.templates, accounts)) : null;
+        return rule && patch ? [{ rule, patch }] : [];
+    });
+    const complete = (m: (typeof missing)[number]) => {
+        ui.close();
+        openRuleForm({
+            kind: "edit",
+            ruleId: m.rule.id,
+            patch: {
+                ...m.patch,
+                note: "Ergänzt: der Händler als Ausschnitt und „Zahlung suchen“. Prüfe in der Probe, ob die Suche je Abbuchung genau eine Zahlung findet, dann speichere. „Speichern & ausführen“ ordnet auch die vorhandenen Gegenbuchungen zu.",
+            },
+        });
+    };
     return (
         <Modal title={`Regeln für „${account.name}“`} onClose={() => ui.close()}>
             <div className="form-grid" style={{ maxWidth: "none", gap: 16 }}>
@@ -68,6 +88,27 @@ export function PaypalRulesDialog({ accountId }: { accountId: number }) {
                                 </button>
                             );
                         })}
+                    </div>
+                )}
+                {missing.length > 0 && (
+                    <div className="form-grid" style={{ maxWidth: "none", gap: 8 }}>
+                        <p className="muted small">
+                            {missing.length === 1 ? "Diese Regel sucht" : "Diese Regeln suchen"} noch nicht die Zahlung, die eine Abbuchung bezahlt hat. Mit der Suche steht die Gegenbuchung am Tag
+                            der Zahlung, und die Zahlung gilt als belegt.
+                        </p>
+                        <div className="kind-list">
+                            {missing.map((m) => (
+                                <button key={m.rule.id} type="button" className="bank-item" onClick={() => complete(m)}>
+                                    <span className="acc-ic">
+                                        <Ic icon={SearchCheck} size={16} />
+                                    </span>
+                                    <span>
+                                        <b>Zahlung suchen ergänzen …</b>
+                                        <small>{m.rule.name || m.rule.query}</small>
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
                     </div>
                 )}
                 {data && data.templates[0]?.categoryId === null && (

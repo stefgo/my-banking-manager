@@ -1,11 +1,11 @@
 // Suggestions while typing a search or a rule: field names of the search syntax, and after
-// "kategorie:" or "konto:" the names of categories or accounts, after "ist:" its values. English
+// "kategorie:" or "konto:" the names of categories or accounts, after "ist:" and "herkunft:" their values. English
 // field names (amount:, purpose: …) are offered only where no German name fits the typed word.
 // The search for the other side of a rule's link adds abstand:, betrag:gegen, konto:gleich and
 // konto:anders, and after "{" the values the rule extracts. After "mandat:" come the mandates of the
 // bookings, each with a hint that tells two mandates of the same creditor apart.
 
-import { foldText, quoteTxQueryValue, TX_QUERY_FIELDS, TX_QUERY_FIELDS_EN, TX_QUERY_FLAGS, txQueryField } from "@mbm/shared";
+import { foldText, quoteTxQueryValue, TX_QUERY_FIELDS, TX_QUERY_FIELDS_EN, TX_QUERY_FLAGS, TX_QUERY_ORIGINS, txQueryField } from "@mbm/shared";
 import { queryAllows, type QueryMode } from "./queryMode";
 
 export interface Suggestion {
@@ -48,6 +48,7 @@ const FIELD_HINTS: Record<string, string> = {
     betrag: "z. B. betrag>50",
     datum: "z. B. datum:3.2026",
     ist: "z. B. ist:neu, ist:verknüpft",
+    herkunft: "Herkunft einer Zahlung, z. B. herkunft:kredit",
     counterparty: "wie gegenseite:",
     purpose: "wie zweck:",
     type: "wie umsatzart:",
@@ -58,10 +59,11 @@ const FIELD_HINTS: Record<string, string> = {
     amount: "wie betrag:",
     date: "wie datum:",
     is: "wie ist:",
+    origin: "wie herkunft:",
 };
 
 /** Whether a field of the syntax can be used where the search sits. */
-const fieldFits = (kind: string, mode: QueryMode): boolean => (kind === "category" || kind === "flag" ? queryAllows(mode, kind) : true);
+const fieldFits = (kind: string, mode: QueryMode): boolean => (kind === "category" || kind === "flag" ? queryAllows(mode, kind) : kind === "origin" ? queryAllows(mode, "flag") : true);
 
 const MAX = 8;
 
@@ -118,7 +120,7 @@ export function suggest(text: string, caret: number, ctx: SuggestContext): Sugge
         return items.length ? { from, to, items } : null;
     }
     const special = counter && kind ? Object.entries(COUNTER_VALUES[kind] ?? {}).filter(([v]) => v.startsWith(typed)) : [];
-    const names = !kind || !fieldFits(kind, mode) ? null : kind === "category" ? ctx.categories : kind === "flag" ? TX_QUERY_FLAGS : kind === "account" ? ctx.accounts : null;
+    const names = !kind || !fieldFits(kind, mode) ? null : kind === "category" ? ctx.categories : kind === "flag" ? TX_QUERY_FLAGS : kind === "origin" ? TX_QUERY_ORIGINS : kind === "account" ? ctx.accounts : null;
     if (!names && !special.length) return null;
     const unique = [...new Set(names ?? [])];
     const starts = unique.filter((n) => foldText(n).startsWith(typed));

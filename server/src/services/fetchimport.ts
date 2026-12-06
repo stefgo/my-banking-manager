@@ -31,9 +31,9 @@
 //   kept in its column and shown; the user decides whether it moved money (plans/paypal-abgelehnte-zahlungen.md).
 //   The mark goes into its fingerprint, so that it never shifts the running number of a stored booking.
 //   The hint `voided` of older connectors is ignored.
-// - Rejected, cancelled and refunds are settled in the balance (plans/paypal-ausgleich-abgelehnt-erstattung.md):
-//   MBM books the opposite amount in the same account when a booking comes with the mark or gets it,
-//   never again after that.
+// - After each fetch the matcher works out where the money of payments came from and books what
+//   follows: a credit at a purchase paid later, a settlement at rejected payments and refunds
+//   (plans/herkunft-zuordner.md, services/funding.ts). What the user removed does not come back.
 // - A bank that changes bookings later and keeps each one's reference (PayPal: a payment turns rejected
 //   once refunded; `byReference`): a booking with a bank reference is known by it, its fingerprint is
 //   "r:" and a hash of it. A booking stored before by its content takes that fingerprint when the
@@ -45,9 +45,11 @@ import { createHash } from "node:crypto";
 import { duplicateKey, normalizeText, sameCounterparty, todayIso, type ConnectorBalance, type ConnectorTransaction } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { alignBankBalance } from "./accounts.js";
-import { createByRules, evaluateNew, linkByRules, writeRuleCategories, writeRuleTexts } from "./rules.js";
+import { createByRules, evaluateNew, linkByRules, linkPaidCounters, writeRuleCategories, writeRuleTexts } from "./rules.js";
+import { PAID_CATCH_UP_DAYS } from "./rulepaid.js";
 import { cleanIban, dropCountersOfReturns, inheritReturnCategories, linkReturns } from "./returns.js";
-import { getTransaction, releaseCounter, settleReported } from "./transactions.js";
+import { runAccountFunding } from "./funding.js";
+import { getTransaction, releaseCounter } from "./transactions.js";
 import { autoLinkCounters } from "./counterlink.js";
 import { linkBookedTransfers } from "./transfers.js";
 import { markNew, markNewFor } from "./unread.js";
@@ -64,8 +66,6 @@ const referenceOf = (t: ConnectorTransaction): string => {
 /** A customer or bank reference as stored; "" if none. */
 const refOf = (s: string | null | undefined): string => (s ?? "").trim();
 
-/** The bank reported the booking as rejected, cancelled or a refund: MBM settles it in the balance. */
-const reported = (t: ConnectorTransaction): boolean => t.status === "booked" && (!!t.declined || t.refund);
 
 export const fingerprintBase = (t: ConnectorTransaction): string =>
     createHash("sha256")
@@ -183,8 +183,6 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         };
 
         const newIds: number[] = [];
-        // Bookings that came with a mark of rejected, cancelled or refund, or got one: MBM settles them
-        const toSettle: number[] = [];
         // Stored before by hand or from a file, now delivered by the bank
         const adoptedIds: number[] = [];
         // Successors of a deleted pending booking: deleted too, so no rules, not new
@@ -205,7 +203,6 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
                     .lastInsertRowid,
             );
             existing.add(fp);
-            if (reported(t)) toSettle.push(id);
             if (carried) {
                 carryCategories(id, carried, t.amount);
                 carryEdits(id, carried);
@@ -278,14 +275,12 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
              ORDER BY deleted_at IS NOT NULL, id LIMIT 1`,
         );
         // The bank's state of a booking it changed later: its marks and what it sent; amount and day stay.
-        // A mark the bank no longer sends stays, and so does its settling booking.
+        // A mark the bank no longer sends stays, and so does what the matcher booked for it.
         const takeBankState = db.prepare(
             "UPDATE transactions SET fingerprint = ?, declined = CASE WHEN ? <> '' THEN ? ELSE declined END, refund = MAX(refund, ?), raw = COALESCE(?, raw) WHERE id = ?",
         );
         const takeKnown = (t: ConnectorTransaction, fp: string, row: { id: number; declined: string; refund: number }) => {
             takeBankState.run(fp, declinedMark(t), declinedMark(t), t.refund ? 1 : 0, rawOf(t), row.id);
-            // Settled when a mark comes, never again after that
-            if ((t.declined && !row.declined) || (t.refund && !row.refund)) toSettle.push(row.id);
         };
         const hasCategory = db.prepare("SELECT 1 FROM transaction_categories WHERE transaction_id = ?");
         const markReturn = db.prepare("UPDATE transactions SET is_return = 1, return_reason = COALESCE(NULLIF(?, ''), return_reason) WHERE account_id = ? AND fingerprint = ?");
@@ -381,7 +376,6 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
             const importedId = takeImported(t);
             if (importedId !== undefined) {
                 adoptImported.run(fp, t.valueDate, t.currency, t.counterpartyName, t.ultimateParty, t.counterpartyIban, t.remittance, t.endToEndId, t.bookingText, referenceOf(t), t.mandateId ?? "", t.creditorId ?? "", t.counterpartyBic ?? "", t.counterpartyAccount, t.counterpartyBankCode, refOf(t.customerReference), refOf(t.bankReference), t.isReturn ? 1 : 0, t.returnReason, declinedMark(t), t.refund ? 1 : 0, transferMark(t), rawOf(t), importedId);
-                if (reported(t)) toSettle.push(importedId);
                 const carried = successorOf(t);
                 if (carried && !hasCategory.get(importedId)) carryCategories(importedId, carried, t.amount);
                 if (carried) carryEdits(importedId, carried);
@@ -429,11 +423,15 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         }
         // Each booking is checked once, when a fetch brings it as booked: counter bookings the rules
         // make first, then the fixed features, then the links of the rules
-        // Settled first: a booking with its settling booking is no candidate for the links that follow
-        settleReported(db, toSettle);
+        // The matcher first (plans/herkunft-zuordner.md): a booking with its settling booking is no
+        // candidate for the links that follow
+        runAccountFunding(db, accountId);
         createByRules(db, toCheck);
         autoLinkCounters(db, toCheck);
         linkByRules(db, toCheck);
+        // Counter bookings find the payment they paid, also those made before the payment came; the
+        // matcher of those accounts looks again (plans/herkunft-schritt-4b-5-6.md, B)
+        for (const id of linkPaidCounters(db, PAID_CATCH_UP_DAYS)) runAccountFunding(db, id);
         return { newTransactions: newBooked, newIds };
     })();
 }

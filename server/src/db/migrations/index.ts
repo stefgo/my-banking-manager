@@ -32,6 +32,10 @@ import { voidedHint } from "./0030-voided-hint.js";
 import { declinedPayments } from "./0031-declined-payments.js";
 import { transactionMarks } from "./0032-transaction-marks.js";
 import { refundSettlements } from "./0033-refund-settlements.js";
+import { fundingDecisions } from "./0034-funding-decisions.js";
+import { fundingNeverCredit } from "./0035-funding-never-credit.js";
+import { rulePaid } from "./0036-rule-paid.js";
+import { fundingCreditFromGap } from "./0037-funding-credit-from-gap.js";
 
 export interface Migration {
     name: string;
@@ -47,7 +51,7 @@ export interface Migration {
 // that shipped; add the next file and list it here.
 export const migrations: Migration[] = [initial, unread, bookingDetails, importFormats, bookingReturns, counterpartyAccount, ruleActions, bookingReferences, transactionsFetchedAt, orderWrites,
     foreignKeyIndexes, bookingGuards, accountKind, transferChecks, psd2Connections, paypalFunding, bookingEdits, psd2AccountConsents, accountClosed, stableIds, ruleGroups, counterCreated, counterAuto, dropCounterDefault,
-    infoDates, ruleLink, ruleCreate, paypalFromRules, balanceHistory, voidedHint, declinedPayments, transactionMarks, refundSettlements];
+    infoDates, ruleLink, ruleCreate, paypalFromRules, balanceHistory, voidedHint, declinedPayments, transactionMarks, refundSettlements, fundingDecisions, fundingNeverCredit, rulePaid, fundingCreditFromGap];
 
 /** Runs one migration inside a transaction. */
 export function applyMigration(db: Database.Database, m: Migration): void {

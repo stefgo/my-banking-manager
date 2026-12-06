@@ -44,6 +44,7 @@ const HELP: Block[] = [
             ["ist:autoverknüpft", "nur automatisch verknüpfte", "flag"],
             ["ist:ausgeglichen", "nur ausgeglichene und ihre Ausgleiche", "flag"],
             ["ist:abgelehnt", "nur Zahlungen, die die Bank als abgelehnt oder abgebrochen gemeldet hat", "flag"],
+            ["ist:bezahlt", "Gegenbuchungen, die einer Zahlung zugeordnet sind, und diese Zahlungen", "flag"],
         ],
     },
     {

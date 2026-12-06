@@ -25,6 +25,9 @@ import { SyncDialog } from "../dialogs/Sync";
 import { CloseAccountDialog } from "../dialogs/CloseAccount";
 import { DetachAccountDialog } from "../dialogs/DetachAccount";
 import { PaypalRulesDialog } from "../dialogs/PaypalRules";
+import { FundingDialog } from "../dialogs/Funding";
+import { BankBalanceDialog } from "../dialogs/BankBalance";
+import { FundingPickDialog, FundingSourceDialog } from "../dialogs/FundingCorrect";
 import { ConfirmSecretDialog } from "../dialogs/ConfirmSecret";
 import { AddCardDialog, CardSettingsDialog } from "../pages/overview/CardDialogs";
 import { ForecastDialog } from "../pages/overview/ForecastDialog";
@@ -71,6 +74,14 @@ export function DialogHost() {
             return <DetachAccountDialog accountId={d.accountId} />;
         case "paypalRules":
             return <PaypalRulesDialog accountId={d.accountId} />;
+        case "funding":
+            return <FundingDialog accountId={d.accountId} />;
+        case "bankBalance":
+            return <BankBalanceDialog accountId={d.accountId} />;
+        case "fundingSource":
+            return <FundingSourceDialog txId={d.txId} />;
+        case "fundingPick":
+            return <FundingPickDialog txId={d.txId} as={d.as} />;
         case "closeAccount":
             return <CloseAccountDialog accountId={d.accountId} />;
         case "sync":

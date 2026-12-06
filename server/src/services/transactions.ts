@@ -19,13 +19,15 @@ import {
     type TxEditField,
     type TxRange,
     type TxTechnical,
+    type TxFunding,
+    type TxQueryNode,
     type Declined,
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, conflict, notFound } from "../http/errors.js";
 import { accountClosed, accountsInScope, balanceAt, getAccount, keepBankBalance, requireAccount, requireCounterTarget, requireOffline } from "./accounts.js";
-import { descendantIds, getSlot, neutralCategory } from "./categories.js";
+import { descendantIds, getSlot } from "./categories.js";
 import { queryTargets } from "./querytarget.js";
 
 interface TxRow {
@@ -69,6 +71,16 @@ interface TxRow {
     refund: number;
     /** 1 when the other side carries the mark `declined` or `refund`; null without one. */
     partner_marked: number | null;
+    /** At a credit or settling booking the matcher made: its decision (funding_decisions). */
+    counter_match_id: number | null;
+    /** counter_match_id of the other side; null without one. */
+    partner_match: number | null;
+    /** JSON of the active decision of the matcher this booking belongs to (FUNDING); null without one. */
+    funding_json: string | null;
+    /** At a counter booking: the payment it paid. */
+    paid_tx_id: number | null;
+    /** At a payment: the counter booking that paid it (PAID_BY). */
+    paid_by: number | null;
     is_return: number;
     return_reason: string;
     return_of_id: number | null;
@@ -88,10 +100,27 @@ interface TxRow {
 }
 
 const RETURNED_BY = "(SELECT rb.id FROM transactions rb WHERE rb.return_of_id = t.id AND rb.deleted_at IS NULL) AS returned_by_id";
+/** The counter booking that paid a payment (plans/herkunft-schritt-4b-5-6.md, B). */
+const PAID_BY = "(SELECT pb.id FROM transactions pb WHERE pb.paid_tx_id = t.id AND pb.deleted_at IS NULL LIMIT 1) AS paid_by";
 
 /** The other side of a move between own accounts. */
 const PARTNER =
-    "(SELECT cp.counter_created FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_created, (SELECT cp.account_id FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_account_id, (SELECT cp.declined <> '' OR cp.refund = 1 FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_marked, (SELECT CASE WHEN rl.name <> '' THEN rl.name ELSE rl.query END FROM rules rl WHERE rl.id = t.counter_rule_id) AS counter_rule_name";
+    "(SELECT cp.counter_created FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_created, (SELECT cp.account_id FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_account_id, (SELECT cp.declined <> '' OR cp.refund = 1 FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_marked, (SELECT cp.counter_match_id FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_match, (SELECT CASE WHEN rl.name <> '' THEN rl.name ELSE rl.query END FROM rules rl WHERE rl.id = t.counter_rule_id) AS counter_rule_name";
+
+/**
+ * The active decision of the matcher a booking belongs to (plans/herkunft-zuordner.md): as its
+ * payment, repayment or one of its refunds, or as the credit or settlement it booked. Only bookings
+ * that can belong to one look (a refund among the refunds of its account's decisions).
+ */
+const FUNDING = `(SELECT json_object('id', d.id, 'paymentId', d.payment_id, 'repaymentId', d.repayment_id, 'refundIds', json(d.refund_ids), 'source', d.source,
+        'madeBy', d.made_by, 'open', d.open, 'stale', d.stale, 'repaymentDays', COALESCE(fs.repayment_days, 60),
+        'paymentDay', (SELECT COALESCE(pp.original_booking_date, pp.booking_date) FROM transactions pp WHERE pp.id = d.payment_id),
+        'level', CASE WHEN d.made_by = 'user' OR d.confidence >= COALESCE(fs.level_sure, 950) THEN 'sure' WHEN d.confidence >= COALESCE(fs.level_likely, 700) THEN 'likely'
+                      WHEN d.confidence >= COALESCE(fs.level_possible, 300) THEN 'possible' ELSE 'low' END)
+    FROM funding_decisions d LEFT JOIN funding_settings fs ON fs.account_id = d.account_id
+    WHERE d.state = 'active' AND (d.id = t.counter_match_id OR d.payment_id = t.id OR d.repayment_id = t.id
+        OR (t.refund = 1 AND d.account_id = t.account_id AND EXISTS (SELECT 1 FROM json_each(d.refund_ids) j WHERE j.value = t.id)))
+    LIMIT 1) AS funding_json`;
 
 /** Counterparty of the bookings that set the balance of an offline account. */
 export const BALANCE_ADJUSTMENT = "Saldo-Abgleich";
@@ -115,12 +144,12 @@ const TX_JOINS = `transactions t
     LEFT JOIN transaction_edits er ON er.transaction_id = t.id AND er.field = 'remittance'`;
 
 const TX_SELECT = `
-    SELECT t.*, ${RETURNED_BY}, ${PARTNER}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS}
+    SELECT t.*, ${RETURNED_BY}, ${PAID_BY}, ${PARTNER}, ${FUNDING}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS}
     FROM ${TX_JOINS}`;
 
 /** Like TX_SELECT, with `unread` for the user given as the first parameter; a deleted booking is never new. */
 const TX_SELECT_FOR_USER = `
-    SELECT t.*, ${RETURNED_BY}, ${PARTNER}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS},
+    SELECT t.*, ${RETURNED_BY}, ${PAID_BY}, ${PARTNER}, ${FUNDING}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS},
            (t.deleted_at IS NULL AND EXISTS (SELECT 1 FROM transaction_unread u WHERE u.transaction_id = t.id AND u.user_id = ?)) AS unread
     FROM ${TX_JOINS}`;
 
@@ -141,13 +170,47 @@ export function settlementOf(r: Pick<TxRow, "account_id" | "counter_transaction_
 }
 
 /**
- * The settlement belongs to a booking the bank reported as rejected, cancelled or a refund: MBM made
- * it (plans/paypal-ausgleich-abgelehnt-erstattung.md).
+ * MBM made the settlement: the matcher (plans/herkunft-zuordner.md), or before it, at a booking the
+ * bank reported as rejected, cancelled or a refund (plans/paypal-ausgleich-abgelehnt-erstattung.md).
  */
 function autoSettledOf(r: TxRow): boolean {
     const settlement = settlementOf(r);
-    if (settlement === "settled") return declinedOf(r.declined) !== null || r.refund === 1;
-    return settlement === "entry" && r.partner_marked === 1;
+    if (settlement === "settled") return r.partner_match !== null || ((declinedOf(r.declined) !== null || r.refund === 1) && r.partner_created === 1);
+    return settlement === "entry" && (r.counter_match_id !== null || r.partner_marked === 1);
+}
+
+/** The decision of the matcher a booking belongs to, from `FUNDING`. */
+function fundingOf(r: TxRow): TxFunding | null {
+    if (!r.funding_json) return null;
+    const d = JSON.parse(r.funding_json) as {
+        id: number;
+        paymentId: number | null;
+        repaymentId: number | null;
+        refundIds: number[];
+        source: TxFunding["source"];
+        madeBy: TxFunding["madeBy"];
+        open: number;
+        stale: number;
+        level: TxFunding["level"];
+        repaymentDays: number;
+        paymentDay: string | null;
+    };
+    // A credit still without its repayment after the window: a proof may be missing
+    const age = d.paymentDay ? Math.round((Date.parse(`${todayIso()}T00:00:00Z`) - Date.parse(`${d.paymentDay}T00:00:00Z`)) / 86_400_000) : 0;
+    const overdue = d.source === "credit" && d.repaymentId === null && d.open === 0 && age > d.repaymentDays;
+    return {
+        decisionId: d.id,
+        role: r.counter_match_id === d.id ? "booking" : d.paymentId === r.id ? "payment" : d.repaymentId === r.id ? "repayment" : "refund",
+        source: d.source,
+        madeBy: d.madeBy,
+        level: d.level,
+        open: d.open === 1,
+        stale: d.stale === 1,
+        paymentId: d.paymentId,
+        repaymentId: d.repaymentId,
+        refundIds: d.refundIds,
+        overdueDays: overdue ? age : null,
+    };
 }
 
 /** The connector's mark `declined` as stored; anything else than its two values counts as none. */
@@ -188,6 +251,9 @@ export const toTransaction = (r: TxRow): Transaction => ({
     declined: declinedOf(r.declined),
     refund: r.refund === 1,
     autoSettled: autoSettledOf(r),
+    funding: fundingOf(r),
+    paidTxId: r.paid_tx_id,
+    paidBy: r.paid_by,
     counterDropped: r.counter_dropped_at === null ? null : { at: r.counter_dropped_at, accountId: r.counter_dropped_account_id },
     isReturn: r.is_return === 1,
     returnReason: r.return_reason,
@@ -344,6 +410,13 @@ export function listTransactions(db: Db, f: TxFilter, userId: number): Transacti
     };
 }
 
+/** The live bookings of account `accountId` search `query` finds (no user: `ist:neu` finds none). */
+export function matchingIds(db: Db, accountId: number, query: TxQueryNode): Set<number> {
+    const rows = db.prepare(`${TX_SELECT} WHERE t.account_id = ? AND t.deleted_at IS NULL`).all(accountId) as TxRow[];
+    const target = queryTargets(db);
+    return new Set(rows.filter((r) => matchTxQuery(query, target(r))).map((r) => r.id));
+}
+
 // ---------- Bookings by hand ----------
 
 export interface ManualInput {
@@ -447,6 +520,10 @@ export function updateTransaction(db: Db, id: number, input: Partial<ManualInput
     const tx = getTransaction(db, id);
     requireLive(tx);
     markCounterEdited(db, id);
+    const moves = (input.amount !== undefined && input.amount !== tx.amount) || (input.bookingDate !== undefined && input.bookingDate !== tx.bookingDate);
+    // A counter booking the user moves, or a payment of another amount, no longer pays or is paid
+    if (tx.paidTxId !== null && moves) unlinkPaid(db, id, false);
+    if (tx.paidBy !== null && input.amount !== undefined && input.amount !== tx.amount) unlinkPaid(db, tx.paidBy, false);
     if (tx.source === "manual") updateManual(db, tx, input);
     else {
         if (MANUAL_ONLY.some((k) => input[k] !== undefined)) throw badRequest("Bei diesem Umsatz lassen sich nur Datum und Betrag ändern.", "not_manual");
@@ -494,7 +571,11 @@ function followCounter(db: Db, tx: Transaction, input: Partial<ManualInput>): vo
     const before = db.prepare("SELECT account_id, amount FROM transactions WHERE id = ? AND source = 'manual'").get(tx.counterTransactionId) as { account_id: number; amount: number } | undefined;
     if (!before) return;
     const amount = -(input.amount ?? tx.amount);
-    db.prepare("UPDATE transactions SET amount = ?, booking_date = ?, value_date = ? WHERE id = ?").run(amount, input.bookingDate ?? tx.bookingDate, input.bookingDate ?? tx.bookingDate, tx.counterTransactionId);
+    // A counter booking that paid a payment stays on its day; of another amount it pays it no longer
+    const paid = db.prepare("SELECT paid_tx_id FROM transactions WHERE id = ? AND paid_tx_id IS NOT NULL").get(tx.counterTransactionId) !== undefined;
+    if (paid && amount !== before.amount) unlinkPaid(db, tx.counterTransactionId, false);
+    if (paid && amount === before.amount) db.prepare("UPDATE transactions SET amount = ? WHERE id = ?").run(amount, tx.counterTransactionId);
+    else db.prepare("UPDATE transactions SET amount = ?, booking_date = ?, value_date = ? WHERE id = ?").run(amount, input.bookingDate ?? tx.bookingDate, input.bookingDate ?? tx.bookingDate, tx.counterTransactionId);
     followAmount(db, tx.counterTransactionId, amount);
     // In an account with a bank balance (PayPal, a settling booking) the balance stays the bank's
     keepBankBalance(db, before.account_id, amount - before.amount);
@@ -509,6 +590,7 @@ function followCounter(db: Db, tx: Transaction, input: Partial<ManualInput>): vo
 export function deleteTransaction(db: Db, id: number): Transaction {
     const tx = getTransaction(db, id);
     requireLive(tx);
+    userDropsFundingEntry(db, id);
     if (tx.source === "manual") {
         releaseCounter(db, tx);
         db.prepare("DELETE FROM transactions WHERE id = ?").run(id);
@@ -654,6 +736,29 @@ export function createCounterByRule(db: Db, txId: number, targetId: number, rule
     return id;
 }
 
+// ---------- Counter bookings that paid a payment ----------
+
+/**
+ * Counter booking `counterId` paid payment `paymentId` (plans/herkunft-schritt-4b-5-6.md, B): it moves to the
+ * payment's day, within its account; the balance stays as it is.
+ */
+export function linkPaid(db: Db, counterId: number, paymentId: number): void {
+    db.prepare("UPDATE transactions SET paid_tx_id = ?, booking_date = (SELECT p.booking_date FROM transactions p WHERE p.id = ?) WHERE id = ?").run(paymentId, paymentId, counterId);
+}
+
+/**
+ * Takes the payment of counter booking `counterId` away. It goes back to the day of the booking it
+ * counters, unless the user changed it. `released`: the user took it away, the search never gives
+ * it one again.
+ */
+export function unlinkPaid(db: Db, counterId: number, released: boolean): void {
+    db.prepare(
+        `UPDATE transactions SET paid_tx_id = NULL, paid_released = MAX(paid_released, ?),
+             booking_date = CASE WHEN counter_edited = 0 THEN COALESCE((SELECT o.booking_date FROM transactions o WHERE o.id = transactions.counter_transaction_id), booking_date) ELSE booking_date END
+         WHERE id = ? AND paid_tx_id IS NOT NULL`,
+    ).run(released ? 1 : 0, counterId);
+}
+
 // ---------- Settling with an unknown booking ----------
 
 /** Counterparty and kind of booking of a settling booking. */
@@ -709,25 +814,47 @@ export function settleWithUnknown(db: Db, txId: number, userId: number | null, c
     return getTransaction(db, insertSettlement(db, tx, userId, categoryId));
 }
 
+// ---------- Bookings of the matcher ----------
+
+/** Kind of booking of a credit the matcher books (plans/herkunft-zuordner.md, F1 a). */
+export const CREDIT_TEXT = "Kredit";
+
 /**
- * Settles the bookings of `ids` the bank reported as rejected, cancelled or a refund, as far as they
- * can be settled (plans/paypal-ausgleich-abgelehnt-erstattung.md): the opposite amount on their day,
- * with their counterparty, made by MBM, with the first category left out of figures. Returns how
- * many it settled.
+ * Books what the matcher decided for booking `txId`: the opposite amount in the same account, on its
+ * day, linked, with its counterparty, the kind "Kredit" or "Ausgleich", `categoryId` and decision
+ * `decisionId`. Returns its id; null where the booking cannot be settled (pending, linked already …).
  */
-export function settleReported(db: Db, ids: number[]): number {
-    const categoryId = neutralCategory(db);
-    let settled = 0;
-    for (const id of new Set(ids)) {
-        const row = db.prepare(`${TX_SELECT} WHERE t.id = ?`).get(id) as TxRow | undefined;
-        if (!row || (declinedOf(row.declined) === null && row.refund !== 1)) continue;
-        const tx = toTransaction(row);
-        if (settleBlocker(db, tx)) continue;
-        const entry = insertCounter(db, tx, tx.accountId, null, null, { counterparty: tx.counterpartyName, bookingText: SETTLE_TEXT });
-        if (categoryId !== null) setCategory(db, entry, categoryId, "auto");
-        settled++;
-    }
-    return settled;
+export function insertFundingEntry(db: Db, txId: number, kind: "credit" | "settle", decisionId: number, categoryId: number | null): number | null {
+    const row = db.prepare(`${TX_SELECT} WHERE t.id = ?`).get(txId) as TxRow | undefined;
+    if (!row) return null;
+    const tx = toTransaction(row);
+    if (settleBlocker(db, tx)) return null;
+    const entry = insertCounter(db, tx, tx.accountId, null, null, { counterparty: tx.counterpartyName, bookingText: kind === "credit" ? CREDIT_TEXT : SETTLE_TEXT });
+    db.prepare("UPDATE transactions SET counter_match_id = ? WHERE id = ?").run(decisionId, entry);
+    if (categoryId !== null) setCategory(db, entry, categoryId, "auto");
+    return entry;
+}
+
+/** Takes away a booking of the matcher that no longer follows from its decisions; the balance stays the bank's. */
+export function removeFundingEntry(db: Db, entryId: number): void {
+    const row = db.prepare("SELECT account_id, amount FROM transactions WHERE id = ? AND counter_match_id IS NOT NULL").get(entryId) as { account_id: number; amount: number } | undefined;
+    if (!row) return;
+    separateCounter(db, entryId);
+    db.prepare("DELETE FROM transactions WHERE id = ?").run(entryId);
+    keepBankBalance(db, row.account_id, -row.amount);
+}
+
+/**
+ * The user deletes or separates a booking of the matcher: its decision counts as thrown out, and the
+ * booking it was for gets nothing from the matcher any more (it does not come back).
+ */
+function userDropsFundingEntry(db: Db, entryId: number | null): void {
+    if (entryId === null) return;
+    const row = db.prepare("SELECT counter_match_id AS decision, counter_transaction_id AS forId FROM transactions WHERE id = ?").get(entryId) as { decision: number | null; forId: number | null } | undefined;
+    // Without the link it goes along with its booking (deleted by the user): nothing to learn
+    if (!row || row.decision === null || row.forId === null) return;
+    db.prepare("UPDATE transactions SET counter_match_id = NULL WHERE id = ?").run(entryId);
+    db.prepare("UPDATE funding_decisions SET state = 'rejected', rejects = json_insert(rejects, '$[#]', ?), changed_at = ? WHERE id = ?").run(`entry:${row.forId}`, nowIso(), row.decision);
 }
 
 /** Settles each of `ids` on its own; skips those that cannot be settled, with the reason. */
@@ -854,6 +981,7 @@ export function unlinkCounter(db: Db, txId: number, mode: "keep" | "delete"): Tr
     const tx = getTransaction(db, txId);
     if (!tx.counterTransactionId) throw conflict("Dieser Umsatz hat keine Gegenbuchung.", "no_counter");
     if (mode === "keep") {
+        userDropsFundingEntry(db, tx.counterRole === "created" ? tx.id : tx.counterTransactionId);
         separateCounter(db, tx.id);
         return null;
     }

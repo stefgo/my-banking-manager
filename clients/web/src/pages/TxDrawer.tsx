@@ -24,6 +24,7 @@ import { Picker, PickerButton } from "../components/pickers";
 import { useCategoryItems } from "../components/pickItems";
 import { TxOriginal } from "./TxOriginal";
 import { TxTechnical } from "./TxTechnical";
+import { TxFundingRow } from "./TxFundingRow";
 
 /**
  * Details of a booking. On wide screens a panel beside the list: the list stays usable and J/K
@@ -51,6 +52,8 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
     const partner = useTxById(tx?.counterTransactionId ?? null);
     const returnLink = tx?.returnOfId ?? tx?.returnedById ?? null;
     const returnPartner = useTxById(returnLink);
+    // The payment a debit's counter booking paid, or that counter booking (plans/herkunft-schritt-4b-5-6.md, B)
+    const paidOther = useTxById(tx?.paidBy ?? tx?.paidTxId ?? null);
     const canTransfer = (useTransferAccounts().data ?? []).length > 0;
     const startTransfer = useStartTransfer();
     const showTx = useShowTx();
@@ -123,6 +126,15 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
         if (!first) setOffer(categoryId);
         else if (first.rule.categoryId === null) setBlockedFor({ tx: tx.id, rule: first.rule.id, name: first.rule.name || first.rule.query });
     };
+
+    /** Takes the payment away from the counter booking; the search never links the two again. */
+    const releasePaid = () =>
+        ui.confirm({
+            title: "Zuordnung lösen?",
+            text: "Die Gegenbuchung kehrt auf den Tag der Abbuchung zurück, die Zahlung bekommt wieder eine Herkunft vom Zuordner. Die Suche der Regel ordnet die beiden nicht wieder zu.",
+            confirm: "Lösen",
+            onConfirm: () => action.succeeds(() => call(routes.releasePaid, { params: { id: tx.id } }), { topics: ["accounts", "transactions", "funding", "activity"], ok: "Zuordnung gelöst" }),
+        });
 
     const row = (k: string, v: React.ReactNode) => (
         <div>
@@ -248,7 +260,8 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                         {tx.counterpartyAccount && row("Kontonummer", <span className="mono">{tx.counterpartyAccount}</span>)}
                         {tx.counterpartyBankCode && row("BLZ", <span className="mono">{tx.counterpartyBankCode}</span>)}
                         {tx.counterpartyBic && row("BIC", <span className="mono">{tx.counterpartyBic}</span>)}
-                        {row("Herkunft", originText(tx))}
+                        {row("Quelle", originText(tx))}
+                        {tx.funding && <TxFundingRow tx={tx} f={tx.funding} />}
                         {tx.settlement &&
                             row(
                                 tx.settlement === "settled" ? "Ausgeglichen" : "Ausgleich für",
@@ -299,6 +312,26 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                     {tx.counterRole === "created" && tx.counterEdited && <span className="muted small" style={{ display: "block" }}>von Hand geändert</span>}
                                 </>,
                             )}
+                        {(tx.paidBy !== null || tx.paidTxId !== null) &&
+                            row(
+                                tx.paidBy !== null ? "Bezahlt mit" : "Bezahlt",
+                                <>
+                                    <button className="link" onClick={() => showTx({ id: tx.paidBy ?? tx.paidTxId, accountId: tx.accountId })}>
+                                        {!paidOther
+                                            ? "Umsatz öffnen"
+                                            : tx.paidBy !== null
+                                              ? <>Abbuchung vom {dateText(paidOther.valueDate ?? paidOther.bookingDate)} · <span className="amt">{fmtSigned(paidOther.amount)}</span></>
+                                              : <>Zahlung vom {dateText(paidOther.bookingDate)} an {shownParty(paidOther) || "Unbekannt"} · <span className="amt">{fmtSigned(paidOther.amount)}</span></>}
+                                    </button>
+                                    <button className="link" style={{ marginLeft: 10 }} disabled={action.pending} onClick={releasePaid}>
+                                        <Ic icon={Unlink} size={13} />
+                                        lösen
+                                    </button>
+                                    <span className="muted small" style={{ display: "block" }}>
+                                        {tx.paidBy !== null ? "gefunden durch die Suche der Regel, die die Abbuchung gegenbucht" : "gefunden durch die Suche der Regel; die Gegenbuchung steht auf dem Tag der Zahlung"}
+                                    </span>
+                                </>,
+                            )}
                         {!tx.counterTransactionId &&
                             tx.counterDropped &&
                             row("Gegenbuchung", <span className="muted">{tx.counterDropped.accountId !== null ? `in „${accounts.find((a) => a.id === tx.counterDropped!.accountId)?.name ?? "Konto"}“ ` : ""}entfernt wegen Rücklastschrift</span>)}
@@ -308,14 +341,14 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                     {tx.declined && (
                         <div className="offer">
                             <span>
-                                <Ic icon={Ban} size={15} /> <b>{declinedTitle(tx.declined)}</b> {declinedText(tx.declined, bankName)}
+                                <Ic icon={Ban} size={15} /> <b>{declinedTitle(tx.declined)}</b> {declinedText(tx.declined, bankName, !!tx.funding)}
                             </span>
                         </div>
                     )}
                     {tx.refund && (
                         <div className="offer">
                             <span>
-                                <Ic icon={Undo2} size={15} /> <b>{REFUND_TITLE}</b> {refundText(bankName)}
+                                <Ic icon={Undo2} size={15} /> <b>{REFUND_TITLE}</b> {refundText(bankName, !!tx.funding)}
                             </span>
                         </div>
                     )}

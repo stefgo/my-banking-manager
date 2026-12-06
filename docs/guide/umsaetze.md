@@ -56,7 +56,7 @@ oder mit **Alle als gelesen markieren** im Menü eines Kontos.
 
 Ein Klick auf einen Umsatz öffnet die Details daneben: Kategorie, Verwendungszweck, Umsatzart der Bank (etwa „Kartenzahlung“ oder
 „Lastschrift“), Referenz, Kundenreferenz, Bankreferenz, Mandat, Gläubiger-ID, Daten, Konto, IBAN
-oder Kontonummer und BLZ, BIC und Herkunft, soweit die Bank oder die
+oder Kontonummer und BLZ, BIC und Quelle, soweit die Bank oder die
 [importierte Datei](import.md#umsatzart-und-weitere-angaben) sie nennt.
 
 Die **Referenz** ist die End-to-End-Referenz, die der Auftraggeber der Zahlung mitgibt. Die
@@ -261,7 +261,7 @@ Zweck seine Gegenseite.
 ![Details eines ausgeglichenen Umsatzes](../assets/screenshots/umsatz-ausgeglichen-dark.png)
 
 In den Details des Umsatzes steht danach **Ausgeglichen** mit einem Link zum Ausgleich, in denen des
-Ausgleichs **Ausgleich für** und als Herkunft „von dir ausgeglichen“. **Entfernen** daneben löscht den
+Ausgleichs **Ausgleich für** und als Quelle „von dir ausgeglichen“. **Entfernen** daneben löscht den
 Ausgleich; der Umsatz gilt dann wieder als nicht ausgeglichen. Löschst du den Umsatz, geht der Ausgleich
 mit. Änderst du Betrag oder Tag des Umsatzes, zieht der Ausgleich mit. In der Liste tragen beide das
 Verknüpfungssymbol, `ist:ausgeglichen` in der [Suche](#suche) findet beide Seiten. Regeln nehmen einen
@@ -278,14 +278,19 @@ das noch nicht.
 ## Abgelehnte Zahlung und Erstattung
 
 Wird eine Zahlung erstattet, ganz oder teilweise, meldet PayPal die Erstattung als Gutschrift und die
-Zahlung von da an als **abgelehnt**. MBM übernimmt beide als gebuchte Umsätze und **gleicht jede im
-Saldo aus**: Im selben Konto steht eine Buchung über den umgekehrten Betrag, am selben Tag, mit
-derselben Gegenseite und der Umsatzart „Ausgleich“. In den Details der Zahlung steht **Als abgelehnt
-gemeldet** (bzw. **Als abgebrochen gemeldet**), bei der Erstattung **Als Erstattung gemeldet**.
+Zahlung von da an als **abgelehnt**. MBM übernimmt beide als gebuchte Umsätze. In den Details der
+Zahlung steht **Als abgelehnt gemeldet** (bzw. **Als abgebrochen gemeldet**), bei der Erstattung **Als
+Erstattung gemeldet**.
+
+Was MBM dazu bucht, hängt davon ab, woher das Geld kam ([Herkunft von
+Zahlungen](konten.md#herkunft-von-zahlungen)). Meist ist das offen; dann **gleicht MBM jede im Saldo
+aus**: Im selben Konto steht eine Buchung über den umgekehrten Betrag, am selben Tag, mit derselben
+Gegenseite und der Umsatzart „Ausgleich“. Lief der Kauf über „Später bezahlen“, bucht MBM an ihm
+stattdessen einen Kredit; kam das Geld aus dem Guthaben oder per Abbuchung, bucht es nichts dazu.
 
 ![Details einer Zahlung mit dem Abschnitt „Als abgelehnt gemeldet“](../assets/screenshots/umsatz-abgelehnt-dark.png)
 
-- **Im Saldo** zählen Zahlung und Erstattung danach nicht mehr. Der Kontostand bleibt der von PayPal.
+- **Im Saldo** zählen ausgeglichene Zahlungen und Erstattungen danach nicht mehr. Der Kontostand bleibt der von PayPal.
 - **In Auswertungen** zählen beide mit ihrer Kategorie. Der Ausgleich bekommt die erste Kategorie, die
   nicht in Auswertungen zählt, etwa „Umbuchung“. Gib Zahlung und Erstattung dieselbe Kategorie, dann
   bleibt nur der Betrag, den du behalten hast.
@@ -295,7 +300,7 @@ Zwei Beispiele:
 | Was geschah | Zahlung | Erstattung | Saldo | Auswertung |
 |---|---|---|---|---|
 | Kauf über 80 €, ganz erstattet | −80 € und Ausgleich +80 € | +80 € und Ausgleich −80 € | 0 € | 0 € |
-| Kauf über 500 € mit „Später bezahlen“, Ware für 400 € zurück, nach 30 Tagen 100 € Rückzahlung | −500 € und Ausgleich +500 € | +400 € und Ausgleich −400 € | 0 €, die Rückzahlung bucht die Vorlage für das Girokonto | 100 € Ausgabe |
+| Kauf über 500 € mit „Später bezahlen“, Ware für 400 € zurück, nach 30 Tagen 100 € Rückzahlung | −500 € und Kredit +500 € | +400 € und Ausgleich −400 € (tilgt den Kredit) | 0 €, die Rückzahlung bucht die Vorlage für das Girokonto | 100 € Ausgabe |
 
 **Hat MBM die Zahlung schon als gebucht**, weil die Erstattung erst später kam, wird aus ihr die
 abgelehnte: Sie behält Kategorie und Lesestatus und steht nicht doppelt da. MBM erkennt PayPal-Umsätze
@@ -304,16 +309,45 @@ durcheinander. Betrag und Tag bleiben, wie MBM sie zuerst bekam. Damit MBM die �
 holt jeder Abruf bei PayPal alles ab dem ältesten abgerufenen Umsatz.
 
 **Ausgleich entfernen** geht in den Details wie bei einem [Ausgleich von
-Hand](#mit-unbekannter-buchung-ausgleichen). Er kommt beim nächsten Abruf nicht wieder. Löschst du die
-Zahlung oder die Erstattung, geht ihr Ausgleich mit.
+Hand](#mit-unbekannter-buchung-ausgleichen), ebenso beim Kredit. Er kommt beim nächsten Abruf nicht
+wieder, und MBM lernt daraus. Löschst du die Zahlung oder die Erstattung, geht ihr Ausgleich mit.
 
 **Wo der Ausgleich nicht ganz stimmt:** Hast du aus dem Guthaben, per Karte oder per Lastschrift
-bezahlt und nur einen Teil erstattet bekommen, zeigt der Saldoverlauf vor dem Kauf den behaltenen
-Betrag zu wenig. Kontostand und Auswertungen stimmen trotzdem.
+bezahlt und nur einen Teil erstattet bekommen, gehört kein Ausgleich dazu. MBM erkennt das am Saldo je
+Abruf, an der Abbuchung oder an einer weitergeleiteten Erstattung. Fehlt so ein Hinweis, bleibt es beim
+Ausgleich, und der Saldoverlauf vor dem Kauf zeigt den behaltenen Betrag zu wenig. Kontostand und
+Auswertungen stimmen trotzdem; mit „Herkunft ändern …“ in den Details stellst du es richtig.
 
 `ist:abgelehnt` in der [Suche](#suche) findet alle Zahlungen, die die Bank so gemeldet hat,
 `ist:ausgeglichen` auch ihre Ausgleiche. In Regeln geht das wie jedes `ist:` nicht. Umsätze aus einem
 [CSV-Import](import.md) haben die Markierungen nie, die Datei sagt darüber nichts.
+
+### Herkunft in den Details
+
+Hat MBM über einen Umsatz entschieden, steht in seinen Details die Zeile **Herkunft**: woher das Geld
+kam, die Buchungen, die dazugehören (als Link), und ob MBM automatisch entschieden hat und wie sicher
+oder ob du es festgelegt hast. Darunter stehen die Korrekturen. Jede legt den Fall fest; MBM ändert
+ihn danach nicht mehr und lernt aus ihr ([Herkunft von Zahlungen](konten.md#herkunft-von-zahlungen)).
+
+![Details eines Kaufs mit „Später bezahlen“: Herkunft mit Rückzahlung und den Korrekturen](../assets/screenshots/umsatz-herkunft-dark.png)
+
+| Umsatz | Die Zeile zeigt | Korrekturen |
+|---|---|---|
+| Zahlung | die Herkunft, bei „Später bezahlen“ den Tag der Rückzahlung oder „Rückzahlung steht aus“, nach dem Suchfenster mit „seit n Tagen. Fehlt ein Beleg?“ | **Herkunft ändern …** (mit dem, was MBM je Herkunft bucht), **Rückzahlung …** (eine andere oder keine), **Falsch zugeordnet** (MBM sucht Herkunft und Rückzahlung neu, ohne diese) |
+| Erstattung | die Zahlung, zu der sie gehört | **Andere Zahlung …**, **Keine** |
+| Rückzahlung | den Kauf, den sie bezahlt | **Anderer Kauf …**, **Kein Kauf** |
+| Kredit oder Ausgleich von MBM | „angelegt vom Zuordner“ und die Zahlung | **entfernen** in der Zeile „Ausgleich für“ (kommt nicht wieder) |
+
+**Alle Fälle** öffnet [Herkunft von Zahlungen](konten.md#herkunft-von-zahlungen) des Kontos. Woher ein
+Umsatz selbst stammt (Abruf von der Bank, CSV-Import, von Hand), steht in der Zeile **Quelle**.
+
+**Bezahlt mit** und **Bezahlt:** Hat die [Suche einer Regel](kategorien-regeln.md#gegenbuchungen-anlegen)
+die Zahlung zu einer Abbuchung gefunden, nennt die Zahlung in **Bezahlt mit** die Gegenbuchung der
+Abbuchung, die Gegenbuchung in **Bezahlt** die Zahlung, je als Link. Die Herkunft der Zahlung ist dann
+„Abbuchung, belegt“, ohne Korrekturen. **Lösen** in einer der beiden Zeilen hebt die Zuordnung auf: Die
+Gegenbuchung kehrt auf den Tag der Abbuchung zurück, MBM ordnet die Zahlung wieder selbst zu, und die
+Suche ordnet die beiden nie wieder einander zu. Von selbst geht die Zuordnung, wenn du die Zahlung
+löschst, ihr Betrag sich ändert oder du Tag oder Betrag der Gegenbuchung änderst.
 
 ## Filter
 
@@ -409,6 +443,9 @@ Das ⓘ daneben zeigt die ganze Syntax.
 | `ist:autoverknüpft` | nur Umsätze, die MBM [selbst verknüpft](#automatisch-beim-abruf) hat |
 | `ist:ausgeglichen` | nur ausgeglichene Umsätze und ihre Ausgleiche, [von dir](#mit-unbekannter-buchung-ausgleichen) oder [von MBM](#abgelehnte-zahlung-und-erstattung) |
 | `ist:abgelehnt` | nur Zahlungen, die die Bank [als abgelehnt oder abgebrochen](#abgelehnte-zahlung-und-erstattung) gemeldet hat |
+| `herkunft:kredit` · `guthaben` · `abbuchung` · `erstattet` | Zahlungen mit dieser [Herkunft](konten.md#herkunft-von-zahlungen), dazu ihre Erstattungen, Rückzahlung, Kredit und Ausgleiche |
+| `ist:bezahlt` | Zahlungen mit einer zugeordneten Abbuchung und deren Gegenbuchungen ([Bezahlt mit](#herkunft-in-den-details)) |
+| `ist:herkunft-offen` | Fälle, die MBM offen gelassen hat oder heute anders zuordnen würde |
 | `>50` · `<=12,99` · `<-100` | Betrag; negativ heißt Ausgabe |
 | `datum:3.2026` · `datum>=1.3.2026` | im März 2026, ab dem 1. März 2026 |
 | `datum:-30t` · `-2w` · `-3m` · `-1j` | letzte 30 Tage, 2 Wochen, 3 Monate, 1 Jahr |
@@ -416,12 +453,12 @@ Das ⓘ daneben zeigt die ganze Syntax.
 
 `UND`, `ODER` und `NICHT` (oder `AND`, `OR`, `NOT`) schreibst du in Großbuchstaben; Klammern
 gruppieren. Die Felder gibt es auch mit englischen Namen: `counterparty:`, `purpose:`,
-`type:`, `mandate:`, `account:`, `category:` (`cat:`), `amount:`, `date:`, `is:new`, `is:linked` und
-`is:autolinked`. Ebenso die Zeiträume: `today`,
+`type:`, `mandate:`, `account:`, `category:` (`cat:`), `amount:`, `date:`, `is:new`, `is:linked`,
+`is:autolinked` und `origin:` (`credit`, `balance`, `debit`, `refunded`). Ebenso die Zeiträume: `today`,
 `yesterday`, `week`, `month`, `quarter`, `year`, mit `last…` davor (`lastmonth`), und `-30d`, `-1y`. Ein Datum in der Suche ersetzt den Zeitraum-Filter. ++esc++ leert das Feld.
 
 Dieselbe Syntax gilt beim [Import](import.md) im Schritt „Prüfen“ und beim
-[Verknüpfen vorhandener Umsätze](einstellungen.md#verknüpfungen), dort ohne `ist:`.
+[Verknüpfen vorhandener Umsätze](einstellungen.md#verknüpfungen), dort ohne `ist:` und `herkunft:`.
 
 ## Am Handy
 

@@ -68,7 +68,7 @@ export function deleteText(tx: Transaction): string {
     );
 }
 
-/** Where a booking comes from, for the row "Herkunft" in the details. */
+/** Where a booking comes from, for the row "Quelle" in the details. */
 export function originText(tx: Transaction): string {
     if (tx.settlement === "entry") return tx.autoSettled ? "von MBM ausgeglichen" : "von dir ausgeglichen";
     return tx.source === "manual" ? "von Hand erfasst" : tx.source === "import" ? "CSV-Import" : "Abruf von der Bank";

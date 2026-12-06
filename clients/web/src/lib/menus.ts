@@ -1,7 +1,7 @@
 // Menus of accounts and groups: the same entries in the sidebar tree (right click, "…") and in
 // the header of the transaction list.
 
-import { Archive, ArchiveRestore, ArrowDown, ArrowUp, CheckCheck, Coins, FileUp, FolderPlus, MoveRight, NotebookPen, Palette, Pencil, Plus, Scale, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowDown, ArrowUp, CheckCheck, Coins, FileUp, FolderPlus, MoveRight, NotebookPen, Palette, Pencil, Plus, Route, Scale, Trash2 } from "lucide-react";
 import { isClosed, isOffline, routes, type Account, type AccountGroup } from "@mbm/shared";
 import { call } from "./api";
 import type { useAction } from "./queries";
@@ -44,9 +44,10 @@ export function orderEntries(order: TreeOrder | undefined): MenuEntry[] {
 
 /**
  * `unread`: new bookings of the account, for "Alle als gelesen markieren". `rename` renames where
- * the menu is; by default in the sidebar tree.
+ * the menu is; by default in the sidebar tree. `funding`: the matcher of the origin of payments
+ * decided about bookings of the account.
  */
-export function accountMenu(a: Account, action: Action, openStyle: () => void, order?: TreeOrder, unread = 0, rename?: () => void): MenuEntry[] {
+export function accountMenu(a: Account, action: Action, openStyle: () => void, order?: TreeOrder, unread = 0, rename?: () => void, funding = false): MenuEntry[] {
     const key = `account:${a.id}`;
     const offline = isOffline(a);
     const closed = isClosed(a);
@@ -59,6 +60,7 @@ export function accountMenu(a: Account, action: Action, openStyle: () => void, o
         { label: "Umbenennen", icon: Pencil, run: rename ?? (() => { ui.setEditing("acc", true); ui.setRenaming(key); }) },
         { label: "Symbol und Farbe …", icon: Palette, run: openStyle },
         { label: "Infos bearbeiten …", icon: NotebookPen, run: () => ui.open({ kind: "info", target: "account", id: a.id }) },
+        ...(funding ? [{ label: "Herkunft von Zahlungen …", icon: Route, run: () => ui.open({ kind: "funding", accountId: a.id }) }] : []),
         ...orderEntries(order),
         ...(offline
             ? [
@@ -76,7 +78,13 @@ export function accountMenu(a: Account, action: Action, openStyle: () => void, o
                       run: () => confirmDeleteAccount(a, action),
                   },
               ]
-            : [...(order ? [{ separator: true }] : []), { label: "Buchung erfassen", icon: Plus, run: () => ui.open({ kind: "booking", accountId: a.id }) }, { separator: true }, close]),
+            : [
+                  ...(order ? [{ separator: true }] : []),
+                  { label: "Buchung erfassen", icon: Plus, run: () => ui.open({ kind: "booking", accountId: a.id }) },
+                  ...(closed ? [] : [{ label: "Abgleich mit dem Saldo der Bank …", icon: Scale, run: () => ui.open({ kind: "bankBalance", accountId: a.id }) }]),
+                  { separator: true },
+                  close,
+              ]),
     ];
 }
 

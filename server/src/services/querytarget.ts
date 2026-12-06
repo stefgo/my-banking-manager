@@ -1,7 +1,7 @@
 // Turns bookings into targets of the search syntax (`shared/src/txquery.ts`). Category and account
 // paths are loaded once per operation, not once per booking.
 
-import { toTxQueryTarget, type TxQueryTarget } from "@mbm/shared";
+import { toTxQueryTarget, type TxQueryOrigin, type TxQueryTarget } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { getSlot } from "./categories.js";
 
@@ -33,6 +33,11 @@ export interface QueryRow {
     partner_account_id?: number | null;
     /** For `ist:abgelehnt`: the connector's mark `declined`; "" or null without one. */
     declined?: string | null;
+    /** For `herkunft:` and `ist:herkunft-offen`: the active decision of the matcher of the origin of payments (JSON). */
+    funding_json?: string | null;
+    /** For `ist:bezahlt`: the payment a counter booking paid, and the counter booking that paid a payment. */
+    paid_tx_id?: number | null;
+    paid_by?: number | null;
 }
 
 interface Node {
@@ -74,8 +79,9 @@ export function queryTargets(db: Db): (row: QueryRow) => TxQueryTarget {
         }
         return p;
     };
-    return (r) =>
-        toTxQueryTarget({
+    return (r) => {
+        const funding = r.funding_json ? (JSON.parse(r.funding_json) as { source: TxQueryOrigin | null; open: number; stale: number }) : null;
+        return toTxQueryTarget({
             counterparty: r.counterparty_name,
             ultimateParty: r.ultimate_party,
             counterpartyEdited: r.edit_counterparty ?? null,
@@ -99,5 +105,9 @@ export function queryTargets(db: Db): (row: QueryRow) => TxQueryTarget {
             // A counter booking MBM made in the same account settles the other side (settlementOf)
             settled: r.counter_transaction_id != null && r.partner_account_id === r.account_id && (r.counter_created === 1 || r.partner_created === 1),
             declined: r.declined === "rejected" || r.declined === "cancelled",
+            paid: r.paid_tx_id != null || r.paid_by != null,
+            origin: funding?.source ?? null,
+            fundingOpen: !!funding && (funding.open === 1 || funding.stale === 1),
         });
+    };
 }

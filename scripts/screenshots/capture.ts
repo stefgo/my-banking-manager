@@ -111,6 +111,46 @@ const SHOTS: Shot[] = [
         },
     },
     {
+        name: "herkunft",
+        route: `/transactions?scope=account:${fx.PAYPAL}`,
+        themes: ["dark"],
+        prepare: async (page) => {
+            await page.getByRole("button", { name: /^Herkunft: / }).click();
+            const dialog = page.getByRole("dialog", { name: /^Herkunft von Zahlungen/ });
+            // The open proposal shows first; the picture is about the credit at Eichenhain
+            await dialog.getByRole("button", { name: /^Zugeordnet/ }).click();
+            await dialog.getByRole("button", { name: "Warum?" }).first().click();
+        },
+    },
+    {
+        name: "abgleich",
+        route: `/transactions?scope=account:${fx.PAYPAL}`,
+        themes: ["dark"],
+        prepare: async (page) => {
+            await page.getByRole("button", { name: /nicht belegt$/ }).click();
+            await page.getByRole("dialog", { name: /^Abgleich mit dem Saldo der Bank/ }).waitFor();
+        },
+    },
+    {
+        name: "herkunft-gelernt",
+        route: `/transactions?scope=account:${fx.PAYPAL}`,
+        themes: ["dark"],
+        prepare: async (page) => {
+            await page.getByRole("button", { name: /^Herkunft: / }).click();
+            await page.getByRole("button", { name: "Was MBM gelernt hat" }).click();
+            await page.getByRole("dialog", { name: "Was MBM gelernt hat" }).waitFor();
+        },
+    },
+    {
+        name: "umsatz-herkunft",
+        route: `/transactions?scope=account:${fx.PAYPAL}`,
+        themes: ["dark"],
+        prepare: async (page) => {
+            await page.getByText("Möbelhaus Eichenhain", { exact: true }).last().click();
+            await page.getByRole("button", { name: "Herkunft ändern …" }).waitFor();
+        },
+    },
+    {
         name: "umsatz-ausgeglichen",
         route: `/transactions?scope=account:${fx.PAYPAL}`,
         themes: ["dark"],
@@ -375,6 +415,13 @@ const ANSWERS: Partial<Record<keyof typeof routes, Answer>> = {
     listTransfers: () => fx.transfers,
     getTransfer: (r) => fx.transfers.find((t) => t.id === r.params.id),
     listPayees: () => fx.transferPayees,
+    fundingSummary: () => fx.fundingSummary,
+    reconciliation: (r) => fx.reconciliation(Number(r.params.id)),
+    funding: (r) => fx.fundingOverview(Number(r.params.id)),
+    fundingSeen: () => OK,
+    fundingSettings: () => fx.fundingSettings,
+    fundingModel: () => fx.fundingModel,
+    fundingCandidates: (r) => fx.fundingCandidates(Number(r.params.id)),
 };
 
 // Fixed paths before paths with a placeholder, as Fastify decides: /api/transfers/payees is not

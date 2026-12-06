@@ -7,8 +7,15 @@ import type { InfoTarget } from "./info";
 import { pruneViews, type AllNodes, type TxViewKey } from "./search";
 
 export type Dialog =
-    | { kind: "booking"; accountId?: number; txId?: number }
+        /** The origin of payments of an account (plans/herkunft-zuordner.md). */
+    | { kind: "funding"; accountId: number }
+    | { kind: "fundingSource"; txId: number }
+    /** Picks the other booking: the payment of a refund, the purchase of a repayment, the repayment of a purchase. */
+    | { kind: "fundingPick"; txId: number; as: "refund" | "repayment" | "payment" }
+| { kind: "booking"; accountId?: number; txId?: number }
     | { kind: "reconcile"; accountId: number }
+    /** The bank's balance against the bookings of a bank account (plans/herkunft-schritt-4b-5-6.md, C1). */
+    | { kind: "bankBalance"; accountId: number }
     | { kind: "counterBooking"; txId: number }
     /** `otherId`: both bookings are picked already. */
     | { kind: "linkCounter"; txId: number; otherId?: number }

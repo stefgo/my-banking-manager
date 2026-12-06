@@ -20,6 +20,8 @@ export const Topic = z.enum([
     "bankDirectory",
     /** Which bookings are new for a user. */
     "unread",
+    /** Decisions of the matcher for the origin of payments. */
+    "funding",
 ]);
 export type Topic = z.infer<typeof Topic>;
 

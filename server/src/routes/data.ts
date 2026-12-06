@@ -7,10 +7,13 @@ import * as accounts from "../services/accounts.js";
 import * as categories from "../services/categories.js";
 import * as counterlink from "../services/counterlink.js";
 import { forecast } from "../services/forecast.js";
+import { runAccountFunding } from "../services/funding.js";
 import * as importFormats from "../services/importFormats.js";
 import * as imports from "../services/imports.js";
 import * as orders from "../services/orders.js";
 import { paypalTemplates } from "../services/paypal.js";
+import { reconciliation } from "../services/reconcile.js";
+import { releasePaid } from "../services/rulepaid.js";
 import * as profile from "../services/profile.js";
 import * as rules from "../services/rules.js";
 import * as tx from "../services/transactions.js";
@@ -102,6 +105,11 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     handle(app, ctx, routes.listAccounts, ({ db }) => accounts.listAccounts(db));
 
+    handle(app, ctx, routes.reconciliation, ({ db, params }) => {
+        accounts.getAccount(db, params.id);
+        return reconciliation(db, params.id);
+    });
+
     handle(app, ctx, routes.createOfflineAccount, ({ db, actor, body }) => {
         const account = accounts.createOfflineAccount(db, body);
         logActivity(db, actor, "account_created", account.name, "Offline-Konto");
@@ -191,6 +199,8 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
     handle(app, ctx, routes.deleteTransaction, ({ db, actor, params }) => {
         db.transaction(() => {
             const t = tx.deleteTransaction(db, params.id);
+            // The case of the booking is assessed again (plans/herkunft-zuordner.md)
+            runAccountFunding(db, t.accountId);
             logActivity(db, actor, "transaction_deleted", ...describe(db, t));
         })();
         events.changed("accounts", "transactions", "categories", "activity", "unread");
@@ -211,6 +221,7 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
     handle(app, ctx, routes.restoreTransaction, ({ db, actor, params }) => {
         const t = db.transaction(() => {
             const restored = tx.restoreTransaction(db, params.id);
+            runAccountFunding(db, restored.accountId);
             logActivity(db, actor, "transaction_restored", ...describe(db, restored));
             return restored;
         })();
@@ -259,10 +270,21 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
         db.transaction(() => {
             const t = tx.getTransaction(db, params.id);
             const deleted = tx.unlinkCounter(db, params.id, query.mode);
+            runAccountFunding(db, t.accountId);
             logActivity(db, actor, "counter_unlinked", ...describe(db, t));
             if (deleted) logActivity(db, actor, "transaction_deleted", ...describe(db, deleted));
         })();
         events.changed("accounts", "transactions", "categories", "activity", "unread");
+        return OK;
+    });
+
+    handle(app, ctx, routes.releasePaid, ({ db, actor, params }) => {
+        db.transaction(() => {
+            const accountId = releasePaid(db, params.id);
+            runAccountFunding(db, accountId);
+            logActivity(db, actor, "paid_released", ...describe(db, tx.getTransaction(db, params.id)));
+        })();
+        events.changed("accounts", "transactions", "funding", "activity");
         return OK;
     });
 
@@ -389,6 +411,8 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
     handle(app, ctx, routes.applyRules, ({ db, actor, body }) => {
         const changed = db.transaction(() => {
             const n = rules.commitRuleRun(db, body);
+            // Counter bookings of the rules find their payment, older ones too (plans/herkunft-schritt-4b-5-6.md, B)
+            for (const accountId of rules.linkPaidCounters(db, null)) runAccountFunding(db, accountId);
             // Counts only: rule texts and booking values stay out of the log
             if (n) logActivity(db, actor, "rules_applied", null, `${n} Umsätze`);
             return n;
