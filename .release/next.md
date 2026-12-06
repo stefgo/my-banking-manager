@@ -204,3 +204,7 @@ Nothing inside an HTML comment is published.
   ohne Textänderung.
 - **Reihenfolge in der Seitenleiste:** „Suchen“ steht jetzt etwas abgesetzt unter der Navigation:
   Übersicht, Umsätze, Überweisen, Aufträge, Suchen. Das gilt auch für die eingeklappte Symbolleiste.
+- **Sicherung vor einem Umbau der Datenbank:** Bringt ein Update Änderungen an der Datenbank mit, kopiert der
+  Server `mbm.db` vorher nach `mbm.db.before-<Migration>` im Datenverzeichnis. Die Kopie ist verschlüsselt wie die
+  Datenbank, es bleibt nur die jüngste. Klappt die Kopie nicht, baut der Server nichts um und meldet beim Entsperren
+  einen Fehler. Wie du im Notfall zur Kopie zurückkehrst, steht unter Technische Details › Backup.

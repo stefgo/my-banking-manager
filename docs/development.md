@@ -191,6 +191,21 @@ npm run paypal-info -w server -- --data data      # data gilt ab server/, also s
 - Zeitfenster und Stichwörter stehen als Konstanten oben in `paypalAnalysis.ts`.
 - Die Ausgabe vor dem Weitergeben ansehen.
 
+`db-check` zählt, was die Neuordnung der Datenbank in jedem ihrer Schritte übernimmt und welche
+Zeilen sich widersprechen (etwa eine Gegenbuchung, die nicht zurückzeigt, oder eine Erstattung in
+zwei aktiven Entscheidungen des Zuordners). Es gilt für den Stand nach `0037` und lehnt ältere und
+neuere Datenbanken ab.
+
+```bash
+npm run db-check -w server -- --data data         # data gilt ab server/, also server/data
+```
+
+- Anmeldung und Öffnen wie bei `paypal-info`: nur lesend, ohne Migration, es schreibt keine Datei.
+  Beide Werkzeuge teilen sich `server/src/tools/cli.ts`.
+- Die Ausgabe (`server/src/tools/dbCheck.ts`) enthält nur Anzahlen, keine Namen, Beträge, Daten,
+  Texte oder Kennungen. Mit `!` markiert sind Widersprüche, für die eine Migration eine Regel
+  braucht.
+
 `server/tsconfig.json` leitet `better-sqlite3-multiple-ciphers` per `paths` auf dessen `index.d.ts`
 um, weil das Paket seine Typen nicht über `exports` angibt. tsx würde diese Umleitung auch zur
 Laufzeit anwenden und die Typdatei laden; deshalb nutzen das Dev-Skript und der Debugger
@@ -231,6 +246,16 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
   eine weitere Datei angehängt. Vor der ersten Version wurden alle zu `0001-initial`
   zusammengefasst (zuletzt am 2026-11-20); ab der ersten Version wird nicht mehr zusammengefasst,
   sonst passen bestehende Datenbanken nicht mehr dazu.
+- **Sicherung vor Migrationen:** Stehen bei einer Datenbank mit Daten Migrationen an, schreibt
+  `migrate` erst das WAL in die Datei und kopiert sie dann nach `mbm.db.before-<erste Migration>`
+  (`backupBeforeMigration`). Die Kopie ist die verschlüsselte Datei selbst, nur die jüngste bleibt.
+  Scheitert die Kopie, läuft keine Migration. Eine neue Datenbank bekommt keine Kopie.
+- **Vergleichsdaten:** `server/src/neuordnung.test.ts` baut über Dienste und Routen eine Instanz mit
+  erfundenen Daten. Sie enthält Paare, Rücklastschriften, „Zahlung suchen“, Entscheidungen des
+  Zuordners, Importe, geänderte und gelöschte Buchungen und PSD2-Zustimmungen. Der Test vergleicht
+  die Antworten der wichtigsten Routen mit `server/src/__snapshots__/neuordnung.json`. Ein Umbau der
+  Tabellen muss dieselben Antworten liefern. Ändert er eine absichtlich, schreibt
+  `npx vitest run server/src/neuordnung.test.ts -u` die Datei neu, und der Commit nennt den Grund.
 - Passwörter stehen nicht in der Datenbank: Sie werden gegen `keystore.json` geprüft
   (`server/src/crypto/keystore.ts`). Wer Benutzer anlegt, löscht oder ein Passwort
   setzt, pflegt dort den Eintrag über `Vault`.

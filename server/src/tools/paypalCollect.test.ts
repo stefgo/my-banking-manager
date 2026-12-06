@@ -3,7 +3,8 @@ import { WrongSecretError } from "../crypto/keystore.js";
 import type { Db } from "../db/database.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "../testing/testApp.js";
 import { analyse, PAYPAL_CREDITOR_ID, PAYPAL_IBAN } from "./paypalAnalysis.js";
-import { collect, isRecentEnough, openReadOnly } from "./paypalCollect.js";
+import { openReadOnly } from "./cli.js";
+import { collect, isRecentEnough } from "./paypalCollect.js";
 
 const PASSWORD = "sehr-geheimes-passwort";
 const NOW = "2026-01-01T00:00:00Z";

@@ -2,25 +2,13 @@
 // the PayPal accounts, the FinTS current accounts and credit cards, their booked bookings and the
 // first active rule for each. Writes nothing; the database refuses writes anyway (query_only).
 
-import path from "node:path";
 import { evaluateRules } from "@mbm/shared";
-import { KeyStore } from "../crypto/keystore.js";
-import { openDatabaseReadOnly, type Db } from "../db/database.js";
+import type { Db } from "../db/database.js";
 import { activeRules, ruleBookings, type BookingRow } from "../services/rules.js";
 import type { AccountInfo, BalanceDay, Input, Row, RuleHit } from "./paypalAnalysis.js";
 
 /** The rule action "Gegenbuchung anlegen" (and with it counter_created) must exist in the database. */
 export const NEEDED_MIGRATION = "0033-refund-settlements";
-
-/** Unlocks the data key with the password and opens the database read only; the key is wiped. */
-export async function openReadOnly(dataDir: string, name: string, password: string): Promise<Db> {
-    const { dataKey } = await new KeyStore(path.join(dataDir, "keystore.json")).unlockWithPassword({ name }, password);
-    try {
-        return openDatabaseReadOnly(path.join(dataDir, "mbm.db"), dataKey);
-    } finally {
-        dataKey.fill(0);
-    }
-}
 
 export const isRecentEnough = (db: Db): boolean => db.prepare("SELECT 1 FROM migrations WHERE name = ?").get(NEEDED_MIGRATION) !== undefined;
 
