@@ -20,6 +20,7 @@ import {
     type TxRange,
     type TxTechnical,
     type TxFunding,
+    type TxQueryNode,
     type Declined,
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
@@ -382,6 +383,13 @@ export function listTransactions(db: Db, f: TxFilter, userId: number): Transacti
         count: rows.length,
         truncated: rows.length > f.limit,
     };
+}
+
+/** The live bookings of account `accountId` search `query` finds (no user: `ist:neu` finds none). */
+export function matchingIds(db: Db, accountId: number, query: TxQueryNode): Set<number> {
+    const rows = db.prepare(`${TX_SELECT} WHERE t.account_id = ? AND t.deleted_at IS NULL`).all(accountId) as TxRow[];
+    const target = queryTargets(db);
+    return new Set(rows.filter((r) => matchTxQuery(query, target(r))).map((r) => r.id));
 }
 
 // ---------- Bookings by hand ----------

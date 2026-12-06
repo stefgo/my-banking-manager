@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { Id, Timestamp } from "./common.js";
 import { FundingLevelSchema, FundingOrigin, Transaction } from "./banking.js";
+import { TXQUERY_MAX_LENGTH } from "../txquery.js";
 
 export const FundingPointView = z.object({
     key: z.string().describe("Feature key (R, M1–M8, P1–P4)"),
@@ -28,6 +29,7 @@ export const FundingCaseView = z.object({
     points: z.array(FundingPointView).describe("Why: the points of each feature today; empty for the user's decisions"),
     repaymentPoints: z.array(FundingPointView).describe("Why the repayment belongs to the purchase"),
     alternatives: z.array(z.object({ source: FundingOrigin, probability: z.number() })),
+    neverCredit: z.boolean().describe("The payment never runs on credit (search in the settings)"),
 });
 export type FundingCaseView = z.infer<typeof FundingCaseView>;
 
@@ -63,6 +65,7 @@ export const FundingSettingsData = z.object({
     levels: z
         .object({ sure: z.number().min(0).max(1), likely: z.number().min(0).max(1), possible: z.number().min(0).max(1) })
         .refine((l) => l.sure >= l.likely && l.likely >= l.possible, "Die Schwellen müssen von „sicher“ nach „möglich“ fallen."),
+    neverCreditQuery: z.string().max(TXQUERY_MAX_LENGTH).nullable().describe("Search: payments it finds never run on credit; null: none"),
 });
 export type FundingSettingsData = z.infer<typeof FundingSettingsData>;
 

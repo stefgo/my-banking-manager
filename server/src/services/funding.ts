@@ -14,6 +14,7 @@ import {
     FUNDING_MODEL_VERSION,
     learnWeights,
     levelOf,
+    parseNeverCredit,
     partyWords,
     reassess,
     runFunding,
@@ -37,13 +38,15 @@ import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, notFound } from "../http/errors.js";
 import { neutralCategory } from "./categories.js";
-import { BANK_DAY, CREDIT_TEXT, getTransaction, insertFundingEntry, removeFundingEntry, SETTLE_TEXT } from "./transactions.js";
+import { BANK_DAY, CREDIT_TEXT, getTransaction, insertFundingEntry, matchingIds, removeFundingEntry, SETTLE_TEXT } from "./transactions.js";
 
 // ---------- Settings ----------
 
 export interface FundingAccountSettings extends FundingSettings {
     /** false: the matcher is off, each marked booking is settled as by migration 0033 (F12 a). */
     enabled: boolean;
+    /** Search: payments it finds never run on credit; null: none. */
+    neverCreditQuery: string | null;
 }
 
 interface SettingsRow {
@@ -57,14 +60,16 @@ interface SettingsRow {
     level_sure: number;
     level_likely: number;
     level_possible: number;
+    never_credit_query: string | null;
 }
 
 /** The matcher's settings of an account; the defaults where none are stored. */
 export function fundingSettings(db: Db, accountId: number): FundingAccountSettings {
     const row = db.prepare("SELECT * FROM funding_settings WHERE account_id = ?").get(accountId) as SettingsRow | undefined;
-    if (!row) return { ...DEFAULT_FUNDING_SETTINGS, enabled: true };
+    if (!row) return { ...DEFAULT_FUNDING_SETTINGS, enabled: true, neverCreditQuery: null };
     return {
         enabled: row.enabled === 1,
+        neverCreditQuery: row.never_credit_query,
         repaymentDays: row.repayment_days,
         refundDays: row.refund_days,
         toleranceCents: row.tolerance_cents,
@@ -272,6 +277,13 @@ function fundable(db: Db, accountId: number): boolean {
     return !!account && account.closed_on === null && !!account.bank;
 }
 
+/** The bookings of the account the search for payments that never run on credit finds; none without one (or a broken one). */
+function neverCreditOf(db: Db, accountId: number, query: string | null, today: string): Set<number> {
+    if (!query) return new Set();
+    const parsed = parseNeverCredit(query, today);
+    return parsed.ok && parsed.query ? matchingIds(db, accountId, parsed.query) : new Set();
+}
+
 /** What the matcher makes of the account now, without writing anything; null where nothing is to do. */
 function assess(db: Db, accountId: number, today: string): Assessment | null {
     const rows = db.prepare("SELECT * FROM funding_decisions WHERE account_id = ? ORDER BY id").all(accountId) as FundingDecisionRow[];
@@ -295,7 +307,8 @@ function assess(db: Db, accountId: number, today: string): Assessment | null {
     const partyHistory = new Map<string, FundingSource>();
     for (const r of active) if (r.made_by === "user" && r.payment_id !== null && r.source !== null && counterparty.has(r.payment_id)) partyHistory.set(partyWords(counterparty.get(r.payment_id)!).join(" "), r.source);
     const balances = db.prepare("SELECT day, amount FROM balance_history WHERE account_id = ? ORDER BY day").all(accountId) as { day: string; amount: number }[];
-    const out = reassess({ bookings, balances, today, settings, weights: learnWeights(fundingExamples(rows, today, settings.quietDays)), partyHistory, exclude }, decided);
+    const neverCredit = neverCreditOf(db, accountId, settings.neverCreditQuery, today);
+    const out = reassess({ bookings, balances, today, settings, weights: learnWeights(fundingExamples(rows, today, settings.quietDays)), partyHistory, exclude, neverCredit }, decided);
     return { rows, active, settings, ...out };
 }
 
@@ -588,11 +601,17 @@ export function fundingModel(db: Db, accountId: number, today = todayIso()): Fun
 // ---------- Settings, the view and its hint ----------
 
 export function setFundingSettings(db: Db, accountId: number, s: FundingSettingsData): FundingSettingsData {
+    const neverCredit = s.neverCreditQuery?.trim() || null;
+    if (neverCredit) {
+        const parsed = parseNeverCredit(neverCredit);
+        if (!parsed.ok) throw badRequest(`Nie auf Kredit: ${parsed.error}`, "bad_query");
+    }
     db.prepare(
-        `INSERT INTO funding_settings (account_id, enabled, repayment_days, refund_days, tolerance_cents, wait_days, quiet_days, assign_level, level_sure, level_likely, level_possible)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO funding_settings (account_id, enabled, repayment_days, refund_days, tolerance_cents, wait_days, quiet_days, assign_level, level_sure, level_likely, level_possible, never_credit_query)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (account_id) DO UPDATE SET enabled = excluded.enabled, repayment_days = excluded.repayment_days, refund_days = excluded.refund_days, tolerance_cents = excluded.tolerance_cents,
-             wait_days = excluded.wait_days, quiet_days = excluded.quiet_days, assign_level = excluded.assign_level, level_sure = excluded.level_sure, level_likely = excluded.level_likely, level_possible = excluded.level_possible`,
+             wait_days = excluded.wait_days, quiet_days = excluded.quiet_days, assign_level = excluded.assign_level, level_sure = excluded.level_sure, level_likely = excluded.level_likely, level_possible = excluded.level_possible,
+             never_credit_query = excluded.never_credit_query`,
     ).run(
         accountId,
         s.enabled ? 1 : 0,
@@ -605,13 +624,14 @@ export function setFundingSettings(db: Db, accountId: number, s: FundingSettings
         Math.round(s.levels.sure * 1000),
         Math.round(s.levels.likely * 1000),
         Math.round(s.levels.possible * 1000),
+        neverCredit,
     );
     return fundingSettingsData(db, accountId);
 }
 
 export function fundingSettingsData(db: Db, accountId: number): FundingSettingsData {
-    const { enabled, repaymentDays, refundDays, toleranceCents, waitDays, quietDays, assignLevel, levels } = fundingSettings(db, accountId);
-    return { enabled, repaymentDays, refundDays, toleranceCents, waitDays, quietDays, assignLevel, levels };
+    const { enabled, repaymentDays, refundDays, toleranceCents, waitDays, quietDays, assignLevel, levels, neverCreditQuery } = fundingSettings(db, accountId);
+    return { enabled, repaymentDays, refundDays, toleranceCents, waitDays, quietDays, assignLevel, levels, neverCreditQuery };
 }
 
 /** user_settings key: per account, the last decision the user saw in the view (F9). */
@@ -699,6 +719,7 @@ export function fundingOverview(db: Db, accountId: number, userId: number, today
                 points: r.made_by === "user" ? [] : (c?.points ?? []),
                 repaymentPoints: repayment?.points ?? [],
                 alternatives: r.made_by === "user" ? [] : (c?.alternatives ?? []),
+                neverCredit: c?.neverCredit ?? false,
             };
         });
     const unpaired = (a?.result.repayments ?? []).filter((r) => r.paymentId === null).map((r) => ({ repaymentId: r.id, best: r.best }));

@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0034-funding-decisions`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0035-funding-never-credit`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -534,6 +534,7 @@ Einstellungen des Zuordners je Konto. *Seit 0034.* Ohne Zeile gelten die Vorgabe
 | `level_sure` | INTEGER | `NOT NULL` `DEFAULT 950` | Schwelle für „sicher“ in Promille. |
 | `level_likely` | INTEGER | `NOT NULL` `DEFAULT 700` | Schwelle für „wahrscheinlich“. |
 | `level_possible` | INTEGER | `NOT NULL` `DEFAULT 300` | Schwelle für „möglich“. |
+| `never_credit_query` | TEXT |  | Suche: Zahlungen, die sie findet, laufen nie auf Kredit (keine Rückzahlung, nie Herkunft „Später bezahlen“). NULL: keine. *Seit 0035.* |
 
 ### Kategorien und Regeln
 
@@ -873,6 +874,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0032-transaction-marks` | transactions.declined und transfer: die Marken des Konnektors als eigene Spalten, aus `raw` übernommen. `raw` wird geleert und enthält danach, was die Bank oder die CSV-Datei zu der Buchung geliefert hat. |
 | `0033-refund-settlements` | transactions.refund: Marke für Erstattungen. Dieselbe Zahlung, einmal als gebucht und einmal als abgelehnt gespeichert (gleiches Konto, gleiche `bank_reference`, gleicher Betrag), wird zu einer Buchung mit der Marke. Abgelehnte und abgebrochene Zahlungen bekommen ihren Ausgleich im selben Konto; der Saldo bleibt der der Bank. |
 | `0034-funding-decisions` | funding_decisions, funding_settings und transactions.counter_match_id: der Zuordner für die Herkunft von Zahlungen. Jeder Ausgleich aus 0033 bekommt eine Entscheidung `settled`; keine Buchung kommt dazu oder geht. |
+| `0035-funding-never-credit` | funding_settings.never_credit_query: Suche für Zahlungen, die nie auf Kredit laufen. |
 
 ## Diese Seite pflegen
 

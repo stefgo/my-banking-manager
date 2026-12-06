@@ -269,6 +269,7 @@ ohne Sprachmodell; bei gleichen Daten kommt immer dasselbe heraus.
 | Toleranz zur Rückzahlung | 0 Cent | Wie weit Kauf und Rückzahlung voneinander abweichen dürfen. |
 | Zuordnen ab | wahrscheinlich | Oder erst ab „sicher“. |
 | Schwellen | 95 / 70 / 30 % | ab wann „sicher“, „wahrscheinlich“ und „möglich“ gelten |
+| Nie auf Kredit | leer | Eine Suche wie `gegenseite:Steam ODER gegenseite:Spotify`. Zahlungen, die sie findet, bekommen keine Rückzahlung und nie „Später bezahlen“; „Warum?“ nennt das. Was du selbst festgelegt hast, bleibt. Darunter steht, wie viele Zahlungen sie jetzt trifft. |
 
 MBM entscheidet nur in Konten mit Saldo von der Bank. Ratenzahlungen (mehrere Rückzahlungen zu einem
 Kauf) erkennt es noch nicht. `herkunft:kredit`, `herkunft:guthaben`, `herkunft:abbuchung`,

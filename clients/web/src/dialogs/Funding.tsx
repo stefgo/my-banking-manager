@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, GraduationCap, RotateCcw, Settings2, Undo2 } from "lucide-react";
-import { routes, type FundingCaseView, type FundingOverview, type FundingSettingsData, type FundingSource, type Transaction } from "@mbm/shared";
+import { parseNeverCredit, routes, type FundingCaseView, type FundingOverview, type FundingSettingsData, type FundingSource, type Transaction } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
-import { useAccounts, useAction, useFundingModel, useFundingOverview, useFundingSettings } from "../lib/queries";
+import { useAccounts, useAction, useFundingModel, useFundingOverview, useFundingSettings, useTransactions } from "../lib/queries";
 import { dateText, fmtSigned, plural, shownParty, shownPurpose } from "../lib/format";
 import { decidedText, featureName, featureValue, labelName, LEVEL_NAME, percent, pointsText, SOURCE_NAME, STALE_TEXT } from "../lib/funding";
+import { useOpenTransactions } from "../lib/useOpenTransactions";
 import { useShowTx } from "../lib/useShowTx";
+import { useSuggest } from "../lib/useSuggest";
 import { ui } from "../lib/ui";
 import { Button, Hint, Modal, Switch } from "../components/common";
 import { Field } from "../components/form";
 import { Ic } from "../components/icons";
+import { QueryHelp } from "../components/QueryHelp";
 import { SkeletonRows } from "../components/Skeleton";
+import { SuggestList } from "../components/SuggestList";
 
 type Tab = "open" | "assigned" | "start";
 type View = "cases" | "settings" | "model";
@@ -207,6 +211,7 @@ function Why({ c }: { c: FundingCaseView }) {
         <div className="fd-why">
             {c.points.length > 0 && <Points title={`Für „${SOURCE_NAME[c.source ?? "settled"]}“ gegen die nächstbeste Herkunft`} points={c.points} />}
             {c.repaymentPoints.length > 0 && <Points title="Rückzahlung zum Kauf" points={c.repaymentPoints} />}
+            {c.neverCredit && <p className="muted small">Nie auf Kredit: Die Zahlung passt zur Suche in den Einstellungen, „Später bezahlen“ kommt nicht in Frage.</p>}
             {others.length > 0 && (
                 <p className="muted small">
                     Sonst: {others.map((a) => `${SOURCE_NAME[a.source]} ${percent(a.probability)}`).join(", ")}. Zugeordnet wird ab „{LEVEL_NAME.likely}“, darunter bleibt der Fall offen.
@@ -301,6 +306,8 @@ function SettingsForm({ accountId, initial, onDone }: { accountId: number; initi
         </Field>
     );
     const ordered = s.levels.sure >= s.levels.likely && s.levels.likely >= s.levels.possible;
+    const neverCredit = (s.neverCreditQuery ?? "").trim();
+    const neverCreditOk = !neverCredit || parseNeverCredit(neverCredit).ok;
     const submit = async (e: React.FormEvent) => {
         e.preventDefault();
         const ok = await action.succeeds(() => call(routes.updateFundingSettings, { params: { id: accountId }, body: s }), { topics: [...TOPICS], ok: "Einstellungen gespeichert, der Zuordner hat neu gerechnet" });
@@ -344,12 +351,68 @@ function SettingsForm({ accountId, initial, onDone }: { accountId: number; initi
                 {level("possible", "„möglich“ ab %")}
             </div>
             {!ordered && <Hint tone="bad">Die Schwellen müssen von „sicher“ nach „möglich“ fallen.</Hint>}
+            <NeverCredit accountId={accountId} value={s.neverCreditQuery ?? ""} onChange={(v) => set({ neverCreditQuery: v })} />
             <div className="actions">
-                <Button className="btn-primary" type="submit" busy={action.pending} disabled={!ordered}>
+                <Button className="btn-primary" type="submit" busy={action.pending} disabled={!ordered || !neverCreditOk}>
                     Speichern
                 </Button>
             </div>
         </form>
+    );
+}
+
+/** "Nie auf Kredit": a search for payments that never run on credit, with how many it finds now. */
+function NeverCredit({ accountId, value, onChange }: { accountId: number; value: string; onChange: (v: string) => void }) {
+    const ref = useRef<HTMLInputElement>(null);
+    const hints = useSuggest({ value, onChange, inputRef: ref });
+    const open = useOpenTransactions();
+    const q = value.trim();
+    const parsed = q ? parseNeverCredit(q) : null;
+    const scope = `account:${accountId}`;
+    const hits = useTransactions({ scope, q, range: "all", dir: "out", limit: 1 }, parsed?.ok === true);
+    return (
+        <div className="field">
+            <label className="flabel" htmlFor="fs-never">
+                Nie auf Kredit
+            </label>
+            <span className="q-field">
+                <input
+                    id="fs-never"
+                    ref={ref}
+                    placeholder="z. B. gegenseite:Steam ODER gegenseite:Spotify"
+                    spellCheck={false}
+                    autoComplete="off"
+                    maxLength={200}
+                    value={value}
+                    {...hints.inputProps}
+                    onChange={(e) => {
+                        onChange(e.target.value);
+                        hints.onInput();
+                    }}
+                    onKeyDown={(e) => void hints.onKeyDown(e)}
+                />
+                <QueryHelp />
+                <SuggestList list={hints.list} />
+            </span>
+            {parsed && !parsed.ok ? (
+                <p className="hint bad">{parsed.error}</p>
+            ) : (
+                <p className="hint">
+                    <span>
+                        Zahlungen, die diese Suche findet, bekommen keine Rückzahlung und nie „Später bezahlen“. Was du selbst festgelegt hast, bleibt.
+                        {parsed?.ok && hits.data && (
+                            <>
+                                {" "}
+                                Trifft jetzt {plural(hits.data.count, "Zahlung", "Zahlungen")}.{" "}
+                                <button type="button" className="link" onClick={() => void open({ kind: "query", q, scope }).then(() => ui.close())}>
+                                    Zeigen
+                                </button>
+                            </>
+                        )}
+                    </span>
+                </p>
+            )}
+        </div>
     );
 }
 

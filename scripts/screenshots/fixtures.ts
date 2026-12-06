@@ -583,6 +583,7 @@ export function fundingOverview(accountId: number): FundingOverview {
         points: d.points,
         repaymentPoints: d.repaymentPoints,
         alternatives: d.alternatives,
+        neverCredit: false,
     }));
     const bookings = own.flatMap((d) => [d.payment, ...d.refunds, d.repayment]).filter((t) => !!t);
     return { enabled: true, cases, unpaired: [], bookings };
@@ -600,6 +601,7 @@ export const fundingSettings: FundingSettingsData = {
     quietDays: DEFAULT_FUNDING_SETTINGS.quietDays,
     assignLevel: DEFAULT_FUNDING_SETTINGS.assignLevel,
     levels: DEFAULT_FUNDING_SETTINGS.levels,
+    neverCreditQuery: null,
 };
 
 /** What two corrections moved: per feature and label, the values that gained weight. */

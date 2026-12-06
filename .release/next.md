@@ -102,6 +102,8 @@ Nothing inside an HTML comment is published.
   - **Hinweis am Konto** wie „Herkunft: 1 neu, 2 offen“. Er öffnet „Herkunft von Zahlungen“, auch im Menü des Kontos:
     die Reiter Offen, Zugeordnet und Beim Startwissen, je Fall „Warum?“ mit den Punkten je Merkmal, dazu
     Einstellungen und „Was MBM gelernt hat“.
+  - **Nie auf Kredit:** In den Einstellungen nennt eine Suche wie `gegenseite:Steam` die Zahlungen, die nie mit
+    „Später bezahlen“ laufen. Sie bekommen keine Rückzahlung und keinen Kredit.
   - **Suche:** `herkunft:kredit`, `herkunft:guthaben`, `herkunft:abbuchung`, `herkunft:erstattet` und
     `ist:herkunft-offen`.
   - Berechnet wird alles auf deinem Server, ohne Dienst und ohne Sprachmodell.

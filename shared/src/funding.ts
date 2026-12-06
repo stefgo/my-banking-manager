@@ -14,7 +14,7 @@
 // under another. The start knowledge is a set of distributions; the user's decisions add counts to
 // them (`learnWeights`). Nothing here knows a bank: the marks come from the connector.
 
-import { foldText } from "./txquery.js";
+import { foldText, parseTxQuery, txQueryHas, type TxQueryResult } from "./txquery.js";
 
 export const FUNDING_MODEL_VERSION = 1;
 
@@ -85,6 +85,16 @@ export const DEFAULT_FUNDING_SETTINGS: FundingSettings = {
     assignLevel: "likely",
     quietDays: 30,
 };
+
+/**
+ * The search for payments that never run on credit (setting of the matcher): a search as in the list
+ * of bookings, without the terms of the matcher itself (they would go round in circles).
+ */
+export function parseNeverCredit(input: string, today?: string): TxQueryResult {
+    const parsed = parseTxQuery(input, { today });
+    if (parsed.ok && txQueryHas(parsed.query, ["origin", "fundingOpen"])) return { ok: false, error: "herkunft: und ist:herkunft-offen gehen hier nicht, sie hängen vom Zuordner selbst ab", at: 0 };
+    return parsed;
+}
 
 // ---------- Features and start knowledge ----------
 
@@ -436,6 +446,11 @@ export interface FundingInput {
     exclude?: FundingExclusions;
     /** The matcher is off: no pairing, no origin; the fixed cases and the start knowledge (0033) only. */
     startOnly?: boolean;
+    /**
+     * Payments that never run on credit (the user's search in the settings): no repayment, no
+     * origin "credit". Unlike `exclude` nothing is learnt from it; cases decided already stay.
+     */
+    neverCredit?: ReadonlySet<number>;
 }
 
 /** A case decided already: its bookings take part in no other pairing. */
@@ -507,6 +522,8 @@ export interface FundingCase {
     before: FundingEntry[];
     /** The case was given as decided (`FundingInput.fixed`): the id of its decision. */
     fixedId?: number;
+    /** The payment never runs on credit (`FundingInput.neverCredit`). */
+    neverCredit?: boolean;
 }
 
 export interface FundingResult {
@@ -581,7 +598,7 @@ export function runFunding(input: FundingInput): FundingResult {
     const pairKey = (a: number, b: number) => `${a}|${b}`;
     const noRefund = new Set((input.exclude?.refundPairs ?? []).map(([e, p]) => pairKey(e, p)));
     const noRepayment = new Set((input.exclude?.repaymentPairs ?? []).map(([r, p]) => pairKey(r, p)));
-    const noSource = new Set((input.exclude?.sources ?? []).map(([p, src]) => `${p}|${src}`));
+    const noSource = new Set([...(input.exclude?.sources ?? []).map(([p, src]) => `${p}|${src}`), ...[...(input.neverCredit ?? [])].map((p) => `${p}|credit`)]);
     const payments = input.bookings.filter((b) => b.role === "payment" && b.amount < 0);
     const freePayments = input.startOnly ? [] : payments.filter((p) => !taken.has(p.id));
     // A refund or repayment the bank reported as rejected did not happen: it keeps its settlement (below)
@@ -768,6 +785,7 @@ export function runFunding(input: FundingInput): FundingResult {
             alternatives: order.slice(1),
             entries: assigned ? entriesFor(top.source, p, es) : before,
             before,
+            ...(input.neverCredit?.has(p.id) ? { neverCredit: true } : {}),
         });
     }
     // ---------- Cases decided already ----------
@@ -892,6 +910,8 @@ export function reassess(input: FundingInput, decided: readonly FundingDecided[]
         const own = bookingsOf(d);
         // A booking of it is gone: it goes as well
         if (own.some((id) => !ids.has(id))) continue;
+        // A credit the user's search now rules out is never held
+        if (d.source === "credit" && d.paymentId !== null && input.neverCredit?.has(d.paymentId)) continue;
         if (free.cases.some((c) => sameCase(c, d))) continue;
         const touching = free.cases.filter((c) => [...(c.paymentId !== null ? [c.paymentId] : []), ...c.refundIds, ...(c.repaymentId !== null ? [c.repaymentId] : [])].some((id) => own.includes(id)));
         // Only the name changes: the same bookings at its bookings

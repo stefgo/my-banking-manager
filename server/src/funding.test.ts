@@ -409,12 +409,28 @@ describe("the API", () => {
     it("keeps the settings and runs again: switched off, no credit", async () => {
         fetched([tx("2026-09-01", -8000, "Gartenwelt", { bankReference: "K1" }), repayment("2026-10-01", -8000, "R1")]);
         const settings = await get<FundingSettingsData>(`/api/accounts/${account}/funding-settings`);
-        expect(settings).toEqual({ enabled: true, repaymentDays: 60, refundDays: 365, toleranceCents: 0, waitDays: 10, quietDays: 30, assignLevel: "likely", levels: { sure: 0.95, likely: 0.7, possible: 0.3 } });
+        expect(settings).toEqual({ enabled: true, repaymentDays: 60, refundDays: 365, toleranceCents: 0, waitDays: 10, quietDays: 30, assignLevel: "likely", levels: { sure: 0.95, likely: 0.7, possible: 0.3 }, neverCreditQuery: null });
         const off = (await api<FundingSettingsData>("PUT", `/api/accounts/${account}/funding-settings`, { ...settings, enabled: false })).body;
         expect(off.enabled).toBe(false);
         expect(entries()).toEqual([]);
         expect((await api("PUT", `/api/accounts/${account}/funding-settings`, { ...settings, levels: { sure: 0.5, likely: 0.7, possible: 0.3 } })).status).toBe(400);
         await api("PUT", `/api/accounts/${account}/funding-settings`, settings);
+        expect(entries().map((e) => e.text)).toEqual(["Kredit"]);
+    });
+
+    it("books no credit for a payment the search 'never on credit' finds, and refuses a broken or circular one", async () => {
+        fetched([tx("2026-09-01", -8000, "Spielwelt", { bankReference: "K1" }), repayment("2026-10-01", -8000, "R1")]);
+        expect(entries().map((e) => e.text)).toEqual(["Kredit"]);
+        const settings = await get<FundingSettingsData>(`/api/accounts/${account}/funding-settings`);
+        const saved = (await api<FundingSettingsData>("PUT", `/api/accounts/${account}/funding-settings`, { ...settings, neverCreditQuery: "  gegenseite:spielwelt " })).body;
+        expect(saved.neverCreditQuery).toBe("gegenseite:spielwelt");
+        expect(entries()).toEqual([]);
+        // The matcher's own decision is replaced, not held as stale, and nothing is learnt from it
+        expect(active().filter((d) => d.source === "credit")).toEqual([]);
+        expect((await get<FundingModelView>(`/api/accounts/${account}/funding-model`)).corrections).toBe(0);
+        for (const q of ["gegenseite:(", "herkunft:kredit", "ist:herkunft-offen spielwelt"]) expect((await api("PUT", `/api/accounts/${account}/funding-settings`, { ...settings, neverCreditQuery: q })).status).toBe(400);
+        await api("PUT", `/api/accounts/${account}/funding-settings`, { ...settings, neverCreditQuery: "" });
+        expect((await get<FundingSettingsData>(`/api/accounts/${account}/funding-settings`)).neverCreditQuery).toBeNull();
         expect(entries().map((e) => e.text)).toEqual(["Kredit"]);
     });
 

@@ -10582,6 +10582,9 @@ paths:
                               - source
                               - probability
                             additionalProperties: false
+                        neverCredit:
+                          type: boolean
+                          description: The payment never runs on credit (search in the settings)
                       required:
                         - decisionId
                         - paymentId
@@ -10599,6 +10602,7 @@ paths:
                         - points
                         - repaymentPoints
                         - alternatives
+                        - neverCredit
                       additionalProperties: false
                   unpaired:
                     type: array
@@ -11764,6 +11768,12 @@ paths:
                       - likely
                       - possible
                     additionalProperties: false
+                  neverCreditQuery:
+                    anyOf:
+                      - type: string
+                        maxLength: 200
+                      - type: "null"
+                    description: "Search: payments it finds never run on credit; null: none"
                 required:
                   - enabled
                   - repaymentDays
@@ -11773,6 +11783,7 @@ paths:
                   - quietDays
                   - assignLevel
                   - levels
+                  - neverCreditQuery
                 additionalProperties: false
         default:
           description: Error
@@ -11849,6 +11860,12 @@ paths:
                     - sure
                     - likely
                     - possible
+                neverCreditQuery:
+                  anyOf:
+                    - type: string
+                      maxLength: 200
+                    - type: "null"
+                  description: "Search: payments it finds never run on credit; null: none"
               required:
                 - enabled
                 - repaymentDays
@@ -11858,6 +11875,7 @@ paths:
                 - quietDays
                 - assignLevel
                 - levels
+                - neverCreditQuery
       responses:
         "200":
           description: OK
@@ -11913,6 +11931,12 @@ paths:
                       - likely
                       - possible
                     additionalProperties: false
+                  neverCreditQuery:
+                    anyOf:
+                      - type: string
+                        maxLength: 200
+                      - type: "null"
+                    description: "Search: payments it finds never run on credit; null: none"
                 required:
                   - enabled
                   - repaymentDays
@@ -11922,6 +11946,7 @@ paths:
                   - quietDays
                   - assignLevel
                   - levels
+                  - neverCreditQuery
                 additionalProperties: false
         default:
           description: Error

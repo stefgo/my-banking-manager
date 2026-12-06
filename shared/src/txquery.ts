@@ -959,6 +959,12 @@ export function parseTxQuery(input: string, options: TxQueryOptions = {}): TxQue
     }
 }
 
+/** Whether the search has a term of one of these kinds. */
+export function txQueryHas(node: TxQueryNode | null, kinds: readonly TxQueryNode["k"][]): boolean {
+    const walk = (n: TxQueryNode): boolean => kinds.includes(n.k) || (n.k === "and" || n.k === "or" ? n.items.some(walk) : n.k === "not" ? walk(n.item) : false);
+    return node !== null && walk(node);
+}
+
 /** The names of the values a search for the other side reads ({name}), each once. */
 export function txQueryParts(node: TxQueryNode | null): string[] {
     const out = new Set<string>();

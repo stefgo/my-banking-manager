@@ -403,3 +403,35 @@ describe("assessing again", () => {
         expect(out.kept).toEqual([null]);
     });
 });
+
+describe("never on credit", () => {
+    const decided = (over: Partial<FundingDecided> & { id: number }): FundingDecided => ({ paymentId: null, refundIds: [], repaymentId: null, source: "settled", madeBy: "auto", priorOnly: false, open: false, ...over });
+
+    it("gives no repayment to a payment the user's search names, another purchase may take it", () => {
+        const game = payment(0, -8000, "Game Store");
+        const shop = payment(2, -8000, "Shop");
+        const r = repayment(31, -8000);
+        const res = run([game, shop, r], { neverCredit: new Set([game.id]) });
+        expect(res.repayments[0]).toMatchObject({ paymentId: shop.id });
+        expect(caseOf(res, shop.id).source).toBe("credit");
+        expect(res.cases.some((c) => c.paymentId === game.id)).toBe(false);
+    });
+
+    it("leaves a rejected payment it names settled, marked for why", () => {
+        const k = payment(0, -50000, "Game Store", { declined: true });
+        const e = refund(10, 40000, "Game Store");
+        const r = repayment(30, -10000);
+        const c = caseOf(run([k, e, r], { neverCredit: new Set([k.id]) }), k.id);
+        expect(c).toMatchObject({ source: "settled", repaymentId: null, neverCredit: true });
+    });
+
+    it("replaces an own credit it now rules out, keeps the user's", () => {
+        const k = payment(0, -8000, "Game Store");
+        const r = repayment(30, -8000);
+        const own = reassess({ bookings: [k, r], balances: [], today: TODAY, neverCredit: new Set([k.id]) }, [decided({ id: 3, paymentId: k.id, repaymentId: r.id, source: "credit" })]);
+        expect(own.stale).toEqual([]);
+        expect(own.result.cases.some((c) => c.paymentId === k.id)).toBe(false);
+        const user = reassess({ bookings: [k, r], balances: [], today: TODAY, neverCredit: new Set([k.id]) }, [decided({ id: 4, paymentId: k.id, repaymentId: r.id, source: "credit", madeBy: "user" })]);
+        expect(caseOf(user.result, k.id)).toMatchObject({ source: "credit", fixedId: 4 });
+    });
+});
