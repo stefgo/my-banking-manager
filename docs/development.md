@@ -62,7 +62,8 @@ Was die Bank zu einem Umsatz geliefert hat, gibt jeder Konnektor in `raw` mit (`
 `format` und `data`; `fints`: `mt940`, `camt`, `kku`; `enablebanking`: der Umsatz der API). Der
 Server legt es unverändert in `transactions.raw` ab, beim CSV-Import die Zeile der Datei
 (`services/rawdata.ts`), und wertet es nie aus. Zu sehen ist es in den technischen Werten eines
-Umsatzes. Was der Server braucht, kommt als eigenes Feld, etwa die Marken `declined` und `transfer`.
+Umsatzes. Was der Server braucht, kommt als eigenes Feld, etwa die Marken `declined`, `refund` und
+`transfer` oder die Fähigkeit `restatesBookings` eines Kontos.
 
 ### Enable Banking lokal
 
@@ -91,10 +92,27 @@ Socket) und eingebaut in `mbm-server-full`.
   Vorzeichen aus `credit_debit_indicator`; geplante Umsätze fallen weg; andere Währungen als die des
   Kontos werden gezählt, nicht übernommen). Abgelehnte (`RJCT`) und abgebrochene (`CNCL`) Zahlungen
   kommen als gebuchte Umsätze mit der Marke `declined` (`rejected` / `cancelled`); der Server legt
-  sie in der Spalte `declined` ab und nimmt sie in den Fingerabdruck auf. Eine Paarung mit Erstattungen gibt es nicht.
+  sie in der Spalte `declined` ab und nimmt sie in den Fingerabdruck auf. Erstattungen (`sub_code`
+  `REFUND`) tragen die Marke `refund` (Spalte `refund`, nicht im Fingerabdruck). Eine Paarung von
+  Zahlung und Erstattung gibt es nicht.
+- **Ausgleich** (`services/fetchimport.ts`, `settleReported` in `services/transactions.ts`): Kommt
+  ein Umsatz mit `declined` oder `refund` oder bekommt er die Marke, bucht der Server im selben Konto
+  den umgekehrten Betrag (Gegenseite des Umsatzes, Umsatzart „Ausgleich“, erste Kategorie, die nicht
+  zählt), vor den Regeln, die anlegen oder verknüpfen. Nur beim Übergang, ein gelöschter Ausgleich
+  kommt nicht wieder. Plan: `plans/paypal-ausgleich-abgelehnt-erstattung.md`.
+- **Nachträglich geändert:** PayPal meldet eine Zahlung erst als gebucht und nach einer Erstattung als
+  abgelehnt, mit derselben Transaktionsnummer (`bank_reference`). Der Konnektor setzt für
+  PayPal-Konten die Fähigkeit `restatesBookings`. Der Server erkennt Umsätze solcher Konten an der
+  Transaktionsnummer statt am Inhalt: Ihr `fingerprint` ist `r:` und ein Hash der Nummer, ohne
+  laufende Nummer. Ein früher nach Inhalt gespeicherter Umsatz mit derselben Nummer bekommt beim
+  nächsten Abruf diesen Fingerprint und behält ID, Kategorie und Lesestatus. Bei jedem Treffer
+  übernimmt der Server die Marken (abgelehnt, storniert, Erstattung) und `raw`. Betrag und Tag
+  bleiben, eine Marke, die nicht mehr kommt, bleibt auch. Umsätze ohne Nummer erkennt er weiter am
+  Inhalt. Solche Konten ruft der Server jedes Mal ab ihrem ältesten Bank-Umsatz ab; der Konnektor
+  fragt mit `strategy=longest` und lässt aus, was davor liegt.
 - `src/testing/`: ein simuliertes Enable Banking für die Tests von Konnektor und Server.
-- Ohne Startdatum holt `psd2Transactions` mit `strategy=longest` so weit zurück, wie die Bank
-  erlaubt (PayPal: zwei Jahre).
+- Ohne Startdatum, und immer bei Konten mit `restatesBookings`, holt `psd2Transactions` mit
+  `strategy=longest` so weit zurück, wie die Bank erlaubt (PayPal: zwei Jahre).
 
 Für `eb-info` braucht es eine eigene Anwendung im Control Panel von Enable Banking
 (Production, Restricted Mode, mit dem eigenen Konto verknüpft). Application-ID und Pfad des
@@ -151,6 +169,8 @@ npm run paypal-info -w server -- --data data      # data gilt ab server/, also s
   - was bei den als abgelehnt gemeldeten Zahlungen liegt: eine Erstattung über denselben Betrag
     danach, eine gebuchte Zahlung über denselben Betrag (neuer Versuch oder Doppelte), beides oder
     keins; dazu eine Belastung gleichen Betrags im Girokonto oder auf der Karte und die Kategorie
+  - wie viele abgelehnte Zahlungen und Erstattungen ausgeglichen sind und ob eine
+    PayPal-Transaktionsnummer in einem Konto doppelt vorkommt
 - Buchungen, die MBM selbst angelegt hat (Gegenbuchungen, Ausgleiche), zählt sie für sich und nicht
   zu den Buchungen von PayPal.
 - Am Ende schlägt sie die Suchen der Vorlage-Regeln und eine Wartezeit vor.

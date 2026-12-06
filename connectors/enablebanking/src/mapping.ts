@@ -108,9 +108,15 @@ export function storedAccount(a: EbAccount, aspsp: string, single: boolean): Sto
         owner: text(a.name),
         currency,
         kind: KIND[text(a.cash_account_type).toUpperCase()] ?? "giro",
-        ...(/paypal/i.test(aspsp) ? { icon: "wallet" } : {}),
+        ...(/paypal/i.test(aspsp) ? { icon: "wallet", restates: true } : {}),
     };
 }
+
+/**
+ * PayPal reports a payment as booked first and as rejected once it is refunded (plans/paypal-ausgleich-abgelehnt-erstattung.md).
+ * States stored before carry PayPal only as its icon.
+ */
+export const restatesBookings = (s: StoredAccount): boolean => s.restates ?? s.icon === "wallet";
 
 /**
  * Names that tell the accounts apart: several approvals at one bank each name their only account
@@ -157,6 +163,7 @@ export function connectorAccount(s: StoredAccount, consentUntil?: string): Conne
             changeStandingOrder: false,
             deleteStandingOrder: false,
             orderRules: null,
+            restatesBookings: restatesBookings(s),
         },
         ...(s.icon ? { icon: s.icon } : {}),
         ...(consentUntil ? { consentUntil } : {}),
@@ -274,6 +281,7 @@ export function connectorTransaction(t: EbTransaction, accountCurrencyCode: stri
             replaces: null,
             transfer: own?.transfer ?? null,
             declined,
+            refund: text(t.bank_transaction_code?.sub_code).toUpperCase() === "REFUND",
             voided: null,
             raw: { format: "enablebanking", data: t },
             ...(own ? { bookingText: own.bookingText } : {}),

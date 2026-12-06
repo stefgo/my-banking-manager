@@ -1,6 +1,6 @@
 import type { Account, Transaction } from "@mbm/shared";
 import { describe, expect, it } from "vitest";
-import { canLinkPair, canSettle, counterDeleteText, counterToDelete, deleteText, linkTitle, settleChoice } from "./counter";
+import { canLinkPair, canSettle, counterDeleteText, counterToDelete, deleteText, linkTitle, originText, removeSettlementText, settleChoice } from "./counter";
 
 const tx = (over: Partial<Transaction> = {}) =>
     ({ id: 1, accountId: 1, amount: -5000, status: "booked", source: "bank", deletedAt: null, counterTransactionId: null, counterRole: null, settlement: null, returnOfId: null, returnedById: null, categoryId: null, categorySource: null, ...over }) as Transaction;
@@ -81,5 +81,19 @@ describe("the question before deleting", () => {
         expect(deleteText(tx({ counterRole: "linked" }))).toContain("der andere Umsatz bleibt");
         expect(deleteText(tx({ source: "manual", counterRole: "created" }))).toMatch(/der andere Umsatz bleibt.*nicht rückgängig/);
         expect(deleteText(tx())).not.toContain("Verknüpfung");
+    });
+});
+
+describe("settled by MBM: a payment reported as rejected, or a refund", () => {
+    it("tells MBM made the settlement, in the link symbol, the origin and when removing it", () => {
+        const settled = tx({ counterRole: "origin", settlement: "settled", counterAccountId: 1, autoSettled: true, declined: "rejected" });
+        const entry = tx({ id: 2, amount: 5000, source: "manual", counterRole: "created", settlement: "entry", counterAccountId: 1, autoSettled: true });
+        expect(linkTitle(settled, "PayPal")).toBe("Von MBM im Saldo ausgeglichen");
+        expect(linkTitle(entry, "PayPal")).toBe("Von MBM ausgeglichen");
+        expect(originText(entry)).toBe("von MBM ausgeglichen");
+        expect(originText(tx({ settlement: "entry", source: "manual" }))).toBe("von dir ausgeglichen");
+        expect(originText(settled)).toBe("Abruf von der Bank");
+        expect(removeSettlementText(settled, entry)).toMatch(/^Der Ausgleich über \+50,00\s€ wird gelöscht und kommt auch beim nächsten Abruf nicht wieder\. Der Umsatz zählt danach wieder im Saldo; der Kontostand bleibt der der Bank\.$/);
+        expect(removeSettlementText(tx({ settlement: "settled" }), undefined)).toMatch(/^Die Buchung „Unbekannt“ wird gelöscht\./);
     });
 });

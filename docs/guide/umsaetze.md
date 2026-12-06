@@ -275,37 +275,45 @@ Taucht später doch ein Beleg auf, etwa eine Lastschrift, die eine [Regel für
 PayPal](konten.md#abbuchungen-von-girokonto-und-karte) bucht, entferne den Ausgleich selbst. MBM erkennt
 das noch nicht.
 
-## Abgelehnte Zahlung
+## Abgelehnte Zahlung und Erstattung
 
-Meldet die Bank eine Zahlung als abgelehnt oder abgebrochen, übernimmt MBM sie trotzdem als gebuchte
-Ausgabe, so wie die Bank sie geschickt hat. In den Details der Zahlung steht dann **Als abgelehnt
-gemeldet** bzw. **Als abgebrochen gemeldet**.
-
-**Abgelehnt heißt nicht, dass kein Geld geflossen ist.** PayPal meldet so vor allem Zahlungen, die
-danach ganz oder teilweise erstattet wurden, und die Erstattung als gewöhnliche Gutschrift. Zwei
-Beispiele:
-
-- Du zahlst mit der Karte, der Händler erstattet am selben Tag. Auf der Karte erscheint keins von beiden.
-- Du kaufst für 500 € mit „Später bezahlen“ und schickst Ware für 400 € zurück. PayPal meldet den Kauf
-  als abgelehnt und die 400 € als Erstattung, nach 30 Tagen zahlst du 100 € zurück.
+Wird eine Zahlung erstattet, ganz oder teilweise, meldet PayPal die Erstattung als Gutschrift und die
+Zahlung von da an als **abgelehnt**. MBM übernimmt beide als gebuchte Umsätze und **gleicht jede im
+Saldo aus**: Im selben Konto steht eine Buchung über den umgekehrten Betrag, am selben Tag, mit
+derselben Gegenseite und der Umsatzart „Ausgleich“. In den Details der Zahlung steht **Als abgelehnt
+gemeldet** (bzw. **Als abgebrochen gemeldet**), bei der Erstattung **Als Erstattung gemeldet**.
 
 ![Details einer Zahlung mit dem Abschnitt „Als abgelehnt gemeldet“](../assets/screenshots/umsatz-abgelehnt-dark.png)
 
-Ob die Zahlung Geld bewegt hat, entscheidest du. MBM verknüpft sie mit nichts und gibt ihr keine
-Kategorie:
+- **Im Saldo** zählen Zahlung und Erstattung danach nicht mehr. Der Kontostand bleibt der von PayPal.
+- **In Auswertungen** zählen beide mit ihrer Kategorie. Der Ausgleich bekommt die erste Kategorie, die
+  nicht in Auswertungen zählt, etwa „Umbuchung“. Gib Zahlung und Erstattung dieselbe Kategorie, dann
+  bleibt nur der Betrag, den du behalten hast.
 
-- **Mit Erstattung danach** (wie oben, auch über einen Teilbetrag): Lass beide stehen und gib ihnen
-  dieselbe Kategorie. Dann heben sie sich in den Auswertungen ganz oder bis auf den Betrag auf, den du
-  behalten hast. Im Saldo ebenso. Löschst du die Zahlung, bleibt die Erstattung als Einnahme stehen.
-- **Ohne Erstattung**: Sieh nach, ob es eine Erstattung derselben Gegenseite über einen kleineren
-  Betrag gibt; dann gilt der Punkt davor. Hat die Bank die Zahlung wirklich abgelehnt, hat sie kein
-  Geld bewegt. Lösche sie; gelöscht bleibt sie gelöscht, auch beim nächsten Abruf.
-- **Mit einer zweiten, gebuchten Zahlung** über denselben Betrag, etwa nach einem neuen Versuch: Lösche
-  die, die kein Geld bewegt hat.
+Zwei Beispiele:
 
-`ist:abgelehnt` in der [Suche](#suche) findet alle Zahlungen, die die Bank so gemeldet hat; in Regeln geht
-das wie jedes `ist:` nicht. Umsätze aus einem [CSV-Import](import.md) haben die Markierung nie, die Datei
-sagt darüber nichts.
+| Was geschah | Zahlung | Erstattung | Saldo | Auswertung |
+|---|---|---|---|---|
+| Kauf über 80 €, ganz erstattet | −80 € und Ausgleich +80 € | +80 € und Ausgleich −80 € | 0 € | 0 € |
+| Kauf über 500 € mit „Später bezahlen“, Ware für 400 € zurück, nach 30 Tagen 100 € Rückzahlung | −500 € und Ausgleich +500 € | +400 € und Ausgleich −400 € | 0 €, die Rückzahlung bucht die Vorlage für das Girokonto | 100 € Ausgabe |
+
+**Hat MBM die Zahlung schon als gebucht**, weil die Erstattung erst später kam, wird aus ihr die
+abgelehnte: Sie behält Kategorie und Lesestatus und steht nicht doppelt da. MBM erkennt PayPal-Umsätze
+dafür an ihrer Transaktionsnummer, so geraten auch zwei gleiche Zahlungen am selben Tag nicht
+durcheinander. Betrag und Tag bleiben, wie MBM sie zuerst bekam. Damit MBM die Änderung mitbekommt,
+holt jeder Abruf bei PayPal alles ab dem ältesten abgerufenen Umsatz.
+
+**Ausgleich entfernen** geht in den Details wie bei einem [Ausgleich von
+Hand](#mit-unbekannter-buchung-ausgleichen). Er kommt beim nächsten Abruf nicht wieder. Löschst du die
+Zahlung oder die Erstattung, geht ihr Ausgleich mit.
+
+**Wo der Ausgleich nicht ganz stimmt:** Hast du aus dem Guthaben, per Karte oder per Lastschrift
+bezahlt und nur einen Teil erstattet bekommen, zeigt der Saldoverlauf vor dem Kauf den behaltenen
+Betrag zu wenig. Kontostand und Auswertungen stimmen trotzdem.
+
+`ist:abgelehnt` in der [Suche](#suche) findet alle Zahlungen, die die Bank so gemeldet hat,
+`ist:ausgeglichen` auch ihre Ausgleiche. In Regeln geht das wie jedes `ist:` nicht. Umsätze aus einem
+[CSV-Import](import.md) haben die Markierungen nie, die Datei sagt darüber nichts.
 
 ## Filter
 
@@ -399,8 +407,8 @@ Das ⓘ daneben zeigt die ganze Syntax.
 | `ist:neu` | nur neue Umsätze |
 | `ist:verknüpft` | nur Umsätze mit [Gegenbuchung](#umsätze-verknüpfen) |
 | `ist:autoverknüpft` | nur Umsätze, die MBM [selbst verknüpft](#automatisch-beim-abruf) hat |
-| `ist:ausgeglichen` | nur [ausgeglichene Umsätze](#mit-unbekannter-buchung-ausgleichen) und ihre Ausgleiche |
-| `ist:abgelehnt` | nur Zahlungen, die die Bank [als abgelehnt oder abgebrochen](#abgelehnte-zahlung) gemeldet hat |
+| `ist:ausgeglichen` | nur ausgeglichene Umsätze und ihre Ausgleiche, [von dir](#mit-unbekannter-buchung-ausgleichen) oder [von MBM](#abgelehnte-zahlung-und-erstattung) |
+| `ist:abgelehnt` | nur Zahlungen, die die Bank [als abgelehnt oder abgebrochen](#abgelehnte-zahlung-und-erstattung) gemeldet hat |
 | `>50` · `<=12,99` · `<-100` | Betrag; negativ heißt Ausgabe |
 | `datum:3.2026` · `datum>=1.3.2026` | im März 2026, ab dem 1. März 2026 |
 | `datum:-30t` · `-2w` · `-3m` · `-1j` | letzte 30 Tage, 2 Wochen, 3 Monate, 1 Jahr |

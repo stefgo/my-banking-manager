@@ -155,11 +155,24 @@ describe("fetching", () => {
         many.transactions = Array.from({ length: 7 }, (_, i) => ({ ...many.transactions[0]!, entry_reference: `REF${i}`, transaction_date: `2026-11-${String(10 + i).padStart(2, "0")}` }));
         eb = fakeEnableBanking({ applicationId: APP_ID, accounts: [many], pageSize: 3, now: () => NOW });
         api = buildApi({ version: "test", client: { fetch: eb.fetch }, now: () => NOW }).app;
-        const state = await approve();
+        // A bank that keeps its bookings as they are
+        const parsed = JSON.parse(await approve()) as { sessions: { accounts: { restates?: boolean }[] }[] };
+        for (const a of parsed.sessions.flatMap((x) => x.accounts)) a.restates = false;
+        const state = JSON.stringify(parsed);
         const res = await call("psd2Transactions", { bank, login: { ...credentials, state }, account: { accountNumber: "PAYPALACCOUNT00000000000001" }, from: "2026-11-11" });
         expect((res.json.data as { transactions: unknown[] }).transactions).toHaveLength(6);
         const txCalls = eb.calls.filter((c) => c.path.endsWith("/transactions"));
         expect(txCalls.map((c) => c.query)).toEqual([{ date_from: "2026-11-11" }, { date_from: "2026-11-11", continuation_key: "3" }]);
+    });
+
+    it("asks a bank that changes bookings later for all it has, and leaves out what lies before the start", async () => {
+        const state = await approve();
+        const account = { accountNumber: "PAYPALACCOUNT00000000000001" };
+        const accounts = await call("psd2Accounts", { bank, login: { ...credentials, state } });
+        expect(accounts.json).toMatchObject({ data: { accounts: [{ capabilities: { restatesBookings: true } }] } });
+        const res = await call("psd2Transactions", { bank, login: { ...credentials, state }, account, from: "2026-11-18" });
+        expect((res.json.data as { transactions: { bookingDate: string }[] }).transactions.every((t) => t.bookingDate >= "2026-11-18")).toBe(true);
+        expect(eb.calls.filter((c) => c.path.endsWith("/transactions")).at(-1)!.query).toEqual({ strategy: "longest" });
     });
 
     it("sends the user's browser along when the bank wants none or only those headers", async () => {

@@ -125,13 +125,14 @@ widerrufen.
 ### Was PayPal liefert
 
 - **Saldo** in Euro und alle Umsätze. Der erste Abruf reicht so weit zurück, wie die Bank erlaubt,
-  bei PayPal zwei Jahre.
+  bei PayPal zwei Jahre. Jeder weitere Abruf holt bei PayPal wieder alles ab dem ältesten abgerufenen
+  Umsatz, denn PayPal ändert gebuchte Umsätze nachträglich (siehe nächster Punkt).
 - **Keinen Verwendungszweck.** MBM schreibt stattdessen die E-Mail-Adresse der Gegenseite dorthin,
   damit du danach suchen kannst. Die PayPal-Transaktionsnummer steht in den Details als
   Bankreferenz.
 - Als **Umsatzart** „Zahlung“, „Erstattung“, „Rückzahlung Später bezahlen“ oder „Auszahlung auf
-  Bankkonto“. Zahlungen, die PayPal als abgelehnt oder abgebrochen meldet, übernimmt MBM als gebuchte
-  Ausgabe mit einem [Hinweis](umsaetze.md#abgelehnte-zahlung); ob sie Geld bewegt haben, entscheidest du.
+  Bankkonto“. Wird eine Zahlung erstattet, meldet PayPal sie von da an als abgelehnt. MBM [gleicht
+  solche Zahlungen und ihre Erstattungen im Saldo aus](umsaetze.md#abgelehnte-zahlung-und-erstattung).
 - **Nur Euro.** Umsätze in einer anderen Währung übernimmt MBM nicht und sagt beim Abruf, wie viele
   es waren.
 - **Nicht, woher das Geld kam.** PayPal meldet die Zahlung an den Händler, aber nicht die Abbuchung
@@ -181,6 +182,8 @@ Saldoverlauf des PayPal-Kontos kurz unter null gehen. Der Kontostand stimmt imme
 **Was noch fehlt:** Ein Kauf mit **„Später bezahlen“** hat noch keine Buchung für den Kredit. Er
 mindert das PayPal-Konto am Tag des Kaufs, die Abbuchung der Rückzahlung bucht die Vorlage für das
 Girokonto. Bis MBM den Kredit belegen kann, fängt der Anfangssaldo des Kontos den Unterschied auf.
+Ausnahme: Schickst du einen Teil zurück, meldet PayPal den Kauf als abgelehnt. Dann stimmt der Saldo
+durch den [Ausgleich](umsaetze.md#abgelehnte-zahlung-und-erstattung).
 
 **Zahlungen ohne Beleg:** Kam das Geld aus einer Quelle, die MBM nicht abruft, etwa aus einem
 Gutschein oder von einer anderen Karte, oder liegt die Zahlung vor deinen ersten Umsätzen im
@@ -198,10 +201,10 @@ Diese Buchungen sind weder Einnahme noch Ausgabe. Gib ihnen über eine
 - die **Rückzahlung Später bezahlen**: Gezählt wird der Kauf, am Tag des Kaufs
 - die **Auszahlung auf Bankkonto**
 
-Eine Zahlung, die PayPal als **abgelehnt** gemeldet hat, steht als Ausgabe da. Meist wurde sie ganz
-oder teilweise erstattet: Lass Zahlung und Erstattung stehen, dann heben sie sich ganz oder teilweise
-auf. Löschen nur, wenn es keine Erstattung gibt und sie kein Geld bewegt hat ([Abgelehnte
-Zahlung](umsaetze.md#abgelehnte-zahlung)).
+Eine Zahlung, die PayPal als **abgelehnt** gemeldet hat, und eine **Erstattung** zählen in
+Auswertungen mit ihrer Kategorie. Gib beiden dieselbe, dann heben sie sich ganz oder bis auf den
+Betrag auf, den du behalten hast. Ihren Ausgleich im Saldo zählt MBM nicht mit ([Abgelehnte Zahlung
+und Erstattung](umsaetze.md#abgelehnte-zahlung-und-erstattung)).
 
 !!! note "Nach dem Update"
 

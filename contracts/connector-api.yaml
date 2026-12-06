@@ -798,6 +798,9 @@ paths:
                                             - standingChange
                                           additionalProperties: false
                                         - type: "null"
+                                    restatesBookings:
+                                      default: false
+                                      type: boolean
                                   required:
                                     - balance
                                     - transactions
@@ -816,6 +819,7 @@ paths:
                                     - changeStandingOrder
                                     - deleteStandingOrder
                                     - orderRules
+                                    - restatesBookings
                                   additionalProperties: false
                                 icon:
                                   type: string
@@ -1418,6 +1422,9 @@ paths:
                                         - rejected
                                         - cancelled
                                     - type: "null"
+                                refund:
+                                  default: false
+                                  type: boolean
                                 voided:
                                   default: null
                                   anyOf:
@@ -1477,6 +1484,7 @@ paths:
                                 - replaces
                                 - transfer
                                 - declined
+                                - refund
                                 - voided
                                 - raw
                               additionalProperties: false
@@ -1768,6 +1776,9 @@ paths:
                                         - rejected
                                         - cancelled
                                     - type: "null"
+                                refund:
+                                  default: false
+                                  type: boolean
                                 voided:
                                   default: null
                                   anyOf:
@@ -1827,6 +1838,7 @@ paths:
                                 - replaces
                                 - transfer
                                 - declined
+                                - refund
                                 - voided
                                 - raw
                               additionalProperties: false
@@ -5482,6 +5494,9 @@ paths:
                                     - standingChange
                                   additionalProperties: false
                                 - type: "null"
+                            restatesBookings:
+                              default: false
+                              type: boolean
                           required:
                             - balance
                             - transactions
@@ -5500,6 +5515,7 @@ paths:
                             - changeStandingOrder
                             - deleteStandingOrder
                             - orderRules
+                            - restatesBookings
                           additionalProperties: false
                         icon:
                           type: string
@@ -5978,6 +5994,9 @@ paths:
                                             - standingChange
                                           additionalProperties: false
                                         - type: "null"
+                                    restatesBookings:
+                                      default: false
+                                      type: boolean
                                   required:
                                     - balance
                                     - transactions
@@ -5996,6 +6015,7 @@ paths:
                                     - changeStandingOrder
                                     - deleteStandingOrder
                                     - orderRules
+                                    - restatesBookings
                                   additionalProperties: false
                                 icon:
                                   type: string
@@ -6600,6 +6620,9 @@ paths:
                                         - rejected
                                         - cancelled
                                     - type: "null"
+                                refund:
+                                  default: false
+                                  type: boolean
                                 voided:
                                   default: null
                                   anyOf:
@@ -6659,6 +6682,7 @@ paths:
                                 - replaces
                                 - transfer
                                 - declined
+                                - refund
                                 - voided
                                 - raw
                               additionalProperties: false

@@ -113,6 +113,13 @@ export const ConnectorAccountCapabilities = z.object({
     deleteStandingOrder: z.boolean().default(false),
     /** The bank's rules for writing orders; null if it offers none of it. */
     orderRules: ConnectorOrderRules.nullable().default(null),
+    /**
+     * The bank changes the status of booked bookings later (PayPal: a payment turns rejected once it
+     * is refunded). Each fetch then reaches back to the oldest booking fetched before. The bank
+     * reference of each booking is unique within the account and stays when the bank changes the
+     * booking: the server knows bookings by it. Older connectors leave it out.
+     */
+    restatesBookings: z.boolean().default(false),
 });
 export type ConnectorAccountCapabilities = z.infer<typeof ConnectorAccountCapabilities>;
 
@@ -207,6 +214,8 @@ export const ConnectorTransaction = z.object({
      * everything else. Older connectors leave it out.
      */
     declined: z.enum(["rejected", "cancelled"]).nullable().default(null),
+    /** The bank reported this booking as the refund of a payment. Older connectors leave it out. */
+    refund: z.boolean().default(false),
     /** Sent by older connectors: a hint at the refund of a rejected payment. The server ignores it. */
     voided: z.object({ date: IsoDate, status: z.enum(["rejected", "cancelled"]) }).nullable().default(null),
     /** What the bank sent for this booking. Older connectors leave it out. */

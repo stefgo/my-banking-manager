@@ -5,7 +5,7 @@ import { groupIban, isOffline, quoteTxQueryValue, returnReasonText, routes, type
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useGroups, useRules, useSettings, useTransferAccounts, useTxById } from "../lib/queries";
 import { useStartTransfer } from "../lib/transfer";
-import { canSettle, deleteText, isLinkable } from "../lib/counter";
+import { canSettle, deleteText, isLinkable, originText, removeSettlementText } from "../lib/counter";
 import { firstRuleFor } from "../lib/querytarget";
 import { categoryAncestors, categoryColor, categoryPath } from "../lib/tree";
 import { dateText, fmtSigned, partyName, shownParty, shownPurpose } from "../lib/format";
@@ -16,7 +16,7 @@ import { canPurge, confirmPurge, restoreTx } from "../lib/purge";
 import { ui, useUi } from "../lib/ui";
 import { useShowTx } from "../lib/useShowTx";
 import { useConnections } from "../lib/bank";
-import { declinedText, declinedTitle } from "../lib/declined";
+import { declinedText, declinedTitle, REFUND_TITLE, refundText } from "../lib/declined";
 import { INSPECTOR_QUERY, useMedia } from "../lib/media";
 import { Button } from "../components/common";
 import { CatTile, Ic, Sym } from "../components/icons";
@@ -75,6 +75,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
     const close = () => ui.openTx(null);
     if (!tx) return null;
     const account = accounts.find((a) => a.id === tx.accountId);
+    const bankName = connections.find((c) => c.id === account?.connectionId)?.bankName || "Die Bank";
     // Accounts a counter booking can go to: offline accounts, and bank accounts that allow it
     const offline = accounts.filter((a) => a.acceptsCounters && a.id !== tx.accountId);
     const c = tx.categoryId !== null ? index.byId.get(tx.categoryId) : undefined;
@@ -97,7 +98,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
         const entry = tx.settlement === "entry" ? tx : partner;
         ui.confirm({
             title: "Ausgleich entfernen?",
-            text: `Die Buchung „Unbekannt“${entry ? ` über ${fmtSigned(entry.amount)}` : ""} wird gelöscht. Der Umsatz gilt danach wieder als nicht ausgeglichen; der Saldo bleibt der der Bank.`,
+            text: removeSettlementText(tx, entry),
             confirm: "Entfernen",
             danger: true,
             onConfirm: async () => {
@@ -247,16 +248,13 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                         {tx.counterpartyAccount && row("Kontonummer", <span className="mono">{tx.counterpartyAccount}</span>)}
                         {tx.counterpartyBankCode && row("BLZ", <span className="mono">{tx.counterpartyBankCode}</span>)}
                         {tx.counterpartyBic && row("BIC", <span className="mono">{tx.counterpartyBic}</span>)}
-                        {row(
-                            "Herkunft",
-                            tx.settlement === "entry" ? "von dir ausgeglichen" : tx.source === "manual" ? "von Hand erfasst" : tx.source === "import" ? "CSV-Import" : "Abruf von der Bank",
-                        )}
+                        {row("Herkunft", originText(tx))}
                         {tx.settlement &&
                             row(
                                 tx.settlement === "settled" ? "Ausgeglichen" : "Ausgleich für",
                                 <>
                                     <button className="link" onClick={() => showTx({ id: tx.counterTransactionId, accountId: tx.accountId })}>
-                                        {tx.settlement === "settled" ? "mit unbekannter Buchung" : partner ? shownParty(partner) || shownPurpose(partner) || "Umsatz" : "Umsatz"}
+                                        {tx.settlement === "settled" ? (tx.autoSettled ? "im Saldo" : "mit unbekannter Buchung") : partner ? shownParty(partner) || shownPurpose(partner) || "Umsatz" : "Umsatz"}
                                         {partner && <> · <span className="amt">{fmtSigned(partner.amount)}</span></>}
                                     </button>
                                     <button className="link" style={{ marginLeft: 10 }} onClick={removeSettlement}>
@@ -310,8 +308,14 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                     {tx.declined && (
                         <div className="offer">
                             <span>
-                                <Ic icon={Ban} size={15} /> <b>{declinedTitle(tx.declined)}</b>{" "}
-                                {declinedText(tx.declined, connections.find((c) => c.id === account?.connectionId)?.bankName || "Die Bank")}
+                                <Ic icon={Ban} size={15} /> <b>{declinedTitle(tx.declined)}</b> {declinedText(tx.declined, bankName)}
+                            </span>
+                        </div>
+                    )}
+                    {tx.refund && (
+                        <div className="offer">
+                            <span>
+                                <Ic icon={Undo2} size={15} /> <b>{REFUND_TITLE}</b> {refundText(bankName)}
                             </span>
                         </div>
                     )}

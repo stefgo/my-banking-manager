@@ -31,6 +31,13 @@
 //   kept in its column and shown; the user decides whether it moved money (plans/paypal-abgelehnte-zahlungen.md).
 //   The mark goes into its fingerprint, so that it never shifts the running number of a stored booking.
 //   The hint `voided` of older connectors is ignored.
+// - Rejected, cancelled and refunds are settled in the balance (plans/paypal-ausgleich-abgelehnt-erstattung.md):
+//   MBM books the opposite amount in the same account when a booking comes with the mark or gets it,
+//   never again after that.
+// - A bank that changes bookings later and keeps each one's reference (PayPal: a payment turns rejected
+//   once refunded; `byReference`): a booking with a bank reference is known by it, its fingerprint is
+//   "r:" and a hash of it. A booking stored before by its content takes that fingerprint when the
+//   bank sends it again. On each match the bank's marks and raw data are taken; amount and day stay.
 // - What the bank sent for a booking goes into raw as it came (plans/rohdaten-umsaetze.md). A stored
 //   booking without it gets it when the bank sends the booking again; what raw holds stays.
 
@@ -40,7 +47,7 @@ import type { Db } from "../db/database.js";
 import { alignBankBalance } from "./accounts.js";
 import { createByRules, evaluateNew, linkByRules, writeRuleCategories, writeRuleTexts } from "./rules.js";
 import { cleanIban, dropCountersOfReturns, inheritReturnCategories, linkReturns } from "./returns.js";
-import { getTransaction, releaseCounter } from "./transactions.js";
+import { getTransaction, releaseCounter, settleReported } from "./transactions.js";
 import { autoLinkCounters } from "./counterlink.js";
 import { linkBookedTransfers } from "./transfers.js";
 import { markNew, markNewFor } from "./unread.js";
@@ -57,6 +64,9 @@ const referenceOf = (t: ConnectorTransaction): string => {
 /** A customer or bank reference as stored; "" if none. */
 const refOf = (s: string | null | undefined): string => (s ?? "").trim();
 
+/** The bank reported the booking as rejected, cancelled or a refund: MBM settles it in the balance. */
+const reported = (t: ConnectorTransaction): boolean => t.status === "booked" && (!!t.declined || t.refund);
+
 export const fingerprintBase = (t: ConnectorTransaction): string =>
     createHash("sha256")
         // The mark only where it is set: stored bookings keep their fingerprint
@@ -64,10 +74,18 @@ export const fingerprintBase = (t: ConnectorTransaction): string =>
         .digest("hex")
         .slice(0, 32);
 
-/** Fingerprints with a running number for equal bookings within the list. */
-function fingerprints(txs: ConnectorTransaction[]): string[] {
+/** The fingerprint of a booking known by its bank reference (plans/paypal-ausgleich-abgelehnt-erstattung.md, Nachtrag 1). */
+export const referenceFingerprint = (reference: string): string => `r:${createHash("sha256").update(reference).digest("hex").slice(0, 32)}`;
+
+/**
+ * Fingerprints with a running number for equal bookings within the list. `byReference`: a booking
+ * with a bank reference is known by it alone (the bank keeps it when it changes the booking).
+ */
+function fingerprints(txs: ConnectorTransaction[], byReference = false): string[] {
     const seen = new Map<string, number>();
     return txs.map((t) => {
+        const reference = refOf(t.bankReference);
+        if (byReference && reference) return referenceFingerprint(reference);
         const base = fingerprintBase(t);
         const n = (seen.get(base) ?? 0) + 1;
         seen.set(base, n);
@@ -117,6 +135,11 @@ export interface FetchResult {
 export interface FetchOptions {
     /** The fetch reached back as far as the bank allows, to give stored bookings what is new about them. */
     refetchAll?: boolean;
+    /**
+     * The bank changes bookings later and keeps each one's reference (capability restatesBookings):
+     * a booking with a bank reference is known by it, not by its content.
+     */
+    byReference?: boolean;
 }
 
 export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[], balance: ConnectorBalance | null, userId: number | null, options: FetchOptions = {}): FetchResult {
@@ -149,8 +172,8 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
 
         const existing = new Set((db.prepare("SELECT fingerprint FROM transactions WHERE account_id = ? AND fingerprint IS NOT NULL").all(accountId) as { fingerprint: string }[]).map((r) => r.fingerprint));
         const insertTx = db.prepare(
-            `INSERT INTO transactions (account_id, fingerprint, booking_date, value_date, amount, currency, counterparty_name, ultimate_party, counterparty_iban, remittance, end_to_end_id, booking_text, reference, mandate_id, creditor_id, counterparty_bic, counterparty_account, counterparty_bank_code, customer_reference, bank_reference, is_return, return_reason, status, declined, transfer, raw, first_seen_at, source, created_by)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'bank', ?)`,
+            `INSERT INTO transactions (account_id, fingerprint, booking_date, value_date, amount, currency, counterparty_name, ultimate_party, counterparty_iban, remittance, end_to_end_id, booking_text, reference, mandate_id, creditor_id, counterparty_bic, counterparty_account, counterparty_bank_code, customer_reference, bank_reference, is_return, return_reason, status, declined, refund, transfer, raw, first_seen_at, source, created_by)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'bank', ?)`,
         );
         const rawOf = (t: ConnectorTransaction) => rawText(t.raw);
         const insertCat = db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) VALUES (?, ?, ?, ?, NULL)");
@@ -160,6 +183,8 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         };
 
         const newIds: number[] = [];
+        // Bookings that came with a mark of rejected, cancelled or refund, or got one: MBM settles them
+        const toSettle: number[] = [];
         // Stored before by hand or from a file, now delivered by the bank
         const adoptedIds: number[] = [];
         // Successors of a deleted pending booking: deleted too, so no rules, not new
@@ -176,9 +201,11 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         let newBooked = 0;
         const insert = (t: ConnectorTransaction, fp: string, carried: OldPending | undefined) => {
             const id = Number(
-                insertTx.run(accountId, fp, t.bookingDate, t.valueDate, t.amount, t.currency, t.counterpartyName, t.ultimateParty, t.counterpartyIban, t.remittance, t.endToEndId, t.bookingText, referenceOf(t), t.mandateId ?? "", t.creditorId ?? "", t.counterpartyBic ?? "", t.counterpartyAccount, t.counterpartyBankCode, refOf(t.customerReference), refOf(t.bankReference), t.isReturn ? 1 : 0, t.returnReason, t.status, declinedMark(t), transferMark(t), rawOf(t), now, userId)
+                insertTx.run(accountId, fp, t.bookingDate, t.valueDate, t.amount, t.currency, t.counterpartyName, t.ultimateParty, t.counterpartyIban, t.remittance, t.endToEndId, t.bookingText, referenceOf(t), t.mandateId ?? "", t.creditorId ?? "", t.counterpartyBic ?? "", t.counterpartyAccount, t.counterpartyBankCode, refOf(t.customerReference), refOf(t.bankReference), t.isReturn ? 1 : 0, t.returnReason, t.status, declinedMark(t), t.refund ? 1 : 0, transferMark(t), rawOf(t), now, userId)
                     .lastInsertRowid,
             );
+            existing.add(fp);
+            if (reported(t)) toSettle.push(id);
             if (carried) {
                 carryCategories(id, carried, t.amount);
                 carryEdits(id, carried);
@@ -239,9 +266,27 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
                 counterparty_account = COALESCE(NULLIF(?, ''), counterparty_account), counterparty_bank_code = COALESCE(NULLIF(?, ''), counterparty_bank_code),
                 customer_reference = COALESCE(NULLIF(?, ''), customer_reference), bank_reference = COALESCE(NULLIF(?, ''), bank_reference),
                 is_return = MAX(is_return, ?), return_reason = COALESCE(NULLIF(?, ''), return_reason),
-                declined = ?, transfer = ?, status = 'booked', raw = COALESCE(?, raw), source = 'bank', import_id = NULL
+                declined = ?, refund = ?, transfer = ?, status = 'booked', raw = COALESCE(?, raw), source = 'bank', import_id = NULL
              WHERE id = ?`,
         );
+        // Known by its bank reference: the stored booking with that fingerprint, or one stored before
+        // by its content (it takes the new fingerprint); the live one first, of several the oldest
+        const byFingerprint = db.prepare("SELECT id, declined, refund FROM transactions WHERE account_id = ? AND fingerprint = ?");
+        const byReference = db.prepare(
+            `SELECT id, declined, refund FROM transactions
+             WHERE account_id = ? AND source = 'bank' AND status = 'booked' AND bank_reference = ? AND (fingerprint IS NULL OR fingerprint NOT LIKE 'r:%')
+             ORDER BY deleted_at IS NOT NULL, id LIMIT 1`,
+        );
+        // The bank's state of a booking it changed later: its marks and what it sent; amount and day stay.
+        // A mark the bank no longer sends stays, and so does its settling booking.
+        const takeBankState = db.prepare(
+            "UPDATE transactions SET fingerprint = ?, declined = CASE WHEN ? <> '' THEN ? ELSE declined END, refund = MAX(refund, ?), raw = COALESCE(?, raw) WHERE id = ?",
+        );
+        const takeKnown = (t: ConnectorTransaction, fp: string, row: { id: number; declined: string; refund: number }) => {
+            takeBankState.run(fp, declinedMark(t), declinedMark(t), t.refund ? 1 : 0, rawOf(t), row.id);
+            // Settled when a mark comes, never again after that
+            if ((t.declined && !row.declined) || (t.refund && !row.refund)) toSettle.push(row.id);
+        };
         const hasCategory = db.prepare("SELECT 1 FROM transaction_categories WHERE transaction_id = ?");
         const markReturn = db.prepare("UPDATE transactions SET is_return = 1, return_reason = COALESCE(NULLIF(?, ''), return_reason) WHERE account_id = ? AND fingerprint = ?");
         // Stored before the account was kept; the fingerprint does not hold it, so it can follow
@@ -302,12 +347,17 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         // Stored before raw held the bank's data, or by a connector that sent none
         const fillRaw = db.prepare("UPDATE transactions SET raw = ? WHERE account_id = ? AND fingerprint = ? AND raw IS NULL");
 
-        const bookedFps = fingerprints(booked);
+        const bookedFps = fingerprints(booked, options.byReference);
         // Numbered over the whole list as before, so that equal bookings keep their old fingerprint
         const earlierFps = fingerprints(booked.map((t) => (t.replaces ? { ...t, ...t.replaces } : t)));
         booked.forEach((t, i) => {
             const fp = bookedFps[i]!;
-            if (existing.has(fp)) {
+            const known = fp.startsWith("r:") ? ((byFingerprint.get(accountId, fp) ?? byReference.get(accountId, refOf(t.bankReference))) as { id: number; declined: string; refund: number } | undefined) : undefined;
+            if (known) {
+                takeKnown(t, fp, known);
+                existing.add(fp);
+            }
+            if (known || existing.has(fp)) {
                 if (t.isReturn) markReturn.run(t.returnReason, accountId, fp);
                 if (t.counterpartyAccount || t.counterpartyBankCode) fillAccount.run(t.counterpartyAccount, t.counterpartyBankCode, accountId, fp);
                 if (t.customerReference || t.bankReference) fillReferences.run(refOf(t.customerReference), refOf(t.bankReference), accountId, fp);
@@ -330,7 +380,8 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
             }
             const importedId = takeImported(t);
             if (importedId !== undefined) {
-                adoptImported.run(fp, t.valueDate, t.currency, t.counterpartyName, t.ultimateParty, t.counterpartyIban, t.remittance, t.endToEndId, t.bookingText, referenceOf(t), t.mandateId ?? "", t.creditorId ?? "", t.counterpartyBic ?? "", t.counterpartyAccount, t.counterpartyBankCode, refOf(t.customerReference), refOf(t.bankReference), t.isReturn ? 1 : 0, t.returnReason, declinedMark(t), transferMark(t), rawOf(t), importedId);
+                adoptImported.run(fp, t.valueDate, t.currency, t.counterpartyName, t.ultimateParty, t.counterpartyIban, t.remittance, t.endToEndId, t.bookingText, referenceOf(t), t.mandateId ?? "", t.creditorId ?? "", t.counterpartyBic ?? "", t.counterpartyAccount, t.counterpartyBankCode, refOf(t.customerReference), refOf(t.bankReference), t.isReturn ? 1 : 0, t.returnReason, declinedMark(t), t.refund ? 1 : 0, transferMark(t), rawOf(t), importedId);
+                if (reported(t)) toSettle.push(importedId);
                 const carried = successorOf(t);
                 if (carried && !hasCategory.get(importedId)) carryCategories(importedId, carried, t.amount);
                 if (carried) carryEdits(importedId, carried);
@@ -338,12 +389,18 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
                 adoptedIds.push(importedId);
                 return;
             }
-            const carried = successorOf(t);
+            // A pending booking known by its reference has the same fingerprint
+            const carried = successorOf(t, fp.startsWith("r:") ? fp : undefined);
             insert(t, fp, carried);
             if (!carried?.deleted_at) newBooked++;
         });
-        const pendingFps = fingerprints(pending);
-        pending.forEach((t, i) => insert(t, pendingFps[i]!, successorOf(t, pendingFps[i])));
+        const pendingFps = fingerprints(pending, options.byReference);
+        pending.forEach((t, i) => {
+            const fp = pendingFps[i]!;
+            // Known by its reference and already booked: the booked state is the bank's
+            if (fp.startsWith("r:") && existing.has(fp)) return;
+            insert(t, fp, successorOf(t, fp));
+        });
 
         // A linked return takes the category of its booking, whatever the rules say. That booking may
         // have come with this fetch, so its category is written first; the texts of a return follow.
@@ -372,6 +429,8 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         }
         // Each booking is checked once, when a fetch brings it as booked: counter bookings the rules
         // make first, then the fixed features, then the links of the rules
+        // Settled first: a booking with its settling booking is no candidate for the links that follow
+        settleReported(db, toSettle);
         createByRules(db, toCheck);
         autoLinkCounters(db, toCheck);
         linkByRules(db, toCheck);

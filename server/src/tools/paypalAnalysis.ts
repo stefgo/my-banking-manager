@@ -37,6 +37,10 @@ export interface Row {
     transfer: string | null;
     /** The connector's mark of a payment the bank reported as rejected or cancelled. */
     declined: "rejected" | "cancelled" | null;
+    /** The connector's mark of a refund. */
+    refund: boolean;
+    /** The bank's reference (PayPal: its transaction number); "" without one. */
+    bankReference: string;
     /** Set on a booking MBM worked out for a PayPal payment. */
     fundingOfId: number | null;
     counterId: number | null;
@@ -611,6 +615,20 @@ export function analyse(input: Input): string[] {
         line("Gutschriften / Belastungen", `${positive} / ${importedPp.length - positive}`);
     }
 
+    // ---------- P ----------
+    head("P — Ausgleich abgelehnter Zahlungen und Erstattungen");
+    // Settled: the other side is a booking MBM made in the same account
+    const settledOf = (r: Row) => r.counterId !== null && byId.get(r.counterId)?.accountId === r.accountId && byId.get(r.counterId)?.counterCreated === true;
+    const marked = paypal.filter((p) => p.row.source === "bank" && (p.row.declined !== null || p.row.refund));
+    const settleCount = (rows: typeof marked) => `${rows.filter((p) => settledOf(p.row)).length} ausgeglichen, ${rows.filter((p) => !settledOf(p.row)).length} ohne`;
+    line("abgelehnt oder abgebrochen", settleCount(marked.filter((p) => p.row.declined !== null)));
+    line("Erstattungen (Marke)", settleCount(marked.filter((p) => p.row.refund)));
+    // The same transaction number twice in an account: a payment stored as booked and once more as rejected
+    const refs = new Map<string, number>();
+    for (const p of paypal) if (p.row.source === "bank" && p.row.bankReference) bump(refs, `${p.row.accountId}|${p.row.bankReference}`);
+    const twice = [...refs.values()].filter((n) => n > 1).length;
+    line("Transaktionsnummer doppelt", twice);
+
     // ---------- Result ----------
     head("Ergebnis");
     const covers = (pick: (f: Features) => boolean) => feats.length > 0 && feats.every(pick);
@@ -637,6 +655,8 @@ export function analyse(input: Input): string[] {
     line("Umfang E6", `${derived.length} errechnete Abbuchungen, ${debits.filter((b) => b.row.counterId !== null && byId.get(b.row.counterId)?.fundingOfId != null).length} Verknüpfungen zu lösen`);
     line("Zielkonto der Gegenbuchung", verdicts.join("; ") || "–");
     line("Als abgelehnt gemeldet", listing(declinedVerdict));
+    line("Ohne Ausgleich (abgelehnt, Erstattung)", `${marked.filter((p) => p.row.declined !== null && !settledOf(p.row)).length}, ${marked.filter((p) => p.row.refund && !settledOf(p.row)).length}`);
+    line("Transaktionsnummer doppelt", twice);
     const ppSources = new Map<string, number>();
     for (const p of paypal) bump(ppSources, sourceText(p.row.source));
     line("Herkunft der PayPal-Buchungen", listing(ppSources));

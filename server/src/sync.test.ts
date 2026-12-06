@@ -372,6 +372,29 @@ describe("fetching", () => {
         expect(fromOf()).not.toBe("2026-01-15");
     });
 
+    it("fetches an account whose bank changes bookings later from its oldest fetched booking, every time", async () => {
+        accountsAtBank = [{ ...GIRO, capabilities: { ...caps, restatesBookings: true } } as typeof GIRO, SAVINGS, CARD, NEW];
+        giroTxs = [...giroTxs.slice(0, 3), tx({ amount: -1500, counterpartyName: "Shop", bankReference: "R-1", bookingDate: "2026-11-13" })];
+        const { ids } = await setUpAccess();
+        const db = t.vault.database;
+        const fromOf = () => fc.received.filter((r) => r.route === "transactions").at(-1)?.body.from as string | undefined;
+        await api("POST", "/api/sync", { accountId: ids.giro });
+        await waitFor((r) => r[0]?.status === "done");
+        expect(fromOf()).toBeUndefined();
+        // Bookings from an import before it do not move the start
+        db.prepare("INSERT INTO transactions (account_id, booking_date, amount, status, first_seen_at, source) VALUES (?, '2025-01-01', -100, 'booked', '2026-01-01', 'import')").run(ids.giro);
+        await api("POST", "/api/sync", { accountId: ids.giro });
+        await waitFor((r) => r.filter((x) => x.status === "done").length === 2);
+        expect(fromOf()).toBe("2026-11-10");
+        await api("POST", "/api/sync", { accountId: ids.giro });
+        await waitFor((r) => r.filter((x) => x.status === "done").length === 3);
+        expect(fromOf()).toBe("2026-11-10");
+        // Bookings with a bank reference are known by it
+        const fps = db.prepare("SELECT bank_reference AS ref, fingerprint AS fp FROM transactions WHERE account_id = ? AND source = 'bank'").all(ids.giro) as { ref: string; fp: string }[];
+        expect(fps.filter((r) => r.fp.startsWith("r:")).map((r) => r.ref)).toEqual(["R-1"]);
+        expect(fps).toHaveLength(4);
+    });
+
     it("corrects a batch stored under its first item, once and with its category", async () => {
         const { ids } = await setUpAccess();
         const first = { counterpartyIban: "DE89370400440532013000", remittance: "Rechnung 1", endToEndId: "E-1" };

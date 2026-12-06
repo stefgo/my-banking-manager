@@ -73,15 +73,19 @@ Nothing inside an HTML comment is published.
   Auswahlleiste. MBM bucht im selben Konto den entgegengesetzten Betrag als „Unbekannt“ und verknüpft beide. Der
   Saldo bleibt der der Bank, der Verlauf davor stimmt; der Umsatz behält seine Kategorie, der Ausgleich bekommt eine,
   die nicht in Auswertungen zählt. Nur bei Konten mit Saldo von der Bank. `ist:ausgeglichen` findet beide Seiten.
-- **Abgelehnte Zahlungen kommen mit:** Meldet eine Bank über PSD2 (etwa PayPal) eine Zahlung als abgelehnt oder
-  abgebrochen, übernimmt MBM sie jetzt als gebuchte Ausgabe, wie die Bank sie geschickt hat. Die Details nennen es
-  („Als abgelehnt gemeldet“), `ist:abgelehnt` findet alle. MBM verknüpft sie mit nichts und setzt keine Kategorie:
-  Abgelehnt heißt bei PayPal meist „ganz oder teilweise erstattet“: Zahlung und Erstattung bleiben stehen und
-  heben sich ganz oder teilweise auf. Löschen nur, wenn es keine Erstattung gibt und sie kein Geld bewegt hat. Bisher fehlte die
-  Zahlung, und ihre Erstattung stand allein da. Nach dem Update ruft MBM jedes PSD2-Konto einmal ab seiner ältesten
-  abgerufenen Buchung ab, damit die abgelehnten Zahlungen nachkommen (bei PayPal höchstens zwei Jahre zurück). Der
-  Buchungstext „Erstattung zu abgelehnter Zahlung“ wird wieder PayPals „Erstattung“; eine Regel mit
-  `umsatzart:"erstattung zu abgelehnter"` trifft nichts mehr, vergebene Kategorien bleiben.
+- **Abgelehnte Zahlungen und Erstattungen im Saldo ausgeglichen:** Wird eine Zahlung erstattet, ganz oder teilweise,
+  meldet PayPal sie von da an als abgelehnt. MBM übernimmt solche Zahlungen jetzt als gebuchte Umsätze („Als
+  abgelehnt gemeldet“, `ist:abgelehnt`) und gleicht sie und jede Erstattung im Saldo aus: eine Buchung über den
+  umgekehrten Betrag im selben Konto, mit derselben Gegenseite, der Umsatzart „Ausgleich“ und einer Kategorie, die
+  nicht zählt. In Auswertungen zählen Zahlung und Erstattung weiter mit ihrer Kategorie. So stimmt auch ein Kauf mit
+  „Später bezahlen“, von dem du einen Teil zurückgeschickt hast. Hatte MBM die Zahlung schon als gebucht, wird aus ihr
+  die abgelehnte, statt dass sie doppelt dasteht: MBM erkennt PayPal-Umsätze jetzt an der Transaktionsnummer, auch
+  zwei gleiche Zahlungen am selben Tag; dafür ruft jeder Abruf PayPal ab dem ältesten abgerufenen Umsatz ab. Ein Ausgleich, den du entfernst, kommt nicht wieder. Nach dem Update ruft MBM jedes PSD2-Konto einmal ab
+  seiner ältesten abgerufenen Buchung ab, damit die abgelehnten Zahlungen nachkommen (bei PayPal höchstens zwei Jahre
+  zurück); Zahlungen, die dabei doppelt gespeichert wurden, führt es zusammen, und die Erstattungen bekommen ihren
+  Ausgleich beim nächsten Abruf. Der Buchungstext „Erstattung zu abgelehnter Zahlung“ wird wieder PayPals
+  „Erstattung“; eine Regel mit `umsatzart:"erstattung zu abgelehnter"` trifft nichts mehr, vergebene Kategorien
+  bleiben.
 - **Rücklastschrift entfernt angelegte Gegenbuchung:** Gibt die Bank eine Lastschrift zurück, für die MBM eine
   Gegenbuchung angelegt hat (von Hand oder per Regel), entfernt MBM diese, denn das Geld ist nie angekommen. Die
   Details der Lastschrift nennen das. Hast du die Gegenbuchung geändert, bleibt sie, und die Details bieten
