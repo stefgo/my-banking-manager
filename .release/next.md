@@ -73,36 +73,39 @@ Nothing inside an HTML comment is published.
   Auswahlleiste. MBM bucht im selben Konto den entgegengesetzten Betrag als „Unbekannt“ und verknüpft beide. Der
   Saldo bleibt der der Bank, der Verlauf davor stimmt; der Umsatz behält seine Kategorie, der Ausgleich bekommt eine,
   die nicht in Auswertungen zählt. Nur bei Konten mit Saldo von der Bank. `ist:ausgeglichen` findet beide Seiten.
-- **Abgelehnte Zahlungen und Erstattungen im Saldo ausgeglichen:** Wird eine Zahlung erstattet, ganz oder teilweise,
-  meldet PayPal sie von da an als abgelehnt. MBM übernimmt solche Zahlungen jetzt als gebuchte Umsätze („Als
-  abgelehnt gemeldet“, `ist:abgelehnt`) und gleicht sie und jede Erstattung im Saldo aus: eine Buchung über den
-  umgekehrten Betrag im selben Konto, mit derselben Gegenseite, der Umsatzart „Ausgleich“ und einer Kategorie, die
-  nicht zählt. In Auswertungen zählen Zahlung und Erstattung weiter mit ihrer Kategorie. So stimmt auch ein Kauf mit
-  „Später bezahlen“, von dem du einen Teil zurückgeschickt hast. Hatte MBM die Zahlung schon als gebucht, wird aus ihr
-  die abgelehnte, statt dass sie doppelt dasteht: MBM erkennt PayPal-Umsätze jetzt an der Transaktionsnummer, auch
-  zwei gleiche Zahlungen am selben Tag; dafür ruft jeder Abruf PayPal ab dem ältesten abgerufenen Umsatz ab. Ein Ausgleich, den du entfernst, kommt nicht wieder. Nach dem Update ruft MBM jedes PSD2-Konto einmal ab
-  seiner ältesten abgerufenen Buchung ab, damit die abgelehnten Zahlungen nachkommen (bei PayPal höchstens zwei Jahre
-  zurück); Zahlungen, die dabei doppelt gespeichert wurden, führt es zusammen, und die Erstattungen bekommen ihren
-  Ausgleich beim nächsten Abruf. Der Buchungstext „Erstattung zu abgelehnter Zahlung“ wird wieder PayPals
-  „Erstattung“; eine Regel mit `umsatzart:"erstattung zu abgelehnter"` trifft nichts mehr, vergebene Kategorien
-  bleiben.
-- **Herkunft von Zahlungen, „Später bezahlen“:** Nach jedem Abruf entscheidet MBM je Konto mit Saldo von der
-  Bank, woher das Geld einer Zahlung kam: Kredit („Später bezahlen“), Guthaben, Abbuchung oder erstattet mit offener
-  Herkunft. Dazu ordnet es Erstattungen ihrer Zahlung und Rückzahlungen ihrem Kauf zu, auch nach Teilerstattungen.
-  Bezahlt eine Rückzahlung einen Kauf, bucht MBM am Tag des Kaufs einen Kredit (Umsatzart „Kredit“, Kategorie, die
-  nicht zählt); so stimmt der Saldoverlauf vor der Rückzahlung. Wo kein Merkmal etwas anderes zeigt, bleibt es beim
-  Ausgleich der abgelehnten Zahlungen und Erstattungen wie bisher; das Update legt dafür keine Buchung neu an und
-  entfernt keine. Unsichere Fälle bleiben offen und buchen wie bisher. Löschst oder trennst du einen Kredit oder
-  Ausgleich, kommt er nicht wieder; MBM lernt aus solchen Korrekturen. Berechnet wird alles auf deinem Server.
-  Die Details einer Zahlung zeigen unter **Herkunft**, was MBM entschieden hat, ob automatisch oder von dir und
-  wie sicher, dazu Rückzahlung und Erstattungen. Dort korrigierst du: „Herkunft ändern …“, „Rückzahlung …“ und
-  „Falsch zugeordnet“ an der Zahlung, „Andere Zahlung …“ und „Keine“ an der Erstattung, „Anderer Kauf …“ und
-  „Kein Kauf“ an der Rückzahlung. Hat MBM etwas Neues entschieden oder offen gelassen, steht am Konto ein Hinweis
-  wie „Herkunft: 1 neu, 2 offen“; er öffnet „Herkunft von Zahlungen“ (auch im Menü des Kontos) mit den Reitern
-  Offen, Zugeordnet und Beim Startwissen, je Fall mit „Warum?“ und den Punkten je Merkmal, dazu Einstellungen und
-  „Was MBM gelernt hat“. Die Suche findet die Fälle mit `herkunft:kredit`, `herkunft:guthaben`,
-  `herkunft:abbuchung`, `herkunft:erstattet` und `ist:herkunft-offen`. Die bisherige Zeile „Herkunft“ der Details
-  (Abruf, Import, von Hand) heißt jetzt „Quelle“.
+- **Abgelehnte Zahlungen und Erstattungen:** Wird eine Zahlung erstattet, ganz oder teilweise, meldet PayPal sie von
+  da an als abgelehnt. MBM übernimmt solche Zahlungen jetzt als gebuchte Umsätze („Als abgelehnt gemeldet“,
+  `ist:abgelehnt`), Erstattungen als „Als Erstattung gemeldet“. In Auswertungen zählen beide mit ihrer Kategorie. Was
+  MBM im Saldo dazu bucht, entscheidet die Herkunft der Zahlung (nächster Punkt), meist einen Ausgleich über den
+  umgekehrten Betrag im selben Konto. Hatte MBM die Zahlung schon als gebucht, wird aus ihr die abgelehnte, statt dass
+  sie doppelt dasteht: MBM erkennt PayPal-Umsätze jetzt an der Transaktionsnummer, auch zwei gleiche Zahlungen am
+  selben Tag; dafür ruft jeder Abruf PayPal ab dem ältesten abgerufenen Umsatz ab. Nach dem Update ruft MBM jedes
+  PSD2-Konto einmal ab seiner ältesten abgerufenen Buchung ab, damit die abgelehnten Zahlungen nachkommen (bei PayPal
+  höchstens zwei Jahre zurück); Zahlungen, die dabei doppelt gespeichert wurden, führt es zusammen. Der Buchungstext
+  „Erstattung zu abgelehnter Zahlung“ wird wieder PayPals „Erstattung“; eine Regel mit
+  `umsatzart:"erstattung zu abgelehnter"` trifft nichts mehr, vergebene Kategorien bleiben.
+- **Herkunft von Zahlungen, „Später bezahlen“:** PayPal meldet nicht, woher das Geld einer Zahlung kam. Nach jedem
+  Abruf entscheidet MBM das je Zahlung, in Konten mit Saldo von der Bank, ordnet Erstattungen ihrer Zahlung und
+  Rückzahlungen ihrem Kauf zu und bucht, was folgt. So stimmt der Saldoverlauf, der Kontostand bleibt der von PayPal.
+  - **Später bezahlen:** ein Kredit über den Betrag am Tag des Kaufs (Umsatzart „Kredit“), Erstattungen tilgen ihn.
+    Erkannt an der Rückzahlung, auch nach Teilerstattungen; Ratenzahlungen noch nicht.
+  - **Guthaben** oder **Abbuchung** (Girokonto, Karte): nichts dazu, die Abbuchung bucht die Regel für PayPal.
+  - **Erstattet, Herkunft offen:** ein Ausgleich an der Zahlung und an jeder Erstattung (Umsatzart „Ausgleich“). Das
+    ist das Startwissen, solange kein Merkmal anderes zeigt.
+  - Kredit und Ausgleich bekommen die erste Kategorie, die nicht in Auswertungen zählt.
+  - **Ohne Bestätigung:** Ab „wahrscheinlich“ (70 %) ordnet MBM selbst zu. Unsichere Fälle bleiben offen und buchen
+    wie beim Startwissen. Was du festgelegt hast, ändert MBM nie.
+  - **Korrigieren** in den Details unter **Herkunft**: „Herkunft ändern …“, „Rückzahlung …“ und „Falsch zugeordnet“
+    an der Zahlung, „Andere Zahlung …“ und „Keine“ an der Erstattung, „Anderer Kauf …“ und „Kein Kauf“ an der
+    Rückzahlung. Ein Kredit oder Ausgleich, den du löschst oder trennst, kommt nicht wieder. MBM lernt aus jeder
+    Korrektur, Zuordnungen ohne Korrektur zählen nach 30 Tagen mit einem Viertel.
+  - **Hinweis am Konto** wie „Herkunft: 1 neu, 2 offen“. Er öffnet „Herkunft von Zahlungen“, auch im Menü des Kontos:
+    die Reiter Offen, Zugeordnet und Beim Startwissen, je Fall „Warum?“ mit den Punkten je Merkmal, dazu
+    Einstellungen und „Was MBM gelernt hat“.
+  - **Suche:** `herkunft:kredit`, `herkunft:guthaben`, `herkunft:abbuchung`, `herkunft:erstattet` und
+    `ist:herkunft-offen`.
+  - Berechnet wird alles auf deinem Server, ohne Dienst und ohne Sprachmodell.
+  - Die bisherige Zeile „Herkunft“ in den Details (Abruf, Import, von Hand) heißt jetzt „Quelle“.
 - **Rücklastschrift entfernt angelegte Gegenbuchung:** Gibt die Bank eine Lastschrift zurück, für die MBM eine
   Gegenbuchung angelegt hat (von Hand oder per Regel), entfernt MBM diese, denn das Geld ist nie angekommen. Die
   Details der Lastschrift nennen das. Hast du die Gegenbuchung geändert, bleibt sie, und die Details bieten
@@ -151,8 +154,7 @@ Nothing inside an HTML comment is published.
   ergänzten Buchungen. Damit der Saldo stimmt, verrechnet MBM ihre Summe im Anfangssaldo des PayPal-Kontos.
   Verknüpfungen mit ihnen löst das Update. **Nach dem Update:** Lege für jedes PayPal-Konto die Regeln aus
   „Regeln für PayPal …“ an und wähle „Speichern & ausführen“, damit auch vorhandene Umsätze ihre Gegenbuchung
-  bekommen. Käufe mit „Später bezahlen“ erkennt MBM an ihrer Rückzahlung (siehe „Herkunft von Zahlungen“),
-  Ratenzahlungen noch nicht.
+  bekommen. Den Kredit eines Kaufs mit „Später bezahlen“ bucht MBM selbst (siehe „Herkunft von Zahlungen“).
 - **Gegenbuchung lösen:** „Lösen“ fragt jetzt immer, ob nur die Verbindung getrennt oder die Gegenbuchung gelöscht
   werden soll; bisher löschte es sie sofort. Wer die API selbst nutzt: `DELETE /api/transactions/:id/counter`
   braucht jetzt `mode=keep` oder `mode=delete`.
