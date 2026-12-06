@@ -311,8 +311,13 @@ export class SyncManager {
                 rf: string | null;
             };
             // Once from the start, when stored bookings are to learn something new (see migration 0016);
-            // once from a day, when the connector brings something new for a time fetched before (0031)
-            const regular = fetchFrom(newest, fetchedAt);
+            // once from a day, when the connector brings something new for a time fetched before (0031).
+            // A bank that changes the status of booked bookings later (PayPal: rejected once refunded) is
+            // fetched from the oldest booking it delivered, each time: never into a time only an import covered.
+            const oldest = t.caps.restatesBookings
+                ? (db().prepare("SELECT MIN(COALESCE(original_booking_date, booking_date)) AS d FROM transactions WHERE account_id = ? AND source = 'bank' AND status = 'booked'").get(t.id) as { d: string | null }).d
+                : null;
+            const regular = oldest ?? fetchFrom(newest, fetchedAt);
             const from = refetchAll ? undefined : refetchFrom && (!regular || refetchFrom < regular) ? refetchFrom : regular;
             let txs: ConnectorTransaction[] = [];
             let balance = balances[withBalance.indexOf(t)] ?? null;
@@ -330,7 +335,7 @@ export class SyncManager {
             const checked = ConnectorTransaction.array().safeParse(txs);
             if (!checked.success) throw new ConnectorCallError("internal", "Die Antwort des Konnektors passt nicht zum Vertrag.");
             if (!isOpen(db(), t.id)) continue;
-            const result = applyFetch(db(), t.id, checked.data, balance, run.userId, { refetchAll: !!refetchAll });
+            const result = applyFetch(db(), t.id, checked.data, balance, run.userId, { refetchAll: !!refetchAll, byReference: !!t.caps.restatesBookings });
             // The start of the run: what the bank booked while it waited for an approval is not passed over
             if (fetchesBookings) db().prepare("UPDATE accounts SET transactions_fetched_at = ?, refetch_all = 0, refetch_from = NULL WHERE id = ?").run(run.api.startedAt, t.id);
             run.api.newTransactions += result.newTransactions;

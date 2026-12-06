@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { declinedText, declinedTitle } from "./declined";
+import { declinedText, declinedTitle, REFUND_TITLE, refundText } from "./declined";
 
 describe("payment reported as rejected", () => {
     it("tells what the bank reported, rejected or cancelled, with the bank's name", () => {
         expect(declinedTitle("rejected")).toBe("Als abgelehnt gemeldet.");
         expect(declinedTitle("cancelled")).toBe("Als abgebrochen gemeldet.");
         expect(declinedText("rejected", "PayPal")).toBe(
-            "PayPal hat diese Zahlung als abgelehnt gemeldet. Geld kann trotzdem geflossen sein: Banken melden so auch Zahlungen, die ganz oder teilweise erstattet wurden. MBM führt sie deshalb als Ausgabe. Gibt es eine Erstattung dazu, lass beide stehen. Lösche die Zahlung nur, wenn es keine Erstattung gibt und sie kein Geld bewegt hat.",
+            "PayPal meldet eine Zahlung so, wenn sie ganz oder teilweise erstattet wurde, und hat diese als abgelehnt gemeldet. MBM gleicht sie und ihre Erstattung im Saldo aus. In Auswertungen zählen beide mit ihrer Kategorie.",
         );
-        expect(declinedText("cancelled", "Die Bank")).toMatch(/^Die Bank hat diese Zahlung als abgebrochen gemeldet\./);
+        expect(declinedText("cancelled", "Die Bank")).toMatch(/^Die Bank meldet .* und hat diese als abgebrochen gemeldet\./);
+    });
+
+    it("tells that a refund is settled", () => {
+        expect(REFUND_TITLE).toBe("Als Erstattung gemeldet.");
+        expect(refundText("PayPal")).toBe(
+            "PayPal hat diese Gutschrift als Erstattung einer Zahlung gemeldet. MBM gleicht sie im Saldo aus, ebenso die Zahlung, die PayPal seither als abgelehnt meldet. In Auswertungen zählen beide mit ihrer Kategorie.",
+        );
     });
 });

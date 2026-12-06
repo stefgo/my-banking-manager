@@ -10,7 +10,7 @@ import { activeRules, ruleBookings, type BookingRow } from "../services/rules.js
 import type { AccountInfo, Input, Row, RuleHit } from "./paypalAnalysis.js";
 
 /** The rule action "Gegenbuchung anlegen" (and with it counter_created) must exist in the database. */
-export const NEEDED_MIGRATION = "0027-rule-create";
+export const NEEDED_MIGRATION = "0033-refund-settlements";
 
 /** Unlocks the data key with the password and opens the database read only; the key is wiped. */
 export async function openReadOnly(dataDir: string, name: string, password: string): Promise<Db> {
@@ -45,6 +45,8 @@ type DbRow = BookingRow & {
     is_return: number;
     transfer: string | null;
     declined: string | null;
+    refund: number;
+    bank_reference: string;
     funding_of_id: number | null;
     counter_transaction_id: number | null;
     counter_auto: number;
@@ -62,7 +64,7 @@ function bookings(db: Db, ids: number[]): DbRow[] {
             `SELECT t.id, t.account_id, COALESCE(t.original_booking_date, t.booking_date) AS booking_date, COALESCE(t.original_booking_date, t.booking_date) AS bank_date,
                     COALESCE(t.original_amount, t.amount) AS amount, t.value_date, t.counterparty_name, t.ultimate_party, t.counterparty_iban, t.remittance,
                     t.booking_text, t.reference, t.mandate_id, t.creditor_id, NULL AS category_id, t.is_return, NULLIF(t.transfer, '') AS transfer, NULLIF(t.declined, '') AS declined,
-                    t.funding_of_id, t.counter_transaction_id, t.counter_auto, t.counter_rule_id, t.counter_created, t.source,
+                    t.refund, t.bank_reference, t.funding_of_id, t.counter_transaction_id, t.counter_auto, t.counter_rule_id, t.counter_created, t.source,
                     (SELECT CASE WHEN COUNT(*) = 0 THEN NULL ELSE MAX(c.excluded_from_stats = 0) END
                      FROM transaction_categories tc JOIN categories c ON c.id = tc.category_id WHERE tc.transaction_id = t.id) AS category_counts
              FROM transactions t
@@ -88,6 +90,8 @@ const toRow = (r: DbRow): Row => ({
     isReturn: r.is_return === 1,
     transfer: r.transfer,
     declined: r.declined === "rejected" || r.declined === "cancelled" ? r.declined : null,
+    refund: r.refund === 1,
+    bankReference: r.bank_reference ?? "",
     fundingOfId: r.funding_of_id,
     counterId: r.counter_transaction_id,
     counterAuto: r.counter_auto === 1,

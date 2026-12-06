@@ -5696,7 +5696,7 @@ paths:
                                 - entry
                                 - settled
                             - type: "null"
-                          description: 'Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty "Unbekannt"), settled the booking it settles. null for any other booking'
+                          description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
                         declined:
                           anyOf:
                             - type: string
@@ -5704,7 +5704,13 @@ paths:
                                 - rejected
                                 - cancelled
                             - type: "null"
-                          description: The bank reported this payment as rejected or cancelled; MBM keeps it as booked, as the bank sent it, and the user decides whether it moved money. null for any other booking
+                          description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
+                        refund:
+                          type: boolean
+                          description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                        autoSettled:
+                          type: boolean
+                          description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
                         counterDropped:
                           anyOf:
                             - type: object
@@ -5863,6 +5869,8 @@ paths:
                         - counterEdited
                         - settlement
                         - declined
+                        - refund
+                        - autoSettled
                         - counterDropped
                         - isReturn
                         - returnReason
@@ -6092,7 +6100,7 @@ paths:
                           - entry
                           - settled
                       - type: "null"
-                    description: 'Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty "Unbekannt"), settled the booking it settles. null for any other booking'
+                    description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
                   declined:
                     anyOf:
                       - type: string
@@ -6100,7 +6108,13 @@ paths:
                           - rejected
                           - cancelled
                       - type: "null"
-                    description: The bank reported this payment as rejected or cancelled; MBM keeps it as booked, as the bank sent it, and the user decides whether it moved money. null for any other booking
+                    description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
+                  refund:
+                    type: boolean
+                    description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                  autoSettled:
+                    type: boolean
+                    description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -6259,6 +6273,8 @@ paths:
                   - counterEdited
                   - settlement
                   - declined
+                  - refund
+                  - autoSettled
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -6465,7 +6481,7 @@ paths:
                           - entry
                           - settled
                       - type: "null"
-                    description: 'Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty "Unbekannt"), settled the booking it settles. null for any other booking'
+                    description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
                   declined:
                     anyOf:
                       - type: string
@@ -6473,7 +6489,13 @@ paths:
                           - rejected
                           - cancelled
                       - type: "null"
-                    description: The bank reported this payment as rejected or cancelled; MBM keeps it as booked, as the bank sent it, and the user decides whether it moved money. null for any other booking
+                    description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
+                  refund:
+                    type: boolean
+                    description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                  autoSettled:
+                    type: boolean
+                    description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -6632,6 +6654,8 @@ paths:
                   - counterEdited
                   - settlement
                   - declined
+                  - refund
+                  - autoSettled
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -6951,7 +6975,7 @@ paths:
                           - entry
                           - settled
                       - type: "null"
-                    description: 'Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty "Unbekannt"), settled the booking it settles. null for any other booking'
+                    description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
                   declined:
                     anyOf:
                       - type: string
@@ -6959,7 +6983,13 @@ paths:
                           - rejected
                           - cancelled
                       - type: "null"
-                    description: The bank reported this payment as rejected or cancelled; MBM keeps it as booked, as the bank sent it, and the user decides whether it moved money. null for any other booking
+                    description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
+                  refund:
+                    type: boolean
+                    description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                  autoSettled:
+                    type: boolean
+                    description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -7118,6 +7148,8 @@ paths:
                   - counterEdited
                   - settlement
                   - declined
+                  - refund
+                  - autoSettled
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -7465,7 +7497,7 @@ paths:
                           - entry
                           - settled
                       - type: "null"
-                    description: 'Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty "Unbekannt"), settled the booking it settles. null for any other booking'
+                    description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
                   declined:
                     anyOf:
                       - type: string
@@ -7473,7 +7505,13 @@ paths:
                           - rejected
                           - cancelled
                       - type: "null"
-                    description: The bank reported this payment as rejected or cancelled; MBM keeps it as booked, as the bank sent it, and the user decides whether it moved money. null for any other booking
+                    description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
+                  refund:
+                    type: boolean
+                    description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                  autoSettled:
+                    type: boolean
+                    description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -7632,6 +7670,8 @@ paths:
                   - counterEdited
                   - settlement
                   - declined
+                  - refund
+                  - autoSettled
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -7806,7 +7846,7 @@ paths:
                           - entry
                           - settled
                       - type: "null"
-                    description: 'Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty "Unbekannt"), settled the booking it settles. null for any other booking'
+                    description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
                   declined:
                     anyOf:
                       - type: string
@@ -7814,7 +7854,13 @@ paths:
                           - rejected
                           - cancelled
                       - type: "null"
-                    description: The bank reported this payment as rejected or cancelled; MBM keeps it as booked, as the bank sent it, and the user decides whether it moved money. null for any other booking
+                    description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
+                  refund:
+                    type: boolean
+                    description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                  autoSettled:
+                    type: boolean
+                    description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -7973,6 +8019,8 @@ paths:
                   - counterEdited
                   - settlement
                   - declined
+                  - refund
+                  - autoSettled
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -8161,7 +8209,7 @@ paths:
                           - entry
                           - settled
                       - type: "null"
-                    description: 'Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty "Unbekannt"), settled the booking it settles. null for any other booking'
+                    description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
                   declined:
                     anyOf:
                       - type: string
@@ -8169,7 +8217,13 @@ paths:
                           - rejected
                           - cancelled
                       - type: "null"
-                    description: The bank reported this payment as rejected or cancelled; MBM keeps it as booked, as the bank sent it, and the user decides whether it moved money. null for any other booking
+                    description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
+                  refund:
+                    type: boolean
+                    description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                  autoSettled:
+                    type: boolean
+                    description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -8328,6 +8382,8 @@ paths:
                   - counterEdited
                   - settlement
                   - declined
+                  - refund
+                  - autoSettled
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -8550,7 +8606,7 @@ paths:
                             - entry
                             - settled
                         - type: "null"
-                      description: 'Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty "Unbekannt"), settled the booking it settles. null for any other booking'
+                      description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
                     declined:
                       anyOf:
                         - type: string
@@ -8558,7 +8614,13 @@ paths:
                             - rejected
                             - cancelled
                         - type: "null"
-                      description: The bank reported this payment as rejected or cancelled; MBM keeps it as booked, as the bank sent it, and the user decides whether it moved money. null for any other booking
+                      description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
+                    refund:
+                      type: boolean
+                      description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                    autoSettled:
+                      type: boolean
+                      description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
                     counterDropped:
                       anyOf:
                         - type: object
@@ -8717,6 +8779,8 @@ paths:
                     - counterEdited
                     - settlement
                     - declined
+                    - refund
+                    - autoSettled
                     - counterDropped
                     - isReturn
                     - returnReason
@@ -8898,7 +8962,7 @@ paths:
                           - entry
                           - settled
                       - type: "null"
-                    description: 'Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty "Unbekannt"), settled the booking it settles. null for any other booking'
+                    description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
                   declined:
                     anyOf:
                       - type: string
@@ -8906,7 +8970,13 @@ paths:
                           - rejected
                           - cancelled
                       - type: "null"
-                    description: The bank reported this payment as rejected or cancelled; MBM keeps it as booked, as the bank sent it, and the user decides whether it moved money. null for any other booking
+                    description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
+                  refund:
+                    type: boolean
+                    description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                  autoSettled:
+                    type: boolean
+                    description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -9065,6 +9135,8 @@ paths:
                   - counterEdited
                   - settlement
                   - declined
+                  - refund
+                  - autoSettled
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -9246,7 +9318,7 @@ paths:
                           - entry
                           - settled
                       - type: "null"
-                    description: 'Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty "Unbekannt"), settled the booking it settles. null for any other booking'
+                    description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
                   declined:
                     anyOf:
                       - type: string
@@ -9254,7 +9326,13 @@ paths:
                           - rejected
                           - cancelled
                       - type: "null"
-                    description: The bank reported this payment as rejected or cancelled; MBM keeps it as booked, as the bank sent it, and the user decides whether it moved money. null for any other booking
+                    description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
+                  refund:
+                    type: boolean
+                    description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                  autoSettled:
+                    type: boolean
+                    description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -9413,6 +9491,8 @@ paths:
                   - counterEdited
                   - settlement
                   - declined
+                  - refund
+                  - autoSettled
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -15359,6 +15439,9 @@ paths:
                                         - standingChange
                                       additionalProperties: false
                                     - type: "null"
+                                restatesBookings:
+                                  default: false
+                                  type: boolean
                               required:
                                 - balance
                                 - transactions
@@ -15377,6 +15460,7 @@ paths:
                                 - changeStandingOrder
                                 - deleteStandingOrder
                                 - orderRules
+                                - restatesBookings
                               additionalProperties: false
                             accountId:
                               anyOf:
@@ -15703,6 +15787,9 @@ paths:
                                             - standingChange
                                           additionalProperties: false
                                         - type: "null"
+                                    restatesBookings:
+                                      default: false
+                                      type: boolean
                                   required:
                                     - balance
                                     - transactions
@@ -15721,6 +15808,7 @@ paths:
                                     - changeStandingOrder
                                     - deleteStandingOrder
                                     - orderRules
+                                    - restatesBookings
                                   additionalProperties: false
                                 accountId:
                                   anyOf:

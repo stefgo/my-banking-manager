@@ -140,15 +140,25 @@ describe("PSD2 bank access", () => {
 
         const run = await syncDone();
         expect(run).toMatchObject({ status: "done", newTransactions: 3, foreignCurrency: 1, error: null });
-        const txs = t.vault.database.prepare("SELECT amount, booking_date AS d, NULLIF(declined, '') AS declined FROM transactions WHERE account_id = ? ORDER BY booking_date").all(accountId);
-        // The rejected payment comes as booked with its mark
+        const txs = t.vault.database
+            .prepare("SELECT amount, booking_date AS d, NULLIF(declined, '') AS declined, refund FROM transactions WHERE account_id = ? AND source = 'bank' ORDER BY booking_date")
+            .all(accountId);
+        // The rejected payment comes as booked with its mark, the refund with its own
         expect(txs).toEqual([
-            { amount: -750, d: "2026-11-17", declined: "rejected" },
-            { amount: 500, d: "2026-11-18", declined: null },
-            { amount: -1999, d: "2026-11-20", declined: null },
+            { amount: -750, d: "2026-11-17", declined: "rejected", refund: 0 },
+            { amount: 500, d: "2026-11-18", declined: null, refund: 1 },
+            { amount: -1999, d: "2026-11-20", declined: null, refund: 0 },
+        ]);
+        // Both are settled in the balance, with their counterparty
+        const settling = t.vault.database
+            .prepare("SELECT s.amount, s.booking_date AS d, s.booking_text AS text, s.counterparty_name = o.counterparty_name AS party FROM transactions s JOIN transactions o ON o.id = s.counter_transaction_id WHERE s.account_id = ? AND s.counter_created = 1 ORDER BY s.booking_date")
+            .all(accountId);
+        expect(settling).toEqual([
+            { amount: 750, d: "2026-11-17", text: "Ausgleich", party: 1 },
+            { amount: -500, d: "2026-11-18", text: "Ausgleich", party: 1 },
         ]);
         // What the bank sent for each booking stays as it came
-        const raws = (t.vault.database.prepare("SELECT raw FROM transactions WHERE account_id = ? ORDER BY booking_date").all(accountId) as { raw: string }[]).map((r) => JSON.parse(r.raw));
+        const raws = (t.vault.database.prepare("SELECT raw FROM transactions WHERE account_id = ? AND source = 'bank' ORDER BY booking_date").all(accountId) as { raw: string }[]).map((r) => JSON.parse(r.raw));
         expect(raws.map((r) => r.format)).toEqual(["enablebanking", "enablebanking", "enablebanking"]);
         expect(raws[0].data).toMatchObject({ status: "RJCT" });
         expect(t.vault.database.prepare("SELECT amount FROM balances WHERE account_id = ?").get(accountId)).toEqual({ amount: 12345 });
@@ -157,9 +167,10 @@ describe("PSD2 bank access", () => {
         expect(fetches[0]!.headers["psu-ip-address"]).toBe("127.0.0.1");
         expect(fetches[0]!.headers["psu-user-agent"]).toBeTruthy();
 
-        // The next fetch starts shortly before the newest booking
+        // PayPal changes bookings later: the next fetch asks again for all it has
         await syncDone();
-        expect(eb.calls.filter((c) => c.path.endsWith("/transactions")).at(-1)!.query.date_from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(eb.calls.filter((c) => c.path.endsWith("/transactions")).at(-1)!.query).toEqual({ strategy: "longest" });
+        expect(t.vault.database.prepare("SELECT COUNT(*) AS n FROM transactions WHERE account_id = ? AND counter_created = 1").get(accountId)).toEqual({ n: 2 });
     });
 
     it("marks the login when the approval has ended at the bank", async () => {

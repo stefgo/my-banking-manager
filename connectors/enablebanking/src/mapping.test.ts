@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { accountCurrency, bookingText, connectorBalance, connectorTransaction, connectorTransactions, decimalToCents, distinctNames, storedAccount, type EbTransaction } from "./mapping.js";
+import {
+    accountCurrency,
+    bookingText,
+    connectorAccount,
+    connectorBalance,
+    connectorTransaction,
+    connectorTransactions,
+    decimalToCents,
+    distinctNames,
+    restatesBookings,
+    storedAccount,
+    type EbTransaction,
+} from "./mapping.js";
 import { paypalAccount, secondPaypalAccount } from "./testing/index.js";
 
 const TODAY = "2026-11-26";
@@ -46,7 +58,17 @@ describe("storedAccount", () => {
             currency: "EUR",
             kind: "giro",
             icon: "wallet",
+            restates: true,
         });
+    });
+
+    it("tells that PayPal changes bookings later, also for an account stored before", () => {
+        const paypal = storedAccount({ ...paypalAccount().account, uid: "u1" }, "PayPal", true);
+        expect(connectorAccount(paypal).capabilities.restatesBookings).toBe(true);
+        expect(restatesBookings({ ...paypal, restates: undefined })).toBe(true);
+        const other = storedAccount({ ...paypalAccount().account, uid: "u1" }, "Testbank", true);
+        expect(other.restates).toBeUndefined();
+        expect(connectorAccount(other).capabilities.restatesBookings).toBe(false);
     });
 
     it("takes the IBAN as key and the kind from the cash account type", () => {
@@ -249,10 +271,10 @@ describe("connectorTransactions", () => {
             "EUR",
             TODAY,
         );
-        expect(transactions.map((t) => [t.bankReference, t.amount, t.status, t.declined, t.bookingText, t.voided])).toEqual([
-            ["3", 1500, "booked", null, "Erstattung", null],
-            ["2", -1500, "booked", "rejected", "Zahlung", null],
-            ["1", -1500, "booked", "cancelled", "Zahlung", null],
+        expect(transactions.map((t) => [t.bankReference, t.amount, t.status, t.declined, t.refund, t.bookingText, t.voided])).toEqual([
+            ["3", 1500, "booked", null, true, "Erstattung", null],
+            ["2", -1500, "booked", "rejected", false, "Zahlung", null],
+            ["1", -1500, "booked", "cancelled", false, "Zahlung", null],
         ]);
     });
 

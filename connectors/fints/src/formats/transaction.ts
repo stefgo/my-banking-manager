@@ -28,6 +28,7 @@ export const emptyTransaction = (): Transaction => ({
     replaces: null,
     transfer: null,
     declined: null,
+    refund: false,
     voided: null,
     raw: null,
 });

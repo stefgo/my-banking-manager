@@ -36,6 +36,8 @@ function row(accountId: number, day: number, amount: number, over: Partial<Row> 
         isReturn: false,
         transfer: null,
         declined: null,
+        refund: false,
+        bankReference: "",
         fundingOfId: null,
         counterId: null,
         counterAuto: false,
@@ -236,6 +238,23 @@ describe("payments reported as rejected", () => {
         expect(value(section(lines, "Ergebnis"), "Als abgelehnt gemeldet")).toBe(value(n, "Was dabei liegt"));
         // Its refunds count as ordinary ones
         expect(value(section(lines, "G —"), "Erstattungen")).toBe("2");
+    });
+
+    it("counts those settled and those without, and transaction numbers stored twice", () => {
+        const settling = (id: number, of: number, amount: number) => row(PAYPAL, 10, amount, { id, counterId: of, counterCreated: true, source: "manual" });
+        const lines = run([
+            declined(10, -2000, "Shop A", { id: 1, counterId: 11, bankReference: "A1" }),
+            settling(11, 1, 2000),
+            refund(12, 2000, "Shop A", { id: 2, refund: true, counterId: 12, bankReference: "A2" }),
+            settling(12, 2, -2000),
+            declined(13, -900, "Shop B", { id: 3, bankReference: "B1" }),
+            payment(13, -900, "Shop B", { id: 4, bankReference: "B1" }),
+        ]);
+        const p = section(lines, "P —");
+        expect(value(p, "abgelehnt oder abgebrochen")).toBe("1 ausgeglichen, 1 ohne");
+        expect(value(p, "Erstattungen (Marke)")).toBe("1 ausgeglichen, 0 ohne");
+        expect(value(p, "Transaktionsnummer doppelt")).toBe("1");
+        expect(value(section(lines, "Ergebnis"), "Ohne Ausgleich")).toBe("1, 0");
     });
 
     it("counts them apart from payments and still shows no amounts or names", () => {

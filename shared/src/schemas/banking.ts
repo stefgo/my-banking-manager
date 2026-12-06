@@ -209,11 +209,15 @@ export const Transaction = z.object({
     counterRule: z.object({ id: Id, name: z.string() }).nullable().describe("The rule that linked or made the other side; null when none did or it was deleted"),
     counterEdited: z.boolean().describe("A counter booking MBM made that the user changed since (amount, date, texts or category)"),
     settlement: Settlement.nullable().describe(
-        "Settled with an unknown booking: entry is the booking MBM made in the same account (counterparty \"Unbekannt\"), settled the booking it settles. null for any other booking",
+        "Settled with a booking in the same account: entry is the booking MBM made there (counterparty \"Unbekannt\", or that of the booking when autoSettled), settled the booking it settles. null for any other booking",
     ),
     declined: Declined.nullable().describe(
-        "The bank reported this payment as rejected or cancelled; MBM keeps it as booked, as the bank sent it, and the user decides whether it moved money. null for any other booking",
+        "The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking",
     ),
+    refund: z.boolean().describe("The bank reported this booking as the refund of a payment; MBM settles it in the balance"),
+    autoSettled: z
+        .boolean()
+        .describe("The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"),
     counterDropped: z
         .object({ at: Timestamp, accountId: Id.nullable() })
         .nullable()

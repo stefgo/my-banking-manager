@@ -30,6 +30,7 @@ import { balanceHistory } from "./0029-balance-history.js";
 import { voidedHint } from "./0030-voided-hint.js";
 import { declinedPayments } from "./0031-declined-payments.js";
 import { transactionMarks } from "./0032-transaction-marks.js";
+import { refundSettlements } from "./0033-refund-settlements.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -1142,5 +1143,75 @@ describe("0032-transaction-marks", () => {
     it("refuses values that are no marks", () => {
         expect(() => db.prepare("UPDATE transactions SET declined = 'weg' WHERE id = 1").run()).toThrow(/CHECK/);
         expect(() => db.prepare("UPDATE transactions SET transfer = 'refund' WHERE id = 1").run()).toThrow(/CHECK/);
+    });
+});
+
+describe("0033-refund-settlements", () => {
+    let db: Database.Database;
+    const row = (id: number) => db.prepare("SELECT id, fingerprint AS fp, declined, raw, deleted_at AS gone FROM transactions WHERE id = ?").get(id);
+
+    beforeEach(() => {
+        db = before(refundSettlements);
+        db.exec(`
+            INSERT INTO categories (id, name, icon, position) VALUES (1, 'Einkauf', 'tag', 0);
+            INSERT INTO categories (id, name, icon, position, excluded_from_stats) VALUES (2, 'Umbuchung', 'tag', 1, 1);
+            INSERT INTO accounts (id, kind, name, icon, color, position, created_at, opening_balance) VALUES
+                (1, 'giro', 'PayPal', 'wallet', 'blue', 0, '${T0}', 0),
+                (2, 'giro', 'Ohne Saldo', 'wallet', 'blue', 1, '${T0}', 0);
+            INSERT INTO balances (account_id, amount, currency, fetched_at) VALUES (1, 1000, 'EUR', '${T0}');
+        `);
+        const tx = db.prepare("INSERT INTO transactions (id, account_id, booking_date, amount, counterparty_name, remittance, status, fingerprint, bank_reference, declined, raw, deleted_at, first_seen_at, source) VALUES (?, ?, ?, ?, ?, '', 'booked', ?, ?, ?, ?, ?, ?, 'bank')");
+        // Twice, both live: the older one stays, with the newer one's mark; it has the category
+        tx.run(1, 1, "2026-10-12", -2750, "Gartenwelt", "fp1", "A1", "", '{"format":"enablebanking","data":{"status":"BOOK"}}', null, T0);
+        tx.run(2, 1, "2026-10-12", -2750, "Gartenwelt", "fp2", "A1", "rejected", '{"format":"enablebanking","data":{"status":"RJCT"}}', null, T0);
+        // Twice, the older one deleted: the newer one stays and takes the category of the other
+        tx.run(3, 1, "2026-10-13", -900, "Laden", "fp3", "B1", "", null, T0, T0);
+        tx.run(4, 1, "2026-10-13", -900, "Laden", "fp4", "B1", "cancelled", null, null, T0);
+        // No pair: another reference, another amount, no reference
+        tx.run(5, 1, "2026-10-14", -500, "Shop", "fp5", "C1", "", null, null, T0);
+        tx.run(6, 1, "2026-10-14", -500, "Shop", "fp6", "C2", "rejected", null, null, T0);
+        tx.run(7, 1, "2026-10-15", -600, "Shop", "fp7", "", "", null, null, T0);
+        tx.run(8, 1, "2026-10-15", -600, "Shop", "fp8", "", "rejected", null, null, T0);
+        // Rejected on an account without a bank balance: not settled
+        tx.run(9, 2, "2026-10-16", -700, "Shop", "fp9", "D1", "rejected", null, null, T0);
+        db.exec(`
+            INSERT INTO transaction_categories (transaction_id, category_id, amount, source) VALUES (1, 1, -2750, 'manual'), (3, 1, -900, 'manual');
+            UPDATE accounts SET opening_balance = 1000 - (SELECT SUM(amount) FROM transactions WHERE account_id = 1 AND deleted_at IS NULL) WHERE id = 1;
+        `);
+        applyMigration(db, refundSettlements);
+    });
+    afterEach(() => db.close());
+
+    it("keeps one of the same payment stored twice, with the mark of the rejected one", () => {
+        expect(row(1)).toEqual({ id: 1, fp: "fp2", declined: "rejected", raw: '{"format":"enablebanking","data":{"status":"RJCT"}}', gone: null });
+        expect(row(2)).toBeUndefined();
+        expect(row(3)).toBeUndefined();
+        expect(row(4)).toEqual({ id: 4, fp: "fp4", declined: "cancelled", raw: null, gone: null });
+        expect(db.prepare("SELECT transaction_id AS id, category_id AS c FROM transaction_categories WHERE category_id = 1 ORDER BY transaction_id").all()).toEqual([
+            { id: 1, c: 1 },
+            { id: 4, c: 1 },
+        ]);
+        expect(db.prepare("SELECT COUNT(*) AS n FROM transactions WHERE id IN (5, 6, 7, 8)").get()).toEqual({ n: 4 });
+    });
+
+    it("settles each rejected or cancelled payment of an account with a bank balance", () => {
+        const settling = db
+            .prepare("SELECT s.counter_transaction_id AS of, s.amount, s.booking_date AS d, s.counterparty_name AS name, s.booking_text AS text, s.source, s.counter_created AS made, c.category_id AS cat FROM transactions s LEFT JOIN transaction_categories c ON c.transaction_id = s.id WHERE s.source = 'manual' ORDER BY s.counter_transaction_id")
+            .all();
+        expect(settling).toEqual([
+            { of: 1, amount: 2750, d: "2026-10-12", name: "Gartenwelt", text: "Ausgleich", source: "manual", made: 1, cat: 2 },
+            { of: 4, amount: 900, d: "2026-10-13", name: "Laden", text: "Ausgleich", source: "manual", made: 1, cat: 2 },
+            { of: 6, amount: 500, d: "2026-10-14", name: "Shop", text: "Ausgleich", source: "manual", made: 1, cat: 2 },
+            { of: 8, amount: 600, d: "2026-10-15", name: "Shop", text: "Ausgleich", source: "manual", made: 1, cat: 2 },
+        ]);
+        expect(db.prepare("SELECT counter_transaction_id AS c FROM transactions WHERE id = 1").get()).toEqual({ c: expect.any(Number) });
+        expect(db.prepare("SELECT counter_transaction_id AS c FROM transactions WHERE id = 9").get()).toEqual({ c: null });
+    });
+
+    it("keeps the bank's balance and adds the column refund", () => {
+        const sum = db.prepare("SELECT a.opening_balance + (SELECT SUM(amount) FROM transactions WHERE account_id = 1 AND deleted_at IS NULL) AS b FROM accounts a WHERE a.id = 1").get();
+        expect(sum).toEqual({ b: 1000 });
+        expect(db.prepare("SELECT DISTINCT refund FROM transactions").all()).toEqual([{ refund: 0 }]);
+        expect(() => db.prepare("UPDATE transactions SET refund = 2 WHERE id = 1").run()).toThrow(/CHECK/);
     });
 });

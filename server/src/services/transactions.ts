@@ -25,7 +25,7 @@ import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, conflict, notFound } from "../http/errors.js";
 import { accountClosed, accountsInScope, balanceAt, getAccount, keepBankBalance, requireAccount, requireCounterTarget, requireOffline } from "./accounts.js";
-import { descendantIds, getSlot } from "./categories.js";
+import { descendantIds, getSlot, neutralCategory } from "./categories.js";
 import { queryTargets } from "./querytarget.js";
 
 interface TxRow {
@@ -65,6 +65,10 @@ interface TxRow {
     partner_account_id: number | null;
     /** The connector's mark `declined`; "" without one. */
     declined: string;
+    /** The connector's mark `refund`: 1 for a refund. */
+    refund: number;
+    /** 1 when the other side carries the mark `declined` or `refund`; null without one. */
+    partner_marked: number | null;
     is_return: number;
     return_reason: string;
     return_of_id: number | null;
@@ -87,7 +91,7 @@ const RETURNED_BY = "(SELECT rb.id FROM transactions rb WHERE rb.return_of_id = 
 
 /** The other side of a move between own accounts. */
 const PARTNER =
-    "(SELECT cp.counter_created FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_created, (SELECT cp.account_id FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_account_id, (SELECT CASE WHEN rl.name <> '' THEN rl.name ELSE rl.query END FROM rules rl WHERE rl.id = t.counter_rule_id) AS counter_rule_name";
+    "(SELECT cp.counter_created FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_created, (SELECT cp.account_id FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_account_id, (SELECT cp.declined <> '' OR cp.refund = 1 FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_marked, (SELECT CASE WHEN rl.name <> '' THEN rl.name ELSE rl.query END FROM rules rl WHERE rl.id = t.counter_rule_id) AS counter_rule_name";
 
 /** Counterparty of the bookings that set the balance of an offline account. */
 export const BALANCE_ADJUSTMENT = "Saldo-Abgleich";
@@ -136,6 +140,16 @@ export function settlementOf(r: Pick<TxRow, "account_id" | "counter_transaction_
     return r.partner_created ? "settled" : null;
 }
 
+/**
+ * The settlement belongs to a booking the bank reported as rejected, cancelled or a refund: MBM made
+ * it (plans/paypal-ausgleich-abgelehnt-erstattung.md).
+ */
+function autoSettledOf(r: TxRow): boolean {
+    const settlement = settlementOf(r);
+    if (settlement === "settled") return declinedOf(r.declined) !== null || r.refund === 1;
+    return settlement === "entry" && r.partner_marked === 1;
+}
+
 /** The connector's mark `declined` as stored; anything else than its two values counts as none. */
 export function declinedOf(value: string | null | undefined): Declined | null {
     return value === "rejected" || value === "cancelled" ? value : null;
@@ -172,6 +186,8 @@ export const toTransaction = (r: TxRow): Transaction => ({
     counterEdited: r.counter_transaction_id !== null && r.counter_created === 1 && r.counter_edited === 1,
     settlement: settlementOf(r),
     declined: declinedOf(r.declined),
+    refund: r.refund === 1,
+    autoSettled: autoSettledOf(r),
     counterDropped: r.counter_dropped_at === null ? null : { at: r.counter_dropped_at, accountId: r.counter_dropped_account_id },
     isReturn: r.is_return === 1,
     returnReason: r.return_reason,
@@ -691,6 +707,27 @@ export function settleWithUnknown(db: Db, txId: number, userId: number | null, c
     if (blocker) throw SETTLE_REFUSALS[blocker]();
     if (categoryId !== null) requireCategory(db, categoryId);
     return getTransaction(db, insertSettlement(db, tx, userId, categoryId));
+}
+
+/**
+ * Settles the bookings of `ids` the bank reported as rejected, cancelled or a refund, as far as they
+ * can be settled (plans/paypal-ausgleich-abgelehnt-erstattung.md): the opposite amount on their day,
+ * with their counterparty, made by MBM, with the first category left out of figures. Returns how
+ * many it settled.
+ */
+export function settleReported(db: Db, ids: number[]): number {
+    const categoryId = neutralCategory(db);
+    let settled = 0;
+    for (const id of new Set(ids)) {
+        const row = db.prepare(`${TX_SELECT} WHERE t.id = ?`).get(id) as TxRow | undefined;
+        if (!row || (declinedOf(row.declined) === null && row.refund !== 1)) continue;
+        const tx = toTransaction(row);
+        if (settleBlocker(db, tx)) continue;
+        const entry = insertCounter(db, tx, tx.accountId, null, null, { counterparty: tx.counterpartyName, bookingText: SETTLE_TEXT });
+        if (categoryId !== null) setCategory(db, entry, categoryId, "auto");
+        settled++;
+    }
+    return settled;
 }
 
 /** Settles each of `ids` on its own; skips those that cannot be settled, with the reason. */

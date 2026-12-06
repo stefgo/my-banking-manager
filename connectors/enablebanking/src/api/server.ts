@@ -8,7 +8,7 @@ import { z } from "zod";
 import { connectorRoutes, type ConnectorError, type ConnectorRouteDef, type ConnectorRoutes, type Psd2Credentials, type Psd2Login } from "@mbm/shared";
 import { createClient, EnableBankingError, type Client, type ClientOptions } from "../client.js";
 import { readPrivateKey } from "../jwt.js";
-import { connectorAccount, connectorBalance, connectorTransactions, distinctNames, storedAccount, type EbAccount, type EbBalance, type EbTransaction } from "../mapping.js";
+import { connectorAccount, connectorBalance, connectorTransactions, distinctNames, restatesBookings, storedAccount, type EbAccount, type EbBalance, type EbTransaction } from "../mapping.js";
 import { addSession, allAccounts, latestEnd, parseState, serializeState, sessionEnd, type State, type StoredSession } from "../state.js";
 
 export interface ApiOptions {
@@ -239,12 +239,15 @@ export function buildApi(o: ApiOptions): { app: FastifyInstance } {
         const raw: EbTransaction[] = [];
         let continuationKey: string | undefined;
         let pages = 0;
+        // A bank that changes bookings later is asked for all it has: the start the server asks for may
+        // lie before what it keeps, and the bookings before `from` are left out below.
+        const longest = !body.from || restatesBookings(account);
         do {
             const page = await api.get<{ transactions?: EbTransaction[]; continuation_key?: string | null }>(
                 `/accounts/${encodeURIComponent(account.uid)}/transactions`,
                 {
-                    // Without a start: as far back as the bank allows (first fetch after an approval).
-                    ...(body.from ? { date_from: body.from } : { strategy: "longest" }),
+                    // As far back as the bank allows: without a start (first fetch after an approval), or see above.
+                    ...(longest ? { strategy: "longest" } : { date_from: body.from }),
                     ...(continuationKey ? { continuation_key: continuationKey } : {}),
                 },
                 headers,

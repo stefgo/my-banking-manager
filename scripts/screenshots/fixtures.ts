@@ -253,6 +253,8 @@ interface Booking {
     refs?: Partial<Pick<Transaction, "reference" | "customerReference" | "bankReference">>;
     /** The bank reported this payment as rejected or cancelled. */
     declined?: Transaction["declined"];
+    /** The bank reported this booking as a refund. */
+    refund?: boolean;
 }
 
 function bookingTextOf(b: Booking, kind: string): string {
@@ -300,6 +302,8 @@ function book(b: Booking): Transaction | null {
         // A counter booking made in the same account settles the other side
         settlement: b.counterOf && transactions.find((x) => x.id === b.counterOf)!.accountId === b.account ? "entry" : null,
         declined: b.declined ?? null,
+        refund: b.refund ?? false,
+        autoSettled: false,
         counterDropped: null,
         isReturn: false,
         returnReason: "",
@@ -316,7 +320,11 @@ function book(b: Booking): Transaction | null {
     };
     transactions.push(t);
     const origin = transactions.find((x) => x.id === b.counterOf);
-    if (origin) Object.assign(origin, { counterTransactionId: t.id, counterRole: "origin", counterAccountId: t.accountId, settlement: t.settlement ? "settled" : null });
+    if (origin) {
+        // MBM settles what the bank reported as rejected or as a refund
+        t.autoSettled = !!t.settlement && (origin.declined !== null || origin.refund);
+        Object.assign(origin, { counterTransactionId: t.id, counterRole: "origin", counterAccountId: t.accountId, settlement: t.settlement ? "settled" : null, autoSettled: t.autoSettled });
+    }
     return t;
 }
 
@@ -409,27 +417,20 @@ book({
 });
 book({ account: GIRO, date: "2026-11-19", amount: -1890, name: "Pizzeria Da Marco", remittance: "Kartenzahlung", category: "Freizeit" });
 // PayPal over PSD2: no purpose, the counterparty's e-mail in its place, the PayPal transaction number as bank reference
-const paypal = (date: string, amount: number, name: string, email: string, category: string, bookingText: string, ref: string) =>
-    book({ account: PAYPAL, date, amount, name, remittance: email, category, bookingText, refs: { bankReference: ref } });
+const paypal = (date: string, amount: number, name: string, email: string, category: string | null, bookingText: string, ref: string, marks: Pick<Booking, "declined" | "refund"> = {}) =>
+    book({ account: PAYPAL, date, amount, name, remittance: email, category, bookingText, refs: { bankReference: ref }, ...marks });
+// A payment PayPal reported as rejected, or a refund: MBM settles it in the balance, with the counterparty of the booking
+const settle = (t: Transaction | null) =>
+    t && book({ account: PAYPAL, date: t.bookingDate, amount: -t.amount, name: t.counterpartyName, remittance: t.remittance, category: "Umbuchung", bookingText: "Ausgleich", counterOf: t.id });
 paypal("2026-08-14", -1999, "Spielwerkstatt Holzwurm", "verkauf@holzwurm.example", "Online-Handel", "Zahlung", "1AB23456CD789012E");
 paypal("2026-09-03", -4590, "Kartenhaus Tickets", "tickets@kartenhaus.example", "Konzerte & Events", "Zahlung", "2BC34567DE890123F");
 paypal("2026-10-05", -8900, "Möbelhaus Eichenhain", "kontakt@eichenhain.example", "Online-Handel", "Zahlung", "6FA78901BC234567K");
-paypal("2026-10-12", -2750, "Gartenwelt Online", "shop@gartenwelt.example", "Online-Handel", "Zahlung", "3CD45678EF901234G");
-paypal("2026-10-20", 2750, "Gartenwelt Online", "shop@gartenwelt.example", "Erstattungen", "Erstattung", "4DE56789FA012345H");
-// Paid by card and refunded on the same day: PayPal reports the payment as rejected, MBM keeps it as
-// booked next to its refund; the card shows neither
-book({ account: PAYPAL, date: "2026-10-28", amount: 1650, name: "Buchladen Seitenwind", remittance: "info@seitenwind.example", category: null, bookingText: "Erstattung", refs: { bankReference: "8BC90123DE456789M" } });
-book({
-    account: PAYPAL,
-    date: "2026-10-28",
-    amount: -1650,
-    name: "Buchladen Seitenwind",
-    remittance: "info@seitenwind.example",
-    category: null,
-    bookingText: "Zahlung",
-    refs: { bankReference: "9CD01234EF567890N" },
-    declined: "rejected",
-});
+// Refunded: PayPal reports the payment as rejected from then on; MBM settles payment and refund
+settle(paypal("2026-10-12", -2750, "Gartenwelt Online", "shop@gartenwelt.example", "Online-Handel", "Zahlung", "3CD45678EF901234G", { declined: "rejected" }));
+settle(paypal("2026-10-20", 2750, "Gartenwelt Online", "shop@gartenwelt.example", "Erstattungen", "Erstattung", "4DE56789FA012345H", { refund: true }));
+// Paid by card and refunded on the same day: the card shows neither
+settle(paypal("2026-10-28", 1650, "Buchladen Seitenwind", "info@seitenwind.example", null, "Erstattung", "8BC90123DE456789M", { refund: true }));
+settle(paypal("2026-10-28", -1650, "Buchladen Seitenwind", "info@seitenwind.example", null, "Zahlung", "9CD01234EF567890N", { declined: "rejected" }));
 // The purchase at Eichenhain with "Pay in 30 days": its repayment, a move between own pockets
 book({ account: PAYPAL, date: "2026-11-04", amount: -8900, name: "PayPal (Europe) S.à r.l. et Cie, S.C.A.", remittance: "", category: "Umbuchung", bookingText: "Rückzahlung Später bezahlen", refs: { bankReference: "7AB89012CD345678L" } });
 const roastery = paypal("2026-11-15", -1290, "Rösterei Bohnenglück", "hallo@bohnenglueck.example", "Freizeit", "Zahlung", "5EF67890AB123456J");

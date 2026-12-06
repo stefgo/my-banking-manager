@@ -18,6 +18,8 @@ export const StoredAccount = z.object({
     currency: z.string(),
     kind: ConnectorAccountKind,
     icon: IconKeySchema.optional(),
+    /** The bank changes the status of booked bookings later (PayPal); absent in states stored before. */
+    restates: z.boolean().optional(),
 });
 export type StoredAccount = z.infer<typeof StoredAccount>;
 

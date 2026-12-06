@@ -25,8 +25,8 @@ export function settleChoice(txs: Transaction[], accounts: Account[]): { ok: Tra
 
 /** What the link symbol of a booking says; `account` is the name of the other side's account. */
 export function linkTitle(tx: Transaction, account: string | undefined): string {
-    if (tx.settlement === "settled") return "Mit unbekannter Buchung ausgeglichen";
-    if (tx.settlement === "entry") return "Von dir ausgeglichen";
+    if (tx.settlement === "settled") return tx.autoSettled ? "Von MBM im Saldo ausgeglichen" : "Mit unbekannter Buchung ausgeglichen";
+    if (tx.settlement === "entry") return tx.autoSettled ? "Von MBM ausgeglichen" : "Von dir ausgeglichen";
     const name = account ?? "einem anderen Konto";
     if (tx.counterRole === "origin") return `Gegenbuchung in ${name}`;
     if (tx.counterRole === "created") return `Gegenbuchung zu ${name}`;
@@ -66,4 +66,17 @@ export function deleteText(tx: Transaction): string {
         counter,
         "Unter Einstellungen → Gelöschte kannst du ihn wiederherstellen.",
     );
+}
+
+/** Where a booking comes from, for the row "Herkunft" in the details. */
+export function originText(tx: Transaction): string {
+    if (tx.settlement === "entry") return tx.autoSettled ? "von MBM ausgeglichen" : "von dir ausgeglichen";
+    return tx.source === "manual" ? "von Hand erfasst" : tx.source === "import" ? "CSV-Import" : "Abruf von der Bank";
+}
+
+/** What "Ausgleich entfernen" does; `entry` is the settling booking, if loaded. */
+export function removeSettlementText(tx: Transaction, entry: Transaction | undefined): string {
+    const amount = entry ? ` über ${fmtSigned(entry.amount)}` : "";
+    if (tx.autoSettled) return `Der Ausgleich${amount} wird gelöscht und kommt auch beim nächsten Abruf nicht wieder. Der Umsatz zählt danach wieder im Saldo; der Kontostand bleibt der der Bank.`;
+    return `Die Buchung „Unbekannt“${amount} wird gelöscht. Der Umsatz gilt danach wieder als nicht ausgeglichen; der Saldo bleibt der der Bank.`;
 }

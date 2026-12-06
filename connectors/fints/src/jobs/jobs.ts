@@ -109,6 +109,7 @@ export async function fetchAccounts(send: Send, state: FintsState): Promise<Conn
                     changeStandingOrder: allowed(state, a, "HKCDN"),
                     deleteStandingOrder: allowed(state, a, "HKCDL"),
                     orderRules: ["HKCSE", "HKCSA", "HKCDE", "HKCDN"].some((j) => allowed(state, a, j)) ? rules : null,
+                    restatesBookings: false,
                 },
             };
         });

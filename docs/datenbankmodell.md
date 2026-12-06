@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0031-declined-payments`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0033-refund-settlements`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -371,7 +371,7 @@ Eine Buchung, von der Bank abgerufen (bank), aus einer CSV-Datei (import) oder v
 | --- | --- | --- | --- |
 | `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `account_id` | INTEGER | `NOT NULL` `→ accounts CASCADE` |  |
-| `fingerprint` | TEXT |  | Erkennungsmerkmal, damit ein Abruf oder Import dieselbe Buchung nicht zweimal anlegt. Je Konto eindeutig; Doppel aus der Zeit vor 0012 tragen »‹fingerprint›~‹id›«. |
+| `fingerprint` | TEXT |  | Erkennungsmerkmal, damit ein Abruf oder Import dieselbe Buchung nicht zweimal anlegt. Je Konto eindeutig; Doppel aus der Zeit vor 0012 tragen »‹fingerprint›~‹id›«. Bei Konten, deren Bank Umsätze nachträglich ändert (`restatesBookings`, PayPal), »r:‹Hash der bank_reference›«. |
 | `booking_date` | TEXT | `NOT NULL` | Buchungstag JJJJ-MM-TT; der Wert, der zählt. |
 | `value_date` | TEXT |  | Wertstellung. |
 | `amount` | INTEGER | `NOT NULL` | Betrag in Cent, negativ für Abgänge; der Wert, der zählt. |
@@ -410,8 +410,9 @@ Eine Buchung, von der Bank abgerufen (bank), aus einer CSV-Datei (import) oder v
 | `counter_edited` | INTEGER | `NOT NULL` `DEFAULT 0` | An einer Gegenbuchung, die MBM angelegt hat: 1, sobald ein Benutzer sie geändert hat (Betrag, Tag, Texte, Kategorie). Dann bleibt sie bei einer Rücklastschrift stehen. *Seit 0027.* |
 | `counter_dropped_at` | TEXT |  | An einer zurückgegebenen Buchung: wann MBM die Gegenbuchung, die es für sie angelegt hatte, wegen der Rücklastschrift gelöscht hat; NULL: nie. *Seit 0027.* |
 | `counter_dropped_account_id` | INTEGER | `→ accounts SET NULL` | Ebenso: das Konto, in dem diese Gegenbuchung lag. *Seit 0027.* |
-| `declined` | TEXT | `NOT NULL` `DEFAULT ''` `CHECK '' / rejected / cancelled` | Marke des Konnektors: von der Bank als abgelehnt bzw. abgebrochen gemeldet, trotzdem gebucht. Geht in den Fingerprint ein. *Seit 0032*, vorher in `raw`. |
+| `declined` | TEXT | `NOT NULL` `DEFAULT ''` `CHECK '' / rejected / cancelled` | Marke des Konnektors: von der Bank als abgelehnt bzw. abgebrochen gemeldet, trotzdem gebucht (PayPal: ganz oder teilweise erstattet). Geht in den Fingerprint ein. Bekommt die Buchung die Marke, gleicht MBM sie im Saldo aus. *Seit 0032*, vorher in `raw`. |
 | `transfer` | TEXT | `NOT NULL` `DEFAULT ''` `CHECK '' / repayment / credit / payout` | Marke des Konnektors für eine Bewegung zwischen eigenen Töpfen (PayPal: Rückzahlung von „Später bezahlen“, andere Gutschrift aus Kredit, Auszahlung aufs Bankkonto). *Seit 0032*, vorher in `raw`. |
+| `refund` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | Marke des Konnektors: 1, wenn die Bank die Buchung als Erstattung einer Zahlung gemeldet hat (PayPal: `sub_code` `REFUND`). Nicht im Fingerprint; ein Abruf trägt sie bei gespeicherten Buchungen nach. Bekommt die Buchung die Marke, gleicht MBM sie im Saldo aus. *Seit 0033.* |
 
 **Indizes:**
 
@@ -725,6 +726,7 @@ Die meisten Regeln des Modells drehen sich um `transactions`. Was der Code beim 
 und Bearbeiten sicherstellt:
 
 - **Keine Doppel:** Abruf und Import berechnen einen `fingerprint`, der je Konto eindeutig ist.
+  Bei Konten mit `restatesBookings` steht er für die Transaktionsnummer der Bank, sonst für den Inhalt.
   Vorgemerkte Buchungen der Bank (`status = 'pending'`) ersetzt jeder Abruf vollständig.
 - **Bankwerte bleiben:** Ändert jemand Betrag oder Buchungstag, wandert der Wert der Bank nach
   `original_amount` bzw. `original_booking_date`; der Abgleich mit späteren Abrufen nutzt den
@@ -807,6 +809,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0030-voided-hint` | Die Marke `refund` in `transactions.raw` wird zum Hinweis `voided` ohne Tag; der Buchungstext „Erstattung zu abgelehnter Zahlung“ wird wieder „Erstattung“. |
 | `0031-declined-payments` | accounts.refetch_from: Konten von PSD2-Zugängen werden einmal ab ihrem ältesten Bank-Tag abgerufen, damit die als abgelehnt gemeldeten Zahlungen nachkommen. Der Hinweis `voided` in `transactions.raw` entfällt. |
 | `0032-transaction-marks` | transactions.declined und transfer: die Marken des Konnektors als eigene Spalten, aus `raw` übernommen. `raw` wird geleert und enthält danach, was die Bank oder die CSV-Datei zu der Buchung geliefert hat. |
+| `0033-refund-settlements` | transactions.refund: Marke für Erstattungen. Dieselbe Zahlung, einmal als gebucht und einmal als abgelehnt gespeichert (gleiches Konto, gleiche `bank_reference`, gleicher Betrag), wird zu einer Buchung mit der Marke. Abgelehnte und abgebrochene Zahlungen bekommen ihren Ausgleich im selben Konto; der Saldo bleibt der der Bank. |
 
 ## Diese Seite pflegen
 
