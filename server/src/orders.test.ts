@@ -203,6 +203,6 @@ describe("orders", () => {
         await sync();
         expect((await api("POST", `/api/accounts/${ids.giro}/detach`, { mode: "keep" })).status).toBe(200);
         expect((await api<Orders>("GET", "/api/orders")).body).toEqual({ orders: [], accounts: [] });
-        expect(t.vault.database.prepare("SELECT orders_fetched_at AS f FROM accounts WHERE id = ?").get(ids.giro)).toEqual({ f: null });
+        expect(t.vault.database.prepare("SELECT orders_fetched_at AS f FROM account_sync_state WHERE account_id = ?").get(ids.giro)).toEqual({ f: null });
     });
 });

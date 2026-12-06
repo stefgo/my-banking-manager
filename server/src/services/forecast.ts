@@ -17,8 +17,8 @@ const TRANSFER_DAYS = 5;
 function loadAccounts(db: Db, ids: number[], today: string): ForecastAccount[] {
     const rows = db
         .prepare(
-            `SELECT a.id, a.connection_id, a.transactions_fetched_at AS fetched, (SELECT MIN(t.booking_date) FROM transactions t WHERE t.account_id = a.id AND t.${LIVE}) AS first
-             FROM accounts a WHERE a.closed_on IS NULL AND a.id IN (${ids.map(() => "?").join(",")}) ORDER BY a.id`,
+            `SELECT a.id, a.connection_id, s.transactions_fetched_at AS fetched, (SELECT MIN(t.booking_date) FROM transactions t WHERE t.account_id = a.id AND t.${LIVE}) AS first
+             FROM accounts a LEFT JOIN account_sync_state s ON s.account_id = a.id WHERE a.closed_on IS NULL AND a.id IN (${ids.map(() => "?").join(",")}) ORDER BY a.id`,
         )
         .all(...ids) as { id: number; connection_id: number | null; fetched: string | null; first: string | null }[];
     return rows.map((r) => {

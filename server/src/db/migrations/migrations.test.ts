@@ -32,6 +32,7 @@ import { declinedPayments } from "./0031-declined-payments.js";
 import { transactionMarks } from "./0032-transaction-marks.js";
 import { refundSettlements } from "./0033-refund-settlements.js";
 import { fundingDecisions } from "./0034-funding-decisions.js";
+import { accountSyncState } from "./0038-account-sync-state.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -347,7 +348,6 @@ describe("0011-foreign-key-indexes", () => {
     // (a user, a device, a rule), where one pass through the child table costs nothing.
     const WITHOUT_INDEX = new Set([
         "accounts.group_id", // a few dozen accounts
-        "accounts.reference_account_id",
         "account_groups.parent_id",
         "categories.parent_id",
         "uncategorized_slot.parent_id",
@@ -1292,5 +1292,64 @@ describe("0034-funding-decisions", () => {
         db.prepare("DELETE FROM accounts WHERE id = 1").run();
         expect(db.prepare("SELECT COUNT(*) AS n FROM funding_settings").get()).toEqual({ n: 0 });
         expect(db.prepare("SELECT COUNT(*) AS n FROM funding_decisions").get()).toEqual({ n: 0 });
+    });
+});
+
+describe("0038-account-sync-state", () => {
+    let db: Database.Database;
+    const SHARED = "id, connection_id, external_id, iban, bic, card_number, name, currency, kind, group_id, icon, color, position, hidden, opening_balance, created_at, info_attributes, info_notes, closed_on, info_dates, accepts_counters";
+    let accountsBefore: unknown[];
+
+    beforeEach(() => {
+        db = before(accountSyncState);
+        db.exec(`
+            INSERT INTO account_groups (id, name, icon, color, position) VALUES (1, 'Privat', 'folder', 'blue', 0);
+            INSERT INTO bank_connections (id, name, bank_name, blz, fints_url, icon, color, created_at) VALUES (1, 'Bank', 'Bank', '12030000', 'https://bank.example.invalid/', 'landmark', 'blue', '${T0}');
+            INSERT INTO accounts (id, connection_id, external_id, iban, name, kind, group_id, icon, color, position, hidden, opening_balance, created_at, info_attributes, info_notes,
+                                  orders_fetched_at, transactions_fetched_at, refetch_all, refetch_from, closed_on, info_dates, accepts_counters) VALUES
+                (1, 1, 'G', 'DE00123', 'Giro', 'giro', 1, 'landmark', 'blue', 0, 0, 100, '${T0}', '[{"key":"Vertrag","value":"1"}]', 'Notiz',
+                    '2026-11-19T08:00:00Z', '2026-11-20T08:00:00Z', 1, '2026-02-01', NULL, '[]', 0),
+                (2, 1, 'S', NULL, 'Sparbuch', 'savings', NULL, 'piggy-bank', 'green', 1, 1, 0, '${T0}', '[]', '', NULL, '2026-11-18T08:00:00Z', 0, '2026-03-01', '2026-10-31', '[]', 1),
+                (3, NULL, NULL, NULL, 'Bargeld', 'other', NULL, 'wallet', 'teal', 2, 0, 0, '${T0}', '[]', '', NULL, NULL, 0, NULL, NULL, '[{"key":"Termin","date":"2026-12-01","amount":null}]', 0),
+                (4, 1, 'K', NULL, 'Karte', 'credit_card', NULL, 'credit-card', 'red', 3, 0, 0, '${T0}', '[]', '', '2026-11-17T08:00:00Z', NULL, 0, NULL, NULL, '[]', 0),
+                (9, NULL, NULL, NULL, 'Weg', 'other', NULL, 'wallet', 'teal', 4, 0, 0, '${T0}', '[]', '', NULL, NULL, 0, NULL, NULL, '[]', 0);
+            UPDATE accounts SET reference_account_id = 1 WHERE id = 4;
+            DELETE FROM accounts WHERE id = 9;
+            INSERT INTO transactions (id, account_id, booking_date, amount, status, first_seen_at, source) VALUES (1, 1, '2026-11-01', -500, 'booked', '${T0}', 'bank');
+            INSERT INTO balances (account_id, amount, currency, fetched_at) VALUES (1, -400, 'EUR', '${T0}');
+        `);
+        accountsBefore = db.prepare(`SELECT ${SHARED} FROM accounts ORDER BY id`).all();
+        applyMigration(db, accountSyncState);
+    });
+    afterEach(() => db.close());
+
+    it("takes the fetch state of each account with one into its own row, \"all\" before a day", () => {
+        expect(db.prepare("SELECT account_id AS a, transactions_fetched_at AS t, orders_fetched_at AS o, refetch AS r FROM account_sync_state ORDER BY account_id").all()).toEqual([
+            { a: 1, t: "2026-11-20T08:00:00Z", o: "2026-11-19T08:00:00Z", r: "all" },
+            { a: 2, t: "2026-11-18T08:00:00Z", o: null, r: "2026-03-01" },
+            { a: 4, t: null, o: "2026-11-17T08:00:00Z", r: null },
+        ]);
+    });
+
+    it("keeps every other column, row and link of the accounts, and their ids", () => {
+        expect(columns(db, "accounts")).toEqual(SHARED.split(", "));
+        expect(db.prepare(`SELECT ${SHARED} FROM accounts ORDER BY id`).all()).toEqual(accountsBefore);
+        expect(db.prepare("SELECT sql FROM sqlite_master WHERE name = 'accounts_external'").get()).toEqual({
+            sql: "CREATE UNIQUE INDEX accounts_external ON accounts (connection_id, external_id) WHERE connection_id IS NOT NULL",
+        });
+        expect(db.pragma("foreign_key_check")).toEqual([]);
+        // The id of the deleted account does not come back
+        const id = db.prepare("INSERT INTO accounts (name, kind, icon, color, position, created_at) VALUES ('Neu', 'other', 'wallet', 'teal', 5, ?)").run(T0).lastInsertRowid;
+        expect(id).toBe(10);
+        expect(() => db.exec("INSERT INTO accounts (connection_id, name, kind, icon, color, position, created_at) VALUES (1, 'X', 'giro', 'x', 'x', 6, '2026-01-01')")).toThrow(/CHECK/);
+    });
+
+    it("lets the state go with its account and refuses what is no state", () => {
+        expect(() => db.exec("UPDATE account_sync_state SET refetch = 'bald' WHERE account_id = 1")).toThrow(/CHECK/);
+        expect(() => db.exec("UPDATE account_sync_state SET refetch = '2026-3-1' WHERE account_id = 1")).toThrow(/CHECK/);
+        expect(() => db.exec("INSERT INTO account_sync_state (account_id) VALUES (99)")).toThrow(/FOREIGN KEY/);
+        db.exec("DELETE FROM accounts WHERE id = 1");
+        expect(db.prepare("SELECT account_id AS a FROM account_sync_state ORDER BY account_id").all()).toEqual([{ a: 2 }, { a: 4 }]);
+        expect(db.prepare("SELECT count(*) AS n FROM transactions").get()).toEqual({ n: 0 });
     });
 });

@@ -1,16 +1,18 @@
 // The checks of db-check (plans/datenbank-neuordnung.md, step 0b): they count contradictions in the
-// schema of 0037 and never print names, amounts or texts.
+// schema of 0037 and never print names, amounts or texts. The database stops at that migration.
 
+import Database from "better-sqlite3-multiple-ciphers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createTestApp, setUpSignedIn, type TestApp } from "../testing/testApp.js";
-import { checkDatabase, formatCheck, schemaState, type CheckSection } from "./dbCheck.js";
+import { migrate, type Db } from "../db/database.js";
+import { migrations } from "../db/migrations/index.js";
+import { CHECK_SCHEMA, checkDatabase, formatCheck, schemaState, type CheckSection } from "./dbCheck.js";
 
 const NOW = "2026-11-01T00:00:00Z";
 const SECRET_NAME = "Geheimname";
 const SECRET_AMOUNT = 123456;
 
-let t: TestApp;
-const db = () => t.vault.database;
+let database: Db;
+const db = () => database;
 
 const countOf = (sections: CheckSection[], label: string): number => {
     const line = sections.flatMap((s) => s.lines).find((l) => l.label.startsWith(label));
@@ -27,12 +29,13 @@ const insertTx = (accountId: number, over: { amount?: number; source?: string; s
 const point = (from: number, to: number) => db().prepare("UPDATE transactions SET counter_transaction_id = ? WHERE id = ?").run(to, from);
 
 beforeEach(async () => {
-    t = await createTestApp();
-    await setUpSignedIn(t);
+    database = new Database(":memory:");
+    database.pragma("foreign_keys = ON");
+    await migrate(database, migrations.slice(0, migrations.findIndex((m) => m.name === CHECK_SCHEMA) + 1));
 });
 
-afterEach(async () => {
-    await t.close();
+afterEach(() => {
+    database.close();
 });
 
 describe("db-check", () => {
@@ -78,7 +81,7 @@ describe("db-check", () => {
         // Step 7: a rule without action, one without accounts, one the form refuses for another reason
         const rule = db().prepare("INSERT INTO rules (name, query, category_id, extracts, all_accounts, position, created_at) VALUES ('', ?, ?, ?, ?, ?, ?)");
         rule.run("gegenseite:a", null, "[]", 1, 0, NOW);
-        const category = (db().prepare("SELECT id FROM categories LIMIT 1").get() as { id: number }).id;
+        const category = Number(db().prepare("INSERT INTO categories (name, icon, color, position) VALUES ('Lebensmittel', 'tag', 'green', 0)").run().lastInsertRowid);
         rule.run("gegenseite:b", category, "[]", 0, 1, NOW);
         rule.run("gegenseite:c", category, JSON.stringify([{ id: "x", input: { field: "remittance" }, type: "unbekannt" }]), 1, 2, NOW);
 

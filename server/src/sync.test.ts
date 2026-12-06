@@ -316,7 +316,8 @@ describe("fetching", () => {
     it("starts a fetch two weeks before the account's last fetch, not before a booking months back", async () => {
         const { ids } = await setUpAccess();
         const db = t.vault.database;
-        const fetchedAt = (id: number) => (db.prepare("SELECT transactions_fetched_at AS f FROM accounts WHERE id = ?").get(id) as { f: string | null }).f;
+        const fetchedAt = (id: number) => (db.prepare("SELECT transactions_fetched_at AS f FROM account_sync_state WHERE account_id = ?").get(id) as { f: string | null } | undefined)?.f ?? null;
+        const setFetchedAt = (id: number, at: string) => db.prepare("UPDATE account_sync_state SET transactions_fetched_at = ? WHERE account_id = ?").run(at, id);
         const fromOf = () => fc.received.filter((r) => r.route === "transactions").at(-1)?.body.from as string | undefined;
         const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
 
@@ -326,11 +327,12 @@ describe("fetching", () => {
         const [first] = await waitFor((r) => r[0]?.status === "done");
         expect(fromOf()).toBeUndefined();
         expect(fetchedAt(ids.giro!)).toBe((first as unknown as { startedAt: string }).startedAt);
-        // Only the fetched account has a time
+        // Only the fetched account has a time, the other no row
         expect(fetchedAt(ids.savings!)).toBeNull();
+        expect(db.prepare("SELECT count(*) AS n FROM account_sync_state WHERE account_id = ?").get(ids.savings)).toEqual({ n: 0 });
 
         // A fetch three days ago: two weeks before it, not two weeks before May
-        db.prepare("UPDATE accounts SET transactions_fetched_at = ? WHERE id = ?").run(daysAgo(3), ids.giro);
+        setFetchedAt(ids.giro!, daysAgo(3));
         await api("POST", "/api/sync", { accountId: ids.giro });
         await waitFor((r) => r.filter((x) => x.status === "done").length === 2);
         expect(fromOf()).toBe(daysAgo(17).slice(0, 10));
@@ -338,7 +340,7 @@ describe("fetching", () => {
 
         // A run that fails keeps the time, so the next one leaves no gap
         const before = daysAgo(40);
-        db.prepare("UPDATE accounts SET transactions_fetched_at = ? WHERE id = ?").run(before, ids.giro);
+        setFetchedAt(ids.giro!, before);
         fc.on("transactions", () => ({ status: 422, json: { error: "bank_error", message: "Abruf nicht möglich" } }));
         await api("POST", "/api/sync", { accountId: ids.giro });
         await waitFor((r) => r.some((x) => x.status === "error"));
@@ -346,7 +348,7 @@ describe("fetching", () => {
         expect(fromOf()).toBe(daysAgo(54).slice(0, 10));
     });
 
-    it("reaches back once to the day an account is to be fetched from again, then as usual", async () => {
+    it("reaches back once to the day an account is to be fetched from again, or as far as the bank allows, then as usual", async () => {
         const { ids } = await setUpAccess();
         const db = t.vault.database;
         const fromOf = () => fc.received.filter((r) => r.route === "transactions").at(-1)?.body.from as string | undefined;
@@ -356,20 +358,28 @@ describe("fetching", () => {
         await waitFor((r) => r[0]?.status === "done");
 
         // A day later than the usual start does not shorten it
-        db.prepare("UPDATE accounts SET transactions_fetched_at = ?, refetch_from = ? WHERE id = ?").run(daysAgo(3), daysAgo(10).slice(0, 10), ids.giro);
+        const setState = db.prepare("UPDATE account_sync_state SET transactions_fetched_at = ?, refetch = ? WHERE account_id = ?");
+        setState.run(daysAgo(3), daysAgo(10).slice(0, 10), ids.giro);
         await api("POST", "/api/sync", { accountId: ids.giro });
         await waitFor((r) => r.filter((x) => x.status === "done").length === 2);
         expect(fromOf()).toBe(daysAgo(17).slice(0, 10));
 
-        db.prepare("UPDATE accounts SET transactions_fetched_at = ?, refetch_from = '2026-01-15' WHERE id = ?").run(daysAgo(3), ids.giro);
+        setState.run(daysAgo(3), "2026-01-15", ids.giro);
         await api("POST", "/api/sync", { accountId: ids.giro });
         await waitFor((r) => r.filter((x) => x.status === "done").length === 3);
         expect(fromOf()).toBe("2026-01-15");
-        expect(db.prepare("SELECT refetch_from AS rf FROM accounts WHERE id = ?").get(ids.giro)).toEqual({ rf: null });
+        expect(db.prepare("SELECT refetch FROM account_sync_state WHERE account_id = ?").get(ids.giro)).toEqual({ refetch: null });
 
         await api("POST", "/api/sync", { accountId: ids.giro });
         await waitFor((r) => r.filter((x) => x.status === "done").length === 4);
         expect(fromOf()).not.toBe("2026-01-15");
+
+        // "all": once as far back as the bank allows
+        setState.run(daysAgo(3), "all", ids.giro);
+        await api("POST", "/api/sync", { accountId: ids.giro });
+        await waitFor((r) => r.filter((x) => x.status === "done").length === 5);
+        expect(fromOf()).toBeUndefined();
+        expect(db.prepare("SELECT refetch FROM account_sync_state WHERE account_id = ?").get(ids.giro)).toEqual({ refetch: null });
     });
 
     it("fetches an account whose bank changes bookings later from its oldest fetched booking, every time", async () => {

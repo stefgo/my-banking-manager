@@ -8,6 +8,7 @@ import {
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { accountsInScope } from "./accounts.js";
+import { forgetOrdersFetched, markOrdersFetched as markFetched } from "./syncstate.js";
 
 interface BaseRow {
     id: number;
@@ -92,14 +93,14 @@ export function replaceScheduledTransfers(db: Db, accountId: number, orders: Con
 }
 
 export function markOrdersFetched(db: Db, accountId: number, now = new Date().toISOString()): void {
-    db.prepare("UPDATE accounts SET orders_fetched_at = ? WHERE id = ?").run(now, accountId);
+    markFetched(db, accountId, now);
 }
 
 /** An account that leaves its bank access has no orders any more. */
 export function clearOrders(db: Db, accountId: number): void {
     db.prepare("DELETE FROM standing_orders WHERE account_id = ?").run(accountId);
     db.prepare("DELETE FROM scheduled_transfers WHERE account_id = ?").run(accountId);
-    db.prepare("UPDATE accounts SET orders_fetched_at = NULL WHERE id = ?").run(accountId);
+    forgetOrdersFetched(db, accountId);
 }
 
 // ---------- Reading ----------
@@ -170,7 +171,8 @@ export function listOrders(db: Db, userId: number, scope: AccountScope, today = 
     if (ids.length) {
         const rows = db
             .prepare(
-                `SELECT a.id, a.orders_fetched_at, bla.allowed_operations FROM accounts a
+                `SELECT a.id, s.orders_fetched_at, bla.allowed_operations FROM accounts a
+                 LEFT JOIN account_sync_state s ON s.account_id = a.id
                  JOIN bank_login_accounts bla ON bla.account_id = a.id JOIN bank_logins l ON l.id = bla.login_id
                  WHERE l.user_id = ? AND bla.missing_since IS NULL AND a.closed_on IS NULL AND a.id IN (${inList(ids)}) ORDER BY a.id`,
             )

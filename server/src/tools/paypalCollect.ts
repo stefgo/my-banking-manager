@@ -7,16 +7,16 @@ import type { Db } from "../db/database.js";
 import { activeRules, ruleBookings, type BookingRow } from "../services/rules.js";
 import type { AccountInfo, BalanceDay, Input, Row, RuleHit } from "./paypalAnalysis.js";
 
-/** The rule action "Gegenbuchung anlegen" (and with it counter_created) must exist in the database. */
-export const NEEDED_MIGRATION = "0033-refund-settlements";
+/** The oldest schema the queries below read: the fetch state in account_sync_state. */
+export const NEEDED_MIGRATION = "0038-account-sync-state";
 
 export const isRecentEnough = (db: Db): boolean => db.prepare("SELECT 1 FROM migrations WHERE name = ?").get(NEEDED_MIGRATION) !== undefined;
 
 function accounts(db: Db): AccountInfo[] {
     const rows = db
         .prepare(
-            `SELECT a.id, a.kind, c.connector, lower(COALESCE(c.aspsp, '')) AS aspsp, a.transactions_fetched_at AS fetched_at
-             FROM accounts a JOIN bank_connections c ON c.id = a.connection_id ORDER BY a.id`,
+            `SELECT a.id, a.kind, c.connector, lower(COALESCE(c.aspsp, '')) AS aspsp, s.transactions_fetched_at AS fetched_at
+             FROM accounts a JOIN bank_connections c ON c.id = a.connection_id LEFT JOIN account_sync_state s ON s.account_id = a.id ORDER BY a.id`,
         )
         .all() as { id: number; kind: string; connector: string; aspsp: string; fetched_at: string | null }[];
     return rows.flatMap((r): AccountInfo[] => {

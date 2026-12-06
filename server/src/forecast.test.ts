@@ -150,7 +150,8 @@ describe("GET /api/stats/forecast", () => {
 
         // As a bank account, fetched four days ago: these days are made up for
         const conn = db().prepare("INSERT INTO bank_connections (name, bank_name, blz, fints_url, icon, color, created_at) VALUES ('B', 'B', '37050299', 'https://bank.example.invalid/fints', 'landmark', 'violet', '2026-01-01T00:00:00Z')").run().lastInsertRowid;
-        db().prepare("UPDATE accounts SET external_id = 'X1', connection_id = ?, transactions_fetched_at = ? WHERE id = ?").run(conn, new Date(2026, 10, 13, 8).toISOString(), giro);
+        db().prepare("UPDATE accounts SET external_id = 'X1', connection_id = ? WHERE id = ?").run(conn, giro);
+        db().prepare("INSERT INTO account_sync_state (account_id, transactions_fetched_at) VALUES (?, ?)").run(giro, new Date(2026, 10, 13, 8).toISOString());
         const stale = await forecast();
         expect(stale.asOf).toBe("2026-11-13");
         expect(stale.rest.total / stale.rest.perDay).toBeCloseTo(34, 0);

@@ -33,7 +33,8 @@ const tables: Box[] = [
     table("bank_login_accounts", 2, R3, "d-bank"),
 
     table("account_groups", 3, R1, "d-acc", ["↺ parent_id"]),
-    table("accounts", 3, R2, "d-acc", ["↺ reference_account_id"]),
+    table("accounts", 3, R2, "d-acc"),
+    table("account_sync_state", 3, R0, "d-acc", ["→ accounts"]),
     table("balance_history", 4, R0, "d-acc", ["→ accounts"]),
     table("balances", 4, R1, "d-acc"),
     table("funding_settings", 6, R0, "d-tx", ["→ accounts"]),

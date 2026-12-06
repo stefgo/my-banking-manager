@@ -18,6 +18,7 @@ import * as bank from "./bankaccess.js";
 import { accountClosed, accountsInScope, isOpen, requireGroup } from "./accounts.js";
 import { applyFetch } from "./fetchimport.js";
 import { markOrdersFetched, replaceScheduledTransfers, replaceStandingOrders } from "./orders.js";
+import { markTransactionsFetched, syncState } from "./syncstate.js";
 import { resolveOrderTransfers } from "./transfers.js";
 import { logActivity } from "./users.js";
 
@@ -305,11 +306,9 @@ export class SyncManager {
             if (!isOpen(db(), t.id)) continue;
             // The day as the bank sent it, deleted bookings included: it is about what the bank delivered
             const newest = (db().prepare("SELECT MAX(COALESCE(original_booking_date, booking_date)) AS d FROM transactions WHERE account_id = ? AND source = 'bank' AND status = 'booked'").get(t.id) as { d: string | null }).d;
-            const { f: fetchedAt, r: refetchAll, rf: refetchFrom } = db().prepare("SELECT transactions_fetched_at AS f, refetch_all AS r, refetch_from AS rf FROM accounts WHERE id = ?").get(t.id) as {
-                f: string | null;
-                r: number;
-                rf: string | null;
-            };
+            const { transactionsFetchedAt: fetchedAt, refetch } = syncState(db(), t.id);
+            const refetchAll = refetch === "all";
+            const refetchFrom = refetchAll ? null : refetch;
             // Once from the start, when stored bookings are to learn something new (see migration 0016);
             // once from a day, when the connector brings something new for a time fetched before (0031).
             // A bank that changes the status of booked bookings later (PayPal: rejected once refunded) is
@@ -335,9 +334,9 @@ export class SyncManager {
             const checked = ConnectorTransaction.array().safeParse(txs);
             if (!checked.success) throw new ConnectorCallError("internal", "Die Antwort des Konnektors passt nicht zum Vertrag.");
             if (!isOpen(db(), t.id)) continue;
-            const result = applyFetch(db(), t.id, checked.data, balance, run.userId, { refetchAll: !!refetchAll, byReference: !!t.caps.restatesBookings });
+            const result = applyFetch(db(), t.id, checked.data, balance, run.userId, { refetchAll, byReference: !!t.caps.restatesBookings });
             // The start of the run: what the bank booked while it waited for an approval is not passed over
-            if (fetchesBookings) db().prepare("UPDATE accounts SET transactions_fetched_at = ?, refetch_all = 0, refetch_from = NULL WHERE id = ?").run(run.api.startedAt, t.id);
+            if (fetchesBookings) markTransactionsFetched(db(), t.id, run.api.startedAt);
             run.api.newTransactions += result.newTransactions;
             this.emit(run);
         }

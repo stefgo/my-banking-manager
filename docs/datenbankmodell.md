@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0037-funding-credit-from-gap`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0038-account-sync-state`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -9,8 +9,8 @@ Stand: Schema nach Migration `0037-funding-credit-from-gap`. Maßgeblich bleibt 
 | --- | --- |
 | Datenbank | SQLite über better-sqlite3-multiple-ciphers |
 | Verschlüsselung | die ganze Datei samt WAL, SQLCipher-kompatibel (AES-256 + HMAC) |
-| Tabellen | 31, davon `migrations` für Umzug |
-| Migrationen | 21 |
+| Tabellen | 33, davon `migrations` für Umzug |
+| Migrationen | 38 |
 
 ## Speicher und Schlüssel
 
@@ -286,7 +286,6 @@ Ein Konto: Girokonto, Sparkonto, Kreditkarte, Darlehen, PayPal oder ein selbst g
 | `name` | TEXT | `NOT NULL` |  |
 | `currency` | TEXT | `NOT NULL` `DEFAULT EUR` |  |
 | `kind` | TEXT | `NOT NULL` `CHECK` | giro, savings, credit_card, loan, other (bis 0013 auch offline). |
-| `reference_account_id` | INTEGER | `→ accounts SET NULL` | Referenzkonto, etwa das Abrechnungskonto einer Kreditkarte. Im Code derzeit nicht verwendet. |
 | `group_id` | INTEGER | `→ account_groups SET NULL` | Gruppe in der Seitenleiste; NULL: ohne Gruppe. |
 | `icon` | TEXT | `NOT NULL` |  |
 | `color` | TEXT | `NOT NULL` |  |
@@ -296,13 +295,9 @@ Ein Konto: Girokonto, Sparkonto, Kreditkarte, Darlehen, PayPal oder ein selbst g
 | `created_at` | TEXT | `NOT NULL` |  |
 | `info_attributes` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, value }]: eigene Angaben, z. B. Vertragsnummer. |
 | `info_notes` | TEXT | `NOT NULL` `DEFAULT ''` | Freie Notizen. |
-| `orders_fetched_at` | TEXT |  | Letzter erfolgreicher Abruf der Aufträge; NULL: nie. |
-| `transactions_fetched_at` | TEXT |  | Letzter erfolgreicher Abruf der Buchungen; der nächste Abruf beginnt dort. *Seit 0009.* |
-| `refetch_all` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | 1: Der nächste Abruf reicht einmal so weit zurück, wie die Bank erlaubt. *Seit 0016.* |
 | `closed_on` | TEXT |  | Aufgelöst: der Tag, ab dem das Konto nicht mehr zählt und nicht mehr abgerufen wird; NULL: offen. *Seit 0019.* |
 | `info_dates` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, date, amount }]: eigene Termine, nach Datum sortiert; amount in Cent oder NULL. *Seit 0025.* |
 | `accepts_counters` | INTEGER | `NOT NULL` `DEFAULT 0` | 1: MBM darf in diesem Bankkonto Gegenbuchungen anlegen (von Hand oder per Regel); setzt nur der Server, bei Konten eines PayPal-Zugangs (seit 0028). Offline-Konten dürfen es immer. *Seit 0027.* |
-| `refetch_from` | TEXT |  | Der nächste Abruf reicht einmal bis zu diesem Tag zurück, danach NULL; NULL: wie immer. *Seit 0031.* |
 
 **Bedingungen:**
 
@@ -311,6 +306,19 @@ Ein Konto: Girokonto, Sparkonto, Kreditkarte, Darlehen, PayPal oder ein selbst g
 **Indizes:**
 
 - `accounts_external UNIQUE (connection_id, external_id) WHERE connection_id IS NOT NULL`
+
+#### `account_sync_state`
+
+Wie weit ein Bankkonto abgerufen ist, *seit 0038* (vorher Spalten in `accounts`). Eine Zeile je
+Konto, das schon abgerufen wurde oder erneut abgerufen werden soll; ohne Zeile: nie abgerufen,
+nichts vorgemerkt. Nur `server/src/services/syncstate.ts` schreibt die Tabelle.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `account_id` | INTEGER | `PK` `→ accounts CASCADE` |  |
+| `transactions_fetched_at` | TEXT |  | Letzter erfolgreicher Abruf der Buchungen; der nächste Abruf beginnt dort. NULL: nie, oder das Konto war zwischendurch Offline-Konto. |
+| `orders_fetched_at` | TEXT |  | Letzter erfolgreicher Abruf der Aufträge; NULL: nie. |
+| `refetch` | TEXT | `CHECK` | Der nächste Abruf reicht einmal weiter zurück: `all` so weit, wie die Bank erlaubt, oder bis zu diesem Tag (JJJJ-MM-TT). Danach NULL; NULL: wie immer. |
 
 #### `account_groups`
 
@@ -829,7 +837,7 @@ Die Löschregeln der Fremdschlüssel, nach dem Gelöschten geordnet. SQLite prü
 | --- | --- | --- | --- |
 | Benutzer | `devices`, `user_settings`, `dashboard_cards`, `bank_logins` (und deren `bank_login_accounts`), `transaction_unread` | `imports.user_id`, `transactions.created_by`, `funding_decisions.user_id`, `activity_log.user_id`, `sync_runs.user_id`, `transfers.created_by` | Namen bleiben in `activity_log.user_name` und `transfers.created_by_name`. |
 | Bankzugang | `bank_logins`, `bank_ignored_accounts`, `sync_runs` | – | Gesperrt, solange Konten daran hängen: `deleteConnection` löst sie vorher (dann Offline-Konten) oder löscht sie. |
-| Konto | `transactions` mit allem, was daran hängt, `imports`, `balances`, `balance_history`, `funding_decisions`, `funding_settings`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers`, `rule_accounts` | `accounts.reference_account_id` anderer Konten, `sync_runs.account_id`, `rules.create_account_id`, `transactions.counter_dropped_account_id` | Regeln, die dort Gegenbuchungen anlegen, verlieren die Aktion vorher im Dienst; ohne Aktion werden sie abgeschaltet. |
+| Konto | `transactions` mit allem, was daran hängt, `account_sync_state`, `imports`, `balances`, `balance_history`, `funding_decisions`, `funding_settings`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers`, `rule_accounts` | `sync_runs.account_id`, `rules.create_account_id`, `transactions.counter_dropped_account_id` | Regeln, die dort Gegenbuchungen anlegen, verlieren die Aktion vorher im Dienst; ohne Aktion werden sie abgeschaltet. |
 | Buchung, endgültig | `transaction_categories`, `transaction_edits`, `transaction_unread` | `counter_transaction_id` und `return_of_id` anderer Buchungen, `transfers.transaction_id`, `funding_decisions.payment_id` und `repayment_id` | Buchungen von Bank und Import löscht MBM nur weich (`deleted_at`); endgültig die von Hand angelegten und, auf Wunsch, weich gelöschte Import-Buchungen. |
 | Import | – | `transactions.import_id` | Die Buchungen bleiben. „Import rückgängig“ löscht sie im Dienst ausdrücklich. |
 | Kategorie | Unterkategorien, `transaction_categories` | `rules.category_id`, `uncategorized_slot.parent_id` | Betroffene Buchungen stehen danach unter „Ohne Kategorie“. |
@@ -883,6 +891,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0035-funding-never-credit` | funding_settings.never_credit_query: Suche für Zahlungen, die nie auf Kredit laufen. |
 | `0036-rule-paid` | rules.create_match_query, transactions.paid_tx_id und paid_released: Gegenbuchung der Zahlung zuordnen, die sie bezahlt hat (Baustein 2). |
 | `0037-funding-credit-from-gap` | funding_settings.credit_from_gap: Kredit aus einer Lücke im Saldo schließen. |
+| `0038-account-sync-state` | account_sync_state: Abrufzustand der Konten aus `accounts` übernommen (`refetch_all` wird `all`, sonst gilt `refetch_from`). `accounts` wird ohne diese vier Spalten und ohne das unbenutzte `reference_account_id` neu gebaut; Kennungen, Zeilen und Zähler bleiben. |
 
 ## Diese Seite pflegen
 
