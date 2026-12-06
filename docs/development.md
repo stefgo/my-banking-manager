@@ -171,6 +171,10 @@ npm run paypal-info -w server -- --data data      # data gilt ab server/, also s
     keins; dazu eine Belastung gleichen Betrags im Girokonto oder auf der Karte und die Kategorie
   - wie viele abgelehnte Zahlungen und Erstattungen ausgeglichen sind und ob eine
     PayPal-Transaktionsnummer in einem Konto doppelt vorkommt
+  - was der Zuordner für die Herkunft von Zahlungen (`shared/src/funding.ts`) entscheiden würde:
+    Fälle, Herkunft und Stufe der Sicherheit, Paarungen von Rückzahlung und Kauf mit Abstand in
+    Tagen, Paarungen von Erstattung und Zahlung, und je Buchung der Vergleich mit den heutigen
+    Ausgleichen (bleibt, wird Kredit, entfällt, neu); dazu der letzte Abruf jedes PayPal-Kontos
 - Buchungen, die MBM selbst angelegt hat (Gegenbuchungen, Ausgleiche), zählt sie für sich und nicht
   zu den Buchungen von PayPal.
 - Am Ende schlägt sie die Suchen der Vorlage-Regeln und eine Wartezeit vor.

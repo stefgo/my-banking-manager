@@ -7,7 +7,7 @@ import { evaluateRules } from "@mbm/shared";
 import { KeyStore } from "../crypto/keystore.js";
 import { openDatabaseReadOnly, type Db } from "../db/database.js";
 import { activeRules, ruleBookings, type BookingRow } from "../services/rules.js";
-import type { AccountInfo, Input, Row, RuleHit } from "./paypalAnalysis.js";
+import type { AccountInfo, BalanceDay, Input, Row, RuleHit } from "./paypalAnalysis.js";
 
 /** The rule action "Gegenbuchung anlegen" (and with it counter_created) must exist in the database. */
 export const NEEDED_MIGRATION = "0033-refund-settlements";
@@ -27,12 +27,12 @@ export const isRecentEnough = (db: Db): boolean => db.prepare("SELECT 1 FROM mig
 function accounts(db: Db): AccountInfo[] {
     const rows = db
         .prepare(
-            `SELECT a.id, a.kind, c.connector, lower(COALESCE(c.aspsp, '')) AS aspsp
+            `SELECT a.id, a.kind, c.connector, lower(COALESCE(c.aspsp, '')) AS aspsp, a.transactions_fetched_at AS fetched_at
              FROM accounts a JOIN bank_connections c ON c.id = a.connection_id ORDER BY a.id`,
         )
-        .all() as { id: number; kind: string; connector: string; aspsp: string }[];
+        .all() as { id: number; kind: string; connector: string; aspsp: string; fetched_at: string | null }[];
     return rows.flatMap((r): AccountInfo[] => {
-        if (r.connector === "enablebanking" && r.aspsp === "paypal") return [{ id: r.id, kind: "paypal" }];
+        if (r.connector === "enablebanking" && r.aspsp === "paypal") return [{ id: r.id, kind: "paypal", fetchedAt: r.fetched_at }];
         if (r.connector === "fints" && r.kind === "giro") return [{ id: r.id, kind: "giro" }];
         if (r.connector === "fints" && r.kind === "credit_card") return [{ id: r.id, kind: "card" }];
         return [];
@@ -54,6 +54,7 @@ type DbRow = BookingRow & {
     counter_created: number;
     category_counts: number | null;
     source: string;
+    created_by: number | null;
 };
 
 /** Booked, not deleted; day and amount as the bank sent them, also where the user changed them. */
@@ -64,7 +65,7 @@ function bookings(db: Db, ids: number[]): DbRow[] {
             `SELECT t.id, t.account_id, COALESCE(t.original_booking_date, t.booking_date) AS booking_date, COALESCE(t.original_booking_date, t.booking_date) AS bank_date,
                     COALESCE(t.original_amount, t.amount) AS amount, t.value_date, t.counterparty_name, t.ultimate_party, t.counterparty_iban, t.remittance,
                     t.booking_text, t.reference, t.mandate_id, t.creditor_id, NULL AS category_id, t.is_return, NULLIF(t.transfer, '') AS transfer, NULLIF(t.declined, '') AS declined,
-                    t.refund, t.bank_reference, t.funding_of_id, t.counter_transaction_id, t.counter_auto, t.counter_rule_id, t.counter_created, t.source,
+                    t.refund, t.bank_reference, t.funding_of_id, t.counter_transaction_id, t.counter_auto, t.counter_rule_id, t.counter_created, t.source, t.created_by,
                     (SELECT CASE WHEN COUNT(*) = 0 THEN NULL ELSE MAX(c.excluded_from_stats = 0) END
                      FROM transaction_categories tc JOIN categories c ON c.id = tc.category_id WHERE tc.transaction_id = t.id) AS category_counts
              FROM transactions t
@@ -99,6 +100,7 @@ const toRow = (r: DbRow): Row => ({
     counterCreated: r.counter_created === 1,
     categoryCounts: r.category_counts === null ? null : r.category_counts === 1,
     source: r.source,
+    createdBy: r.created_by,
 });
 
 /** The first active rule for each booking, as the rules themselves decide it. */
@@ -117,6 +119,15 @@ function ruleHits(db: Db, rows: DbRow[]): Map<number, RuleHit> {
     return hits;
 }
 
+/** The balances per day of the PayPal accounts (balance_history). */
+function balances(db: Db, ids: number[]): BalanceDay[] {
+    if (!ids.length) return [];
+    const rows = db
+        .prepare("SELECT account_id, day, amount FROM balance_history WHERE account_id IN (SELECT value FROM json_each(?)) ORDER BY account_id, day")
+        .all(JSON.stringify(ids)) as { account_id: number; day: string; amount: number }[];
+    return rows.map((b) => ({ accountId: b.account_id, day: b.day, amount: b.amount }));
+}
+
 /** Everything the analysis needs. */
 export function collect(db: Db): Input {
     const list = accounts(db);
@@ -124,5 +135,6 @@ export function collect(db: Db): Input {
         db,
         list.map((a) => a.id),
     );
-    return { accounts: list, rows: rows.map(toRow), ruleHits: ruleHits(db, rows) };
+    const paypalIds = list.filter((a) => a.kind === "paypal").map((a) => a.id);
+    return { accounts: list, rows: rows.map(toRow), ruleHits: ruleHits(db, rows), balances: balances(db, paypalIds) };
 }

@@ -8,13 +8,15 @@
 // shares and ids only: never names, shops, purposes, amounts, dates, IBANs, mandates or references.
 // Used by paypal-info; reads nothing itself.
 
-import { foldText } from "@mbm/shared";
+import { foldText, runFunding, todayIso, type FundingBooking, type FundingCase, type FundingSource } from "@mbm/shared";
 
 export type AccountKind = "paypal" | "giro" | "card";
 
 export interface AccountInfo {
     id: number;
     kind: AccountKind;
+    /** When the bookings were last fetched (ISO time); null: never. */
+    fetchedAt?: string | null;
 }
 
 export interface Row {
@@ -52,6 +54,15 @@ export interface Row {
     categoryCounts: boolean | null;
     /** bank: from a fetch (also an imported one a fetch took over); import: from a CSV file; manual: by hand. */
     source: string;
+    /** The user who made it by hand (a settlement by hand); null for the bank's and MBM's own. */
+    createdBy: number | null;
+}
+
+/** The balance the bank reported on a day (balance_history). */
+export interface BalanceDay {
+    accountId: number;
+    day: string;
+    amount: number;
 }
 
 /** The first active rule that hits a booking. */
@@ -66,6 +77,10 @@ export interface Input {
     accounts: AccountInfo[];
     rows: Row[];
     ruleHits: ReadonlyMap<number, RuleHit>;
+    /** Balances per day of the PayPal accounts. */
+    balances?: BalanceDay[];
+    /** Today, YYYY-MM-DD; the real day where left out. */
+    today?: string;
 }
 
 // ---------- Settings ----------
@@ -277,6 +292,8 @@ export function analyse(input: Input): string[] {
                 .join(", ") || "–",
         );
         if (a.kind === "paypal") {
+            const lastFetch = a.fetchedAt ? dayOf((input.today ?? todayIso()).slice(0, 10)) - dayOf(a.fetchedAt.slice(0, 10)) : null;
+            line("  letzter Abruf der Buchungen", lastFetch === null ? "nie" : `vor ${lastFetch} Tagen`);
             // An imported booking a fetch did not take over, next to a fetched one of the same amount 0 or 1 day apart: the same booking twice?
             const fetched = rows.filter((r) => r.source === "bank" && !r.counterCreated);
             const imported = rows.filter((r) => r.source === "import");
@@ -629,6 +646,155 @@ export function analyse(input: Input): string[] {
     const twice = [...refs.values()].filter((n) => n > 1).length;
     line("Transaktionsnummer doppelt", twice);
 
+    // ---------- Q ----------
+    head("Q — Zuordner: Herkunft von Zahlungen (plans/herkunft-zuordner.md), Vergleich mit heute");
+    const ORIGIN_TEXT: Record<FundingSource, string> = { credit: "Später bezahlen", balance: "Guthaben", debit: "Abbuchung", settled: "erstattet, Herkunft offen" };
+    const LEVEL_TEXT: Record<string, string> = { sure: "sicher", likely: "wahrscheinlich", possible: "möglich", low: "darunter" };
+    const today = input.today ?? todayIso();
+    const allCases: FundingCase[] = [];
+    const repaymentPairings: ReturnType<typeof runFunding>["repayments"] = [];
+    const refundPairings: ReturnType<typeof runFunding>["refunds"] = [];
+    const paymentStatus = new Map<number, string>();
+    let balanceDays = 0;
+    for (const a of input.accounts.filter((x) => x.kind === "paypal")) {
+        const fb: FundingBooking[] = [];
+        for (const { row: r } of paypal.filter((p) => p.row.accountId === a.id)) {
+            if (r.fundingOfId !== null) continue;
+            const partner = r.counterId === null ? undefined : byId.get(r.counterId);
+            if (r.counterCreated) {
+                // MBM's own: a settlement in the same account is left out, a counter booking of a debit elsewhere is a feature
+                if (partner?.accountId === r.accountId) continue;
+                fb.push({ id: r.id, date: r.date, amount: r.amount, counterparty: r.counterparty, text: `${r.counterparty} ${r.remittance}`, role: "debitCounter", declined: false, statusKnown: true, settledByHand: false });
+                continue;
+            }
+            const role: FundingBooking["role"] = r.transfer === "repayment" ? "repayment" : r.refund ? "refund" : r.amount < 0 && r.transfer === null ? "payment" : "other";
+            const byHand = partner !== undefined && partner.accountId === r.accountId && partner.counterCreated && partner.createdBy !== null;
+            fb.push({
+                id: r.id,
+                date: r.date,
+                amount: r.amount,
+                counterparty: r.counterparty || r.ultimateParty,
+                text: `${r.counterparty} ${r.remittance} ${r.bookingText}`,
+                role,
+                declined: r.declined !== null,
+                statusKnown: r.source === "bank",
+                settledByHand: byHand,
+            });
+            if (role === "payment") paymentStatus.set(r.id, r.declined !== null ? "abgelehnt" : r.source === "bank" ? "gebucht" : "Import");
+        }
+        const balances = (input.balances ?? []).filter((b) => b.accountId === a.id);
+        balanceDays += balances.length;
+        const res = runFunding({ bookings: fb, balances, today });
+        allCases.push(...res.cases);
+        repaymentPairings.push(...res.repayments);
+        refundPairings.push(...res.refunds);
+    }
+    const origins = new Map<string, number>();
+    const caseState = new Map<string, number>();
+    const caseLevels = new Map<string, number>();
+    for (const c of allCases) {
+        bump(origins, ORIGIN_TEXT[c.source]);
+        bump(caseState, c.priorOnly ? "beim Startwissen" : c.assigned ? "zugeordnet" : "offen");
+        if (!c.priorOnly) bump(caseLevels, LEVEL_TEXT[c.level] ?? c.level);
+    }
+    line("Fälle", allCases.length);
+    line("  nach Herkunft", listing(origins));
+    line("  zugeordnet / offen / beim Startwissen", listing(caseState));
+    line("  Stufe (ohne Startwissen)", listing(caseLevels));
+
+    const caseOfPayment = new Map(allCases.filter((c) => c.paymentId !== null).map((c) => [c.paymentId!, c]));
+    const repState = new Map<string, number>();
+    const repLags: number[] = [];
+    for (const r of repaymentPairings) {
+        if (r.paymentId !== null) {
+            bump(repState, caseOfPayment.get(r.paymentId)?.values.M4 === "partial" ? "zugeordnet, nach Erstattungen" : "zugeordnet, gleicher Betrag");
+            const lag = r.points.find((p) => p.key === "M2")?.value;
+            if (lag !== undefined) repLags.push(Number(lag));
+        } else bump(repState, r.best && r.best.probability >= 0.3 ? "offen, mit Vorschlag" : r.candidates ? "ohne Kauf (Kandidaten zu unsicher)" : "ohne Kauf (kein Kandidat)");
+    }
+    line("Rückzahlungen", `${repaymentPairings.length}: ${listing(repState)}`);
+    line("  Tage vom Kauf bis zur Rückzahlung", distribution(repLags));
+    // Instalments: a repayment without a purchase next to another of the same amount about a month apart
+    const repRows = repaymentPairings.map((r) => byId.get(r.id)!);
+    const instalments = repaymentPairings.filter((r) => {
+        if (r.paymentId !== null) return false;
+        const me = byId.get(r.id)!;
+        return repRows.some((o) => o.id !== me.id && o.accountId === me.accountId && o.amount === me.amount && Math.abs(Math.abs(dayOf(o.date) - dayOf(me.date)) - 30) <= 5);
+    }).length;
+    line("  ohne Kauf, gleicher Betrag im Monatsabstand", `${instalments} (Hinweis auf Ratenzahlung)`);
+    // Repayments without a candidate: what of the same amount lies around them
+    const noCandidate = new Map<string, number>();
+    for (const r of repaymentPairings.filter((x) => x.candidates === 0)) {
+        const me = byId.get(r.id)!;
+        const same = paypal.filter((p) => p.row.accountId === me.accountId && p.row.id !== me.id && p.row.amount === me.amount && !p.row.counterCreated);
+        const lags = same.map((p) => dayOf(me.date) - p.day);
+        const payments = same.filter((p) => p.row.transfer === null);
+        const k = payments.some((p) => inWindow(dayOf(me.date) - p.day, { min: 0, max: 60 }))
+            ? "Zahlung 0–60 Tage davor (zu den Erstattungen passt der Rest nicht)"
+            : payments.some((p) => inWindow(dayOf(me.date) - p.day, { min: 61, max: 365 }))
+              ? "Zahlung 61–365 Tage davor"
+              : payments.some((p) => p.day > dayOf(me.date))
+                ? "Zahlung nur danach"
+                : lags.length
+                  ? `nur andere Art (${[...new Set(same.map((p) => PAYPAL_KIND_TEXT[p.kind]))].join(", ")})`
+                  : "nichts über denselben Betrag";
+        bump(noCandidate, k);
+    }
+    line("  ohne Kandidat: über denselben Betrag liegt", listing(noCandidate));
+
+    const refState = new Map<string, number>();
+    for (const r of refundPairings) {
+        if (r.paymentId !== null) bump(refState, `zur Zahlung (${paymentStatus.get(r.paymentId) ?? "?"})`);
+        else bump(refState, r.best && r.best.probability >= 0.3 ? "ohne Zahlung, mit Vorschlag" : "ohne Zahlung");
+    }
+    line("Erstattungen (Marke)", `${refundPairings.length}: ${listing(refState)}`);
+
+    const featureData = (key: string) => {
+        const m = new Map<string, number>();
+        for (const c of allCases) if (c.paymentId !== null && c.values.M7 !== undefined) bump(m, c.values[key] ?? "keine Daten");
+        return listing(m);
+    };
+    line("Merkmal M3 Abbuchung in der Nähe", featureData("M3"));
+    line("Merkmal M5 Saldo je Abruf", `${featureData("M5")} (${balanceDays} Tage mit Saldo)`);
+    line("Merkmal M8 weitergeleitet", featureData("M8"));
+
+    // Compared with today: what MBM booked (settlements by MBM, not by hand) and what the matcher would book
+    const settledNow = (id: number) => {
+        const r = byId.get(id);
+        const partner = r?.counterId == null ? undefined : byId.get(r.counterId);
+        return partner !== undefined && partner.accountId === r!.accountId && partner.counterCreated && partner.createdBy === null;
+    };
+    const compare = new Map<string, number>();
+    const changeWhy = new Map<string, number>();
+    for (const c of allCases) {
+        let changed = false;
+        for (const id of [...(c.paymentId !== null ? [c.paymentId] : []), ...c.refundIds]) {
+            const target = c.entries.find((e) => e.forId === id)?.kind;
+            const k = settledNow(id)
+                ? target === "settle"
+                    ? "Ausgleich bleibt"
+                    : target === "credit"
+                      ? "Ausgleich wird Kredit"
+                      : "Ausgleich entfällt"
+                : target === "settle"
+                  ? "Ausgleich neu"
+                  : target === "credit"
+                    ? "Kredit neu"
+                    : "nichts, wie heute";
+            bump(compare, k);
+            if (k === "Ausgleich entfällt" || k === "Ausgleich neu" || k === "Kredit neu") changed = true;
+        }
+        if (changed) {
+            const top = [...c.points].sort((x, y) => y.points - x.points)[0];
+            bump(changeWhy, c.repaymentId !== null ? "Rückzahlung" : top ? `${top.key}=${top.value}` : "Zuordnung der Erstattung");
+        }
+    }
+    // A settlement of today whose booking is in no case would go without a word: count it
+    const covered = new Set(allCases.flatMap((c) => [...(c.paymentId !== null ? [c.paymentId] : []), ...c.refundIds]));
+    for (const p of paypal) if (!covered.has(p.row.id) && !p.row.counterCreated && settledNow(p.row.id)) bump(compare, "Ausgleich entfällt (ohne Fall)");
+    line("Vergleich mit heute (je Buchung)", listing(compare));
+    line("  Grund der Änderungen (je Fall)", listing(changeWhy));
+
     // ---------- Result ----------
     head("Ergebnis");
     const covers = (pick: (f: Features) => boolean) => feats.length > 0 && feats.every(pick);
@@ -657,6 +823,8 @@ export function analyse(input: Input): string[] {
     line("Als abgelehnt gemeldet", listing(declinedVerdict));
     line("Ohne Ausgleich (abgelehnt, Erstattung)", `${marked.filter((p) => p.row.declined !== null && !settledOf(p.row)).length}, ${marked.filter((p) => p.row.refund && !settledOf(p.row)).length}`);
     line("Transaktionsnummer doppelt", twice);
+    line("Zuordner: Herkunft", listing(origins));
+    line("Zuordner: Vergleich mit heute", listing(compare));
     const ppSources = new Map<string, number>();
     for (const p of paypal) bump(ppSources, sourceText(p.row.source));
     line("Herkunft der PayPal-Buchungen", listing(ppSources));

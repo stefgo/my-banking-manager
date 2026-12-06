@@ -68,7 +68,7 @@ describe("paypal-info collect", () => {
 
         const input = collect(db());
         expect(input.accounts).toEqual([
-            { id: paypal, kind: "paypal" },
+            { id: paypal, kind: "paypal", fetchedAt: null },
             { id: giro, kind: "giro" },
             { id: card, kind: "card" },
         ]);

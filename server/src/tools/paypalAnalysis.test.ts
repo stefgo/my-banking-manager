@@ -45,6 +45,7 @@ function row(accountId: number, day: number, amount: number, over: Partial<Row> 
         counterCreated: false,
         categoryCounts: null,
         source: "bank",
+        createdBy: null,
         ...over,
     };
 }
@@ -356,5 +357,80 @@ describe("openDatabaseReadOnly", () => {
         ro.close();
         expect(createHash("sha256").update(readFileSync(file)).digest("hex")).toBe(before);
         expect(() => openDatabaseReadOnly(file, randomBytes(32))).toThrow();
+    });
+});
+
+describe("the matcher (Q)", () => {
+    const section = (lines: string[], title: string) => {
+        const from = lines.findIndex((l) => l.startsWith(`-- ${title}`));
+        const to = lines.findIndex((l, i) => i > from && l.startsWith("-- "));
+        return lines.slice(from, to < 0 ? undefined : to);
+    };
+    const TODAY = d(200);
+    /** A settlement MBM made for `of` in the same account. */
+    const settling = (of: Row, over: Partial<Row> = {}) => row(PAYPAL, 0, -of.amount, { date: of.date, counterId: of.id, counterCreated: true, source: "manual", ...over });
+    const linked = (a: Row, b: Row) => {
+        a.counterId = b.id;
+        return [a, b];
+    };
+    const q = (input: Omit<Input, "accounts" | "ruleHits">) => section(analyse({ accounts, ruleHits: new Map(), today: TODAY, ...input }), "Q —");
+
+    it("finds pay later, keeps the settlements of 0033 and compares with today", () => {
+        const later = payment(0, -8000, "Fancy Shop");
+        const repay = row(PAYPAL, 30, -8000, { counterparty: "PayPal", transfer: "repayment", bookingText: "Rückzahlung Später bezahlen" });
+        const rejected = payment(40, -2000, "Shop A", { declined: "rejected" });
+        const back = row(PAYPAL, 45, 2000, { counterparty: "Shop A", refund: true, bookingText: "Erstattung" });
+        const lines = q({ rows: [later, repay, ...linked(rejected, settling(rejected)), ...linked(back, settling(back))] });
+        expect(value(lines, "Fälle")).toBe("2");
+        expect(value(lines, "nach Herkunft")).toBe("erstattet, Herkunft offen 1, Später bezahlen 1");
+        expect(value(lines, "zugeordnet / offen / beim Startwissen")).toBe("beim Startwissen 1, zugeordnet 1");
+        expect(value(lines, "Rückzahlungen")).toBe("1: zugeordnet, gleicher Betrag 1");
+        expect(value(lines, "Tage vom Kauf bis zur Rückzahlung")).toBe("30: 1");
+        expect(value(lines, "Erstattungen (Marke)")).toBe("1: zur Zahlung (abgelehnt) 1");
+        expect(value(lines, "Vergleich mit heute (je Buchung)")).toBe("Ausgleich bleibt 2, Kredit neu 1");
+        expect(value(lines, "Grund der Änderungen")).toBe("Rückzahlung 1");
+    });
+
+    it("tells what lies around a repayment without a candidate, and when PayPal was last fetched", () => {
+        const early = payment(0, -1200, "Shop A");
+        const repay = row(PAYPAL, 100, -1200, { counterparty: "PayPal", transfer: "repayment" });
+        const lone = row(PAYPAL, 120, -3300, { counterparty: "PayPal", transfer: "repayment" });
+        const withFetch: AccountInfo[] = accounts.map((a) => (a.kind === "paypal" ? { ...a, fetchedAt: `${d(190)}T10:00:00.000Z` } : a));
+        const lines = analyse({ accounts: withFetch, rows: [early, repay, lone], ruleHits: new Map(), today: TODAY });
+        expect(value(section(lines, "Q —"), "ohne Kandidat")).toBe("nichts über denselben Betrag 1, Zahlung 61–365 Tage davor 1");
+        expect(value(section(lines, "A —"), "letzter Abruf der Buchungen")).toBe("vor 10 Tagen");
+    });
+
+    it("drops the settlements where the balance shows the money came from it", () => {
+        const rejected = payment(40, -2000, "Shop A", { declined: "rejected" });
+        const back = row(PAYPAL, 45, 700, { counterparty: "Shop A", refund: true, bookingText: "Erstattung" });
+        const balances = [
+            { accountId: PAYPAL, day: d(39), amount: 10000 },
+            { accountId: PAYPAL, day: d(41), amount: 8000 },
+        ];
+        const lines = q({ rows: [...linked(rejected, settling(rejected)), ...linked(back, settling(back))], balances });
+        expect(value(lines, "nach Herkunft")).toBe("Guthaben 1");
+        expect(value(lines, "Merkmal M5 Saldo je Abruf")).toBe("drop 1 (2 Tage mit Saldo)");
+        expect(value(lines, "Vergleich mit heute (je Buchung)")).toBe("Ausgleich entfällt 2");
+        expect(value(lines, "Grund der Änderungen")).toBe("M5=drop 1");
+    });
+
+    it("leaves out settlements by hand and counts a debit nearby", () => {
+        const paid = payment(10, -3000, "Fancy Shop GmbH", { declined: "rejected" });
+        const counter = row(PAYPAL, 12, 3000, { counterparty: "Girokonto", remittance: "Ihr Einkauf bei Fancy Shop", counterCreated: true, source: "manual", counterRuleId: 3 });
+        const giro = debit(12, -3000, "Fancy Shop", { counterId: counter.id });
+        counter.counterId = giro.id;
+        const byHand = payment(20, -500, "Kiosk", { declined: "rejected" });
+        const lines = q({ rows: [paid, counter, giro, ...linked(byHand, settling(byHand, { createdBy: 1, counterparty: "Unbekannt" }))] });
+        expect(value(lines, "Merkmal M3 Abbuchung in der Nähe")).toBe("none 1, shop 1");
+        expect(value(lines, "nach Herkunft")).toBe("Abbuchung 1, erstattet, Herkunft offen 1");
+        // The one by hand stays as it is; the one with a debit gets no settlement (it had none)
+        expect(value(lines, "Vergleich mit heute (je Buchung)")).toBe("nichts, wie heute 2");
+    });
+
+    it("keeps the settlement of a refund the user gave", () => {
+        const given = row(PAYPAL, 10, -1500, { counterparty: "Käufer", refund: true, bookingText: "Erstattung" });
+        const lines = q({ rows: linked(given, settling(given)) });
+        expect(value(lines, "Vergleich mit heute (je Buchung)")).toBe("Ausgleich bleibt 1");
     });
 });
