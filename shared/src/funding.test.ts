@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_FUNDING_SETTINGS, FUNDING_FEATURES, learnWeights, partySimilarity, partyWords, runFunding, type FundingBalance, type FundingBooking, type FundingInput } from "./funding.js";
+import { DEFAULT_FUNDING_SETTINGS, FUNDING_FEATURES, learnWeights, partySimilarity, partyWords, reassess, runFunding, startCases, type FundingBalance, type FundingBooking, type FundingDecided, type FundingInput } from "./funding.js";
 
 const TODAY = "2026-12-06";
 /** Day `n` after 2026-06-01. */
@@ -298,5 +298,108 @@ describe("determinism", () => {
         const bookings = [payment(0, -3000, "A"), payment(0, -3000, "B"), repayment(30, -3000), payment(2, -5000, "C", { declined: true }), refund(9, 2000, "C")];
         expect(run(bookings)).toEqual(run(bookings));
         expect(DEFAULT_FUNDING_SETTINGS.assignLevel).toBe("likely");
+    });
+});
+
+describe("cases decided already", () => {
+    it("takes a fixed case as it is, and its bookings pair with nothing else", () => {
+        const k1 = payment(0, -8000, "Shop A");
+        const k2 = payment(5, -8000, "Shop B");
+        const r = repayment(30, -8000);
+        const res = run([k1, k2, r], { fixed: [{ id: 7, paymentId: k2.id, refundIds: [], repaymentId: r.id, source: "credit" }] });
+        expect(res.cases).toHaveLength(1);
+        expect(res.cases[0]).toMatchObject({ paymentId: k2.id, repaymentId: r.id, source: "credit", assigned: true, fixedId: 7, entries: [{ forId: k2.id, amount: 8000, kind: "credit" }] });
+        expect(res.repayments).toEqual([]);
+    });
+
+    it("books nothing for a repayment the user says has no purchase", () => {
+        const k = payment(0, -8000, "Shop");
+        const r = repayment(30, -8000);
+        const res = run([k, r], { fixed: [{ id: 3, paymentId: null, refundIds: [], repaymentId: r.id, source: null }] });
+        expect(res.cases).toEqual([expect.objectContaining({ paymentId: null, repaymentId: r.id, entries: [], fixedId: 3 })]);
+    });
+
+    it("leaves out bookings of a fixed case that are gone", () => {
+        const k = payment(0, -8000, "Shop", { declined: true });
+        const res = run([k], { fixed: [{ id: 1, paymentId: k.id, refundIds: [999], repaymentId: null, source: "settled" }] });
+        expect(res.cases).toEqual([expect.objectContaining({ paymentId: k.id, refundIds: [], fixedId: 1 })]);
+        expect(run([], { fixed: [{ id: 1, paymentId: k.id, refundIds: [], repaymentId: null, source: "settled" }] }).cases).toEqual([]);
+    });
+
+    it("never chooses a pairing or a source the user threw out", () => {
+        const k1 = payment(0, -8000, "Shop A");
+        const k2 = payment(2, -8000, "Shop B");
+        const r = repayment(30, -8000);
+        expect(caseOf(run([k1, k2, r], { exclude: { repaymentPairs: [[r.id, k2.id]] } }), k1.id).repaymentId).toBe(r.id);
+        const res = run([k1, r], { exclude: { sources: [[k1.id, "credit"]] } });
+        expect(res.cases).toEqual([]);
+        expect(res.repayments[0]!.candidates).toBe(0);
+        const k = payment(0, -3000, "Shop C", { declined: true });
+        const e = refund(4, 3000, "Shop C");
+        expect(caseOf(run([k, e], { exclude: { refundPairs: [[e.id, k.id]] } }), k.id).refundIds).toEqual([]);
+    });
+
+    it("starts with one case per marked booking, as 0033", () => {
+        const k = payment(0, -3000, "Shop", { declined: true });
+        const e = refund(4, 3000, "Shop");
+        const plain = payment(5, -100, "Other");
+        expect(startCases([k, e, plain]).map((c) => [c.paymentId, c.refundIds, c.entries])).toEqual([
+            [k.id, [], [{ forId: k.id, amount: 3000, kind: "settle" }]],
+            [null, [e.id], [{ forId: e.id, amount: -3000, kind: "settle" }]],
+        ]);
+    });
+});
+
+describe("assessing again", () => {
+    const decided = (over: Partial<FundingDecided> & { id: number }): FundingDecided => ({ paymentId: null, refundIds: [], repaymentId: null, source: "settled", madeBy: "auto", priorOnly: false, open: false, ...over });
+
+    it("changes decisions of the start knowledge freely: two settled bookings become one case", () => {
+        const k = payment(0, -3000, "Shop", { declined: true });
+        const e = refund(4, 3000, "Shop");
+        const out = reassess({ bookings: [k, e], balances: [], today: TODAY }, [decided({ id: 1, paymentId: k.id, priorOnly: true }), decided({ id: 2, refundIds: [e.id], priorOnly: true })]);
+        expect(out.result.cases.map((c) => [c.paymentId, c.refundIds])).toEqual([[k.id, [e.id]]]);
+        expect(out.kept).toEqual([null]);
+        expect(out.stale).toEqual([]);
+    });
+
+    it("keeps an unchanged decision and what the user decided", () => {
+        const k = payment(0, -3000, "Shop", { declined: true });
+        const k2 = payment(3, -500, "Other", { declined: true });
+        const out = reassess({ bookings: [k, k2], balances: [], today: TODAY }, [decided({ id: 1, paymentId: k.id, priorOnly: true }), decided({ id: 2, paymentId: k2.id, source: "balance", madeBy: "user" })]);
+        expect(out.kept.sort()).toEqual([1, 2]);
+        expect(out.result.cases.find((c) => c.paymentId === k2.id)).toMatchObject({ source: "balance", entries: [] });
+    });
+
+    it("holds an own decision that is still possible and marks it stale", () => {
+        // Day 3 fits the bell worse than day 0, yet still above "possible"; neither reaches the level
+        const k1 = payment(3, -8000, "Shop A");
+        const k2 = payment(0, -8000, "Shop B");
+        const r = repayment(30, -8000);
+        const out = reassess({ bookings: [k1, k2, r], balances: [], today: TODAY }, [decided({ id: 5, paymentId: k1.id, repaymentId: r.id, source: "credit" })]);
+        expect(run([k1, k2, r]).repayments[0]!.options.map((o) => o.paymentId)).toEqual([k2.id, k1.id]);
+        expect(out.stale).toEqual([5]);
+        expect(out.result.cases).toEqual([expect.objectContaining({ paymentId: k1.id, repaymentId: r.id, fixedId: 5 })]);
+    });
+
+    it("changes an own decision that fell below possible where the new one reaches the level", () => {
+        // The purchase got fully refunded: the repayment can no longer pay it
+        const k1 = payment(0, -8000, "Shop A", { declined: true });
+        const e = refund(10, 8000, "Shop A");
+        const k2 = payment(2, -8000, "Shop B");
+        const r = repayment(32, -8000);
+        const out = reassess({ bookings: [k1, e, k2, r], balances: [], today: TODAY }, [decided({ id: 5, paymentId: k1.id, repaymentId: r.id, source: "credit" })]);
+        expect(out.stale).toEqual([]);
+        expect(caseOf(out.result, k2.id)).toMatchObject({ repaymentId: r.id, source: "credit" });
+        expect(out.kept.every((k) => k === null)).toBe(true);
+    });
+
+    it("changes an own decision where only its name changes: settled becomes credit with the same bookings", () => {
+        const k = payment(0, -50000, "Big Shop", { declined: true });
+        const e = refund(10, 40000, "Big Shop");
+        const r = repayment(30, -10000);
+        const out = reassess({ bookings: [k, e, r], balances: [], today: TODAY }, [decided({ id: 9, paymentId: k.id, refundIds: [e.id] })]);
+        expect(out.stale).toEqual([]);
+        expect(caseOf(out.result, k.id)).toMatchObject({ source: "credit", repaymentId: r.id });
+        expect(out.kept).toEqual([null]);
     });
 });

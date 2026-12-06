@@ -36,8 +36,10 @@ const tables: Box[] = [
     table("accounts", 3, R2, "d-acc", ["↺ reference_account_id"]),
     table("balance_history", 4, R0, "d-acc", ["→ accounts"]),
     table("balances", 4, R1, "d-acc"),
+    table("funding_settings", 6, R0, "d-tx", ["→ accounts"]),
+    table("funding_decisions", 5, R0, "d-tx", ["→ accounts, users"]),
 
-    table("transactions", 4, R2, "d-tx", ["↺ counter_transaction_id,", "return_of_id, funding_of_id", "→ users"]),
+    table("transactions", 4, R2, "d-tx", ["↺ counter_transaction_id,", "return_of_id, funding_of_id", "→ users, funding_decisions"]),
     table("imports", 4, R3, "d-tx", ["→ users"]),
     table("transaction_edits", 5, R1, "d-tx"),
     table("transaction_unread", 5, R3, "d-tx", ["→ users"]),
@@ -80,6 +82,7 @@ const references: Edge[] = [
     { from: "transfers", to: "scheduled_transfers", style: "logical" },
 
     { from: "transaction_edits", to: "transactions" },
+    { from: "funding_decisions", to: "transactions", style: "setnull" },
     { from: "transaction_unread", to: "transactions" },
     { from: "transaction_categories", to: "transactions" },
     { from: "transaction_categories", to: "categories" },

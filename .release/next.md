@@ -86,6 +86,14 @@ Nothing inside an HTML comment is published.
   Ausgleich beim nächsten Abruf. Der Buchungstext „Erstattung zu abgelehnter Zahlung“ wird wieder PayPals
   „Erstattung“; eine Regel mit `umsatzart:"erstattung zu abgelehnter"` trifft nichts mehr, vergebene Kategorien
   bleiben.
+- **Herkunft von Zahlungen, „Später bezahlen“:** Nach jedem Abruf entscheidet MBM je Konto mit Saldo von der
+  Bank, woher das Geld einer Zahlung kam: Kredit („Später bezahlen“), Guthaben, Abbuchung oder erstattet mit offener
+  Herkunft. Dazu ordnet es Erstattungen ihrer Zahlung und Rückzahlungen ihrem Kauf zu, auch nach Teilerstattungen.
+  Bezahlt eine Rückzahlung einen Kauf, bucht MBM am Tag des Kaufs einen Kredit (Umsatzart „Kredit“, Kategorie, die
+  nicht zählt); so stimmt der Saldoverlauf vor der Rückzahlung. Wo kein Merkmal etwas anderes zeigt, bleibt es beim
+  Ausgleich der abgelehnten Zahlungen und Erstattungen wie bisher; das Update legt dafür keine Buchung neu an und
+  entfernt keine. Unsichere Fälle bleiben offen und buchen wie bisher. Löschst oder trennst du einen Kredit oder
+  Ausgleich, kommt er nicht wieder; MBM lernt aus solchen Korrekturen. Berechnet wird alles auf deinem Server.
 - **Rücklastschrift entfernt angelegte Gegenbuchung:** Gibt die Bank eine Lastschrift zurück, für die MBM eine
   Gegenbuchung angelegt hat (von Hand oder per Regel), entfernt MBM diese, denn das Geld ist nie angekommen. Die
   Details der Lastschrift nennen das. Hast du die Gegenbuchung geändert, bleibt sie, und die Details bieten
@@ -134,7 +142,8 @@ Nothing inside an HTML comment is published.
   ergänzten Buchungen. Damit der Saldo stimmt, verrechnet MBM ihre Summe im Anfangssaldo des PayPal-Kontos.
   Verknüpfungen mit ihnen löst das Update. **Nach dem Update:** Lege für jedes PayPal-Konto die Regeln aus
   „Regeln für PayPal …“ an und wähle „Speichern & ausführen“, damit auch vorhandene Umsätze ihre Gegenbuchung
-  bekommen. Ratenzahlungen „Später bezahlen“ bildet MBM vorerst nicht ab.
+  bekommen. Käufe mit „Später bezahlen“ erkennt MBM an ihrer Rückzahlung (siehe „Herkunft von Zahlungen“),
+  Ratenzahlungen noch nicht.
 - **Gegenbuchung lösen:** „Lösen“ fragt jetzt immer, ob nur die Verbindung getrennt oder die Gegenbuchung gelöscht
   werden soll; bisher löschte es sie sofort. Wer die API selbst nutzt: `DELETE /api/transactions/:id/counter`
   braucht jetzt `mode=keep` oder `mode=delete`.

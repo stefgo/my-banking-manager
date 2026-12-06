@@ -47,7 +47,10 @@ export interface FundingBooking {
     declined: boolean;
     /** The bank reports a status (fetched); false for a booking from a file. */
     statusKnown: boolean;
-    /** The user settled it by hand: fixed, the matcher books nothing for it. */
+    /**
+     * The user decided by hand what is booked for it: a settlement by hand, a link of their own, or
+     * they deleted what the matcher booked for it. The matcher books nothing for it.
+     */
     settledByHand: boolean;
 }
 
@@ -69,6 +72,8 @@ export interface FundingSettings {
     levels: { sure: number; likely: number; possible: number };
     /** From this level on the matcher decides; below, a case stays open (and books as before). */
     assignLevel: "sure" | "likely";
+    /** Days before a decision the user left as it was counts as an example (with a small weight). */
+    quietDays: number;
 }
 
 export const DEFAULT_FUNDING_SETTINGS: FundingSettings = {
@@ -78,6 +83,7 @@ export const DEFAULT_FUNDING_SETTINGS: FundingSettings = {
     waitDays: 10,
     levels: { sure: 0.95, likely: 0.7, possible: 0.3 },
     assignLevel: "likely",
+    quietDays: 30,
 };
 
 // ---------- Features and start knowledge ----------
@@ -424,6 +430,32 @@ export interface FundingInput {
     weights?: FundingWeights;
     /** What the user decided before for a counterparty (feature M6): folded name → source. */
     partyHistory?: ReadonlyMap<string, FundingSource>;
+    /** Cases decided already (by the user, or held by `reassess`): the matcher takes them as they are. */
+    fixed?: readonly FundingFixed[];
+    /** Hypotheses the user threw out: they are never chosen again. */
+    exclude?: FundingExclusions;
+    /** The matcher is off: no pairing, no origin; the fixed cases and the start knowledge (0033) only. */
+    startOnly?: boolean;
+}
+
+/** A case decided already: its bookings take part in no other pairing. */
+export interface FundingFixed {
+    /** The decision it comes from, given back on its case (`FundingCase.fixedId`). */
+    id: number;
+    paymentId: number | null;
+    refundIds: readonly number[];
+    repaymentId: number | null;
+    /** null: no origin, only that a repayment has no purchase (or a refund no payment). */
+    source: FundingSource | null;
+}
+
+export interface FundingExclusions {
+    /** [refund, payment]: the refund does not belong to the payment. */
+    refundPairs?: readonly (readonly [number, number])[];
+    /** [repayment, purchase]: the repayment does not pay the purchase. */
+    repaymentPairs?: readonly (readonly [number, number])[];
+    /** [payment, source]: the money of the payment did not come from there. */
+    sources?: readonly (readonly [number, FundingSource])[];
 }
 
 export interface FundingPoint {
@@ -443,6 +475,8 @@ export interface FundingPairing {
     /** The best candidate even where it did not reach the level, for the view of open cases. */
     best: { paymentId: number; probability: number } | null;
     candidates: number;
+    /** Every candidate with its probability, best first (for `reassess`). */
+    options: { paymentId: number; probability: number }[];
 }
 
 /** What MBM books for a case: the opposite amount of a booking, in the same account, on its day. */
@@ -471,6 +505,8 @@ export interface FundingCase {
     entries: FundingEntry[];
     /** What migration 0033 booked for the same bookings. */
     before: FundingEntry[];
+    /** The case was given as decided (`FundingInput.fixed`): the id of its decision. */
+    fixedId?: number;
 }
 
 export interface FundingResult {
@@ -525,6 +561,7 @@ function pairingOf(anchor: number, list: Candidate[], chosen: Candidate | undefi
             : [],
         best: best ? { paymentId: best.paymentId, probability: best.probability } : null,
         candidates: list.length,
+        options: [...list].sort((a, b) => b.probability - a.probability || a.paymentId - b.paymentId).map((c) => ({ paymentId: c.paymentId, probability: c.probability })),
     };
 }
 
@@ -536,18 +573,28 @@ export function runFunding(input: FundingInput): FundingResult {
     const w = input.weights ?? learnWeights([]);
     const today = dayOf(input.today);
     const byId = new Map(input.bookings.map((b) => [b.id, b]));
+    // Cases decided already, with the bookings that are still there; their bookings pair with nothing else
+    const fixed = (input.fixed ?? [])
+        .map((f) => ({ ...f, paymentId: f.paymentId !== null && byId.has(f.paymentId) ? f.paymentId : null, refundIds: f.refundIds.filter((id) => byId.has(id)), repaymentId: f.repaymentId !== null && byId.has(f.repaymentId) ? f.repaymentId : null }))
+        .filter((f) => f.paymentId !== null || f.refundIds.length > 0 || f.repaymentId !== null);
+    const taken = new Set(fixed.flatMap((f) => [...(f.paymentId !== null ? [f.paymentId] : []), ...f.refundIds, ...(f.repaymentId !== null ? [f.repaymentId] : [])]));
+    const pairKey = (a: number, b: number) => `${a}|${b}`;
+    const noRefund = new Set((input.exclude?.refundPairs ?? []).map(([e, p]) => pairKey(e, p)));
+    const noRepayment = new Set((input.exclude?.repaymentPairs ?? []).map(([r, p]) => pairKey(r, p)));
+    const noSource = new Set((input.exclude?.sources ?? []).map(([p, src]) => `${p}|${src}`));
     const payments = input.bookings.filter((b) => b.role === "payment" && b.amount < 0);
+    const freePayments = input.startOnly ? [] : payments.filter((p) => !taken.has(p.id));
     // A refund or repayment the bank reported as rejected did not happen: it keeps its settlement (below)
-    const refunds = input.bookings.filter((b) => b.role === "refund" && b.amount > 0 && !b.declined);
-    const repayments = input.bookings.filter((b) => b.role === "repayment" && b.amount < 0 && !b.declined);
+    const refunds = input.bookings.filter((b) => b.role === "refund" && b.amount > 0 && !b.declined && !taken.has(b.id));
+    const repayments = input.bookings.filter((b) => b.role === "repayment" && b.amount < 0 && !b.declined && !taken.has(b.id));
     const counters = input.bookings.filter((b) => b.role === "debitCounter");
 
     // ---------- 1. Refunds to payments ----------
     const refundCands: Candidate[] = [];
     for (const e of refunds) {
-        for (const p of payments) {
+        for (const p of freePayments) {
             const lag = dayOf(e.date) - dayOf(p.date);
-            if (lag < 0 || lag > s.refundDays || e.amount > -p.amount) continue;
+            if (lag < 0 || lag > s.refundDays || e.amount > -p.amount || noRefund.has(pairKey(e.id, p.id))) continue;
             const party = partySimilarity(e.counterparty, p.counterparty);
             if (party === "other") continue;
             const values = {
@@ -601,9 +648,9 @@ export function runFunding(input: FundingInput): FundingResult {
     const openRefunds = new Map<number, FundingBooking[]>();
     for (const c of refundCands) if (!refundChosen.has(c.anchor)) openRefunds.set(c.paymentId, [...(openRefunds.get(c.paymentId) ?? []), byId.get(c.anchor)!]);
     for (const r of repayments) {
-        for (const p of payments) {
+        for (const p of freePayments) {
             const lag = dayOf(r.date) - dayOf(p.date);
-            if (lag < 0 || lag > s.repaymentDays) continue;
+            if (lag < 0 || lag > s.repaymentDays || noRepayment.has(pairKey(r.id, p.id)) || noSource.has(`${p.id}|credit`)) continue;
             const refunded = (refundsOf.get(p.id) ?? []).filter((e) => dayOf(e.date) <= dayOf(r.date)).reduce((sum, e) => sum + e.amount, 0);
             const left = -p.amount - refunded + r.amount;
             // The repayment decides what stage 1 could not: the fewest open refunds with which the rest fits
@@ -665,21 +712,8 @@ export function runFunding(input: FundingInput): FundingResult {
     };
 
     // ---------- 3. Origin ----------
-    const cases: FundingCase[] = [];
-    const startEntries = (p: FundingBooking | null, es: FundingBooking[]): FundingEntry[] => [
-        ...(p && p.declined && !p.settledByHand ? [{ forId: p.id, amount: -p.amount, kind: "settle" as const }] : []),
-        ...es
-            .filter((e) => !e.settledByHand)
-            .map((e) => ({
-                forId: e.id,
-                amount: -e.amount,
-                kind: "settle" as const,
-            })),
-    ];
-    for (const p of payments) {
-        const es = refundsOf.get(p.id) ?? [];
-        const rep = repaymentOf.get(p.id);
-        if (!p.declined && !es.length && !rep) continue;
+    /** The features of the origin of payment `p` with its refunds and repayment. */
+    const sourceValues = (p: FundingBooking, es: readonly FundingBooking[], rep: boolean): Record<string, string> => {
         const refunded = es.reduce((sum, e) => sum + e.amount, 0);
         const values: Record<string, string> = {
             R: rep ? "yes" : "no",
@@ -695,7 +729,15 @@ export function runFunding(input: FundingInput): FundingResult {
             const forwarded = es.some((e) => counters.some((c) => c.amount === -e.amount && dayOf(c.date) - dayOf(e.date) >= -1 && dayOf(c.date) - dayOf(e.date) <= s.waitDays + 4));
             values.M8 = forwarded ? "yes" : "no";
         }
-        const allowed = FUNDING_SOURCES.filter((src) => (src === "credit" ? rep !== undefined : src === "settled" ? p.declined || es.length > 0 : true));
+        return values;
+    };
+    const cases: FundingCase[] = [];
+    for (const p of freePayments) {
+        const es = refundsOf.get(p.id) ?? [];
+        const rep = repaymentOf.get(p.id);
+        if (!p.declined && !es.length && !rep) continue;
+        const values = sourceValues(p, es, rep !== undefined);
+        const allowed = FUNDING_SOURCES.filter((src) => !noSource.has(`${p.id}|${src}`) && (src === "credit" ? rep !== undefined : src === "settled" ? p.declined || es.length > 0 : true));
         const score = (src: FundingSource) => ln(w.prior[src]) + Object.entries(values).reduce((sum, [k, v]) => sum + ln(w.dist.source[k]?.[src]?.[v] ?? 0), 0);
         const scores = allowed.map(score);
         const probs = softmax(scores);
@@ -712,28 +754,6 @@ export function runFunding(input: FundingInput): FundingResult {
             points: second ? ln(w.dist.source[key]?.[top.source]?.[value] ?? 0) - ln(w.dist.source[key]?.[second.source]?.[value] ?? 0) : 0,
         }));
         const before = startEntries(p, es);
-        const byOrigin = (): FundingEntry[] => {
-            if (top.source === "balance" || top.source === "debit") return [];
-            const own = p.settledByHand
-                ? []
-                : [
-                      {
-                          forId: p.id,
-                          amount: -p.amount,
-                          kind: top.source === "credit" ? ("credit" as const) : ("settle" as const),
-                      },
-                  ];
-            return [
-                ...own,
-                ...es
-                    .filter((e) => !e.settledByHand)
-                    .map((e) => ({
-                        forId: e.id,
-                        amount: -e.amount,
-                        kind: "settle" as const,
-                    })),
-            ];
-        };
         cases.push({
             paymentId: p.id,
             refundIds: es.map((e) => e.id),
@@ -746,31 +766,148 @@ export function runFunding(input: FundingInput): FundingResult {
             values,
             points,
             alternatives: order.slice(1),
-            entries: assigned ? byOrigin() : before,
+            entries: assigned ? entriesFor(top.source, p, es) : before,
             before,
+        });
+    }
+    // ---------- Cases decided already ----------
+    for (const f of fixed) {
+        const p = f.paymentId !== null ? byId.get(f.paymentId)! : null;
+        const es = f.refundIds.map((id) => byId.get(id)!);
+        cases.push({
+            paymentId: f.paymentId,
+            refundIds: [...f.refundIds],
+            repaymentId: f.repaymentId,
+            source: f.source ?? "settled",
+            probability: 1,
+            level: "sure",
+            assigned: true,
+            priorOnly: false,
+            values: p ? sourceValues(p, es, f.repaymentId !== null) : {},
+            points: [],
+            alternatives: [],
+            entries: f.source === null ? [] : entriesFor(f.source, p, es),
+            before: startEntries(p, es),
+            fixedId: f.id,
         });
     }
     // Every other booking with a mark keeps what 0033 booked: refunds without a payment, a refund
     // the user gave (money out), a rejected refund or repayment
-    const covered = new Set(cases.flatMap((c) => [...(c.paymentId !== null ? [c.paymentId] : []), ...c.refundIds]));
-    for (const e of input.bookings) {
-        if (covered.has(e.id) || e.role === "debitCounter" || !(e.declined || e.role === "refund")) continue;
-        const before = e.settledByHand ? [] : [{ forId: e.id, amount: -e.amount, kind: "settle" as const }];
-        cases.push({
-            paymentId: e.amount < 0 ? e.id : null,
-            refundIds: e.amount < 0 ? [] : [e.id],
-            repaymentId: null,
-            source: "settled",
-            probability: 1,
-            level: "sure",
-            assigned: true,
-            priorOnly: true,
-            values: {},
-            points: [],
-            alternatives: [],
-            entries: before,
-            before,
-        });
-    }
+    const covered = new Set([...taken, ...cases.flatMap((c) => [...(c.paymentId !== null ? [c.paymentId] : []), ...c.refundIds])]);
+    cases.push(...startCases(input.bookings.filter((b) => !covered.has(b.id))));
     return { cases, refunds: refundPairings, repayments: repaymentPairings };
+}
+
+/** What migration 0033 booked: each marked booking settled, the payment if declined, every refund. */
+function startEntries(p: FundingBooking | null, es: readonly FundingBooking[]): FundingEntry[] {
+    return [...(p && p.declined ? [p] : []), ...es].filter((b) => !b.settledByHand).map((b) => ({ forId: b.id, amount: -b.amount, kind: "settle" as const }));
+}
+
+/** What MBM books for a source: a credit (or settlement) at the payment, a settlement at each refund. */
+function entriesFor(source: FundingSource, p: FundingBooking | null, es: readonly FundingBooking[]): FundingEntry[] {
+    if (source === "balance" || source === "debit") return [];
+    return [
+        ...(p && !p.settledByHand ? [{ forId: p.id, amount: -p.amount, kind: source === "credit" ? ("credit" as const) : ("settle" as const) }] : []),
+        ...es.filter((e) => !e.settledByHand).map((e) => ({ forId: e.id, amount: -e.amount, kind: "settle" as const })),
+    ];
+}
+
+/**
+ * The cases as migration 0033 books them, one per marked booking (rejected, cancelled or a refund):
+ * the start knowledge, and what MBM books with the matcher switched off.
+ */
+export function startCases(bookings: readonly FundingBooking[]): FundingCase[] {
+    return bookings
+        .filter((b) => b.role !== "debitCounter" && (b.declined || b.role === "refund"))
+        .map((b) => {
+            const before = b.settledByHand ? [] : [{ forId: b.id, amount: -b.amount, kind: "settle" as const }];
+            return {
+                paymentId: b.amount < 0 ? b.id : null,
+                refundIds: b.amount < 0 ? [] : [b.id],
+                repaymentId: null,
+                source: "settled" as const,
+                probability: 1,
+                level: "sure" as const,
+                assigned: true,
+                priorOnly: true,
+                values: {},
+                points: [],
+                alternatives: [],
+                entries: before,
+                before,
+            };
+        });
+}
+
+// ---------- Assessing again ----------
+
+/** A decision stored for a case (`funding_decisions`). */
+export interface FundingDecided {
+    id: number;
+    paymentId: number | null;
+    refundIds: readonly number[];
+    repaymentId: number | null;
+    source: FundingSource | null;
+    madeBy: "auto" | "user";
+    /** No feature had data: the start knowledge, which the matcher changes freely. */
+    priorOnly: boolean;
+    /** The case did not reach the level and books as before. */
+    open: boolean;
+}
+
+export interface FundingReassessed {
+    result: FundingResult;
+    /** Per case of the result: the decision it is (unchanged), or null for a new one. */
+    kept: (number | null)[];
+    /** Own decisions kept although the matcher would now decide otherwise ("würde heute anders zuordnen"). */
+    stale: number[];
+}
+
+const sameIds = (a: readonly number[], b: readonly number[]) => a.length === b.length && [...a].sort((x, y) => x - y).every((x, i) => x === [...b].sort((y, z) => y - z)[i]);
+
+/** The case is the decision: the same bookings, the same origin, decided or open alike. */
+export function sameCase(c: FundingCase, d: FundingDecided): boolean {
+    const source = d.source ?? "settled";
+    return c.paymentId === d.paymentId && c.repaymentId === d.repaymentId && sameIds(c.refundIds, d.refundIds) && c.source === source && c.assigned === !d.open;
+}
+
+/**
+ * Works out the cases again (plans/herkunft-zuordner.md, section 5): what the user decided stays as
+ * it is; an own decision changes only where it falls below "possible" and the new one reaches the
+ * level, or where nothing but its name changes (the same bookings), or where it only followed the
+ * start knowledge or was open. Any other own decision is held and marked stale.
+ */
+export function reassess(input: FundingInput, decided: readonly FundingDecided[]): FundingReassessed {
+    const s = input.settings ?? DEFAULT_FUNDING_SETTINGS;
+    const ids = new Set(input.bookings.map((b) => b.id));
+    const byId = new Map(input.bookings.map((b) => [b.id, b]));
+    const fixedOf = (d: FundingDecided): FundingFixed => ({ id: d.id, paymentId: d.paymentId, refundIds: d.refundIds, repaymentId: d.repaymentId, source: d.source });
+    const userFixed = decided.filter((d) => d.madeBy === "user").map(fixedOf);
+    const free = runFunding({ ...input, fixed: [...(input.fixed ?? []), ...userFixed] });
+    const bookingsOf = (d: FundingDecided) => [...(d.paymentId !== null ? [d.paymentId] : []), ...d.refundIds, ...(d.repaymentId !== null ? [d.repaymentId] : [])];
+    const entryKey = (e: FundingEntry) => `${e.forId}|${e.amount}`;
+    const held: FundingDecided[] = [];
+    for (const d of decided) {
+        if (d.madeBy !== "auto" || d.priorOnly || d.open) continue;
+        const own = bookingsOf(d);
+        // A booking of it is gone: it goes as well
+        if (own.some((id) => !ids.has(id))) continue;
+        if (free.cases.some((c) => sameCase(c, d))) continue;
+        const touching = free.cases.filter((c) => [...(c.paymentId !== null ? [c.paymentId] : []), ...c.refundIds, ...(c.repaymentId !== null ? [c.repaymentId] : [])].some((id) => own.includes(id)));
+        // Only the name changes: the same bookings at its bookings
+        const was = d.source === null ? [] : entriesFor(d.source, d.paymentId !== null ? byId.get(d.paymentId)! : null, d.refundIds.map((id) => byId.get(id)!));
+        const now = touching.flatMap((c) => c.entries).filter((e) => own.includes(e.forId));
+        if (was.map(entryKey).sort().join() === now.map(entryKey).sort().join()) continue;
+        // How likely the decision is now: its origin and its repayment
+        const caseNow = d.paymentId !== null ? free.cases.find((c) => c.paymentId === d.paymentId) : undefined;
+        // Without a case of its payment a credit is as likely as its repayment's pairing
+        const sourceNow = d.source === null ? 0 : !caseNow ? (d.source === "credit" ? 1 : 0) : caseNow.source === d.source ? caseNow.probability : (caseNow.alternatives.find((a) => a.source === d.source)?.probability ?? 0);
+        const repaymentNow = d.repaymentId === null ? 1 : (free.repayments.find((r) => r.id === d.repaymentId)?.options.find((o) => o.paymentId === d.paymentId)?.probability ?? 0);
+        const likelihood = d.paymentId === null ? repaymentNow : Math.min(sourceNow, repaymentNow);
+        if (likelihood < s.levels.possible && touching.length > 0 && touching.every((c) => c.assigned)) continue;
+        held.push(d);
+    }
+    const result = held.length ? runFunding({ ...input, fixed: [...(input.fixed ?? []), ...userFixed, ...held.map(fixedOf)] }) : free;
+    const kept = result.cases.map((c) => c.fixedId ?? decided.find((d) => sameCase(c, d))?.id ?? null);
+    return { result, kept, stale: held.map((d) => d.id) };
 }

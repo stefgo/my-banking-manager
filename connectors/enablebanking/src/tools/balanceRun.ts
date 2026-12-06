@@ -3,7 +3,8 @@
 // takes what the PayPal balance holds, PayPal fetches the rest from outside. A purchase with
 // "Pay in 30 days" is paid by the credit and takes nothing; its repayment about 30 days later is
 // what PayPal fetches. An assumption, not a fact: MBM no longer books by it; only eb-info shows
-// whether the balance would add up this way.
+// whether the balance would add up this way. Which purchases were paid later, the matcher of
+// @mbm/shared works out (plans/herkunft-zuordner.md).
 
 export interface FundingItem {
     /** Signed, in cents. */
@@ -21,8 +22,6 @@ export interface FundingRun {
     /** Per item: what PayPal fetched from outside for it (0 for credits and items on credit). */
     outside: number[];
 }
-
-const dayOf = (date: string): number => Math.floor(Date.parse(`${date.slice(0, 10)}T00:00:00Z`) / 86_400_000);
 
 /** By date; on the same day credits first (money comes in before it goes out), else as given. */
 export function fundingOrder<T extends { amount: number; date: string }>(items: readonly T[]): T[] {
@@ -65,32 +64,4 @@ export function minimalStart(items: readonly FundingItem[], balance: number): nu
         else lo = mid + 1;
     }
     return runFunding(items, lo).end === balance ? lo : null;
-}
-
-/** Days from a purchase to its repayment with "Pay in 30 days" (seen: 29 and 30). */
-export const PAY_LATER_DAYS = { min: 25, max: 35 } as const;
-
-export interface PayLaterItem {
-    amount: number;
-    date: string;
-    /** A repayment of "Pay in 30 days". */
-    repayment: boolean;
-    /** Could be a purchase: an ordinary payment. */
-    purchase: boolean;
-}
-
-/**
- * Purchases with "Pay in 30 days", each with its repayment: a payment of the same amount 25–35 days
- * before the repayment, where exactly one fits (a subscription of the same amount every month must
- * not be taken for it). Each purchase goes to one repayment, earlier repayments first.
- */
-export function payLaterPairs<T extends PayLaterItem>(items: readonly T[]): Map<T, T> {
-    const pairs = new Map<T, T>(); // purchase → repayment
-    const repayments = items.filter((r) => r.repayment && r.amount < 0).sort((a, b) => a.date.localeCompare(b.date));
-    for (const r of repayments) {
-        const day = dayOf(r.date);
-        const fits = items.filter((p) => p.purchase && p.amount === r.amount && !pairs.has(p) && day - dayOf(p.date) >= PAY_LATER_DAYS.min && day - dayOf(p.date) <= PAY_LATER_DAYS.max);
-        if (fits.length === 1) pairs.set(fits[0]!, r);
-    }
-    return pairs;
 }

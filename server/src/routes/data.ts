@@ -7,6 +7,7 @@ import * as accounts from "../services/accounts.js";
 import * as categories from "../services/categories.js";
 import * as counterlink from "../services/counterlink.js";
 import { forecast } from "../services/forecast.js";
+import { runAccountFunding } from "../services/funding.js";
 import * as importFormats from "../services/importFormats.js";
 import * as imports from "../services/imports.js";
 import * as orders from "../services/orders.js";
@@ -191,6 +192,8 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
     handle(app, ctx, routes.deleteTransaction, ({ db, actor, params }) => {
         db.transaction(() => {
             const t = tx.deleteTransaction(db, params.id);
+            // The case of the booking is assessed again (plans/herkunft-zuordner.md)
+            runAccountFunding(db, t.accountId);
             logActivity(db, actor, "transaction_deleted", ...describe(db, t));
         })();
         events.changed("accounts", "transactions", "categories", "activity", "unread");
@@ -211,6 +214,7 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
     handle(app, ctx, routes.restoreTransaction, ({ db, actor, params }) => {
         const t = db.transaction(() => {
             const restored = tx.restoreTransaction(db, params.id);
+            runAccountFunding(db, restored.accountId);
             logActivity(db, actor, "transaction_restored", ...describe(db, restored));
             return restored;
         })();
@@ -259,6 +263,7 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
         db.transaction(() => {
             const t = tx.getTransaction(db, params.id);
             const deleted = tx.unlinkCounter(db, params.id, query.mode);
+            runAccountFunding(db, t.accountId);
             logActivity(db, actor, "counter_unlinked", ...describe(db, t));
             if (deleted) logActivity(db, actor, "transaction_deleted", ...describe(db, deleted));
         })();

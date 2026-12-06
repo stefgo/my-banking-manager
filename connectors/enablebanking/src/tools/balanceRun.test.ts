@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fundingOrder, minimalStart, payLaterPairs, runFunding } from "./funding.js";
+import { fundingOrder, minimalStart, runFunding } from "./balanceRun.js";
 
 describe("runFunding", () => {
     it("takes the balance first and fetches the rest from outside", () => {
@@ -47,32 +47,5 @@ describe("fundingOrder", () => {
             { amount: -1, date: "2026-10-01", n: 4 },
         ];
         expect(fundingOrder(items).map((i) => i.n)).toEqual([3, 2, 4, 1]);
-    });
-});
-
-describe("payLaterPairs", () => {
-    const pay = (date: string, amount: number) => ({ date, amount, repayment: false, purchase: true });
-    const repay = (date: string, amount: number) => ({ date, amount, repayment: true, purchase: false });
-
-    it("pairs a repayment with the one purchase 25–35 days before", () => {
-        const purchase = pay("2026-10-01", -5000);
-        const repayment = repay("2026-10-30", -5000);
-        expect([...payLaterPairs([purchase, pay("2026-10-20", -5000), repayment])]).toEqual([[purchase, repayment]]);
-    });
-
-    it("pairs nothing where two purchases fit (a monthly subscription)", () => {
-        expect(payLaterPairs([pay("2026-10-01", -999), pay("2026-10-05", -999), repay("2026-10-31", -999)]).size).toBe(0);
-    });
-
-    it("pairs nothing outside the window or with another amount", () => {
-        expect(payLaterPairs([pay("2026-10-01", -999), repay("2026-10-20", -999)]).size).toBe(0);
-        expect(payLaterPairs([pay("2026-10-01", -998), repay("2026-10-30", -999)]).size).toBe(0);
-    });
-
-    it("gives each purchase to one repayment", () => {
-        const a = pay("2026-10-01", -100);
-        const r1 = repay("2026-10-30", -100);
-        const r2 = repay("2026-11-02", -100);
-        expect([...payLaterPairs([a, r1, r2])]).toEqual([[a, r1]]);
     });
 });

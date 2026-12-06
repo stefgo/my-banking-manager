@@ -4,7 +4,8 @@
 // their refunds from the others. The output holds counts, day spans, shares, field names and codes
 // only, never names, e-mail addresses, amounts, dates or references. Used by eb-info.
 
-import { minimalStart, PAY_LATER_DAYS, payLaterPairs as sharedPayLaterPairs, runFunding } from "./funding.js";
+import { runFunding as runMatcher, todayIso, type FundingBooking, type FundingResult } from "@mbm/shared";
+import { minimalStart, runFunding } from "./balanceRun.js";
 import { decimalToCents } from "../mapping.js";
 import { compareShapes, Shape } from "./shape.js";
 
@@ -135,7 +136,7 @@ export interface Simulation {
 }
 
 /**
- * Runs the booked bookings from `start` under "balance first" (`runFunding` in funding.ts, as the
+ * Runs the booked bookings from `start` under "balance first" (`runFunding` in balanceRun.ts, as the
  * server once derived its bookings). Debits in `onCredit` (bought with "Pay in 30 days") touch neither
  * the balance nor the outside.
  */
@@ -163,51 +164,62 @@ export function startBalance(bookings: Booking[], balance: number, onCredit: Rea
     return minimalStart(fundingItems(bookings, onCredit), balance);
 }
 
-/**
- * Purchases with "Pay in 30 days" (`payLaterPairs` in funding.ts): a booked LOAN debit to PayPal and,
- * 25–35 days before it, the one booked payment of the same amount.
- */
-export function payLaterPairs(bookings: Booking[]): Map<Booking, Booking> {
-    const items = bookings.map((b) => ({
-        b,
-        amount: b.cents,
-        date: b.date,
-        repayment: b.status === "BOOK" && b.subCode === "LOAN" && b.debit && b.party === "PayPal",
-        purchase: b.status === "BOOK" && b.subCode === "PAYMENT" && b.debit,
-    }));
-    return new Map([...sharedPayLaterPairs(items.filter((i) => i.date))].map(([p, r]) => [p.b, r.b]));
+/** Days from a purchase to its repayment with "Pay in 30 days" (seen: 29 and 30), for the hints only. */
+const PAY_LATER_DAYS = { min: 25, max: 35 } as const;
+
+const isRepayment = (b: Booking) => b.status === "BOOK" && b.subCode === "LOAN" && b.debit && b.party === "PayPal";
+
+/** The bookings as the matcher of @mbm/shared sees them (plans/herkunft-zuordner.md), by their index. */
+function matcherBookings(all: Booking[]): FundingBooking[] {
+    return all
+        .filter((b) => b.date && (b.status === "BOOK" || b.status === "RJCT" || b.status === "CNCL"))
+        .map((b) => ({
+            id: b.index,
+            date: b.date,
+            amount: b.cents,
+            // Only compared, never shown
+            counterparty: b.partyKey,
+            text: "",
+            role: b.subCode === "LOAN" && b.debit && b.party === "PayPal" ? "repayment" : b.subCode === "REFUND" ? "refund" : b.debit && b.subCode === "PAYMENT" ? "payment" : "other",
+            declined: b.status !== "BOOK",
+            statusKnown: true,
+            settledByHand: false,
+        }));
+}
+
+/** What the matcher makes of the bookings (no debits of other accounts, no balances: those features stay without data). */
+export function matcherResult(all: Booking[], today = todayIso()): FundingResult {
+    return runMatcher({ bookings: matcherBookings(all), balances: [], today });
 }
 
 export interface PayLaterPurchase {
     repayment: Booking;
-    /** "same amount" (`payLaterPairs`) or "after refunds" (the refunds leave the repayment). */
+    /** "same amount" or "after refunds" (the refunds leave the repayment). */
     way: "same amount" | "after refunds";
-    /** The credits of the same counterparty between purchase and repayment that the way counts. */
+    /** The refunds the matcher gave the purchase. */
     refunds: Booking[];
 }
 
-const isRepayment = (b: Booking) => b.status === "BOOK" && b.subCode === "LOAN" && b.debit && b.party === "PayPal";
-
 /**
- * Purchases with "Pay in 30 days", for a look at their form only: first by `payLaterPairs` (one booked
- * payment of the same amount), then, for each repayment left, a payment of any status (also rejected
- * or cancelled) 25–35 days before it from which the booked credits of the same counterparty up to the
- * repayment leave exactly the repayment, where exactly one payment fits. A guess by amount and window:
- * nothing is booked by it.
+ * Purchases with "Pay in 30 days": those the matcher decided were paid by the credit, each with its
+ * repayment and refunds, earliest first. Nothing is booked by it here.
  */
-export function payLaterPurchases(all: Booking[]): Map<Booking, PayLaterPurchase> {
-    const found = new Map<Booking, PayLaterPurchase>();
-    for (const [p, r] of payLaterPairs(all)) found.set(p, { repayment: r, way: "same amount", refunds: [] });
-    const paired = new Set([...found.values()].map((f) => f.repayment));
-    const repayments = all.filter((r) => isRepayment(r) && !paired.has(r) && !Number.isNaN(r.day)).sort((a, b) => a.day - b.day);
-    for (const r of repayments) {
-        const fits = all
-            .filter((p) => p.debit && p.subCode === "PAYMENT" && p.partyKey !== "" && !found.has(p) && r.day - p.day >= PAY_LATER_DAYS.min && r.day - p.day <= PAY_LATER_DAYS.max)
-            .map((p) => ({ p, refunds: all.filter((c) => !c.debit && c.status === "BOOK" && c.subCode !== "LOAN" && c.partyKey === p.partyKey && c.day >= p.day && c.day <= r.day) }))
-            .filter(({ p, refunds }) => refunds.length > 0 && p.cents + refunds.reduce((sum, c) => sum + c.cents, 0) === r.cents);
-        if (fits.length === 1) found.set(fits[0]!.p, { repayment: r, way: "after refunds", refunds: fits[0]!.refunds });
-    }
-    return found;
+export function payLaterPurchases(all: Booking[], result = matcherResult(all)): Map<Booking, PayLaterPurchase> {
+    const at = new Map(all.map((b) => [b.index, b]));
+    const credit = result.cases.filter((c) => c.source === "credit" && c.assigned && c.paymentId !== null && c.repaymentId !== null);
+    return new Map(
+        credit
+            .map((c) => {
+                const refunds = c.refundIds.map((id) => at.get(id)!);
+                return [at.get(c.paymentId!)!, { repayment: at.get(c.repaymentId!)!, way: refunds.length ? "after refunds" : "same amount", refunds }] as [Booking, PayLaterPurchase];
+            })
+            .sort(([a], [b]) => a.day - b.day || a.index - b.index),
+    );
+}
+
+/** Purchase → repayment, as `payLaterPurchases`. */
+export function payLaterPairs(all: Booking[], result = matcherResult(all)): Map<Booking, Booking> {
+    return new Map([...payLaterPurchases(all, result)].map(([p, f]) => [p, f.repayment]));
 }
 
 function currentBalance(balances: Raw[], currency: string): { type: string; cents: number } | null {
@@ -290,6 +302,7 @@ export function analyse(input: AnalysisInput): string[] {
     const line = (label: string, text: string) => out.push(`  ${label.padEnd(36)} ${text}`);
 
     const all = input.transactions.map((t, i) => bookingOf(t, i, input.accountName)).filter((b): b is Booking => b !== null);
+    const matched = matcherResult(all);
     const unreadable = input.transactions.length - all.length;
     const currencies = new Map<string, number>();
     for (const b of all) bump(currencies, b.currency || "none");
@@ -388,7 +401,7 @@ export function analyse(input: AnalysisInput): string[] {
         line("start balance from the sum", `${implied === 0 ? "zero" : implied > 0 ? "positive" : "negative"}, ${share(Math.abs(implied), debits)} of the debits`);
         // Variants: plain "balance first"; purchases with Pay in 30 days paid by the credit; on top
         // of that, rejected or cancelled payments with a refund afterwards taken as having happened.
-        const payLater = payLaterPairs(all);
+        const payLater = payLaterPairs(all, matched);
         const onCredit = new Set(payLater.keys());
         const reversed = all.filter((b) => (b.status === "RJCT" || b.status === "CNCL") && b.debit && refundOf(b, all) !== undefined);
         const withReversed = chronological([...booked, ...reversed.filter((b) => !Number.isNaN(b.day))]);
@@ -458,11 +471,11 @@ export function analyse(input: AnalysisInput): string[] {
         const firstDay = Math.min(...dated.map((b) => b.day));
         const debitsSorted = dated.filter((b) => b.debit && b.status === "BOOK" && b.subCode === "PAYMENT").map((b) => -b.cents).sort((a, b) => a - b);
         const medianDebit = debitsSorted[Math.floor(debitsSorted.length / 2)] ?? 0;
-        const pairs30 = payLaterPairs(all);
+        const pairs30 = payLaterPairs(all, matched);
         const paired = new Set(pairs30.values());
         const lags = new Map<string, number>();
         for (const [p, r] of pairs30) bump(lags, `${r.day - p.day} d`);
-        line("repayments with exactly one purchase", `${paired.size}, after ${listing(lags)}`);
+        line("repayments paired by the matcher", `${paired.size}, after ${listing(lags)}`);
         const samePartyRefunds = [...pairs30.keys()].filter((p) => all.some((c) => !c.debit && c.status === "BOOK" && c.partyKey === p.partyKey && c.day >= p.day && c.day - p.day <= 90)).length;
         line("of their purchases later refunded", `${samePartyRefunds} (credit from the same counterparty within 90 days)`);
         // Repayments without a purchase of the same amount: what else could they be?
@@ -501,16 +514,36 @@ export function analyse(input: AnalysisInput): string[] {
             line(
                 `  ${c.cls}`,
                 `${c.day - before.day} d after a repayment, ${c.cents === -before.cents ? "same amount" : c.cents < -before.cents ? "smaller" : "larger"}; ` +
-                    (purchase ? (refund ? `its purchase was refunded ${refund.day - before.day >= 0 ? "after" : "before"} the repayment, ${refund.cents === c.cents ? "by this amount" : "by another amount"}` : "its purchase has no refund") : "that repayment has no unique purchase"),
+                    (purchase ? (refund ? `its purchase was refunded ${refund.day - before.day >= 0 ? "after" : "before"} the repayment, ${refund.cents === c.cents ? "by this amount" : "by another amount"}` : "its purchase has no refund") : "the matcher paired that repayment with no purchase"),
             );
         }
     }
+
+    head("Matcher: origin of payments (plans/herkunft-zuordner.md)");
+    // Counts only; without debits of other accounts and balances, M3, M5 and M8 have no data here
+    const SOURCE_NAME: Record<string, string> = { credit: "pay later", balance: "balance", debit: "debit", settled: "refunded, origin open" };
+    const origins = new Map<string, number>();
+    const states = new Map<string, number>();
+    const levels = new Map<string, number>();
+    for (const c of matched.cases) {
+        bump(origins, SOURCE_NAME[c.source] ?? c.source);
+        bump(states, c.priorOnly ? "start knowledge" : c.assigned ? "decided" : "open");
+        if (!c.priorOnly) bump(levels, c.level);
+    }
+    line("cases", String(matched.cases.length));
+    if (matched.cases.length) {
+        line("  by origin", listing(origins));
+        line("  decided / open / start knowledge", listing(states));
+        line("  level (beyond the start knowledge)", listing(levels));
+    }
+    line("repayments paired", `${matched.repayments.filter((r) => r.paymentId !== null).length} of ${matched.repayments.length}`);
+    line("refunds paired", `${matched.refunds.filter((r) => r.paymentId !== null).length} of ${matched.refunds.length}`);
 
     head("Pay in 30 days: form of purchases and refunds");
     const repaymentCount = all.filter(isRepayment).length;
     line("repayments (LOAN/DBIT to PayPal)", String(repaymentCount));
     if (repaymentCount) {
-        const onCreditPurchases = payLaterPurchases(all);
+        const onCreditPurchases = payLaterPurchases(all, matched);
         const ways = new Map<string, number>();
         const statuses = new Map<string, number>();
         for (const [p, f] of onCreditPurchases) {

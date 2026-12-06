@@ -31,6 +31,7 @@ import { voidedHint } from "./0030-voided-hint.js";
 import { declinedPayments } from "./0031-declined-payments.js";
 import { transactionMarks } from "./0032-transaction-marks.js";
 import { refundSettlements } from "./0033-refund-settlements.js";
+import { fundingDecisions } from "./0034-funding-decisions.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -360,6 +361,7 @@ describe("0011-foreign-key-indexes", () => {
         "transfers.login_id", // a bank login goes once
         "sync_runs.user_id",
         "activity_log.user_id",
+        "funding_decisions.user_id",
     ]);
 
     it("gives every foreign key column an index, apart from the list above", () => {
@@ -1213,5 +1215,82 @@ describe("0033-refund-settlements", () => {
         expect(sum).toEqual({ b: 1000 });
         expect(db.prepare("SELECT DISTINCT refund FROM transactions").all()).toEqual([{ refund: 0 }]);
         expect(() => db.prepare("UPDATE transactions SET refund = 2 WHERE id = 1").run()).toThrow(/CHECK/);
+    });
+});
+
+describe("0034-funding-decisions", () => {
+    let db: Database.Database;
+
+    beforeEach(() => {
+        db = before(fundingDecisions);
+        db.exec(`
+            INSERT INTO users (id, name, created_at) VALUES (1, 'Anna', '${T0}');
+            INSERT INTO accounts (id, kind, name, icon, color, position, created_at, opening_balance) VALUES (1, 'giro', 'PayPal', 'wallet', 'blue', 0, '${T0}', 0), (2, 'giro', 'Bargeld', 'wallet', 'blue', 1, '${T0}', 0);
+            INSERT INTO balances (account_id, amount, currency, fetched_at) VALUES (1, 1000, 'EUR', '${T0}');
+            INSERT INTO transactions (id, account_id, booking_date, amount, status, first_seen_at, source, declined, refund) VALUES
+                (1, 1, '2026-10-12', -2750, 'booked', '${T0}', 'bank', 'rejected', 0),
+                (2, 1, '2026-10-20', 2750, 'booked', '${T0}', 'bank', '', 1),
+                (3, 1, '2026-10-21', -900, 'booked', '${T0}', 'bank', 'rejected', 0),
+                (4, 1, '2026-10-22', -500, 'booked', '${T0}', 'bank', 'rejected', 0),
+                (5, 1, '2026-10-23', -300, 'booked', '${T0}', 'bank', '', 0);
+            -- What 0033 or a fetch made: settling bookings of 1 and 2
+            INSERT INTO transactions (id, account_id, booking_date, amount, booking_text, status, first_seen_at, source, counter_transaction_id, counter_created) VALUES
+                (11, 1, '2026-10-12', 2750, 'Ausgleich', 'booked', '${T0}', 'manual', 1, 1),
+                (12, 1, '2026-10-20', -2750, 'Ausgleich', 'booked', '${T0}', 'manual', 2, 1);
+            -- A settlement by hand (3) and a counter booking in another account (4): not the matcher's
+            INSERT INTO transactions (id, account_id, booking_date, amount, booking_text, status, first_seen_at, source, counter_transaction_id, counter_created, created_by) VALUES
+                (13, 1, '2026-10-21', 900, 'Ausgleich', 'booked', '${T0}', 'manual', 3, 1, 1),
+                (14, 2, '2026-10-22', 500, 'Ausgleich', 'booked', '${T0}', 'manual', 4, 1, NULL);
+            UPDATE transactions SET counter_transaction_id = 11 WHERE id = 1;
+            UPDATE transactions SET counter_transaction_id = 12 WHERE id = 2;
+            UPDATE transactions SET counter_transaction_id = 13 WHERE id = 3;
+            UPDATE transactions SET counter_transaction_id = 14 WHERE id = 4;
+        `);
+        applyMigration(db, fundingDecisions);
+    });
+    afterEach(() => db.close());
+
+    it("gives each settling booking MBM made a decision of its own, on the start knowledge", () => {
+        expect(db.prepare("SELECT account_id AS a, payment_id AS p, refund_ids AS r, repayment_id AS rep, source, state, made_by AS by, open, prior_only AS prior, confidence AS c FROM funding_decisions ORDER BY id").all()).toEqual([
+            { a: 1, p: 1, r: "[]", rep: null, source: "settled", state: "active", by: "auto", open: 0, prior: 1, c: 1000 },
+            { a: 1, p: null, r: "[2]", rep: null, source: "settled", state: "active", by: "auto", open: 0, prior: 1, c: 1000 },
+        ]);
+        const ids = (db.prepare("SELECT id FROM funding_decisions ORDER BY id").all() as { id: number }[]).map((r) => r.id);
+        expect(db.prepare("SELECT id, counter_match_id AS m FROM transactions WHERE counter_match_id IS NOT NULL ORDER BY id").all()).toEqual([
+            { id: 11, m: ids[0] },
+            { id: 12, m: ids[1] },
+        ]);
+    });
+
+    it("makes and removes no booking", () => {
+        expect(db.prepare("SELECT COUNT(*) AS n FROM transactions").get()).toEqual({ n: 9 });
+    });
+
+    it("allows one active decision per payment and repayment", () => {
+        const add = db.prepare("INSERT INTO funding_decisions (account_id, payment_id, source, state, made_by, confidence, model_version, created_at, changed_at) VALUES (1, 1, 'balance', ?, 'user', 1000, 1, ?, ?)");
+        expect(() => add.run("active", T0, T0)).toThrow(/UNIQUE/);
+        add.run("rejected", T0, T0);
+        expect(() => db.prepare("INSERT INTO funding_decisions (account_id, source, made_by, confidence, model_version, created_at, changed_at) VALUES (1, 'later', 'auto', 1000, 1, ?, ?)").run(T0, T0)).toThrow(/CHECK/);
+    });
+
+    it("starts the settings of an account with the defaults and lets them go with it", () => {
+        db.prepare("INSERT INTO funding_settings (account_id) VALUES (1)").run();
+        expect(db.prepare("SELECT * FROM funding_settings").get()).toEqual({
+            account_id: 1,
+            enabled: 1,
+            repayment_days: 60,
+            refund_days: 365,
+            tolerance_cents: 0,
+            wait_days: 10,
+            quiet_days: 30,
+            assign_level: "likely",
+            level_sure: 950,
+            level_likely: 700,
+            level_possible: 300,
+        });
+        db.prepare("DELETE FROM transactions WHERE account_id = 1").run();
+        db.prepare("DELETE FROM accounts WHERE id = 1").run();
+        expect(db.prepare("SELECT COUNT(*) AS n FROM funding_settings").get()).toEqual({ n: 0 });
+        expect(db.prepare("SELECT COUNT(*) AS n FROM funding_decisions").get()).toEqual({ n: 0 });
     });
 });

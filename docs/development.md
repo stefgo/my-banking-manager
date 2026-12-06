@@ -93,13 +93,22 @@ Socket) und eingebaut in `mbm-server-full`.
   Kontos werden gezählt, nicht übernommen). Abgelehnte (`RJCT`) und abgebrochene (`CNCL`) Zahlungen
   kommen als gebuchte Umsätze mit der Marke `declined` (`rejected` / `cancelled`); der Server legt
   sie in der Spalte `declined` ab und nimmt sie in den Fingerabdruck auf. Erstattungen (`sub_code`
-  `REFUND`) tragen die Marke `refund` (Spalte `refund`, nicht im Fingerabdruck). Eine Paarung von
-  Zahlung und Erstattung gibt es nicht.
-- **Ausgleich** (`services/fetchimport.ts`, `settleReported` in `services/transactions.ts`): Kommt
-  ein Umsatz mit `declined` oder `refund` oder bekommt er die Marke, bucht der Server im selben Konto
-  den umgekehrten Betrag (Gegenseite des Umsatzes, Umsatzart „Ausgleich“, erste Kategorie, die nicht
-  zählt), vor den Regeln, die anlegen oder verknüpfen. Nur beim Übergang, ein gelöschter Ausgleich
-  kommt nicht wieder. Plan: `plans/paypal-ausgleich-abgelehnt-erstattung.md`.
+  `REFUND`) tragen die Marke `refund` (Spalte `refund`, nicht im Fingerabdruck). Der Konnektor
+  paart Zahlung und Erstattung nicht; das macht der Zuordner im Server.
+- **Zuordner, Herkunft von Zahlungen** (`shared/src/funding.ts`, `services/funding.ts`): Nach jedem
+  Abruf, vor den Regeln, die anlegen oder verknüpfen, entscheidet der Server je Konto mit Saldo der
+  Bank, woher das Geld einer Zahlung kam: Kredit („Später bezahlen“, die Rückzahlung belegt ihn),
+  Guthaben, Abbuchung oder erstattet mit offener Herkunft. Er paart dazu Erstattungen mit Zahlungen
+  und Rückzahlungen mit Käufen, unscharf über Merkmale mit Punkten (naiver Bayes mit Startwissen).
+  Daraus folgen im selben Konto ein Kredit (Umsatzart „Kredit“) oder Ausgleiche (Umsatzart
+  „Ausgleich“, Gegenseite des Umsatzes, erste Kategorie, die nicht zählt), verknüpft mit ihrem Umsatz
+  und über `counter_match_id` mit ihrer Entscheidung in `funding_decisions`. Ohne Hinweis bucht er,
+  was der feste Ausgleich von 0033 gebucht hat: jede abgelehnte Zahlung und jede Erstattung
+  ausgeglichen. Was der Benutzer entschieden hat, bleibt; was er löscht oder trennt, kommt nicht
+  wieder und zählt als Korrektur. Eigene Entscheidungen ändert ein neuer Lauf nur, wo sie unter
+  „möglich“ fallen und die neue die Schwelle erreicht, sonst markiert er sie (`stale`). Aus
+  Korrekturen und, nach der Ruhezeit mit Gewicht 0,25, aus stehen gelassenen Entscheidungen lernt er.
+  Plan: `plans/herkunft-zuordner.md`.
 - **Nachträglich geändert:** PayPal meldet eine Zahlung erst als gebucht und nach einer Erstattung als
   abgelehnt, mit derselben Transaktionsnummer (`bank_reference`). Der Konnektor setzt für
   PayPal-Konten die Fähigkeit `restatesBookings`. Der Server erkennt Umsätze solcher Konten an der
@@ -134,9 +143,10 @@ npm run eb-info -w connectors/enablebanking -- probe PayPal DE
   Längen, wie oft sie vorkommen. Werte zeigt es nur bei Codes wie Status, Währung oder
   Buchungscode. Je Konto folgt eine Auswertung (`tools/analysis.ts`), ebenfalls ohne Namen,
   Beträge, Daten oder Referenzen: Arten der Buchungen und ihrer Gegenseite, Buchungen mit gleichem
-  Betrag und ihr Abstand, ob der Saldo nach „Guthaben zuerst“ aufgeht (`tools/funding.ts`; der
-  Server rechnet so nicht mehr), „Später bezahlen“ und abgelehnte Zahlungen. Am Ende beendet
-  es die Sitzung. Es speichert nichts.
+  Betrag und ihr Abstand, ob der Saldo nach „Guthaben zuerst“ aufgeht (`tools/balanceRun.ts`; der
+  Server rechnet so nicht mehr), „Später bezahlen“ und abgelehnte Zahlungen. Käufe mit „Später
+  bezahlen“ findet der Zuordner aus `shared/src/funding.ts`, wie im Server; die Auswertung zählt
+  seine Fälle je Herkunft und Stufe. Am Ende beendet es die Sitzung. Es speichert nichts.
 - Optional: `MBM_EB_REDIRECT_URL` (Standard `https://localhost/bank-callback`, muss in der Anwendung
   eingetragen sein), `MBM_EB_DAYS` (Standard 90), `MBM_EB_STRATEGY=longest` (so weit zurück, wie die
   Bank erlaubt).

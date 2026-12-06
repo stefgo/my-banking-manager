@@ -92,11 +92,15 @@ describe("Pay in 30 days and refunded payments", () => {
     ];
     const text = analyse({ transactions: list, balances: [{ balance_type: "XPCD", balance_amount: { currency: "EUR", amount: "10.00" } }], accountName: HOLDER }).join("\n");
 
-    it("pairs a repayment with its purchase and explains one without", () => {
-        expect(text).toMatch(/Pay in 30 days purchases found\s+1/);
-        expect(text).toMatch(/repayments with exactly one purchase\s+1, after 29 d 1/);
-        expect(text).toMatch(/unpaired LOAN\/DBIT\s+purchase 30 d before minus a refund of the same counterparty/);
-        expect(text).toMatch(/LOAN\/CRDT\s+8 d after a repayment, smaller; that repayment has no unique purchase/);
+    it("pairs repayments with their purchases by the matcher, also after a refund", () => {
+        expect(text).toMatch(/Pay in 30 days purchases found\s+2/);
+        expect(text).toMatch(/repayments paired by the matcher\s+2, after 29 d 1, 30 d 1/);
+        expect(text).not.toMatch(/unpaired LOAN\/DBIT/);
+        expect(text).toMatch(/LOAN\/CRDT\s+8 d after a repayment, smaller; its purchase was refunded before the repayment, by this amount/);
+    });
+
+    it("counts what the matcher decided, without amounts", () => {
+        expect(text).toMatch(/-- Matcher: origin of payments \(plans\/herkunft-zuordner\.md\) --\n\s+cases\s+3\n\s+by origin\s+pay later 2, refunded, origin open 1\n\s+decided \/ open \/ start knowledge\s+decided 2, start knowledge 1\n\s+level \(beyond the start knowledge\)\s+sure 2\n\s+repayments paired\s+2 of 2\n\s+refunds paired\s+2 of 2/);
     });
 
     it("finds refunded payments among the rejected ones and payouts that cannot be", () => {
