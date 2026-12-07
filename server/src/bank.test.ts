@@ -53,8 +53,8 @@ describe("bank directory and connections", () => {
     });
 
     it("checks the bank and returns the existing connection for the same address", async () => {
-        const a = await api<{ id: number; name: string; bic: string; myLogin: unknown }>("POST", "/api/bank-connections", { blz: BLZ, fintsUrl: URL_ });
-        expect(a.body).toMatchObject({ name: "Kreissparkasse Köln", bic: "COKSDE33XXX", myLogin: null });
+        const a = await api<{ id: number; name: string; myLogin: unknown }>("POST", "/api/bank-connections", { blz: BLZ, fintsUrl: URL_ });
+        expect(a.body).toMatchObject({ name: "Kreissparkasse Köln", kind: "fints", fints: { blz: BLZ, fintsUrl: URL_, bic: "COKSDE33XXX" }, myLogin: null });
         const b = await api<{ id: number }>("POST", "/api/bank-connections", { blz: BLZ, fintsUrl: URL_ });
         expect(b.body.id).toBe(a.body.id);
         expect(fc.received.filter((r) => r.route === "checkBank")[0]?.body).toEqual({ bank: { blz: BLZ, url: URL_ } });
@@ -87,15 +87,15 @@ describe("own login", () => {
         });
         const res = await api<{ status: string }>("POST", `/api/bank-connections/${id}/login/accounts`);
         expect(res.body.status).toBe("done");
-        const list = await api<{ myLogin: { tanMethod: { name: string }; status: string } }[]>("GET", "/api/bank-connections");
-        expect(list.body[0]?.myLogin).toMatchObject({ tanMethod: { id: "923", name: "pushTAN 2.0" }, status: "setup" });
+        const list = await api<{ myLogin: unknown }[]>("GET", "/api/bank-connections");
+        expect(list.body[0]?.myLogin).toMatchObject({ kind: "fints", fints: { tanMethod: { id: "923", name: "pushTAN 2.0" } }, status: "setup" });
     });
 
     it("never stores a PIN that should not be stored, not even sealed", async () => {
         const created = await api<{ id: number }>("POST", "/api/bank-connections", { blz: BLZ, fintsUrl: URL_ });
         const id = created.body.id;
-        const set = await api<{ login: { savePin: boolean } }>("PUT", `/api/bank-connections/${id}/login`, { loginName: "anna1234567", pin: PIN, savePin: false });
-        expect(set.body.login.savePin).toBe(false);
+        const set = await api<{ login: { fints: { savePin: boolean } } }>("PUT", `/api/bank-connections/${id}/login`, { loginName: "anna1234567", pin: PIN, savePin: false });
+        expect(set.body.login.fints.savePin).toBe(false);
         expect(fc.received.find((r) => r.route === "tanMethods")!.body.login.pin).toBe(PIN);
         await api("PUT", `/api/bank-connections/${id}/login/tan-method`, { tanMethod: "923" });
 

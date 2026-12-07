@@ -1775,63 +1775,62 @@
   "connections": [
     {
       "id": 1,
-      "kind": "fints",
       "name": "Beispielbank",
       "bankName": "Beispielbank",
-      "blz": "12030000",
-      "bic": null,
-      "fintsUrl": "https://fints.example/",
-      "psd2": null,
       "icon": "landmark",
       "color": "red",
+      "otherLogins": [],
+      "accountCount": 2,
+      "kind": "fints",
+      "fints": {
+        "blz": "12030000",
+        "fintsUrl": "https://fints.example/",
+        "bic": null
+      },
       "myLogin": {
         "id": 1,
         "loginHint": "••••1234",
         "status": "setup",
-        "tanMethod": null,
-        "tanMedium": null,
-        "savePin": true,
         "lastSyncAt": null,
         "lastError": null,
-        "consentUntil": null,
-        "accountConsents": []
-      },
-      "otherLogins": [],
-      "accountCount": 2
+        "kind": "fints",
+        "fints": {
+          "tanMethod": null,
+          "tanMedium": null,
+          "savePin": true
+        }
+      }
     },
     {
       "id": 2,
-      "kind": "psd2",
       "name": "PayPal",
       "bankName": "PayPal",
-      "blz": "",
-      "bic": null,
-      "fintsUrl": "",
+      "icon": "wallet",
+      "color": "blue",
+      "otherLogins": [],
+      "accountCount": 1,
+      "kind": "psd2",
       "psd2": {
         "aspsp": "PayPal",
         "country": "DE"
       },
-      "icon": "wallet",
-      "color": "blue",
       "myLogin": {
         "id": 2,
         "loginHint": "App ••••0001",
         "status": "ready",
-        "tanMethod": null,
-        "tanMedium": null,
-        "savePin": true,
         "lastSyncAt": null,
         "lastError": null,
-        "consentUntil": "2027-02-20T00:00:00.000Z",
-        "accountConsents": [
-          {
-            "accountId": 3,
-            "until": "2027-02-15T00:00:00.000Z"
-          }
-        ]
-      },
-      "otherLogins": [],
-      "accountCount": 1
+        "kind": "psd2",
+        "psd2": {
+          "consentUntil": "2027-02-20T00:00:00.000Z",
+          "accountConsents": [
+            {
+              "accountId": 3,
+              "until": "2027-02-15T00:00:00.000Z"
+            }
+          ]
+        }
+      }
     }
   ],
   "rules": [

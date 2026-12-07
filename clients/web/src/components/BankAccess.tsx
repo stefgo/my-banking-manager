@@ -3,7 +3,7 @@ import { EyeOff, Plus, RefreshCw, Unlink } from "lucide-react";
 import { groupCardNumber, isClosed, routes, type Account, type BankConnection, type BankLogin, type OfferedAccount } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { canFetch, isActive, refreshBank, startSync, useBankDirectory, useConnections, useOfferedAccounts, useSyncRuns } from "../lib/bank";
-import { consentText, hasSeveralConsents, isPaypalAccess, isPsd2, loginConsentText } from "../lib/psd2";
+import { consentText, hasSeveralConsents, isPaypalAccess, isPsd2, loginConsentText, psd2Approvals } from "../lib/psd2";
 import { useBankOperation } from "../lib/bankOperation";
 import { useAccounts, useAction, useGroups } from "../lib/queries";
 import { accountsInTreeOrder, hasBalance } from "../lib/tree";
@@ -33,8 +33,9 @@ const dotClass = (s: BankLogin["status"] | null) => (s === "ready" ? "dot" : s =
 
 /** The approval to point out at an access; none to renew when all its accounts are closed. */
 function accessConsent(c: BankConnection, accounts: Account[]): ReturnType<typeof loginConsentText> {
-    if (!c.myLogin || allClosed(c.id, accounts)) return null;
-    return loginConsentText(c.myLogin, new Map(accounts.map((a) => [a.id, a.name])));
+    const approvals = psd2Approvals(c);
+    if (!approvals || allClosed(c.id, accounts)) return null;
+    return loginConsentText(approvals, new Map(accounts.map((a) => [a.id, a.name])));
 }
 
 /** Whether an access has accounts in MBM, all of them closed. */
@@ -140,10 +141,12 @@ function BankCard({ c }: { c: BankConnection }) {
     const psd2 = isPsd2(c);
     const paypal = isPaypalAccess(c);
     const canSync = canFetch(c);
-    const consent = psd2 && login ? accessConsent(c, allAccounts) : null;
+    const approvals = psd2Approvals(c);
+    const fintsLogin = login?.kind === "fints" ? login.fints : null;
+    const consent = accessConsent(c, allAccounts);
     // Several approvals (PayPal: one per account): each account shows when its own ends
-    const ownConsent = (accountId: number) => (psd2 && hasSeveralConsents(login) ? consentText(login!.accountConsents.find((e) => e.accountId === accountId)?.until ?? null) : null);
-    const atBank = useAccountsAtBank(c.id, canSync, login?.savePin ?? true);
+    const ownConsent = (accountId: number) => (approvals && hasSeveralConsents(approvals) ? consentText(approvals.accountConsents.find((e) => e.accountId === accountId)?.until ?? null) : null);
+    const atBank = useAccountsAtBank(c.id, canSync, fintsLogin?.savePin ?? true);
     const closedIds = new Set(accounts.filter((a) => isClosed(a)).map((a) => a.id));
     // Accounts in MBM the own login does not reach yet (known from the last account list): account id → bank id
     const unlinked = new Map((atBank.list?.accounts ?? []).filter((x) => x.accountId !== null && x.supported && !x.linked && !closedIds.has(x.accountId)).map((x) => [x.accountId!, x.externalId]));
@@ -176,7 +179,7 @@ function BankCard({ c }: { c: BankConnection }) {
                 <span className="acc-ic"><Sym name={c.icon} size={20} /></span>
                 <div style={{ minWidth: 0 }}>
                     <h3>{c.name}</h3>
-                    <p className="muted small">{psd2 ? `${c.bankName} · PSD2 über Enable Banking` : `${c.bankName} · BLZ ${c.blz}`}</p>
+                    <p className="muted small">{c.kind === "psd2" ? `${c.bankName} · PSD2 über Enable Banking` : `${c.bankName} · BLZ ${c.fints.blz}`}</p>
                 </div>
                 <span />
             </div>
@@ -188,7 +191,7 @@ function BankCard({ c }: { c: BankConnection }) {
                         <b>Deine Anmeldung {login ? login.loginHint : ""}</b>
                         <small>
                             {login
-                                ? [statusText(login.status, c.kind), login.tanMethod?.name, consent?.text, login.savePin ? null : "PIN wird bei jedem Abruf abgefragt", login.lastSyncAt ? `zuletzt abgerufen ${formatDateTime(login.lastSyncAt)}` : null, login.lastError]
+                                ? [statusText(login.status, c.kind), fintsLogin?.tanMethod?.name, consent?.text, fintsLogin && !fintsLogin.savePin ? "PIN wird bei jedem Abruf abgefragt" : null, login.lastSyncAt ? `zuletzt abgerufen ${formatDateTime(login.lastSyncAt)}` : null, login.lastError]
                                       .filter(Boolean)
                                       .join(" · ")
                                 : "Du hast hier noch keine eigene Anmeldung."}
@@ -209,7 +212,7 @@ function BankCard({ c }: { c: BankConnection }) {
                     </span>
                     <span />
                 </div>
-                {pinOpen && login && <PinForm connectionId={c.id} savePin={login.savePin} onDone={() => setPinOpen(false)} />}
+                {pinOpen && fintsLogin && <PinForm connectionId={c.id} savePin={fintsLogin.savePin} onDone={() => setPinOpen(false)} />}
                 {c.otherLogins.map((o) => (
                     <div className="fs-row" key={o.userName}>
                         <span className={dotClass(o.status)} />
@@ -276,7 +279,7 @@ function Psd2LoginActions({ c, atBank, attn }: { c: BankConnection; atBank: Retu
     if (!login || login.status === "credentials_lost") {
         return <button className="btn btn-sm" onClick={() => ui.open({ kind: "psd2Setup", connectionId: c.id, mode: "credentials" })}>{login ? "Zugangsdaten eingeben" : "Anmeldung hinzufügen"}</button>;
     }
-    if (login.status === "setup" && !login.consentUntil) {
+    if (login.status === "setup" && !psd2Approvals(c)?.consentUntil) {
         return <button className="btn btn-sm" onClick={() => ui.open({ kind: "psd2Setup", connectionId: c.id, mode: "consent" })}>Bei der Bank freigeben</button>;
     }
     if (login.status === "setup") {

@@ -143,7 +143,7 @@ export class SyncManager {
 
     private client(run: Run): ConnectorClient {
         const db = this.ctx.vault.database;
-        return this.ctx.connectors.get(bank.requireConnection(db, run.api.connectionId).connector);
+        return this.ctx.connectors.get(bank.connectorOf(bank.requireConnection(db, run.api.connectionId)));
     }
 
     private isPsd2(run: Run): boolean {
@@ -181,7 +181,7 @@ export class SyncManager {
                       .prepare(
                           `SELECT ${bank.LOGIN_COLUMNS} FROM bank_logins l JOIN bank_connections c ON c.id = l.connection_id
                            WHERE l.user_id = ? AND l.status != 'credentials_lost'
-                             AND (l.tan_method IS NOT NULL OR (c.connector = '${bank.PSD2_CONNECTOR}' AND EXISTS (SELECT 1 FROM bank_consents bc WHERE bc.login_id = l.id)))
+                             AND (l.tan_method IS NOT NULL OR (c.connector = 'psd2' AND EXISTS (SELECT 1 FROM bank_consents bc WHERE bc.login_id = l.id)))
                            ORDER BY l.id`,
                       )
                       .all(userId) as bank.LoginRow[]);
@@ -229,14 +229,14 @@ export class SyncManager {
     private async fetch(run: Run): Promise<void> {
         const db = () => this.ctx.vault.database;
         const conn = bank.requireConnection(db(), run.api.connectionId);
-        const client = this.ctx.connectors.get(conn.connector);
+        const client = this.ctx.connectors.get(bank.connectorOf(conn));
         const psd2 = bank.isPsd2(conn);
         if (psd2) {
             // An approval past its end: no need to ask Enable Banking
             const until = bank.loginById(db(), run.loginId).consent_until;
             if (!until || Date.parse(until) <= Date.now()) throw new HttpError(409, "consent_expired", `Die Freigabe bei ${conn.name} ist abgelaufen. Bitte neu freigeben.`);
         }
-        const bankRef = psd2 ? bank.psd2Bank(conn) : { blz: conn.blz, url: conn.fints_url };
+        const bankRef = psd2 ? bank.psd2Bank(conn) : bank.fintsBank(conn);
         const login = (): ConnectorLogin | ReturnType<typeof bank.psd2Login> => {
             const row = bank.loginById(db(), run.loginId);
             if (psd2) return bank.psd2Login(row, run.key);

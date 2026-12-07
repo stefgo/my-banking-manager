@@ -122,12 +122,8 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
     });
 
     /** FinTS-only steps refuse a PSD2 access. */
-    const requireFints = (conn: { connector: string }) => {
-        if (bank.isPsd2(conn)) throw new HttpError(409, "not_fints", "Dieser Bankzugang läuft über PSD2 (Enable Banking), nicht über FinTS.");
-    };
-    const requirePsd2 = (conn: { connector: string }) => {
-        if (!bank.isPsd2(conn)) throw new HttpError(409, "not_psd2", "Dieser Bankzugang läuft über FinTS, nicht über PSD2.");
-    };
+    const requireFints = (conn: bank.Connection) => void bank.fintsBank(conn);
+    const requirePsd2 = (conn: bank.Connection) => void bank.psd2Bank(conn);
     const psd2 = () => ctx.connectors.get(bank.PSD2_CONNECTOR);
 
     /** Typed-in credentials, or those of the own login at another PSD2 access. */
@@ -208,7 +204,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         const row = bank.setLogin(db, conn.id, session.userId, key, { loginName: body.loginName, customerId: body.customerId, pin: body.savePin ? body.pin : null }, body.savePin);
         let out: ConnectorOutcome;
         try {
-            out = await ctx.connectors.get(conn.connector).call("tanMethods", { body: { bank: { blz: conn.blz, url: conn.fints_url }, login: bank.connectorLogin(row, key, body.pin) } });
+            out = await ctx.connectors.get(bank.connectorOf(conn)).call("tanMethods", { body: { bank: bank.fintsBank(conn), login: bank.connectorLogin(row, key, body.pin) } });
         } catch (e) {
             return fromConnector(db, row.id, e);
         }
@@ -259,8 +255,8 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         requireFints(conn);
         const row = bank.requireLogin(db, conn.id, session.userId);
         try {
-            const out = await ctx.connectors.get(conn.connector).call("tanMedia", { body: { bank: { blz: conn.blz, url: conn.fints_url }, login: bank.connectorLogin(row, key, body.pin) } });
-            return settle(db, key, session.userId, row.id, conn.connector, out, (_db, data) => data as { media: { name: string; active: boolean }[] });
+            const out = await ctx.connectors.get(bank.connectorOf(conn)).call("tanMedia", { body: { bank: bank.fintsBank(conn), login: bank.connectorLogin(row, key, body.pin) } });
+            return settle(db, key, session.userId, row.id, bank.connectorOf(conn), out, (_db, data) => data as { media: { name: string; active: boolean }[] });
         } catch (e) {
             return fromConnector(db, row.id, e);
         }
@@ -284,8 +280,8 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         try {
             const out = bank.isPsd2(conn)
                 ? await psd2().call("psd2Accounts", { body: { bank: bank.psd2Bank(conn), login: bank.psd2Login(row, key) } })
-                : await ctx.connectors.get(conn.connector).call("accounts", { body: { bank: { blz: conn.blz, url: conn.fints_url }, login: bank.connectorLogin(row, key, body.pin) } });
-            return settle(db, key, session.userId, row.id, conn.connector, out, finish);
+                : await ctx.connectors.get(bank.connectorOf(conn)).call("accounts", { body: { bank: bank.fintsBank(conn), login: bank.connectorLogin(row, key, body.pin) } });
+            return settle(db, key, session.userId, row.id, bank.connectorOf(conn), out, finish);
         } catch (e) {
             return fromConnector(db, row.id, e, bank.isPsd2(conn));
         }
@@ -358,11 +354,12 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         // Checks application and key, and that Enable Banking offers this bank
         let banks: { name: string }[];
         try {
-            banks = (await psd2().call("psd2Banks", { body: { credentials: creds, country: conn.country } })).banks;
+            banks = (await psd2().call("psd2Banks", { body: { credentials: creds, country: bank.psd2Bank(conn).country } })).banks;
         } catch (e) {
             return fromConnector(db, null, e, true);
         }
-        if (!banks.some((b) => b.name === conn.aspsp)) throw new HttpError(422, "not_supported", `Enable Banking bietet „${conn.aspsp}“ (${conn.country}) nicht mehr an.`);
+        const { aspsp, country } = bank.psd2Bank(conn);
+        if (!banks.some((b) => b.name === aspsp)) throw new HttpError(422, "not_supported", `Enable Banking bietet „${aspsp}“ (${country}) nicht mehr an.`);
         // A new application ends the approval of the old one
         const previous = bank.findLogin(db, conn.id, session.userId);
         if (previous) await closePsd2Session(previous, key);

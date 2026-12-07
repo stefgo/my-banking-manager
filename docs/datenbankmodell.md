@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0045-transaction-views`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0046-connector-kind`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -11,7 +11,7 @@ Stand: Schema nach Migration `0045-transaction-views`. Maßgeblich bleibt der Co
 | Verschlüsselung | die ganze Datei samt WAL, SQLCipher-kompatibel (AES-256 + HMAC) |
 | Tabellen | 38, davon `migrations` für Umzug |
 | Views | 4: `counter_sides`, `transactions_full`, `live_transactions`, `account_balances` |
-| Migrationen | 45 |
+| Migrationen | 46 |
 
 ## Speicher und Schlüssel
 
@@ -170,7 +170,7 @@ Eine Bank, über FinTS oder über PSD2 bei Enable Banking. Jeder Zugang hat gena
 | --- | --- | --- | --- |
 | `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `name` | TEXT | `NOT NULL` | Anzeigename des Zugangs. |
-| `connector` | TEXT | `NOT NULL` `CHECK fints / enablebanking` | Welcher Konnektor mit der Bank spricht. |
+| `connector` | TEXT | `NOT NULL` `CHECK fints / psd2` | Art des Zugangs: FinTS oder PSD2 (über den Konnektor `enablebanking`). Bis *0046* hieß PSD2 hier `enablebanking`. |
 | `bank_name` | TEXT | `NOT NULL` | Name der Bank. |
 | `icon` | TEXT | `NOT NULL` | Symbolname. |
 | `color` | TEXT | `NOT NULL` | Farbname. |
@@ -193,7 +193,7 @@ Was ein FinTS-Zugang braucht, *seit 0039*. Eine Zeile je Zugang mit `connector =
 
 #### `psd2_connections`
 
-Was ein PSD2-Zugang über Enable Banking braucht, *seit 0039*. Eine Zeile je Zugang mit `connector = 'enablebanking'`.
+Was ein PSD2-Zugang über Enable Banking braucht, *seit 0039*. Eine Zeile je Zugang mit `connector = 'psd2'`.
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
@@ -1127,6 +1127,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0043-transaction-records` | transaction_records und die Views transactions_full und live_transactions: Was die Quelle zu einer Buchung geliefert hat, wird ein eigener Datensatz mit derselben Kennung; seine Herkunft unterscheidet zusätzlich angelegte Gegenbuchungen (`counter`), Buchungen des Zuordners (`matcher`) und den Saldo-Abgleich (`adjustment`). Betrag und Tag der Quelle kommen aus `original_amount` bzw. `original_booking_date`, wo gesetzt. `transactions` behält Kennung, Konto, `record_id`, Betrag und Tag, die zählen, Löschung, Urheber und den Hinweis auf eine gelöschte Gegenbuchung (neu gebaut); Salden und Kennungen bleiben. |
 | `0044-balance-points` | balance_points und die View account_balances: `balances` und `balance_history` werden eine Tabelle, der Eintrag aus `balances` kommt mit vorgemerkt, verfügbar und Kreditlinie auf seinen Tag. Der Saldo eines Bankkontos wird gelesen (neuester Saldo der Bank plus vorgemerkte Buchungen der Bank), nicht mehr über `opening_balance` nachgeführt: `opening_balance` wird bei Bankkonten NULL, bei Offline-Konten ohne Wert 0 (`accounts` neu gebaut, mit CHECK). Offline-Konten und Bankkonten ohne Saldo der Bank behalten ihren Saldo. |
 | `0045-transaction-views` | `transactions_full` und `live_transactions` neu: die Spalten unter den Namen der Tabellen, `source` ungefaltet; `record_source`, `bank_amount` und `bank_date` entfallen, Betrag und Tag des Datensatzes heißen `record_amount` und `record_date`. Keine Daten ändern sich. |
+| `0046-connector-kind` | `bank_connections.connector` sagt `psd2` statt `enablebanking`, wie die API; die Tabelle wird dafür neu gebaut, IDs und Verweise bleiben. |
 
 ## Diese Seite pflegen
 

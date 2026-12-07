@@ -8,6 +8,12 @@ import { fakeEnableBanking, PAYPAL, paypalAccount, secondPaypalAccount, type Fak
 import type { BankConnection, OfferedAccount, SyncRun } from "@mbm/shared";
 import { confirmCode, createTestApp, setUpSignedIn, signInCreatedUser, type TestApp } from "./testing/testApp.js";
 
+/** The approvals of the own login at a PSD2 access. */
+const approvals = (c: BankConnection | undefined) => {
+    if (c?.kind !== "psd2" || !c.myLogin) throw new Error("no own PSD2 login");
+    return c.myLogin.psd2;
+};
+
 type Api = Awaited<ReturnType<typeof setUpSignedIn>>["api"];
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -95,7 +101,8 @@ describe("PSD2 bank access", () => {
         const a = await api<BankConnection>("POST", "/api/psd2/connections", { aspsp: "PayPal", country: "DE" });
         const b = await api<BankConnection>("POST", "/api/psd2/connections", { aspsp: "PayPal", country: "DE" });
         expect(b.body.id).toBe(a.body.id);
-        expect(a.body).toMatchObject({ kind: "psd2", psd2: { aspsp: "PayPal", country: "DE" }, name: "PayPal", icon: "wallet", blz: "", fintsUrl: "", myLogin: null });
+        expect(a.body).toMatchObject({ kind: "psd2", psd2: { aspsp: "PayPal", country: "DE" }, name: "PayPal", icon: "wallet", myLogin: null });
+        expect(a.body).not.toHaveProperty("fints");
         // One row in the table of its connector, none in the other
         const db = t.vault.database;
         expect(db.prepare("SELECT connection_id AS id, aspsp, country FROM psd2_connections").all()).toEqual([{ id: a.body.id, aspsp: "PayPal", country: "DE" }]);
@@ -106,9 +113,9 @@ describe("PSD2 bank access", () => {
 
     it("sets the application, keeps the key sealed and shows only a hint", async () => {
         const conn = await api<BankConnection>("POST", "/api/psd2/connections", { aspsp: "PayPal", country: "DE" });
-        const login = await api<{ loginHint: string; status: string; consentUntil: string | null }>("PUT", `/api/bank-connections/${conn.body.id}/psd2-login`, { credentials });
+        const login = await api<{ loginHint: string; status: string; psd2: { consentUntil: string | null } }>("PUT", `/api/bank-connections/${conn.body.id}/psd2-login`, { credentials });
         expect(login.status).toBe(200);
-        expect(login.body).toMatchObject({ loginHint: `App ••••${APP_ID.slice(-4)}`, status: "setup", consentUntil: null });
+        expect(login.body).toMatchObject({ loginHint: `App ••••${APP_ID.slice(-4)}`, status: "setup", kind: "psd2", psd2: { consentUntil: null } });
         const row = t.vault.database.prepare("SELECT sealed_credentials AS c FROM bank_logins").get() as { c: string };
         expect(row.c).not.toContain("PRIVATE KEY");
         expect(row.c).not.toContain(APP_ID);
@@ -132,7 +139,7 @@ describe("PSD2 bank access", () => {
 
         const done = await api<BankConnection>("POST", "/api/psd2/consent", back);
         expect(done.status).toBe(200);
-        expect(Date.parse(done.body.myLogin!.consentUntil!)).toBeGreaterThan(Date.now() + 179 * 86_400_000);
+        expect(Date.parse(approvals(done.body).consentUntil!)).toBeGreaterThan(Date.now() + 179 * 86_400_000);
         expect((await api("POST", "/api/psd2/consent", back)).status).toBe(404);
         // The first approval started was replaced by the second one
         expect((await api("POST", "/api/psd2/consent", { state: "x".repeat(32), code: "c" })).status).toBe(404);
@@ -240,8 +247,8 @@ describe("PSD2 bank access", () => {
         const id = await approvedAccess();
         await api("POST", `/api/bank-connections/${id}/login/accounts`);
         const sid = sessionId();
-        const again = await api<{ status: string; consentUntil: string | null }>("PUT", `/api/bank-connections/${id}/psd2-login`, { credentials });
-        expect(again.body).toMatchObject({ status: "setup", consentUntil: null });
+        const again = await api<{ status: string; psd2: { consentUntil: string | null } }>("PUT", `/api/bank-connections/${id}/psd2-login`, { credentials });
+        expect(again.body).toMatchObject({ status: "setup", psd2: { consentUntil: null } });
         expect(eb.sessionStatus(sid)).toBe("CLOSED");
     });
 });
@@ -277,7 +284,7 @@ describe("several approvals at one PSD2 access", () => {
         expect(run).toMatchObject({ status: "done", consentEndedAccounts: [], error: null });
         expect(t.vault.database.prepare("SELECT account_id AS id, amount FROM balance_points ORDER BY account_id").all()).toEqual([{ id: first, amount: 12345 }, { id: second, amount: 5000 }]);
         const conn = (await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]!;
-        expect(conn.myLogin!.accountConsents.map((c) => c.accountId)).toEqual([first, second]);
+        expect(approvals(conn).accountConsents.map((c) => c.accountId)).toEqual([first, second]);
     });
 
     it("renews the approval of one account without touching the other", async () => {
@@ -303,15 +310,16 @@ describe("several approvals at one PSD2 access", () => {
         const run = await syncDone({ connectionId: id });
         expect(run).toMatchObject({ status: "done", consentEndedAccounts: [first], missingAccounts: [], error: null });
         expect(t.vault.database.prepare("SELECT DISTINCT account_id AS id FROM balance_points").all()).toEqual([{ id: second }]);
-        const login = (await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]!.myLogin!;
-        expect(login.status).toBe("ready");
+        const access = (await api<BankConnection[]>("GET", "/api/bank-connections")).body[0];
+        expect(access?.myLogin?.status).toBe("ready");
+        const login = approvals(access);
         const ended = login.accountConsents.find((c) => c.accountId === first)!;
         expect(Date.parse(ended.until)).toBeLessThanOrEqual(Date.now());
 
         // A closed account needs no approval: neither pointed out nor missed by the fetch
         await api("POST", `/api/accounts/${first}/close`, { date: "2026-11-01" });
         expect(await syncDone({ connectionId: id })).toMatchObject({ status: "done", consentEndedAccounts: [], missingAccounts: [] });
-        expect((await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]!.myLogin!.accountConsents.map((c) => c.accountId)).toEqual([second]);
+        expect(approvals((await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]).accountConsents.map((c) => c.accountId)).toEqual([second]);
         await api("POST", `/api/accounts/${first}/reopen`);
 
         // Approved again with the first account: both are fetched again
@@ -331,7 +339,7 @@ describe("several approvals at one PSD2 access", () => {
         const [a, b] = consents();
         expect([consentOf(first), consentOf(second)]).toEqual([a!.id, b!.id]);
         // The login's end is the latest one
-        let login = (await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]!.myLogin!;
+        let login = approvals((await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]);
         expect(login.consentUntil).toBe(b!.until);
 
         // Renewed for the first account: its old approval goes, the other stays
@@ -340,7 +348,7 @@ describe("several approvals at one PSD2 access", () => {
         expect(kept).toEqual(b);
         expect(renewed!.until > b!.until).toBe(true);
         expect([consentOf(first), consentOf(second)]).toEqual([renewed!.id, b!.id]);
-        login = (await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]!.myLogin!;
+        login = approvals((await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]);
         expect(login.consentUntil).toBe(renewed!.until);
         expect(login.accountConsents).toEqual([
             { accountId: first, until: renewed!.until },
@@ -351,7 +359,7 @@ describe("several approvals at one PSD2 access", () => {
         expect((await api("PUT", `/api/bank-connections/${id}/psd2-login`, { credentials })).status).toBe(200);
         expect(consents()).toEqual([]);
         expect([consentOf(first), consentOf(second)]).toEqual([null, null]);
-        login = (await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]!.myLogin!;
+        login = approvals((await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]);
         expect(login).toMatchObject({ consentUntil: null, accountConsents: [] });
     });
 

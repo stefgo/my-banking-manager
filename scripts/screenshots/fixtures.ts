@@ -146,23 +146,17 @@ export const connections: BankConnection[] = [
         kind: "fints",
         name: "Sparkasse",
         bankName: "Sparkasse Musterstadt",
-        blz: "12030000",
-        bic: "BYLADEM1001",
-        fintsUrl: "https://banking.example.org/fints",
-        psd2: null,
+        fints: { blz: "12030000", fintsUrl: "https://banking.example.org/fints", bic: "BYLADEM1001" },
         icon: "landmark",
         color: "red",
         myLogin: {
             id: 1,
             loginHint: "alex•••",
             status: "ready",
-            tanMethod: { id: "923", name: "pushTAN" },
-            tanMedium: "iPhone von Alex",
-            savePin: true,
             lastSyncAt: LAST_SYNC,
             lastError: null,
-            consentUntil: null,
-            accountConsents: [],
+            kind: "fints",
+            fints: { tanMethod: { id: "923", name: "pushTAN" }, tanMedium: "iPhone von Alex", savePin: true },
         },
         otherLogins: [{ userName: "Sam", status: "ready" }],
         accountCount: 3,
@@ -172,9 +166,6 @@ export const connections: BankConnection[] = [
         kind: "psd2",
         name: "PayPal",
         bankName: "PayPal",
-        blz: "",
-        bic: null,
-        fintsUrl: "",
         psd2: { aspsp: "PayPal", country: "DE" },
         icon: "wallet",
         color: "sky",
@@ -182,13 +173,10 @@ export const connections: BankConnection[] = [
             id: 2,
             loginHint: "App ••••5d6e",
             status: "ready",
-            tanMethod: null,
-            tanMedium: null,
-            savePin: true,
             lastSyncAt: LAST_SYNC,
             lastError: null,
-            consentUntil: "2027-05-14T09:31:00.000Z",
-            accountConsents: [{ accountId: PAYPAL, until: "2027-05-14T09:31:00.000Z" }],
+            kind: "psd2",
+            psd2: { consentUntil: "2027-05-14T09:31:00.000Z", accountConsents: [{ accountId: PAYPAL, until: "2027-05-14T09:31:00.000Z" }] },
         },
         otherLogins: [],
         accountCount: 1,
@@ -1512,7 +1500,7 @@ export const paypalOfferedAccounts = {
 
 // Every IBAN above has to pass the client's own check, or a form in a screenshot shows an error
 {
-    const all = [...connections.map((c) => c.blz), ...accounts.map((a) => a.iban), ...transactions.map((t) => t.counterpartyIban), ...orders.map((o) => o.payeeIban), ...transferPayees.payees.map((p) => p.iban), ...transferPayees.suggestions.map((p) => p.iban), ...transfers.map((t) => t.payeeIban)];
+    const all = [...connections.map((c) => (c.kind === "fints" ? c.fints.blz : null)), ...accounts.map((a) => a.iban), ...transactions.map((t) => t.counterpartyIban), ...orders.map((o) => o.payeeIban), ...transferPayees.payees.map((p) => p.iban), ...transferPayees.suggestions.map((p) => p.iban), ...transfers.map((t) => t.payeeIban)];
     for (const iban of all.filter((x): x is string => !!x && x.startsWith("DE"))) {
         const problem = ibanProblem(iban);
         if (problem) throw new Error(`fixtures: IBAN ${iban}: ${problem}`);

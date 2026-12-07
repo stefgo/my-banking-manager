@@ -489,7 +489,7 @@ export class TransferManager {
         // Checks credentials and PIN now, before anything is stored
         bank.connectorLogin(target, userKey, d.pin);
         const conn = bank.requireConnection(db, target.connection_id);
-        const client = this.ctx.connectors.get(conn.connector);
+        const client = this.ctx.connectors.get(bank.connectorOf(conn));
         // An unreachable connector now means: nothing was sent. Later it would leave the outcome open.
         try {
             await client.call("info");
@@ -522,7 +522,7 @@ export class TransferManager {
             accountId: d.accountId,
             loginId: target.id,
             connectionId: conn.id,
-            connector: conn.connector,
+            connector: bank.connectorOf(conn),
             key: Buffer.from(userKey),
             pin: d.pin,
             status: "submitting",
@@ -711,7 +711,7 @@ export class TransferManager {
         const conn = bank.requireConnection(db(), run.connectionId);
         const row = requireRow(db(), run.transferId);
         const login = bank.connectorLogin(bank.loginById(db(), run.loginId), run.key, run.pin);
-        let out = (await this.send(client, row, { bank: { blz: conn.blz, url: conn.fints_url }, login, account })) as Outcome;
+        let out = (await this.send(client, row, { bank: bank.fintsBank(conn), login, account })) as Outcome;
         for (;;) {
             // A finished payment counts even if the user cancelled meanwhile
             if (out.status === "done") break;

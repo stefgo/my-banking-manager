@@ -1,7 +1,7 @@
 // Bank accesses: connections (shared), logins (per user, sealed with the user key), and taking
 // over accounts. The bank directory is in bankdirectory.ts.
 
-import type { BankConnection, BankLogin, ConnectorAccount, ConnectorLogin, Psd2Bank, Psd2Credentials, Psd2Login } from "@mbm/shared";
+import type { BankConnection, BankConnectionKind, BankLogin, ConnectorAccount, ConnectorLogin, FintsBank, Psd2Bank, Psd2Credentials, Psd2Login } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { HttpError, notFound } from "../http/errors.js";
 import { deleteAccount, isOpen, nextPosition, requireAccount, requireGroup } from "./accounts.js";
@@ -13,24 +13,31 @@ import { acceptCountersIfPaypal } from "./paypal.js";
 
 // ---------- Connections and logins ----------
 
-/**
- * A bank access with the row of its connector's table (migration 0039). For the other connector
- * the fields stay empty, as the API has them: blz and fints_url "", bic null for PSD2, aspsp and
- * country "" for FinTS.
- */
+/** What every bank access has, whatever its connector. */
+interface ConnectionCommon {
+    id: number;
+    name: string;
+    bankName: string;
+    icon: string;
+    color: string;
+}
+
+/** A bank access with what its connector's table holds (migration 0039): a FinTS or a PSD2 bank. */
+export type Connection = ConnectionCommon & ({ kind: "fints"; fints: FintsBank } | { kind: "psd2"; psd2: Psd2Bank });
+
+/** A row of CONNECTION_SELECT: the columns of the other connector's table are NULL. */
 interface ConnectionRow {
     id: number;
     name: string;
-    connector: string;
+    connector: BankConnectionKind;
     bank_name: string;
-    blz: string;
-    bic: string | null;
-    fints_url: string;
     icon: string;
     color: string;
-    /** PSD2 (connector "enablebanking"): the bank as Enable Banking names it; empty for FinTS. */
-    aspsp: string;
-    country: string;
+    blz: string | null;
+    bic: string | null;
+    fints_url: string | null;
+    aspsp: string | null;
+    country: string | null;
 }
 
 export interface LoginRow {
@@ -51,8 +58,7 @@ export interface LoginRow {
     consent_until: string | null;
 }
 
-const CONNECTION_SELECT = `SELECT c.id, c.name, c.connector, c.bank_name, c.icon, c.color, c.created_at,
-        COALESCE(f.blz, '') AS blz, f.bic, COALESCE(f.fints_url, '') AS fints_url, COALESCE(p.aspsp, '') AS aspsp, COALESCE(p.country, '') AS country
+const CONNECTION_SELECT = `SELECT c.id, c.name, c.connector, c.bank_name, c.icon, c.color, f.blz, f.bic, f.fints_url, p.aspsp, p.country
     FROM bank_connections c LEFT JOIN fints_connections f ON f.connection_id = c.id LEFT JOIN psd2_connections p ON p.connection_id = c.id`;
 
 /** The columns of a LoginRow for a query over bank_logins as `l`. */
@@ -71,30 +77,42 @@ const stateAad = (loginId: number) => `bank_logins:${loginId}:state`;
 
 export const loginHint = (name: string): string => (name.length > 4 ? `••••${name.slice(-4)}` : "••••");
 
-const toLogin = (db: Db, r: LoginRow): BankLogin => ({
-    id: r.id,
-    loginHint: r.login_hint,
-    status: r.status,
-    tanMethod: r.tan_method ? { id: r.tan_method, name: r.tan_method_name ?? r.tan_method } : null,
-    tanMedium: r.tan_medium,
-    savePin: r.save_pin === 1,
-    lastSyncAt: r.last_sync_at,
-    lastError: r.last_error,
-    consentUntil: r.consent_until,
-    // The approval of a closed account needs no renewing
-    accountConsents: db
-        .prepare(
-            `SELECT bla.account_id AS accountId, bc.valid_until AS until FROM bank_login_accounts bla JOIN accounts a ON a.id = bla.account_id
-             JOIN bank_consents bc ON bc.id = bla.consent_id
-             WHERE bla.login_id = ? AND a.closed_on IS NULL ORDER BY bla.account_id`,
-        )
-        .all(r.id) as BankLogin["accountConsents"],
-});
+function toLogin(db: Db, kind: BankConnectionKind, r: LoginRow): BankLogin {
+    const common = { id: r.id, loginHint: r.login_hint, status: r.status, lastSyncAt: r.last_sync_at, lastError: r.last_error };
+    if (kind === "fints") {
+        return {
+            ...common,
+            kind,
+            fints: { tanMethod: r.tan_method ? { id: r.tan_method, name: r.tan_method_name ?? r.tan_method } : null, tanMedium: r.tan_medium, savePin: r.save_pin === 1 },
+        };
+    }
+    return {
+        ...common,
+        kind,
+        psd2: {
+            consentUntil: r.consent_until,
+            // The approval of a closed account needs no renewing
+            accountConsents: db
+                .prepare(
+                    `SELECT bla.account_id AS accountId, bc.valid_until AS until FROM bank_login_accounts bla JOIN accounts a ON a.id = bla.account_id
+                     JOIN bank_consents bc ON bc.id = bla.consent_id
+                     WHERE bla.login_id = ? AND a.closed_on IS NULL ORDER BY bla.account_id`,
+                )
+                .all(r.id) as { accountId: number; until: string }[],
+        },
+    };
+}
 
-export function requireConnection(db: Db, id: number): ConnectionRow {
+function toConnection(r: ConnectionRow): Connection {
+    const common = { id: r.id, name: r.name, bankName: r.bank_name, icon: r.icon, color: r.color };
+    if (r.connector === "psd2") return { ...common, kind: "psd2", psd2: { aspsp: r.aspsp!, country: r.country! } };
+    return { ...common, kind: "fints", fints: { blz: r.blz!, fintsUrl: r.fints_url!, bic: r.bic } };
+}
+
+export function requireConnection(db: Db, id: number): Connection {
     const row = db.prepare(`${CONNECTION_SELECT} WHERE c.id = ?`).get(id) as ConnectionRow | undefined;
     if (!row) throw notFound("Bankzugang");
-    return row;
+    return toConnection(row);
 }
 
 export function getConnection(db: Db, id: number, userId: number): BankConnection {
@@ -104,21 +122,17 @@ export function getConnection(db: Db, id: number, userId: number): BankConnectio
     })[];
     const mine = logins.find((l) => l.user_id === userId);
     const accountCount = (db.prepare("SELECT count(*) AS n FROM accounts WHERE connection_id = ?").get(id) as { n: number }).n;
-    return {
+    const common = {
         id: c.id,
-        kind: isPsd2(c) ? "psd2" : "fints",
         name: c.name,
-        bankName: c.bank_name,
-        blz: c.blz,
-        bic: c.bic,
-        fintsUrl: c.fints_url,
-        psd2: isPsd2(c) ? psd2Bank(c) : null,
+        bankName: c.bankName,
         icon: c.icon,
         color: c.color,
-        myLogin: mine ? toLogin(db, mine) : null,
         otherLogins: logins.filter((l) => l.user_id !== userId).map((l) => ({ userName: l.user_name, status: l.status })),
         accountCount,
     };
+    if (c.kind === "psd2") return { ...common, kind: "psd2", psd2: c.psd2, myLogin: mine ? (toLogin(db, "psd2", mine) as Extract<BankLogin, { kind: "psd2" }>) : null };
+    return { ...common, kind: "fints", fints: c.fints, myLogin: mine ? (toLogin(db, "fints", mine) as Extract<BankLogin, { kind: "fints" }>) : null };
 }
 
 export const listConnections = (db: Db, userId: number): BankConnection[] =>
@@ -141,7 +155,7 @@ export function createConnection(
 }
 
 /** The part of an access every connector has; its connector's row follows in the same transaction. */
-function insertConnection(db: Db, connector: string, name: string, bankName: string, icon: string, color: string): number {
+function insertConnection(db: Db, connector: BankConnectionKind, name: string, bankName: string, icon: string, color: string): number {
     return Number(
         db.prepare("INSERT INTO bank_connections (name, connector, bank_name, icon, color, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(name, connector, bankName, icon, color, nowIso()).lastInsertRowid,
     );
@@ -149,16 +163,30 @@ function insertConnection(db: Db, connector: string, name: string, bankName: str
 
 // ---------- PSD2 through Enable Banking ----------
 
+/** The connector service that talks to PSD2 banks; FinTS banks have the service "fints". */
 export const PSD2_CONNECTOR = "enablebanking";
-export const isPsd2 = (c: Pick<ConnectionRow, "connector">): boolean => c.connector === PSD2_CONNECTOR;
-export const psd2Bank = (c: Pick<ConnectionRow, "aspsp" | "country">): Psd2Bank => ({ aspsp: c.aspsp, country: c.country });
+/** The connector service that talks to the bank of an access. */
+export const connectorOf = (c: Pick<Connection, "kind">): string => (c.kind === "psd2" ? PSD2_CONNECTOR : "fints");
+export const isPsd2 = (c: Connection): c is Extract<Connection, { kind: "psd2" }> => c.kind === "psd2";
+
+/** The bank of a PSD2 access as the connector needs it; refuses a FinTS access. */
+export function psd2Bank(c: Connection): Psd2Bank {
+    if (c.kind !== "psd2") throw new HttpError(409, "not_psd2", "Dieser Bankzugang läuft über FinTS, nicht über PSD2.");
+    return c.psd2;
+}
+
+/** The bank of a FinTS access as the connector needs it; refuses a PSD2 access. */
+export function fintsBank(c: Connection): { blz: string; url: string } {
+    if (c.kind !== "fints") throw new HttpError(409, "not_fints", "Dieser Bankzugang läuft über PSD2 (Enable Banking), nicht über FinTS.");
+    return { blz: c.fints.blz, url: c.fints.fintsUrl };
+}
 
 /** Creates the PSD2 access, or returns the existing one for the same bank. The only way to a PSD2 access. */
 export function createPsd2Connection(db: Db, input: Psd2Bank & { name?: string; icon?: string; color?: string }): { id: number; created: boolean } {
     const existing = db.prepare("SELECT connection_id AS id FROM psd2_connections WHERE aspsp = ? AND country = ?").get(input.aspsp, input.country) as { id: number } | undefined;
     if (existing) return { id: existing.id, created: false };
     const id = db.transaction(() => {
-        const id = insertConnection(db, PSD2_CONNECTOR, input.name ?? input.aspsp, input.aspsp, input.icon ?? (/paypal/i.test(input.aspsp) ? "wallet" : "landmark"), input.color ?? "blue");
+        const id = insertConnection(db, "psd2", input.name ?? input.aspsp, input.aspsp, input.icon ?? (/paypal/i.test(input.aspsp) ? "wallet" : "landmark"), input.color ?? "blue");
         db.prepare("INSERT INTO psd2_connections (connection_id, aspsp, country) VALUES (?, ?, ?)").run(id, input.aspsp, input.country);
         return id;
     })();
@@ -303,7 +331,10 @@ export function requireLogin(db: Db, connectionId: number, userId: number): Logi
 }
 
 export const loginById = (db: Db, id: number): LoginRow => db.prepare(`SELECT ${LOGIN_COLUMNS} FROM bank_logins l WHERE l.id = ?`).get(id) as LoginRow;
-export const loginToApi = (db: Db, id: number): BankLogin => toLogin(db, loginById(db, id));
+export function loginToApi(db: Db, id: number): BankLogin {
+    const row = loginById(db, id);
+    return toLogin(db, requireConnection(db, row.connection_id).kind, row);
+}
 
 /** Sets (or replaces) the user's login; the TAN method is chosen afresh afterwards. */
 export function setLogin(db: Db, connectionId: number, userId: number, userKey: Buffer, creds: Credentials, savePin: boolean): LoginRow {

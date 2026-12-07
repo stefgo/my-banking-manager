@@ -40,6 +40,7 @@ import { ruleDefinitions } from "./0042-rule-definitions.js";
 import { transactionRecords } from "./0043-transaction-records.js";
 import { balancePoints } from "./0044-balance-points.js";
 import { transactionViews } from "./0045-transaction-views.js";
+import { connectorKind } from "./0046-connector-kind.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -1952,5 +1953,43 @@ describe("0045-transaction-views", () => {
         ]);
         expect(columns(db, "live_transactions")).toEqual(names);
         expect((db.prepare("SELECT id FROM live_transactions ORDER BY id").all() as { id: number }[]).map((r) => r.id)).toEqual([1, 2]);
+    });
+});
+
+describe("0046-connector-kind", () => {
+    let db: Database.Database;
+
+    beforeEach(() => {
+        db = before(connectorKind);
+        db.exec(`
+            INSERT INTO users (id, name, created_at) VALUES (1, 'Anna', '${T0}');
+            INSERT INTO bank_connections (id, name, connector, bank_name, icon, color, created_at) VALUES
+                (1, 'Sparkasse', 'fints', 'Beispielbank', 'landmark', 'red', '${T0}'),
+                (2, 'PayPal', 'enablebanking', 'PayPal', 'wallet', 'blue', '${T0}'),
+                (4, 'Weg', 'fints', 'Weg', 'landmark', 'red', '${T0}');
+            DELETE FROM bank_connections WHERE id = 4;
+            INSERT INTO fints_connections (connection_id, blz, fints_url, bic) VALUES (1, '12030000', 'https://fints.example.invalid/', NULL);
+            INSERT INTO psd2_connections (connection_id, aspsp, country) VALUES (2, 'PayPal', 'DE');
+            INSERT INTO bank_logins (id, connection_id, user_id, login_hint, status, created_at) VALUES (1, 1, 1, '••••1234', 'ready', '${T0}'), (2, 2, 1, 'App ••••0001', 'ready', '${T0}');
+            INSERT INTO accounts (id, connection_id, external_id, kind, name, icon, color, position, created_at) VALUES (1, 2, 'P', 'giro', 'PayPal', 'wallet', 'blue', 0, '${T0}');
+        `);
+        applyMigration(db, connectorKind);
+    });
+    afterEach(() => db.close());
+
+    it("names a PSD2 access 'psd2' and keeps every column, id and link", () => {
+        expect(columns(db, "bank_connections")).toEqual(["id", "name", "connector", "bank_name", "icon", "color", "created_at"]);
+        expect(db.prepare("SELECT id, name, connector, bank_name AS bank FROM bank_connections ORDER BY id").all()).toEqual([
+            { id: 1, name: "Sparkasse", connector: "fints", bank: "Beispielbank" },
+            { id: 2, name: "PayPal", connector: "psd2", bank: "PayPal" },
+        ]);
+        expect(db.pragma("foreign_key_check")).toEqual([]);
+        expect(db.prepare("INSERT INTO bank_connections (name, connector, bank_name, icon, color, created_at) VALUES ('Neu', 'psd2', 'Neu', 'x', 'x', ?)").run(T0).lastInsertRowid).toBe(5);
+    });
+
+    it("refuses the old word and lets logins, accounts and the bank go with their access", () => {
+        expect(() => db.exec(`INSERT INTO bank_connections (name, connector, bank_name, icon, color, created_at) VALUES ('Alt', 'enablebanking', 'Alt', 'x', 'x', '${T0}')`)).toThrow(/CHECK/);
+        db.exec("DELETE FROM accounts WHERE connection_id = 2; DELETE FROM bank_connections WHERE id = 2");
+        expect(db.prepare("SELECT (SELECT count(*) FROM psd2_connections) AS bank, (SELECT count(*) FROM bank_logins WHERE connection_id = 2) AS logins").get()).toEqual({ bank: 0, logins: 0 });
     });
 });

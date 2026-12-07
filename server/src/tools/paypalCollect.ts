@@ -22,7 +22,7 @@ function accounts(db: Db): AccountInfo[] {
         )
         .all() as { id: number; kind: string; connector: string; aspsp: string; fetched_at: string | null }[];
     return rows.flatMap((r): AccountInfo[] => {
-        if (r.connector === "enablebanking" && r.aspsp === "paypal") return [{ id: r.id, kind: "paypal", fetchedAt: r.fetched_at }];
+        if (r.connector === "psd2" && r.aspsp === "paypal") return [{ id: r.id, kind: "paypal", fetchedAt: r.fetched_at }];
         if (r.connector === "fints" && r.kind === "giro") return [{ id: r.id, kind: "giro" }];
         if (r.connector === "fints" && r.kind === "credit_card") return [{ id: r.id, kind: "card" }];
         return [];

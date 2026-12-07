@@ -76,8 +76,11 @@ interface Table {
 }
 
 const SKIP_TABLES = new Set(["migrations", "sqlite_stat1", "sqlite_stat4"]);
-/** Columns compared in a section of their own: a bank account's opening balance is read since 0044. */
-const SKIP_COLUMNS: Record<string, string[]> = { accounts: ["opening_balance"] };
+/**
+ * Columns compared in a section of their own: a bank account's opening balance is read since 0044,
+ * the kind of a bank access says 'psd2' instead of 'enablebanking' since 0046.
+ */
+const SKIP_COLUMNS: Record<string, string[]> = { accounts: ["opening_balance"], bank_connections: ["connector"] };
 
 function readTables(db: Db): Map<string, Table> {
     const tables = new Map<string, Table>();
@@ -211,7 +214,9 @@ const banksBefore: Reader = (db) =>
 const banksAfter: Reader = (db) =>
     read(
         db,
-        `SELECT c.id, c.connector, CASE WHEN c.connector = 'fints' THEN json_array(f.blz, f.fints_url, f.bic) ELSE json_array(p.aspsp, p.country) END AS bank
+        // 0046: a PSD2 access says 'psd2' instead of 'enablebanking'
+        `SELECT c.id, CASE c.connector WHEN 'psd2' THEN 'enablebanking' ELSE c.connector END AS connector,
+                CASE WHEN c.connector = 'fints' THEN json_array(f.blz, f.fints_url, f.bic) ELSE json_array(p.aspsp, p.country) END AS bank
          FROM bank_connections c LEFT JOIN fints_connections f ON f.connection_id = c.id LEFT JOIN psd2_connections p ON p.connection_id = c.id`,
         (r) => r.id,
     );

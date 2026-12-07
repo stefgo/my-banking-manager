@@ -2,7 +2,7 @@
 // only in the state of the open dialog and in the request that carries them; the approval at the
 // bank comes back over /bank-callback, whose code and state never go into browser storage.
 
-import type { BankConnection, BankLogin } from "@mbm/shared";
+import type { BankConnection, Psd2Approvals } from "@mbm/shared";
 import { refreshBank } from "./bank";
 import { dateText } from "./format";
 import { ui } from "./ui";
@@ -62,9 +62,9 @@ export function consentText(until: string | null, now: number = Date.now()): { t
  * The approval to point out at a login: with several approvals (PayPal: one per account) the one
  * that ends first, named after its accounts; else as `consentText`. `names`: account id → name.
  */
-export function loginConsentText(login: Pick<BankLogin, "consentUntil" | "accountConsents">, names: ReadonlyMap<number, string>, now: number = Date.now()): { text: string; attn: boolean } | null {
-    const ends = login.accountConsents;
-    if (new Set(ends.map((e) => e.until)).size < 2) return consentText(ends[0]?.until ?? login.consentUntil, now);
+export function loginConsentText(approvals: Psd2Approvals, names: ReadonlyMap<number, string>, now: number = Date.now()): { text: string; attn: boolean } | null {
+    const ends = approvals.accountConsents;
+    if (new Set(ends.map((e) => e.until)).size < 2) return consentText(ends[0]?.until ?? approvals.consentUntil, now);
     const first = ends.reduce((a, b) => (Date.parse(b.until) < Date.parse(a.until) ? b : a));
     const t = consentText(first.until, now)!;
     const who = ends.filter((e) => e.until === first.until).map((e) => names.get(e.accountId)).filter(Boolean);
@@ -72,12 +72,15 @@ export function loginConsentText(login: Pick<BankLogin, "consentUntil" | "accoun
 }
 
 /** Several approvals with different ends: each account then shows its own. */
-export const hasSeveralConsents = (login: Pick<BankLogin, "accountConsents"> | null | undefined): boolean => new Set((login?.accountConsents ?? []).map((e) => e.until)).size > 1;
+export const hasSeveralConsents = (approvals: Pick<Psd2Approvals, "accountConsents"> | null | undefined): boolean => new Set((approvals?.accountConsents ?? []).map((e) => e.until)).size > 1;
+
+/** The approvals of the own login at a PSD2 access; null at a FinTS access or without an own login. */
+export const psd2Approvals = (c: BankConnection | null | undefined): Psd2Approvals | null => (c?.kind === "psd2" ? (c.myLogin?.psd2 ?? null) : null);
 
 export const isPsd2 = (c: Pick<BankConnection, "kind">): boolean => c.kind === "psd2";
 
 /** A PayPal access: its accounts get the rule drafts of the server (Regeln für PayPal). */
-export const isPaypalAccess = (c: Pick<BankConnection, "kind" | "psd2">): boolean => c.kind === "psd2" && c.psd2?.aspsp.toLowerCase() === "paypal";
+export const isPaypalAccess = (c: BankConnection): boolean => c.kind === "psd2" && c.psd2.aspsp.toLowerCase() === "paypal";
 
 /** Countries Enable Banking serves (EEA), German names; Germany first. */
 export const PSD2_COUNTRIES: { code: string; name: string }[] = [
@@ -110,7 +113,7 @@ export function afterConsent(c: BankConnection & { newAccounts: number }): void 
         ui.open({ kind: "bankSetup", connectionId: c.id, start: "accounts" });
         return;
     }
-    const until = c.myLogin?.consentUntil;
+    const until = psd2Approvals(c)?.consentUntil;
     ui.toast(`Freigabe bei ${c.name} erteilt${until ? `, gültig bis ${dateText(until.slice(0, 10))}` : ""}`);
     ui.close();
 }

@@ -74,10 +74,12 @@ bei jedem Aufruf vom Server, die Sitzung der Freigabe steht im versiegelten Konn
 dev:server` erwartet; `dev:full` bettet ihn ein. Images: `mbm-enablebanking` (allein, über den
 Socket) und eingebaut in `mbm-server-full`.
 
-- **Server:** Ein PSD2-Zugang ist ein Bankzugang mit `connector = 'enablebanking'`, `aspsp` und
-  `country` statt BLZ und FinTS-Adresse (Migration `0015`). Das Login hält Application-ID und
-  Schlüssel versiegelt in `sealed_credentials`, die Sitzung im Konnektor-Zustand und das Ende der
-  Freigabe in `consent_until`. Routen: `psd2Banks`, `createPsd2Connection`, `setPsd2Login`,
+- **Server:** Ein PSD2-Zugang ist ein Bankzugang mit `connector = 'psd2'`; `aspsp` und `country`
+  stehen in `psd2_connections` statt BLZ und FinTS-Adresse in `fints_connections`. Mit der Bank
+  spricht der Konnektor `enablebanking`. In der API ist ein Zugang eine Union über `kind` mit dem
+  Teil `fints` oder `psd2`, ebenso die Anmeldung. Das Login hält Application-ID und Schlüssel
+  versiegelt in `sealed_credentials`, die Sitzung im Konnektor-Zustand und die Freigaben in
+  `bank_consents`. Routen: `psd2Banks`, `createPsd2Connection`, `setPsd2Login`,
   `startConsent`, `completeConsent` (`routes/bank.ts`). Die Rückleitung geht nur auf
   `/bank-callback` der eigenen Adresse oder auf `https://localhost/bank-callback`. Eine offene
   Freigabe lebt 15 Minuten im Arbeitsspeicher, einmal verwendbar, nur für ihren Benutzer.
