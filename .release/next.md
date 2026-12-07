@@ -248,6 +248,8 @@ Nothing inside an HTML comment is published.
 - **Überweisung und ihr Auftrag:** Meldet die Bank einen Dauer- oder Terminauftrag nicht mehr, verweist die
   Überweisung, die ihn angelegt oder geändert hat, nicht mehr auf ihn, und „Zum Auftrag“ entfällt. Bisher
   führte der Knopf zu einem Auftrag, den es nicht mehr gab.
+- **Bereich auswählen ohne Textmarkierung:** Wählst du in der Umsatzliste mit gedrückter Umschalttaste einen
+  Bereich von Umsätzen aus, markiert der Browser den Text dazwischen nicht mehr mit.
 
 ### Änderungen an der API
 

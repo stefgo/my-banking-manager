@@ -60,6 +60,8 @@ export const TxRow = memo(function TxRow({ tx, idx, accountName, counterName, in
                 press.current = null;
                 if (!long) onClick(e, tx);
             }}
+            // Shift+click picks a range of rows; the browser would also select the text between them
+            onMouseDown={(e) => e.shiftKey && e.preventDefault()}
             onPointerDown={(e) => {
                 if (!onLongPress || e.pointerType === "mouse") return;
                 const timer = window.setTimeout(() => {
