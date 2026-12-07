@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import { FUNDING_SOURCES, routes, type FundingSource, type Transaction } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { useAction, useFundingCandidates, useTxById } from "../lib/queries";
-import { dateText, fmtSigned, shownParty, shownPurpose } from "../lib/format";
+import { dateText, fmtSigned, plural, shownParty, shownPurpose } from "../lib/format";
 import { SOURCE_NAME, SOURCE_TEXT } from "../lib/funding";
 import { ui } from "../lib/ui";
 import { Button, Hint, Modal } from "../components/common";
@@ -13,26 +13,42 @@ import { SkeletonRows } from "../components/Skeleton";
 const TOPICS = ["accounts", "transactions", "funding", "activity"] as const;
 const nameOf = (t: Transaction): string => shownParty(t) || shownPurpose(t) || "Umsatz";
 
-/** "Herkunft ändern": where the money of a payment came from. MBM keeps it and learns from it. */
-export function FundingSourceDialog({ txId }: { txId: number }) {
-    const tx = useTxById(txId);
+/**
+ * "Herkunft ändern", "Herkunft festlegen": where the money of a payment came from, or of several
+ * picked ones (`skipped`: picked bookings that cannot have one). MBM keeps it and learns from it.
+ */
+export function FundingSourceDialog({ txIds, skipped = 0 }: { txIds: number[]; skipped?: number }) {
+    const tx = useTxById(txIds.length === 1 ? txIds[0]! : null);
     const action = useAction();
     const now = tx?.funding?.role === "payment" ? tx.funding.source : null;
     const [picked, setPicked] = useState<FundingSource | null>(null);
     const chosen = picked ?? now;
-    if (!tx) return null;
+    if (txIds.length === 1 && !tx) return null;
     const submit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!chosen) return;
-        const ok = await action.succeeds(() => call(routes.setFundingSource, { params: { id: tx.id }, body: { source: chosen } }), { topics: [...TOPICS], ok: `Herkunft „${SOURCE_NAME[chosen]}“ festgelegt` });
+        const name = `Herkunft „${SOURCE_NAME[chosen]}“`;
+        const ok = tx
+            ? await action.succeeds(() => call(routes.setFundingSource, { params: { id: tx.id }, body: { source: chosen } }), { topics: [...TOPICS], ok: `${name} festgelegt` })
+            : await action.succeeds(() => call(routes.setFundingSources, { body: { ids: txIds, source: chosen } }), {
+                  topics: [...TOPICS],
+                  ok: (r) => `${name} für ${plural(r.set, "Zahlung", "Zahlungen")} festgelegt${r.skipped.length ? `, ${r.skipped.length} übersprungen` : ""}`,
+              });
         if (ok) ui.close();
     };
     return (
-        <Modal title="Herkunft ändern" onClose={() => ui.close()}>
+        <Modal title={now ? "Herkunft ändern" : "Herkunft festlegen"} onClose={() => ui.close()}>
             <form className="form-grid" style={{ maxWidth: "none", gap: 16 }} onSubmit={submit} noValidate>
-                <p className="muted">
-                    {nameOf(tx)} · {dateText(tx.bookingDate)} · <b className="amt">{fmtSigned(tx.amount)}</b>. Woher kam das Geld? MBM bucht danach und lernt aus deiner Wahl.
-                </p>
+                {tx ? (
+                    <p className="muted">
+                        {nameOf(tx)} · {dateText(tx.bookingDate)} · <b className="amt">{fmtSigned(tx.amount)}</b>. Woher kam das Geld? MBM bucht danach und lernt aus deiner Wahl.
+                    </p>
+                ) : (
+                    <p className="muted">
+                        {plural(txIds.length, "Zahlung", "Zahlungen")}: Woher kam das Geld? Die Wahl gilt für jede, MBM bucht danach und lernt daraus.
+                        {skipped > 0 && <> {plural(skipped, "ausgewählter Umsatz wird", "ausgewählte Umsätze werden")} übersprungen: keine Zahlung, vorgemerkt, verknüpft oder in einem Konto ohne Zuordner.</>}
+                    </p>
+                )}
                 <div className="kind-list" role="radiogroup" aria-label="Herkunft">
                     {FUNDING_SOURCES.map((s) => (
                         <button key={s} type="button" role="radio" aria-checked={s === chosen} className={`bank-item ${s === chosen ? "on" : ""}`} onClick={() => setPicked(s)}>

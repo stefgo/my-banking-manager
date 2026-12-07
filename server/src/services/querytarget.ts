@@ -11,7 +11,7 @@ import { getSlot } from "./categories.js";
  * (they never read stored results); the list passes the whole booking.
  */
 export type QueryBooking = Pick<Booking, "accountId" | "bookingDate" | "amount" | "counterpartyName" | "ultimateParty" | "counterpartyIban" | "remittance" | "bookingText"> &
-    Partial<Pick<Booking, "recordDate" | "mandateId" | "counter" | "declined" | "paidId" | "paidById">>;
+    Partial<Pick<Booking, "recordDate" | "mandateId" | "counter" | "declined" | "status" | "paidId" | "paidById">>;
 
 /** What the search reads besides the booking: its category, the texts shown instead of the bank's, and its state for the user. */
 export interface QueryState {
@@ -89,6 +89,7 @@ export function queryTargets(db: Db): (b: QueryBooking, state?: QueryState) => T
             autoLinked: isAutoLinked(counter),
             settled: counter !== null && settlementOf({ accountId: b.accountId, counter }) !== null,
             declined: (b.declined ?? null) !== null,
+            pending: b.status === "pending",
             paid: (b.paidId ?? null) !== null || (b.paidById ?? null) !== null,
             origin: state.funding?.source ?? null,
             fundingOpen: !!state.funding && (state.funding.open || state.funding.stale),

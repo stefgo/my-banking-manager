@@ -43,6 +43,7 @@ import { transactionViews } from "./0045-transaction-views.js";
 import { connectorKind } from "./0046-connector-kind.js";
 import { transferOrders } from "./0047-transfer-orders.js";
 import { unusedColumns } from "./0048-unused-columns.js";
+import { fundingExternal } from "./0049-funding-external.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -2097,5 +2098,116 @@ describe("0048-unused-columns", () => {
         expect(names).not.toContain("currency");
         expect(db.prepare("SELECT id, source, amount, record_amount FROM live_transactions").all()).toEqual([{ id: 1, source: "bank", amount: -500, record_amount: -500 }]);
         expect(db.prepare("SELECT balance FROM account_balances WHERE account_id = 1").get()).toEqual({ balance: 5000 });
+    });
+});
+
+describe("0049-funding-external", () => {
+    let db: Database.Database;
+    const T1 = "2026-11-05T10:00:00Z";
+    const indexes = () => (db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'funding_decisions' AND sql IS NOT NULL ORDER BY name").all() as { name: string }[]).map((r) => r.name);
+    let indexesBefore: string[];
+
+    beforeEach(() => {
+        db = before(fundingExternal);
+        const booking = (id: number, account: number, source: string, amount: number, name: string, over = "") =>
+            `INSERT INTO transaction_records (id, account_id, source, status, booking_date, amount, counterparty_name, first_seen_at${over ? ", " + over.split("=")[0] : ""})
+                 VALUES (${id}, ${account}, '${source}', 'booked', '2026-11-02', ${amount}, '${name}', '${T0}'${over ? ", " + over.split("=")[1] : ""});
+             INSERT INTO transactions (id, account_id, record_id, booking_date, amount, created_by) VALUES (${id}, ${account}, ${id}, '2026-11-02', ${amount}, ${source === "counter" ? 1 : "NULL"});`;
+        db.exec(`
+            INSERT INTO users (id, name, created_at) VALUES (1, 'Anna', '${T0}');
+            INSERT INTO bank_connections (id, name, connector, bank_name, icon, color, created_at) VALUES (1, 'Bank', 'fints', 'Beispielbank', 'landmark', 'red', '${T0}');
+            INSERT INTO fints_connections (connection_id, blz, fints_url) VALUES (1, '12030000', 'https://fints.example.invalid/');
+            INSERT INTO accounts (id, connection_id, external_id, kind, name, currency, icon, color, position, created_at) VALUES
+                (1, 1, 'W', 'giro', 'Wallet', 'EUR', 'wallet', 'blue', 0, '${T0}');
+            INSERT INTO accounts (id, connection_id, external_id, kind, name, currency, icon, color, position, created_at, closed_on) VALUES
+                (2, 1, 'C', 'giro', 'Alt', 'EUR', 'wallet', 'blue', 1, '${T0}', '2026-11-30');
+            INSERT INTO balance_points (account_id, day, amount, fetched_at) VALUES (1, '2026-11-01', 10000, '${T0}'), (2, '2026-11-01', 0, '${T0}');
+            INSERT INTO categories (id, name, icon, color, position, excluded_from_stats) VALUES (1, 'Umbuchung', 'tag', 'gray', 0, 1), (2, 'Einkauf', 'tag', 'green', 1, 0);
+            ${booking(1, 1, "bank", -5000, "Gutscheinladen")}
+            ${booking(2, 1, "counter", 5000, "Unbekannt")}
+            ${booking(3, 1, "bank", -2750, "Gartenwelt", "declined='rejected'")}
+            ${booking(4, 1, "bank", 900, "Gartenwelt", "refund=1")}
+            ${booking(5, 1, "matcher", -900, "Gartenwelt")}
+            ${booking(6, 1, "counter", 2750, "Unbekannt")}
+            ${booking(7, 1, "bank", 2000, "Freund")}
+            ${booking(8, 1, "counter", -2000, "Unbekannt")}
+            ${booking(9, 1, "bank", -1000, "Möbelhaus")}
+            ${booking(10, 1, "matcher", 1000, "Möbelhaus")}
+            ${booking(11, 2, "bank", -400, "Kiosk")}
+            ${booking(12, 2, "counter", 400, "Unbekannt")}
+            INSERT INTO transaction_links (kind, from_id, to_id, created, origin, created_at) VALUES
+                ('counter', 2, 1, 1, 'user', '${T1}'), ('counter', 5, 4, 1, 'matcher', '${T0}'), ('counter', 6, 3, 1, 'user', '${T1}'),
+                ('counter', 8, 7, 1, 'user', '${T1}'), ('counter', 10, 9, 1, 'matcher', '${T0}'), ('counter', 12, 11, 1, 'user', '${T1}');
+            INSERT INTO funding_decisions (id, account_id, source, made_by, confidence, model_version, created_at, changed_at) VALUES
+                (1, 1, 'settled', 'auto', 1000, 2, '${T0}', '${T0}'), (2, 1, 'credit', 'auto', 950, 2, '${T0}', '${T0}');
+            INSERT INTO funding_decision_members (decision_id, transaction_id, role, active) VALUES
+                (1, 3, 'payment', 1), (1, 4, 'refund', 1), (1, 5, 'entry', 1), (2, 9, 'payment', 1), (2, 10, 'entry', 1);
+            INSERT INTO transaction_categories (transaction_id, category_id, amount, source) VALUES
+                (2, 1, 5000, 'auto'), (5, 1, -900, 'auto'), (8, 1, -2000, 'auto'), (10, 2, 1000, 'manual'), (1, 2, -5000, 'manual');
+        `);
+        indexesBefore = indexes();
+        applyMigration(db, fundingExternal);
+    });
+    afterEach(() => db.close());
+
+    const decisions = () => db.prepare("SELECT id, source, state, made_by AS by, user_id AS user, created_at AS at FROM funding_decisions ORDER BY id").all();
+    const members = (id: number) => db.prepare("SELECT transaction_id AS tx, role, active FROM funding_decision_members WHERE decision_id = ? ORDER BY transaction_id").all(id);
+
+    it("lets a decision say 'external' and keeps every decision, its indexes and its counter", () => {
+        expect(indexes()).toEqual(indexesBefore);
+        expect(db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'funding_decisions'").get()).toEqual({ seq: 4 });
+        expect(db.prepare("SELECT count(*) AS n FROM funding_decisions").get()).toEqual({ n: 4 });
+        expect(() => db.exec("UPDATE funding_decisions SET source = 'nowhere' WHERE id = 1")).toThrow();
+        expect(db.pragma("foreign_key_check")).toEqual([]);
+    });
+
+    it("turns a settlement by hand at a payment into the user's decision 'external', with the refunds of its decision", () => {
+        expect(decisions()).toEqual([
+            { id: 1, source: "settled", state: "replaced", by: "auto", user: null, at: T0 },
+            { id: 2, source: "credit", state: "active", by: "auto", user: null, at: T0 },
+            { id: 3, source: "external", state: "active", by: "user", user: 1, at: T1 },
+            { id: 4, source: "external", state: "active", by: "user", user: 1, at: T1 },
+        ]);
+        expect(members(3)).toEqual([
+            { tx: 1, role: "payment", active: 1 },
+            { tx: 2, role: "entry", active: 1 },
+        ]);
+        // The settlement of the refund comes along; the old decision keeps its bookings, inactive
+        expect(members(4)).toEqual([
+            { tx: 3, role: "payment", active: 1 },
+            { tx: 4, role: "refund", active: 1 },
+            { tx: 5, role: "entry", active: 1 },
+            { tx: 6, role: "entry", active: 1 },
+        ]);
+        expect(members(1)).toEqual([
+            { tx: 3, role: "payment", active: 0 },
+            { tx: 4, role: "refund", active: 0 },
+        ]);
+        expect(db.prepare("SELECT from_id AS id, origin FROM transaction_links ORDER BY from_id").all()).toEqual([
+            { id: 2, origin: "matcher" },
+            { id: 5, origin: "matcher" },
+            { id: 6, origin: "matcher" },
+            { id: 8, origin: "user" },
+            { id: 10, origin: "matcher" },
+            { id: 12, origin: "user" },
+        ]);
+        expect(db.prepare("SELECT id, source, counterparty_name AS name FROM transaction_records WHERE id IN (2, 6, 8, 12) ORDER BY id").all()).toEqual([
+            { id: 2, source: "matcher", name: "Gutscheinladen" },
+            { id: 6, source: "matcher", name: "Gartenwelt" },
+            { id: 8, source: "counter", name: "Unbekannt" },
+            { id: 12, source: "counter", name: "Unbekannt" },
+        ]);
+        expect(db.prepare("SELECT id, amount, booking_date AS day FROM transactions WHERE id IN (2, 6) ORDER BY id").all()).toEqual([
+            { id: 2, amount: 5000, day: "2026-11-02" },
+            { id: 6, amount: 2750, day: "2026-11-02" },
+        ]);
+    });
+
+    it("takes a category left out of figures from the matcher's bookings and keeps any other", () => {
+        expect(db.prepare("SELECT transaction_id AS tx, category_id AS cat FROM transaction_categories ORDER BY transaction_id").all()).toEqual([
+            { tx: 1, cat: 2 },
+            { tx: 8, cat: 1 },
+            { tx: 10, cat: 2 },
+        ]);
     });
 });

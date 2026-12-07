@@ -122,7 +122,7 @@ const ACCOUNT_SEEDS: AccountSeed[] = [
     { id: 2, kind: "credit_card", connectionId: 1, name: "Kreditkarte", icon: "credit-card", color: "violet", groupId: 2, position: 1, iban: null, cardNumber: "4910 •••• •••• 1234", start: 0 },
     // Most PayPal payments come from the current account. The purchase with "Später bezahlen" has no
     // booking for its credit yet, so the opening balance holds it, as the server's alignment does;
-    // less the settled payment at Bohnenglück, which the server moves out of it
+    // less the payment at Bohnenglück from another source, which the server moves out of it
     { id: 6, kind: "giro", connectionId: 2, name: "PayPal", icon: "wallet", color: "sky", groupId: 2, position: 2, iban: null, cardNumber: null, start: 8900 - 1290 },
     { id: 4, kind: "other", connectionId: null, name: "Bargeld", icon: "banknote", color: "green", groupId: 2, position: 3, iban: null, cardNumber: null, start: 15000 },
     { id: 3, kind: "savings", connectionId: 1, name: "Tagesgeld", icon: "piggy-bank", color: "teal", groupId: 3, position: 0, iban: "DE89370400440532013000", cardNumber: null, start: 1200000 },
@@ -416,9 +416,9 @@ book({ account: GIRO, date: "2026-11-19", amount: -1890, name: "Pizzeria Da Marc
 // PayPal over PSD2: no purpose, the counterparty's e-mail in its place, the PayPal transaction number as bank reference
 const paypal = (date: string, amount: number, name: string, email: string, category: string | null, bookingText: string, ref: string, marks: Pick<Booking, "declined" | "refund"> = {}) =>
     book({ account: PAYPAL, date, amount, name, remittance: email, category, bookingText, refs: { bankReference: ref }, ...marks });
-// A payment PayPal reported as rejected, or a refund: MBM settles it in the balance, with the counterparty of the booking
+// A payment PayPal reported as rejected, or a refund: MBM settles it in the balance, with the counterparty of the booking and without a category
 const settle = (t: Transaction | null) =>
-    t && book({ account: PAYPAL, date: t.bookingDate, amount: -t.amount, name: t.counterpartyName, remittance: t.remittance, category: "Umbuchung", bookingText: "Ausgleich", counterOf: t.id });
+    t && book({ account: PAYPAL, date: t.bookingDate, amount: -t.amount, name: t.counterpartyName, remittance: t.remittance, category: null, bookingText: "Ausgleich", counterOf: t.id });
 paypal("2026-08-14", -1999, "Spielwerkstatt Holzwurm", "verkauf@holzwurm.example", "Online-Handel", "Zahlung", "1AB23456CD789012E");
 paypal("2026-09-03", -4590, "Kartenhaus Tickets", "tickets@kartenhaus.example", "Konzerte & Events", "Zahlung", "2BC34567DE890123F");
 paypal("2026-10-05", -8900, "Möbelhaus Eichenhain", "kontakt@eichenhain.example", "Online-Handel", "Zahlung", "6FA78901BC234567K");
@@ -433,8 +433,12 @@ book({ account: PAYPAL, date: "2026-11-04", amount: -8900, name: "PayPal (Europe
 const roastery = paypal("2026-11-15", -1290, "Rösterei Bohnenglück", "hallo@bohnenglueck.example", "Freizeit", "Zahlung", "5EF67890AB123456J");
 // Paid later, but neither the repayment nor a credit is there yet: the bank's balance lacks it (see reconciliation)
 paypal("2026-10-30", -3480, "Fahrradladen Speiche", "service@speiche.example", "Freizeit", "Zahlung", "AB12CD34EF56GH78P");
-// Paid with a voucher: no debit anywhere, settled with an unknown booking
-if (roastery) book({ account: PAYPAL, date: "2026-11-15", amount: 1290, name: "Unbekannt", remittance: roastery.remittance, category: "Umbuchung", bookingText: "Ausgleich", counterOf: roastery.id });
+// Paid with a voucher: no debit anywhere; the user set the origin "Andere Quelle", MBM settles it
+const voucher = roastery && book({ account: PAYPAL, date: "2026-11-15", amount: 1290, name: roastery.counterpartyName, remittance: roastery.remittance, category: null, bookingText: "Ausgleich", counterOf: roastery.id });
+if (voucher && roastery) {
+    voucher.source = "matcher";
+    for (const t of [voucher, roastery]) t.counter = { ...t.counter!, origin: "matcher" };
+}
 
 // ---------- Origin of payments ----------
 // What the matcher decided about the PayPal bookings (plans/herkunft-zuordner.md): the two refunded
@@ -443,7 +447,7 @@ if (roastery) book({ account: PAYPAL, date: "2026-11-15", amount: 1290, name: "U
 const byRef = (ref: string) => transactions.find((t) => t.bankReference === ref);
 const settlingOf = (t: Transaction | undefined) => transactions.find((x) => x.counter?.transactionId === t?.id && x.accountId === t?.accountId && settlementOf(x) === "entry");
 const eichenhain = byRef("6FA78901BC234567K");
-const credit = eichenhain && book({ account: PAYPAL, date: eichenhain.bookingDate, amount: -eichenhain.amount, name: eichenhain.counterpartyName, remittance: eichenhain.remittance, category: "Umbuchung", bookingText: "Kredit", counterOf: eichenhain.id });
+const credit = eichenhain && book({ account: PAYPAL, date: eichenhain.bookingDate, amount: -eichenhain.amount, name: eichenhain.counterpartyName, remittance: eichenhain.remittance, category: null, bookingText: "Kredit", counterOf: eichenhain.id });
 // The matcher booked the credit
 if (credit && eichenhain) {
     credit.source = "matcher";
@@ -463,6 +467,8 @@ interface FundingFixture {
     alternatives: FundingCaseView["alternatives"];
     /** A proposal the matcher left open. */
     open?: boolean;
+    /** Decided by the user; by default the matcher. */
+    madeBy?: "auto" | "user";
 }
 const fundingFixtures: FundingFixture[] = [
     {
@@ -560,12 +566,27 @@ const fundingFixtures: FundingFixture[] = [
             { source: "debit", probability: 0.01 },
         ],
     },
+    {
+        // Paid with a voucher: the user said so ("Andere Quelle"), MBM settles the payment
+        id: 5,
+        payment: byRef("5EF67890AB123456J"),
+        refunds: [],
+        repayment: undefined,
+        source: "external",
+        probability: 1,
+        priorOnly: false,
+        fresh: null,
+        madeBy: "user",
+        points: [],
+        repaymentPoints: [],
+        alternatives: [],
+    },
 ];
 for (const d of fundingFixtures) {
     const common: Omit<TxFunding, "role"> = {
         decisionId: d.id,
         source: d.source,
-        madeBy: "auto",
+        madeBy: d.madeBy ?? "auto",
         level: "sure",
         open: d.open ?? false,
         stale: false,
@@ -589,7 +610,7 @@ export function fundingOverview(accountId: number): FundingOverview {
         refundIds: d.refunds.map((t) => t.id),
         repaymentId: d.repayment?.id ?? null,
         source: d.source,
-        madeBy: "auto" as const,
+        madeBy: d.madeBy ?? ("auto" as const),
         level: "sure" as const,
         probability: d.probability,
         open: d.open ?? false,
@@ -754,6 +775,8 @@ export const accounts: Account[] = ACCOUNT_SEEDS.map((s) => {
         // Offline accounts, and PayPal: the server lets its accounts take counter bookings
         acceptsCounters: s.connectionId === null || s.id === PAYPAL,
         unproven: reconciliation(s.id).unproven,
+        // The matcher works on PayPal: it decided there (and its balance has a gap)
+        fundingActive: s.connectionId !== null && (s.id === PAYPAL || reconciliation(s.id).unproven > 0),
         // Every fetch brought a balance: nothing booked since
         bankBalance: s.connectionId === null ? null : { day: TODAY, fetchedAt: at(TODAY), laterCount: 0, laterSum: 0 },
     };
@@ -1318,14 +1341,12 @@ const PAID_SEARCH = "konto:gleich gegenseite:{haendler} betrag:gegen abstand>=-1
 /** The rule drafts of the PayPal account, as services/paypal.ts makes them. */
 export function paypalTemplates(accountId: number): PaypalTemplates {
     const name = accounts.find((a) => a.id === accountId)!.name;
-    const categoryId = cat("Umbuchung");
     return {
         templates: [
             {
                 key: "debits",
                 name: `${name}: Lastschriften`,
                 query: "gegenseite:paypal <-0 mandat:",
-                categoryId,
                 accountIds: null,
                 extracts: [{ id: "a", input: { field: "remittance" }, type: "pattern", pattern: "Ihr Einkauf bei {haendler:wort}" }],
                 link: null,
@@ -1336,14 +1357,13 @@ export function paypalTemplates(accountId: number): PaypalTemplates {
                 key: "card",
                 name: `${name}: Kreditkarte`,
                 query: "paypal",
-                categoryId,
                 accountIds: [],
                 extracts: [{ id: "a", input: { field: "party" }, type: "pattern", pattern: "PAYPAL \\*{haendler:wort}" }],
                 link: null,
                 create: { accountId, matchQuery: PAID_SEARCH },
                 gap: "accounts",
             },
-            { key: "payouts", name: `${name}: Auszahlungen`, query: 'umsatzart:"Auszahlung auf Bankkonto"', categoryId, accountIds: [accountId], extracts: [], link: { query: "konto:anders gegenseite:paypal abstand>=0 abstand<=8" }, create: null, gap: null },
+            { key: "payouts", name: `${name}: Auszahlungen`, query: 'umsatzart:"Auszahlung auf Bankkonto"', accountIds: [accountId], extracts: [], link: { query: "konto:anders gegenseite:paypal abstand>=0 abstand<=8" }, create: null, gap: null },
         ],
         rules: rules.filter((r) => r.create?.accountId === accountId).map((r) => r.id),
     };

@@ -67,14 +67,12 @@ describe("the rule drafts", () => {
     });
 
     it("book in the PayPal account, with the gaps the user fills in", async () => {
-        const umbuchung = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.name === "Umbuchung")!.id;
         const { templates: list, rules } = (await templates(paypal)).body;
         expect(list).toEqual([
             {
                 key: "debits",
                 name: "PayPal: Lastschriften",
                 query: "gegenseite:paypal <-0 mandat:",
-                categoryId: umbuchung,
                 accountIds: null,
                 extracts: [{ id: "a", input: { field: "remittance" }, type: "pattern", pattern: "Ihr Einkauf bei {haendler:wort}" }],
                 link: null,
@@ -85,7 +83,6 @@ describe("the rule drafts", () => {
                 key: "card",
                 name: "PayPal: Kreditkarte",
                 query: "paypal",
-                categoryId: umbuchung,
                 accountIds: [],
                 extracts: [{ id: "a", input: { field: "party" }, type: "pattern", pattern: "PAYPAL \\*{haendler:wort}" }],
                 link: null,
@@ -96,7 +93,6 @@ describe("the rule drafts", () => {
                 key: "payouts",
                 name: "PayPal: Auszahlungen",
                 query: 'umsatzart:"Auszahlung auf Bankkonto"',
-                categoryId: umbuchung,
                 accountIds: [paypal],
                 extracts: [],
                 link: { query: "konto:anders gegenseite:paypal abstand>=0 abstand<=8" },
@@ -115,17 +111,6 @@ describe("the rule drafts", () => {
         const saved = await api<Rule>("POST", "/api/rules", { query: `${debits!.query}M1`, extracts: debits!.extracts, create: debits!.create });
         expect(saved.status).toBe(200);
         expect((await templates(paypal)).body.rules).toEqual([saved.body.id]);
-    });
-
-    it("preselect the first category left out of figures, depth first, or none", async () => {
-        const cats = (await api<CategoryList>("GET", "/api/categories")).body.items;
-        db().prepare("UPDATE categories SET excluded_from_stats = 0").run();
-        expect((await templates(paypal)).body.templates.map((d) => d.categoryId)).toEqual([null, null, null]);
-        // A subcategory of the first top-level category comes before a later top-level one
-        const top = cats.filter((c) => c.parentId === null).sort((a, b) => a.position - b.position);
-        const child = cats.find((c) => c.parentId === top[0]!.id)!;
-        db().prepare("UPDATE categories SET excluded_from_stats = 1 WHERE id IN (?, ?)").run(child.id, top[1]!.id);
-        expect((await templates(paypal)).body.templates[0]!.categoryId).toBe(child.id);
     });
 
     it("carry the account's name", async () => {

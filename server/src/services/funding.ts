@@ -1,7 +1,8 @@
 // The origin of payments (plans/herkunft-zuordner.md): runs the matcher of `@mbm/shared` on the
 // bookings of an account, keeps its decisions in funding_decisions and books what follows from them:
-// a credit at a purchase paid later, a settlement at a refunded payment and at each refund. It
-// replaces the fixed settling of migration 0033, whose result is its start knowledge.
+// a credit at a purchase paid later, a settlement at a refunded payment, at one paid from another
+// source and at each refund. It replaces the fixed settling of migration 0033, whose result is its
+// start knowledge. Its bookings have no category and never count in figures.
 //
 // - What the user decided stays as it is; what the user threw out is never chosen again.
 // - A run changes its own decisions only as `reassess` allows; bookings follow the decisions, the
@@ -23,7 +24,9 @@ import {
     type FundingResult,
     type FundingSettings,
     type FundingSettingsData,
+    type FundingSkipReason,
     type FundingSource,
+    type FundingSourcesResponse,
     type FundingSummary,
     learnWeights,
     levelOf,
@@ -39,7 +42,7 @@ import {
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, notFound } from "../http/errors.js";
-import { neutralCategory } from "./categories.js";
+import { getAccount } from "./accounts.js";
 import { clearCase, notEntry, readDecisions, setDecisionState, setEntry, writeCase, type FundingDecision } from "./fundingstore.js";
 import { readBookings, readBookingsById, type Booking } from "./bookingview.js";
 import { counterOf } from "./linkstore.js";
@@ -353,9 +356,8 @@ export function runAccountFunding(db: Db, accountId: number, today = todayIso())
             if (e!.text !== text) relabel.run(text, e!.id);
         }
         for (const e of pool) removeFundingEntry(db, e.id);
-        const categoryId = missing.length ? neutralCategory(db) : null;
         let booked = 0;
-        for (const w of missing) if (insertFundingEntry(db, w.forId, w.kind, w.decision, categoryId) !== null) booked++;
+        for (const w of missing) if (insertFundingEntry(db, w.forId, w.kind, w.decision) !== null) booked++;
 
         return {
             cases: result.cases.length,
@@ -426,18 +428,64 @@ function keptFeatures(d: FundingDecision | undefined, keep: { source: boolean; r
     return out;
 }
 
-/** "Herkunft ändern": the money of payment `paymentId` came from `source`. */
+/** Why the origin of booking `p` cannot be set; null if it can. */
+function sourceBlocker(db: Db, p: Booking): FundingSkipReason | null {
+    if (p.amount >= 0 || p.transfer !== null || p.refund) return "not_payment";
+    if (p.status === "pending") return "pending";
+    // Linked to something else than a booking of the matcher: the link says where the money went
+    if (p.counter && p.counter.origin !== "matcher") return "has_counter";
+    if (!getAccount(db, p.accountId).fundingActive) return "inactive";
+    return null;
+}
+
+const SOURCE_REFUSALS: Record<FundingSkipReason, () => Error> = {
+    not_found: () => notFound("Umsatz"),
+    not_payment: () => badRequest("Die Herkunft lässt sich nur bei einer Zahlung festlegen.", "not_payment"),
+    pending: () => badRequest("Bei einer vorgemerkten Zahlung lässt sich die Herkunft erst festlegen, wenn sie gebucht ist.", "pending"),
+    has_counter: () => badRequest("Diese Zahlung ist mit einem anderen Umsatz verknüpft. Trenne die Verknüpfung zuerst.", "has_counter"),
+    inactive: () => badRequest("In diesem Konto arbeitet der Zuordner nicht, die Herkunft lässt sich hier nicht festlegen.", "inactive"),
+};
+
+/** Writes the user's decision that the money of payment `p` came from `source`; the run is the caller's. */
+function decideSource(db: Db, p: Booking, source: FundingSource, userId: number | null): void {
+    const d = activeDecision(db, p.accountId, "payment", p.id);
+    const refundIds = d?.refundIds ?? [];
+    const repaymentId = source === "credit" ? (d?.repaymentId ?? null) : null;
+    // Not paid later: its repayment was none of its own either
+    takeOut(db, d, [...(d && d.source !== source ? [SOURCE] : []), ...(d?.repaymentId && repaymentId === null ? [repaymentOf(d.repaymentId)] : [])]);
+    insertUserDecision(db, p.accountId, { paymentId: p.id, refundIds, repaymentId, source }, keptFeatures(d, { source: true, repayment: repaymentId !== null, refunds: refundIds }), userId);
+}
+
+/** "Herkunft ändern", "Herkunft festlegen": the money of payment `paymentId` came from `source`. */
 export function setFundingSource(db: Db, paymentId: number, source: FundingSource, userId: number | null): FundingRunSummary | null {
     const p = requireDelivered(db, paymentId);
-    if (p.amount >= 0 || p.transfer !== null) throw badRequest("Die Herkunft lässt sich nur bei einer Zahlung festlegen.", "not_payment");
+    const blocker = sourceBlocker(db, p);
+    if (blocker) throw SOURCE_REFUSALS[blocker]();
     return db.transaction(() => {
-        const d = activeDecision(db, p.accountId, "payment", paymentId);
-        const refundIds = d?.refundIds ?? [];
-        const repaymentId = source === "credit" ? (d?.repaymentId ?? null) : null;
-        // Not paid later: its repayment was none of its own either
-        takeOut(db, d, [...(d && d.source !== source ? [SOURCE] : []), ...(d?.repaymentId && repaymentId === null ? [repaymentOf(d.repaymentId)] : [])]);
-        insertUserDecision(db, p.accountId, { paymentId, refundIds, repaymentId, source }, keptFeatures(d, { source: true, repayment: repaymentId !== null, refunds: refundIds }), userId);
+        decideSource(db, p, source, userId);
         return runAccountFunding(db, p.accountId);
+    })();
+}
+
+/** "Herkunft …" for a selection: sets `source` for each payment of `ids` that can have one, then runs each account once. */
+export function setFundingSources(db: Db, ids: readonly number[], source: FundingSource, userId: number | null): FundingSourcesResponse {
+    const unique = [...new Set(ids)];
+    const found = new Map(readBookingsById(db, unique).map((b) => [b.id, b]));
+    const skipped: FundingSourcesResponse["skipped"] = [];
+    const accounts = new Set<number>();
+    return db.transaction(() => {
+        for (const id of unique) {
+            const p = found.get(id);
+            const blocker = !p || p.deletedAt !== null || madeInMbm(p.source) ? "not_found" : sourceBlocker(db, p);
+            if (blocker) {
+                skipped.push({ id, reason: blocker });
+                continue;
+            }
+            decideSource(db, p!, source, userId);
+            accounts.add(p!.accountId);
+        }
+        for (const accountId of accounts) runAccountFunding(db, accountId);
+        return { set: unique.length - skipped.length, skipped };
     })();
 }
 

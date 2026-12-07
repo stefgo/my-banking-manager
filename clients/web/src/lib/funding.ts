@@ -9,6 +9,7 @@ export const SOURCE_NAME: Record<FundingSource, string> = {
     credit: "Später bezahlen",
     balance: "Guthaben",
     debit: "Abbuchung",
+    external: "Andere Quelle",
     settled: "Erstattet, Herkunft offen",
 };
 
@@ -17,6 +18,8 @@ export const SOURCE_TEXT: Record<FundingSource, string> = {
     credit: "Bezahlt mit „Später bezahlen“. MBM bucht am Kauf einen Kredit über den Betrag, die Rückzahlung tilgt ihn. Erstattungen tilgen den Kredit, MBM gleicht sie aus.",
     balance: "Bezahlt aus dem Guthaben. MBM bucht nichts dazu: Zahlung und Erstattungen bewegen das Guthaben wirklich.",
     debit: "Abgebucht vom Girokonto oder von der Karte. Die Gegenbuchung kommt von der Regel für die Abbuchung, MBM bucht nichts dazu.",
+    external:
+        "Bezahlt aus einer Quelle, die MBM nicht abruft: ein Gutschein, eine andere Karte, ein Konto außerhalb von MBM oder die Zeit vor deinen ersten Umsätzen. MBM gleicht die Zahlung und jede Erstattung im Saldo aus.",
     settled: "Das Geld kam zurück, woher es kam, ist offen. MBM gleicht die Zahlung und jede Erstattung im Saldo aus, wie bisher.",
 };
 

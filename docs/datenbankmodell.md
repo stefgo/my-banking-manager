@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0048-unused-columns`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0049-funding-external`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -574,7 +574,7 @@ jedem Paar.
 | `from_id` | INTEGER | `NOT NULL` `→ transactions CASCADE` | `counter`: die Seite, die MBM angelegt hat, sonst die kleinere Kennung. `return`: die Rücklastschrift. `paid`: die Gegenbuchung. |
 | `to_id` | INTEGER | `NOT NULL` `→ transactions CASCADE` | Die andere Seite, die zurückgegebene Buchung bzw. die Zahlung. |
 | `created` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | `counter`: 1, wenn MBM `from_id` als Gegenbuchung oder Ausgleich angelegt hat. Nur diese Seite folgt der anderen und geht mit ihr. 0: zwei Buchungen verknüpft, die es schon gab. |
-| `origin` | TEXT | `CHECK user / auto / rule / matcher` | `counter`: von Hand verknüpft oder angelegt (auch ein Ausgleich von Hand), von MBM gefunden, durch eine Regel, oder Kredit bzw. Ausgleich des Zuordners. NULL bei den anderen Arten. |
+| `origin` | TEXT | `CHECK user / auto / rule / matcher` | `counter`: von Hand verknüpft oder angelegt (auch ein Ausgleich von Hand aus der Zeit vor 0049), von MBM gefunden, durch eine Regel, oder Kredit bzw. Ausgleich des Zuordners. NULL bei den anderen Arten. |
 | `rule_id` | INTEGER | `→ rules SET NULL` | `counter`: die Regel, deren Aktion „Mit Gegenbuchung verknüpfen“ das Paar verknüpft oder „Gegenbuchung anlegen“ die Gegenbuchung angelegt hat; NULL: keine oder gelöscht (`origin` bleibt `rule`). |
 | `edited` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | `counter` mit `created = 1`: 1, sobald ein Benutzer die angelegte Gegenbuchung geändert hat (Betrag, Tag, Texte, Kategorie). Dann bleibt sie bei einer Rücklastschrift stehen und bekommt keine Zahlung. |
 | `paid_released` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | `counter` mit `created = 1`: 1, wenn der Benutzer die Zahlung der Gegenbuchung gelöst hat; die Suche ordnet ihr keine mehr zu. |
@@ -675,7 +675,7 @@ für jeden Ausgleich, den 0033 oder ein Abruf seitdem angelegt hatte, eine Entsc
 | --- | --- | --- | --- |
 | `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `account_id` | INTEGER | `NOT NULL` `→ accounts CASCADE` |  |
-| `source` | TEXT | `CHECK credit / balance / debit / settled` | Herkunft: Kredit, Guthaben, Abbuchung, erstattet mit offener Herkunft. NULL nur, wenn eine Rückzahlung ausdrücklich zu keinem Kauf gehört. |
+| `source` | TEXT | `CHECK credit / balance / debit / external / settled` | Herkunft: Kredit, Guthaben, Abbuchung, eine andere Quelle (seit 0049), erstattet mit offener Herkunft. NULL nur, wenn eine Rückzahlung ausdrücklich zu keinem Kauf gehört. |
 | `state` | TEXT | `NOT NULL` `DEFAULT active` `CHECK active / rejected / replaced` | Gilt; vom Benutzer verworfen; vom Zuordner beim Neubewerten ersetzt. |
 | `made_by` | TEXT | `NOT NULL` `CHECK auto / user` | Vom Zuordner oder vom Benutzer. Was der Benutzer entschieden hat, ändert der Zuordner nie. |
 | `open` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | 1: Die Sicherheit reichte nicht. `source` ist dann ein Vorschlag, gebucht ist, was 0033 gebucht hätte. |
@@ -1103,6 +1103,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0046-connector-kind` | `bank_connections.connector` sagt `psd2` statt `enablebanking`, wie die API; die Tabelle wird dafür neu gebaut, IDs und Verweise bleiben. |
 | `0047-transfer-orders` | `transfers.order_id` wird `standing_order_id` und `scheduled_transfer_id`, je mit Fremdschlüssel `ON DELETE SET NULL` und passend zur Art (`CHECK`); ein Verweis auf einen Auftrag, den es nicht mehr gibt, wird NULL. Die Tabelle wird neu gebaut, IDs bleiben. |
 | `0048-unused-columns` | Was nie gelesen wurde, entfällt: die Tabelle `sync_runs` (jeder Abruf steht im Aktivitätsprotokoll), `balance_points.currency`, `pending`, `available` und `credit_line`, `transaction_records.currency` und `accounts.bic`. `transactions_full` und `live_transactions` werden ohne `currency` neu angelegt. |
+| `0049-funding-external` | `funding_decisions.source` kennt `external` („Andere Quelle“, neu gebaut). Ein Ausgleich von Hand an einer Zahlung in einem offenen Konto mit Saldo der Bank wird die Entscheidung `external` des Benutzers: Zahlung, die Erstattungen ihrer aktiven Entscheidung (die ersetzt wird) und der Ausgleich als `entry`; Verknüpfung und Datensatz gehören danach dem Zuordner, die Gegenseite ist die der Zahlung. Buchungen des Zuordners verlieren eine Kategorie, die nicht in Auswertungen zählt; sie zählen nie in Auswertungen. |
 
 ## Diese Seite pflegen
 

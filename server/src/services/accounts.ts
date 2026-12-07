@@ -207,7 +207,9 @@ export function requireCounterTarget(db: Db, id: number): AccountRow {
 // bank booked after its newest balance (first seen later, by a fetch without a balance) is not in
 // it until a fetch brings a balance again; `later_*` counts it for the hint at the account.
 const ACCOUNT_SELECT = `
-    SELECT a.*, b.balance, b.pending_sum, b.pending_count, b.transaction_count AS tx_count,
+    SELECT a.*, b.balance, b.pending_sum, b.pending_count, b.transaction_count AS tx_count, b.has_bank_balance AS bank,
+        COALESCE((SELECT fs.enabled FROM funding_settings fs WHERE fs.account_id = a.id), 1) AS funding_enabled,
+        EXISTS (SELECT 1 FROM funding_decisions d WHERE d.account_id = a.id) AS has_decisions,
         p.day AS bp_day, p.fetched_at AS bp_fetched_at,
         (SELECT COUNT(*) FROM transaction_records r WHERE r.account_id = a.id AND r.source = 'bank' AND r.status = 'booked' AND r.first_seen_at > p.fetched_at) AS later_count,
         (SELECT COALESCE(SUM(r.amount), 0) FROM transaction_records r WHERE r.account_id = a.id AND r.source = 'bank' AND r.status = 'booked' AND r.first_seen_at > p.fetched_at) AS later_sum
@@ -220,6 +222,9 @@ type AccountSelectRow = AccountRow & {
     pending_sum: number;
     pending_count: number;
     tx_count: number;
+    bank: number;
+    funding_enabled: number;
+    has_decisions: number;
     bp_day: string | null;
     bp_fetched_at: string | null;
     later_count: number;
@@ -250,6 +255,8 @@ const toAccount = (r: AccountSelectRow, unproven = 0): Account => ({
     acceptsCounters: acceptsCounters(r),
     // A closed account is not fetched any more: nothing to prove
     unproven: r.closed_on === null ? unproven : 0,
+    // The matcher works here: open, with a bank balance, switched on, and it decided something or the balance has a gap
+    fundingActive: r.closed_on === null && r.bank === 1 && r.funding_enabled === 1 && (r.has_decisions === 1 || unproven > 0),
     bankBalance: r.bp_day === null || r.bp_fetched_at === null ? null : { day: r.bp_day, fetchedAt: r.bp_fetched_at, laterCount: r.later_count, laterSum: r.later_sum },
 });
 

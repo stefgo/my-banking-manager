@@ -6,9 +6,10 @@
 // Three stages, all pure:
 // 1. Refunds (marked by the bank) to the payment they give money back for.
 // 2. Repayments of a credit to the purchase they pay: amount after refunds, days, no debit nearby.
-// 3. The origin of each payment that has a mark, a refund or a repayment: credit, balance, debit or
-//    "settled" (refunded, origin open). Without any evidence the result is what the account had
-//    before the matcher (migration 0033): each marked booking settled.
+// 3. The origin of each payment that has a mark, a refund or a repayment: credit, balance, debit,
+//    "external" (a source MBM does not fetch, plans/herkunft-andere-quelle.md) or "settled"
+//    (refunded, origin open). Without any evidence the result is what the account had before the
+//    matcher (migration 0033): each marked booking settled.
 //
 // Points are naive Bayes: the logarithm of how much likelier a value is under one hypothesis than
 // under another. The start knowledge is a set of distributions; the user's decisions add counts to
@@ -17,11 +18,14 @@
 import type { ReconcileSection } from "./reconcile.js";
 import { foldText, parseTxQuery, txQueryHas, type TxQueryResult } from "./txquery.js";
 
-/** 2: R knows "pending", M5 comes from the reconciliation with the balance (plans/herkunft-schritt-4b-5-6.md, C). */
-export const FUNDING_MODEL_VERSION = 2;
+/**
+ * 2: R knows "pending", M5 comes from the reconciliation with the balance (plans/herkunft-schritt-4b-5-6.md, C).
+ * 3: the origin "external" (plans/herkunft-andere-quelle.md); M6 has a value more.
+ */
+export const FUNDING_MODEL_VERSION = 3;
 
 /** Where the money of a payment came from: one list for the matcher, the API and the search. */
-export const FUNDING_SOURCES = ["credit", "balance", "debit", "settled"] as const;
+export const FUNDING_SOURCES = ["credit", "balance", "debit", "external", "settled"] as const;
 export type FundingSource = (typeof FUNDING_SOURCES)[number];
 
 export type FundingLevel = "sure" | "likely" | "possible" | "low";
@@ -141,26 +145,13 @@ function repaymentLagStart(): { yes: Dist; no: Dist } {
     return { yes, no };
 }
 
-const debitNear = (credit: number[], balance: number[], debit: number[], settled: number[]): Record<string, Dist> => {
-    const of = (p: number[]) => ({
-        shop: p[0]!,
-        amount: p[1]!,
-        none: p[2]!,
-        pending: p[3]!,
-    });
-    return {
-        credit: of(credit),
-        balance: of(balance),
-        debit: of(debit),
-        settled: of(settled),
-    };
-};
 const perSource = (values: readonly string[], rows: Record<FundingSource, number[]>): Record<string, Dist> =>
     Object.fromEntries(FUNDING_SOURCES.map((s) => [s, Object.fromEntries(values.map((v, i) => [v, rows[s][i]!]))]));
 
 /**
  * The features. Start knowledge is chosen so that without evidence (no repayment, no debit nearby,
  * no balance, nothing forwarded) every marked case lands on "settled", as migration 0033 books it.
+ * "external" only takes part where a fact speaks for it (`externalAllowed`).
  */
 export const FUNDING_FEATURES: readonly FeatureSpec[] = [
     // --- refund to payment ---
@@ -232,6 +223,7 @@ export const FUNDING_FEATURES: readonly FeatureSpec[] = [
             credit: [0.69, 0.01, 0.3],
             balance: [0.001, 0.699, 0.3],
             debit: [0.001, 0.699, 0.3],
+            external: [0.001, 0.699, 0.3],
             settled: [0.001, 0.699, 0.3],
         }),
     },
@@ -239,7 +231,13 @@ export const FUNDING_FEATURES: readonly FeatureSpec[] = [
         key: "M3",
         task: "source",
         values: ["shop", "amount", "none", "pending"],
-        start: debitNear([0.01, 0.04, 0.9, 0.05], [0.02, 0.08, 0.8, 0.1], [0.6, 0.3, 0.05, 0.05], [0.02, 0.08, 0.8, 0.1]),
+        start: perSource(["shop", "amount", "none", "pending"], {
+            credit: [0.01, 0.04, 0.9, 0.05],
+            balance: [0.02, 0.08, 0.8, 0.1],
+            debit: [0.6, 0.3, 0.05, 0.05],
+            external: [0.01, 0.04, 0.9, 0.05],
+            settled: [0.02, 0.08, 0.8, 0.1],
+        }),
     },
     {
         key: "M4",
@@ -249,6 +247,7 @@ export const FUNDING_FEATURES: readonly FeatureSpec[] = [
             credit: [0.75, 0.2, 0.05],
             balance: [0.5, 0.1, 0.4],
             debit: [0.5, 0.1, 0.4],
+            external: [0.6, 0.15, 0.25],
             settled: [0.2, 0.25, 0.55],
         }),
     },
@@ -262,6 +261,7 @@ export const FUNDING_FEATURES: readonly FeatureSpec[] = [
             credit: [0.02, 0.98],
             balance: [0.95, 0.05],
             debit: [0.9, 0.1],
+            external: [0.02, 0.98],
             settled: [0.01, 0.99],
         }),
     },
@@ -269,11 +269,13 @@ export const FUNDING_FEATURES: readonly FeatureSpec[] = [
         key: "M6",
         task: "source",
         values: FUNDING_SOURCES,
+        // The source chosen before is about twice as likely as each other one
         start: perSource(FUNDING_SOURCES, {
-            credit: [0.4, 0.2, 0.2, 0.2],
-            balance: [0.2, 0.4, 0.2, 0.2],
-            debit: [0.2, 0.2, 0.4, 0.2],
-            settled: [0.2, 0.2, 0.2, 0.4],
+            credit: [0.34, 0.165, 0.165, 0.165, 0.165],
+            balance: [0.165, 0.34, 0.165, 0.165, 0.165],
+            debit: [0.165, 0.165, 0.34, 0.165, 0.165],
+            external: [0.165, 0.165, 0.165, 0.34, 0.165],
+            settled: [0.165, 0.165, 0.165, 0.165, 0.34],
         }),
     },
     {
@@ -284,6 +286,7 @@ export const FUNDING_FEATURES: readonly FeatureSpec[] = [
             credit: [0.25, 0.7, 0.05],
             balance: [0.3, 0.6, 0.1],
             debit: [0.3, 0.6, 0.1],
+            external: [0.2, 0.7, 0.1],
             settled: [0.9, 0.02, 0.08],
         }),
     },
@@ -295,6 +298,7 @@ export const FUNDING_FEATURES: readonly FeatureSpec[] = [
             credit: [0.02, 0.98],
             balance: [0.02, 0.98],
             debit: [0.5, 0.5],
+            external: [0.02, 0.98],
             settled: [0.02, 0.98],
         }),
     },
@@ -305,7 +309,8 @@ export const SOURCE_PRIOR: Record<FundingSource, number> = {
     credit: 0.15,
     balance: 0.2,
     debit: 0.15,
-    settled: 0.5,
+    external: 0.05,
+    settled: 0.45,
 };
 
 /** How many decisions the start knowledge counts as. */
@@ -819,7 +824,11 @@ export function runFunding(input: FundingInput): FundingResult {
         }
         const values = sourceValues(p, es, rep !== undefined);
         // Pay later needs its repayment, or a gap in the balance over the amount
-        const allowed = FUNDING_SOURCES.filter((src) => !noSource.has(`${p.id}|${src}`) && (src === "credit" ? rep !== undefined || values.M5 === "nodrop" : src === "settled" ? p.declined || es.length > 0 : true));
+        const allowed = FUNDING_SOURCES.filter(
+            (src) =>
+                !noSource.has(`${p.id}|${src}`) &&
+                (src === "credit" ? rep !== undefined || values.M5 === "nodrop" : src === "settled" ? p.declined || es.length > 0 : src === "external" ? externalAllowed(values) : true),
+        );
         const score = (src: FundingSource) => ln(w.prior[src]) + Object.entries(values).reduce((sum, [k, v]) => sum + ln(w.dist.source[k]?.[src]?.[v] ?? 0), 0);
         const scores = allowed.map(score);
         const probs = softmax(scores);
@@ -828,8 +837,9 @@ export function runFunding(input: FundingInput): FundingResult {
         const second = order[1];
         // The repayment's pairing counts as well: a credit is no surer than its repayment
         const probability = top.source === "credit" && rep ? top.probability * rep.probability : top.probability;
-        // A credit from the gap alone is a proposal unless the user lets the balance close it
-        const assigned = reaches(probability, s) && (top.source !== "credit" || rep !== undefined || s.creditFromGap);
+        // A credit from the gap alone is a proposal unless the user lets the balance close it; another
+        // source is always one: the gap may as well be a debit a rule missed
+        const assigned = reaches(probability, s) && (top.source !== "credit" || rep !== undefined || s.creditFromGap) && top.source !== "external";
         const priorOnly = !rep && (values.M3 === "none" || values.M3 === "pending") && !values.M5 && values.M8 !== "yes" && !values.M6;
         const points = Object.entries(values).map(([key, value]) => ({
             key,
@@ -882,12 +892,18 @@ export function runFunding(input: FundingInput): FundingResult {
     return { cases, refunds: refundPairings, repayments: repaymentPairings };
 }
 
+/**
+ * "external" takes part only where a fact speaks for it: the repayment window passed without one and
+ * the balance lacks exactly the amount, or the user chose it for the counterparty before.
+ */
+const externalAllowed = (values: Record<string, string>): boolean => (values.R === "no" && values.M5 === "nodrop") || values.M6 === "external";
+
 /** What migration 0033 booked: each marked booking settled, the payment if declined, every refund. */
 function startEntries(p: FundingBooking | null, es: readonly FundingBooking[]): FundingEntry[] {
     return [...(p && p.declined ? [p] : []), ...es].filter((b) => !b.settledByHand).map((b) => ({ forId: b.id, amount: -b.amount, kind: "settle" as const }));
 }
 
-/** What MBM books for a source: a credit (or settlement) at the payment, a settlement at each refund. */
+/** What MBM books for a source: a credit (or settlement) at the payment, a settlement at each refund; "external" as "settled". */
 function entriesFor(source: FundingSource, p: FundingBooking | null, es: readonly FundingBooking[]): FundingEntry[] {
     if (source === "balance" || source === "debit") return [];
     return [

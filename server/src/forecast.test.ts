@@ -5,6 +5,7 @@ import { createConnection } from "./services/bankaccess.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 import { makeBankAccount, setBankBalance } from "./testing/accounts.js";
 import { insertCounterLink, insertReturnLink } from "./services/linkstore.js";
+import { runAccountFunding } from "./services/funding.js";
 
 const TODAY = "2026-11-17";
 let t: TestApp;
@@ -54,10 +55,13 @@ describe("GET /api/stats/forecast", () => {
 
     it("leaves out settled bookings and their settling bookings", async () => {
         const wallet = await account("Wallet");
-        // A bank account with a balance of the bank can settle
+        // A bank account with a balance of the bank, where the matcher works: a rejected payment gives it a decision
         makeBankAccount(db(), wallet);
         setBankBalance(db(), wallet, 100000, TODAY);
-        for (const id of monthly(wallet, "10", -4990, "STADTWERKE 4711", { creditor_id: "DE98ZZZ1", mandate_id: "M-1" })) expect((await api("POST", `/api/transactions/${id}/settle`, {})).status).toBe(200);
+        book(wallet, "2026-11-02", -1500, "Abgelehnt", { declined: "rejected" });
+        runAccountFunding(db(), wallet);
+        const ids = monthly(wallet, "10", -4990, "STADTWERKE 4711", { creditor_id: "DE98ZZZ1", mandate_id: "M-1" });
+        expect((await api<{ set: number }>("POST", "/api/funding/source", { ids, source: "external" })).body.set).toBe(ids.length);
         expect(brief(await forecast())).toEqual([]);
     });
 

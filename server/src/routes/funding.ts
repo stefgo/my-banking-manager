@@ -44,6 +44,16 @@ export function registerFundingRoutes(app: FastifyInstance, ctx: AppContext): vo
         return OK;
     });
 
+    handle(app, ctx, routes.setFundingSources, ({ db, actor, body }) => {
+        const r = db.transaction(() => {
+            const result = funding.setFundingSources(db, body.ids, body.source, actor.userId);
+            if (result.set) logActivity(db, actor, "funding_sources", null, `${result.set} ${result.set === 1 ? "Zahlung" : "Zahlungen"}`);
+            return result;
+        })();
+        if (r.set) changed();
+        return r;
+    });
+
     handle(app, ctx, routes.setFundingRepayment, ({ db, actor, params, body }) => {
         db.transaction(() => {
             funding.setFundingRepayment(db, params.id, body.otherId, actor.userId);

@@ -1,7 +1,7 @@
 // Search syntax of the transaction list and of category rules: words, quoted phrases, wildcards
 // (* ?), fields (gegenseite: zweck: umsatzart: iban: mandat: konto: kategorie: betrag: datum: ist:
 // herkunft:, also in English: counterparty: purpose: type: mandate: account: category: amount: date:
-// is: origin:), comparisons
+// is: origin:), kategorie= for a category without its subcategories, comparisons
 // (> >= < <= =) for amounts and dates (absolute, partial or relative), UND / ODER / NICHT (or
 // AND / OR / NOT, upper case only), "-" for NICHT and parentheses. Whitespace between terms means
 // UND; UND binds stronger than ODER.
@@ -33,7 +33,8 @@ export function quoteTxQueryValue(s: string): string {
     return `"${s.replace(/[\\"]/g, "\\$&")}"`;
 }
 
-type TextField = "counterparty" | "remittance" | "bookingText" | "iban" | "mandate" | "account" | "category" | "amount";
+/** "ownCategory": the booking's own category alone, without its parents (kategorie=). */
+type TextField = "counterparty" | "remittance" | "bookingText" | "iban" | "mandate" | "account" | "category" | "ownCategory" | "amount";
 type QueryField = TextField | "date" | "flag" | "origin";
 type Cmp = ">" | ">=" | "<" | "<=" | "=";
 
@@ -49,6 +50,8 @@ export type TxQueryNode =
     | { k: "autolinked" }
     | { k: "settled" }
     | { k: "declined" }
+    /** Not booked by the bank yet (ist:vorgemerkt). */
+    | { k: "pending" }
     /** A counter booking and the payment it paid (ist:bezahlt). */
     | { k: "paid" }
     /** Decided by the matcher of the origin of payments with this source (herkunft:). */
@@ -109,6 +112,8 @@ export interface TxQueryTarget {
     autoLinked: boolean;
     settled: boolean;
     declined: boolean;
+    /** Not booked by the bank yet. */
+    pending: boolean;
     paid: boolean;
     /** The origin the matcher decided for the case of this booking; null without one. */
     origin: FundingSource | null;
@@ -165,6 +170,8 @@ export interface TxQueryInput {
     settled?: boolean;
     /** The bank reported this payment as rejected or cancelled (for `ist:abgelehnt`); rules never see it. */
     declined?: boolean;
+    /** Not booked by the bank yet (for `ist:vorgemerkt`); rules never see it. */
+    pending?: boolean;
     /** A counter booking that paid a payment, or that payment (for `ist:bezahlt`); rules never see it. */
     paid?: boolean;
     /** Where the money of the case of this booking came from, as the matcher decided (for `herkunft:`); rules never see it. */
@@ -201,6 +208,7 @@ export function toTxQueryTarget(t: TxQueryInput): TxQueryTarget {
         autoLinked: t.autoLinked ?? false,
         settled: t.settled ?? false,
         declined: t.declined ?? false,
+        pending: t.pending ?? false,
         paid: t.paid ?? false,
         origin: t.origin ?? null,
         fundingOpen: t.fundingOpen ?? false,
@@ -267,6 +275,8 @@ function matchTerm(node: Exclude<TxQueryNode, { k: "and" | "or" | "not" }>, t: T
             return t.settled;
         case "declined":
             return t.declined;
+        case "pending":
+            return t.pending;
         case "paid":
             return t.paid;
         case "origin":
@@ -308,6 +318,8 @@ function matchTerm(node: Exclude<TxQueryNode, { k: "and" | "or" | "not" }>, t: T
                     return t.accountPath.some(node.test) || (!!t.accountIban && node.testCompact(t.accountIban));
                 case "category":
                     return t.categoryPath.some(node.test);
+                case "ownCategory":
+                    return node.test(t.category);
                 case "amount":
                     return node.test(t.amountText);
                 default:
@@ -536,9 +548,9 @@ const FIELDS_EN: Record<string, QueryField> = {
 const ALL_FIELDS: Record<string, QueryField> = { ...FIELDS, ...FIELDS_EN };
 
 /** German values of `ist:`; for suggestions while typing. */
-export const TX_QUERY_FLAGS = ["neu", "verknüpft", "autoverknüpft", "ausgeglichen", "abgelehnt", "bezahlt", "herkunft-offen"] as const;
+export const TX_QUERY_FLAGS = ["neu", "verknüpft", "autoverknüpft", "ausgeglichen", "abgelehnt", "vorgemerkt", "bezahlt", "herkunft-offen"] as const;
 /** All values of `ist:`, folded, in every spelling and in English. */
-const FLAG_VALUES = new Map<string, "unread" | "linked" | "autolinked" | "settled" | "declined" | "paid" | "fundingOpen">([
+const FLAG_VALUES = new Map<string, "unread" | "linked" | "autolinked" | "settled" | "declined" | "pending" | "paid" | "fundingOpen">([
     ["neu", "unread"],
     ["new", "unread"],
     ["verknupft", "linked"],
@@ -551,6 +563,8 @@ const FLAG_VALUES = new Map<string, "unread" | "linked" | "autolinked" | "settle
     ["settled", "settled"],
     ["abgelehnt", "declined"],
     ["declined", "declined"],
+    ["vorgemerkt", "pending"],
+    ["pending", "pending"],
     ["bezahlt", "paid"],
     ["paid", "paid"],
     ["herkunft-offen", "fundingOpen"],
@@ -825,6 +839,14 @@ class Lexer {
                 rest = rest.slice(op.length);
             }
         }
+        // kategorie=Haushalt: only the category itself, without its subcategories
+        if (op === "=" && field === "category") {
+            const value = this.value(rest, `${name}${op}`, at);
+            if (value.trim() === "-" || foldText(value).trim() === "ohne kategorie") this.tokens.push({ t: "term", at, node: { k: "nocat" } });
+            else this.tokens.push({ t: "term", at, node: textNode("ownCategory", value) });
+            return;
+        }
+        if (op !== ":" && field === "category") throw new QueryError(`Vergleiche gehen nur bei betrag und datum, nicht bei ${name}; nur die Kategorie ohne Unterkategorien: ${name}=…`, at);
         if (op !== ":" && field !== "amount" && field !== "date") throw new QueryError(`Vergleiche gehen nur bei betrag und datum, nicht bei ${name}`, at);
         const before = this.i;
         const value = this.value(rest, `${name}${op}`, at);

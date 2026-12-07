@@ -648,7 +648,7 @@ export function analyse(input: Input): string[] {
 
     // ---------- Q ----------
     head("Q — Zuordner: Herkunft von Zahlungen (plans/herkunft-zuordner.md), Vergleich mit heute");
-    const ORIGIN_TEXT: Record<FundingSource, string> = { credit: "Später bezahlen", balance: "Guthaben", debit: "Abbuchung", settled: "erstattet, Herkunft offen" };
+    const ORIGIN_TEXT: Record<FundingSource, string> = { credit: "Später bezahlen", balance: "Guthaben", debit: "Abbuchung", external: "andere Quelle", settled: "erstattet, Herkunft offen" };
     const LEVEL_TEXT: Record<string, string> = { sure: "sicher", likely: "wahrscheinlich", possible: "möglich", low: "darunter" };
     const SECTION_TEXT: Record<string, string> = { pending: "vorläufig", proven: "belegt", unproven: "nicht belegt", overproven: "überbelegt" };
     const today = input.today ?? todayIso();

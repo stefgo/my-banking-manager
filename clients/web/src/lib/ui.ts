@@ -9,7 +9,8 @@ import { pruneViews, type AllNodes, type TxViewKey } from "./search";
 export type Dialog =
         /** The origin of payments of an account (plans/herkunft-zuordner.md). */
     | { kind: "funding"; accountId: number }
-    | { kind: "fundingSource"; txId: number }
+    /** "Herkunft ändern" or "Herkunft festlegen", for one payment or several; `skipped` picked ones cannot have an origin. */
+    | { kind: "fundingSource"; txIds: number[]; skipped?: number }
     /** Picks the other booking: the payment of a refund, the purchase of a repayment, the repayment of a purchase. */
     | { kind: "fundingPick"; txId: number; as: "refund" | "repayment" | "payment" }
 | { kind: "booking"; accountId?: number; txId?: number }
@@ -20,8 +21,6 @@ export type Dialog =
     /** `otherId`: both bookings are picked already. */
     | { kind: "linkCounter"; txId: number; otherId?: number }
     | { kind: "unlinkCounter"; txId: number }
-    /** Settle with an unknown booking; `sum` and `skipped` describe a choice of several. */
-    | { kind: "settle"; txIds: number[]; sum?: number; skipped?: number }
     /** `offline`: straight to the offline account form, without the choice of kind. */
     | { kind: "addAccount"; offline?: boolean }
     | { kind: "bankSetup"; connectionId?: number; start?: "accounts" }

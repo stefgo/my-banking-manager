@@ -11,7 +11,7 @@ import { staleBalance, staleBalanceLabel, staleBalanceText } from "../lib/staleB
 import { useStartTransfer } from "../lib/transfer";
 import { readLocalSetting, writeLocalSetting } from "../lib/localSettings";
 import { accountsInScope, categoryColor, categoryPath, categorySubtree, hasBalance, scopeName } from "../lib/tree";
-import { dateText, fmt, plural } from "../lib/format";
+import { dateText, fmt, fmtSigned, plural } from "../lib/format";
 import { withDateRange, withoutDate } from "../lib/dateQuery";
 import { fieldProps, focusFirstError, type FieldErrors } from "../lib/fields";
 import { catList, catParam, cleanFilter, filterOf, isCategoryView, parseTxSearch, RANGE_LABELS, txViewOf, viewKeyOf, withFilter, type TxSearch } from "../lib/search";
@@ -20,7 +20,7 @@ import { useAllNodes } from "../lib/usePruneViews";
 import { useTxHead } from "../lib/useTxHead";
 import type { TxHead } from "../lib/txHead";
 import { listFlows } from "../lib/listFlows";
-import { canLinkPair, settleChoice } from "../lib/counter";
+import { canLinkPair, sourceChoice } from "../lib/counter";
 import { listHolds } from "../lib/txJump";
 import { getUi, ui, useUi } from "../lib/ui";
 import { Amt, BalanceAmt, Button, Empty, Kbd, Modal, NoBankAccess } from "../components/common";
@@ -370,6 +370,7 @@ function TransactionList() {
         return () => window.removeEventListener("keydown", onKey);
     }, [focus, order, picked, drawer, panel]);
 
+    const pickedTxs = useMemo(() => order.filter((t) => picked.has(t.id)), [order, picked]);
     const catItems = useCategoryItems({ none: true });
     // Several bookings at once: ask first, and say how many lose a category they already have
     const assignBulk = (v: string) => {
@@ -560,7 +561,9 @@ function TransactionList() {
             </p>
             {picked.size > 0 && (
                 <div className="bulk" role="toolbar" aria-label="Auswahl">
-                    <span>{picked.size} ausgewählt</span>
+                    <span>
+                        {picked.size} ausgewählt · <span className="amt" title="Summe der ausgewählten Beträge">{fmtSigned(pickedTxs.reduce((s, t) => s + t.amount, 0))}</span>
+                    </span>
                     <Picker
                         open={bulkCat}
                         onOpenChange={setBulkCat}
@@ -575,9 +578,9 @@ function TransactionList() {
                             </button>
                         }
                     />
-                    <LinkPicked txs={order.filter((t) => picked.has(t.id))} />
-                    <SettlePicked txs={order.filter((t) => picked.has(t.id))} />
-                    <ReadToggle txs={order.filter((t) => picked.has(t.id))} />
+                    <LinkPicked txs={pickedTxs} />
+                    <SourcePicked txs={pickedTxs} />
+                    <ReadToggle txs={pickedTxs} />
                     <button onClick={() => ui.pick(order.map((t) => t.id))}>Alle</button>
                     {selecting ? (
                         <button onClick={() => ui.clearPick()}>
@@ -608,15 +611,15 @@ function LinkPicked({ txs }: { txs: Transaction[] }) {
     );
 }
 
-/** Settles the picked bookings with unknown ones, offered when at least one of them can be. */
-function SettlePicked({ txs }: { txs: Transaction[] }) {
+/** Sets the origin of the picked payments, offered when at least one of them can have one. */
+function SourcePicked({ txs }: { txs: Transaction[] }) {
     const accounts = useAccounts().data ?? [];
-    const { ok, sum, skipped } = settleChoice(txs, accounts);
+    const { ok, skipped } = sourceChoice(txs, accounts);
     if (!ok.length) return null;
     return (
-        <button onClick={() => ui.open({ kind: "settle", txIds: ok.map((t) => t.id), sum, skipped })}>
-            <Ic icon={Scale} size={15} />
-            Ausgleichen
+        <button onClick={() => ui.open({ kind: "fundingSource", txIds: ok.map((t) => t.id), skipped })}>
+            <Ic icon={Route} size={15} />
+            Herkunft …
         </button>
     );
 }

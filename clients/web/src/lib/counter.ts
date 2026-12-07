@@ -1,5 +1,5 @@
-// Pairs of bookings, on two own accounts or on one: which can be linked or settled, and what
-// separating or deleting does.
+// Pairs of bookings, on two own accounts or on one: which can be linked, which can have an origin
+// set, and what separating or deleting does.
 
 import { isAutoLinked, isAutoSettled, madeInMbm, settlementOf, type Account, type Transaction, type TxSource } from "@mbm/shared";
 import { fmtSigned } from "./format";
@@ -12,21 +12,31 @@ export const isLinkable = (tx: Transaction): boolean =>
 export const canLinkPair = (a: Transaction, b: Transaction): boolean => a.id !== b.id && isLinkable(a) && isLinkable(b) && a.amount === -b.amount;
 
 /**
- * A booking that can be settled with an unknown one: linkable, on an open account with a bank
- * balance (the server checks it again, also that the bank sent a balance).
+ * A payment whose origin can be set ("Herkunft festlegen", plans/herkunft-andere-quelle.md): booked,
+ * from the bank or a file, money out, no transfer or refund, linked to nothing but a booking of the
+ * matcher, on an account the matcher works on (the server checks it again).
  */
-export const canSettle = (tx: Transaction, account: Account | undefined): boolean => isLinkable(tx) && !!account && account.connectionId !== null && account.closedOn === null;
+export const canSetSource = (tx: Transaction, account: Account | undefined): boolean =>
+    !!account?.fundingActive &&
+    tx.accountId === account.id &&
+    tx.status === "booked" &&
+    tx.deletedAt === null &&
+    !madeInMbm(tx.source) &&
+    tx.amount < 0 &&
+    tx.marks.transfer === null &&
+    !tx.marks.refund &&
+    (tx.counter === null || tx.counter.origin === "matcher");
 
-/** Of chosen bookings, those that can be settled, with their sum, and how many cannot. */
-export function settleChoice(txs: Transaction[], accounts: Account[]): { ok: Transaction[]; sum: number; skipped: number } {
-    const ok = txs.filter((t) => canSettle(t, accounts.find((a) => a.id === t.accountId)));
-    return { ok, sum: ok.reduce((s, t) => s + t.amount, 0), skipped: txs.length - ok.length };
+/** Of chosen bookings, the payments whose origin can be set, and how many cannot. */
+export function sourceChoice(txs: Transaction[], accounts: Account[]): { ok: Transaction[]; skipped: number } {
+    const ok = txs.filter((t) => canSetSource(t, accounts.find((a) => a.id === t.accountId)));
+    return { ok, skipped: txs.length - ok.length };
 }
 
 /** What the link symbol of a booking says; `account` is the name of the other side's account. */
 export function linkTitle(tx: Transaction, account: string | undefined): string {
     const settlement = settlementOf(tx);
-    if (settlement === "settled") return isAutoSettled(tx) ? "Von MBM im Saldo ausgeglichen" : "Mit unbekannter Buchung ausgeglichen";
+    if (settlement === "settled") return isAutoSettled(tx) ? "Von MBM im Saldo ausgeglichen" : "Von dir im Saldo ausgeglichen";
     if (settlement === "entry") return isAutoSettled(tx) ? "Von MBM ausgeglichen" : "Von dir ausgeglichen";
     const counter = tx.counter;
     if (!counter) return "";

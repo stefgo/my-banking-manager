@@ -164,6 +164,25 @@ describe("fields", () => {
         expect(matches("kat:haus*")).toBe(true);
     });
 
+    it("finds a category without its subcategories with kategorie=", () => {
+        expect(matches("kategorie=lebensmittel")).toBe(true);
+        expect(matches("kat=haushalt")).toBe(false);
+        expect(matches("kat=haushalt", { ...base, category: "Haushalt", categoryPath: ["Haushalt"] })).toBe(true);
+        expect(matches("-kat=haushalt kat:haushalt")).toBe(true);
+        expect(matches('Category="Lebens*"')).toBe(true);
+        expect(matches("cat=leb*")).toBe(true);
+        expect(matches("kat=-")).toBe(false);
+        expect(matches("kat=-", salary)).toBe(true);
+        expect(matches('kat="ohne kategorie"', salary)).toBe(true);
+        // "Ohne Kategorie" below Haushalt belongs to kat:haushalt, never to kat=haushalt
+        const slot = { ...salary, categoryPath: ["Haushalt"] };
+        expect(matches("kat:haushalt", slot)).toBe(true);
+        expect(matches("kat=haushalt", slot)).toBe(false);
+        expect(error("kat=haushalt", "rule")).toMatch(/^kategorie: geht in Regeln nicht/);
+        expect(error("kat>haushalt")).toBe("Vergleiche gehen nur bei betrag und datum, nicht bei kat; nur die Kategorie ohne Unterkategorien: kat=…");
+        expect(error("kat=")).toBe("Nach „kat=“ fehlt ein Wert");
+    });
+
     it("finds bookings with a counter booking with ist:verknüpft", () => {
         const linked = { ...base, linked: true };
         for (const q of ["ist:verknüpft", "ist:VERKNÜPFT", "ist:verknuepft", "is:linked", "ist:linked"]) {
@@ -194,7 +213,7 @@ describe("fields", () => {
         expect(matches("-ist:neu", { ...base, unread: true })).toBe(false);
         expect(matches("ist:bezahlt", { ...base, paid: true })).toBe(true);
         expect(matches("is:paid", base)).toBe(false);
-        expect(error("ist:alt")).toBe("„alt“ gibt es bei ist: nicht – möglich sind ist:neu, ist:verknüpft, ist:autoverknüpft, ist:ausgeglichen, ist:abgelehnt, ist:bezahlt und ist:herkunft-offen");
+        expect(error("ist:alt")).toBe("„alt“ gibt es bei ist: nicht – möglich sind ist:neu, ist:verknüpft, ist:autoverknüpft, ist:ausgeglichen, ist:abgelehnt, ist:vorgemerkt, ist:bezahlt und ist:herkunft-offen");
     });
 
     it("finds bookings by the origin of their payment with herkunft:, and open cases with ist:herkunft-offen", () => {
@@ -214,6 +233,15 @@ describe("fields", () => {
         expect(matches("ist:abgelehnt", { ...base, declined: true })).toBe(true);
         expect(matches("is:declined", { ...base, declined: true })).toBe(true);
         expect(error("ist:abgelehnt", "rule")).toMatch(/^ist: geht in Regeln nicht/);
+    });
+
+    it("finds pending bookings with ist:vorgemerkt, also in English", () => {
+        expect(matches("ist:vorgemerkt", base)).toBe(false);
+        expect(matches("ist:vorgemerkt", { ...base, pending: true })).toBe(true);
+        expect(matches("Ist:Vorgemerkt rewe", { ...base, pending: true })).toBe(true);
+        expect(matches("is:pending", { ...base, pending: true })).toBe(true);
+        expect(matches("-ist:vorgemerkt", { ...base, pending: true })).toBe(false);
+        expect(error("ist:vorgemerkt", "rule")).toMatch(/^ist: geht in Regeln nicht/);
     });
 
     it("finds settled bookings with ist:ausgeglichen, also in English", () => {

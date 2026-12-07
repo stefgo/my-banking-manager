@@ -479,3 +479,56 @@ describe("a gap in the balance (C3)", () => {
         expect(caseOf(out.result, p.id)).toMatchObject({ source: "credit", fixedId: 7, entries: [{ forId: p.id, amount: 8000, kind: "credit" }] });
     });
 });
+
+describe("another source (plans/herkunft-andere-quelle.md)", () => {
+    const gap = (from: number, to: number, rest: number): FundingSection => ({ from: d(from), to: d(to), rest, status: "unproven" });
+
+    it("is the proposal where the window passed without a repayment and the balance lacks the amount; never booked by itself", () => {
+        const p = payment(10, -8000, "Gutscheinladen");
+        for (const settings of [DEFAULT_FUNDING_SETTINGS, { ...DEFAULT_FUNDING_SETTINGS, creditFromGap: true, levels: { sure: 0.01, likely: 0.01, possible: 0.01 } }]) {
+            const c = caseOf(run([p], { sections: [gap(8, 12, 8000)], settings }), p.id);
+            expect(c).toMatchObject({ source: "external", assigned: false, entries: [] });
+            expect(c.values).toMatchObject({ R: "no", M5: "nodrop" });
+        }
+    });
+
+    it("leaves the proposal pay later while the repayment may still come", () => {
+        const p = payment(170, -8000, "Shop");
+        const c = caseOf(run([p], { sections: [gap(168, 172, 8000)] }), p.id);
+        expect(c.source).toBe("credit");
+        expect(c.alternatives.map((a) => a.source)).not.toContain("external");
+    });
+
+    it("takes no part without a fact for it: the start knowledge of rejected payments stays", () => {
+        const p = payment(10, -500, "Shop", { declined: true });
+        const c = caseOf(run([p]), p.id);
+        expect(c.source).toBe("settled");
+        expect([c.source, ...c.alternatives.map((a) => a.source)]).not.toContain("external");
+    });
+
+    it("takes part where the user chose it for the counterparty before", () => {
+        const p = payment(10, -500, "Gutscheinladen", { declined: true });
+        const c = caseOf(run([p], { partyHistory: new Map([["gutscheinladen", "external"]]) }), p.id);
+        expect([c.source, ...c.alternatives.map((a) => a.source)]).toContain("external");
+        expect(c.values.M6).toBe("external");
+    });
+
+    it("books as settled where the user decided it: the payment and each refund", () => {
+        const p = payment(10, -5000, "Gutscheinladen");
+        const e = refund(20, 1000, "Gutscheinladen");
+        const c = caseOf(run([p, e], { fixed: [{ id: 3, paymentId: p.id, refundIds: [e.id], repaymentId: null, source: "external" }] }), p.id);
+        expect(c).toMatchObject({ source: "external", assigned: true, fixedId: 3 });
+        expect(c.entries).toEqual([
+            { forId: p.id, amount: 5000, kind: "settle" },
+            { forId: e.id, amount: -1000, kind: "settle" },
+        ]);
+    });
+
+    it("has start knowledge for every feature of the origin", () => {
+        for (const f of FUNDING_FEATURES.filter((x) => x.task === "source")) {
+            const dist = f.start.external!;
+            expect(Object.keys(dist).sort()).toEqual([...f.values].sort());
+            expect(Object.values(dist).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 6);
+        }
+    });
+});

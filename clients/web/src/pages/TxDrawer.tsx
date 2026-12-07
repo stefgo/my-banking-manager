@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Dialog as RDialog } from "radix-ui";
-import { ArrowLeftRight, Ban, CheckCheck, CircleDot, Copy, Link2, Pencil, RotateCcw, Scale, Send, Tag, Trash2, Undo2, Unlink, Wand2, X } from "lucide-react";
+import { ArrowLeftRight, Ban, CheckCheck, CircleDot, Copy, Link2, Pencil, RotateCcw, Route, Send, Tag, Trash2, Undo2, Unlink, Wand2, X } from "lucide-react";
 import { groupIban, isAutoLinked, isAutoSettled, isOffline, madeInMbm, quoteTxQueryValue, returnReasonText, routes, settlementOf, type RuleEdit } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useGroups, useRules, useSettings, useTransferAccounts, useTxById } from "../lib/queries";
 import { useStartTransfer } from "../lib/transfer";
-import { canSettle, deleteText, isLinkable, originText, removeSettlementText } from "../lib/counter";
+import { canSetSource, deleteText, isLinkable, originText, removeSettlementText } from "../lib/counter";
 import { firstRuleFor } from "../lib/querytarget";
 import { categoryAncestors, categoryColor, categoryPath } from "../lib/tree";
 import { dateText, fmtSigned, partyName, shownParty, shownPurpose } from "../lib/format";
@@ -215,6 +215,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                     }
                                 />
                                 {by && <span className="faint small">{by}</span>}
+                                {tx.funding?.role === "entry" && <span className="faint small">zählt nicht in Auswertungen</span>}
                             </>,
                         )}
                         {purpose && party && row("Verwendungszweck", purpose)}
@@ -270,7 +271,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                 settlement === "settled" ? "Ausgeglichen" : "Ausgleich für",
                                 <>
                                     <button className="link" onClick={() => showTx({ id: counter.transactionId, accountId: tx.accountId })}>
-                                        {settlement === "settled" ? (isAutoSettled(tx) ? "im Saldo" : "mit unbekannter Buchung") : partner ? shownParty(partner) || shownPurpose(partner) || "Umsatz" : "Umsatz"}
+                                        {settlement === "settled" ? (isAutoSettled(tx) ? "im Saldo" : "im Saldo, von Hand") : partner ? shownParty(partner) || shownPurpose(partner) || "Umsatz" : "Umsatz"}
                                         {partner && <> · <span className="amt">{fmtSigned(partner.amount)}</span></>}
                                     </button>
                                     <button className="link" style={{ marginLeft: 10 }} onClick={removeSettlement}>
@@ -466,10 +467,10 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                         {offline.every(isOffline) ? "Gegenbuchung in Offline-Konto …" : "Gegenbuchung anlegen …"}
                                     </button>
                                 )}
-                                {canSettle(tx, account) && (
-                                    <button className="btn" onClick={() => ui.open({ kind: "settle", txIds: [tx.id] })}>
-                                        <Ic icon={Scale} size={16} />
-                                        Mit unbekannter Buchung ausgleichen …
+                                {!tx.funding && canSetSource(tx, account) && (
+                                    <button className="btn" onClick={() => ui.open({ kind: "fundingSource", txIds: [tx.id] })}>
+                                        <Ic icon={Route} size={16} />
+                                        Herkunft festlegen …
                                     </button>
                                 )}
                                 {isLinkable(tx) && accounts.length > 1 && (

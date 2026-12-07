@@ -100,14 +100,15 @@ const SHOTS: Shot[] = [
     { name: "bargeld", route: `/transactions?scope=account:${fx.CASH}`, themes: ["dark"] },
     { name: "paypal", route: `/transactions?scope=account:${fx.PAYPAL}`, themes: ["dark"] },
     {
-        name: "ausgleichen",
+        name: "herkunft-festlegen",
         route: `/transactions?scope=account:${fx.PAYPAL}`,
         themes: ["dark"],
         prepare: async (page) => {
-            // A payment without a debit anywhere: settled with an unknown booking
+            // A payment without a debit anywhere: its money came from another source
             await page.getByText("Spielwerkstatt Holzwurm", { exact: true }).first().click();
-            await page.getByRole("button", { name: "Mit unbekannter Buchung ausgleichen …" }).click();
-            await page.getByRole("dialog", { name: "Mit unbekannter Buchung ausgleichen" }).waitFor();
+            await page.getByRole("button", { name: "Herkunft festlegen …" }).click();
+            const dialog = page.getByRole("dialog", { name: "Herkunft festlegen" });
+            await dialog.getByRole("radio", { name: /^Andere Quelle/ }).click();
         },
     },
     {
@@ -151,11 +152,14 @@ const SHOTS: Shot[] = [
         },
     },
     {
-        name: "umsatz-ausgeglichen",
+        name: "umsatz-andere-quelle",
         route: `/transactions?scope=account:${fx.PAYPAL}`,
         themes: ["dark"],
         prepare: async (page) => {
-            await page.getByText("Rösterei Bohnenglück", { exact: true }).first().click();
+            // The payment, not its settlement: the one with "Herkunft ändern"
+            const shown = page.getByRole("button", { name: "Herkunft ändern …" });
+            const rows = page.getByText("Rösterei Bohnenglück", { exact: true });
+            for (let i = 0, n = await rows.count(); i < n && !(await shown.isVisible()); i++) await rows.nth(i).click();
             await page.getByText("Ausgeglichen", { exact: true }).waitFor();
         },
     },

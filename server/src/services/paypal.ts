@@ -7,7 +7,6 @@
 import type { PaypalTemplate, PaypalTemplates } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { HttpError, notFound } from "../http/errors.js";
-import { neutralCategory } from "./categories.js";
 
 /** The booking text the connector gives a payout to the own bank account. */
 const PAYOUT_TEXT = "Auszahlung auf Bankkonto";
@@ -52,14 +51,12 @@ export function paypalTemplates(db: Db, accountId: number): PaypalTemplates {
     requirePaypalAccount(db, accountId);
     const account = db.prepare("SELECT name FROM accounts WHERE id = ?").get(accountId) as { name: string } | undefined;
     if (!account) throw notFound("Konto");
-    const categoryId = neutralCategory(db);
     const name = (what: string) => `${account.name}: ${what}`.slice(0, 80);
     const templates: PaypalTemplate[] = [
         {
             key: "debits",
             name: name("Lastschriften"),
             query: "gegenseite:paypal <-0 mandat:",
-            categoryId,
             accountIds: null,
             extracts: [{ id: "a", input: { field: "remittance" }, type: "pattern", pattern: "Ihr Einkauf bei {haendler:wort}" }],
             link: null,
@@ -70,7 +67,6 @@ export function paypalTemplates(db: Db, accountId: number): PaypalTemplates {
             key: "card",
             name: name("Kreditkarte"),
             query: "paypal",
-            categoryId,
             accountIds: [],
             extracts: [{ id: "a", input: { field: "party" }, type: "pattern", pattern: "PAYPAL \\*{haendler:wort}" }],
             link: null,
@@ -81,7 +77,6 @@ export function paypalTemplates(db: Db, accountId: number): PaypalTemplates {
             key: "payouts",
             name: name("Auszahlungen"),
             query: `umsatzart:"${PAYOUT_TEXT}"`,
-            categoryId,
             accountIds: [accountId],
             extracts: [],
             link: { query: `konto:anders gegenseite:paypal abstand>=0 abstand<=${PAYOUT_DAYS}` },

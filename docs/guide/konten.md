@@ -166,7 +166,7 @@ Dafür gibt es unter **Einstellungen → Konten** bei jedem PayPal-Konto den Kno
 
     ![Die Vorlage für Lastschriften: nach „mandat:“ die Vorschläge](../assets/screenshots/einstellungen-regel-paypal-dark.png)
 
-- **Die Kategorie** ist mit der ersten Kategorie vorbelegt, die nicht in Auswertungen zählt, etwa
+- **Die Kategorie** wählst du im Formular selbst. Nimm eine, die nicht in Auswertungen zählt, etwa
   „Umbuchung“. Beide Seiten bekommen sie, so zählt keine Ausgabe doppelt: Gezählt wird die Zahlung an
   den Händler im PayPal-Konto.
 - **Die Reihenfolge:** Trifft eine ältere Regel dieselben Umsätze, etwa eine, die PayPal-Lastschriften
@@ -197,8 +197,8 @@ Rückzahlung da ist ([Herkunft von Zahlungen](#herkunft-von-zahlungen)).
 
 **Zahlungen ohne Beleg:** Kam das Geld aus einer Quelle, die MBM nicht abruft, etwa aus einem
 Gutschein oder von einer anderen Karte, oder liegt die Zahlung vor deinen ersten Umsätzen im
-Girokonto, gibt es keine Abbuchung dazu. Solche Zahlungen gleichst du in den Details [mit einer
-unbekannten Buchung aus](umsaetze.md#mit-unbekannter-buchung-ausgleichen), auch mehrere auf einmal.
+Girokonto, gibt es keine Abbuchung dazu. Für solche Zahlungen legst du die Herkunft [„Andere
+Quelle“](#andere-quelle) fest, auch für mehrere auf einmal.
 
 ### Herkunft von Zahlungen
 
@@ -211,11 +211,13 @@ Zahlung und Rückzahlungen ihrem Kauf zu und bucht, was daraus folgt:
 | **Später bezahlen** | **Kredit** über den Betrag, am Tag des Kaufs | **Ausgleich**, die Erstattung tilgt den Kredit | nichts, das bucht die Vorlage für das Girokonto |
 | **Guthaben** | nichts | nichts | – |
 | **Abbuchung** (Girokonto oder Karte) | nichts, das bucht die Vorlage | nichts | – |
+| **[Andere Quelle](#andere-quelle)** (Gutschein, andere Karte …) | **Ausgleich** über den Betrag | **Ausgleich** | – |
 | **Erstattet, Herkunft offen** | **Ausgleich** über den Betrag | **Ausgleich** | – |
 
-Kredit und Ausgleich stehen im selben Konto, mit der Gegenseite der Zahlung, der Umsatzart „Kredit“
-bzw. „Ausgleich“ und der ersten Kategorie, die nicht in Auswertungen zählt. Sie sind mit ihrer Zahlung
-verknüpft. Der Kontostand bleibt der von PayPal, aber der **Saldoverlauf** stimmt: Ein Kauf über 80 €
+Kredit und Ausgleich stehen im selben Konto, mit der Gegenseite der Zahlung und der Umsatzart „Kredit“
+bzw. „Ausgleich“, **ohne Kategorie**. Sie sind mit ihrer Zahlung verknüpft und zählen nie in
+Auswertungen, auch wenn du ihnen eine Kategorie gibst; die Zahlung zählt mit ihrer Kategorie weiter
+als Ausgabe. Der Kontostand bleibt der von PayPal, aber der **Saldoverlauf** stimmt: Ein Kauf über 80 €
 mit „Später bezahlen“ und seine Rückzahlung ergeben zusammen mit dem Kredit und der Lastschrift im
 Girokonto 0 €, nicht −80 €.
 
@@ -257,7 +259,8 @@ Kauf, der Kredit bleibt derselbe.
 **Kredit ohne Rückzahlung:** Ist ein Kredit älter als das Suchfenster der Rückzahlung und hat noch
 keine, steht er unter „Offen“ mit **Kredit ohne Rückzahlung, fehlt ein Beleg?**, und der Hinweis am
 Konto zählt ihn („1 ohne Rückzahlung“). MBM nimmt den Kredit nicht selbst weg. Hat eine Regel die
-Lastschrift übersehen, passe sie an und wähle in den Details „Herkunft ändern …“, etwa „Abbuchung“.
+Lastschrift übersehen, passe sie an und wähle in den Details „Herkunft ändern …“, etwa „Abbuchung“;
+kam das Geld von außerhalb, wähle [„Andere Quelle“](#andere-quelle).
 
 **Der Hinweis am Konto:** Hat MBM etwas Neues entschieden oder offen gelassen, steht im Kopf des Kontos
 etwa **Herkunft: 1 neu, 2 offen**. Er öffnet **Herkunft von Zahlungen**, das du auch jederzeit im Menü
@@ -306,6 +309,34 @@ MBM entscheidet nur in Konten mit Saldo von der Bank. Ratenzahlungen (mehrere R�
 Kauf) erkennt es noch nicht. `herkunft:kredit`, `herkunft:guthaben`, `herkunft:abbuchung`,
 `herkunft:erstattet` und `ist:herkunft-offen` in der [Suche](umsaetze.md#suche) finden die Fälle.
 
+#### Andere Quelle
+
+Manchmal kam das Geld einer Zahlung aus einer Quelle, die MBM nicht abruft: ein Gutschein, eine Karte,
+die nicht in MBM ist, oder eine Zahlung aus der Zeit, bevor du dein Girokonto in MBM hattest. Es gibt
+dafür keinen Beleg, und es wird auch keinen geben. Ohne Ausgleich zeigt der Saldoverlauf vor dem Tag
+Geld, das es auf dem Konto nie gab, und der Abgleich meldet „nicht belegt“.
+
+![Der Dialog „Herkunft festlegen“ mit „Andere Quelle“](../assets/screenshots/herkunft-festlegen-dark.png)
+
+- **Herkunft festlegen …** steht in den Details einer Zahlung, über die MBM noch nicht entschieden hat;
+  sonst heißt es „Herkunft ändern …“ in der Zeile **Herkunft**. **Mehrere auf einmal:** Wähle die
+  Zahlungen in der Liste aus und klicke in der Auswahlleiste **Herkunft …**. Die Wahl gilt für jede;
+  Umsätze, die keine Zahlung sind, vorgemerkt, verknüpft oder in einem anderen Konto, überspringt MBM.
+- **Nur in Konten, in denen der Zuordner arbeitet:** Konten mit Saldo der Bank, in denen MBM schon über
+  eine Zahlung entschieden hat oder der Abgleich etwas „nicht belegt“ findet, etwa PayPal. Ein
+  Girokonto, das die Bank vollständig liefert, braucht das nicht; dort bietet MBM es nicht an.
+- MBM bucht im selben Konto den Gegenbetrag am Tag der Zahlung (Umsatzart „Ausgleich“, ohne Kategorie)
+  und an jeder Erstattung ebenso. Der Kontostand bleibt der der Bank, der Verlauf davor ist um den
+  Betrag niedriger, am Tag heben sich beide auf.
+- **Vorschlag:** Fehlt im Saldo genau der Betrag einer Zahlung und kam auch nach dem Suchfenster keine
+  Rückzahlung, schlägt MBM „Andere Quelle“ vor. Hast du die Herkunft bei derselben Gegenseite schon
+  einmal so festgelegt, zählt das mit. **Selbst bucht MBM „Andere Quelle“ nie:** Die Lücke kann auch
+  eine Abbuchung sein, die eine Regel übersehen hat. Der Fall bleibt offen, bis du den Vorschlag
+  übernimmst.
+- Taucht später doch ein Beleg auf, etwa eine Lastschrift, ändere die Herkunft, etwa auf „Abbuchung“.
+
+![Details einer Zahlung mit der Herkunft „Andere Quelle“ und ihrem Ausgleich](../assets/screenshots/umsatz-andere-quelle-dark.png)
+
 ### Was bei PayPal nicht zählen soll
 
 
@@ -353,8 +384,8 @@ und **Abgleich mit dem Saldo der Bank …** im Menü des Kontos öffnen den Dial
 Saldo von und bis, die Umsätze, Differenz und Status, mit **Nur offene** auf die nicht und überbelegten
 beschränkt. **Umsätze** zeigt die Umsätze des Abschnitts in der Liste; **Herkunft von Zahlungen …**
 steht dort, wo der Zuordner eine [Lücke über den Betrag einer Zahlung](#herkunft-von-zahlungen) erkannt
-hat. Einzelne Zahlungen gleichst du in den Details [mit einer unbekannten Buchung
-aus](umsaetze.md#mit-unbekannter-buchung-ausgleichen).
+hat. Kam das Geld einer Zahlung von außerhalb, legst du in ihren Details die Herkunft [„Andere
+Quelle“](#andere-quelle) fest.
 
 ![Der Dialog „Abgleich mit dem Saldo der Bank“ mit einem nicht belegten Abschnitt](../assets/screenshots/abgleich-dark.png)
 

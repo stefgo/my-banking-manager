@@ -68,11 +68,6 @@ Nothing inside an HTML comment is published.
   eine Regel wie jede andere. Nach dem Einrichten eines PayPal-Zugangs öffnen sich die Vorlagen von selbst.
 - **„Vor diese Regeln setzen“:** Trifft eine neue Regel Umsätze, die schon eine andere Regel bekommt, setzt ein
   Schalter im Formular sie vor diese Regel. Bei den Vorlagen für PayPal ist er an.
-- **Mit unbekannter Buchung ausgleichen:** Kam das Geld für einen Umsatz aus einer Quelle, die MBM nicht kennt (bei
-  PayPal etwa ein Gutschein oder eine andere Karte), hältst du das in den Details fest, für mehrere Umsätze über die
-  Auswahlleiste. MBM bucht im selben Konto den entgegengesetzten Betrag als „Unbekannt“ und verknüpft beide. Der
-  Saldo bleibt der der Bank, der Verlauf davor stimmt; der Umsatz behält seine Kategorie, der Ausgleich bekommt eine,
-  die nicht in Auswertungen zählt. Nur bei Konten mit Saldo von der Bank. `ist:ausgeglichen` findet beide Seiten.
 - **Abgelehnte Zahlungen und Erstattungen:** Wird eine Zahlung erstattet, ganz oder teilweise, meldet PayPal sie von
   da an als abgelehnt. MBM übernimmt solche Zahlungen jetzt als gebuchte Umsätze („Als abgelehnt gemeldet“,
   `ist:abgelehnt`), Erstattungen als „Als Erstattung gemeldet“. In Auswertungen zählen beide mit ihrer Kategorie. Was
@@ -90,9 +85,15 @@ Nothing inside an HTML comment is published.
   - **Später bezahlen:** ein Kredit über den Betrag am Tag des Kaufs (Umsatzart „Kredit“), Erstattungen tilgen ihn.
     Erkannt an der Rückzahlung, auch nach Teilerstattungen; Ratenzahlungen noch nicht.
   - **Guthaben** oder **Abbuchung** (Girokonto, Karte): nichts dazu, die Abbuchung bucht die Regel für PayPal.
+  - **Andere Quelle:** Kam das Geld aus einer Quelle, die MBM nicht abruft (ein Gutschein, eine andere Karte, die
+    Zeit vor deinen ersten Umsätzen im Girokonto), legst du das in den Details mit „Herkunft festlegen …“ fest, für
+    mehrere Zahlungen über „Herkunft …“ in der Auswahlleiste. MBM gleicht die Zahlung und jede Erstattung im Saldo
+    aus. Fehlt im Saldo genau ihr Betrag und kam nach dem Suchfenster keine Rückzahlung, schlägt MBM sie vor; selbst
+    bucht es sie nie. Nur in Konten, in denen der Zuordner arbeitet, etwa PayPal.
   - **Erstattet, Herkunft offen:** ein Ausgleich an der Zahlung und an jeder Erstattung (Umsatzart „Ausgleich“). Das
     ist das Startwissen, solange kein Merkmal anderes zeigt.
-  - Kredit und Ausgleich bekommen die erste Kategorie, die nicht in Auswertungen zählt.
+  - Kredit und Ausgleich haben keine Kategorie und zählen nie in Auswertungen, auch wenn du ihnen eine gibst. Das
+    Update nimmt ihnen eine Kategorie, die ohnehin nicht zählte, etwa „Umbuchung“.
   - **Ohne Bestätigung:** Ab „wahrscheinlich“ (70 %) ordnet MBM selbst zu. Unsichere Fälle bleiben offen und buchen
     wie beim Startwissen. Was du festgelegt hast, ändert MBM nie.
   - **Korrigieren** in den Details unter **Herkunft**: „Herkunft ändern …“, „Rückzahlung …“ und „Falsch zugeordnet“
@@ -129,6 +130,12 @@ Nothing inside an HTML comment is published.
 - **Suchfeld `mandat:`:** Die Suche findet Lastschriften nach ihrem Mandat, etwa `mandat:PP-1234*`, englisch
   `mandate:`; Leerzeichen zählen nicht. Nach `mandat:` schlägt MBM die Mandate deiner Umsätze vor, jeweils mit
   Gegenseite, Konto, Anzahl und Zeitraum. So trennt eine Regel zwei Mandate desselben Gläubigers.
+- **Suche nach vorgemerkten Umsätzen:** `ist:vorgemerkt` (englisch `is:pending`) findet die Umsätze, die die Bank
+  noch nicht gebucht hat, `-ist:vorgemerkt` nur die gebuchten. Auch zusammen mit anderen Begriffen, etwa
+  `ist:vorgemerkt konto:giro`.
+- **Kategorie ohne Unterkategorien suchen:** `kat:Haushalt` findet wie bisher die Kategorie samt
+  Unterkategorien, `kat=Haushalt` (auch `kategorie=`, englisch `category=`) nur die Umsätze direkt in ihr.
+  `-kat=Haushalt` lässt nur diese weg, die Unterkategorien bleiben. Nach `kat=` schlägt MBM die Kategorien vor.
 - **Vorhandene Umsätze verknüpfen:** Einstellungen → Verknüpfungen schlägt in Schritten Paare unter den schon
   gespeicherten Umsätzen vor. Eindeutige sind vorausgewählt, bei mehrdeutigen wählst du; verknüpft wird erst nach
   deiner Prüfung. „Erweitert“ zeigt dazu die Paare, die wie bei „Mit Umsatz verknüpfen“ nur im Betrag und im
@@ -148,6 +155,10 @@ Nothing inside an HTML comment is published.
   bekommen es beim nächsten Abruf, solange die Bank sie noch liefert. Früher importierte Buchungen bleiben ohne.
 
 ### Verbessert
+
+- **PayPal-Regelvorlagen ohne vorgewählte Kategorie:** Die Vorlagen für Lastschriften, Kreditkarte und
+  Auszahlungen belegen die Kategorie nicht mehr mit der ersten Kategorie vor, die nicht in Auswertungen zählt.
+  Du wählst sie im Regelformular selbst, etwa „Umbuchung“.
 
 - **Saldo eines Bankkontos:** Er ist jetzt immer der neueste Saldo der Bank plus die vorgemerkten Umsätze. Löschst
   du einen vorgemerkten Umsatz, zählt er sofort nicht mehr im Kontostand; bisher erst nach dem nächsten Abruf. Liefert
@@ -237,6 +248,12 @@ Nothing inside an HTML comment is published.
 - **Überweisung und ihr Auftrag:** Meldet die Bank einen Dauer- oder Terminauftrag nicht mehr, verweist die
   Überweisung, die ihn angelegt oder geändert hat, nicht mehr auf ihn, und „Zum Auftrag“ entfällt. Bisher
   führte der Knopf zu einem Auftrag, den es nicht mehr gab.
+- **Bereich auswählen ohne Textmarkierung:** Wählst du in der Umsatzliste mit gedrückter Umschalttaste einen
+  Bereich von Umsätzen aus, markiert der Browser den Text dazwischen nicht mehr mit.
+- **Summe der Auswahl:** Die Auswahlleiste der Umsatzliste zeigt neben der Anzahl die Summe der ausgewählten
+  Beträge, beides in einer Zeile.
+- **Auswahlleiste neben den Details:** Stehen die Details als Seitenleiste rechts neben der Liste, liegt die
+  Auswahlleiste mittig im Platz links davon und nicht mehr teils über den Details.
 
 ### Änderungen an der API
 
@@ -261,5 +278,7 @@ beschreibt den neuen Stand.
   noch bei Offline-Konten, bei Bankkonten ist es null.
 - **Regeln (`Rule`):** `create.matchQuery` ist immer da, null ohne Suche nach der Zahlung.
 - **Herkunft von Zahlungen:** In „Was MBM gelernt hat“ heißt `corrected[].rejects` jetzt `rejections`, je Eintrag
-  `{ part, transactionId }` statt eines Texts wie `refund:42`.
+  `{ part, transactionId }` statt eines Texts wie `refund:42`. Die Herkunft kennt `external` („Andere Quelle“), das
+  Modell hat die Version 3. Neu sind `Account.fundingActive` und `POST /api/funding/source` für mehrere Zahlungen.
+- **PayPal-Regelvorlagen (`PaypalTemplate`):** `categoryId` entfällt; die Vorlagen geben keine Kategorie vor.
 - **Überweisungen und Importe:** `Transfer.createdBy` und `ImportRecord.userName` heißen `createdByName`.

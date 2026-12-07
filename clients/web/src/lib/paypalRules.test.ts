@@ -7,7 +7,6 @@ const template = (key: "debits" | "card", field: "remittance" | "party", pattern
     key,
     name: key,
     query: "",
-    categoryId: null,
     accountIds: null,
     extracts: [{ id: "a", input: { field }, type: "pattern", pattern }],
     link: null,
