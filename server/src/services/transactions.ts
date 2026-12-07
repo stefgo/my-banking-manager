@@ -1,30 +1,31 @@
 import {
+    type AccountScope,
     addDaysIso,
     cleanValue,
     formatCents,
+    madeInMbm,
+    type Mandate,
     matchTxQuery,
     parseTxQuery,
-    todayIso,
-    toIsoDate,
     RULE_FIELD_LIMITS,
-    type AccountScope,
-    type Mandate,
     type SettleManyResponse,
     type SettleSkipReason,
+    todayIso,
+    toIsoDate,
     type Transaction,
     type TransactionList,
     type TxEdit,
     type TxEditField,
-    type TxRange,
-    type TxTechnical,
     type TxFunding,
     type TxQueryNode,
+    type TxRange,
+    type TxTechnical,
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, conflict, notFound } from "../http/errors.js";
 import { accountClosed, accountsInScope, balanceAt, getAccount, requireAccount, requireCounterTarget, requireOffline } from "./accounts.js";
-import { madeInMbm, readBookings, readBookingsById, requireBooking, settlementOf, type Booking, type BookingQuery } from "./bookingview.js";
+import { readBookings, readBookingsById, requireBooking, type Booking, type BookingQuery } from "./bookingview.js";
 import { descendantIds, getSlot } from "./categories.js";
 import { queryTargets, type QueryState } from "./querytarget.js";
 import { clearEntry, entryOf, REFUND_IDS, setDecisionState, setEntry } from "./fundingstore.js";
@@ -134,7 +135,7 @@ function fundingOf(b: ApiBooking): TxFunding | null {
     const overdue = d.source === "credit" && d.repaymentId === null && d.open === 0 && age > d.repaymentDays;
     return {
         decisionId: d.id,
-        role: b.entryOf === d.id ? "booking" : d.paymentId === b.id ? "payment" : d.repaymentId === b.id ? "repayment" : "refund",
+        role: b.entryOf === d.id ? "entry" : d.paymentId === b.id ? "payment" : d.repaymentId === b.id ? "repayment" : "refund",
         source: d.source,
         madeBy: d.madeBy,
         level: d.level,
@@ -161,14 +162,12 @@ const queryState = (b: ApiBooking): QueryState => {
 function toTransaction(b: ApiBooking, names: ReadonlyMap<number, string>): Transaction {
     const counter = b.counter;
     const ruleName = counter?.ruleId != null ? names.get(counter.ruleId) : undefined;
-    const settlement = settlementOf(b);
     return {
         id: b.id,
         accountId: b.accountId,
         bookingDate: b.bookingDate,
         valueDate: b.valueDate,
         amount: b.amount,
-        currency: "EUR",
         counterpartyName: b.counterpartyName,
         ultimateParty: b.ultimateParty,
         counterpartyIban: b.counterpartyIban,
@@ -183,22 +182,21 @@ function toTransaction(b: ApiBooking, names: ReadonlyMap<number, string>): Trans
         counterpartyAccount: b.counterpartyAccount,
         counterpartyBankCode: b.counterpartyBankCode,
         status: b.status,
-        source: madeInMbm(b.source) ? "manual" : b.source === "import" ? "import" : "bank",
+        source: b.source,
         importId: b.importId,
-        counterTransactionId: counter?.transactionId ?? null,
-        counterRole: counter === null ? null : counter.made === "self" ? "created" : counter.made === "other" ? "origin" : "linked",
-        counterAccountId: counter?.accountId ?? null,
-        counterAuto: counter !== null && (counter.origin === "auto" || (counter.origin === "rule" && counter.made === null)),
-        counterRule: counter?.ruleId != null && ruleName !== undefined ? { id: counter.ruleId, name: ruleName } : null,
-        counterEdited: counter?.made === "self" && counter.edited,
-        settlement,
-        declined: b.declined,
-        refund: b.refund,
-        // MBM made the settlement: the matcher, also where it books as migration 0033 did
-        autoSettled: settlement !== null && counter?.origin === "matcher",
+        marks: { declined: b.declined, refund: b.refund, transfer: b.transfer },
+        counter: counter && {
+            transactionId: counter.transactionId,
+            accountId: counter.accountId,
+            made: counter.made,
+            origin: counter.origin,
+            rule: counter.ruleId !== null && ruleName !== undefined ? { id: counter.ruleId, name: ruleName } : null,
+            edited: counter.edited,
+            paidReleased: counter.paidReleased,
+        },
         funding: fundingOf(b),
-        paidTxId: b.paidId,
-        paidBy: b.paidById,
+        paidId: b.paidId,
+        paidById: b.paidById,
         counterDropped: b.counterDropped,
         isReturn: b.isReturn,
         returnReason: b.returnReason,
@@ -206,7 +204,7 @@ function toTransaction(b: ApiBooking, names: ReadonlyMap<number, string>): Trans
         returnedById: b.returnedById,
         categoryId: b.categoryId,
         categorySource: b.categorySource,
-        createdAt: b.firstSeenAt,
+        firstSeenAt: b.firstSeenAt,
         unread: b.unread === 1,
         edits: {
             counterparty: b.editCounterpartySource ? { value: b.editCounterparty, source: b.editCounterpartySource } : null,
@@ -239,11 +237,11 @@ export function getTransactions(db: Db, ids: readonly number[]): Transaction[] {
 
 type DbRow = Record<string, string | number | null>;
 
-/** Everything stored about a booking, as it is: its row with raw parsed, its shares and its edits. */
+/** Everything stored about a booking, as it is: its rows in the tables, raw parsed. */
 export function transactionTechnical(db: Db, id: number): TxTechnical {
-    const row = db.prepare("SELECT * FROM transactions_full WHERE id = ?").get(id) as DbRow | undefined;
-    if (!row) throw notFound("Umsatz");
-    const { raw: rawText, ...columns } = row;
+    const booking = db.prepare("SELECT * FROM transactions WHERE id = ?").get(id) as DbRow | undefined;
+    if (!booking) throw notFound("Umsatz");
+    const { raw: rawText, ...record } = db.prepare("SELECT * FROM transaction_records WHERE id = ?").get(booking.record_id) as DbRow;
     let raw: unknown = null;
     if (typeof rawText === "string" && rawText !== "") {
         try {
@@ -252,11 +250,14 @@ export function transactionTechnical(db: Db, id: number): TxTechnical {
             raw = rawText;
         }
     }
-    const user = row.created_by === null ? undefined : (db.prepare("SELECT name FROM users WHERE id = ?").get(row.created_by) as { name: string } | undefined);
+    const user = booking.created_by === null ? undefined : (db.prepare("SELECT name FROM users WHERE id = ?").get(booking.created_by) as { name: string } | undefined);
     return {
-        columns,
+        booking,
+        record,
         raw,
         createdByName: user?.name ?? null,
+        links: db.prepare("SELECT * FROM transaction_links WHERE from_id = ? OR to_id = ? ORDER BY id").all(id, id) as DbRow[],
+        fundingMembers: db.prepare("SELECT * FROM funding_decision_members WHERE transaction_id = ? ORDER BY decision_id, role").all(id) as DbRow[],
         categories: db.prepare("SELECT * FROM transaction_categories WHERE transaction_id = ? ORDER BY category_id").all(id) as DbRow[],
         edits: db.prepare("SELECT * FROM transaction_edits WHERE transaction_id = ? ORDER BY field").all(id) as DbRow[],
     };

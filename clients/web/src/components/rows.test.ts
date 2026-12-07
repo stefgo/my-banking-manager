@@ -3,8 +3,8 @@ import type { Transaction } from "@mbm/shared";
 import { buildRows, dayRowAtOrBefore, listOrder } from "./rows";
 
 const tx = (id: number, date: string, amount: number, status: "booked" | "pending" = "booked"): Transaction => ({
-    id, accountId: 1, bookingDate: date, valueDate: date, amount, currency: "EUR", counterpartyName: `T${id}`, ultimateParty: "", counterpartyIban: null, bookingText: "", reference: "", customerReference: "", bankReference: "", mandateId: "", creditorId: "", counterpartyBic: "", counterpartyAccount: "", counterpartyBankCode: "",
-    remittance: "", status, source: "manual", importId: null, counterTransactionId: null, counterRole: null, counterAccountId: null, counterAuto: false, counterRule: null, counterEdited: false, settlement: null, declined: null, refund: false, autoSettled: false, funding: null, paidTxId: null, paidBy: null, counterDropped: null, isReturn: false, returnReason: "", returnOfId: null, returnedById: null, categoryId: null, categorySource: null, createdAt: "", unread: false, edits: { counterparty: null, remittance: null }, original: null, deletedAt: null,
+    id, accountId: 1, bookingDate: date, valueDate: date, amount, counterpartyName: `T${id}`, ultimateParty: "", counterpartyIban: null, bookingText: "", reference: "", customerReference: "", bankReference: "", mandateId: "", creditorId: "", counterpartyBic: "", counterpartyAccount: "", counterpartyBankCode: "",
+    remittance: "", status, source: "manual", importId: null, marks: { declined: null, refund: false, transfer: null }, counter: null, funding: null, paidId: null, paidById: null, counterDropped: null, isReturn: false, returnReason: "", returnOfId: null, returnedById: null, categoryId: null, categorySource: null, firstSeenAt: "", unread: false, edits: { counterparty: null, remittance: null }, original: null, deletedAt: null,
 });
 
 describe("buildRows", () => {

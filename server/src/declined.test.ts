@@ -56,9 +56,9 @@ describe("payment reported as rejected", () => {
         const items = await list();
         expect(items).toHaveLength(3);
         const byText = (name: string, amount: number) => items.find((i) => i.counterpartyName === name && i.amount === amount)!;
-        expect(byText("Buchladen", -1650)).toMatchObject({ declined: "rejected", status: "booked", categoryId: null, counterTransactionId: null });
-        expect(byText("Buchladen", 1650).declined).toBeNull();
-        expect(byText("Laden", -900).declined).toBe("cancelled");
+        expect(byText("Buchladen", -1650)).toMatchObject({ marks: { declined: "rejected" }, status: "booked", categoryId: null, counter: null });
+        expect(byText("Buchladen", 1650).marks.declined).toBeNull();
+        expect(byText("Laden", -900).marks.declined).toBe("cancelled");
         expect((await list("ist:abgelehnt")).map((i) => i.amount).sort()).toEqual([-1650, -900]);
     });
 
@@ -67,13 +67,13 @@ describe("payment reported as rejected", () => {
         fetched([tx("2026-10-28", -1650, "Buchladen", { declined: "rejected" }), tx("2026-10-28", -1650, "Buchladen")]);
         fetched([tx("2026-10-28", -1650, "Buchladen"), tx("2026-10-28", -1650, "Buchladen", { declined: "rejected" })]);
         const items = await list();
-        expect(items.map((i) => i.declined).sort()).toEqual([null, "rejected"]);
+        expect(items.map((i) => i.marks.declined).sort()).toEqual([null, "rejected"]);
     });
 
     it("follows a pending payment that the bank rejects later", async () => {
         fetched([tx("2026-10-28", -1650, "Buchladen", { status: "pending" })]);
         const [pending] = await list();
-        expect(pending).toMatchObject({ status: "pending", declined: null });
+        expect(pending).toMatchObject({ status: "pending", marks: { declined: null } });
         await api("DELETE", `/api/transactions/${pending!.id}`);
         fetched([tx("2026-10-28", -1650, "Buchladen", { declined: "rejected" })]);
         expect(rows()).toEqual([{ name: "Buchladen", status: "booked", deleted_at: expect.any(String) }]);
@@ -92,7 +92,7 @@ describe("payment reported as rejected", () => {
         fetched([tx("2026-10-28", 1650, "A", { voided: { date: "2026-10-24", status: "rejected" } }), tx("2026-10-29", -700, "B")]);
         expect(() => db().prepare("UPDATE transaction_records SET declined = 'weg' WHERE counterparty_name = 'B'").run()).toThrow(/CHECK/);
         const items = await list();
-        expect(items.map((i) => i.declined)).toEqual([null, null]);
+        expect(items.map((i) => i.marks.declined)).toEqual([null, null]);
         expect(db().prepare("SELECT declined FROM transactions_full ORDER BY id").all()).toEqual([{ declined: "" }, { declined: "" }]);
     });
 });

@@ -4,11 +4,11 @@
 // `insertCounterLink` checks it before every pair (plans/datenbank-neuordnung.md, E4). A test looks
 // for writes elsewhere. Deleting a booking takes its links along (ON DELETE CASCADE).
 
+import type { CounterOrigin } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { conflict } from "../http/errors.js";
 
-/** How a pair came about: by hand, found by MBM, by a rule, or booked by the matcher. */
-export type CounterOrigin = "user" | "auto" | "rule" | "matcher";
+export type { CounterOrigin };
 
 export const HAS_COUNTER = "Dieser Umsatz hat schon eine Gegenbuchung.";
 

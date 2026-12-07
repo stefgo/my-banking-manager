@@ -6,6 +6,38 @@ import { AMOUNT_COLUMNS, rawView, storedValue, technicalJson } from "../lib/tech
 import { SkeletonRows } from "../components/Skeleton";
 import { Ic } from "../components/icons";
 
+type Row = Record<string, string | number | null>;
+
+/** One stored row, column by column. */
+function Columns({ row, createdByName }: { row: Row; createdByName?: string | null }) {
+    return (
+        <dl className="d-list">
+            {Object.entries(row).map(([name, value]) => {
+                const v = storedValue(value);
+                return (
+                    <div key={name}>
+                        <dt className="mono">{name}</dt>
+                        <dd>
+                            <span className={`mono${v.empty ? " faint" : ""}${AMOUNT_COLUMNS.has(name) && !v.empty ? " amt" : ""}`}>{v.text}</span>
+                            {name === "created_by" && createdByName && <span className="faint">{createdByName}</span>}
+                        </dd>
+                    </div>
+                );
+            })}
+        </dl>
+    );
+}
+
+/** The rows of a table that belong to the booking, as JSON. */
+function Rows({ table, rows, amounts }: { table: string; rows: Row[]; amounts?: boolean }) {
+    return (
+        <>
+            <span className="faint small mono">{table}</span>
+            {rows.length ? <pre className={`tx-tech-pre${amounts ? " has-amt" : ""}`}>{JSON.stringify(rows, null, 2)}</pre> : <span className="faint small">keine Zeilen</span>}
+        </>
+    );
+}
+
 /** Everything stored about a booking, as it is; offered when the profile asks for it. */
 export function TxTechnical({ id }: { id: number }) {
     const [open, setOpen] = useState(false);
@@ -29,30 +61,19 @@ export function TxTechnical({ id }: { id: number }) {
                             Als JSON kopieren
                         </button>
                     </div>
-                    <dl className="d-list">
-                        {Object.entries(t.columns).map(([name, value]) => {
-                            const v = storedValue(value);
-                            return (
-                                <div key={name}>
-                                    <dt className="mono">{name}</dt>
-                                    <dd>
-                                        <span className={`mono${v.empty ? " faint" : ""}${AMOUNT_COLUMNS.has(name) && !v.empty ? " amt" : ""}`}>{v.text}</span>
-                                        {name === "created_by" && t.createdByName && <span className="faint">{t.createdByName}</span>}
-                                    </dd>
-                                </div>
-                            );
-                        })}
-                    </dl>
+                    <Columns row={t.booking} createdByName={t.createdByName} />
+                    <span className="faint small mono">transaction_records</span>
+                    <Columns row={t.record} />
                     <span className="faint small">
                         <span className="mono">raw</span>
                         {raw?.format && ` · geliefert als ${raw.format}`}
                     </span>
                     {/* What the bank or the file sent holds amounts too */}
                     {raw === null ? <span className="faint small mono">NULL</span> : <pre className="tx-tech-pre has-amt">{raw.text}</pre>}
-                    <span className="faint small mono">transaction_categories</span>
-                    {t.categories.length ? <pre className="tx-tech-pre has-amt">{JSON.stringify(t.categories, null, 2)}</pre> : <span className="faint small">keine Zeilen</span>}
-                    <span className="faint small mono">transaction_edits</span>
-                    {t.edits.length ? <pre className="tx-tech-pre">{JSON.stringify(t.edits, null, 2)}</pre> : <span className="faint small">keine Zeilen</span>}
+                    <Rows table="transaction_links" rows={t.links} />
+                    <Rows table="funding_decision_members" rows={t.fundingMembers} />
+                    <Rows table="transaction_categories" rows={t.categories} amounts />
+                    <Rows table="transaction_edits" rows={t.edits} />
                 </>
             )}
         </section>

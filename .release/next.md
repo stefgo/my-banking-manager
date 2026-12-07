@@ -228,3 +228,9 @@ Nothing inside an HTML comment is published.
 - **Wer ausgeglichen hat:** „Von MBM ausgeglichen“ steht nur noch an einem Ausgleich, den MBM selbst gebucht
   hat. Hast du eine abgelehnte oder erstattete Zahlung von Hand ausgeglichen, steht dort jetzt „Von dir
   ausgeglichen“, bisher fälschlich „Von MBM ausgeglichen“.
+- **Quelle eines Umsatzes:** Die Zeile „Quelle“ in den Details unterscheidet jetzt alles, was MBM selbst
+  bucht: „als Gegenbuchung angelegt“, „vom Zuordner gebucht“ und „Saldo-Abgleich“. Bisher stand bei
+  allen „von Hand erfasst“.
+- **Technische Werte nach Tabellen:** Die technischen Werte eines Umsatzes zeigen die Zeile aus
+  `transactions` und ihren Datensatz aus `transaction_records` getrennt, dazu die Verknüpfungen und die
+  Entscheidungen des Zuordners, zu denen er gehört. „Als JSON kopieren“ liefert dieselben Tabellen.

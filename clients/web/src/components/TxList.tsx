@@ -100,14 +100,14 @@ export const TxRow = memo(function TxRow({ tx, idx, accountName, counterName, in
                 }
             />
             <span className="tx-main">
-                <span className={`tx-name ${tx.counterTransactionId !== null ? "has-link" : ""}`}>
+                <span className={`tx-name ${tx.counter !== null ? "has-link" : ""}`}>
                     {tx.unread && (
                         <span className="new-dot" title="Neu">
                             <span className="sr-only">Neu: </span>
                         </span>
                     )}
                     <span className="tx-name-t">{name}</span>
-                    {tx.counterTransactionId !== null && (
+                    {tx.counter !== null && (
                         <span className="tx-link" title={linkTitle(tx, counterName)}>
                             <Ic icon={Link2} size={13} aria-hidden />
                             <span className="sr-only"> {linkTitle(tx, counterName)}</span>
@@ -213,7 +213,7 @@ export function TxList({ items, balances, accounts, cat, showAccount = true, foc
                 tx={r.tx}
                 idx={cat}
                 accountName={showAccount ? names.get(r.tx.accountId) : undefined}
-                counterName={r.tx.counterAccountId === null ? undefined : names.get(r.tx.counterAccountId)}
+                counterName={r.tx.counter === null ? undefined : names.get(r.tx.counter.accountId)}
                 inPending={r.inPending}
                 focused={focusId === r.tx.id}
                 selected={selectedId === r.tx.id}

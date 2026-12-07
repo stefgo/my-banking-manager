@@ -1,6 +1,6 @@
 // Linking bookings stored before: a preview that writes nothing, then only what was chosen.
 
-import type { CategoryList, CounterLinkPreview, CounterLinkSummary, Transaction, TransactionList } from "@mbm/shared";
+import { isAutoLinked, type CategoryList, type CounterLinkPreview, type CounterLinkSummary, type Transaction, type TransactionList } from "@mbm/shared";
 import { insertTestBooking, RECORD_OF } from "./testing/bookings.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
@@ -146,8 +146,8 @@ describe("extended search", () => {
         expect((await apply({ days: 7, planHash: plan.planHash })).body).toEqual({ linked: 0 });
         expect((await apply({ days: 7, planHash: plan.planHash, deviations: [{ key: `${a}-${b}`, selected: true }] })).body).toEqual({ linked: 1 });
         const items = await all();
-        expect(items.find((x) => x.id === a)).toMatchObject({ counterTransactionId: b, counterAuto: true });
-        expect(items.find((x) => x.id === c)!.counterTransactionId).toBeNull();
+        expect(items.find((x) => x.id === a)).toMatchObject({ counter: { transactionId: b, origin: "auto" } });
+        expect(items.find((x) => x.id === c)!.counter).toBeNull();
     });
 });
 
@@ -162,7 +162,7 @@ describe("linking", () => {
         const { planHash } = await preview();
         expect((await apply({ planHash })).body).toEqual({ linked: 2 });
         const items = await all();
-        expect(items.every((x) => x.counterAuto && x.counterRole === "linked")).toBe(true);
+        expect(items.every((x) => isAutoLinked(x.counter) && x.counter!.made === null)).toBe(true);
         expect(items.find((x) => x.id === a)).toMatchObject({ categoryId: cat, categorySource: "manual", unread: false });
         expect(items.find((x) => x.id === b)).toMatchObject({ categoryId: null, unread: true });
         expect(await keys()).toEqual([]);
@@ -177,8 +177,8 @@ describe("linking", () => {
         const { planHash } = await preview();
         expect((await apply({ planHash, deviations: [{ key: `${a}-${b}`, selected: false }, { key: `${c2}-${d}`, selected: true }] })).body).toEqual({ linked: 1 });
         const items = await all();
-        expect(items.filter((x) => x.counterTransactionId !== null).map((x) => x.id).sort()).toEqual([c2, d].sort());
-        expect(items.find((x) => x.id === c1)!.counterTransactionId).toBeNull();
+        expect(items.filter((x) => x.counter !== null).map((x) => x.id).sort()).toEqual([c2, d].sort());
+        expect(items.find((x) => x.id === c1)!.counter).toBeNull();
     });
 
     it("refuses a booking in two chosen pairs, an unknown pair and an outdated check, and then saves nothing", async () => {
@@ -192,7 +192,7 @@ describe("linking", () => {
         await api("DELETE", `/api/transactions/${d}`);
         const stale = await apply({ planHash });
         expect([stale.status, stale.body.error]).toEqual([409, "link_plan_stale"]);
-        expect((await all()).every((x) => x.counterTransactionId === null)).toBe(true);
+        expect((await all()).every((x) => x.counter === null)).toBe(true);
     });
 
     it("offers a pair that was taken apart again, as any other", async () => {

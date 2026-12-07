@@ -12,14 +12,6 @@ import {
     DEFAULT_FUNDING_SETTINGS,
     FUNDING_FEATURES,
     FUNDING_MODEL_VERSION,
-    learnWeights,
-    levelOf,
-    parseNeverCredit,
-    partyWords,
-    reassess,
-    runFunding,
-    sameCase,
-    todayIso,
     type FundingBooking,
     type FundingCase,
     type FundingDecided,
@@ -27,11 +19,20 @@ import {
     type FundingExclusions,
     type FundingModelView,
     type FundingOverview,
-    type FundingSettingsData,
-    type FundingSummary,
     type FundingResult,
     type FundingSettings,
+    type FundingSettingsData,
     type FundingSource,
+    type FundingSummary,
+    learnWeights,
+    levelOf,
+    madeInMbm,
+    parseNeverCredit,
+    partyWords,
+    reassess,
+    runFunding,
+    sameCase,
+    todayIso,
     type Transaction,
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
@@ -39,7 +40,7 @@ import { nowIso } from "../db/database.js";
 import { badRequest, notFound } from "../http/errors.js";
 import { neutralCategory } from "./categories.js";
 import { clearCase, DECISION_COLUMNS, notEntry, setDecisionState, setEntry, writeCase } from "./fundingstore.js";
-import { madeInMbm, readBookings, readBookingsById, type Booking } from "./bookingview.js";
+import { readBookings, readBookingsById, type Booking } from "./bookingview.js";
 import { counterOf } from "./linkstore.js";
 import { fundingSections } from "./reconcile.js";
 import { checkPaid } from "./rulepaid.js";

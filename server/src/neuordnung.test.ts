@@ -8,7 +8,7 @@
 // invented; the IBANs carry the check digits 00 and are no real accounts.
 
 import { randomBytes } from "node:crypto";
-import { ConnectorAccount, ConnectorTransaction, type CategoryList, type FundingModelView, type ImportRecord, type Rule, type Transaction, type TransactionList } from "@mbm/shared";
+import { ConnectorAccount, ConnectorTransaction, madeInMbm, type CategoryList, type FundingModelView, type ImportRecord, type Rule, type Transaction, type TransactionList } from "@mbm/shared";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createOfflineAccount } from "./services/accounts.js";
 import { createConnection, createPsd2Connection, setConsent, setLogin, setPsd2Login, takeOverAccount } from "./services/bankaccess.js";
@@ -254,10 +254,10 @@ describe("comparison data for the reordering of the database", () => {
         const all = await items();
         const has = (pred: (x: Transaction) => boolean) => all.some(pred);
         // Step 4: a pair linked by hand, one made by a rule, a linked return, a counter booking with its payment
-        expect(has((x) => x.counterTransactionId !== null && x.accountId === ids.card)).toBe(true);
-        expect(has((x) => x.accountId === ids.paypal && x.source === "manual" && x.counterRule !== null)).toBe(true);
+        expect(has((x) => x.counter !== null && x.accountId === ids.card)).toBe(true);
+        expect(has((x) => x.accountId === ids.paypal && madeInMbm(x.source) && x.counter?.rule != null)).toBe(true);
         expect(has((x) => x.returnOfId !== null)).toBe(true);
-        expect(has((x) => x.paidTxId !== null)).toBe(true);
+        expect(has((x) => x.paidId !== null)).toBe(true);
         expect(has((x) => x.counterDropped !== null)).toBe(true);
         // Step 3: the matcher booked a credit and a settlement, and the user decided once
         expect(has((x) => x.bookingText === "Kredit")).toBe(true);

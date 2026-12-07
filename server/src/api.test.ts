@@ -298,7 +298,7 @@ describe("offline accounts", () => {
         // Counter booking: from cash into the money box, both get the chosen category
         const transfer = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.name === "Umbuchung")!;
         const counter = await api<Transaction>("POST", `/api/transactions/${spent.body.id}/counter`, { accountId: box.id, categoryId: transfer.id });
-        expect(counter.body).toMatchObject({ accountId: box.id, amount: 1250, counterTransactionId: spent.body.id, source: "manual" });
+        expect(counter.body).toMatchObject({ accountId: box.id, amount: 1250, counter: { transactionId: spent.body.id, made: "self", origin: "user" }, source: "counter" });
         const recordSource = (id: number) => (t.vault.database.prepare("SELECT record_source FROM transactions_full WHERE id = ?").get(id) as { record_source: string }).record_source;
         expect([recordSource(spent.body.id), recordSource(counter.body.id)]).toEqual(["manual", "counter"]);
         const list = await api<TransactionList>("GET", "/api/transactions?scope=all&range=all");
@@ -333,8 +333,9 @@ describe("offline accounts", () => {
 
         const first = await api<TxTechnical>("GET", `/api/transactions/${spent.id}/technical`);
         expect(first.status).toBe(200);
-        expect(first.body.columns).toMatchObject({ id: spent.id, account_id: cash.id, amount: -1250, counterparty_name: "Wochenmarkt", source: "manual", fingerprint: null, created_by: 1 });
-        expect(first.body.columns).not.toHaveProperty("raw");
+        expect(first.body.booking).toMatchObject({ id: spent.id, account_id: cash.id, amount: -1250, created_by: 1 });
+        expect(first.body.record).toMatchObject({ id: spent.id, counterparty_name: "Wochenmarkt", source: "manual", fingerprint: null });
+        expect(first.body.record).not.toHaveProperty("raw");
         expect(first.body).toMatchObject({ raw: null, createdByName: "Anna", edits: [] });
         expect(first.body.categories).toEqual([{ transaction_id: spent.id, category_id: food.id, amount: -1250, source: "manual", rule_id: null }]);
 

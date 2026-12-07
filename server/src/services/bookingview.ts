@@ -6,14 +6,10 @@
 //
 // The links come from transaction_links in one query per read, not in a subquery per booking.
 
-import type { Declined } from "@mbm/shared";
+import type { CounterOrigin, Declined, TransferMark } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { notFound } from "../http/errors.js";
 import type { RecordSource } from "./bookingstore.js";
-import type { CounterOrigin } from "./linkstore.js";
-
-/** The connector's mark for a move between own pots (PayPal: repayment of "Später bezahlen", credit, payout). */
-export type TransferMark = "repayment" | "credit" | "payout";
 
 /** The pair a booking is in (transaction_links, kind 'counter'), seen from the booking. */
 export interface CounterLink {
@@ -85,19 +81,6 @@ export interface Booking {
     paidById: number | null;
     /** The decision of the matcher whose own booking (credit or settlement) this is. */
     entryOf: number | null;
-}
-
-/** Record sources of bookings made in MBM, by the user or by MBM itself; the API calls them all "manual". */
-export const MADE_IN_MBM: readonly RecordSource[] = ["manual", "counter", "matcher", "adjustment"];
-export const madeInMbm = (source: RecordSource): boolean => MADE_IN_MBM.includes(source);
-
-/**
- * Settled with a booking in the same account: `entry` is the side MBM made there, `settled` the
- * booking it settles. Neither `createCounter` nor a rule makes a counter booking in the same account.
- */
-export function settlementOf(b: Pick<Booking, "accountId" | "counter">): "entry" | "settled" | null {
-    if (!b.counter || b.counter.accountId !== b.accountId) return null;
-    return b.counter.made === "self" ? "entry" : b.counter.made === "other" ? "settled" : null;
 }
 
 /** The columns of a booking over `transactions_full t`, named as `Booking` names them. */

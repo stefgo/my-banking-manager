@@ -3,7 +3,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Check, RotateCcw, Scale, Tag } from "lucide-react";
-import { centsToInput, completeAmountInput, isClosed, isOffline, isValidIsoDate, parseAmount, routes, todayIso, type Topic, type Transaction, type TxEditField } from "@mbm/shared";
+import { centsToInput, completeAmountInput, isClosed, isOffline, isValidIsoDate, madeInMbm, parseAmount, routes, todayIso, type Topic, type Transaction, type TxEditField } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useGroups, usePayees, useTxById } from "../lib/queries";
 import { accountsInTreeOrder, categoryPath } from "../lib/tree";
@@ -44,7 +44,7 @@ const EditBookingForm = BookingForm.extend({ amount: amountField(true) });
  */
 export function BookingDialog({ accountId, txId }: { accountId?: number; txId?: number }) {
     const tx = useTxById(txId);
-    if (tx && tx.source !== "manual") return <TxDialog tx={tx} />;
+    if (tx && !madeInMbm(tx.source)) return <TxDialog tx={tx} />;
     return <ManualDialog accountId={accountId} txId={txId} />;
 }
 

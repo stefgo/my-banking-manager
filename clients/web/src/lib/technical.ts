@@ -1,7 +1,7 @@
 import type { TxTechnical } from "@mbm/shared";
 
 /** Columns that hold an amount in cents: blurred like any amount while amounts are hidden. */
-export const AMOUNT_COLUMNS = new Set(["amount", "bank_amount"]);
+export const AMOUNT_COLUMNS = new Set(["amount"]);
 
 /** How a stored value reads: null and the empty text named as such, everything else as it is. */
 export function storedValue(value: string | number | null): { text: string; empty: boolean } {
@@ -44,5 +44,16 @@ export function rawView(raw: unknown): { format: string | null; text: string } |
 
 /** All stored values of a booking as one JSON text, for the clipboard. */
 export function technicalJson(t: TxTechnical): string {
-    return JSON.stringify({ transactions: { ...t.columns, raw: t.raw }, transaction_categories: t.categories, transaction_edits: t.edits }, null, 2);
+    return JSON.stringify(
+        {
+            transactions: t.booking,
+            transaction_records: { ...t.record, raw: t.raw },
+            transaction_links: t.links,
+            funding_decision_members: t.fundingMembers,
+            transaction_categories: t.categories,
+            transaction_edits: t.edits,
+        },
+        null,
+        2,
+    );
 }

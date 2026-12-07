@@ -5902,9 +5902,6 @@ paths:
                           type: integer
                           minimum: -9007199254740991
                           maximum: 9007199254740991
-                        currency:
-                          type: string
-                          const: EUR
                         counterpartyName:
                           type: string
                         ultimateParty:
@@ -5947,81 +5944,107 @@ paths:
                           type: string
                           enum:
                             - bank
-                            - manual
                             - import
+                            - manual
+                            - counter
+                            - matcher
+                            - adjustment
                         importId:
                           anyOf:
                             - type: integer
                               exclusiveMinimum: 0
                               maximum: 9007199254740991
                             - type: "null"
-                        counterTransactionId:
-                          anyOf:
-                            - type: integer
-                              exclusiveMinimum: 0
-                              maximum: 9007199254740991
-                            - type: "null"
-                          description: The other side of a move between own accounts; both sides name each other
-                        counterRole:
-                          anyOf:
-                            - type: string
-                              enum:
-                                - origin
-                                - created
-                                - linked
-                            - type: "null"
-                          description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
-                        counterAccountId:
-                          anyOf:
-                            - type: integer
-                              exclusiveMinimum: 0
-                              maximum: 9007199254740991
-                            - type: "null"
-                          description: Account of the other side; null without one
-                        counterAuto:
-                          type: boolean
-                          description: MBM found and linked the other side itself
-                        counterRule:
+                        marks:
+                          type: object
+                          properties:
+                            declined:
+                              anyOf:
+                                - type: string
+                                  enum:
+                                    - rejected
+                                    - cancelled
+                                - type: "null"
+                              description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance
+                            refund:
+                              type: boolean
+                              description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                            transfer:
+                              anyOf:
+                                - type: string
+                                  enum:
+                                    - repayment
+                                    - credit
+                                    - payout
+                                - type: "null"
+                              description: A move between own pots
+                          required:
+                            - declined
+                            - refund
+                            - transfer
+                          additionalProperties: false
+                        counter:
                           anyOf:
                             - type: object
                               properties:
-                                id:
+                                transactionId:
                                   type: integer
                                   exclusiveMinimum: 0
                                   maximum: 9007199254740991
-                                name:
+                                  description: The other side; both sides name each other
+                                accountId:
+                                  type: integer
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                  description: Account of the other side
+                                made:
+                                  anyOf:
+                                    - type: string
+                                      enum:
+                                        - self
+                                        - other
+                                    - type: "null"
+                                  description: "Which side MBM made as counter booking or settlement: this one, the other one; null: two bookings linked"
+                                origin:
                                   type: string
+                                  enum:
+                                    - user
+                                    - auto
+                                    - rule
+                                    - matcher
+                                rule:
+                                  anyOf:
+                                    - type: object
+                                      properties:
+                                        id:
+                                          type: integer
+                                          exclusiveMinimum: 0
+                                          maximum: 9007199254740991
+                                        name:
+                                          type: string
+                                      required:
+                                        - id
+                                        - name
+                                      additionalProperties: false
+                                    - type: "null"
+                                  description: The rule that linked the pair or made the side; null when none did or it was deleted
+                                edited:
+                                  type: boolean
+                                  description: The side MBM made was changed by a user since (amount, date, texts or category)
+                                paidReleased:
+                                  type: boolean
+                                  description: The user took the payment of the side MBM made away; the search of the rule gives it none again
                               required:
-                                - id
-                                - name
+                                - transactionId
+                                - accountId
+                                - made
+                                - origin
+                                - rule
+                                - edited
+                                - paidReleased
                               additionalProperties: false
                             - type: "null"
-                          description: The rule that linked or made the other side; null when none did or it was deleted
-                        counterEdited:
-                          type: boolean
-                          description: A counter booking MBM made that the user changed since (amount, date, texts or category)
-                        settlement:
-                          anyOf:
-                            - type: string
-                              enum:
-                                - entry
-                                - settled
-                            - type: "null"
-                          description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
-                        declined:
-                          anyOf:
-                            - type: string
-                              enum:
-                                - rejected
-                                - cancelled
-                            - type: "null"
-                          description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
-                        refund:
-                          type: boolean
-                          description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
-                        autoSettled:
-                          type: boolean
-                          description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                          description: The other side of a move between own accounts, or of a settlement in the same account; null without one
                         funding:
                           anyOf:
                             - type: object
@@ -6036,8 +6059,8 @@ paths:
                                     - payment
                                     - refund
                                     - repayment
-                                    - booking
-                                  description: "booking: a credit or settlement the matcher booked"
+                                    - entry
+                                  description: "entry: a credit or settlement the matcher booked"
                                 source:
                                   anyOf:
                                     - type: string
@@ -6107,20 +6130,20 @@ paths:
                               additionalProperties: false
                             - type: "null"
                           description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
-                        paidTxId:
+                        paidId:
                           anyOf:
                             - type: integer
                               exclusiveMinimum: 0
                               maximum: 9007199254740991
                             - type: "null"
                           description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
-                        paidBy:
+                        paidById:
                           anyOf:
                             - type: integer
                               exclusiveMinimum: 0
                               maximum: 9007199254740991
                             - type: "null"
-                          description: "At a payment: the counter booking that paid it; null otherwise"
+                          description: "At a payment: the counter booking, not deleted, that paid it; null otherwise"
                         counterDropped:
                           anyOf:
                             - type: object
@@ -6159,7 +6182,7 @@ paths:
                               exclusiveMinimum: 0
                               maximum: 9007199254740991
                             - type: "null"
-                          description: The return that gave this booking back
+                          description: The return, not deleted, that gave this booking back
                         categoryId:
                           anyOf:
                             - type: integer
@@ -6174,9 +6197,9 @@ paths:
                                 - manual
                                 - auto
                             - type: "null"
-                        createdAt:
+                        firstSeenAt:
                           type: string
-                          description: ISO 8601 date and time
+                          description: When MBM first saw the booking; stays when the bank takes over one by hand or from a file
                         unread:
                           type: boolean
                           description: "New: not looked at yet by the signed-in user"
@@ -6254,7 +6277,6 @@ paths:
                         - bookingDate
                         - valueDate
                         - amount
-                        - currency
                         - counterpartyName
                         - ultimateParty
                         - counterpartyIban
@@ -6271,19 +6293,11 @@ paths:
                         - status
                         - source
                         - importId
-                        - counterTransactionId
-                        - counterRole
-                        - counterAccountId
-                        - counterAuto
-                        - counterRule
-                        - counterEdited
-                        - settlement
-                        - declined
-                        - refund
-                        - autoSettled
+                        - marks
+                        - counter
                         - funding
-                        - paidTxId
-                        - paidBy
+                        - paidId
+                        - paidById
                         - counterDropped
                         - isReturn
                         - returnReason
@@ -6291,7 +6305,7 @@ paths:
                         - returnedById
                         - categoryId
                         - categorySource
-                        - createdAt
+                        - firstSeenAt
                         - unread
                         - edits
                         - original
@@ -6408,9 +6422,6 @@ paths:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
-                  currency:
-                    type: string
-                    const: EUR
                   counterpartyName:
                     type: string
                   ultimateParty:
@@ -6453,81 +6464,107 @@ paths:
                     type: string
                     enum:
                       - bank
-                      - manual
                       - import
+                      - manual
+                      - counter
+                      - matcher
+                      - adjustment
                   importId:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                  counterTransactionId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: The other side of a move between own accounts; both sides name each other
-                  counterRole:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - origin
-                          - created
-                          - linked
-                      - type: "null"
-                    description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
-                  counterAccountId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: Account of the other side; null without one
-                  counterAuto:
-                    type: boolean
-                    description: MBM found and linked the other side itself
-                  counterRule:
+                  marks:
+                    type: object
+                    properties:
+                      declined:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - rejected
+                              - cancelled
+                          - type: "null"
+                        description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance
+                      refund:
+                        type: boolean
+                        description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                      transfer:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - repayment
+                              - credit
+                              - payout
+                          - type: "null"
+                        description: A move between own pots
+                    required:
+                      - declined
+                      - refund
+                      - transfer
+                    additionalProperties: false
+                  counter:
                     anyOf:
                       - type: object
                         properties:
-                          id:
+                          transactionId:
                             type: integer
                             exclusiveMinimum: 0
                             maximum: 9007199254740991
-                          name:
+                            description: The other side; both sides name each other
+                          accountId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                            description: Account of the other side
+                          made:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - self
+                                  - other
+                              - type: "null"
+                            description: "Which side MBM made as counter booking or settlement: this one, the other one; null: two bookings linked"
+                          origin:
                             type: string
+                            enum:
+                              - user
+                              - auto
+                              - rule
+                              - matcher
+                          rule:
+                            anyOf:
+                              - type: object
+                                properties:
+                                  id:
+                                    type: integer
+                                    exclusiveMinimum: 0
+                                    maximum: 9007199254740991
+                                  name:
+                                    type: string
+                                required:
+                                  - id
+                                  - name
+                                additionalProperties: false
+                              - type: "null"
+                            description: The rule that linked the pair or made the side; null when none did or it was deleted
+                          edited:
+                            type: boolean
+                            description: The side MBM made was changed by a user since (amount, date, texts or category)
+                          paidReleased:
+                            type: boolean
+                            description: The user took the payment of the side MBM made away; the search of the rule gives it none again
                         required:
-                          - id
-                          - name
+                          - transactionId
+                          - accountId
+                          - made
+                          - origin
+                          - rule
+                          - edited
+                          - paidReleased
                         additionalProperties: false
                       - type: "null"
-                    description: The rule that linked or made the other side; null when none did or it was deleted
-                  counterEdited:
-                    type: boolean
-                    description: A counter booking MBM made that the user changed since (amount, date, texts or category)
-                  settlement:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - entry
-                          - settled
-                      - type: "null"
-                    description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
-                  declined:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - rejected
-                          - cancelled
-                      - type: "null"
-                    description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
-                  refund:
-                    type: boolean
-                    description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
-                  autoSettled:
-                    type: boolean
-                    description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                    description: The other side of a move between own accounts, or of a settlement in the same account; null without one
                   funding:
                     anyOf:
                       - type: object
@@ -6542,8 +6579,8 @@ paths:
                               - payment
                               - refund
                               - repayment
-                              - booking
-                            description: "booking: a credit or settlement the matcher booked"
+                              - entry
+                            description: "entry: a credit or settlement the matcher booked"
                           source:
                             anyOf:
                               - type: string
@@ -6613,20 +6650,20 @@ paths:
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
-                  paidTxId:
+                  paidId:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
                     description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
-                  paidBy:
+                  paidById:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                    description: "At a payment: the counter booking that paid it; null otherwise"
+                    description: "At a payment: the counter booking, not deleted, that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -6665,7 +6702,7 @@ paths:
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                    description: The return that gave this booking back
+                    description: The return, not deleted, that gave this booking back
                   categoryId:
                     anyOf:
                       - type: integer
@@ -6680,9 +6717,9 @@ paths:
                           - manual
                           - auto
                       - type: "null"
-                  createdAt:
+                  firstSeenAt:
                     type: string
-                    description: ISO 8601 date and time
+                    description: When MBM first saw the booking; stays when the bank takes over one by hand or from a file
                   unread:
                     type: boolean
                     description: "New: not looked at yet by the signed-in user"
@@ -6760,7 +6797,6 @@ paths:
                   - bookingDate
                   - valueDate
                   - amount
-                  - currency
                   - counterpartyName
                   - ultimateParty
                   - counterpartyIban
@@ -6777,19 +6813,11 @@ paths:
                   - status
                   - source
                   - importId
-                  - counterTransactionId
-                  - counterRole
-                  - counterAccountId
-                  - counterAuto
-                  - counterRule
-                  - counterEdited
-                  - settlement
-                  - declined
-                  - refund
-                  - autoSettled
+                  - marks
+                  - counter
                   - funding
-                  - paidTxId
-                  - paidBy
+                  - paidId
+                  - paidById
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -6797,7 +6825,7 @@ paths:
                   - returnedById
                   - categoryId
                   - categorySource
-                  - createdAt
+                  - firstSeenAt
                   - unread
                   - edits
                   - original
@@ -6891,9 +6919,6 @@ paths:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
-                  currency:
-                    type: string
-                    const: EUR
                   counterpartyName:
                     type: string
                   ultimateParty:
@@ -6936,81 +6961,107 @@ paths:
                     type: string
                     enum:
                       - bank
-                      - manual
                       - import
+                      - manual
+                      - counter
+                      - matcher
+                      - adjustment
                   importId:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                  counterTransactionId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: The other side of a move between own accounts; both sides name each other
-                  counterRole:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - origin
-                          - created
-                          - linked
-                      - type: "null"
-                    description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
-                  counterAccountId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: Account of the other side; null without one
-                  counterAuto:
-                    type: boolean
-                    description: MBM found and linked the other side itself
-                  counterRule:
+                  marks:
+                    type: object
+                    properties:
+                      declined:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - rejected
+                              - cancelled
+                          - type: "null"
+                        description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance
+                      refund:
+                        type: boolean
+                        description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                      transfer:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - repayment
+                              - credit
+                              - payout
+                          - type: "null"
+                        description: A move between own pots
+                    required:
+                      - declined
+                      - refund
+                      - transfer
+                    additionalProperties: false
+                  counter:
                     anyOf:
                       - type: object
                         properties:
-                          id:
+                          transactionId:
                             type: integer
                             exclusiveMinimum: 0
                             maximum: 9007199254740991
-                          name:
+                            description: The other side; both sides name each other
+                          accountId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                            description: Account of the other side
+                          made:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - self
+                                  - other
+                              - type: "null"
+                            description: "Which side MBM made as counter booking or settlement: this one, the other one; null: two bookings linked"
+                          origin:
                             type: string
+                            enum:
+                              - user
+                              - auto
+                              - rule
+                              - matcher
+                          rule:
+                            anyOf:
+                              - type: object
+                                properties:
+                                  id:
+                                    type: integer
+                                    exclusiveMinimum: 0
+                                    maximum: 9007199254740991
+                                  name:
+                                    type: string
+                                required:
+                                  - id
+                                  - name
+                                additionalProperties: false
+                              - type: "null"
+                            description: The rule that linked the pair or made the side; null when none did or it was deleted
+                          edited:
+                            type: boolean
+                            description: The side MBM made was changed by a user since (amount, date, texts or category)
+                          paidReleased:
+                            type: boolean
+                            description: The user took the payment of the side MBM made away; the search of the rule gives it none again
                         required:
-                          - id
-                          - name
+                          - transactionId
+                          - accountId
+                          - made
+                          - origin
+                          - rule
+                          - edited
+                          - paidReleased
                         additionalProperties: false
                       - type: "null"
-                    description: The rule that linked or made the other side; null when none did or it was deleted
-                  counterEdited:
-                    type: boolean
-                    description: A counter booking MBM made that the user changed since (amount, date, texts or category)
-                  settlement:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - entry
-                          - settled
-                      - type: "null"
-                    description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
-                  declined:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - rejected
-                          - cancelled
-                      - type: "null"
-                    description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
-                  refund:
-                    type: boolean
-                    description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
-                  autoSettled:
-                    type: boolean
-                    description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                    description: The other side of a move between own accounts, or of a settlement in the same account; null without one
                   funding:
                     anyOf:
                       - type: object
@@ -7025,8 +7076,8 @@ paths:
                               - payment
                               - refund
                               - repayment
-                              - booking
-                            description: "booking: a credit or settlement the matcher booked"
+                              - entry
+                            description: "entry: a credit or settlement the matcher booked"
                           source:
                             anyOf:
                               - type: string
@@ -7096,20 +7147,20 @@ paths:
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
-                  paidTxId:
+                  paidId:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
                     description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
-                  paidBy:
+                  paidById:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                    description: "At a payment: the counter booking that paid it; null otherwise"
+                    description: "At a payment: the counter booking, not deleted, that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -7148,7 +7199,7 @@ paths:
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                    description: The return that gave this booking back
+                    description: The return, not deleted, that gave this booking back
                   categoryId:
                     anyOf:
                       - type: integer
@@ -7163,9 +7214,9 @@ paths:
                           - manual
                           - auto
                       - type: "null"
-                  createdAt:
+                  firstSeenAt:
                     type: string
-                    description: ISO 8601 date and time
+                    description: When MBM first saw the booking; stays when the bank takes over one by hand or from a file
                   unread:
                     type: boolean
                     description: "New: not looked at yet by the signed-in user"
@@ -7243,7 +7294,6 @@ paths:
                   - bookingDate
                   - valueDate
                   - amount
-                  - currency
                   - counterpartyName
                   - ultimateParty
                   - counterpartyIban
@@ -7260,19 +7310,11 @@ paths:
                   - status
                   - source
                   - importId
-                  - counterTransactionId
-                  - counterRole
-                  - counterAccountId
-                  - counterAuto
-                  - counterRule
-                  - counterEdited
-                  - settlement
-                  - declined
-                  - refund
-                  - autoSettled
+                  - marks
+                  - counter
                   - funding
-                  - paidTxId
-                  - paidBy
+                  - paidId
+                  - paidById
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -7280,7 +7322,7 @@ paths:
                   - returnedById
                   - categoryId
                   - categorySource
-                  - createdAt
+                  - firstSeenAt
                   - unread
                   - edits
                   - original
@@ -7390,7 +7432,7 @@ paths:
               schema:
                 type: object
                 properties:
-                  columns:
+                  booking:
                     type: object
                     propertyNames:
                       type: string
@@ -7399,14 +7441,48 @@ paths:
                         - string
                         - number
                         - "null"
-                    description: Every column of the booking's row in transactions under its name, raw left out
+                    description: Its row in transactions
+                  record:
+                    type: object
+                    propertyNames:
+                      type: string
+                    additionalProperties:
+                      type:
+                        - string
+                        - number
+                        - "null"
+                    description: Its row in transaction_records, raw left out
                   raw:
-                    description: "The column raw: parsed when it holds JSON, its text when not, null when empty"
+                    description: "The column raw of its record: parsed when it holds JSON, its text when not, null when empty"
                   createdByName:
                     description: Name of the user in created_by; null without one
                     type:
                       - string
                       - "null"
+                  links:
+                    type: array
+                    items:
+                      type: object
+                      propertyNames:
+                        type: string
+                      additionalProperties:
+                        type:
+                          - string
+                          - number
+                          - "null"
+                    description: Its rows in transaction_links, as either side
+                  fundingMembers:
+                    type: array
+                    items:
+                      type: object
+                      propertyNames:
+                        type: string
+                      additionalProperties:
+                        type:
+                          - string
+                          - number
+                          - "null"
+                    description: Its rows in funding_decision_members
                   categories:
                     type: array
                     items:
@@ -7432,9 +7508,12 @@ paths:
                           - "null"
                     description: Its rows in transaction_edits
                 required:
-                  - columns
+                  - booking
+                  - record
                   - raw
                   - createdByName
+                  - links
+                  - fundingMembers
                   - categories
                   - edits
                 additionalProperties: false
@@ -7487,9 +7566,6 @@ paths:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
-                  currency:
-                    type: string
-                    const: EUR
                   counterpartyName:
                     type: string
                   ultimateParty:
@@ -7532,81 +7608,107 @@ paths:
                     type: string
                     enum:
                       - bank
-                      - manual
                       - import
+                      - manual
+                      - counter
+                      - matcher
+                      - adjustment
                   importId:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                  counterTransactionId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: The other side of a move between own accounts; both sides name each other
-                  counterRole:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - origin
-                          - created
-                          - linked
-                      - type: "null"
-                    description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
-                  counterAccountId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: Account of the other side; null without one
-                  counterAuto:
-                    type: boolean
-                    description: MBM found and linked the other side itself
-                  counterRule:
+                  marks:
+                    type: object
+                    properties:
+                      declined:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - rejected
+                              - cancelled
+                          - type: "null"
+                        description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance
+                      refund:
+                        type: boolean
+                        description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                      transfer:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - repayment
+                              - credit
+                              - payout
+                          - type: "null"
+                        description: A move between own pots
+                    required:
+                      - declined
+                      - refund
+                      - transfer
+                    additionalProperties: false
+                  counter:
                     anyOf:
                       - type: object
                         properties:
-                          id:
+                          transactionId:
                             type: integer
                             exclusiveMinimum: 0
                             maximum: 9007199254740991
-                          name:
+                            description: The other side; both sides name each other
+                          accountId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                            description: Account of the other side
+                          made:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - self
+                                  - other
+                              - type: "null"
+                            description: "Which side MBM made as counter booking or settlement: this one, the other one; null: two bookings linked"
+                          origin:
                             type: string
+                            enum:
+                              - user
+                              - auto
+                              - rule
+                              - matcher
+                          rule:
+                            anyOf:
+                              - type: object
+                                properties:
+                                  id:
+                                    type: integer
+                                    exclusiveMinimum: 0
+                                    maximum: 9007199254740991
+                                  name:
+                                    type: string
+                                required:
+                                  - id
+                                  - name
+                                additionalProperties: false
+                              - type: "null"
+                            description: The rule that linked the pair or made the side; null when none did or it was deleted
+                          edited:
+                            type: boolean
+                            description: The side MBM made was changed by a user since (amount, date, texts or category)
+                          paidReleased:
+                            type: boolean
+                            description: The user took the payment of the side MBM made away; the search of the rule gives it none again
                         required:
-                          - id
-                          - name
+                          - transactionId
+                          - accountId
+                          - made
+                          - origin
+                          - rule
+                          - edited
+                          - paidReleased
                         additionalProperties: false
                       - type: "null"
-                    description: The rule that linked or made the other side; null when none did or it was deleted
-                  counterEdited:
-                    type: boolean
-                    description: A counter booking MBM made that the user changed since (amount, date, texts or category)
-                  settlement:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - entry
-                          - settled
-                      - type: "null"
-                    description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
-                  declined:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - rejected
-                          - cancelled
-                      - type: "null"
-                    description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
-                  refund:
-                    type: boolean
-                    description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
-                  autoSettled:
-                    type: boolean
-                    description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                    description: The other side of a move between own accounts, or of a settlement in the same account; null without one
                   funding:
                     anyOf:
                       - type: object
@@ -7621,8 +7723,8 @@ paths:
                               - payment
                               - refund
                               - repayment
-                              - booking
-                            description: "booking: a credit or settlement the matcher booked"
+                              - entry
+                            description: "entry: a credit or settlement the matcher booked"
                           source:
                             anyOf:
                               - type: string
@@ -7692,20 +7794,20 @@ paths:
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
-                  paidTxId:
+                  paidId:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
                     description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
-                  paidBy:
+                  paidById:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                    description: "At a payment: the counter booking that paid it; null otherwise"
+                    description: "At a payment: the counter booking, not deleted, that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -7744,7 +7846,7 @@ paths:
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                    description: The return that gave this booking back
+                    description: The return, not deleted, that gave this booking back
                   categoryId:
                     anyOf:
                       - type: integer
@@ -7759,9 +7861,9 @@ paths:
                           - manual
                           - auto
                       - type: "null"
-                  createdAt:
+                  firstSeenAt:
                     type: string
-                    description: ISO 8601 date and time
+                    description: When MBM first saw the booking; stays when the bank takes over one by hand or from a file
                   unread:
                     type: boolean
                     description: "New: not looked at yet by the signed-in user"
@@ -7839,7 +7941,6 @@ paths:
                   - bookingDate
                   - valueDate
                   - amount
-                  - currency
                   - counterpartyName
                   - ultimateParty
                   - counterpartyIban
@@ -7856,19 +7957,11 @@ paths:
                   - status
                   - source
                   - importId
-                  - counterTransactionId
-                  - counterRole
-                  - counterAccountId
-                  - counterAuto
-                  - counterRule
-                  - counterEdited
-                  - settlement
-                  - declined
-                  - refund
-                  - autoSettled
+                  - marks
+                  - counter
                   - funding
-                  - paidTxId
-                  - paidBy
+                  - paidId
+                  - paidById
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -7876,7 +7969,7 @@ paths:
                   - returnedById
                   - categoryId
                   - categorySource
-                  - createdAt
+                  - firstSeenAt
                   - unread
                   - edits
                   - original
@@ -8111,9 +8204,6 @@ paths:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
-                  currency:
-                    type: string
-                    const: EUR
                   counterpartyName:
                     type: string
                   ultimateParty:
@@ -8156,81 +8246,107 @@ paths:
                     type: string
                     enum:
                       - bank
-                      - manual
                       - import
+                      - manual
+                      - counter
+                      - matcher
+                      - adjustment
                   importId:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                  counterTransactionId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: The other side of a move between own accounts; both sides name each other
-                  counterRole:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - origin
-                          - created
-                          - linked
-                      - type: "null"
-                    description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
-                  counterAccountId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: Account of the other side; null without one
-                  counterAuto:
-                    type: boolean
-                    description: MBM found and linked the other side itself
-                  counterRule:
+                  marks:
+                    type: object
+                    properties:
+                      declined:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - rejected
+                              - cancelled
+                          - type: "null"
+                        description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance
+                      refund:
+                        type: boolean
+                        description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                      transfer:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - repayment
+                              - credit
+                              - payout
+                          - type: "null"
+                        description: A move between own pots
+                    required:
+                      - declined
+                      - refund
+                      - transfer
+                    additionalProperties: false
+                  counter:
                     anyOf:
                       - type: object
                         properties:
-                          id:
+                          transactionId:
                             type: integer
                             exclusiveMinimum: 0
                             maximum: 9007199254740991
-                          name:
+                            description: The other side; both sides name each other
+                          accountId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                            description: Account of the other side
+                          made:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - self
+                                  - other
+                              - type: "null"
+                            description: "Which side MBM made as counter booking or settlement: this one, the other one; null: two bookings linked"
+                          origin:
                             type: string
+                            enum:
+                              - user
+                              - auto
+                              - rule
+                              - matcher
+                          rule:
+                            anyOf:
+                              - type: object
+                                properties:
+                                  id:
+                                    type: integer
+                                    exclusiveMinimum: 0
+                                    maximum: 9007199254740991
+                                  name:
+                                    type: string
+                                required:
+                                  - id
+                                  - name
+                                additionalProperties: false
+                              - type: "null"
+                            description: The rule that linked the pair or made the side; null when none did or it was deleted
+                          edited:
+                            type: boolean
+                            description: The side MBM made was changed by a user since (amount, date, texts or category)
+                          paidReleased:
+                            type: boolean
+                            description: The user took the payment of the side MBM made away; the search of the rule gives it none again
                         required:
-                          - id
-                          - name
+                          - transactionId
+                          - accountId
+                          - made
+                          - origin
+                          - rule
+                          - edited
+                          - paidReleased
                         additionalProperties: false
                       - type: "null"
-                    description: The rule that linked or made the other side; null when none did or it was deleted
-                  counterEdited:
-                    type: boolean
-                    description: A counter booking MBM made that the user changed since (amount, date, texts or category)
-                  settlement:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - entry
-                          - settled
-                      - type: "null"
-                    description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
-                  declined:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - rejected
-                          - cancelled
-                      - type: "null"
-                    description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
-                  refund:
-                    type: boolean
-                    description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
-                  autoSettled:
-                    type: boolean
-                    description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                    description: The other side of a move between own accounts, or of a settlement in the same account; null without one
                   funding:
                     anyOf:
                       - type: object
@@ -8245,8 +8361,8 @@ paths:
                               - payment
                               - refund
                               - repayment
-                              - booking
-                            description: "booking: a credit or settlement the matcher booked"
+                              - entry
+                            description: "entry: a credit or settlement the matcher booked"
                           source:
                             anyOf:
                               - type: string
@@ -8316,20 +8432,20 @@ paths:
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
-                  paidTxId:
+                  paidId:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
                     description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
-                  paidBy:
+                  paidById:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                    description: "At a payment: the counter booking that paid it; null otherwise"
+                    description: "At a payment: the counter booking, not deleted, that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -8368,7 +8484,7 @@ paths:
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                    description: The return that gave this booking back
+                    description: The return, not deleted, that gave this booking back
                   categoryId:
                     anyOf:
                       - type: integer
@@ -8383,9 +8499,9 @@ paths:
                           - manual
                           - auto
                       - type: "null"
-                  createdAt:
+                  firstSeenAt:
                     type: string
-                    description: ISO 8601 date and time
+                    description: When MBM first saw the booking; stays when the bank takes over one by hand or from a file
                   unread:
                     type: boolean
                     description: "New: not looked at yet by the signed-in user"
@@ -8463,7 +8579,6 @@ paths:
                   - bookingDate
                   - valueDate
                   - amount
-                  - currency
                   - counterpartyName
                   - ultimateParty
                   - counterpartyIban
@@ -8480,19 +8595,11 @@ paths:
                   - status
                   - source
                   - importId
-                  - counterTransactionId
-                  - counterRole
-                  - counterAccountId
-                  - counterAuto
-                  - counterRule
-                  - counterEdited
-                  - settlement
-                  - declined
-                  - refund
-                  - autoSettled
+                  - marks
+                  - counter
                   - funding
-                  - paidTxId
-                  - paidBy
+                  - paidId
+                  - paidById
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -8500,7 +8607,7 @@ paths:
                   - returnedById
                   - categoryId
                   - categorySource
-                  - createdAt
+                  - firstSeenAt
                   - unread
                   - edits
                   - original
@@ -8562,9 +8669,6 @@ paths:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
-                  currency:
-                    type: string
-                    const: EUR
                   counterpartyName:
                     type: string
                   ultimateParty:
@@ -8607,81 +8711,107 @@ paths:
                     type: string
                     enum:
                       - bank
-                      - manual
                       - import
+                      - manual
+                      - counter
+                      - matcher
+                      - adjustment
                   importId:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                  counterTransactionId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: The other side of a move between own accounts; both sides name each other
-                  counterRole:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - origin
-                          - created
-                          - linked
-                      - type: "null"
-                    description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
-                  counterAccountId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: Account of the other side; null without one
-                  counterAuto:
-                    type: boolean
-                    description: MBM found and linked the other side itself
-                  counterRule:
+                  marks:
+                    type: object
+                    properties:
+                      declined:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - rejected
+                              - cancelled
+                          - type: "null"
+                        description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance
+                      refund:
+                        type: boolean
+                        description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                      transfer:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - repayment
+                              - credit
+                              - payout
+                          - type: "null"
+                        description: A move between own pots
+                    required:
+                      - declined
+                      - refund
+                      - transfer
+                    additionalProperties: false
+                  counter:
                     anyOf:
                       - type: object
                         properties:
-                          id:
+                          transactionId:
                             type: integer
                             exclusiveMinimum: 0
                             maximum: 9007199254740991
-                          name:
+                            description: The other side; both sides name each other
+                          accountId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                            description: Account of the other side
+                          made:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - self
+                                  - other
+                              - type: "null"
+                            description: "Which side MBM made as counter booking or settlement: this one, the other one; null: two bookings linked"
+                          origin:
                             type: string
+                            enum:
+                              - user
+                              - auto
+                              - rule
+                              - matcher
+                          rule:
+                            anyOf:
+                              - type: object
+                                properties:
+                                  id:
+                                    type: integer
+                                    exclusiveMinimum: 0
+                                    maximum: 9007199254740991
+                                  name:
+                                    type: string
+                                required:
+                                  - id
+                                  - name
+                                additionalProperties: false
+                              - type: "null"
+                            description: The rule that linked the pair or made the side; null when none did or it was deleted
+                          edited:
+                            type: boolean
+                            description: The side MBM made was changed by a user since (amount, date, texts or category)
+                          paidReleased:
+                            type: boolean
+                            description: The user took the payment of the side MBM made away; the search of the rule gives it none again
                         required:
-                          - id
-                          - name
+                          - transactionId
+                          - accountId
+                          - made
+                          - origin
+                          - rule
+                          - edited
+                          - paidReleased
                         additionalProperties: false
                       - type: "null"
-                    description: The rule that linked or made the other side; null when none did or it was deleted
-                  counterEdited:
-                    type: boolean
-                    description: A counter booking MBM made that the user changed since (amount, date, texts or category)
-                  settlement:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - entry
-                          - settled
-                      - type: "null"
-                    description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
-                  declined:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - rejected
-                          - cancelled
-                      - type: "null"
-                    description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
-                  refund:
-                    type: boolean
-                    description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
-                  autoSettled:
-                    type: boolean
-                    description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                    description: The other side of a move between own accounts, or of a settlement in the same account; null without one
                   funding:
                     anyOf:
                       - type: object
@@ -8696,8 +8826,8 @@ paths:
                               - payment
                               - refund
                               - repayment
-                              - booking
-                            description: "booking: a credit or settlement the matcher booked"
+                              - entry
+                            description: "entry: a credit or settlement the matcher booked"
                           source:
                             anyOf:
                               - type: string
@@ -8767,20 +8897,20 @@ paths:
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
-                  paidTxId:
+                  paidId:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
                     description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
-                  paidBy:
+                  paidById:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                    description: "At a payment: the counter booking that paid it; null otherwise"
+                    description: "At a payment: the counter booking, not deleted, that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -8819,7 +8949,7 @@ paths:
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                    description: The return that gave this booking back
+                    description: The return, not deleted, that gave this booking back
                   categoryId:
                     anyOf:
                       - type: integer
@@ -8834,9 +8964,9 @@ paths:
                           - manual
                           - auto
                       - type: "null"
-                  createdAt:
+                  firstSeenAt:
                     type: string
-                    description: ISO 8601 date and time
+                    description: When MBM first saw the booking; stays when the bank takes over one by hand or from a file
                   unread:
                     type: boolean
                     description: "New: not looked at yet by the signed-in user"
@@ -8914,7 +9044,6 @@ paths:
                   - bookingDate
                   - valueDate
                   - amount
-                  - currency
                   - counterpartyName
                   - ultimateParty
                   - counterpartyIban
@@ -8931,19 +9060,11 @@ paths:
                   - status
                   - source
                   - importId
-                  - counterTransactionId
-                  - counterRole
-                  - counterAccountId
-                  - counterAuto
-                  - counterRule
-                  - counterEdited
-                  - settlement
-                  - declined
-                  - refund
-                  - autoSettled
+                  - marks
+                  - counter
                   - funding
-                  - paidTxId
-                  - paidBy
+                  - paidId
+                  - paidById
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -8951,7 +9072,7 @@ paths:
                   - returnedById
                   - categoryId
                   - categorySource
-                  - createdAt
+                  - firstSeenAt
                   - unread
                   - edits
                   - original
@@ -9027,9 +9148,6 @@ paths:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
-                  currency:
-                    type: string
-                    const: EUR
                   counterpartyName:
                     type: string
                   ultimateParty:
@@ -9072,81 +9190,107 @@ paths:
                     type: string
                     enum:
                       - bank
-                      - manual
                       - import
+                      - manual
+                      - counter
+                      - matcher
+                      - adjustment
                   importId:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                  counterTransactionId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: The other side of a move between own accounts; both sides name each other
-                  counterRole:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - origin
-                          - created
-                          - linked
-                      - type: "null"
-                    description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
-                  counterAccountId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: Account of the other side; null without one
-                  counterAuto:
-                    type: boolean
-                    description: MBM found and linked the other side itself
-                  counterRule:
+                  marks:
+                    type: object
+                    properties:
+                      declined:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - rejected
+                              - cancelled
+                          - type: "null"
+                        description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance
+                      refund:
+                        type: boolean
+                        description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                      transfer:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - repayment
+                              - credit
+                              - payout
+                          - type: "null"
+                        description: A move between own pots
+                    required:
+                      - declined
+                      - refund
+                      - transfer
+                    additionalProperties: false
+                  counter:
                     anyOf:
                       - type: object
                         properties:
-                          id:
+                          transactionId:
                             type: integer
                             exclusiveMinimum: 0
                             maximum: 9007199254740991
-                          name:
+                            description: The other side; both sides name each other
+                          accountId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                            description: Account of the other side
+                          made:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - self
+                                  - other
+                              - type: "null"
+                            description: "Which side MBM made as counter booking or settlement: this one, the other one; null: two bookings linked"
+                          origin:
                             type: string
+                            enum:
+                              - user
+                              - auto
+                              - rule
+                              - matcher
+                          rule:
+                            anyOf:
+                              - type: object
+                                properties:
+                                  id:
+                                    type: integer
+                                    exclusiveMinimum: 0
+                                    maximum: 9007199254740991
+                                  name:
+                                    type: string
+                                required:
+                                  - id
+                                  - name
+                                additionalProperties: false
+                              - type: "null"
+                            description: The rule that linked the pair or made the side; null when none did or it was deleted
+                          edited:
+                            type: boolean
+                            description: The side MBM made was changed by a user since (amount, date, texts or category)
+                          paidReleased:
+                            type: boolean
+                            description: The user took the payment of the side MBM made away; the search of the rule gives it none again
                         required:
-                          - id
-                          - name
+                          - transactionId
+                          - accountId
+                          - made
+                          - origin
+                          - rule
+                          - edited
+                          - paidReleased
                         additionalProperties: false
                       - type: "null"
-                    description: The rule that linked or made the other side; null when none did or it was deleted
-                  counterEdited:
-                    type: boolean
-                    description: A counter booking MBM made that the user changed since (amount, date, texts or category)
-                  settlement:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - entry
-                          - settled
-                      - type: "null"
-                    description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
-                  declined:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - rejected
-                          - cancelled
-                      - type: "null"
-                    description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
-                  refund:
-                    type: boolean
-                    description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
-                  autoSettled:
-                    type: boolean
-                    description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                    description: The other side of a move between own accounts, or of a settlement in the same account; null without one
                   funding:
                     anyOf:
                       - type: object
@@ -9161,8 +9305,8 @@ paths:
                               - payment
                               - refund
                               - repayment
-                              - booking
-                            description: "booking: a credit or settlement the matcher booked"
+                              - entry
+                            description: "entry: a credit or settlement the matcher booked"
                           source:
                             anyOf:
                               - type: string
@@ -9232,20 +9376,20 @@ paths:
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
-                  paidTxId:
+                  paidId:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
                     description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
-                  paidBy:
+                  paidById:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                    description: "At a payment: the counter booking that paid it; null otherwise"
+                    description: "At a payment: the counter booking, not deleted, that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -9284,7 +9428,7 @@ paths:
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                    description: The return that gave this booking back
+                    description: The return, not deleted, that gave this booking back
                   categoryId:
                     anyOf:
                       - type: integer
@@ -9299,9 +9443,9 @@ paths:
                           - manual
                           - auto
                       - type: "null"
-                  createdAt:
+                  firstSeenAt:
                     type: string
-                    description: ISO 8601 date and time
+                    description: When MBM first saw the booking; stays when the bank takes over one by hand or from a file
                   unread:
                     type: boolean
                     description: "New: not looked at yet by the signed-in user"
@@ -9379,7 +9523,6 @@ paths:
                   - bookingDate
                   - valueDate
                   - amount
-                  - currency
                   - counterpartyName
                   - ultimateParty
                   - counterpartyIban
@@ -9396,19 +9539,11 @@ paths:
                   - status
                   - source
                   - importId
-                  - counterTransactionId
-                  - counterRole
-                  - counterAccountId
-                  - counterAuto
-                  - counterRule
-                  - counterEdited
-                  - settlement
-                  - declined
-                  - refund
-                  - autoSettled
+                  - marks
+                  - counter
                   - funding
-                  - paidTxId
-                  - paidBy
+                  - paidId
+                  - paidById
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -9416,7 +9551,7 @@ paths:
                   - returnedById
                   - categoryId
                   - categorySource
-                  - createdAt
+                  - firstSeenAt
                   - unread
                   - edits
                   - original
@@ -9526,9 +9661,6 @@ paths:
                       type: integer
                       minimum: -9007199254740991
                       maximum: 9007199254740991
-                    currency:
-                      type: string
-                      const: EUR
                     counterpartyName:
                       type: string
                     ultimateParty:
@@ -9571,81 +9703,107 @@ paths:
                       type: string
                       enum:
                         - bank
-                        - manual
                         - import
+                        - manual
+                        - counter
+                        - matcher
+                        - adjustment
                     importId:
                       anyOf:
                         - type: integer
                           exclusiveMinimum: 0
                           maximum: 9007199254740991
                         - type: "null"
-                    counterTransactionId:
-                      anyOf:
-                        - type: integer
-                          exclusiveMinimum: 0
-                          maximum: 9007199254740991
-                        - type: "null"
-                      description: The other side of a move between own accounts; both sides name each other
-                    counterRole:
-                      anyOf:
-                        - type: string
-                          enum:
-                            - origin
-                            - created
-                            - linked
-                        - type: "null"
-                      description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
-                    counterAccountId:
-                      anyOf:
-                        - type: integer
-                          exclusiveMinimum: 0
-                          maximum: 9007199254740991
-                        - type: "null"
-                      description: Account of the other side; null without one
-                    counterAuto:
-                      type: boolean
-                      description: MBM found and linked the other side itself
-                    counterRule:
+                    marks:
+                      type: object
+                      properties:
+                        declined:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - rejected
+                                - cancelled
+                            - type: "null"
+                          description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance
+                        refund:
+                          type: boolean
+                          description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                        transfer:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - repayment
+                                - credit
+                                - payout
+                            - type: "null"
+                          description: A move between own pots
+                      required:
+                        - declined
+                        - refund
+                        - transfer
+                      additionalProperties: false
+                    counter:
                       anyOf:
                         - type: object
                           properties:
-                            id:
+                            transactionId:
                               type: integer
                               exclusiveMinimum: 0
                               maximum: 9007199254740991
-                            name:
+                              description: The other side; both sides name each other
+                            accountId:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                              description: Account of the other side
+                            made:
+                              anyOf:
+                                - type: string
+                                  enum:
+                                    - self
+                                    - other
+                                - type: "null"
+                              description: "Which side MBM made as counter booking or settlement: this one, the other one; null: two bookings linked"
+                            origin:
                               type: string
+                              enum:
+                                - user
+                                - auto
+                                - rule
+                                - matcher
+                            rule:
+                              anyOf:
+                                - type: object
+                                  properties:
+                                    id:
+                                      type: integer
+                                      exclusiveMinimum: 0
+                                      maximum: 9007199254740991
+                                    name:
+                                      type: string
+                                  required:
+                                    - id
+                                    - name
+                                  additionalProperties: false
+                                - type: "null"
+                              description: The rule that linked the pair or made the side; null when none did or it was deleted
+                            edited:
+                              type: boolean
+                              description: The side MBM made was changed by a user since (amount, date, texts or category)
+                            paidReleased:
+                              type: boolean
+                              description: The user took the payment of the side MBM made away; the search of the rule gives it none again
                           required:
-                            - id
-                            - name
+                            - transactionId
+                            - accountId
+                            - made
+                            - origin
+                            - rule
+                            - edited
+                            - paidReleased
                           additionalProperties: false
                         - type: "null"
-                      description: The rule that linked or made the other side; null when none did or it was deleted
-                    counterEdited:
-                      type: boolean
-                      description: A counter booking MBM made that the user changed since (amount, date, texts or category)
-                    settlement:
-                      anyOf:
-                        - type: string
-                          enum:
-                            - entry
-                            - settled
-                        - type: "null"
-                      description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
-                    declined:
-                      anyOf:
-                        - type: string
-                          enum:
-                            - rejected
-                            - cancelled
-                        - type: "null"
-                      description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
-                    refund:
-                      type: boolean
-                      description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
-                    autoSettled:
-                      type: boolean
-                      description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                      description: The other side of a move between own accounts, or of a settlement in the same account; null without one
                     funding:
                       anyOf:
                         - type: object
@@ -9660,8 +9818,8 @@ paths:
                                 - payment
                                 - refund
                                 - repayment
-                                - booking
-                              description: "booking: a credit or settlement the matcher booked"
+                                - entry
+                              description: "entry: a credit or settlement the matcher booked"
                             source:
                               anyOf:
                                 - type: string
@@ -9731,20 +9889,20 @@ paths:
                           additionalProperties: false
                         - type: "null"
                       description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
-                    paidTxId:
+                    paidId:
                       anyOf:
                         - type: integer
                           exclusiveMinimum: 0
                           maximum: 9007199254740991
                         - type: "null"
                       description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
-                    paidBy:
+                    paidById:
                       anyOf:
                         - type: integer
                           exclusiveMinimum: 0
                           maximum: 9007199254740991
                         - type: "null"
-                      description: "At a payment: the counter booking that paid it; null otherwise"
+                      description: "At a payment: the counter booking, not deleted, that paid it; null otherwise"
                     counterDropped:
                       anyOf:
                         - type: object
@@ -9783,7 +9941,7 @@ paths:
                           exclusiveMinimum: 0
                           maximum: 9007199254740991
                         - type: "null"
-                      description: The return that gave this booking back
+                      description: The return, not deleted, that gave this booking back
                     categoryId:
                       anyOf:
                         - type: integer
@@ -9798,9 +9956,9 @@ paths:
                             - manual
                             - auto
                         - type: "null"
-                    createdAt:
+                    firstSeenAt:
                       type: string
-                      description: ISO 8601 date and time
+                      description: When MBM first saw the booking; stays when the bank takes over one by hand or from a file
                     unread:
                       type: boolean
                       description: "New: not looked at yet by the signed-in user"
@@ -9878,7 +10036,6 @@ paths:
                     - bookingDate
                     - valueDate
                     - amount
-                    - currency
                     - counterpartyName
                     - ultimateParty
                     - counterpartyIban
@@ -9895,19 +10052,11 @@ paths:
                     - status
                     - source
                     - importId
-                    - counterTransactionId
-                    - counterRole
-                    - counterAccountId
-                    - counterAuto
-                    - counterRule
-                    - counterEdited
-                    - settlement
-                    - declined
-                    - refund
-                    - autoSettled
+                    - marks
+                    - counter
                     - funding
-                    - paidTxId
-                    - paidBy
+                    - paidId
+                    - paidById
                     - counterDropped
                     - isReturn
                     - returnReason
@@ -9915,7 +10064,7 @@ paths:
                     - returnedById
                     - categoryId
                     - categorySource
-                    - createdAt
+                    - firstSeenAt
                     - unread
                     - edits
                     - original
@@ -9984,9 +10133,6 @@ paths:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
-                  currency:
-                    type: string
-                    const: EUR
                   counterpartyName:
                     type: string
                   ultimateParty:
@@ -10029,81 +10175,107 @@ paths:
                     type: string
                     enum:
                       - bank
-                      - manual
                       - import
+                      - manual
+                      - counter
+                      - matcher
+                      - adjustment
                   importId:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                  counterTransactionId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: The other side of a move between own accounts; both sides name each other
-                  counterRole:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - origin
-                          - created
-                          - linked
-                      - type: "null"
-                    description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
-                  counterAccountId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: Account of the other side; null without one
-                  counterAuto:
-                    type: boolean
-                    description: MBM found and linked the other side itself
-                  counterRule:
+                  marks:
+                    type: object
+                    properties:
+                      declined:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - rejected
+                              - cancelled
+                          - type: "null"
+                        description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance
+                      refund:
+                        type: boolean
+                        description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                      transfer:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - repayment
+                              - credit
+                              - payout
+                          - type: "null"
+                        description: A move between own pots
+                    required:
+                      - declined
+                      - refund
+                      - transfer
+                    additionalProperties: false
+                  counter:
                     anyOf:
                       - type: object
                         properties:
-                          id:
+                          transactionId:
                             type: integer
                             exclusiveMinimum: 0
                             maximum: 9007199254740991
-                          name:
+                            description: The other side; both sides name each other
+                          accountId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                            description: Account of the other side
+                          made:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - self
+                                  - other
+                              - type: "null"
+                            description: "Which side MBM made as counter booking or settlement: this one, the other one; null: two bookings linked"
+                          origin:
                             type: string
+                            enum:
+                              - user
+                              - auto
+                              - rule
+                              - matcher
+                          rule:
+                            anyOf:
+                              - type: object
+                                properties:
+                                  id:
+                                    type: integer
+                                    exclusiveMinimum: 0
+                                    maximum: 9007199254740991
+                                  name:
+                                    type: string
+                                required:
+                                  - id
+                                  - name
+                                additionalProperties: false
+                              - type: "null"
+                            description: The rule that linked the pair or made the side; null when none did or it was deleted
+                          edited:
+                            type: boolean
+                            description: The side MBM made was changed by a user since (amount, date, texts or category)
+                          paidReleased:
+                            type: boolean
+                            description: The user took the payment of the side MBM made away; the search of the rule gives it none again
                         required:
-                          - id
-                          - name
+                          - transactionId
+                          - accountId
+                          - made
+                          - origin
+                          - rule
+                          - edited
+                          - paidReleased
                         additionalProperties: false
                       - type: "null"
-                    description: The rule that linked or made the other side; null when none did or it was deleted
-                  counterEdited:
-                    type: boolean
-                    description: A counter booking MBM made that the user changed since (amount, date, texts or category)
-                  settlement:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - entry
-                          - settled
-                      - type: "null"
-                    description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
-                  declined:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - rejected
-                          - cancelled
-                      - type: "null"
-                    description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
-                  refund:
-                    type: boolean
-                    description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
-                  autoSettled:
-                    type: boolean
-                    description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                    description: The other side of a move between own accounts, or of a settlement in the same account; null without one
                   funding:
                     anyOf:
                       - type: object
@@ -10118,8 +10290,8 @@ paths:
                               - payment
                               - refund
                               - repayment
-                              - booking
-                            description: "booking: a credit or settlement the matcher booked"
+                              - entry
+                            description: "entry: a credit or settlement the matcher booked"
                           source:
                             anyOf:
                               - type: string
@@ -10189,20 +10361,20 @@ paths:
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
-                  paidTxId:
+                  paidId:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
                     description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
-                  paidBy:
+                  paidById:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                    description: "At a payment: the counter booking that paid it; null otherwise"
+                    description: "At a payment: the counter booking, not deleted, that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -10241,7 +10413,7 @@ paths:
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                    description: The return that gave this booking back
+                    description: The return, not deleted, that gave this booking back
                   categoryId:
                     anyOf:
                       - type: integer
@@ -10256,9 +10428,9 @@ paths:
                           - manual
                           - auto
                       - type: "null"
-                  createdAt:
+                  firstSeenAt:
                     type: string
-                    description: ISO 8601 date and time
+                    description: When MBM first saw the booking; stays when the bank takes over one by hand or from a file
                   unread:
                     type: boolean
                     description: "New: not looked at yet by the signed-in user"
@@ -10336,7 +10508,6 @@ paths:
                   - bookingDate
                   - valueDate
                   - amount
-                  - currency
                   - counterpartyName
                   - ultimateParty
                   - counterpartyIban
@@ -10353,19 +10524,11 @@ paths:
                   - status
                   - source
                   - importId
-                  - counterTransactionId
-                  - counterRole
-                  - counterAccountId
-                  - counterAuto
-                  - counterRule
-                  - counterEdited
-                  - settlement
-                  - declined
-                  - refund
-                  - autoSettled
+                  - marks
+                  - counter
                   - funding
-                  - paidTxId
-                  - paidBy
+                  - paidId
+                  - paidById
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -10373,7 +10536,7 @@ paths:
                   - returnedById
                   - categoryId
                   - categorySource
-                  - createdAt
+                  - firstSeenAt
                   - unread
                   - edits
                   - original
@@ -10479,9 +10642,6 @@ paths:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
-                  currency:
-                    type: string
-                    const: EUR
                   counterpartyName:
                     type: string
                   ultimateParty:
@@ -10524,81 +10684,107 @@ paths:
                     type: string
                     enum:
                       - bank
-                      - manual
                       - import
+                      - manual
+                      - counter
+                      - matcher
+                      - adjustment
                   importId:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                  counterTransactionId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: The other side of a move between own accounts; both sides name each other
-                  counterRole:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - origin
-                          - created
-                          - linked
-                      - type: "null"
-                    description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
-                  counterAccountId:
-                    anyOf:
-                      - type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: Account of the other side; null without one
-                  counterAuto:
-                    type: boolean
-                    description: MBM found and linked the other side itself
-                  counterRule:
+                  marks:
+                    type: object
+                    properties:
+                      declined:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - rejected
+                              - cancelled
+                          - type: "null"
+                        description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance
+                      refund:
+                        type: boolean
+                        description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                      transfer:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - repayment
+                              - credit
+                              - payout
+                          - type: "null"
+                        description: A move between own pots
+                    required:
+                      - declined
+                      - refund
+                      - transfer
+                    additionalProperties: false
+                  counter:
                     anyOf:
                       - type: object
                         properties:
-                          id:
+                          transactionId:
                             type: integer
                             exclusiveMinimum: 0
                             maximum: 9007199254740991
-                          name:
+                            description: The other side; both sides name each other
+                          accountId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                            description: Account of the other side
+                          made:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - self
+                                  - other
+                              - type: "null"
+                            description: "Which side MBM made as counter booking or settlement: this one, the other one; null: two bookings linked"
+                          origin:
                             type: string
+                            enum:
+                              - user
+                              - auto
+                              - rule
+                              - matcher
+                          rule:
+                            anyOf:
+                              - type: object
+                                properties:
+                                  id:
+                                    type: integer
+                                    exclusiveMinimum: 0
+                                    maximum: 9007199254740991
+                                  name:
+                                    type: string
+                                required:
+                                  - id
+                                  - name
+                                additionalProperties: false
+                              - type: "null"
+                            description: The rule that linked the pair or made the side; null when none did or it was deleted
+                          edited:
+                            type: boolean
+                            description: The side MBM made was changed by a user since (amount, date, texts or category)
+                          paidReleased:
+                            type: boolean
+                            description: The user took the payment of the side MBM made away; the search of the rule gives it none again
                         required:
-                          - id
-                          - name
+                          - transactionId
+                          - accountId
+                          - made
+                          - origin
+                          - rule
+                          - edited
+                          - paidReleased
                         additionalProperties: false
                       - type: "null"
-                    description: The rule that linked or made the other side; null when none did or it was deleted
-                  counterEdited:
-                    type: boolean
-                    description: A counter booking MBM made that the user changed since (amount, date, texts or category)
-                  settlement:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - entry
-                          - settled
-                      - type: "null"
-                    description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
-                  declined:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - rejected
-                          - cancelled
-                      - type: "null"
-                    description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
-                  refund:
-                    type: boolean
-                    description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
-                  autoSettled:
-                    type: boolean
-                    description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                    description: The other side of a move between own accounts, or of a settlement in the same account; null without one
                   funding:
                     anyOf:
                       - type: object
@@ -10613,8 +10799,8 @@ paths:
                               - payment
                               - refund
                               - repayment
-                              - booking
-                            description: "booking: a credit or settlement the matcher booked"
+                              - entry
+                            description: "entry: a credit or settlement the matcher booked"
                           source:
                             anyOf:
                               - type: string
@@ -10684,20 +10870,20 @@ paths:
                         additionalProperties: false
                       - type: "null"
                     description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
-                  paidTxId:
+                  paidId:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
                     description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
-                  paidBy:
+                  paidById:
                     anyOf:
                       - type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                    description: "At a payment: the counter booking that paid it; null otherwise"
+                    description: "At a payment: the counter booking, not deleted, that paid it; null otherwise"
                   counterDropped:
                     anyOf:
                       - type: object
@@ -10736,7 +10922,7 @@ paths:
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
                       - type: "null"
-                    description: The return that gave this booking back
+                    description: The return, not deleted, that gave this booking back
                   categoryId:
                     anyOf:
                       - type: integer
@@ -10751,9 +10937,9 @@ paths:
                           - manual
                           - auto
                       - type: "null"
-                  createdAt:
+                  firstSeenAt:
                     type: string
-                    description: ISO 8601 date and time
+                    description: When MBM first saw the booking; stays when the bank takes over one by hand or from a file
                   unread:
                     type: boolean
                     description: "New: not looked at yet by the signed-in user"
@@ -10831,7 +11017,6 @@ paths:
                   - bookingDate
                   - valueDate
                   - amount
-                  - currency
                   - counterpartyName
                   - ultimateParty
                   - counterpartyIban
@@ -10848,19 +11033,11 @@ paths:
                   - status
                   - source
                   - importId
-                  - counterTransactionId
-                  - counterRole
-                  - counterAccountId
-                  - counterAuto
-                  - counterRule
-                  - counterEdited
-                  - settlement
-                  - declined
-                  - refund
-                  - autoSettled
+                  - marks
+                  - counter
                   - funding
-                  - paidTxId
-                  - paidBy
+                  - paidId
+                  - paidById
                   - counterDropped
                   - isReturn
                   - returnReason
@@ -10868,7 +11045,7 @@ paths:
                   - returnedById
                   - categoryId
                   - categorySource
-                  - createdAt
+                  - firstSeenAt
                   - unread
                   - edits
                   - original
@@ -11262,9 +11439,6 @@ paths:
                           type: integer
                           minimum: -9007199254740991
                           maximum: 9007199254740991
-                        currency:
-                          type: string
-                          const: EUR
                         counterpartyName:
                           type: string
                         ultimateParty:
@@ -11307,81 +11481,107 @@ paths:
                           type: string
                           enum:
                             - bank
-                            - manual
                             - import
+                            - manual
+                            - counter
+                            - matcher
+                            - adjustment
                         importId:
                           anyOf:
                             - type: integer
                               exclusiveMinimum: 0
                               maximum: 9007199254740991
                             - type: "null"
-                        counterTransactionId:
-                          anyOf:
-                            - type: integer
-                              exclusiveMinimum: 0
-                              maximum: 9007199254740991
-                            - type: "null"
-                          description: The other side of a move between own accounts; both sides name each other
-                        counterRole:
-                          anyOf:
-                            - type: string
-                              enum:
-                                - origin
-                                - created
-                                - linked
-                            - type: "null"
-                          description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
-                        counterAccountId:
-                          anyOf:
-                            - type: integer
-                              exclusiveMinimum: 0
-                              maximum: 9007199254740991
-                            - type: "null"
-                          description: Account of the other side; null without one
-                        counterAuto:
-                          type: boolean
-                          description: MBM found and linked the other side itself
-                        counterRule:
+                        marks:
+                          type: object
+                          properties:
+                            declined:
+                              anyOf:
+                                - type: string
+                                  enum:
+                                    - rejected
+                                    - cancelled
+                                - type: "null"
+                              description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance
+                            refund:
+                              type: boolean
+                              description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                            transfer:
+                              anyOf:
+                                - type: string
+                                  enum:
+                                    - repayment
+                                    - credit
+                                    - payout
+                                - type: "null"
+                              description: A move between own pots
+                          required:
+                            - declined
+                            - refund
+                            - transfer
+                          additionalProperties: false
+                        counter:
                           anyOf:
                             - type: object
                               properties:
-                                id:
+                                transactionId:
                                   type: integer
                                   exclusiveMinimum: 0
                                   maximum: 9007199254740991
-                                name:
+                                  description: The other side; both sides name each other
+                                accountId:
+                                  type: integer
+                                  exclusiveMinimum: 0
+                                  maximum: 9007199254740991
+                                  description: Account of the other side
+                                made:
+                                  anyOf:
+                                    - type: string
+                                      enum:
+                                        - self
+                                        - other
+                                    - type: "null"
+                                  description: "Which side MBM made as counter booking or settlement: this one, the other one; null: two bookings linked"
+                                origin:
                                   type: string
+                                  enum:
+                                    - user
+                                    - auto
+                                    - rule
+                                    - matcher
+                                rule:
+                                  anyOf:
+                                    - type: object
+                                      properties:
+                                        id:
+                                          type: integer
+                                          exclusiveMinimum: 0
+                                          maximum: 9007199254740991
+                                        name:
+                                          type: string
+                                      required:
+                                        - id
+                                        - name
+                                      additionalProperties: false
+                                    - type: "null"
+                                  description: The rule that linked the pair or made the side; null when none did or it was deleted
+                                edited:
+                                  type: boolean
+                                  description: The side MBM made was changed by a user since (amount, date, texts or category)
+                                paidReleased:
+                                  type: boolean
+                                  description: The user took the payment of the side MBM made away; the search of the rule gives it none again
                               required:
-                                - id
-                                - name
+                                - transactionId
+                                - accountId
+                                - made
+                                - origin
+                                - rule
+                                - edited
+                                - paidReleased
                               additionalProperties: false
                             - type: "null"
-                          description: The rule that linked or made the other side; null when none did or it was deleted
-                        counterEdited:
-                          type: boolean
-                          description: A counter booking MBM made that the user changed since (amount, date, texts or category)
-                        settlement:
-                          anyOf:
-                            - type: string
-                              enum:
-                                - entry
-                                - settled
-                            - type: "null"
-                          description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
-                        declined:
-                          anyOf:
-                            - type: string
-                              enum:
-                                - rejected
-                                - cancelled
-                            - type: "null"
-                          description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
-                        refund:
-                          type: boolean
-                          description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
-                        autoSettled:
-                          type: boolean
-                          description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                          description: The other side of a move between own accounts, or of a settlement in the same account; null without one
                         funding:
                           anyOf:
                             - type: object
@@ -11396,8 +11596,8 @@ paths:
                                     - payment
                                     - refund
                                     - repayment
-                                    - booking
-                                  description: "booking: a credit or settlement the matcher booked"
+                                    - entry
+                                  description: "entry: a credit or settlement the matcher booked"
                                 source:
                                   anyOf:
                                     - type: string
@@ -11467,20 +11667,20 @@ paths:
                               additionalProperties: false
                             - type: "null"
                           description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
-                        paidTxId:
+                        paidId:
                           anyOf:
                             - type: integer
                               exclusiveMinimum: 0
                               maximum: 9007199254740991
                             - type: "null"
                           description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
-                        paidBy:
+                        paidById:
                           anyOf:
                             - type: integer
                               exclusiveMinimum: 0
                               maximum: 9007199254740991
                             - type: "null"
-                          description: "At a payment: the counter booking that paid it; null otherwise"
+                          description: "At a payment: the counter booking, not deleted, that paid it; null otherwise"
                         counterDropped:
                           anyOf:
                             - type: object
@@ -11519,7 +11719,7 @@ paths:
                               exclusiveMinimum: 0
                               maximum: 9007199254740991
                             - type: "null"
-                          description: The return that gave this booking back
+                          description: The return, not deleted, that gave this booking back
                         categoryId:
                           anyOf:
                             - type: integer
@@ -11534,9 +11734,9 @@ paths:
                                 - manual
                                 - auto
                             - type: "null"
-                        createdAt:
+                        firstSeenAt:
                           type: string
-                          description: ISO 8601 date and time
+                          description: When MBM first saw the booking; stays when the bank takes over one by hand or from a file
                         unread:
                           type: boolean
                           description: "New: not looked at yet by the signed-in user"
@@ -11614,7 +11814,6 @@ paths:
                         - bookingDate
                         - valueDate
                         - amount
-                        - currency
                         - counterpartyName
                         - ultimateParty
                         - counterpartyIban
@@ -11631,19 +11830,11 @@ paths:
                         - status
                         - source
                         - importId
-                        - counterTransactionId
-                        - counterRole
-                        - counterAccountId
-                        - counterAuto
-                        - counterRule
-                        - counterEdited
-                        - settlement
-                        - declined
-                        - refund
-                        - autoSettled
+                        - marks
+                        - counter
                         - funding
-                        - paidTxId
-                        - paidBy
+                        - paidId
+                        - paidById
                         - counterDropped
                         - isReturn
                         - returnReason
@@ -11651,7 +11842,7 @@ paths:
                         - returnedById
                         - categoryId
                         - categorySource
-                        - createdAt
+                        - firstSeenAt
                         - unread
                         - edits
                         - original
@@ -11911,9 +12102,6 @@ paths:
                       type: integer
                       minimum: -9007199254740991
                       maximum: 9007199254740991
-                    currency:
-                      type: string
-                      const: EUR
                     counterpartyName:
                       type: string
                     ultimateParty:
@@ -11956,81 +12144,107 @@ paths:
                       type: string
                       enum:
                         - bank
-                        - manual
                         - import
+                        - manual
+                        - counter
+                        - matcher
+                        - adjustment
                     importId:
                       anyOf:
                         - type: integer
                           exclusiveMinimum: 0
                           maximum: 9007199254740991
                         - type: "null"
-                    counterTransactionId:
-                      anyOf:
-                        - type: integer
-                          exclusiveMinimum: 0
-                          maximum: 9007199254740991
-                        - type: "null"
-                      description: The other side of a move between own accounts; both sides name each other
-                    counterRole:
-                      anyOf:
-                        - type: string
-                          enum:
-                            - origin
-                            - created
-                            - linked
-                        - type: "null"
-                      description: "origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"
-                    counterAccountId:
-                      anyOf:
-                        - type: integer
-                          exclusiveMinimum: 0
-                          maximum: 9007199254740991
-                        - type: "null"
-                      description: Account of the other side; null without one
-                    counterAuto:
-                      type: boolean
-                      description: MBM found and linked the other side itself
-                    counterRule:
+                    marks:
+                      type: object
+                      properties:
+                        declined:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - rejected
+                                - cancelled
+                            - type: "null"
+                          description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance
+                        refund:
+                          type: boolean
+                          description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
+                        transfer:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - repayment
+                                - credit
+                                - payout
+                            - type: "null"
+                          description: A move between own pots
+                      required:
+                        - declined
+                        - refund
+                        - transfer
+                      additionalProperties: false
+                    counter:
                       anyOf:
                         - type: object
                           properties:
-                            id:
+                            transactionId:
                               type: integer
                               exclusiveMinimum: 0
                               maximum: 9007199254740991
-                            name:
+                              description: The other side; both sides name each other
+                            accountId:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                              description: Account of the other side
+                            made:
+                              anyOf:
+                                - type: string
+                                  enum:
+                                    - self
+                                    - other
+                                - type: "null"
+                              description: "Which side MBM made as counter booking or settlement: this one, the other one; null: two bookings linked"
+                            origin:
                               type: string
+                              enum:
+                                - user
+                                - auto
+                                - rule
+                                - matcher
+                            rule:
+                              anyOf:
+                                - type: object
+                                  properties:
+                                    id:
+                                      type: integer
+                                      exclusiveMinimum: 0
+                                      maximum: 9007199254740991
+                                    name:
+                                      type: string
+                                  required:
+                                    - id
+                                    - name
+                                  additionalProperties: false
+                                - type: "null"
+                              description: The rule that linked the pair or made the side; null when none did or it was deleted
+                            edited:
+                              type: boolean
+                              description: The side MBM made was changed by a user since (amount, date, texts or category)
+                            paidReleased:
+                              type: boolean
+                              description: The user took the payment of the side MBM made away; the search of the rule gives it none again
                           required:
-                            - id
-                            - name
+                            - transactionId
+                            - accountId
+                            - made
+                            - origin
+                            - rule
+                            - edited
+                            - paidReleased
                           additionalProperties: false
                         - type: "null"
-                      description: The rule that linked or made the other side; null when none did or it was deleted
-                    counterEdited:
-                      type: boolean
-                      description: A counter booking MBM made that the user changed since (amount, date, texts or category)
-                    settlement:
-                      anyOf:
-                        - type: string
-                          enum:
-                            - entry
-                            - settled
-                        - type: "null"
-                      description: 'Settled with a booking in the same account: entry is the booking MBM made there (counterparty "Unbekannt", or that of the booking when autoSettled), settled the booking it settles. null for any other booking'
-                    declined:
-                      anyOf:
-                        - type: string
-                          enum:
-                            - rejected
-                            - cancelled
-                        - type: "null"
-                      description: The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking
-                    refund:
-                      type: boolean
-                      description: The bank reported this booking as the refund of a payment; MBM settles it in the balance
-                    autoSettled:
-                      type: boolean
-                      description: "The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"
+                      description: The other side of a move between own accounts, or of a settlement in the same account; null without one
                     funding:
                       anyOf:
                         - type: object
@@ -12045,8 +12259,8 @@ paths:
                                 - payment
                                 - refund
                                 - repayment
-                                - booking
-                              description: "booking: a credit or settlement the matcher booked"
+                                - entry
+                              description: "entry: a credit or settlement the matcher booked"
                             source:
                               anyOf:
                                 - type: string
@@ -12116,20 +12330,20 @@ paths:
                           additionalProperties: false
                         - type: "null"
                       description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
-                    paidTxId:
+                    paidId:
                       anyOf:
                         - type: integer
                           exclusiveMinimum: 0
                           maximum: 9007199254740991
                         - type: "null"
                       description: 'At a counter booking a rule made with "Zahlung suchen": the payment it paid; null otherwise'
-                    paidBy:
+                    paidById:
                       anyOf:
                         - type: integer
                           exclusiveMinimum: 0
                           maximum: 9007199254740991
                         - type: "null"
-                      description: "At a payment: the counter booking that paid it; null otherwise"
+                      description: "At a payment: the counter booking, not deleted, that paid it; null otherwise"
                     counterDropped:
                       anyOf:
                         - type: object
@@ -12168,7 +12382,7 @@ paths:
                           exclusiveMinimum: 0
                           maximum: 9007199254740991
                         - type: "null"
-                      description: The return that gave this booking back
+                      description: The return, not deleted, that gave this booking back
                     categoryId:
                       anyOf:
                         - type: integer
@@ -12183,9 +12397,9 @@ paths:
                             - manual
                             - auto
                         - type: "null"
-                    createdAt:
+                    firstSeenAt:
                       type: string
-                      description: ISO 8601 date and time
+                      description: When MBM first saw the booking; stays when the bank takes over one by hand or from a file
                     unread:
                       type: boolean
                       description: "New: not looked at yet by the signed-in user"
@@ -12263,7 +12477,6 @@ paths:
                     - bookingDate
                     - valueDate
                     - amount
-                    - currency
                     - counterpartyName
                     - ultimateParty
                     - counterpartyIban
@@ -12280,19 +12493,11 @@ paths:
                     - status
                     - source
                     - importId
-                    - counterTransactionId
-                    - counterRole
-                    - counterAccountId
-                    - counterAuto
-                    - counterRule
-                    - counterEdited
-                    - settlement
-                    - declined
-                    - refund
-                    - autoSettled
+                    - marks
+                    - counter
                     - funding
-                    - paidTxId
-                    - paidBy
+                    - paidId
+                    - paidById
                     - counterDropped
                     - isReturn
                     - returnReason
@@ -12300,7 +12505,7 @@ paths:
                     - returnedById
                     - categoryId
                     - categorySource
-                    - createdAt
+                    - firstSeenAt
                     - unread
                     - edits
                     - original

@@ -1,7 +1,7 @@
 // Settling a booking with an unknown one (plans/paypal-baustein5.md): a general building block, for
 // every account with a bank balance.
 
-import { ConnectorTransaction, type Account, type CategoryList, type SettleManyResponse, type Transaction, type TransactionList } from "@mbm/shared";
+import { ConnectorTransaction, settlementOf, type Account, type CategoryList, type SettleManyResponse, type Transaction, type TransactionList } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { balanceAt } from "./services/accounts.js";
 import { applyFetch } from "./services/fetchimport.js";
@@ -79,14 +79,12 @@ describe("settling one booking", () => {
             counterpartyName: "Unbekannt",
             bookingText: "Ausgleich",
             remittance: "Bestellung 1",
-            source: "manual",
-            counterTransactionId: payment,
-            counterRole: "created",
-            settlement: "entry",
+            source: "counter",
+            counter: { transactionId: payment, made: "self", origin: "user" },
             categoryId: neutral,
         });
         // The payment stays an expense with its own category
-        expect(await tx(payment)).toMatchObject({ counterTransactionId: entry.id, counterRole: "origin", settlement: "settled", categoryId: shopping });
+        expect(await tx(payment)).toMatchObject({ counter: { transactionId: entry.id, made: "other", accountId: entry.accountId }, categoryId: shopping });
         // Without a purpose the counterparty stands in for it
         const b = (await settle(await idOf("Shop B"))).body;
         expect(b.remittance).toBe("Shop B");
@@ -172,12 +170,12 @@ describe("the life of a settling booking", () => {
         expect((await api("DELETE", `/api/transactions/${a}/counter?mode=delete`)).status).toBe(200);
         expect((await all()).filter((x) => x.counterpartyName === "Unbekannt")).toEqual([]);
         expect(await account(wallet)).toMatchObject({ balance: -3700, openingBalance: opening });
-        expect((await tx(a)).settlement).toBeNull();
+        expect(settlementOf(await tx(a))).toBeNull();
 
         const entry = (await settle(a)).body;
         await api("DELETE", `/api/transactions/${a}/counter?mode=keep`);
-        expect(await tx(entry.id)).toMatchObject({ counterTransactionId: null, settlement: null, counterpartyName: "Unbekannt" });
-        expect((await tx(a)).settlement).toBeNull();
+        expect(await tx(entry.id)).toMatchObject({ counter: null, counterpartyName: "Unbekannt" });
+        expect(settlementOf(await tx(a))).toBeNull();
     });
 
     it("follows amount and day of the booking it settles; the balance stays the bank's", async () => {

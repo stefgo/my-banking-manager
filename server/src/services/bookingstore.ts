@@ -6,10 +6,11 @@
 // (`UPDATE transaction_records`) stays with the fetch and the import; a test looks for the rest
 // elsewhere.
 
+import type { TxSource } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 
 /** Who delivered a booking: the bank, a file, the user, or MBM (counter booking, matcher, reconciling). */
-export type RecordSource = "bank" | "import" | "manual" | "counter" | "matcher" | "adjustment";
+export type RecordSource = TxSource;
 
 /** SQL: the record sources the API calls "manual" (made in MBM, by the user or by MBM itself). */
 export const MANUAL_RECORD_SOURCES = "('manual', 'counter', 'matcher', 'adjustment')";

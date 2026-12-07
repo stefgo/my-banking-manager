@@ -16,7 +16,7 @@ export function TxFundingRow({ tx, f }: { tx: Transaction; f: TxFunding }) {
     const payment = useTxById(f.role !== "payment" ? f.paymentId : null);
     const repayment = useTxById(f.role === "payment" ? f.repaymentId : null);
     // Proven by the payment search of a rule: only releasing the link changes it (row "Bezahlt mit")
-    const paidBy = useTxById(f.role === "payment" ? tx.paidBy : null);
+    const paidBy = useTxById(f.role === "payment" ? tx.paidById : null);
     const action = useAction();
     const showTx = useShowTx();
     const source = SOURCE_NAME[f.source ?? "settled"];
@@ -41,11 +41,11 @@ export function TxFundingRow({ tx, f }: { tx: Transaction; f: TxFunding }) {
     let tools: React.ReactNode = null;
     switch (f.role) {
         case "payment":
-            if (tx.paidBy !== null) {
+            if (tx.paidById !== null) {
                 what = (
                     <>
                         {source}, belegt durch die Abbuchung vom{" "}
-                        <button className="link" onClick={() => showTx({ id: tx.paidBy!, accountId: tx.accountId })}>
+                        <button className="link" onClick={() => showTx({ id: tx.paidById!, accountId: tx.accountId })}>
                             {paidBy ? dateText(paidBy.valueDate ?? paidBy.bookingDate) : "Umsatz"}
                         </button>
                     </>
@@ -113,7 +113,7 @@ export function TxFundingRow({ tx, f }: { tx: Transaction; f: TxFunding }) {
                 </>
             );
             break;
-        case "booking":
+        case "entry":
             what = f.paymentId !== null ? <>{source}, angelegt vom Zuordner zur Zahlung vom {link(payment, f.paymentId)}</> : <>{source}, angelegt vom Zuordner</>;
             break;
     }

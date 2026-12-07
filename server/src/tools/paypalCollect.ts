@@ -2,9 +2,9 @@
 // the PayPal accounts, the FinTS current accounts and credit cards, their booked bookings and the
 // first active rule for each. Writes nothing; the database refuses writes anyway (query_only).
 
-import { evaluateRules } from "@mbm/shared";
+import { evaluateRules, madeInMbm } from "@mbm/shared";
 import type { Db } from "../db/database.js";
-import { madeInMbm, readBookings, type Booking } from "../services/bookingview.js";
+import { readBookings, type Booking } from "../services/bookingview.js";
 import { activeRules, ruleBookings } from "../services/rules.js";
 import type { AccountInfo, BalanceDay, Input, Row, RuleHit } from "./paypalAnalysis.js";
 

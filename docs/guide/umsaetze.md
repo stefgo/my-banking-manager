@@ -126,20 +126,22 @@ Umsatz.
 
 Hast du unter [Einstellungen → Profil](einstellungen.md#profil) **Technische Werte zeigen**
 eingeschaltet, steht unter „Originaldaten“ der Abschnitt **Technische Werte**. Aufgeklappt zeigt er
-alles, was MBM zu der Buchung gespeichert hat, mit den Namen der Datenbank: jede Spalte, auch leere
-(„leer“) und nicht gesetzte („NULL“), etwa Kennung, Fingerprint, End-to-End-ID und wann MBM die Buchung zuerst gesehen hat.
-`amount` und `booking_date` sind die Werte, die zählen, `bank_amount` und `bank_date` die der Bank,
-der Datei oder deiner Eingabe; `record_source` sagt, wer die Buchung geliefert hat.
+alles, was MBM zu der Buchung gespeichert hat, Tabelle für Tabelle mit den Namen der Datenbank. Zuerst
+die Zeile aus `transactions` mit Betrag und Buchungstag, die zählen, dann ihr Datensatz aus
+`transaction_records`: was die Bank, die Datei oder deine Eingabe geliefert hat, mit jeder Spalte, auch
+leeren („leer“) und nicht gesetzten („NULL“), etwa Fingerprint, End-to-End-ID und wann MBM die Buchung
+zuerst gesehen hat. `source` sagt, wer sie geliefert hat.
 Darunter steht `raw`: was die Bank oder die CSV-Datei zu der Buchung geliefert hat, unverändert und
 mit dem Format, in dem es kam. Bei PSD2 (etwa PayPal) ist das der Umsatz, wie Enable Banking ihn
 schickt, bei FinTS die Zeilen `:61:` und `:86:` aus MT940, der Eintrag aus camt oder die Angaben der
 Kreditkartenbuchung, bei einem Import die Zeile der Datei mit ihren Spaltenköpfen. Buchungen von vor
 dieser Version bekommen `raw` beim nächsten Abruf, solange die Bank sie noch liefert. Früher
 importierte und von Hand erfasste Buchungen haben keins. Bei ausgeblendeten Beträgen ist `raw`
-unscharf, denn es enthält auch den Betrag. Es folgen die Anteile an Kategorien und was du oder eine
-Regel an Gegenseite und Zweck geändert habt. **Als JSON kopieren** legt alles in
+unscharf, denn es enthält auch den Betrag. Es folgen die Verknüpfungen (Gegenbuchung, Rückgabe,
+Zahlung), die Entscheidungen des Zuordners, zu denen die Buchung gehört, die Anteile an Kategorien
+und was du oder eine Regel an Gegenseite und Zweck geändert habt. **Als JSON kopieren** legt alles in
 die Zwischenablage. Ändern lässt sich hier nichts. Die Bedeutung der Spalten steht im
-[Datenbankmodell](../datenbankmodell.md#transactions_full).
+[Datenbankmodell](../datenbankmodell.md#transactions).
 
 ## Buchungen erfassen, ändern und löschen
 
@@ -350,7 +352,8 @@ ihn danach nicht mehr und lernt aus ihr ([Herkunft von Zahlungen](konten.md#herk
 | Kredit oder Ausgleich von MBM | „angelegt vom Zuordner“ und die Zahlung | **entfernen** in der Zeile „Ausgleich für“ (kommt nicht wieder) |
 
 **Alle Fälle** öffnet [Herkunft von Zahlungen](konten.md#herkunft-von-zahlungen) des Kontos. Woher ein
-Umsatz selbst stammt (Abruf von der Bank, CSV-Import, von Hand), steht in der Zeile **Quelle**.
+Umsatz selbst stammt (Abruf von der Bank, CSV-Import, von Hand, als Gegenbuchung angelegt, vom Zuordner
+gebucht oder Saldo-Abgleich), steht in der Zeile **Quelle**.
 
 **Bezahlt mit** und **Bezahlt:** Hat die [Suche einer Regel](kategorien-regeln.md#gegenbuchungen-anlegen)
 die Zahlung zu einer Abbuchung gefunden, nennt die Zahlung in **Bezahlt mit** die Gegenbuchung der

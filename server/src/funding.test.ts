@@ -107,8 +107,8 @@ describe("a fetch runs the matcher", () => {
         expect(active()).toEqual([expect.objectContaining({ payment: k, repayment: bankId("PayPal", -8000), source: "credit", by: "auto", open: 0, prior: 0 })]);
         expect(balanceByMbm()).toBe(BALANCE);
         const items = (await api<{ items: Transaction[] }>("GET", "/api/transactions?scope=all&range=all")).body.items;
-        expect(items.find((i) => i.id === k)).toMatchObject({ settlement: "settled", autoSettled: true });
-        expect(items.find((i) => i.bookingText === "Kredit")).toMatchObject({ settlement: "entry", autoSettled: true, amount: 8000 });
+        expect(items.find((i) => i.id === k)).toMatchObject({ counter: { made: "other", origin: "matcher" } });
+        expect(items.find((i) => i.bookingText === "Kredit")).toMatchObject({ counter: { made: "self", origin: "matcher" }, source: "matcher", amount: 8000 });
         // The matcher made it: the API calls it a booking by hand, its record says who
         expect(db().prepare("SELECT source, record_source FROM transactions_full WHERE id = ?").get(entries()[0]!.id)).toEqual({ source: "manual", record_source: "matcher" });
     });
@@ -361,7 +361,7 @@ describe("the API", () => {
         expect((await tx1(k)).funding).toEqual({ ...common, role: "payment" });
         expect((await tx1(e)).funding).toEqual({ ...common, role: "refund" });
         expect((await tx1(r)).funding).toEqual({ ...common, role: "repayment" });
-        expect((await tx1(entries()[0]!.id)).funding).toEqual({ ...common, role: "booking" });
+        expect((await tx1(entries()[0]!.id)).funding).toEqual({ ...common, role: "entry" });
         const search = async (q: string) => (await get<{ items: Transaction[] }>(`/api/transactions?scope=all&range=all&q=${encodeURIComponent(q)}`)).items.map((i) => i.id).sort();
         expect(await search("herkunft:kredit")).toEqual([k, e, r, entries()[0]!.id, entries()[1]!.id].sort());
         expect(await search("herkunft:guthaben")).toEqual([]);

@@ -2,11 +2,10 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { routes, type Transaction, type TxEditField } from "@mbm/shared";
 import { call } from "../lib/api";
+import { SOURCE_TEXT } from "../lib/counter";
 import { partyName, shownParty, shownPurpose } from "../lib/format";
 import { useAction } from "../lib/queries";
 import { Ic } from "../components/icons";
-
-const ORIGIN: Record<Transaction["source"], string> = { bank: "Abruf von der Bank", import: "CSV-Import", manual: "von Hand erfasst" };
 
 /** The booking as it came in, shown when a text differs from it or was decided by hand. */
 export function TxOriginal({ tx }: { tx: Transaction }) {
@@ -28,7 +27,7 @@ export function TxOriginal({ tx }: { tx: Transaction }) {
         <section className="tx-orig">
             <button type="button" className="tx-orig-head" aria-expanded={open} onClick={() => setOpen(!open)}>
                 <Ic icon={open ? ChevronDown : ChevronRight} size={14} />
-                Originaldaten{open && ` · ${ORIGIN[tx.source]}`}
+                Originaldaten{open && ` · ${SOURCE_TEXT[tx.source]}`}
             </button>
             {open && (
                 <dl className="d-list">

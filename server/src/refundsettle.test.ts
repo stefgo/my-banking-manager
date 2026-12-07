@@ -3,7 +3,7 @@
 // rejected once it is refunded, with the same reference: on such an account (byReference) a booking
 // is known by its reference (Nachtrag 1). On a FinTS account here: the marks know no bank (G1).
 
-import { ConnectorTransaction, type CategoryList, type Transaction } from "@mbm/shared";
+import { ConnectorTransaction, isAutoSettled, settlementOf, type CategoryList, type Transaction } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
 import { createConnection } from "./services/bankaccess.js";
@@ -92,18 +92,18 @@ describe("settling rejected payments and refunds", () => {
         fetched([tx("2026-10-12", -2750, "Gartenwelt", { declined: "rejected", bankReference: "A1" }), tx("2026-10-20", 2750, "Gartenwelt", { refund: true, bankReference: "A2" }), tx("2026-10-21", -900, "Laden")]);
         const items = await list();
         const neutral = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.excludedFromStats)!;
-        const entries = items.filter((i) => i.settlement === "entry");
-        expect(entries.map((e) => [e.amount, e.bookingDate, e.counterpartyName, e.bookingText, e.categoryId, e.autoSettled, e.source]).sort()).toEqual([
-            [-2750, "2026-10-20", "Gartenwelt", "Ausgleich", neutral.id, true, "manual"],
-            [2750, "2026-10-12", "Gartenwelt", "Ausgleich", neutral.id, true, "manual"],
+        const entries = items.filter((i) => settlementOf(i) === "entry");
+        expect(entries.map((e) => [e.amount, e.bookingDate, e.counterpartyName, e.bookingText, e.categoryId, isAutoSettled(e), e.source]).sort()).toEqual([
+            [-2750, "2026-10-20", "Gartenwelt", "Ausgleich", neutral.id, true, "matcher"],
+            [2750, "2026-10-12", "Gartenwelt", "Ausgleich", neutral.id, true, "matcher"],
         ]);
         // The bookings themselves keep what they had, and only they are settled
-        const settled = items.filter((i) => i.settlement === "settled");
-        expect(settled.map((s) => [s.amount, s.declined, s.refund, s.autoSettled, s.categoryId]).sort()).toEqual([
+        const settled = items.filter((i) => settlementOf(i) === "settled");
+        expect(settled.map((s) => [s.amount, s.marks.declined, s.marks.refund, isAutoSettled(s), s.categoryId]).sort()).toEqual([
             [-2750, "rejected", false, true, null],
             [2750, null, true, true, null],
         ]);
-        expect(items.find((i) => i.counterpartyName === "Laden")).toMatchObject({ settlement: null, autoSettled: false, refund: false });
+        expect(items.find((i) => i.counterpartyName === "Laden")).toMatchObject({ counter: null, marks: { refund: false } });
         expect((await list("ist:ausgeglichen")).length).toBe(4);
         expect(balanceByMbm()).toBe(BALANCE);
     });
@@ -115,7 +115,7 @@ describe("settling rejected payments and refunds", () => {
 
     it("deletes the settling booking along with the payment", async () => {
         fetched([tx("2026-10-12", -2750, "Gartenwelt", { declined: "rejected" })]);
-        const paid = (await list()).find((i) => i.settlement === "settled")!;
+        const paid = (await list()).find((i) => settlementOf(i) === "settled")!;
         await api("DELETE", `/api/transactions/${paid.id}`);
         expect(live()).toHaveLength(0);
     });
@@ -140,7 +140,7 @@ describe("bookings known by their bank reference", () => {
             [true, -2750, "rejected", 0, true],
             [false, 2750, "", 1, true],
         ]);
-        expect((await list()).find((i) => i.id === paid!.id)).toMatchObject({ categoryId: cat.id, settlement: "settled", unread: false });
+        expect((await list()).find((i) => i.id === paid!.id)).toMatchObject({ categoryId: cat.id, counter: { made: "other" }, unread: false });
         expect(settling()).toHaveLength(2);
 
         // The same answer again changes nothing

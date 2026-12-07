@@ -73,7 +73,7 @@ describe("raw data of a fetched booking", () => {
         const id = (db().prepare("SELECT id FROM transactions_full").get() as { id: number }).id;
         const details = await api<TxTechnical>("GET", `/api/transactions/${id}/technical`);
         expect(details.body.raw).toEqual({ format: "kku", data: ["4111", "2026-02-01"] });
-        expect(details.body.columns).toMatchObject({ declined: "", transfer: "" });
+        expect(details.body.record).toMatchObject({ declined: "", transfer: "" });
     });
 });
 
