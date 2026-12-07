@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addDaysIso, type ForecastResponse } from "@mbm/shared";
 import { createConnection } from "./services/bankaccess.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { insertCounterLink, insertReturnLink } from "./services/linkstore.js";
 
 const TODAY = "2026-11-17";
 let t: TestApp;
@@ -76,7 +77,7 @@ describe("GET /api/stats/forecast", () => {
         const giro = await account("Giro");
         const deleted = monthly(giro, "10", -4990, "Gelöscht");
         db().prepare("UPDATE transactions SET deleted_at = '2026-11-17T10:00:00Z' WHERE id = ?").run(deleted[1]!);
-        for (const id of monthly(giro, "11", -3000, "Zurück")) book(giro, "2026-11-12", 3000, "Zurück", { is_return: 1, return_of_id: id });
+        for (const id of monthly(giro, "11", -3000, "Zurück")) insertReturnLink(db(), book(giro, "2026-11-12", 3000, "Zurück", { is_return: 1 }), id);
         monthly(giro, "12", -100, "Saldo-Abgleich", { source: "manual" });
         expect((await forecast()).items).toEqual([]);
     });
@@ -98,8 +99,8 @@ describe("GET /api/stats/forecast", () => {
         const cash = await account("Bargeld");
         for (const id of monthly(giro, "10", -20000, "Automat")) {
             const date = (db().prepare("SELECT booking_date AS d FROM transactions WHERE id = ?").get(id) as { d: string }).d;
-            const other = book(cash, date, 20000, "Giro", { source: "manual", counter_transaction_id: id });
-            db().prepare("UPDATE transactions SET counter_transaction_id = ? WHERE id = ?").run(other, id);
+            const other = book(cash, date, 20000, "Giro", { source: "manual" });
+            insertCounterLink(db(), { fromId: id, toId: other, created: false, origin: "user", ruleId: null });
         }
         expect((await forecast()).items).toEqual([]);
         expect(brief(await forecast(`account:${giro}`))).toEqual(["2026-12-10 -20000 Automat series"]);

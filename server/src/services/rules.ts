@@ -39,6 +39,7 @@ import { requireCounterTarget } from "./accounts.js";
 import { createSkip, createTargets, RETURNED } from "./rulecreate.js";
 import { counterSide, findOthers, linkPool, ruleFinds, surePairs, type LinkPool, type RuleFind } from "./rulelink.js";
 import { paidFinds } from "./rulepaid.js";
+import { counterOf, paidOf, returnOf } from "./linkstore.js";
 import { BANK_DAY, createCounterByRule, linkCounter, linkPaid } from "./transactions.js";
 
 export interface StoredRule extends RuleDefinition {
@@ -119,7 +120,7 @@ interface RunRow extends BookingRow {
 }
 
 const RUN_SELECT = `SELECT t.id, t.account_id, t.booking_date, ${BANK_DAY} AS bank_date, t.amount, t.counterparty_name, t.ultimate_party, t.counterparty_iban, t.remittance,
-    t.booking_text, t.reference, t.mandate_id, t.creditor_id, t.source, t.status, t.fingerprint, t.return_of_id, t.counter_transaction_id AS counter_id,
+    t.booking_text, t.reference, t.mandate_id, t.creditor_id, t.source, t.status, t.fingerprint, ${returnOf("t")} AS return_of_id, ${counterOf("t")} AS counter_id,
     ${RETURNED} AS returned, NULL AS category_id FROM transactions t`;
 
 /** Prepares bookings for the rules; accounts, groups and categories are loaded once. */
@@ -704,10 +705,10 @@ interface CounterRow {
 export function linkPaidCounters(db: Db, maxAgeDays: number | null, today = todayIso()): Set<number> {
     const rows = db
         .prepare(
-            `SELECT c.id, c.account_id, c.amount, o.id AS origin_id, COALESCE(o.original_booking_date, o.booking_date) AS day, c.counter_rule_id AS rule_id
-             FROM transactions c JOIN transactions o ON o.id = c.counter_transaction_id
-             WHERE c.counter_created = 1 AND c.paid_tx_id IS NULL AND c.paid_released = 0 AND c.counter_edited = 0 AND c.deleted_at IS NULL AND o.deleted_at IS NULL
-                 AND c.counter_rule_id IN (SELECT id FROM rules WHERE create_match_query IS NOT NULL)
+            `SELECT c.id, c.account_id, c.amount, o.id AS origin_id, COALESCE(o.original_booking_date, o.booking_date) AS day, cl.rule_id AS rule_id
+             FROM transaction_links cl JOIN transactions c ON c.id = cl.from_id JOIN transactions o ON o.id = cl.to_id
+             WHERE cl.kind = 'counter' AND cl.created = 1 AND ${paidOf("c")} IS NULL AND cl.paid_released = 0 AND cl.edited = 0 AND c.deleted_at IS NULL AND o.deleted_at IS NULL
+                 AND cl.rule_id IN (SELECT id FROM rules WHERE create_match_query IS NOT NULL)
                  AND (? IS NULL OR COALESCE(o.original_booking_date, o.booking_date) >= date(?, ?))
              ORDER BY c.id`,
         )

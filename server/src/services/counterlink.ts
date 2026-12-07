@@ -13,6 +13,7 @@ import type { Db } from "../db/database.js";
 import { badRequest, conflict } from "../http/errors.js";
 import { accountsInScope } from "./accounts.js";
 import { cleanIban } from "./returns.js";
+import { noCounter } from "./linkstore.js";
 import { BALANCE_ADJUSTMENT, BANK_DAY, LINK_CANDIDATE, linkCounter, LIVE, NOT_RETURNED } from "./transactions.js";
 
 export type LinkFeature = "reference" | "iban" | "amount";
@@ -264,7 +265,7 @@ export function linkableBookings(db: Db, amounts?: readonly number[]): LinkBooki
             `SELECT t.id, t.account_id, a.iban AS account_iban, t.amount, COALESCE(t.original_booking_date, t.booking_date) AS date,
                     t.counterparty_name, t.ultimate_party, t.remittance, t.counterparty_iban, t.reference
              FROM transactions t JOIN accounts a ON a.id = t.account_id
-             WHERE t.counter_transaction_id IS NULL AND t.status = 'booked' AND t.amount <> 0 AND t.${LIVE} AND t.is_return = 0
+             WHERE ${noCounter("t")} AND t.status = 'booked' AND t.amount <> 0 AND t.${LIVE} AND t.is_return = 0
                AND NOT (t.source = 'manual' AND t.counterparty_name = ?) AND ${NOT_RETURNED}
                ${amounts ? "AND abs(t.amount) IN (SELECT value FROM json_each(?))" : ""}
              ORDER BY t.id`,
@@ -301,10 +302,11 @@ export function counterLinkSummary(db: Db): CounterLinkSummary {
     // Each pair once, by its older booking
     const row = db
         .prepare(
-            `SELECT COALESCE(SUM((t.counter_created OR o.counter_created) AND t.account_id <> o.account_id), 0) AS created,
-                    COALESCE(SUM((t.counter_created OR o.counter_created) AND t.account_id = o.account_id), 0) AS settled,
-                    COALESCE(SUM(t.counter_auto AND NOT (t.counter_created OR o.counter_created)), 0) AS auto, count(*) AS total
-             FROM transactions t JOIN transactions o ON o.id = t.counter_transaction_id WHERE t.id < o.id AND t.${LIVE}`,
+            `SELECT COALESCE(SUM(l.created AND t.account_id <> o.account_id), 0) AS created,
+                    COALESCE(SUM(l.created AND t.account_id = o.account_id), 0) AS settled,
+                    COALESCE(SUM(l.origin IN ('auto', 'rule') AND NOT l.created), 0) AS auto, count(*) AS total
+             FROM transaction_links l JOIN transactions t ON t.id = min(l.from_id, l.to_id) JOIN transactions o ON o.id = max(l.from_id, l.to_id)
+             WHERE l.kind = 'counter' AND t.${LIVE}`,
         )
         .get() as { created: number; settled: number; auto: number; total: number };
     return { auto: row.auto, created: row.created, settled: row.settled, manual: row.total - row.auto - row.created - row.settled };

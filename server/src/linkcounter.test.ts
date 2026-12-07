@@ -5,6 +5,7 @@ import { ConnectorTransaction, formatSignedCents, type Account, type CategoryLis
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { insertReturnLink } from "./services/linkstore.js";
 
 const GIRO_IBAN = "DE02370502990001234567";
 const SAVINGS_IBAN = "DE89370400440532013000";
@@ -81,7 +82,7 @@ describe("candidates", () => {
         book(savings, "2026-11-10", 5000, { status: "pending" });
         book(savings, "2026-11-10", 5000, { deleted_at: "2026-11-11T00:00:00Z" });
         const returned = book(savings, "2026-11-09", 5000);
-        book(savings, "2026-11-10", -5000, { is_return: 1, return_of_id: returned });
+        insertReturnLink(db(), book(savings, "2026-11-10", -5000, { is_return: 1 }), returned);
         const taken = book(savings, "2026-11-10", 5000);
         expect((await link(taken, book(cash, "2026-11-10", -5000))).status).toBe(200);
         expect(await candidates(out)).toEqual([sameAccount, good]);
@@ -142,7 +143,7 @@ describe("linking", () => {
         expect(await refused(book(savings, "2026-11-10", 5000, { deleted_at: "x" }))).toBe(409);
         expect(await refused(99999)).toBe(404);
         const returned = book(savings, "2026-11-09", 5000);
-        book(savings, "2026-11-10", -5000, { is_return: 1, return_of_id: returned });
+        insertReturnLink(db(), book(savings, "2026-11-10", -5000, { is_return: 1 }), returned);
         expect(await refused(returned)).toBe(409);
         const good = book(savings, "2026-11-10", 5000);
         expect((await one(out))!.counterTransactionId).toBeNull();

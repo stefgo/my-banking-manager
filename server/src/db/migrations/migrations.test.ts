@@ -35,6 +35,7 @@ import { fundingDecisions } from "./0034-funding-decisions.js";
 import { accountSyncState } from "./0038-account-sync-state.js";
 import { bankAccess } from "./0039-bank-access.js";
 import { fundingMembers } from "./0040-funding-members.js";
+import { transactionLinks } from "./0041-transaction-links.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -1542,5 +1543,104 @@ describe("0040-funding-members", () => {
         expect(db.prepare("SELECT count(*) AS n FROM funding_decision_members WHERE role = 'entry'").get()).toEqual({ n: 0 });
         db.exec("DELETE FROM funding_decisions WHERE id = 2");
         expect(db.prepare("SELECT count(*) AS n FROM funding_rejections").get()).toEqual({ n: 0 });
+    });
+});
+
+describe("0041-transaction-links", () => {
+    let db: Database.Database;
+    let indexesBefore: string[];
+    const bookings = () => db.prepare("SELECT id, account_id, amount, booking_date FROM transactions ORDER BY id").all();
+    let bookingsBefore: unknown[];
+
+    beforeEach(() => {
+        db = before(transactionLinks);
+        db.exec(`
+            INSERT INTO accounts (id, kind, name, icon, color, position, created_at, opening_balance) VALUES
+                (1, 'giro', 'Giro', 'wallet', 'blue', 0, '${T0}', 0), (2, 'other', 'Bargeld', 'wallet', 'teal', 1, '${T0}', 0);
+            INSERT INTO rules (id, query, position, created_at) VALUES (1, 'automat', 0, '${T0}'), (2, 'bar', 1, '${T0}');
+            INSERT INTO transactions (id, account_id, booking_date, amount, status, first_seen_at, source) VALUES
+                (1, 1, '2026-10-01', -5000, 'booked', '2026-10-01T00:00:00Z', 'bank'),
+                (2, 2, '2026-10-01', 5000, 'booked', '2026-10-02T00:00:00Z', 'bank'),
+                (3, 1, '2026-10-02', -2000, 'booked', '${T0}', 'bank'),
+                (4, 2, '2026-10-02', 2000, 'booked', '${T0}', 'manual'),
+                (5, 1, '2026-10-03', -700, 'booked', '${T0}', 'bank'),
+                (6, 1, '2026-10-03', 700, 'booked', '${T0}', 'manual'),
+                (7, 1, '2026-10-04', -300, 'booked', '${T0}', 'bank'),
+                (8, 2, '2026-10-04', 300, 'booked', '${T0}', 'bank'),
+                (9, 1, '2026-10-05', -5000, 'booked', '${T0}', 'bank'),
+                (10, 1, '2026-10-05', 10, 'booked', '${T0}', 'bank'),
+                (11, 2, '2026-10-06', -5000, 'booked', '${T0}', 'bank'),
+                (12, 2, '2026-10-01', 5000, 'booked', '${T0}', 'bank'),
+                (14, 2, '2026-10-07', -2000, 'booked', '${T0}', 'bank'),
+                (16, 2, '2026-10-08', -1, 'booked', '${T0}', 'bank');
+            DELETE FROM transactions WHERE id = 16;
+            -- found by MBM: both sides marked
+            UPDATE transactions SET counter_transaction_id = 2, counter_auto = 1 WHERE id = 1;
+            UPDATE transactions SET counter_transaction_id = 1, counter_auto = 1 WHERE id = 2;
+            -- made by rule 1, changed by the user, payment taken away; the other side names rule 2
+            UPDATE transactions SET counter_transaction_id = 4, counter_rule_id = 2 WHERE id = 3;
+            UPDATE transactions SET counter_transaction_id = 3, counter_created = 1, counter_rule_id = 1, counter_edited = 1, paid_released = 1, paid_tx_id = 14 WHERE id = 4;
+            -- booked by the matcher
+            UPDATE transactions SET counter_transaction_id = 6 WHERE id = 5;
+            UPDATE transactions SET counter_transaction_id = 5, counter_created = 1 WHERE id = 6;
+            INSERT INTO funding_decisions (id, account_id, source, made_by, confidence, model_version, created_at, changed_at) VALUES (1, 1, 'settled', 'auto', 900, 1, '${T0}', '${T0}');
+            INSERT INTO funding_decision_members (decision_id, transaction_id, role, active) VALUES (1, 6, 'entry', 1);
+            -- named by one side only; then one whose other side is in a pair already, and one naming itself
+            UPDATE transactions SET counter_transaction_id = 8 WHERE id = 7;
+            UPDATE transactions SET counter_transaction_id = 2 WHERE id = 9;
+            UPDATE transactions SET counter_transaction_id = 10, funding_of_id = 1 WHERE id = 10;
+            UPDATE transactions SET is_return = 1, return_of_id = 12 WHERE id = 11;
+        `);
+        indexesBefore = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'transactions' AND sql IS NOT NULL ORDER BY name").all() as { name: string }[]).map((r) => r.name);
+        bookingsBefore = bookings();
+        applyMigration(db, transactionLinks);
+    });
+    afterEach(() => db.close());
+
+    const links = () => db.prepare("SELECT kind, from_id AS f, to_id AS t, created AS c, origin, rule_id AS rule, edited AS e, paid_released AS r FROM transaction_links ORDER BY id").all();
+
+    it("makes one row of each pair, the side MBM made first, and keeps a booking in one pair", () => {
+        expect(links()).toEqual([
+            { kind: "counter", f: 1, t: 2, c: 0, origin: "auto", rule: null, e: 0, r: 0 },
+            // The rule of the side MBM made counts
+            { kind: "counter", f: 4, t: 3, c: 1, origin: "rule", rule: 1, e: 1, r: 1 },
+            { kind: "counter", f: 6, t: 5, c: 1, origin: "matcher", rule: null, e: 0, r: 0 },
+            // Named by one side only: taken over; 9 names 2, which is paired with 1, and 10 itself: not
+            { kind: "counter", f: 7, t: 8, c: 0, origin: "user", rule: null, e: 0, r: 0 },
+            { kind: "return", f: 11, t: 12, c: 0, origin: null, rule: null, e: 0, r: 0 },
+            { kind: "paid", f: 4, t: 14, c: 0, origin: null, rule: null, e: 0, r: 0 },
+        ]);
+        expect(db.prepare("SELECT created_at FROM transaction_links WHERE from_id = 1").get()).toEqual({ created_at: "2026-10-02T00:00:00Z" });
+    });
+
+    it("shows each side of a pair in counter_sides", () => {
+        expect(db.prepare("SELECT tx_id, partner_id, self_created, partner_created FROM counter_sides WHERE tx_id IN (3, 4) ORDER BY tx_id").all()).toEqual([
+            { tx_id: 3, partner_id: 4, self_created: 0, partner_created: 1 },
+            { tx_id: 4, partner_id: 3, self_created: 1, partner_created: 0 },
+        ]);
+    });
+
+    it("drops the old columns and keeps the bookings, their other indexes and the ids", () => {
+        const gone = ["counter_transaction_id", "counter_created", "counter_auto", "counter_rule_id", "counter_edited", "paid_tx_id", "paid_released", "return_of_id", "funding_of_id"];
+        expect(columns(db, "transactions").filter((c) => gone.includes(c))).toEqual([]);
+        expect(columns(db, "transactions")).toContain("counter_dropped_at");
+        expect(bookings()).toEqual(bookingsBefore);
+        const indexes = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'transactions' AND sql IS NOT NULL ORDER BY name").all() as { name: string }[]).map((r) => r.name);
+        expect(indexes).toEqual(indexesBefore.filter((n) => !["transactions_counter", "transactions_counter_rule", "transactions_paid", "transactions_return_of", "transactions_funding_of"].includes(n)));
+        expect(db.pragma("foreign_key_check")).toEqual([]);
+        expect(db.prepare("INSERT INTO transactions (account_id, booking_date, amount, status, first_seen_at, source) VALUES (1, '2026-11-02', -1, 'booked', ?, 'manual')").run(T0).lastInsertRowid).toBe(17);
+    });
+
+    it("keeps a return to one booking each way and a payment to one counter booking, and links go with their booking or rule", () => {
+        const add = (kind: string, from: number, to: number) => db.prepare("INSERT INTO transaction_links (kind, from_id, to_id, created_at) VALUES (?, ?, ?, ?)").run(kind, from, to, T0);
+        expect(() => add("return", 11, 8)).toThrow(/UNIQUE/);
+        expect(() => add("return", 9, 12)).toThrow(/UNIQUE/);
+        expect(() => add("paid", 4, 9)).toThrow(/UNIQUE/);
+        expect(() => add("counter", 9, 10)).toThrow(/CHECK/);
+        expect(() => db.exec(`INSERT INTO transaction_links (kind, from_id, to_id, origin, created_at) VALUES ('return', 9, 9, NULL, '${T0}')`)).toThrow(/CHECK/);
+        db.exec("DELETE FROM rules WHERE id = 1");
+        expect(db.prepare("SELECT rule_id, origin FROM transaction_links WHERE from_id = 4 AND kind = 'counter'").get()).toEqual({ rule_id: null, origin: "rule" });
+        db.exec("DELETE FROM transactions WHERE id = 4");
+        expect(db.prepare("SELECT count(*) AS n FROM transaction_links WHERE 4 IN (from_id, to_id)").get()).toEqual({ n: 0 });
     });
 });

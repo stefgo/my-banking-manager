@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
 import { createConnection } from "./services/bankaccess.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { counterOf } from "./services/linkstore.js";
 
 let t: TestApp;
 let api: Awaited<ReturnType<typeof setUpSignedIn>>["api"];
@@ -52,7 +53,7 @@ const bankRows = () =>
     }[];
 const list = async (q = "") => (await api<{ items: Transaction[] }>("GET", `/api/transactions?scope=all&range=all${q ? `&q=${encodeURIComponent(q)}` : ""}`)).body.items;
 const live = () =>
-    db().prepare("SELECT id, amount, source, declined, refund, booking_text AS text, counter_transaction_id AS counter FROM transactions WHERE account_id = ? AND deleted_at IS NULL ORDER BY id").all(account) as {
+    db().prepare(`SELECT t.id, t.amount, t.source, t.declined, t.refund, t.booking_text AS text, ${counterOf("t")} AS counter FROM transactions t WHERE t.account_id = ? AND t.deleted_at IS NULL ORDER BY t.id`).all(account) as {
         id: number;
         amount: number;
         source: string;

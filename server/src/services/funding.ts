@@ -39,6 +39,7 @@ import { nowIso } from "../db/database.js";
 import { badRequest, notFound } from "../http/errors.js";
 import { neutralCategory } from "./categories.js";
 import { clearCase, DECISION_COLUMNS, entryOf, notEntry, setDecisionState, setEntry, writeCase } from "./fundingstore.js";
+import { counterJoin, counterOf, paidBy, paidOf, partnerIn } from "./linkstore.js";
 import { fundingSections } from "./reconcile.js";
 import { checkPaid } from "./rulepaid.js";
 import { BANK_DAY, CREDIT_TEXT, getTransaction, insertFundingEntry, matchingIds, removeFundingEntry, SETTLE_TEXT } from "./transactions.js";
@@ -209,9 +210,9 @@ function fundingBookings(db: Db, accountId: number, noEntry: ReadonlySet<number>
     const rows = db
         .prepare(
             `SELECT t.id, ${BANK_DAY} AS date, t.amount, t.counterparty_name, t.ultimate_party, t.remittance, t.booking_text, t.source, t.declined, t.refund, t.transfer,
-                    t.counter_transaction_id AS counter, t.counter_created, ${entryOf("t")} AS counter_match_id, p.account_id AS partner_account, ${entryOf("p")} AS partner_match,
-                    t.paid_tx_id, (SELECT pb.id FROM transactions pb WHERE pb.paid_tx_id = t.id AND pb.deleted_at IS NULL LIMIT 1) AS paid_by
-             FROM transactions t LEFT JOIN transactions p ON p.id = t.counter_transaction_id
+                    ${partnerIn("t", "cl")} AS counter, COALESCE(cl.created = 1 AND cl.from_id = t.id, 0) AS counter_created, ${entryOf("t")} AS counter_match_id,
+                    p.account_id AS partner_account, ${entryOf("p")} AS partner_match, ${paidOf("t")} AS paid_tx_id, ${paidBy("t")} AS paid_by
+             FROM transactions t ${counterJoin("t", "cl")} LEFT JOIN transactions p ON p.id = ${partnerIn("t", "cl")}
              WHERE t.account_id = ? AND t.deleted_at IS NULL AND t.status = 'booked'
              ORDER BY t.id`,
         )
@@ -338,7 +339,7 @@ export function runAccountFunding(db: Db, accountId: number, today = todayIso())
         const { active, result, kept, stale } = a;
         const entries = db
             .prepare(
-                `SELECT t.id, t.counter_transaction_id AS forId, t.amount, t.booking_text AS text, m.decision_id AS decision
+                `SELECT t.id, ${counterOf("t")} AS forId, t.amount, t.booking_text AS text, m.decision_id AS decision
                  FROM transactions t JOIN funding_decision_members m ON m.transaction_id = t.id AND m.role = 'entry' WHERE t.account_id = ?`,
             )
             .all(accountId) as {

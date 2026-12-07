@@ -5,6 +5,7 @@ import { ConnectorTransaction, formatSignedCents, type Account, type ImportRecor
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { insertReturnLink } from "./services/linkstore.js";
 
 const OWN = "DE02370502990001234567";
 const WERKE = "DE89370400440532013000";
@@ -192,7 +193,7 @@ describe("deleting bookings from an import for good", () => {
         const [paid, refund] = await list();
         await api("PUT", `/api/transactions/${paid!.id}/edits/remittance`, { value: "Zeitung" });
         // The second row gives the first back
-        t.vault.database.prepare("UPDATE transactions SET return_of_id = ? WHERE id = ?").run(paid!.id, refund!.id);
+        insertReturnLink(t.vault.database, refund!.id, paid!.id);
         await api("DELETE", `/api/transactions/${paid!.id}`);
         expect(await record(importId)).toMatchObject({ remaining: 1, deleted: 1 });
         const before = await balance();
@@ -200,7 +201,7 @@ describe("deleting bookings from an import for good", () => {
         expect((await purge(paid!.id)).status).toBe(200);
         expect(rowCount()).toBe(1);
         expect(t.vault.database.prepare("SELECT count(*) AS n FROM transaction_edits WHERE transaction_id = ?").get(paid!.id)).toEqual({ n: 0 });
-        expect(t.vault.database.prepare("SELECT return_of_id FROM transactions WHERE id = ?").get(refund!.id)).toEqual({ return_of_id: null });
+        expect(t.vault.database.prepare("SELECT count(*) AS n FROM transaction_links WHERE from_id = ? OR to_id = ?").get(refund!.id, refund!.id)).toEqual({ n: 0 });
         expect(await balance()).toBe(before);
         expect(await record(importId)).toMatchObject({ remaining: 1, deleted: 0 });
         expect((await list("&deleted=true")).length).toBe(0);

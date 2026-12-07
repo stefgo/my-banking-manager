@@ -98,7 +98,7 @@ export const fundingMembers: Migration = {
             CREATE INDEX funding_decisions_account ON funding_decisions (account_id, state);
         `);
         keepSequence(db, "funding_decisions", seq);
-        rebuildWithout(db, "transactions", ", counter_match_id INTEGER REFERENCES funding_decisions(id) ON DELETE SET NULL", ["transactions_counter_match"]);
+        rebuildWithout(db, "transactions", ["counter_match_id"], ["transactions_counter_match"]);
 
         if (balances() !== before.balances || decisions() !== before.decisions) {
             throw new Error("Migration 0040-funding-members would lose bookings or decisions.");

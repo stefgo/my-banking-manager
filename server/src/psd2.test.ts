@@ -155,7 +155,7 @@ describe("PSD2 bank access", () => {
         ]);
         // Both are settled in the balance, with their counterparty
         const settling = t.vault.database
-            .prepare("SELECT s.amount, s.booking_date AS d, s.booking_text AS text, s.counterparty_name = o.counterparty_name AS party FROM transactions s JOIN transactions o ON o.id = s.counter_transaction_id WHERE s.account_id = ? AND s.counter_created = 1 ORDER BY s.booking_date")
+            .prepare("SELECT s.amount, s.booking_date AS d, s.booking_text AS text, s.counterparty_name = o.counterparty_name AS party FROM transaction_links l JOIN transactions s ON s.id = l.from_id JOIN transactions o ON o.id = l.to_id WHERE l.kind = 'counter' AND l.created = 1 AND s.account_id = ? ORDER BY s.booking_date")
             .all(accountId);
         expect(settling).toEqual([
             { amount: 750, d: "2026-11-17", text: "Ausgleich", party: 1 },
@@ -174,7 +174,7 @@ describe("PSD2 bank access", () => {
         // PayPal changes bookings later: the next fetch asks again for all it has
         await syncDone();
         expect(eb.calls.filter((c) => c.path.endsWith("/transactions")).at(-1)!.query).toEqual({ strategy: "longest" });
-        expect(t.vault.database.prepare("SELECT COUNT(*) AS n FROM transactions WHERE account_id = ? AND counter_created = 1").get(accountId)).toEqual({ n: 2 });
+        expect(t.vault.database.prepare("SELECT COUNT(*) AS n FROM transaction_links l JOIN transactions s ON s.id = l.from_id WHERE l.kind = 'counter' AND l.created = 1 AND s.account_id = ?").get(accountId)).toEqual({ n: 2 });
     });
 
     it("marks the login when the approval has ended at the bank", async () => {

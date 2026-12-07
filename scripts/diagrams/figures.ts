@@ -47,7 +47,8 @@ const tables: Box[] = [
     { ...table("funding_decision_members", 5, R5, "d-tx", ["→ funding_decisions,", "transactions"]), w: 212 },
     table("funding_rejections", 6, R5, "d-tx", ["→ funding_decisions,", "transactions"]),
 
-    table("transactions", 4, R2, "d-tx", ["↺ counter_transaction_id, return_of_id,", "funding_of_id, paid_tx_id", "→ users"]),
+    table("transactions", 4, R2, "d-tx", ["→ users"]),
+    table("transaction_links", 4, R5, "d-tx", ["→ transactions (from_id,", "to_id), rules"]),
     table("imports", 4, R3, "d-tx", ["→ users"]),
     table("transaction_edits", 5, R1, "d-tx"),
     table("transaction_unread", 5, R3, "d-tx", ["→ users"]),
@@ -98,7 +99,6 @@ const references: Edge[] = [
     { from: "transaction_categories", to: "transactions" },
     { from: "transaction_categories", to: "categories" },
     { from: "transaction_categories", to: "rules", style: "setnull" },
-    { from: "transactions", to: "rules", style: "setnull", label: "counter_rule_id" },
     { from: "rules", to: "categories", style: "setnull" },
     { from: "rules", to: "accounts", style: "setnull", label: "create_account_id" },
     { from: "uncategorized_slot", to: "categories", style: "setnull" },

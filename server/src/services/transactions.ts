@@ -30,6 +30,24 @@ import { accountClosed, accountsInScope, balanceAt, getAccount, keepBankBalance,
 import { descendantIds, getSlot } from "./categories.js";
 import { queryTargets } from "./querytarget.js";
 import { clearEntry, entryOf, REFUND_IDS, setDecisionState, setEntry } from "./fundingstore.js";
+import {
+    counterColumns,
+    counterJoin,
+    counterOf,
+    HAS_COUNTER,
+    insertCounterLink,
+    insertPaidLink,
+    markCounterEdited,
+    noCounter,
+    paidBy,
+    paidOf,
+    partnerIn,
+    removeCounterLink,
+    removePaidLink,
+    returnedBy,
+    returnOf,
+    type CounterOrigin,
+} from "./linkstore.js";
 
 interface TxRow {
     id: number;
@@ -100,13 +118,12 @@ interface TxRow {
     unread?: number;
 }
 
-const RETURNED_BY = "(SELECT rb.id FROM transactions rb WHERE rb.return_of_id = t.id AND rb.deleted_at IS NULL) AS returned_by_id";
-/** The counter booking that paid a payment (plans/herkunft-schritt-4b-5-6.md, B). */
-const PAID_BY = "(SELECT pb.id FROM transactions pb WHERE pb.paid_tx_id = t.id AND pb.deleted_at IS NULL LIMIT 1) AS paid_by";
+/** The links of a booking: its return, the booking a return gave back, the payment a counter booking paid and the counter booking that paid a payment (plans/herkunft-schritt-4b-5-6.md, B). */
+const LINKS = `${returnOf("t")} AS return_of_id, ${returnedBy("t")} AS returned_by_id, ${paidOf("t")} AS paid_tx_id, ${paidBy("t")} AS paid_by`;
 
-/** The other side of a move between own accounts. */
-const PARTNER =
-    "(SELECT cp.counter_created FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_created, (SELECT cp.account_id FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_account_id, (SELECT cp.declined <> '' OR cp.refund = 1 FROM transactions cp WHERE cp.id = t.counter_transaction_id) AS partner_marked, (SELECT em.decision_id FROM funding_decision_members em WHERE em.transaction_id = t.counter_transaction_id AND em.role = 'entry') AS partner_match, (SELECT CASE WHEN rl.name <> '' THEN rl.name ELSE rl.query END FROM rules rl WHERE rl.id = t.counter_rule_id) AS counter_rule_name";
+/** The other side of a move between own accounts: its pair `cl` and the other booking `cp` (TX_JOINS). */
+const PARTNER = `${counterColumns("t", "cl")}, cp.account_id AS partner_account_id, cp.declined <> '' OR cp.refund = 1 AS partner_marked, ${entryOf("cp")} AS partner_match,
+    (SELECT CASE WHEN rl.name <> '' THEN rl.name ELSE rl.query END FROM rules rl WHERE rl.id = cl.rule_id) AS counter_rule_name`;
 
 /**
  * The active decision of the matcher a booking belongs to (plans/herkunft-zuordner.md): as its
@@ -134,24 +151,26 @@ export const LIVE = "deleted_at IS NULL";
  * Bookings that count in figures: neither a linked return nor the booking it gave back. A pair
  * whose other half was deleted counts again.
  */
-export const NOT_RETURNED =
-    "NOT EXISTS (SELECT 1 FROM transactions ro WHERE ro.id = t.return_of_id AND ro.deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM transactions rb WHERE rb.return_of_id = t.id AND rb.deleted_at IS NULL)";
+export const NOT_RETURNED = `NOT EXISTS (SELECT 1 FROM transaction_links nr JOIN transactions ro ON ro.id = nr.to_id WHERE nr.kind = 'return' AND nr.from_id = t.id AND ro.deleted_at IS NULL)
+    AND ${returnedBy("t")} IS NULL`;
 
 const EDIT_COLUMNS = "ec.value AS edit_counterparty, ec.source AS edit_counterparty_source, er.value AS edit_remittance, er.source AS edit_remittance_source";
 // One row per booking: a split booking shows its largest share
 const TX_JOINS = `transactions t
+    ${counterJoin("t", "cl")}
+    LEFT JOIN transactions cp ON cp.id = ${partnerIn("t", "cl")}
     LEFT JOIN transaction_categories c ON c.rowid = (
         SELECT x.rowid FROM transaction_categories x WHERE x.transaction_id = t.id ORDER BY abs(x.amount) DESC, x.category_id LIMIT 1)
     LEFT JOIN transaction_edits ec ON ec.transaction_id = t.id AND ec.field = 'counterparty'
     LEFT JOIN transaction_edits er ON er.transaction_id = t.id AND er.field = 'remittance'`;
 
 const TX_SELECT = `
-    SELECT t.*, ${entryOf("t")} AS counter_match_id, ${RETURNED_BY}, ${PAID_BY}, ${PARTNER}, ${FUNDING}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS}
+    SELECT t.*, ${entryOf("t")} AS counter_match_id, ${LINKS}, ${PARTNER}, ${FUNDING}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS}
     FROM ${TX_JOINS}`;
 
 /** Like TX_SELECT, with `unread` for the user given as the first parameter; a deleted booking is never new. */
 const TX_SELECT_FOR_USER = `
-    SELECT t.*, ${entryOf("t")} AS counter_match_id, ${RETURNED_BY}, ${PAID_BY}, ${PARTNER}, ${FUNDING}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS},
+    SELECT t.*, ${entryOf("t")} AS counter_match_id, ${LINKS}, ${PARTNER}, ${FUNDING}, c.category_id, c.source AS category_source, ${EDIT_COLUMNS},
            (t.deleted_at IS NULL AND EXISTS (SELECT 1 FROM transaction_unread u WHERE u.transaction_id = t.id AND u.user_id = ?)) AS unread
     FROM ${TX_JOINS}`;
 
@@ -574,7 +593,7 @@ function followCounter(db: Db, tx: Transaction, input: Partial<ManualInput>): vo
     if (!before) return;
     const amount = -(input.amount ?? tx.amount);
     // A counter booking that paid a payment stays on its day; of another amount it pays it no longer
-    const paid = db.prepare("SELECT paid_tx_id FROM transactions WHERE id = ? AND paid_tx_id IS NOT NULL").get(tx.counterTransactionId) !== undefined;
+    const paid = db.prepare("SELECT 1 FROM transaction_links WHERE kind = 'paid' AND from_id = ?").get(tx.counterTransactionId) !== undefined;
     if (paid && amount !== before.amount) unlinkPaid(db, tx.counterTransactionId, false);
     if (paid && amount === before.amount) db.prepare("UPDATE transactions SET amount = ? WHERE id = ?").run(amount, tx.counterTransactionId);
     else db.prepare("UPDATE transactions SET amount = ?, booking_date = ?, value_date = ? WHERE id = ?").run(amount, input.bookingDate ?? tx.bookingDate, input.bookingDate ?? tx.bookingDate, tx.counterTransactionId);
@@ -665,45 +684,34 @@ export function assignCategory(db: Db, ids: number[], categoryId: number | null)
 
 // ---------- Counter bookings ----------
 
-const HAS_COUNTER = "Dieser Umsatz hat schon eine Gegenbuchung.";
-
-/** A counter booking MBM made counts as changed by hand from now on (see `dropCountersOfReturns`). */
-function markCounterEdited(db: Db, id: number): void {
-    db.prepare("UPDATE transactions SET counter_edited = 1 WHERE id = ? AND counter_created = 1 AND counter_transaction_id IS NOT NULL").run(id);
-}
-
 /**
  * Books the opposite amount of `tx` in `target` and links the two: on the day of `tx`, with the
  * name of its account as counterparty and its purpose (the bank's) as purpose. On an account with a
  * bank balance, the balance stays the bank's. Returns the id of the counter booking.
  */
-function insertCounter(db: Db, tx: Transaction, targetId: number, userId: number | null, ruleId: number | null, texts?: { counterparty: string; bookingText: string }): number {
+function insertCounter(
+    db: Db,
+    tx: Transaction,
+    targetId: number,
+    userId: number | null,
+    origin: CounterOrigin,
+    ruleId: number | null,
+    texts?: { counterparty: string; bookingText: string },
+): number {
     const source = requireAccount(db, tx.accountId);
-    const id = Number(
-        db.prepare(
-            `INSERT INTO transactions (account_id, booking_date, value_date, amount, counterparty_name, remittance, booking_text, status, first_seen_at, source, counter_transaction_id, counter_created, counter_rule_id, created_by)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 'booked', ?, 'manual', ?, 1, ?, ?)`,
-        ).run(
-            targetId,
-            tx.bookingDate,
-            tx.bookingDate,
-            -tx.amount,
-            texts?.counterparty ?? source.name,
-            tx.remittance || tx.counterpartyName,
-            texts?.bookingText ?? "",
-            nowIso(),
-            tx.id,
-            ruleId,
-            userId,
-        ).lastInsertRowid,
-    );
-    db.prepare("UPDATE transactions SET counter_transaction_id = ?, counter_created = 0, counter_auto = 0, counter_rule_id = ?, counter_dropped_at = NULL, counter_dropped_account_id = NULL WHERE id = ?").run(
-        id,
-        ruleId,
-        tx.id,
-    );
-    keepBankBalance(db, targetId, -tx.amount);
-    return id;
+    return db.transaction(() => {
+        const id = Number(
+            db.prepare(
+                `INSERT INTO transactions (account_id, booking_date, value_date, amount, counterparty_name, remittance, booking_text, status, first_seen_at, source, created_by)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, 'booked', ?, 'manual', ?)`,
+            ).run(targetId, tx.bookingDate, tx.bookingDate, -tx.amount, texts?.counterparty ?? source.name, tx.remittance || tx.counterpartyName, texts?.bookingText ?? "", nowIso(), userId)
+                .lastInsertRowid,
+        );
+        insertCounterLink(db, { fromId: id, toId: tx.id, created: true, origin, ruleId });
+        db.prepare("UPDATE transactions SET counter_dropped_at = NULL, counter_dropped_account_id = NULL WHERE id = ?").run(tx.id);
+        keepBankBalance(db, targetId, -tx.amount);
+        return id;
+    })();
 }
 
 /**
@@ -718,7 +726,7 @@ export function createCounter(db: Db, txId: number, targetId: number, userId: nu
     if (tx.accountId === targetId) throw badRequest("Die Gegenbuchung muss in einem anderen Konto liegen.");
     if (tx.counterTransactionId) throw conflict(HAS_COUNTER, "has_counter");
     if (categoryId) requireCategory(db, categoryId);
-    const id = insertCounter(db, tx, target.id, userId, null);
+    const id = insertCounter(db, tx, target.id, userId, "user", null);
     if (categoryId !== null) {
         setCategory(db, id, categoryId, "auto");
         setCategory(db, tx.id, categoryId, "auto");
@@ -732,7 +740,7 @@ export function createCounter(db: Db, txId: number, targetId: number, userId: nu
  * has checked that the booking and the account fit (`rulecreate.ts`).
  */
 export function createCounterByRule(db: Db, txId: number, targetId: number, ruleId: number, categoryId: number | null): number {
-    const id = insertCounter(db, getTransaction(db, txId), targetId, null, ruleId);
+    const id = insertCounter(db, getTransaction(db, txId), targetId, null, "rule", ruleId);
     if (categoryId !== null)
         db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) SELECT id, ?, amount, 'rule', ? FROM transactions WHERE id = ?").run(categoryId, ruleId, id);
     return id;
@@ -745,7 +753,8 @@ export function createCounterByRule(db: Db, txId: number, targetId: number, rule
  * payment's day, within its account; the balance stays as it is.
  */
 export function linkPaid(db: Db, counterId: number, paymentId: number): void {
-    db.prepare("UPDATE transactions SET paid_tx_id = ?, booking_date = (SELECT p.booking_date FROM transactions p WHERE p.id = ?) WHERE id = ?").run(paymentId, paymentId, counterId);
+    insertPaidLink(db, counterId, paymentId);
+    db.prepare("UPDATE transactions SET booking_date = (SELECT p.booking_date FROM transactions p WHERE p.id = ?) WHERE id = ?").run(paymentId, counterId);
 }
 
 /**
@@ -754,11 +763,12 @@ export function linkPaid(db: Db, counterId: number, paymentId: number): void {
  * it one again.
  */
 export function unlinkPaid(db: Db, counterId: number, released: boolean): void {
+    if (!removePaidLink(db, counterId, released)) return;
     db.prepare(
-        `UPDATE transactions SET paid_tx_id = NULL, paid_released = MAX(paid_released, ?),
-             booking_date = CASE WHEN counter_edited = 0 THEN COALESCE((SELECT o.booking_date FROM transactions o WHERE o.id = transactions.counter_transaction_id), booking_date) ELSE booking_date END
-         WHERE id = ? AND paid_tx_id IS NOT NULL`,
-    ).run(released ? 1 : 0, counterId);
+        `UPDATE transactions SET booking_date = COALESCE((SELECT o.booking_date FROM transaction_links l JOIN transactions o ON o.id = l.to_id
+                                                          WHERE l.kind = 'counter' AND l.from_id = transactions.id AND l.edited = 0), booking_date)
+         WHERE id = ?`,
+    ).run(counterId);
 }
 
 // ---------- Settling with an unknown booking ----------
@@ -795,7 +805,7 @@ function settleBlocker(db: Db, tx: Transaction): SettleSkipReason | null {
 
 /** Books the settling booking of `tx`, which can be settled; returns its id. */
 function insertSettlement(db: Db, tx: Transaction, userId: number | null, categoryId: number | null): number {
-    const id = insertCounter(db, tx, tx.accountId, userId, null, { counterparty: SETTLE_COUNTERPARTY, bookingText: SETTLE_TEXT });
+    const id = insertCounter(db, tx, tx.accountId, userId, "user", null, { counterparty: SETTLE_COUNTERPARTY, bookingText: SETTLE_TEXT });
     // Only the settling booking: the settled one is what it is (a payment stays an expense)
     if (categoryId !== null) setCategory(db, id, categoryId, "auto");
     return id;
@@ -831,7 +841,7 @@ export function insertFundingEntry(db: Db, txId: number, kind: "credit" | "settl
     if (!row) return null;
     const tx = toTransaction(row);
     if (settleBlocker(db, tx)) return null;
-    const entry = insertCounter(db, tx, tx.accountId, null, null, { counterparty: tx.counterpartyName, bookingText: kind === "credit" ? CREDIT_TEXT : SETTLE_TEXT });
+    const entry = insertCounter(db, tx, tx.accountId, null, "matcher", null, { counterparty: tx.counterpartyName, bookingText: kind === "credit" ? CREDIT_TEXT : SETTLE_TEXT });
     setEntry(db, entry, decisionId);
     if (categoryId !== null) setCategory(db, entry, categoryId, "auto");
     return entry;
@@ -852,7 +862,7 @@ export function removeFundingEntry(db: Db, entryId: number): void {
  */
 function userDropsFundingEntry(db: Db, entryId: number | null): void {
     if (entryId === null) return;
-    const row = db.prepare(`SELECT ${entryOf("t")} AS decision, t.counter_transaction_id AS forId FROM transactions t WHERE t.id = ?`).get(entryId) as { decision: number | null; forId: number | null } | undefined;
+    const row = db.prepare(`SELECT ${entryOf("t")} AS decision, ${counterOf("t")} AS forId FROM transactions t WHERE t.id = ?`).get(entryId) as { decision: number | null; forId: number | null } | undefined;
     // Without the link it goes along with its booking (deleted by the user): nothing to learn
     if (!row || row.decision === null || row.forId === null) return;
     clearEntry(db, entryId);
@@ -891,7 +901,7 @@ export const BANK_DAY = "COALESCE(t.original_booking_date, t.booking_date)";
  * Bookings `t` that "Mit Umsatz verknüpfen" offers as the other side, and the extended search of a
  * link run takes: booked, live, without a counter booking, not 0 and not part of a linked return.
  */
-export const LINK_CANDIDATE = `t.status = 'booked' AND t.${LIVE} AND t.counter_transaction_id IS NULL AND t.amount <> 0 AND ${NOT_RETURNED}`;
+export const LINK_CANDIDATE = `t.status = 'booked' AND t.${LIVE} AND ${noCounter("t")} AND t.amount <> 0 AND ${NOT_RETURNED}`;
 
 /**
  * Bookings `txId` can be linked to, on any account including its own: opposite amount, booked,
@@ -936,15 +946,13 @@ export function linkCounter(db: Db, txId: number, otherId: number, auto = false,
     requireLinkable(db, tx);
     requireLinkable(db, other);
     if (tx.amount !== -other.amount) throw badRequest("Verknüpfen lassen sich nur Umsätze mit genau entgegengesetztem Betrag.");
-    const link = db.prepare("UPDATE transactions SET counter_transaction_id = ?, counter_created = 0, counter_auto = ?, counter_rule_id = ? WHERE id = ?");
-    link.run(other.id, auto ? 1 : 0, ruleId, tx.id);
-    link.run(tx.id, auto ? 1 : 0, ruleId, other.id);
+    insertCounterLink(db, { fromId: Math.min(tx.id, other.id), toId: Math.max(tx.id, other.id), created: false, origin: ruleId !== null ? "rule" : auto ? "auto" : "user", ruleId });
     return getTransaction(db, tx.id);
 }
 
 /** Takes away the link of a booking and its other side; both stay as they are. */
 export function separateCounter(db: Db, id: number): void {
-    db.prepare("UPDATE transactions SET counter_transaction_id = NULL, counter_created = 0, counter_auto = 0, counter_rule_id = NULL WHERE id = ? OR counter_transaction_id = ?").run(id, id);
+    removeCounterLink(db, id);
 }
 
 /**

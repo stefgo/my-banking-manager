@@ -49,6 +49,7 @@ import { createByRules, evaluateNew, linkByRules, linkPaidCounters, writeRuleCat
 import { PAID_CATCH_UP_DAYS } from "./rulepaid.js";
 import { cleanIban, dropCountersOfReturns, inheritReturnCategories, linkReturns } from "./returns.js";
 import { runAccountFunding } from "./funding.js";
+import { madeByMbm, returnOf } from "./linkstore.js";
 import { getTransaction, releaseCounter } from "./transactions.js";
 import { autoLinkCounters } from "./counterlink.js";
 import { linkBookedTransfers } from "./transfers.js";
@@ -237,7 +238,7 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         const importedRows = db
             .prepare(
                 `SELECT id, COALESCE(original_booking_date, booking_date) AS booking_date, COALESCE(original_amount, amount) AS amount, counterparty_iban AS iban, counterparty_name AS name, remittance AS purpose
-                 FROM transactions WHERE account_id = ? AND (source = 'import' OR (source = 'manual' AND NOT (counter_created = 1 AND counter_transaction_id IS NOT NULL) AND counterparty_name <> 'Saldo-Abgleich')) ORDER BY id`,
+                 FROM transactions WHERE account_id = ? AND (source = 'import' OR (source = 'manual' AND NOT ${madeByMbm("transactions")} AND counterparty_name <> 'Saldo-Abgleich')) ORDER BY id`,
             )
             .all(accountId) as { id: number; booking_date: string; amount: number; iban: string | null; name: string; purpose: string }[];
         for (const r of importedRows) {
@@ -301,8 +302,8 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         const correctBatch = db.prepare(
             `UPDATE transactions SET fingerprint = ?, counterparty_name = '', ultimate_party = '', counterparty_iban = NULL, counterparty_bic = '',
                 counterparty_account = '', counterparty_bank_code = '', remittance = ?, end_to_end_id = NULL, booking_text = ?, reference = '',
-                mandate_id = '', creditor_id = '', customer_reference = '', bank_reference = ?, is_return = CASE WHEN return_of_id IS NULL THEN ? ELSE is_return END,
-                return_reason = CASE WHEN return_of_id IS NULL THEN '' ELSE return_reason END, raw = COALESCE(?, raw)
+                mandate_id = '', creditor_id = '', customer_reference = '', bank_reference = ?, is_return = CASE WHEN ${returnOf("transactions")} IS NULL THEN ? ELSE is_return END,
+                return_reason = CASE WHEN ${returnOf("transactions")} IS NULL THEN '' ELSE return_reason END, raw = COALESCE(?, raw)
              WHERE account_id = ? AND fingerprint = ?`,
         );
 

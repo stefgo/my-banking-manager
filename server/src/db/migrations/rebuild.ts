@@ -16,19 +16,57 @@ export function keepSequence(db: Database.Database, table: string, seq: number):
 }
 
 /**
- * Rebuilds `table` from its own definition without the column definition `drop` (as it stands in
- * sqlite_master): rows, ids, the counter and the indexes stay, apart from those in `dropIndexes`.
- * For tables that grew by ALTER TABLE, whose definition is not written down in one place.
+ * The parts of a table definition: its column definitions and constraints, split at the commas
+ * outside parentheses, quotes and comments; comments are left out.
  */
-export function rebuildWithout(db: Database.Database, table: string, drop: string, dropIndexes: readonly string[]): void {
+function definitionParts(body: string): string[] {
+    const parts: string[] = [];
+    let part = "";
+    let depth = 0;
+    for (let i = 0; i < body.length; i++) {
+        const c = body[i]!;
+        if (c === "-" && body[i + 1] === "-") {
+            const end = body.indexOf("\n", i);
+            i = end < 0 ? body.length : end - 1;
+            continue;
+        }
+        if (c === "'" || c === '"') {
+            const end = body.indexOf(c, i + 1);
+            part += body.slice(i, end + 1);
+            i = end;
+            continue;
+        }
+        if (c === "(") depth++;
+        if (c === ")") depth--;
+        if (c === "," && depth === 0) {
+            parts.push(part.trim());
+            part = "";
+            continue;
+        }
+        part += c;
+    }
+    parts.push(part.trim());
+    return parts;
+}
+
+/**
+ * Rebuilds `table` from its own definition in sqlite_master without the columns `drop`: rows, ids,
+ * the counter and the indexes stay, apart from those in `dropIndexes` (an index on a dropped column
+ * must be among them). For tables that grew by ALTER TABLE, whose definition is not written down in
+ * one place.
+ */
+export function rebuildWithout(db: Database.Database, table: string, drop: readonly string[], dropIndexes: readonly string[]): void {
     const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) as { sql: string };
-    if (sql.split(drop).length !== 2) throw new Error(`Unexpected definition of ${table}.`);
-    const body = sql.slice(sql.indexOf("(")).replace(drop, "");
+    const parts = definitionParts(sql.slice(sql.indexOf("(") + 1, sql.lastIndexOf(")")));
+    const name = (part: string) => /^"?([A-Za-z0-9_]+)"?\s/.exec(part)?.[1];
+    const missing = drop.filter((column) => !parts.some((p) => name(p) === column));
+    if (missing.length) throw new Error(`${table} has no column ${missing.join(", ")}.`);
+    const body = parts.filter((p) => !drop.includes(name(p) ?? "")).join(",\n    ");
     const indexes = (db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL").all(table) as { name: string; sql: string }[]).filter(
         (i) => !dropIndexes.includes(i.name),
     );
     const seq = sequence(db, table);
-    db.exec(`CREATE TABLE ${table}_new ${body}`);
+    db.exec(`CREATE TABLE ${table}_new (\n    ${body}\n)`);
     const columns = (db.pragma(`table_info(${table}_new)`) as { name: string }[]).map((c) => c.name).join(", ");
     db.exec(`
         INSERT INTO ${table}_new (${columns}) SELECT ${columns} FROM ${table};

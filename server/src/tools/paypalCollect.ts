@@ -4,11 +4,12 @@
 
 import { evaluateRules } from "@mbm/shared";
 import type { Db } from "../db/database.js";
+import { counterColumns, counterJoin } from "../services/linkstore.js";
 import { activeRules, ruleBookings, type BookingRow } from "../services/rules.js";
 import type { AccountInfo, BalanceDay, Input, Row, RuleHit } from "./paypalAnalysis.js";
 
-/** The oldest schema the queries below read: the bank of a PSD2 access in psd2_connections. */
-export const NEEDED_MIGRATION = "0039-bank-access";
+/** The oldest schema the queries below read: pairs in transaction_links. */
+export const NEEDED_MIGRATION = "0041-transaction-links";
 
 export const isRecentEnough = (db: Db): boolean => db.prepare("SELECT 1 FROM migrations WHERE name = ?").get(NEEDED_MIGRATION) !== undefined;
 
@@ -36,6 +37,7 @@ type DbRow = BookingRow & {
     declined: string | null;
     refund: number;
     bank_reference: string;
+    /** Always null: the column is gone since 0041, derived bookings since 0028. */
     funding_of_id: number | null;
     counter_transaction_id: number | null;
     counter_auto: number;
@@ -54,10 +56,10 @@ function bookings(db: Db, ids: number[]): DbRow[] {
             `SELECT t.id, t.account_id, COALESCE(t.original_booking_date, t.booking_date) AS booking_date, COALESCE(t.original_booking_date, t.booking_date) AS bank_date,
                     COALESCE(t.original_amount, t.amount) AS amount, t.value_date, t.counterparty_name, t.ultimate_party, t.counterparty_iban, t.remittance,
                     t.booking_text, t.reference, t.mandate_id, t.creditor_id, NULL AS category_id, t.is_return, NULLIF(t.transfer, '') AS transfer, NULLIF(t.declined, '') AS declined,
-                    t.refund, t.bank_reference, t.funding_of_id, t.counter_transaction_id, t.counter_auto, t.counter_rule_id, t.counter_created, t.source, t.created_by,
+                    t.refund, t.bank_reference, NULL AS funding_of_id, ${counterColumns("t", "cl")}, t.source, t.created_by,
                     (SELECT CASE WHEN COUNT(*) = 0 THEN NULL ELSE MAX(c.excluded_from_stats = 0) END
                      FROM transaction_categories tc JOIN categories c ON c.id = tc.category_id WHERE tc.transaction_id = t.id) AS category_counts
-             FROM transactions t
+             FROM transactions t ${counterJoin("t", "cl")}
              WHERE t.status = 'booked' AND t.deleted_at IS NULL AND t.account_id IN (SELECT value FROM json_each(?))
              ORDER BY t.id`,
         )

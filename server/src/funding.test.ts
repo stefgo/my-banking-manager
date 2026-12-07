@@ -9,6 +9,7 @@ import { fundingExamples, fundingModel, resetFundingLearning, retryFunding, runA
 import { createConnection } from "./services/bankaccess.js";
 import { DECISION_COLUMNS, entryOf, setDecisionState, setEntry, writeCase } from "./services/fundingstore.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { counterOf } from "./services/linkstore.js";
 
 let t: TestApp;
 let api: Awaited<ReturnType<typeof setUpSignedIn>>["api"];
@@ -50,7 +51,7 @@ interface Entry {
 }
 /** MBM's own bookings in the account: settlements and credits. */
 const entries = () =>
-    db().prepare(`SELECT t.id, t.counter_transaction_id AS forId, t.amount, t.booking_text AS text, ${entryOf("t")} AS decision FROM transactions t WHERE t.account_id = ? AND t.source = 'manual' ORDER BY t.id`).all(account) as Entry[];
+    db().prepare(`SELECT t.id, ${counterOf("t")} AS forId, t.amount, t.booking_text AS text, ${entryOf("t")} AS decision FROM transactions t WHERE t.account_id = ? AND t.source = 'manual' ORDER BY t.id`).all(account) as Entry[];
 const bankId = (name: string, amount: number) => (db().prepare("SELECT id FROM transactions WHERE account_id = ? AND source = 'bank' AND counterparty_name = ? AND amount = ?").get(account, name, amount) as { id: number }).id;
 const decisions = () =>
     db()
@@ -129,7 +130,7 @@ describe("a fetch runs the matcher", () => {
         const d2 = Number(add.run(account, NOW, NOW).lastInsertRowid);
         writeCase(db(), d1, { paymentId: pay, refundIds: [], repaymentId: null });
         writeCase(db(), d2, { paymentId: null, refundIds: [ref], repaymentId: null });
-        const entryFor = (forId: number) => (db().prepare("SELECT id FROM transactions WHERE counter_transaction_id = ? AND source = 'manual'").get(forId) as { id: number }).id;
+        const entryFor = (forId: number) => (db().prepare(`SELECT t.id FROM transactions t WHERE ${counterOf("t")} = ? AND t.source = 'manual'`).get(forId) as { id: number }).id;
         setEntry(db(), entryFor(pay), d1);
         setEntry(db(), entryFor(ref), d2);
         const ids = entries().map((e) => e.id);

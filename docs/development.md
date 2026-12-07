@@ -261,13 +261,21 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
   neue Tabelle, legt deren Indizes neu an und setzt den Zähler von `AUTOINCREMENT` mindestens auf
   den alten Stand (er geht mit der alten Tabelle verloren). Sie zählt die Zeilen vorher und nachher
   und bricht ab, wenn etwas fehlt. Beispiele: `0038-account-sync-state`, `0039-bank-access`.
+  Für Tabellen, die über `ALTER TABLE` gewachsen sind, baut `rebuildWithout` aus
+  `server/src/db/migrations/rebuild.ts` die Tabelle aus ihrer eigenen Definition ohne die genannten
+  Spalten neu (`0040-funding-members`, `0041-transaction-links`). Eine View, die eine neu gebaute
+  Tabelle liest, legt die Migration neu an.
 - **Keine Trigger:** Regeln über mehrere Zeilen sichern eindeutige Indizes. Was ein Index nicht
   ausdrücken kann, sichert genau eine Funktion im Dienst, über die jeder Weg geht. Beispiele: Einen
   Bankzugang mit der Zeile seines Konnektors legen nur `createConnection` und
   `createPsd2Connection` an, den Abrufzustand eines Kontos schreibt nur
   `server/src/services/syncstate.ts`, Beteiligte, Verworfenes und Zustand einer Entscheidung des
-  Zuordners nur `server/src/services/fundingstore.ts` (ein Test sucht nach anderen Stellen). Tests legen solche Daten über diese Funktionen an, nicht per
-  SQL.
+  Zuordners nur `server/src/services/fundingstore.ts`, Verknüpfungen zwischen Buchungen nur
+  `server/src/services/linkstore.ts` (dort prüft `insertCounterLink`, dass eine Buchung in
+  höchstens einem Paar steht). Ein Test je Modul sucht nach anderen Stellen. Tests legen solche
+  Daten über diese Funktionen an, nicht per SQL.
+- **Views** nur als Lesehilfe für Abfragen von Hand (`counter_sides`). Die Dienste lesen die
+  Tabellen selbst: Einen JOIN auf eine View mit `UNION ALL` baut SQLite für jede Abfrage ganz auf.
 - Passwörter stehen nicht in der Datenbank: Sie werden gegen `keystore.json` geprüft
   (`server/src/crypto/keystore.ts`). Wer Benutzer anlegt, löscht oder ein Passwort
   setzt, pflegt dort den Eintrag über `Vault`.

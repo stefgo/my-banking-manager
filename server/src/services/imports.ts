@@ -507,7 +507,10 @@ export function undoImport(db: Db, id: number): { accountId: number; fileName: s
     // Deleted bookings no longer count in the balance
     const { sum } = db.prepare("SELECT COALESCE(SUM(amount), 0) AS sum FROM transactions WHERE import_id = ? AND deleted_at IS NULL").get(id) as { sum: number };
     // Counter bookings MBM made from imported bookings go too; those linked by hand stay
-    db.prepare("DELETE FROM transactions WHERE counter_created = 1 AND counter_transaction_id IN (SELECT id FROM transactions WHERE import_id = ?)").run(id);
+    db.prepare(
+        `DELETE FROM transactions WHERE id IN (SELECT l.from_id FROM transaction_links l JOIN transactions o ON o.id = l.to_id
+                                               WHERE l.kind = 'counter' AND l.created = 1 AND o.import_id = ?)`,
+    ).run(id);
     const removed = db.prepare("DELETE FROM transactions WHERE import_id = ?").run(id).changes;
     db.prepare("DELETE FROM imports WHERE id = ?").run(id);
     keepBankBalance(db, row.account_id, -sum);

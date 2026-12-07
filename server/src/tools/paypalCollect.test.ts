@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { WrongSecretError } from "../crypto/keystore.js";
 import type { Db } from "../db/database.js";
 import { createConnection, createPsd2Connection } from "../services/bankaccess.js";
+import { insertCounterLink } from "../services/linkstore.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "../testing/testApp.js";
 import { analyse, PAYPAL_CREDITOR_ID, PAYPAL_IBAN } from "./paypalAnalysis.js";
 import { openReadOnly } from "./cli.js";
@@ -83,11 +84,12 @@ describe("paypal-info collect", () => {
 
     it("tells which bookings MBM made and whether their category counts in figures", () => {
         const paypal = account(connection("enablebanking", "PayPal"), "giro", "pp");
-        const made = booking(paypal, { amount: 1000, counter_created: 1 });
+        const made = booking(paypal, { amount: 1000, source: "manual" });
         const counted = booking(paypal, { amount: -300 });
         const neutral = booking(paypal, { amount: -400 });
         const split = booking(paypal, { amount: -500 });
         const plain = booking(paypal, { amount: -600 });
+        insertCounterLink(db(), { fromId: made, toId: booking(paypal, { amount: -1000 }), created: true, origin: "user", ruleId: null });
         const cat = (name: string, excluded: number) =>
             Number(db().prepare("INSERT INTO categories (parent_id, name, icon, color, position, excluded_from_stats) VALUES (NULL, ?, 'tag', 'green', 0, ?)").run(name, excluded).lastInsertRowid);
         const food = cat("Essen", 0);
