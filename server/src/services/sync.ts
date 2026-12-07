@@ -214,10 +214,6 @@ export class SyncManager {
                 const status = failed.code === "pin_wrong" ? "pin_wrong" : failed.code === "consent_expired" ? "consent_needed" : failed.code === "pin_required" ? bank.loginById(db, run.loginId).status : "error";
                 bank.setLoginStatus(db, run.loginId, status, failed.message.slice(0, 300));
             }
-            db.prepare("INSERT INTO sync_runs (connection_id, login_id, user_id, account_id, started_at, finished_at, trigger, result, new_transactions, details) VALUES (?, ?, ?, ?, ?, ?, 'manual', ?, ?, ?)").run(
-                run.api.connectionId, run.loginId, run.userId, run.api.accountIds.length === 1 ? run.api.accountIds[0] : null,
-                run.api.startedAt, run.api.finishedAt, failed ? failed.code : "ok", run.api.newTransactions, failed?.message ?? null,
-            );
             logActivity(db, { userId: run.userId, userName: run.userName, deviceId: null }, failed ? "sync_failed" : "sync", run.api.connectionName, failed ? failed.message.slice(0, 200) : run.api.ordersOnly ? "Aufträge abgerufen" : `${run.api.newTransactions} neue Umsätze`);
             this.ctx.events.changed("accounts", "transactions", "connections", "activity", "orders", "unread");
         } catch {

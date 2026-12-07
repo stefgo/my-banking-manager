@@ -136,8 +136,8 @@ const balancesOf =
         );
 
 // Every column a booking had, as the app reads it: the source's day and amount where the user
-// changed them, and whether the user did (0043)
-const BOOKING_COLUMNS = `id, account_id, fingerprint, booking_date, value_date, amount, currency, counterparty_name, counterparty_iban, remittance, end_to_end_id, status, raw,
+// changed them, and whether the user did (0043); the currency went with 0048
+const BOOKING_COLUMNS = `id, account_id, fingerprint, booking_date, value_date, amount, counterparty_name, counterparty_iban, remittance, end_to_end_id, status, raw,
     first_seen_at, import_id, created_by, booking_text, ultimate_party, reference, mandate_id, creditor_id, counterparty_bic, is_return, return_reason,
     counterparty_account, counterparty_bank_code, customer_reference, bank_reference, deleted_at, counter_dropped_at, counter_dropped_account_id, declined, transfer, refund`;
 const bookingsBefore: Reader = (db) =>
@@ -173,7 +173,8 @@ const accountBalancesBefore: Reader = (db) =>
 const accountBalancesAfter: Reader = (db) =>
     read(db, "SELECT account_id AS id, balance, COALESCE(opening_balance, 0) AS opening FROM account_balances", (r) => r.id, (r) => account(r.id));
 
-// The bank's balance per day, the newest with all it holds; the day of balances as 0044 finds it
+// The bank's balance per day, the newest with its time; the day of balances as 0044 finds it. Currency,
+// pending, available and credit line went with 0048
 const LATEST_DAY = "COALESCE(b.booked_at, (SELECT h.day FROM balance_history h WHERE h.account_id = b.account_id AND h.fetched_at = b.fetched_at), substr(b.fetched_at, 1, 10))";
 const bankBalancesBefore: Reader = (db) =>
     read(
@@ -181,7 +182,7 @@ const bankBalancesBefore: Reader = (db) =>
         `SELECT h.account_id, h.day, COALESCE((SELECT b.amount FROM balances b WHERE b.account_id = h.account_id AND ${LATEST_DAY} = h.day), h.amount) AS amount FROM balance_history h
          UNION ALL SELECT b.account_id, ${LATEST_DAY}, b.amount FROM balances b
              WHERE NOT EXISTS (SELECT 1 FROM balance_history h WHERE h.account_id = b.account_id AND h.day = ${LATEST_DAY})
-         UNION ALL SELECT b.account_id, 'latest', json_array(b.amount, b.currency, b.pending, b.available, b.credit_line, b.fetched_at) FROM balances b`,
+         UNION ALL SELECT b.account_id, 'latest', json_array(b.amount, b.fetched_at) FROM balances b`,
         (r) => [r.account_id, r.day],
         (r) => account(r.account_id),
     );
@@ -189,7 +190,7 @@ const bankBalancesAfter: Reader = (db) =>
     read(
         db,
         `SELECT account_id, day, amount FROM balance_points
-         UNION ALL SELECT p.account_id, 'latest', json_array(p.amount, p.currency, p.pending, p.available, p.credit_line, p.fetched_at)
+         UNION ALL SELECT p.account_id, 'latest', json_array(p.amount, p.fetched_at)
              FROM account_balances ab JOIN balance_points p ON p.id = (SELECT q.id FROM balance_points q WHERE q.account_id = ab.account_id ORDER BY q.fetched_at DESC, q.day DESC LIMIT 1)
              WHERE ab.has_bank_balance = 1`,
         (r) => [r.account_id, r.day],

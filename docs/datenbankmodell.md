@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0047-transfer-orders`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0048-unused-columns`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -9,9 +9,9 @@ Stand: Schema nach Migration `0047-transfer-orders`. Maßgeblich bleibt der Code
 | --- | --- |
 | Datenbank | SQLite über better-sqlite3-multiple-ciphers |
 | Verschlüsselung | die ganze Datei samt WAL, SQLCipher-kompatibel (AES-256 + HMAC) |
-| Tabellen | 38, davon `migrations` für Umzug |
+| Tabellen | 37, davon `migrations` für Umzug |
 | Views | 4: `counter_sides`, `transactions_full`, `live_transactions`, `account_balances` |
-| Migrationen | 47 |
+| Migrationen | 48 |
 
 ## Speicher und Schlüssel
 
@@ -277,30 +277,6 @@ Konten, die die Bank meldet, die aber nicht in MBM sollen: beim Angebot nicht ü
 | `external_id` | TEXT | `PK` | Kennung des Kontos beim Konnektor. |
 | `created_at` | TEXT | `NOT NULL` |  |
 
-#### `sync_runs`
-
-Ein Abruf bei der Bank: wann, durch wen, mit welchem Ergebnis.
-
-| Spalte | Typ | Regeln | Bedeutung |
-| --- | --- | --- | --- |
-| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
-| `connection_id` | INTEGER | `→ bank_connections CASCADE` |  |
-| `login_id` | INTEGER | `→ bank_logins SET NULL` |  |
-| `user_id` | INTEGER | `→ users SET NULL` |  |
-| `account_id` | INTEGER | `→ accounts SET NULL` | Ein einzelnes Konto; NULL: der ganze Zugang. |
-| `started_at` | TEXT | `NOT NULL` |  |
-| `finished_at` | TEXT |  |  |
-| `trigger` | TEXT | `NOT NULL` | Auslöser; derzeit immer manual (MBM ruft nie von selbst ab). |
-| `result` | TEXT |  | ok oder der Fehlercode. |
-| `new_transactions` | INTEGER | `NOT NULL` `DEFAULT 0` | Anzahl neuer Buchungen. |
-| `details` | TEXT |  | Fehlermeldung. |
-
-**Indizes:**
-
-- `sync_runs_connection`
-- `sync_runs_login`
-- `sync_runs_account`
-
 ### Konten
 
 Ein Konto mit Bankzugang heißt Bankkonto, eines ohne Offline-Konto. Die Art (kind) sagt, was ein
@@ -319,10 +295,9 @@ Ein Konto: Girokonto, Sparkonto, Kreditkarte, Darlehen, PayPal oder ein selbst g
 | `connection_id` | INTEGER | `→ bank_connections sperrt` | Bankzugang; NULL: Offline-Konto. Ohne Löschregel: Ein Zugang lässt sich nicht löschen, solange Konten daran hängen (der Dienst löst oder löscht sie vorher). |
 | `external_id` | TEXT |  | Kennung des Kontos beim Konnektor. |
 | `iban` | TEXT |  |  |
-| `bic` | TEXT |  |  |
 | `card_number` | TEXT |  | Kreditkarten: volle Kartennummer, statt der IBAN angezeigt. |
 | `name` | TEXT | `NOT NULL` |  |
-| `currency` | TEXT | `NOT NULL` `DEFAULT EUR` |  |
+| `currency` | TEXT | `NOT NULL` `DEFAULT EUR` | Währung des Kontos, wie die Bank sie meldet. Ein Abruf übernimmt nur Buchungen in dieser Währung. |
 | `kind` | TEXT | `NOT NULL` `CHECK` | giro, savings, credit_card, loan, other (bis 0013 auch offline). |
 | `group_id` | INTEGER | `→ account_groups SET NULL` | Gruppe in der Seitenleiste; NULL: ohne Gruppe. |
 | `icon` | TEXT | `NOT NULL` |  |
@@ -390,11 +365,7 @@ des Zuordners.
 | `id` | INTEGER | `PK` `AUTOINCREMENT` | Aus 0044: die Kennung aus `balance_history`. |
 | `account_id` | INTEGER | `NOT NULL` `→ accounts CASCADE` | Mit `day` eindeutig. |
 | `day` | TEXT | `NOT NULL` | Tag des Saldos: der Stichtag der Bank, sonst der Tag des Abrufs. |
-| `amount` | INTEGER | `NOT NULL` | Gebuchter Saldo in Cent. |
-| `currency` | TEXT | `NOT NULL` |  |
-| `pending` | INTEGER |  | Summe der vorgemerkten Umsätze, wenn die Bank sie meldet. Bei Einträgen aus `balance_history` NULL. |
-| `available` | INTEGER |  | Verfügbarer Betrag, ebenso. |
-| `credit_line` | INTEGER |  | Kreditlinie, ebenso. |
+| `amount` | INTEGER | `NOT NULL` | Gebuchter Saldo in Cent. Was die Bank dazu meldet (vorgemerkt, verfügbar, Kreditlinie), hält MBM nicht fest (bis *0048* gespeichert, nie gelesen). |
 | `fetched_at` | TEXT | `NOT NULL` | Der Abruf, der den Wert lieferte. |
 
 **Indizes:**
@@ -465,8 +436,7 @@ Wertstellung der Buchung, damit sie nie als geändert erscheinen.
 | `status` | TEXT | `NOT NULL` `CHECK booked / pending` | Gebucht oder vorgemerkt. |
 | `booking_date` | TEXT | `NOT NULL` | Buchungstag, wie die Quelle ihn geliefert hat. |
 | `value_date` | TEXT |  | Wertstellung. |
-| `amount` | INTEGER | `NOT NULL` | Betrag in Cent, wie die Quelle ihn geliefert hat. |
-| `currency` | TEXT | `NOT NULL` `DEFAULT EUR` |  |
+| `amount` | INTEGER | `NOT NULL` | Betrag in Cent, wie die Quelle ihn geliefert hat, in der Währung des Kontos (bis *0048* stand sie hier noch einmal). |
 | `counterparty_name` | TEXT | `NOT NULL` `DEFAULT ''` | Name der Gegenseite. |
 | `counterparty_iban` | TEXT |  |  |
 | `counterparty_bic` | TEXT | `NOT NULL` `DEFAULT ''` | BIC der Gegenseite. |
@@ -523,7 +493,6 @@ wird in die Tabellen.
 | `record_date` | TEXT |  | `transaction_records.booking_date`: der Buchungstag der Quelle. Weichen Betrag oder Tag bei Bank und Import ab, zeigt die API die Buchung als geändert. |
 | `value_date` | TEXT |  | `transaction_records.value_date` |
 | `record_amount` | INTEGER |  | `transaction_records.amount`: der Betrag der Quelle. |
-| `currency` | TEXT |  | `transaction_records.currency` |
 | `counterparty_name` | TEXT |  | `transaction_records.counterparty_name` |
 | `counterparty_iban` | TEXT |  | `transaction_records.counterparty_iban` |
 | `counterparty_bic` | TEXT |  | `transaction_records.counterparty_bic` |
@@ -568,7 +537,6 @@ View, *seit 0043*: `transactions_full` ohne gelöschte Buchungen (`deleted_at IS
 | `record_date` | TEXT |  | Wie in `transactions_full`. |
 | `value_date` | TEXT |  | Wie in `transactions_full`. |
 | `record_amount` | INTEGER |  | Wie in `transactions_full`. |
-| `currency` | TEXT |  | Wie in `transactions_full`. |
 | `counterparty_name` | TEXT |  | Wie in `transactions_full`. |
 | `counterparty_iban` | TEXT |  | Wie in `transactions_full`. |
 | `counterparty_bic` | TEXT |  | Wie in `transactions_full`. |
@@ -1067,9 +1035,9 @@ Die Löschregeln der Fremdschlüssel, nach dem Gelöschten geordnet. SQLite prü
 
 | Gelöscht wird | Geht mit (CASCADE) | Verweis wird geleert (SET NULL) | Hinweis |
 | --- | --- | --- | --- |
-| Benutzer | `devices`, `user_settings`, `dashboard_cards`, `bank_logins` (und deren `bank_login_accounts` und `bank_consents`), `transaction_unread` | `imports.user_id`, `transactions.created_by`, `funding_decisions.user_id`, `activity_log.user_id`, `sync_runs.user_id`, `transfers.created_by` | Namen bleiben in `activity_log.user_name` und `transfers.created_by_name`. |
-| Bankzugang | `fints_connections` oder `psd2_connections`, `bank_logins` (und deren `bank_consents`), `bank_ignored_accounts`, `sync_runs` | – | Gesperrt, solange Konten daran hängen: `deleteConnection` löst sie vorher (dann Offline-Konten) oder löscht sie. |
-| Konto | `transactions` mit allem, was daran hängt, `transaction_records`, `account_sync_state`, `imports`, `balance_points`, `funding_decisions` (mit Beteiligten und Verworfenem), `funding_settings`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers` | `sync_runs.account_id`, `transactions.counter_dropped_account_id` | Vorher löst `releaseRuleRefs` die Regeln: Das Konto geht aus ihrem Geltungsbereich, „Gegenbuchung anlegen“ dorthin entfällt. Ohne Aktion oder ohne Konto im Geltungsbereich wird eine Regel abgeschaltet. |
+| Benutzer | `devices`, `user_settings`, `dashboard_cards`, `bank_logins` (und deren `bank_login_accounts` und `bank_consents`), `transaction_unread` | `imports.user_id`, `transactions.created_by`, `funding_decisions.user_id`, `activity_log.user_id`, `transfers.created_by` | Namen bleiben in `activity_log.user_name` und `transfers.created_by_name`. |
+| Bankzugang | `fints_connections` oder `psd2_connections`, `bank_logins` (und deren `bank_consents`), `bank_ignored_accounts` | – | Gesperrt, solange Konten daran hängen: `deleteConnection` löst sie vorher (dann Offline-Konten) oder löscht sie. |
+| Konto | `transactions` mit allem, was daran hängt, `transaction_records`, `account_sync_state`, `imports`, `balance_points`, `funding_decisions` (mit Beteiligten und Verworfenem), `funding_settings`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers` | `transactions.counter_dropped_account_id` | Vorher löst `releaseRuleRefs` die Regeln: Das Konto geht aus ihrem Geltungsbereich, „Gegenbuchung anlegen“ dorthin entfällt. Ohne Aktion oder ohne Konto im Geltungsbereich wird eine Regel abgeschaltet. |
 | Buchung, endgültig | ihr Datensatz in `transaction_records` (durch `deleteBookings`, nicht durch eine Löschregel), `transaction_categories`, `transaction_edits`, `transaction_unread`, ihre `transaction_links`, ihre Zeilen in `funding_decision_members` und `funding_rejections` | `transfers.transaction_id` | Buchungen von Bank und Import löscht MBM nur weich (`deleted_at`); endgültig die von Hand angelegten und, auf Wunsch, weich gelöschte Import-Buchungen. |
 | Import | – | `transactions.import_id` | Die Buchungen bleiben. „Import rückgängig“ löscht sie im Dienst ausdrücklich. |
 | Dauer- oder Terminauftrag (ein Abruf findet ihn nicht mehr) | – | `transfers.standing_order_id` bzw. `transfers.scheduled_transfer_id` | Ein Abruf behält die Zeile eines Auftrags, den die Bank unter derselben Kennung weiter meldet, mit ihrer ID. |
@@ -1134,6 +1102,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0045-transaction-views` | `transactions_full` und `live_transactions` neu: die Spalten unter den Namen der Tabellen, `source` ungefaltet; `record_source`, `bank_amount` und `bank_date` entfallen, Betrag und Tag des Datensatzes heißen `record_amount` und `record_date`. Keine Daten ändern sich. |
 | `0046-connector-kind` | `bank_connections.connector` sagt `psd2` statt `enablebanking`, wie die API; die Tabelle wird dafür neu gebaut, IDs und Verweise bleiben. |
 | `0047-transfer-orders` | `transfers.order_id` wird `standing_order_id` und `scheduled_transfer_id`, je mit Fremdschlüssel `ON DELETE SET NULL` und passend zur Art (`CHECK`); ein Verweis auf einen Auftrag, den es nicht mehr gibt, wird NULL. Die Tabelle wird neu gebaut, IDs bleiben. |
+| `0048-unused-columns` | Was nie gelesen wurde, entfällt: die Tabelle `sync_runs` (jeder Abruf steht im Aktivitätsprotokoll), `balance_points.currency`, `pending`, `available` und `credit_line`, `transaction_records.currency` und `accounts.bic`. `transactions_full` und `live_transactions` werden ohne `currency` neu angelegt. |
 
 ## Diese Seite pflegen
 

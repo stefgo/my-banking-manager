@@ -150,7 +150,6 @@ function bankRecord(t: ConnectorTransaction, fp: string, now: string): RecordInp
         booking_date: t.bookingDate,
         value_date: t.valueDate,
         amount: t.amount,
-        currency: t.currency,
         counterparty_name: t.counterpartyName,
         ultimate_party: t.ultimateParty,
         counterparty_iban: t.counterpartyIban,
@@ -473,10 +472,9 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
             // The balance of each day stays (plans/salden-historie.md): the bank's date, else today; the
             // last fetch of a day wins. The newest is the account's balance (migration 0044).
             db.prepare(
-                `INSERT INTO balance_points (account_id, day, amount, currency, pending, available, credit_line, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                 ON CONFLICT (account_id, day) DO UPDATE SET amount = excluded.amount, currency = excluded.currency, pending = excluded.pending,
-                     available = excluded.available, credit_line = excluded.credit_line, fetched_at = excluded.fetched_at`,
-            ).run(accountId, balance.date ?? todayIso(), balance.booked, balance.currency, balance.pending, balance.available, balance.creditLine, now);
+                `INSERT INTO balance_points (account_id, day, amount, fetched_at) VALUES (?, ?, ?, ?)
+                 ON CONFLICT (account_id, day) DO UPDATE SET amount = excluded.amount, fetched_at = excluded.fetched_at`,
+            ).run(accountId, balance.date ?? todayIso(), balance.booked, now);
         }
         // Each booking is checked once, when a fetch brings it as booked: counter bookings the rules
         // make first, then the fixed features, then the links of the rules

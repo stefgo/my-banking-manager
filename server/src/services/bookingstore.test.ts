@@ -35,7 +35,7 @@ describe("bookings and their records", () => {
     it("stores a booking with its record, the values that count its own where given", () => {
         const id = insertBooking(db(), account, bank(-500, "f1"), { bookingDate: "2026-10-03", amount: -600 });
         expect(booking(id)).toMatchObject({ booking_date: "2026-10-03", amount: -600, created_by: null });
-        expect(recordOf(db(), id)).toMatchObject({ source: "bank", booking_date: "2026-10-01", amount: -500, fingerprint: "f1", counterparty_name: "Laden", currency: "EUR", remittance: "" });
+        expect(recordOf(db(), id)).toMatchObject({ source: "bank", booking_date: "2026-10-01", amount: -500, fingerprint: "f1", counterparty_name: "Laden", remittance: "" });
         expect(db().prepare("SELECT source, record_amount FROM transactions_full WHERE id = ?").get(id)).toEqual({ source: "bank", record_amount: -500 });
         expect(() => insertBooking(db(), account, bank(-1, "f1"))).toThrow(/UNIQUE/);
         expect(records()).toBe(1);

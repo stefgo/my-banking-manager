@@ -439,14 +439,13 @@ export function takeOverAccount(
         accountId = Number(
             db
                 .prepare(
-                    `INSERT INTO accounts (connection_id, external_id, iban, bic, card_number, name, currency, kind, icon, color, group_id, position, created_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                    `INSERT INTO accounts (connection_id, external_id, iban, card_number, name, currency, kind, icon, color, group_id, position, created_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 )
                 .run(
                     connectionId,
                     acc.externalId,
                     acc.iban,
-                    acc.bic,
                     acc.kind === "credit_card" ? acc.accountNumber : null,
                     choice.name ?? acc.name,
                     acc.currency,

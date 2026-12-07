@@ -324,7 +324,8 @@ describe("fetching", () => {
         const login = db.prepare("SELECT status, last_sync_at FROM bank_logins").get() as { status: string; last_sync_at: string | null };
         expect(login.status).toBe("ready");
         expect(login.last_sync_at).not.toBeNull();
-        expect(db.prepare("SELECT result, new_transactions FROM sync_runs").get()).toEqual({ result: "ok", new_transactions: 5 });
+        // The fetch is in the activity log, with what it brought
+        expect(db.prepare("SELECT action, details FROM activity_log WHERE action LIKE 'sync%'").all()).toEqual([{ action: "sync", details: "5 neue Umsätze" }]);
     });
 
     it("keeps bookings once and a pending booking that is booked now, with its id and category", async () => {

@@ -25,7 +25,6 @@ export interface RecordInput {
     import_id?: number | null;
     fingerprint?: string | null;
     value_date?: string | null;
-    currency?: string;
     counterparty_name?: string;
     counterparty_iban?: string | null;
     counterparty_bic?: string;
@@ -60,7 +59,6 @@ const RECORD_COLUMNS = [
     "import_id",
     "fingerprint",
     "value_date",
-    "currency",
     "counterparty_name",
     "counterparty_iban",
     "counterparty_bic",
@@ -87,7 +85,6 @@ const DEFAULTS: Omit<StoredRecord, "source" | "status" | "booking_date" | "amoun
     import_id: null,
     fingerprint: null,
     value_date: null,
-    currency: "EUR",
     counterparty_name: "",
     counterparty_iban: null,
     counterparty_bic: "",

@@ -18,7 +18,7 @@ export function insertBankAccount(db: Db, input: { name?: string; iban?: string 
 /** The bank's booked balance of `day`, as a fetch stores it; the last one written is the newest. */
 export function setBankBalance(db: Db, accountId: number, amount: number, day: string, fetchedAt = `${day}T08:00:00Z`): void {
     db.prepare(
-        `INSERT INTO balance_points (account_id, day, amount, currency, fetched_at) VALUES (?, ?, ?, 'EUR', ?)
+        `INSERT INTO balance_points (account_id, day, amount, fetched_at) VALUES (?, ?, ?, ?)
          ON CONFLICT (account_id, day) DO UPDATE SET amount = excluded.amount, fetched_at = excluded.fetched_at`,
     ).run(accountId, day, amount, fetchedAt);
 }

@@ -64,7 +64,8 @@ describe("the balance of each day", () => {
         onDay("2026-11-17", 18);
         applyFetch(db(), account, [], { externalId: "x", booked: 650, currency: "EUR", date: "2026-11-16", pending: -20, available: 900, creditLine: 300 }, null);
         expect(shown()).toEqual({ balance: 650, opening: 650, bank: 1 });
-        expect(db().prepare("SELECT pending, available, credit_line FROM balance_points WHERE account_id = ? AND day = '2026-11-16'").get(account)).toEqual({ pending: -20, available: 900, credit_line: 300 });
+        // Only the booked balance and its day are kept, not what the bank adds (pending, available, credit line)
+        expect(db().prepare("SELECT * FROM balance_points WHERE account_id = ? AND day = '2026-11-16'").get(account)).toEqual({ id: expect.any(Number), account_id: account, day: "2026-11-16", amount: 650, fetched_at: expect.any(String) });
     });
 
     it("keeps nothing for a fetch without a balance", () => {

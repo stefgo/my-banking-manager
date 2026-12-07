@@ -42,6 +42,7 @@ import { balancePoints } from "./0044-balance-points.js";
 import { transactionViews } from "./0045-transaction-views.js";
 import { connectorKind } from "./0046-connector-kind.js";
 import { transferOrders } from "./0047-transfer-orders.js";
+import { unusedColumns } from "./0048-unused-columns.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -368,7 +369,6 @@ describe("0011-foreign-key-indexes", () => {
         "transactions.created_by",
         "transfers.created_by",
         "transfers.login_id", // a bank login goes once
-        "sync_runs.user_id",
         "activity_log.user_id",
         "funding_decisions.user_id",
     ]);
@@ -2057,5 +2057,45 @@ describe("0047-transfer-orders", () => {
         // No id given: the next one after the highest ever handed out
         insert(null, {});
         expect(db.prepare("SELECT max(id) AS id FROM transfers").get()).toEqual({ id: 10 });
+    });
+});
+
+describe("0048-unused-columns", () => {
+    let db: Database.Database;
+
+    beforeEach(() => {
+        db = before(unusedColumns);
+        db.exec(`
+            INSERT INTO users (id, name, created_at) VALUES (1, 'Anna', '${T0}');
+            INSERT INTO bank_connections (id, name, connector, bank_name, icon, color, created_at) VALUES (1, 'Bank', 'fints', 'Beispielbank', 'landmark', 'red', '${T0}');
+            INSERT INTO fints_connections (connection_id, blz, fints_url) VALUES (1, '12030000', 'https://fints.example.invalid/');
+            INSERT INTO accounts (id, connection_id, external_id, iban, bic, kind, name, currency, icon, color, position, created_at)
+                VALUES (1, 1, 'G', 'DE02120300000000202051', 'BYLADEM1001', 'giro', 'Giro', 'EUR', 'landmark', 'red', 0, '${T0}');
+            INSERT INTO balance_points (account_id, day, amount, currency, pending, available, credit_line, fetched_at) VALUES (1, '2026-01-01', 5000, 'EUR', -100, 9000, 4000, '${T0}');
+            INSERT INTO transaction_records (id, account_id, source, status, booking_date, amount, currency, first_seen_at) VALUES (1, 1, 'bank', 'booked', '2026-01-01', -500, 'EUR', '${T0}');
+            INSERT INTO transactions (id, account_id, record_id, booking_date, amount) VALUES (1, 1, 1, '2026-01-01', -500);
+            INSERT INTO sync_runs (connection_id, user_id, account_id, started_at, trigger, result) VALUES (1, 1, 1, '${T0}', 'manual', 'ok');
+        `);
+        applyMigration(db, unusedColumns);
+    });
+    afterEach(() => db.close());
+
+    it("drops what was never read and keeps every row", () => {
+        expect(db.prepare("SELECT name FROM sqlite_master WHERE name = 'sync_runs'").get()).toBeUndefined();
+        expect(columns(db, "balance_points")).toEqual(["id", "account_id", "day", "amount", "fetched_at"]);
+        expect(columns(db, "accounts")).not.toContain("bic");
+        expect(columns(db, "accounts")).toContain("currency");
+        expect(columns(db, "transaction_records")).not.toContain("currency");
+        expect(db.prepare("SELECT account_id AS a, day, amount FROM balance_points").all()).toEqual([{ a: 1, day: "2026-01-01", amount: 5000 }]);
+        expect(db.prepare("SELECT iban, currency FROM accounts").get()).toEqual({ iban: "DE02120300000000202051", currency: "EUR" });
+        expect(db.pragma("foreign_key_check")).toEqual([]);
+    });
+
+    it("makes the views again without the currency, the booking's columns first", () => {
+        const names = columns(db, "transactions_full");
+        expect(names.slice(0, 9)).toEqual(columns(db, "transactions"));
+        expect(names).not.toContain("currency");
+        expect(db.prepare("SELECT id, source, amount, record_amount FROM live_transactions").all()).toEqual([{ id: 1, source: "bank", amount: -500, record_amount: -500 }]);
+        expect(db.prepare("SELECT balance FROM account_balances WHERE account_id = 1").get()).toEqual({ balance: 5000 });
     });
 });
