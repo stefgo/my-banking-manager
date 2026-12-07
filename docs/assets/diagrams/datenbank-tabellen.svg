@@ -168,15 +168,9 @@ text { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "L
 <text class="sub" x="542" y="222" text-anchor="middle">→ accounts</text>
 </g>
 <g class="d-acc">
-<rect class="box" x="671" y="187.5" width="178" height="45" rx="7"/>
-<rect class="stripe" x="671" y="187.5" width="5" height="45" rx="2"/>
-<text class="name" x="762" y="208" text-anchor="middle">balance_history</text>
-<text class="sub" x="762" y="222" text-anchor="middle">→ accounts</text>
-</g>
-<g class="d-acc">
 <rect class="box" x="671" y="270" width="178" height="32" rx="7"/>
 <rect class="stripe" x="671" y="270" width="5" height="32" rx="2"/>
-<text class="name" x="762" y="290.5" text-anchor="middle">balances</text>
+<text class="name" x="762" y="290.5" text-anchor="middle">balance_points</text>
 </g>
 <g class="d-tx">
 <rect class="box" x="1111" y="187.5" width="178" height="45" rx="7"/>

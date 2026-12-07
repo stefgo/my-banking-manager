@@ -30,7 +30,7 @@ beforeEach(async () => {
     t = await createTestApp();
     ({ api } = await setUpSignedIn(t));
     const db = t.vault.database;
-    accountId = Number(db.prepare("INSERT INTO accounts (kind, name, icon, color, position, created_at, iban) VALUES ('giro', 'Giro', 'landmark', 'blue', 0, '2026-01-01T00:00:00Z', ?)").run(OWN).lastInsertRowid);
+    accountId = Number(db.prepare("INSERT INTO accounts (kind, name, icon, color, position, opening_balance, created_at, iban) VALUES ('giro', 'Giro', 'landmark', 'blue', 0, 0, '2026-01-01T00:00:00Z', ?)").run(OWN).lastInsertRowid);
     cat = (await api<{ id: number }>("POST", "/api/categories", { name: "Abos", parentId: null, icon: "coffee", color: "orange" })).body.id;
     other = (await api<{ id: number }>("POST", "/api/categories", { name: "Reisen", parentId: null, icon: "coffee", color: "blue" })).body.id;
 });

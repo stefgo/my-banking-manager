@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 import { insertReturnLink } from "./services/linkstore.js";
+import { insertBankAccount } from "./testing/accounts.js";
 
 const OWN = "DE02370502990001234567";
 const WERKE = "DE89370400440532013000";
@@ -32,9 +33,7 @@ const rowCount = () => (t.vault.database.prepare("SELECT count(*) AS n FROM tran
 beforeEach(async () => {
     t = await createTestApp();
     ({ api } = await setUpSignedIn(t));
-    accountId = Number(
-        t.vault.database.prepare("INSERT INTO accounts (kind, name, icon, color, position, created_at, iban) VALUES ('giro', 'Giro', 'landmark', 'blue', 0, '2026-01-01T00:00:00Z', ?)").run(OWN).lastInsertRowid,
-    );
+    accountId = insertBankAccount(t.vault.database, { name: "Giro", iban: OWN });
 });
 
 afterEach(async () => {
@@ -78,6 +77,19 @@ describe("bookings by hand on a bank account", () => {
 });
 
 describe("deleting bookings of the bank", () => {
+    it("takes a deleted pending booking out of the balance at once and back in on restore; a booked one stays in", async () => {
+        fetched([booking(), coffee({ status: "pending", valueDate: null })], 100_000);
+        expect(await balance()).toBe(99_650);
+        const [strom, cup] = await list();
+        expect((await api("DELETE", `/api/transactions/${cup!.id}`)).status).toBe(200);
+        expect(await balance()).toBe(100_000);
+        expect((await api("POST", `/api/transactions/${cup!.id}/restore`)).status).toBe(200);
+        expect(await balance()).toBe(99_650);
+        // The bank's booked balance holds a booked booking, deleted or not: the history before it moves
+        expect((await api("DELETE", `/api/transactions/${strom!.id}`)).status).toBe(200);
+        expect(await balance()).toBe(99_650);
+    });
+
     it("keeps a deleted booking from coming back and brings it back on restore", async () => {
         fetched([booking(), coffee()], 100_000);
         const [, cup] = await list();

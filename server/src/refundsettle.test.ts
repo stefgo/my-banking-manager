@@ -63,11 +63,14 @@ const live = () =>
         counter: number | null;
     }[];
 const settling = () => live().filter((r) => r.source === "manual");
-/** The account's balance by MBM: opening balance plus its bookings. */
+/** The account's balance as MBM shows it, without the bank's pending bookings: the bank's booked balance. */
 const balanceByMbm = () =>
     (
         db()
-            .prepare("SELECT a.opening_balance + (SELECT COALESCE(SUM(amount), 0) FROM transactions_full WHERE account_id = a.id AND deleted_at IS NULL AND NOT (source = 'bank' AND status = 'pending')) AS b FROM accounts a WHERE a.id = ?")
+            .prepare(
+                `SELECT b.balance - (SELECT COALESCE(SUM(amount), 0) FROM transactions_full WHERE account_id = b.account_id AND deleted_at IS NULL AND record_source = 'bank' AND status = 'pending') AS b
+                 FROM account_balances b WHERE b.account_id = ?`,
+            )
             .get(account) as { b: number }
     ).b;
 

@@ -284,7 +284,7 @@ interface Assessment {
 
 /** Whether the matcher works on the account: open, with a bank balance (a settlement needs one). */
 function fundable(db: Db, accountId: number): boolean {
-    const account = db.prepare("SELECT closed_on, EXISTS (SELECT 1 FROM balances b WHERE b.account_id = accounts.id) AS bank FROM accounts WHERE id = ?").get(accountId) as { closed_on: string | null; bank: number } | undefined;
+    const account = db.prepare("SELECT a.closed_on, b.has_bank_balance AS bank FROM accounts a JOIN account_balances b ON b.account_id = a.id WHERE a.id = ?").get(accountId) as { closed_on: string | null; bank: number } | undefined;
     return !!account && account.closed_on === null && !!account.bank;
 }
 

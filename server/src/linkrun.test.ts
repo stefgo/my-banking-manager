@@ -4,6 +4,7 @@ import type { CategoryList, CounterLinkPreview, CounterLinkSummary, Transaction,
 import { insertTestBooking, RECORD_OF } from "./testing/bookings.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { makeBankAccount, setBankBalance } from "./testing/accounts.js";
 
 const GIRO = "DE02370502990001234567";
 const SAVINGS = "DE89370400440532013000";
@@ -15,7 +16,7 @@ let savings: number;
 
 const db = () => t.vault.database;
 const account = (name: string, iban: string | null) =>
-    Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, created_at, iban) VALUES ('giro', ?, 'landmark', 'blue', 0, '2026-01-01T00:00:00Z', ?)").run(name, iban).lastInsertRowid);
+    Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, opening_balance, created_at, iban) VALUES ('giro', ?, 'landmark', 'blue', 0, 0, '2026-01-01T00:00:00Z', ?)").run(name, iban).lastInsertRowid);
 const book = (accountId: number, date: string, amount: number, over: Record<string, unknown> = {}): number => {
     const row = { account_id: accountId, booking_date: date, amount, counterparty_name: "X", status: "booked", first_seen_at: "2026-11-01T00:00:00Z", source: "bank", ...over };
     return insertTestBooking(db(), row);
@@ -213,7 +214,8 @@ describe("summary", () => {
         const cash = (await api<{ id: number }>("POST", "/api/accounts", { name: "Bargeld" })).body.id;
         expect((await api<Transaction>("POST", `/api/transactions/${z}/counter`, { accountId: cash })).status).toBe(200);
         // Settled with an unknown booking: a counter booking MBM made in the same account
-        db().prepare("INSERT INTO balances (account_id, amount, currency, booked_at, fetched_at) VALUES (?, 0, 'EUR', '2026-11-20', '2026-11-20T00:00:00Z') ON CONFLICT DO NOTHING").run(giro);
+        makeBankAccount(db(), giro);
+        setBankBalance(db(), giro, 0, "2026-11-20");
         expect((await api("POST", `/api/transactions/${book(giro, "2026-01-03", -30)}/settle`, {})).status).toBe(200);
         expect(await summary()).toEqual({ auto: 1, manual: 1, created: 1, settled: 1 });
     });

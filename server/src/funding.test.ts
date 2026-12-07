@@ -9,6 +9,7 @@ import { fundingExamples, fundingModel, resetFundingLearning, retryFunding, runA
 import { createConnection } from "./services/bankaccess.js";
 import { DECISION_COLUMNS, entryOf, setDecisionState, setEntry, writeCase } from "./services/fundingstore.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { setBankBalance } from "./testing/accounts.js";
 import { counterOf } from "./services/linkstore.js";
 
 let t: TestApp;
@@ -73,11 +74,14 @@ const decisions = () =>
         rejects: string;
     }[];
 const active = () => decisions().filter((d) => d.state === "active");
-/** The account's balance by MBM: opening balance plus its bookings. */
+/** The account's balance as MBM shows it, without the bank's pending bookings: the bank's booked balance. */
 const balanceByMbm = () =>
     (
         db()
-            .prepare("SELECT a.opening_balance + (SELECT COALESCE(SUM(amount), 0) FROM transactions_full WHERE account_id = a.id AND deleted_at IS NULL AND NOT (source = 'bank' AND status = 'pending')) AS b FROM accounts a WHERE a.id = ?")
+            .prepare(
+                `SELECT b.balance - (SELECT COALESCE(SUM(amount), 0) FROM transactions_full WHERE account_id = b.account_id AND deleted_at IS NULL AND record_source = 'bank' AND status = 'pending') AS b
+                 FROM account_balances b WHERE b.account_id = ?`,
+            )
             .get(account) as { b: number }
     ).b;
 const run = () => runAccountFunding(db(), account, "2026-12-06");
@@ -196,7 +200,7 @@ describe("corrections of the user", () => {
 
     it("books nothing for a payment the user settled by hand", async () => {
         applyFetch(db(), account, ConnectorTransaction.array().parse([tx("2026-10-12", -2750, "Gartenwelt", { declined: "rejected", bankReference: "A1" })]), null, null);
-        db().prepare("INSERT INTO balances (account_id, amount, currency, fetched_at) VALUES (?, ?, 'EUR', ?)").run(account, BALANCE, NOW);
+        setBankBalance(db(), account, BALANCE, NOW.slice(0, 10), NOW);
         const pay = bankId("Gartenwelt", -2750);
         expect((await api("POST", `/api/transactions/${pay}/settle`, {})).status).toBe(200);
         run();

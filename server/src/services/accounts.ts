@@ -201,15 +201,13 @@ export function requireCounterTarget(db: Db, id: number): AccountRow {
     return row;
 }
 
+// The balance is read, not kept (migration 0044): a bank account's is the newest balance of the bank
+// plus its pending bookings, an offline account's the opening balance plus its bookings.
 const ACCOUNT_SELECT = `
-    SELECT a.*,
-        COALESCE(a.opening_balance, 0) + COALESCE((SELECT SUM(t.amount) FROM transactions t WHERE t.account_id = a.id AND t.deleted_at IS NULL), 0) AS balance,
-        COALESCE((SELECT SUM(t.amount) FROM transactions_full t WHERE t.account_id = a.id AND t.status = 'pending' AND t.deleted_at IS NULL), 0) AS pending_sum,
-        (SELECT count(*) FROM transactions_full t WHERE t.account_id = a.id AND t.status = 'pending' AND t.deleted_at IS NULL) AS pending_count,
-        (SELECT count(*) FROM transactions t WHERE t.account_id = a.id AND t.deleted_at IS NULL) AS tx_count
-    FROM accounts a`;
+    SELECT a.*, b.balance, b.opening_balance AS opening, b.pending_sum, b.pending_count, b.transaction_count AS tx_count
+    FROM accounts a JOIN account_balances b ON b.account_id = a.id`;
 
-const toAccount = (r: AccountRow & { balance: number; pending_sum: number; pending_count: number; tx_count: number }, unproven = 0): Account => ({
+const toAccount = (r: AccountRow & { balance: number; opening: number | null; pending_sum: number; pending_count: number; tx_count: number }, unproven = 0): Account => ({
     id: r.id,
     kind: r.kind,
     connectionId: r.connection_id,
@@ -223,7 +221,7 @@ const toAccount = (r: AccountRow & { balance: number; pending_sum: number; pendi
     iban: r.iban,
     cardNumber: r.card_number,
     currency: "EUR",
-    openingBalance: r.opening_balance,
+    openingBalance: r.opening,
     balance: r.balance,
     pendingSum: r.pending_sum,
     pendingCount: r.pending_count,
@@ -269,6 +267,7 @@ export function updateAccount(
     if (input.openingBalance !== undefined && row.connection_id !== null) {
         throw badRequest("Den Anfangssaldo gibt es nur bei Offline-Konten.");
     }
+    // A bank account has no opening balance: its balance is the bank's
     db.prepare("UPDATE accounts SET name = ?, icon = ?, color = ?, hidden = ?, opening_balance = ?, info_attributes = ?, info_notes = ?, info_dates = ? WHERE id = ?").run(
         input.name ?? row.name,
         input.icon ?? row.icon,
@@ -327,22 +326,12 @@ export function accountsInScope(db: Db, scope: AccountScope): number[] {
 /** Balance of an account at the end of `date`. */
 export function balanceAt(db: Db, accountId: number, date: string): number {
     const after = (db.prepare("SELECT COALESCE(SUM(amount), 0) AS s FROM transactions WHERE account_id = ? AND booking_date > ? AND deleted_at IS NULL").get(accountId, date) as { s: number }).s;
-    return getAccount(db, accountId).balance - after;
+    const row = db.prepare("SELECT balance FROM account_balances WHERE account_id = ?").get(accountId) as { balance: number } | undefined;
+    if (!row) throw notFound("Konto");
+    return row.balance - after;
 }
 
-/**
- * Sets the opening balance so that the bookings lead to the booked balance the bank just sent.
- * That balance holds every booking but the bank's own pending ones. Deleted bookings do not count,
- * changed ones with the value that counts: what the user changed only moves the history before it.
- */
-export function alignBankBalance(db: Db, accountId: number, booked: number): void {
-    const { s } = db
-        .prepare("SELECT COALESCE(SUM(amount), 0) AS s FROM transactions_full WHERE account_id = ? AND NOT (source = 'bank' AND status = 'pending') AND deleted_at IS NULL")
-        .get(accountId) as { s: number };
-    db.prepare("UPDATE accounts SET opening_balance = ? WHERE id = ?").run(booked - s, accountId);
-}
-
-/** Offsets bookings added to (or, negative, removed from) an account with a bank balance, whose balance they do not change. */
-export function keepBankBalance(db: Db, accountId: number, change: number): void {
-    db.prepare("UPDATE accounts SET opening_balance = COALESCE(opening_balance, 0) - ? WHERE id = ? AND EXISTS (SELECT 1 FROM balances b WHERE b.account_id = accounts.id)").run(change, accountId);
+/** Whether an account has a balance of the bank: a bank account the bank sent a balance for. */
+export function hasBankBalance(db: Db, accountId: number): boolean {
+    return (db.prepare("SELECT has_bank_balance AS b FROM account_balances WHERE account_id = ?").get(accountId) as { b: number } | undefined)?.b === 1;
 }

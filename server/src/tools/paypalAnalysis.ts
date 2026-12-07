@@ -58,7 +58,7 @@ export interface Row {
     createdBy: number | null;
 }
 
-/** The balance the bank reported on a day (balance_history). */
+/** The balance the bank reported on a day (balance_points). */
 export interface BalanceDay {
     accountId: number;
     day: string;

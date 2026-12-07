@@ -9,7 +9,7 @@ import { activeRules, ruleBookings, type BookingRow } from "../services/rules.js
 import type { AccountInfo, BalanceDay, Input, Row, RuleHit } from "./paypalAnalysis.js";
 
 /** The oldest schema the queries below read: rules as documents. */
-export const NEEDED_MIGRATION = "0043-transaction-records";
+export const NEEDED_MIGRATION = "0044-balance-points";
 
 export const isRecentEnough = (db: Db): boolean => db.prepare("SELECT 1 FROM migrations WHERE name = ?").get(NEEDED_MIGRATION) !== undefined;
 
@@ -110,11 +110,11 @@ function ruleHits(db: Db, rows: DbRow[]): Map<number, RuleHit> {
     return hits;
 }
 
-/** The balances per day of the PayPal accounts (balance_history). */
+/** The balances per day of the PayPal accounts (balance_points). */
 function balances(db: Db, ids: number[]): BalanceDay[] {
     if (!ids.length) return [];
     const rows = db
-        .prepare("SELECT account_id, day, amount FROM balance_history WHERE account_id IN (SELECT value FROM json_each(?)) ORDER BY account_id, day")
+        .prepare("SELECT account_id, day, amount FROM balance_points WHERE account_id IN (SELECT value FROM json_each(?)) ORDER BY account_id, day")
         .all(JSON.stringify(ids)) as { account_id: number; day: string; amount: number }[];
     return rows.map((b) => ({ accountId: b.account_id, day: b.day, amount: b.amount }));
 }

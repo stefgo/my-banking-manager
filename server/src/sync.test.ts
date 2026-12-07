@@ -137,10 +137,15 @@ describe("CSV import into a bank account", () => {
         expect(await account()).toMatchObject({ balance: 100000, transactionCount: 1 });
     });
 
-    it("counts what a fetch without a balance brought in", async () => {
+    it("keeps the bank's balance after a fetch without one: what it brought in moves the history before", async () => {
         fetched([salary, shop], null);
-        expect((await account()).balance).toBe(99300);
+        expect((await account()).balance).toBe(100000);
+        const series = async (day: string) => (await api<{ points: { date: string; balance: number }[] }>("GET", `/api/stats/series?scope=account:${accountId}&from=${day}&to=${day}`)).body.points[0]?.balance;
+        expect(await series("2026-11-11")).toBe(100700);
         await importCsv(OLD);
+        expect((await account()).balance).toBe(100000);
+        // The next balance of the bank holds the booking
+        fetched([salary, shop], 99300);
         expect((await account()).balance).toBe(99300);
     });
 
@@ -190,7 +195,7 @@ describe("CSV import into a bank account", () => {
     });
 
     it("adds an import to an account the bank gives no balance for", async () => {
-        t.vault.database.prepare("DELETE FROM balances WHERE account_id = ?").run(accountId);
+        t.vault.database.prepare("DELETE FROM balance_points WHERE account_id = ?").run(accountId);
         const before = (await account()).balance;
         await importCsv(OLD);
         expect((await account()).balance).toBe(before - 4000);

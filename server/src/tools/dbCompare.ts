@@ -9,7 +9,8 @@
 // - per account: number of bookings and their sum
 // - what moved: the state of fetching, the bank of each access, the approvals at the bank, the
 //   members and rejections of each decision of the matcher, the links of each booking, each rule,
-//   and each booking with its record (all columns it had, the source as the API gives it)
+//   each booking with its record (all columns it had, the source as the API gives it), the balance
+//   and opening balance of each account, and the bank's balance per day (0044)
 // A reference to a booking that no longer exists counts as none: the app never showed it, and the
 // migrations leave it out.
 
@@ -76,6 +77,8 @@ interface Table {
 }
 
 const SKIP_TABLES = new Set(["migrations", "sqlite_stat1", "sqlite_stat4"]);
+/** Columns compared in a section of their own: a bank account's opening balance is read since 0044. */
+const SKIP_COLUMNS: Record<string, string[]> = { accounts: ["opening_balance"] };
 
 function readTables(db: Db): Map<string, Table> {
     const tables = new Map<string, Table>();
@@ -96,11 +99,13 @@ function tableFacts(before: Map<string, Table>, after: Map<string, Table>): Fact
     for (const [name, b] of before) {
         const a = after.get(name);
         if (!a) continue;
-        const columns = b.columns.filter((c) => a.columns.includes(c));
+        const columns = b.columns.filter((c) => a.columns.includes(c) && !SKIP_COLUMNS[name]?.includes(c));
         const key = b.key.length && b.key.every((k) => a.columns.includes(k)) ? b.key : ["__rowid"];
         const parts = (t: Table): Parts => {
             const out: Parts = new Map();
             for (const r of t.rows) {
+                // The counter of a table that went (0044: balance_history) moved with its rows
+                if (name === "sqlite_sequence" && !(before.has(String(r.name)) && after.has(String(r.name)))) continue;
                 const p = name === "transactions" ? account(r.account_id) : "";
                 let rows = out.get(p);
                 if (!rows) out.set(p, (rows = new Map()));
@@ -147,6 +152,42 @@ const bookingsAfter: Reader = (db) =>
         db,
         `SELECT ${BOOKING_COLUMNS}, bank_amount, bank_date, source <> 'manual' AND (amount <> bank_amount OR booking_date <> bank_date) AS changed FROM transactions_full`,
         (r) => r.id,
+        (r) => account(r.account_id),
+    );
+
+// The balance as the app shows it, and the opening balance (an offline account without one has 0)
+const accountBalancesBefore: Reader = (db) =>
+    read(
+        db,
+        `SELECT a.id, COALESCE(a.opening_balance, 0) + COALESCE((SELECT SUM(t.amount) FROM transactions t WHERE t.account_id = a.id AND t.deleted_at IS NULL), 0) AS balance,
+                COALESCE(a.opening_balance, 0) AS opening
+         FROM accounts a`,
+        (r) => r.id,
+        (r) => account(r.id),
+    );
+const accountBalancesAfter: Reader = (db) =>
+    read(db, "SELECT account_id AS id, balance, COALESCE(opening_balance, 0) AS opening FROM account_balances", (r) => r.id, (r) => account(r.id));
+
+// The bank's balance per day, the newest with all it holds; the day of balances as 0044 finds it
+const LATEST_DAY = "COALESCE(b.booked_at, (SELECT h.day FROM balance_history h WHERE h.account_id = b.account_id AND h.fetched_at = b.fetched_at), substr(b.fetched_at, 1, 10))";
+const bankBalancesBefore: Reader = (db) =>
+    read(
+        db,
+        `SELECT h.account_id, h.day, COALESCE((SELECT b.amount FROM balances b WHERE b.account_id = h.account_id AND ${LATEST_DAY} = h.day), h.amount) AS amount FROM balance_history h
+         UNION ALL SELECT b.account_id, ${LATEST_DAY}, b.amount FROM balances b
+             WHERE NOT EXISTS (SELECT 1 FROM balance_history h WHERE h.account_id = b.account_id AND h.day = ${LATEST_DAY})
+         UNION ALL SELECT b.account_id, 'latest', json_array(b.amount, b.currency, b.pending, b.available, b.credit_line, b.fetched_at) FROM balances b`,
+        (r) => [r.account_id, r.day],
+        (r) => account(r.account_id),
+    );
+const bankBalancesAfter: Reader = (db) =>
+    read(
+        db,
+        `SELECT account_id, day, amount FROM balance_points
+         UNION ALL SELECT p.account_id, 'latest', json_array(p.amount, p.currency, p.pending, p.available, p.credit_line, p.fetched_at)
+             FROM account_balances ab JOIN balance_points p ON p.id = (SELECT q.id FROM balance_points q WHERE q.account_id = ab.account_id ORDER BY q.fetched_at DESC, q.day DESC LIMIT 1)
+             WHERE ab.has_bank_balance = 1`,
+        (r) => [r.account_id, r.day],
         (r) => account(r.account_id),
     );
 
@@ -361,6 +402,8 @@ const MOVED: { title: string; before: Reader; after: Reader }[] = [
     { title: "Entscheidungen des Zuordners", before: decisionsBefore, after: decisionsAfter },
     { title: "Verknüpfungen der Buchungen", before: linksBefore, after: linksAfter },
     { title: "Regeln", before: rulesBefore, after: rulesAfter },
+    { title: "Saldo und Anfangssaldo je Konto", before: accountBalancesBefore, after: accountBalancesAfter },
+    { title: "Saldo der Bank je Tag", before: bankBalancesBefore, after: bankBalancesAfter },
 ];
 
 // ---- Comparing ----------------------------------------------------------------------------------

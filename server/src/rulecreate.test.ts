@@ -17,7 +17,7 @@ let cash: number;
 
 const db = () => t.vault.database;
 const offline = (name: string) =>
-    Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, created_at) VALUES ('giro', ?, 'landmark', 'blue', 0, ?)").run(name, NOW).lastInsertRowid);
+    Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, opening_balance, created_at) VALUES ('giro', ?, 'landmark', 'blue', 0, 0, ?)").run(name, NOW).lastInsertRowid);
 /** A bank account of its own access; `accepts`: MBM may book counter bookings there. */
 let banks = 0;
 const bankAccount = (name: string, accepts: boolean) => {

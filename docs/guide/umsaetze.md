@@ -177,8 +177,9 @@ einem Import kannst du dort auch [endgültig löschen](einstellungen.md#endgült
 !!! note "Der Kontostand bleibt der der Bank"
 
     Bei einem Bankkonto ändern Erfassen, Ändern und Löschen den Kontostand nicht, denn den meldet die
-    Bank. Die Differenz geht in den Anfangssaldo und verschiebt den Saldoverlauf vor dem Umsatz. Bei
-    einem Offline-Konto ändert sich der Kontostand wie erwartet.
+    Bank. Es verschiebt nur den Saldoverlauf vor dem Umsatz. Ausgenommen sind vorgemerkte Umsätze der
+    Bank: Sie zählen zum Kontostand, bis die Bank sie bucht. Löschst du einen, zählt er sofort nicht
+    mehr. Bei einem Offline-Konto ändert sich der Kontostand wie erwartet.
 
 ## Umsätze verknüpfen
 
@@ -253,8 +254,8 @@ MBM bucht dann im **selben Konto** den entgegengesetzten Betrag am Tag des Umsat
 „Unbekannt“ und der Umsatzart „Ausgleich“, und verknüpft beide. Der Zweck ist der des Umsatzes, ohne
 Zweck seine Gegenseite.
 
-- **Der Saldo bleibt der der Bank.** Ohne Ausgleich steckt der Betrag im Anfangssaldo, und der Verlauf
-  zeigt vor dem Tag Geld, das es auf dem Konto nie gab. Mit Ausgleich ist der Verlauf davor um den Betrag
+- **Der Saldo bleibt der der Bank.** Ohne Ausgleich zeigt der Verlauf vor dem Tag Geld, das es auf dem
+  Konto nie gab. Mit Ausgleich ist der Verlauf davor um den Betrag
   niedriger, am Tag heben sich beide auf.
 - **Der Umsatz behält seine Kategorie.** Eine Zahlung zählt weiter als Ausgabe. Der Ausgleich bekommt
   die Kategorie, die du im Dialog wählst. Vorbelegt ist die erste Kategorie, die nicht in Auswertungen

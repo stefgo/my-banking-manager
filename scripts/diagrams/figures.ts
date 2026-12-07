@@ -39,8 +39,7 @@ const tables: Box[] = [
     table("account_groups", 3, R1, "d-acc", ["↺ parent_id"]),
     table("accounts", 3, R2, "d-acc"),
     table("account_sync_state", 3, R0, "d-acc", ["→ accounts"]),
-    table("balance_history", 4, R0, "d-acc", ["→ accounts"]),
-    table("balances", 4, R1, "d-acc"),
+    table("balance_points", 4, R1, "d-acc"),
     table("funding_settings", 6, R0, "d-tx", ["→ accounts"]),
     table("funding_decisions", 5, R0, "d-tx", ["→ accounts, users"]),
     // Wider than the rest: the longest table name
@@ -86,7 +85,7 @@ const references: Edge[] = [
     { from: "accounts", to: "bank_connections", style: "restrict", label: "sperrt Löschen", dx: 6, dy: -14 },
 
     { from: "accounts", to: "account_groups", style: "setnull" },
-    { from: "balances", to: "accounts" },
+    { from: "balance_points", to: "accounts" },
     { from: "transactions", to: "accounts" },
     { from: "transactions", to: "transaction_records", style: "restrict" },
     { from: "transaction_records", to: "imports", style: "setnull" },

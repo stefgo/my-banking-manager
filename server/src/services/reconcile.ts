@@ -23,14 +23,14 @@ function daySums(db: Db, accountId: number | null, own: boolean): DaySum[] {
             `SELECT t.account_id, ${BANK_DAY} AS date, SUM(t.amount) AS amount, COUNT(*) AS count
              FROM transactions_full t
              WHERE t.deleted_at IS NULL AND t.status = 'booked' ${own ? "" : `AND ${notEntry("t")}`}
-                 AND ${accountId === null ? "t.account_id IN (SELECT account_id FROM balance_history)" : "t.account_id = ?"}
-                 AND ${BANK_DAY} > (SELECT MIN(h.day) FROM balance_history h WHERE h.account_id = t.account_id)
+                 AND ${accountId === null ? "t.account_id IN (SELECT account_id FROM balance_points)" : "t.account_id = ?"}
+                 AND ${BANK_DAY} > (SELECT MIN(h.day) FROM balance_points h WHERE h.account_id = t.account_id)
              GROUP BY t.account_id, date`,
         )
         .all(...(accountId === null ? [] : [accountId])) as DaySum[];
 }
 
-const historyOf = (db: Db, accountId: number) => db.prepare("SELECT day, amount FROM balance_history WHERE account_id = ? ORDER BY day").all(accountId) as { day: string; amount: number }[];
+const historyOf = (db: Db, accountId: number) => db.prepare("SELECT day, amount FROM balance_points WHERE account_id = ? ORDER BY day").all(accountId) as { day: string; amount: number }[];
 
 /** The sections of an account, oldest first; `own`: with the matcher's own bookings, as the bank sees the account. */
 export function accountSections(db: Db, accountId: number, today = todayIso(), own = true): ReconcileSection[] {
@@ -65,7 +65,7 @@ export function reconciliation(db: Db, accountId: number, today = todayIso()): R
 
 /** Cents not proven per account, for the hint in its head; accounts without a history are missing (0). */
 export function unprovenByAccount(db: Db, today = todayIso()): Map<number, number> {
-    const history = db.prepare("SELECT account_id, day, amount FROM balance_history ORDER BY account_id, day").all() as { account_id: number; day: string; amount: number }[];
+    const history = db.prepare("SELECT account_id, day, amount FROM balance_points ORDER BY account_id, day").all() as { account_id: number; day: string; amount: number }[];
     const byAccount = new Map<number, { days: { day: string; amount: number }[]; sums: DaySum[] }>();
     for (const h of history) {
         const a = byAccount.get(h.account_id) ?? { days: [], sums: [] };

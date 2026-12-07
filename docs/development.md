@@ -343,11 +343,15 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
   Aufteilen selbst.
 - Saldo eines Offline-Kontos: Anfangssaldo + alle Buchungen. Der Anfangssaldo ist der Kontostand vor
   der ersten Buchung und hat kein Datum; auch importierte Buchungen jeden Datums zählen.
-- Saldo eines Bankkontos: ebenfalls Anfangssaldo + alle Buchungen (`services/accounts.ts`). Ein Abruf
-  mit Saldo setzt den Anfangssaldo per `alignBankBalance` so, dass der Saldo der Bank herauskommt;
-  dieser enthält alles außer den vorgemerkten Buchungen der Bank. Import und „Import rückgängig“
-  verrechnen ihre Summe per `keepBankBalance` im Anfangssaldo, der heutige Saldo bleibt also gleich.
-  Ohne Bank-Saldo ändert sich der Anfangssaldo nicht.
+- Saldo eines Bankkontos (*seit 0044*): der neueste Saldo der Bank aus `balance_points` plus die
+  nicht gelöschten vorgemerkten Buchungen der Bank. Gelesen wird er aus der View `account_balances`,
+  gespeichert und nachgeführt wird nichts: Was ein Benutzer, ein Import oder MBM in einem Bankkonto
+  bucht, ändert oder löscht, verschiebt nur den Verlauf davor, der vom Saldo aus rückwärts gerechnet
+  wird (`balanceAt`). Ein Bankkonto hat keinen gespeicherten Anfangssaldo (CHECK in `accounts`); die
+  API liefert ihn als Saldo minus Buchungen. Liefert die Bank keinen Saldo, ist der Saldo die Summe
+  der Buchungen. Ein Abruf ohne Saldo lässt den Saldo der Bank stehen, bis sie wieder einen meldet.
+- Wird ein Bankkonto zum Offline-Konto (`toOffline`), bekommt es den letzten Saldo der Bank minus
+  seine Buchungen als Anfangssaldo; die Einträge in `balance_points` bleiben als Verlauf.
 - Eine gebuchte Buchung der Bank übernimmt beim Abruf eine gleiche Buchung aus einem CSV-Import
   oder eine von Hand (`duplicateKey`, `sameCounterparty`): Id, Kategorie und Lesestand bleiben, sie
   bekommt den Datensatz der Bank (Quelle `bank`, ohne `import_id`). Wo die Bank nichts schickt,

@@ -6,6 +6,7 @@ import { insertTestBooking } from "./testing/bookings.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { makeBankAccount, setBankBalance } from "./testing/accounts.js";
 import { insertReturnLink } from "./services/linkstore.js";
 
 const GIRO_IBAN = "DE02370502990001234567";
@@ -19,7 +20,7 @@ let cash: number;
 
 const db = () => t.vault.database;
 const bankAccount = (name: string, iban: string) =>
-    Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, created_at, iban) VALUES ('giro', ?, 'landmark', 'blue', 0, '2026-01-01T00:00:00Z', ?)").run(name, iban).lastInsertRowid);
+    Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, opening_balance, created_at, iban) VALUES ('giro', ?, 'landmark', 'blue', 0, 0, '2026-01-01T00:00:00Z', ?)").run(name, iban).lastInsertRowid);
 /** A booking as a fetch left it. */
 const book = (accountId: number, date: string, amount: number, over: Record<string, unknown> = {}): number => {
     const row = { account_id: accountId, booking_date: date, amount, counterparty_name: "X", status: "booked", first_seen_at: "2026-11-01T00:00:00Z", source: "bank", ...over };
@@ -246,7 +247,8 @@ describe("taking a pair apart", () => {
         const transfer = await category("Umbuchung");
         const a = book(giro, "2026-11-10", -5000);
         const b = book(savings, "2026-11-10", 5000);
-        db().prepare("INSERT INTO balances (account_id, amount, currency, booked_at, fetched_at) VALUES (?, 80000, 'EUR', '2026-11-20', '2026-11-20T00:00:00Z')").run(savings);
+        makeBankAccount(db(), savings);
+        setBankBalance(db(), savings, 80000, "2026-11-20");
         const before = await balanceOf(savings);
         await setCategory(a, transfer);
         await link(a, b);

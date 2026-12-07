@@ -25,8 +25,9 @@
 //   matching goes by it.
 // - Returns: linked to the booking they give back, whose category they take. One stored with this
 //   account as its counterparty is corrected in place, since the corrected IBAN changes its fingerprint.
-// - The balance: the account's opening balance is set so that opening balance plus booked
-//   bookings equals the bank's booked balance (balance series and totals keep working).
+// - The balance: the bank's booked balance becomes the point of its day (balance_points). The
+//   account's balance is read from the newest point plus the bank's pending bookings; the balance
+//   series runs back from it (migration 0044).
 // - Moves between own pockets the connector marks (PayPal: repayment of "Pay in 30 days", payout)
 //   keep the mark in the column transfer. A fetch from the start (`refetchAll`) gives stored bookings
 //   the marks too. Where the money came from is up to the rules.
@@ -47,7 +48,6 @@
 import { createHash } from "node:crypto";
 import { duplicateKey, normalizeText, sameCounterparty, todayIso, type ConnectorBalance, type ConnectorTransaction } from "@mbm/shared";
 import type { Db } from "../db/database.js";
-import { alignBankBalance } from "./accounts.js";
 import { createByRules, evaluateNew, linkByRules, linkPaidCounters, writeRuleCategories, writeRuleTexts } from "./rules.js";
 import { PAID_CATCH_UP_DAYS } from "./rulepaid.js";
 import { cleanIban, dropCountersOfReturns, inheritReturnCategories, linkReturns } from "./returns.js";
@@ -469,16 +469,13 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
 
         const toCheck = [...newIds, ...adoptedIds];
         if (balance) {
+            // The balance of each day stays (plans/salden-historie.md): the bank's date, else today; the
+            // last fetch of a day wins. The newest is the account's balance (migration 0044).
             db.prepare(
-                `INSERT INTO balances (account_id, amount, currency, booked_at, pending, available, credit_line, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                 ON CONFLICT (account_id) DO UPDATE SET amount = excluded.amount, currency = excluded.currency, booked_at = excluded.booked_at, pending = excluded.pending, available = excluded.available, credit_line = excluded.credit_line, fetched_at = excluded.fetched_at`,
-            ).run(accountId, balance.booked, balance.currency, balance.date, balance.pending, balance.available, balance.creditLine, now);
-            // The balance of each day stays (plans/salden-historie.md): the bank's date, else today; the last fetch of a day wins
-            db.prepare(
-                `INSERT INTO balance_history (account_id, day, amount, fetched_at) VALUES (?, ?, ?, ?)
-                 ON CONFLICT (account_id, day) DO UPDATE SET amount = excluded.amount, fetched_at = excluded.fetched_at`,
-            ).run(accountId, balance.date ?? todayIso(), balance.booked, now);
-            alignBankBalance(db, accountId, balance.booked);
+                `INSERT INTO balance_points (account_id, day, amount, currency, pending, available, credit_line, fetched_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                 ON CONFLICT (account_id, day) DO UPDATE SET amount = excluded.amount, currency = excluded.currency, pending = excluded.pending,
+                     available = excluded.available, credit_line = excluded.credit_line, fetched_at = excluded.fetched_at`,
+            ).run(accountId, balance.date ?? todayIso(), balance.booked, balance.currency, balance.pending, balance.available, balance.creditLine, now);
         }
         // Each booking is checked once, when a fetch brings it as booked: counter bookings the rules
         // make first, then the fixed features, then the links of the rules

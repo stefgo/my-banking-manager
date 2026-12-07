@@ -2,7 +2,7 @@ import { columnsFromFormat, duplicateKey, evaluateRules, formatFromColumns, gues
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, notFound } from "../http/errors.js";
-import { keepBankBalance, requireAccount } from "./accounts.js";
+import { requireAccount } from "./accounts.js";
 import { createCategory } from "./categories.js";
 import { formatCandidates } from "./importFormats.js";
 import { csvRaw, rawText } from "./rawdata.js";
@@ -505,7 +505,6 @@ export function commitImport(
         detailsFilled += fillDetails.run(reference, customerReference, bankReference, r.mandateId, r.creditorId, r.counterpartyBic, fill("counterpartyAccount"), fill("counterpartyBankCode"), r.storedId).changes;
     }
     const filled = kept.filter((r) => r.storedId !== null && (r.fillsBookingText || r.fillsDetails || (r.categoryState === "empty" && r.categoryId !== null))).length;
-    keepBankBalance(db, accountId, fresh.reduce((sum, r) => sum + (r.amount ?? 0), 0));
     const linkedReturns = linkReturns(db, accountId);
     writeRuleCategories(db, ruleResults, new Set(linkedReturns));
     inheritReturnCategories(db, linkedReturns);
@@ -530,13 +529,10 @@ export function listImports(db: Db): ImportRecord[] {
 export function undoImport(db: Db, id: number): { accountId: number; fileName: string; removed: number } {
     const row = db.prepare("SELECT account_id, file_name FROM imports WHERE id = ?").get(id) as { account_id: number; file_name: string } | undefined;
     if (!row) throw notFound("Import");
-    // Deleted bookings no longer count in the balance
-    const { sum } = db.prepare("SELECT COALESCE(SUM(amount), 0) AS sum FROM transactions_full WHERE import_id = ? AND deleted_at IS NULL").get(id) as { sum: number };
     // Counter bookings MBM made from imported bookings go too; those linked by hand stay
     const ids = (sql: string) => (db.prepare(sql).all(id) as { id: number }[]).map((r) => r.id);
     deleteBookings(db, ids("SELECT l.from_id AS id FROM transaction_links l JOIN transactions_full o ON o.id = l.to_id WHERE l.kind = 'counter' AND l.created = 1 AND o.import_id = ?"));
     const removed = deleteBookings(db, ids("SELECT id FROM transactions_full WHERE import_id = ?"));
     db.prepare("DELETE FROM imports WHERE id = ?").run(id);
-    keepBankBalance(db, row.account_id, -sum);
     return { accountId: row.account_id, fileName: row.file_name, removed };
 }

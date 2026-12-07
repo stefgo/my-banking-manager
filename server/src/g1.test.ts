@@ -129,7 +129,7 @@ describe("G1: the boundary of a fetch", () => {
         const paypal = account("enablebanking", "giro", "PayPal");
         const giro = account("fints", "giro", "Giro");
         const card = account("fints", "credit_card", "Karte");
-        const cash = Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, created_at) VALUES ('giro', 'Ziel', 'landmark', 'blue', 0, ?)").run(NOW).lastInsertRowid);
+        const cash = Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, opening_balance, created_at) VALUES ('giro', 'Ziel', 'landmark', 'blue', 0, 0, ?)").run(NOW).lastInsertRowid);
         await api("POST", "/api/rules", { name: "Lastschrift", query: "umsatzart:lastschrift", create: { accountId: cash } });
         fetchAll(paypal, giro, card);
         const made = (await all()).filter((x) => x.counterRole === "created");

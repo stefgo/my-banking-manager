@@ -18,8 +18,8 @@ const db = () => t.vault.database;
 const account = (groupId: number | null = null, connectionId: number | null = null) =>
     Number(
         db()
-            .prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, opening_balance, created_at, group_id) VALUES (?, ?, 'other', 'Konto', 'wallet', 'teal', 0, 0, ?, ?)")
-            .run(connectionId, connectionId === null ? null : "ext", NOW, groupId).lastInsertRowid,
+            .prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, opening_balance, created_at, group_id) VALUES (?, ?, 'other', 'Konto', 'wallet', 'teal', 0, ?, ?, ?)")
+            .run(connectionId, connectionId === null ? null : "ext", connectionId === null ? 0 : null, NOW, groupId).lastInsertRowid,
     );
 const category = (name: string, parentId: number | null = null) => createCategory(db(), { parentId, name }).id;
 const group = (name: string, parentId: number | null = null) => createGroup(db(), { parentId, name, icon: "folder", color: "blue" }).id;

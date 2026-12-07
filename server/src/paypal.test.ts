@@ -16,7 +16,11 @@ function connection(connector: "fints" | "enablebanking", aspsp = ""): number {
     return fints ? createConnection(db(), { blz: "37050299", fintsUrl: "https://bank.example/", bankName: "B", name: "B" }, null).id : createPsd2Connection(db(), { aspsp, country: "DE", name: "B" }).id;
 }
 const account = (conn: number | null, name: string): number =>
-    Number(db().prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, created_at) VALUES (?, ?, 'giro', ?, 'wallet', 'blue', 0, ?)").run(conn, conn === null ? null : name, name, NOW).lastInsertRowid);
+    Number(
+        db()
+            .prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, opening_balance, created_at) VALUES (?, ?, 'giro', ?, 'wallet', 'blue', 0, ?, ?)")
+            .run(conn, conn === null ? null : name, name, conn === null ? 0 : null, NOW).lastInsertRowid,
+    );
 const counters = (id: number) => (db().prepare("SELECT accepts_counters AS c FROM accounts WHERE id = ?").get(id) as { c: number }).c;
 const SEARCH = "konto:gleich gegenseite:{haendler} betrag:gegen abstand>=-13 abstand<=1";
 const templates = (id: number) => api<PaypalTemplates>("GET", `/api/accounts/${id}/paypal-templates`);

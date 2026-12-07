@@ -1,4 +1,5 @@
-// The bank's balance per account and day (plans/salden-historie.md): kept by each fetch, nothing shown.
+// The bank's balance per account and day (plans/salden-historie.md, migration 0044): kept by each
+// fetch; the newest fetch is the account's balance.
 
 import { ConnectorTransaction } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,7 +14,8 @@ let account: number;
 
 const balance = (booked: number, date: string | null = null) => ({ externalId: "x", booked, currency: "EUR", date, pending: null, available: null, creditLine: null });
 const fetched = (booked: number | null, date: string | null = null) => applyFetch(db(), account, ConnectorTransaction.array().parse([]), booked === null ? null : balance(booked, date), null);
-const history = () => db().prepare("SELECT day, amount FROM balance_history WHERE account_id = ? ORDER BY day").all(account);
+const history = () => db().prepare("SELECT day, amount FROM balance_points WHERE account_id = ? ORDER BY day").all(account);
+const shown = () => db().prepare("SELECT balance, opening_balance AS opening, has_bank_balance AS bank FROM account_balances WHERE account_id = ?").get(account);
 /** The clock on a given local day. */
 const onDay = (day: string, hour = 12) => vi.setSystemTime(new Date(`${day}T${String(hour).padStart(2, "0")}:00:00`));
 
@@ -56,6 +58,14 @@ describe("the balance of each day", () => {
         ]);
     });
 
+    it("shows the newest fetch as the balance, also when the bank dates it before an earlier one", () => {
+        fetched(700);
+        onDay("2026-11-17", 18);
+        applyFetch(db(), account, [], { externalId: "x", booked: 650, currency: "EUR", date: "2026-11-16", pending: -20, available: 900, creditLine: 300 }, null);
+        expect(shown()).toEqual({ balance: 650, opening: 650, bank: 1 });
+        expect(db().prepare("SELECT pending, available, credit_line FROM balance_points WHERE account_id = ? AND day = '2026-11-16'").get(account)).toEqual({ pending: -20, available: 900, credit_line: 300 });
+    });
+
     it("keeps nothing for a fetch without a balance", () => {
         fetched(null);
         expect(history()).toEqual([]);
@@ -65,6 +75,8 @@ describe("the balance of each day", () => {
         fetched(1000);
         detachAccount(db(), account, "keep");
         expect(history()).toEqual([{ day: "2026-11-17", amount: 1000 }]);
+        // An offline account now: the last balance of the bank is its balance, as its opening balance
+        expect(shown()).toEqual({ balance: 1000, opening: 1000, bank: 0 });
         db().prepare("DELETE FROM accounts WHERE id = ?").run(account);
         expect(history()).toEqual([]);
     });

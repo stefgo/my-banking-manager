@@ -38,6 +38,7 @@ import { fundingMembers } from "./0040-funding-members.js";
 import { transactionLinks } from "./0041-transaction-links.js";
 import { ruleDefinitions } from "./0042-rule-definitions.js";
 import { transactionRecords } from "./0043-transaction-records.js";
+import { balancePoints } from "./0044-balance-points.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -1839,5 +1840,82 @@ describe("0043-transaction-records", () => {
         // An account takes its bookings and their records along
         db.exec("DELETE FROM accounts WHERE id = 2");
         expect(db.prepare("SELECT count(*) AS n FROM transaction_records WHERE account_id = 2").get()).toEqual({ n: 0 });
+    });
+});
+
+describe("0044-balance-points", () => {
+    let db: Database.Database;
+    const book = (id: number, account: number, amount: number, source: string, status = "booked") => {
+        db.prepare(`INSERT INTO transaction_records (id, account_id, source, status, booking_date, amount, first_seen_at) VALUES (?, ?, ?, ?, '2026-10-01', ?, '${T0}')`).run(id, account, source, status, amount);
+        db.prepare("INSERT INTO transactions (id, account_id, record_id, booking_date, amount) VALUES (?, ?, ?, '2026-10-01', ?)").run(id, account, id, amount);
+    };
+    const balances = () => db.prepare("SELECT account_id AS id, balance, opening_balance AS opening, pending_sum AS pending, pending_count AS n, transaction_count AS count, has_bank_balance AS bank FROM account_balances ORDER BY account_id").all();
+
+    beforeEach(() => {
+        db = before(balancePoints);
+        db.exec(`
+            INSERT INTO bank_connections (id, name, connector, bank_name, icon, color, created_at) VALUES (1, 'Bank', 'fints', 'Bank', 'landmark', 'blue', '${T0}');
+            INSERT INTO accounts (id, connection_id, external_id, kind, name, icon, color, position, opening_balance, created_at) VALUES
+                -- a bank account whose opening balance leads to the bank's balance plus its pending booking
+                (1, 1, 'G', 'giro', 'Giro', 'landmark', 'blue', 0, 1320, '${T0}'),
+                -- a bank account the bank sends no balance for
+                (2, 1, 'H', 'credit_card', 'Karte', 'landmark', 'blue', 1, NULL, '${T0}'),
+                (3, NULL, NULL, 'other', 'Bargeld', 'wallet', 'teal', 2, 500, '${T0}'),
+                (4, NULL, NULL, 'other', 'Dose', 'wallet', 'teal', 3, NULL, '${T0}'),
+                -- an opening balance a deleted pending booking left behind: the bank's balance counts now
+                (5, 1, 'J', 'savings', 'Tagesgeld', 'landmark', 'blue', 4, 999, '${T0}'),
+                (6, NULL, NULL, 'other', 'Weg', 'wallet', 'teal', 5, 0, '${T0}');
+            DELETE FROM accounts WHERE id = 6;
+            INSERT INTO balance_history (account_id, day, amount, fetched_at) VALUES
+                (1, '2026-11-01', 900, '2026-11-01T08:00:00Z'), (1, '2026-11-02', 990, '2026-11-02T08:00:00Z'), (3, '2026-09-01', 400, '2026-09-01T08:00:00Z');
+            INSERT INTO balances (account_id, amount, currency, booked_at, pending, available, credit_line, fetched_at) VALUES
+                (1, 1000, 'EUR', '2026-11-02', -50, 2000, 1000, '2026-11-02T08:00:00Z'),
+                (5, 200, 'EUR', NULL, NULL, NULL, NULL, '2026-11-03T09:00:00Z');
+        `);
+        book(1, 1, -300, "bank");
+        book(2, 1, -50, "bank", "pending");
+        book(3, 1, -20, "manual");
+        book(4, 2, 70, "bank");
+        book(5, 3, 10, "manual");
+        applyMigration(db, balancePoints);
+    });
+    afterEach(() => db.close());
+
+    it("takes over each day of the bank's balance, the newest with all it holds", () => {
+        expect(db.prepare("SELECT name FROM sqlite_master WHERE name IN ('balances', 'balance_history')").all()).toEqual([]);
+        expect(db.prepare("SELECT account_id AS id, day, amount, currency, pending, available, credit_line, fetched_at FROM balance_points ORDER BY account_id, day").all()).toEqual([
+            { id: 1, day: "2026-11-01", amount: 900, currency: "EUR", pending: null, available: null, credit_line: null, fetched_at: "2026-11-01T08:00:00Z" },
+            { id: 1, day: "2026-11-02", amount: 1000, currency: "EUR", pending: -50, available: 2000, credit_line: 1000, fetched_at: "2026-11-02T08:00:00Z" },
+            { id: 3, day: "2026-09-01", amount: 400, currency: "EUR", pending: null, available: null, credit_line: null, fetched_at: "2026-09-01T08:00:00Z" },
+            { id: 5, day: "2026-11-03", amount: 200, currency: "EUR", pending: null, available: null, credit_line: null, fetched_at: "2026-11-03T09:00:00Z" },
+        ]);
+        // Never behind the history's counter (an upsert may take a number of its own)
+        expect((db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'balance_points'").get() as { seq: number }).seq).toBeGreaterThanOrEqual(4);
+    });
+
+    it("reads the balance: the bank's plus pending bookings, offline the opening balance plus bookings", () => {
+        expect(balances()).toEqual([
+            { id: 1, balance: 950, opening: 1320, pending: -50, n: 1, count: 3, bank: 1 },
+            { id: 2, balance: 70, opening: null, pending: 0, n: 0, count: 1, bank: 0 },
+            { id: 3, balance: 510, opening: 500, pending: 0, n: 0, count: 1, bank: 0 },
+            { id: 4, balance: 0, opening: 0, pending: 0, n: 0, count: 0, bank: 0 },
+            { id: 5, balance: 200, opening: 200, pending: 0, n: 0, count: 0, bank: 1 },
+        ]);
+        expect(db.prepare("SELECT id, opening_balance AS opening FROM accounts ORDER BY id").all()).toEqual([
+            { id: 1, opening: null },
+            { id: 2, opening: null },
+            { id: 3, opening: 500 },
+            { id: 4, opening: 0 },
+            { id: 5, opening: null },
+        ]);
+    });
+
+    it("keeps the opening balance to offline accounts, the ids, and the points with their account", () => {
+        expect(() => db.exec("UPDATE accounts SET opening_balance = 1 WHERE id = 1")).toThrow(/CHECK/);
+        expect(() => db.exec(`INSERT INTO accounts (kind, name, icon, color, position, created_at) VALUES ('other', 'Neu', 'wallet', 'teal', 6, '${T0}')`)).toThrow(/CHECK/);
+        expect(db.prepare(`INSERT INTO accounts (kind, name, icon, color, position, opening_balance, created_at) VALUES ('other', 'Neu', 'wallet', 'teal', 6, 0, '${T0}')`).run().lastInsertRowid).toBe(7);
+        expect(() => db.exec("INSERT INTO balance_points (account_id, day, amount, currency, fetched_at) VALUES (1, '2026-11-02', 1, 'EUR', 'x')")).toThrow(/UNIQUE/);
+        db.exec("DELETE FROM transactions WHERE account_id = 1; DELETE FROM transaction_records WHERE account_id = 1; DELETE FROM accounts WHERE id = 1");
+        expect(db.prepare("SELECT count(*) AS n FROM balance_points WHERE account_id = 1").get()).toEqual({ n: 0 });
     });
 });

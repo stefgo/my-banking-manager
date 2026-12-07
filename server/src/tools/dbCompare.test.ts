@@ -43,7 +43,7 @@ function fill(db: Db): void {
         INSERT INTO account_groups (id, parent_id, name, icon, color, position) VALUES (5, NULL, 'Bank', 'folder', 'blue', 0);
         INSERT INTO accounts (id, connection_id, external_id, kind, name, icon, color, position, created_at, opening_balance, group_id) VALUES
             (1, 1, 'G', 'giro', '${SECRET_NAME}', 'landmark', 'red', 0, '${T0}', NULL, 5),
-            (2, 2, 'P', 'giro', 'PayPal', 'wallet', 'blue', 1, '${T0}', NULL, NULL),
+            (2, 2, 'P', 'giro', 'PayPal', 'wallet', 'blue', 1, '${T0}', 300, NULL),
             (3, NULL, NULL, 'other', 'Bargeld', 'wallet', 'teal', 2, '${T0}', 0, NULL);
         UPDATE accounts SET transactions_fetched_at = '${T0}', orders_fetched_at = '${T0}' WHERE id = 1;
         UPDATE accounts SET refetch_all = 1 WHERE id = 2;
@@ -83,6 +83,10 @@ function fill(db: Db): void {
             (2, 2, 5, '[]', 8, 'credit', 'rejected', 'user', '["source", "repayment", "refund:7"]', 700, 1, '${T0}', '${T0}');
         UPDATE transactions SET counter_match_id = 1 WHERE id = 6;
         INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) VALUES (3, 1, -2000, 'rule', 1);
+        -- PayPal: two days of the bank's balance, the last fetch on a day of its own; opening balance 300
+        -- plus its bookings (700) is the bank's 1000
+        INSERT INTO balance_history (account_id, day, amount, fetched_at) VALUES (2, '2026-10-31', 900, '2026-10-31T08:00:00Z'), (2, '2026-11-01', 950, '2026-11-01T08:00:00Z');
+        INSERT INTO balances (account_id, amount, currency, booked_at, pending, available, credit_line, fetched_at) VALUES (2, 1000, 'EUR', '2026-11-02', NULL, 1000, NULL, '2026-11-02T08:00:00Z');
     `);
 }
 
@@ -109,7 +113,18 @@ describe("db-compare in memory", () => {
         expect(lines.filter((l) => l.startsWith("!"))).toEqual([]);
         expect(lines.at(-1)).toBe("Alles gleich.");
         // Every part read something, and the tables both states have are compared too
-        for (const title of ["Buchungen und Summe je Konto", "Buchungen mit ihrem Datensatz", "Abrufzustand der Konten", "Bank der Bankzugänge", "Zustimmungen bei der Bank", "Entscheidungen des Zuordners", "Verknüpfungen der Buchungen", "Regeln"]) {
+        for (const title of [
+            "Buchungen und Summe je Konto",
+            "Buchungen mit ihrem Datensatz",
+            "Abrufzustand der Konten",
+            "Bank der Bankzugänge",
+            "Zustimmungen bei der Bank",
+            "Entscheidungen des Zuordners",
+            "Verknüpfungen der Buchungen",
+            "Regeln",
+            "Saldo und Anfangssaldo je Konto",
+            "Saldo der Bank je Tag",
+        ]) {
             expect(section(sections, title).lines.reduce((n, l) => n + l.rows, 0)).toBeGreaterThan(0);
         }
         expect(section(sections, "Tabelle transactions").lines.map((l) => l.part)).toEqual(["Konto 1", "Konto 2", "Konto 3"]);
@@ -156,6 +171,7 @@ describe("db-compare in memory", () => {
                     DELETE FROM rule_refs WHERE group_id = 5;
                     UPDATE transactions SET amount = amount + 1 WHERE id = 9;
                     DELETE FROM transaction_categories;
+                    UPDATE balance_points SET amount = amount + 1 WHERE day = '2026-10-31';
                 `),
         });
         try {
@@ -175,7 +191,10 @@ describe("db-compare in memory", () => {
             expect(off("Tabelle transactions")).toEqual([{ part: "Konto 1", rows: 5, differences: 1 }]);
             expect(off("Tabelle transaction_categories")).toEqual([{ part: "", rows: 1, differences: 1 }]);
             expect(off("Tabelle bank_login_accounts")).toEqual([{ part: "", rows: 2, differences: 1 }]);
-            expect(formatCompare(sections).at(-1)).toBe("13 Abweichungen insgesamt.");
+            // Konto 1 has no balance of the bank: its balance is the sum of its bookings
+            expect(off("Saldo und Anfangssaldo je Konto")).toEqual([{ part: "Konto 1", rows: 1, differences: 1 }]);
+            expect(off("Saldo der Bank je Tag")).toEqual([{ part: "Konto 2", rows: 4, differences: 1 }]);
+            expect(formatCompare(sections).at(-1)).toBe("15 Abweichungen insgesamt.");
         } finally {
             migrations.pop();
         }

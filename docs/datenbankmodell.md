@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0043-transaction-records`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0044-balance-points`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -9,9 +9,9 @@ Stand: Schema nach Migration `0043-transaction-records`. Maßgeblich bleibt der 
 | --- | --- |
 | Datenbank | SQLite über better-sqlite3-multiple-ciphers |
 | Verschlüsselung | die ganze Datei samt WAL, SQLCipher-kompatibel (AES-256 + HMAC) |
-| Tabellen | 39, davon `migrations` für Umzug |
-| Views | 3: `counter_sides`, `transactions_full`, `live_transactions` |
-| Migrationen | 43 |
+| Tabellen | 38, davon `migrations` für Umzug |
+| Views | 4: `counter_sides`, `transactions_full`, `live_transactions`, `account_balances` |
+| Migrationen | 44 |
 
 ## Speicher und Schlüssel
 
@@ -67,7 +67,7 @@ Klick auf das Bild öffnet es in voller Größe.
 | Leer oder NULL | Neue Textspalten sind `NOT NULL DEFAULT ''`. NULL nur, wo „fehlt“ und „leer“ etwas anderes bedeuten; das steht dann in der Beschreibung. |
 | Symbole und Farben | `icon` und `color` sind Namen aus `shared/src/symbols.ts` bzw. der Palette (`violet`, `teal`, `neutral` …), keine Farbwerte. |
 | Reihenfolge | `position` ordnet Geschwister in Bäumen und Listen (Gruppen, Konten, Kategorien, Regeln, Karten). |
-| Views und Trigger | Views nur zum Lesen: `transactions_full` und `live_transactions` setzen eine Buchung aus ihren zwei Zeilen zusammen und sind der Weg, auf dem die Dienste Buchungen lesen; `counter_sides` ist eine Lesehilfe für Abfragen von Hand. Geschrieben wird immer in die Tabellen. Keine Trigger: Was ein Index nicht ausdrücken kann, sichert genau ein Modul im Server, über das jede Änderung läuft (`bookingstore.ts`, `linkstore.ts`, `fundingstore.ts`, `syncstate.ts`, …), und ein Test sucht nach anderen Schreibstellen. Baut eine Migration eine Tabelle neu, die eine View liest, legt sie die View neu an. |
+| Views und Trigger | Views nur zum Lesen: `transactions_full` und `live_transactions` setzen eine Buchung aus ihren zwei Zeilen zusammen und sind der Weg, auf dem die Dienste Buchungen lesen, `account_balances` liefert den Saldo der Konten; `counter_sides` ist eine Lesehilfe für Abfragen von Hand. Geschrieben wird immer in die Tabellen. Keine Trigger: Was ein Index nicht ausdrücken kann, sichert genau ein Modul im Server, über das jede Änderung läuft (`bookingstore.ts`, `linkstore.ts`, `fundingstore.ts`, `syncstate.ts`, …), und ein Test sucht nach anderen Schreibstellen. Baut eine Migration eine Tabelle neu, die eine View liest, legt sie die View neu an. |
 | Kennungen | `INTEGER PRIMARY KEY AUTOINCREMENT`: Die Kennung einer gelöschten Zeile kommt nie wieder, auch nicht für einen Client, der sie noch kennt. Ausnahmen: `activity_log` (dort wird nie gelöscht) und `uncategorized_slot` (feste Kennung); geprüft in `migrations.test.ts`. |
 
 ## Tabellen
@@ -303,7 +303,11 @@ Ein Abruf bei der Bank: wann, durch wen, mit welchem Ergebnis.
 
 ### Konten
 
-Ein Konto mit Bankzugang heißt Bankkonto, eines ohne Offline-Konto. Die Art (kind) sagt, was ein Konto ist, nicht woher es kommt. Der angezeigte Saldo ist opening_balance plus die Summe aller nicht gelöschten Buchungen.
+Ein Konto mit Bankzugang heißt Bankkonto, eines ohne Offline-Konto. Die Art (kind) sagt, was ein
+Konto ist, nicht woher es kommt. Den angezeigten Saldo liest die View
+[`account_balances`](#account_balances), *seit 0044*. Bei einem Bankkonto ist er der neueste Saldo
+der Bank plus seine vorgemerkten Buchungen der Bank, bei einem Offline-Konto `opening_balance` plus
+alle nicht gelöschten Buchungen. Liefert die Bank keinen Saldo, ist es die Summe der Buchungen.
 
 #### `accounts`
 
@@ -325,7 +329,7 @@ Ein Konto: Girokonto, Sparkonto, Kreditkarte, Darlehen, PayPal oder ein selbst g
 | `color` | TEXT | `NOT NULL` |  |
 | `position` | INTEGER | `NOT NULL` | Reihenfolge innerhalb der Gruppe. |
 | `hidden` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | Ausgeblendet. |
-| `opening_balance` | INTEGER |  | Saldo vor der ersten Buchung, in Cent. Bei Bankkonten so gesetzt, dass die Buchungen zum gemeldeten Saldo führen. |
+| `opening_balance` | INTEGER |  | Saldo vor der ersten Buchung, in Cent; nur bei Offline-Konten, dort immer gesetzt. Bankkonten haben keinen (*seit 0044*; vorher so gesetzt, dass die Buchungen zum Saldo der Bank führen). Wird ein Bankkonto zum Offline-Konto, ist es der letzte Saldo der Bank minus die Buchungen. |
 | `created_at` | TEXT | `NOT NULL` |  |
 | `info_attributes` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, value }]: eigene Angaben, z. B. Vertragsnummer. |
 | `info_notes` | TEXT | `NOT NULL` `DEFAULT ''` | Freie Notizen. |
@@ -336,6 +340,7 @@ Ein Konto: Girokonto, Sparkonto, Kreditkarte, Darlehen, PayPal oder ein selbst g
 **Bedingungen:**
 
 - (connection_id IS NULL) = (external_id IS NULL): eine Kennung genau dann, wenn ein Bankzugang besteht
+- (connection_id IS NULL) = (opening_balance IS NOT NULL): ein Anfangssaldo genau dann, wenn es ein Offline-Konto ist (*seit 0044*)
 
 **Indizes:**
 
@@ -370,45 +375,47 @@ Baum der Kontogruppen in der Seitenleiste, beliebig tief.
 | `info_notes` | TEXT | `NOT NULL` `DEFAULT ''` |  |
 | `info_dates` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, date, amount }], wie bei `accounts`. *Seit 0025.* |
 
-#### `balances`
+#### `balance_points`
 
-Der zuletzt von der Bank gemeldete Saldo, ein Eintrag je Konto. Jeder Abruf überschreibt ihn; die
-früheren Werte stehen in [`balance_history`](#balance_history).
-
-| Spalte | Typ | Regeln | Bedeutung |
-| --- | --- | --- | --- |
-| `account_id` | INTEGER | `PK` `→ accounts CASCADE` |  |
-| `amount` | INTEGER | `NOT NULL` | Gebuchter Saldo in Cent. |
-| `currency` | TEXT | `NOT NULL` |  |
-| `booked_at` | TEXT |  | Stichtag des Saldos. |
-| `pending` | INTEGER |  | Summe der vorgemerkten Umsätze. |
-| `available` | INTEGER |  | Verfügbarer Betrag. |
-| `credit_line` | INTEGER |  | Kreditlinie. |
-| `fetched_at` | TEXT | `NOT NULL` |  |
-
-#### `balance_history`
-
-Der gebuchte Saldo der Bank je Konto und Tag, *seit 0029*. Jeder Abruf mit Saldo schreibt den Wert
-des Tages; ruft MBM am selben Tag noch einmal ab, gilt der letzte Abruf. Die Migration übernimmt den
-Wert aus `balances` als ersten Eintrag. Wird ein Konto zum Offline-Konto, bleibt die Historie. Aus ihr
+Der gebuchte Saldo der Bank je Konto und Tag, *seit 0044*; vorher `balances` (der letzte Wert) und
+`balance_history` (seit 0029, je Tag nur der Betrag). Jeder Abruf mit Saldo schreibt den Wert des
+Tages; ruft MBM am selben Tag noch einmal ab, gilt der letzte Abruf. Der Eintrag des neuesten Abrufs
+(`fetched_at`) ist der Saldo der Bank, aus dem [`account_balances`](#account_balances) den Saldo
+eines Bankkontos liest. Wird ein Konto zum Offline-Konto, bleiben die Einträge als Verlauf. Aus ihnen
 rechnet MBM den Abgleich mit dem Saldo der Bank (Abschnitte zwischen zwei Tagen) und das Merkmal M5
 des Zuordners.
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
-| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` | Aus 0044: die Kennung aus `balance_history`. |
 | `account_id` | INTEGER | `NOT NULL` `→ accounts CASCADE` | Mit `day` eindeutig. |
 | `day` | TEXT | `NOT NULL` | Tag des Saldos: der Stichtag der Bank, sonst der Tag des Abrufs. |
-| `amount` | INTEGER | `NOT NULL` | Gebuchter Saldo in Cent, wie `balances.amount`. |
+| `amount` | INTEGER | `NOT NULL` | Gebuchter Saldo in Cent. |
+| `currency` | TEXT | `NOT NULL` |  |
+| `pending` | INTEGER |  | Summe der vorgemerkten Umsätze, wenn die Bank sie meldet. Bei Einträgen aus `balance_history` NULL. |
+| `available` | INTEGER |  | Verfügbarer Betrag, ebenso. |
+| `credit_line` | INTEGER |  | Kreditlinie, ebenso. |
 | `fetched_at` | TEXT | `NOT NULL` | Der Abruf, der den Wert lieferte. |
 
-### Buchungen
+**Indizes:**
 
-Eine Buchung besteht seit 0043 aus zwei Zeilen: `transaction_records` hält, was die Quelle geliefert
-hat (Bank, Datei, der Benutzer oder MBM selbst), `transactions` die Buchung, die zählt, mit allem, was
-der Benutzer mit ihr tut. Alles, was an einer Buchung hängt (Kategorien, Verknüpfungen, Entscheidungen
-des Zuordners, Änderungen), verweist auf `transactions.id`. Die Dienste lesen beides zusammen über die
-View `transactions_full`.
+- `bp_account_day UNIQUE (account_id, day)`
+- `bp_account_fetched (account_id, fetched_at)`: der neueste Abruf je Konto
+
+#### `account_balances`
+
+View, *seit 0044*: je Konto eine Zeile mit dem Saldo, wie MBM ihn zeigt. Die Dienste lesen Saldo,
+Anfangssaldo und Anzahlen der Konten hier.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `account_id` | INTEGER |  | `accounts.id` |
+| `balance` | INTEGER |  | Bankkonto mit Saldo der Bank: der neueste Eintrag in `balance_points` plus die nicht gelöschten vorgemerkten Buchungen der Bank. Sonst `opening_balance` (fehlt er, 0) plus alle nicht gelöschten Buchungen. Was ein Benutzer oder MBM in einem Bankkonto bucht, ändert, löscht oder importiert, verschiebt also nur den Verlauf davor. |
+| `opening_balance` | INTEGER |  | Offline-Konto: `accounts.opening_balance`. Bankkonto mit Saldo der Bank: `balance` minus alle nicht gelöschten Buchungen; ohne: NULL. |
+| `pending_sum` | INTEGER |  | Summe der nicht gelöschten vorgemerkten Buchungen. |
+| `pending_count` | INTEGER |  | Ihre Anzahl. |
+| `transaction_count` | INTEGER |  | Anzahl der nicht gelöschten Buchungen. |
+| `has_bank_balance` | INTEGER |  | 1: ein Bankkonto mit Saldo der Bank. Nur dort bucht der Zuordner und lässt sich ein Umsatz ausgleichen. |
 
 #### `transactions`
 
@@ -1056,7 +1063,7 @@ Die Löschregeln der Fremdschlüssel, nach dem Gelöschten geordnet. SQLite prü
 | --- | --- | --- | --- |
 | Benutzer | `devices`, `user_settings`, `dashboard_cards`, `bank_logins` (und deren `bank_login_accounts` und `bank_consents`), `transaction_unread` | `imports.user_id`, `transactions.created_by`, `funding_decisions.user_id`, `activity_log.user_id`, `sync_runs.user_id`, `transfers.created_by` | Namen bleiben in `activity_log.user_name` und `transfers.created_by_name`. |
 | Bankzugang | `fints_connections` oder `psd2_connections`, `bank_logins` (und deren `bank_consents`), `bank_ignored_accounts`, `sync_runs` | – | Gesperrt, solange Konten daran hängen: `deleteConnection` löst sie vorher (dann Offline-Konten) oder löscht sie. |
-| Konto | `transactions` mit allem, was daran hängt, `transaction_records`, `account_sync_state`, `imports`, `balances`, `balance_history`, `funding_decisions` (mit Beteiligten und Verworfenem), `funding_settings`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers` | `sync_runs.account_id`, `transactions.counter_dropped_account_id` | Vorher löst `releaseRuleRefs` die Regeln: Das Konto geht aus ihrem Geltungsbereich, „Gegenbuchung anlegen“ dorthin entfällt. Ohne Aktion oder ohne Konto im Geltungsbereich wird eine Regel abgeschaltet. |
+| Konto | `transactions` mit allem, was daran hängt, `transaction_records`, `account_sync_state`, `imports`, `balance_points`, `funding_decisions` (mit Beteiligten und Verworfenem), `funding_settings`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers` | `sync_runs.account_id`, `transactions.counter_dropped_account_id` | Vorher löst `releaseRuleRefs` die Regeln: Das Konto geht aus ihrem Geltungsbereich, „Gegenbuchung anlegen“ dorthin entfällt. Ohne Aktion oder ohne Konto im Geltungsbereich wird eine Regel abgeschaltet. |
 | Buchung, endgültig | ihr Datensatz in `transaction_records` (durch `deleteBookings`, nicht durch eine Löschregel), `transaction_categories`, `transaction_edits`, `transaction_unread`, ihre `transaction_links`, ihre Zeilen in `funding_decision_members` und `funding_rejections` | `transfers.transaction_id` | Buchungen von Bank und Import löscht MBM nur weich (`deleted_at`); endgültig die von Hand angelegten und, auf Wunsch, weich gelöschte Import-Buchungen. |
 | Import | – | `transactions.import_id` | Die Buchungen bleiben. „Import rückgängig“ löscht sie im Dienst ausdrücklich. |
 | Kategorie | Unterkategorien, `transaction_categories` | `uncategorized_slot.parent_id` | Betroffene Buchungen stehen danach unter „Ohne Kategorie“. Vorher löst `releaseRuleRefs` die Regeln der Kategorie und ihrer Unterkategorien: Sie setzen die Zielkategorie oder keine; ohne Aktion wird eine Regel abgeschaltet. |
@@ -1116,6 +1123,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0041-transaction-links` | transaction_links und die View counter_sides: Paare, Rücklastschriften und bezahlte Zahlungen aus `transactions` übernommen, ein Paar als eine Zeile. Ein Paar, das nur eine Seite nennt, wird übernommen, wenn keine der beiden schon in einem anderen steht; von zwei Regeln an den Seiten gilt die der angelegten Seite. `transactions` verliert `counter_transaction_id`, `counter_created`, `counter_auto`, `counter_rule_id`, `counter_edited`, `paid_tx_id`, `paid_released`, `return_of_id` und das seit 0028 unbenutzte `funding_of_id` (neu gebaut). |
 | `0042-rule-definitions` | rules.definition und version: eine Regel als JSON-Dokument aus ihren Spalten, `rule_accounts` und `rule_groups`, geprüft mit dem Schema aus `shared`; passt eine Regel nicht, bricht die Migration ab. rules.updated_at. rule_refs: was jede Regel nennt, ohne Löschregel. `rule_accounts`, `rule_groups` und neun Spalten von `rules` samt Index `rules_create_account` entfallen. Am Verhalten ändert sich nichts. |
 | `0043-transaction-records` | transaction_records und die Views transactions_full und live_transactions: Was die Quelle zu einer Buchung geliefert hat, wird ein eigener Datensatz mit derselben Kennung; seine Herkunft unterscheidet zusätzlich angelegte Gegenbuchungen (`counter`), Buchungen des Zuordners (`matcher`) und den Saldo-Abgleich (`adjustment`). Betrag und Tag der Quelle kommen aus `original_amount` bzw. `original_booking_date`, wo gesetzt. `transactions` behält Kennung, Konto, `record_id`, Betrag und Tag, die zählen, Löschung, Urheber und den Hinweis auf eine gelöschte Gegenbuchung (neu gebaut); Salden und Kennungen bleiben. |
+| `0044-balance-points` | balance_points und die View account_balances: `balances` und `balance_history` werden eine Tabelle, der Eintrag aus `balances` kommt mit vorgemerkt, verfügbar und Kreditlinie auf seinen Tag. Der Saldo eines Bankkontos wird gelesen (neuester Saldo der Bank plus vorgemerkte Buchungen der Bank), nicht mehr über `opening_balance` nachgeführt: `opening_balance` wird bei Bankkonten NULL, bei Offline-Konten ohne Wert 0 (`accounts` neu gebaut, mit CHECK). Offline-Konten und Bankkonten ohne Saldo der Bank behalten ihren Saldo. |
 
 ## Diese Seite pflegen
 

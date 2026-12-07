@@ -165,7 +165,7 @@ describe("PSD2 bank access", () => {
         const raws = (t.vault.database.prepare("SELECT raw FROM transactions_full WHERE account_id = ? AND source = 'bank' ORDER BY booking_date").all(accountId) as { raw: string }[]).map((r) => JSON.parse(r.raw));
         expect(raws.map((r) => r.format)).toEqual(["enablebanking", "enablebanking", "enablebanking"]);
         expect(raws[0].data).toMatchObject({ status: "RJCT" });
-        expect(t.vault.database.prepare("SELECT amount FROM balances WHERE account_id = ?").get(accountId)).toEqual({ amount: 12345 });
+        expect(t.vault.database.prepare("SELECT p.amount FROM balance_points p WHERE p.account_id = ? ORDER BY p.fetched_at DESC, p.day DESC LIMIT 1").get(accountId)).toEqual({ amount: 12345 });
         const fetches = eb.calls.filter((c) => c.path.endsWith("/transactions"));
         expect(fetches[0]!.query).toEqual({ strategy: "longest" });
         expect(fetches[0]!.headers["psu-ip-address"]).toBe("127.0.0.1");
@@ -257,7 +257,7 @@ describe("several approvals at one PSD2 access", () => {
 
         const run = await syncDone({ connectionId: id });
         expect(run).toMatchObject({ status: "done", consentEndedAccounts: [], error: null });
-        expect(t.vault.database.prepare("SELECT account_id AS id, amount FROM balances ORDER BY account_id").all()).toEqual([{ id: first, amount: 12345 }, { id: second, amount: 5000 }]);
+        expect(t.vault.database.prepare("SELECT account_id AS id, amount FROM balance_points ORDER BY account_id").all()).toEqual([{ id: first, amount: 12345 }, { id: second, amount: 5000 }]);
         const conn = (await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]!;
         expect(conn.myLogin!.accountConsents.map((c) => c.accountId)).toEqual([first, second]);
     });
@@ -284,7 +284,7 @@ describe("several approvals at one PSD2 access", () => {
 
         const run = await syncDone({ connectionId: id });
         expect(run).toMatchObject({ status: "done", consentEndedAccounts: [first], missingAccounts: [], error: null });
-        expect(t.vault.database.prepare("SELECT account_id AS id FROM balances").all()).toEqual([{ id: second }]);
+        expect(t.vault.database.prepare("SELECT DISTINCT account_id AS id FROM balance_points").all()).toEqual([{ id: second }]);
         const login = (await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]!.myLogin!;
         expect(login.status).toBe("ready");
         const ended = login.accountConsents.find((c) => c.accountId === first)!;

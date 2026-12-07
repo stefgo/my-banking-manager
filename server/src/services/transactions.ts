@@ -26,7 +26,7 @@ import {
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, conflict, notFound } from "../http/errors.js";
-import { accountClosed, accountsInScope, balanceAt, getAccount, keepBankBalance, requireAccount, requireCounterTarget, requireOffline } from "./accounts.js";
+import { accountClosed, accountsInScope, balanceAt, getAccount, requireAccount, requireCounterTarget, requireOffline } from "./accounts.js";
 import { descendantIds, getSlot } from "./categories.js";
 import { queryTargets } from "./querytarget.js";
 import { clearEntry, entryOf, REFUND_IDS, setDecisionState, setEntry } from "./fundingstore.js";
@@ -493,7 +493,6 @@ export function createManual(db: Db, accountId: number, input: ManualInput, user
     );
     // Rules never run on a booking by hand by themselves
     if (input.categoryId != null) setCategory(db, id, input.categoryId, "manual");
-    keepBankBalance(db, accountId, input.amount);
     return getTransaction(db, id);
 }
 
@@ -543,7 +542,6 @@ export function updateTransaction(db: Db, id: number, input: Partial<ManualInput
         setCountingValues(db, id, amount, bookingDate);
         followCounter(db, tx, input);
     }
-    keepBankBalance(db, tx.accountId, (input.amount ?? tx.amount) - tx.amount);
     return getTransaction(db, id);
 }
 
@@ -587,8 +585,6 @@ function followCounter(db: Db, tx: Transaction, input: Partial<ManualInput>): vo
     if (paid && amount === before.amount) setBookingValues(db, tx.counterTransactionId, { amount });
     else setBookingValues(db, tx.counterTransactionId, { amount, booking_date: input.bookingDate ?? tx.bookingDate, value_date: input.bookingDate ?? tx.bookingDate });
     followAmount(db, tx.counterTransactionId, amount);
-    // In an account with a bank balance (PayPal, a settling booking) the balance stays the bank's
-    keepBankBalance(db, before.account_id, amount - before.amount);
 }
 
 /**
@@ -604,13 +600,11 @@ export function deleteTransaction(db: Db, id: number): Transaction {
     if (tx.source === "manual") {
         releaseCounter(db, tx);
         deleteBookings(db, [id]);
-        keepBankBalance(db, tx.accountId, -tx.amount);
         return tx;
     }
     releaseCounter(db, tx);
     db.prepare("UPDATE transactions SET deleted_at = ? WHERE id = ?").run(nowIso(), id);
     db.prepare("DELETE FROM transaction_unread WHERE transaction_id = ?").run(id);
-    keepBankBalance(db, tx.accountId, -tx.amount);
     return getTransaction(db, id);
 }
 
@@ -633,7 +627,6 @@ export function restoreTransaction(db: Db, id: number): Transaction {
     const tx = getTransaction(db, id);
     if (!tx.deletedAt) throw conflict("Dieser Umsatz ist nicht gelöscht.", "not_deleted");
     db.prepare("UPDATE transactions SET deleted_at = NULL WHERE id = ?").run(id);
-    keepBankBalance(db, tx.accountId, tx.amount);
     return getTransaction(db, id);
 }
 
@@ -708,7 +701,6 @@ function insertCounter(
         );
         insertCounterLink(db, { fromId: id, toId: tx.id, created: true, origin, ruleId });
         db.prepare("UPDATE transactions SET counter_dropped_at = NULL, counter_dropped_account_id = NULL WHERE id = ?").run(tx.id);
-        keepBankBalance(db, targetId, -tx.amount);
         return id;
     })();
 }
@@ -794,7 +786,7 @@ function settleBlocker(db: Db, tx: Transaction): SettleSkipReason | null {
     if (tx.amount === 0) return "zero";
     if (tx.counterTransactionId) return "has_counter";
     if (!db.prepare(`SELECT 1 FROM transactions t WHERE t.id = ? AND ${NOT_RETURNED}`).get(tx.id)) return "returned";
-    const account = db.prepare("SELECT closed_on, EXISTS (SELECT 1 FROM balances b WHERE b.account_id = accounts.id) AS bank FROM accounts WHERE id = ?").get(tx.accountId) as
+    const account = db.prepare("SELECT a.closed_on, b.has_bank_balance AS bank FROM accounts a JOIN account_balances b ON b.account_id = a.id WHERE a.id = ?").get(tx.accountId) as
         | { closed_on: string | null; bank: number }
         | undefined;
     if (!account?.bank) return "no_bank_balance";
@@ -814,7 +806,7 @@ function insertSettlement(db: Db, tx: Transaction, userId: number | null, catego
  * Settles a booking without evidence: the money came from a source MBM does not know, or went to
  * one. Books the opposite amount in the same account ("Unbekannt", "Ausgleich", on the day of the
  * booking) and links both. Only on an account with a bank balance, which stays the bank's: the
- * settling booking moves the amount out of the opening balance to its day. `categoryId` goes to the
+ * settling booking moves the amount in the history before its day. `categoryId` goes to the
  * settling booking only. Returns the settling booking.
  */
 export function settleWithUnknown(db: Db, txId: number, userId: number | null, categoryId: number | null): Transaction {
@@ -848,11 +840,9 @@ export function insertFundingEntry(db: Db, txId: number, kind: "credit" | "settl
 
 /** Takes away a booking of the matcher that no longer follows from its decisions; the balance stays the bank's. */
 export function removeFundingEntry(db: Db, entryId: number): void {
-    const row = db.prepare(`SELECT t.account_id, t.amount FROM transactions t WHERE t.id = ? AND ${entryOf("t")} IS NOT NULL`).get(entryId) as { account_id: number; amount: number } | undefined;
-    if (!row) return;
+    if (!db.prepare(`SELECT 1 FROM transactions t WHERE t.id = ? AND ${entryOf("t")} IS NOT NULL`).get(entryId)) return;
     separateCounter(db, entryId);
     deleteBookings(db, [entryId]);
-    keepBankBalance(db, row.account_id, -row.amount);
 }
 
 /**

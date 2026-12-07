@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addDaysIso, type ForecastResponse } from "@mbm/shared";
 import { createConnection } from "./services/bankaccess.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { makeBankAccount, setBankBalance } from "./testing/accounts.js";
 import { insertCounterLink, insertReturnLink } from "./services/linkstore.js";
 
 const TODAY = "2026-11-17";
@@ -53,8 +54,9 @@ describe("GET /api/stats/forecast", () => {
 
     it("leaves out settled bookings and their settling bookings", async () => {
         const wallet = await account("Wallet");
-        // A balance of the bank makes it an account that can settle
-        db().prepare("INSERT INTO balances (account_id, amount, currency, booked_at, fetched_at) VALUES (?, 100000, 'EUR', ?, ?)").run(wallet, TODAY, `${TODAY}T08:00:00Z`);
+        // A bank account with a balance of the bank can settle
+        makeBankAccount(db(), wallet);
+        setBankBalance(db(), wallet, 100000, TODAY);
         for (const id of monthly(wallet, "10", -4990, "STADTWERKE 4711", { creditor_id: "DE98ZZZ1", mandate_id: "M-1" })) expect((await api("POST", `/api/transactions/${id}/settle`, {})).status).toBe(200);
         expect(brief(await forecast())).toEqual([]);
     });
@@ -152,7 +154,7 @@ describe("GET /api/stats/forecast", () => {
 
         // As a bank account, fetched four days ago: these days are made up for
         const conn = createConnection(db(), { blz: "37050299", fintsUrl: "https://bank.example.invalid/fints", bankName: "B", color: "violet" }, null).id;
-        db().prepare("UPDATE accounts SET external_id = 'X1', connection_id = ? WHERE id = ?").run(conn, giro);
+        db().prepare("UPDATE accounts SET external_id = 'X1', connection_id = ?, opening_balance = NULL WHERE id = ?").run(conn, giro);
         db().prepare("INSERT INTO account_sync_state (account_id, transactions_fetched_at) VALUES (?, ?)").run(giro, new Date(2026, 10, 13, 8).toISOString());
         const stale = await forecast();
         expect(stale.asOf).toBe("2026-11-13");
