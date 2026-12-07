@@ -15,6 +15,10 @@ an, und Scrollen blendet den Kopf wieder aus.
 
 *Die Umsätze eines Kontos. Vorgemerkte stehen oben, darunter die gebuchten nach Tagen mit Tagessumme und Saldo.*
 
+Bucht die Bank einen vorgemerkten Umsatz, bleibt er derselbe Umsatz: Kategorie, Verknüpfungen, die
+Herkunft der Zahlung und offene Details bleiben. Schickt die Bank einen vorgemerkten Umsatz nicht
+mehr, verschwindet er.
+
 Den Saldo zeigen die Tage ohne Suche und Filter und wenn nur ein Zeitraum gewählt ist. Mit einer
 Suche, einer Kategorie, einer Richtung oder einer Auswertung steht dort nur die Tagessumme der
 gefundenen Umsätze, denn sie ergeben den Saldo nicht. Auch bei einer Kategorie gibt es keinen; ein Saldo gehört zu Konten.
@@ -120,6 +124,8 @@ Hast du unter [Einstellungen → Profil](einstellungen.md#profil) **Technische W
 eingeschaltet, steht unter „Originaldaten“ der Abschnitt **Technische Werte**. Aufgeklappt zeigt er
 alles, was MBM zu der Buchung gespeichert hat, mit den Namen der Datenbank: jede Spalte, auch leere
 („leer“) und nicht gesetzte („NULL“), etwa Kennung, Fingerprint, End-to-End-ID und wann MBM die Buchung zuerst gesehen hat.
+`amount` und `booking_date` sind die Werte, die zählen, `bank_amount` und `bank_date` die der Bank,
+der Datei oder deiner Eingabe; `record_source` sagt, wer die Buchung geliefert hat.
 Darunter steht `raw`: was die Bank oder die CSV-Datei zu der Buchung geliefert hat, unverändert und
 mit dem Format, in dem es kam. Bei PSD2 (etwa PayPal) ist das der Umsatz, wie Enable Banking ihn
 schickt, bei FinTS die Zeilen `:61:` und `:86:` aus MT940, der Eintrag aus camt oder die Angaben der
@@ -129,7 +135,7 @@ importierte und von Hand erfasste Buchungen haben keins. Bei ausgeblendeten Betr
 unscharf, denn es enthält auch den Betrag. Es folgen die Anteile an Kategorien und was du oder eine
 Regel an Gegenseite und Zweck geändert habt. **Als JSON kopieren** legt alles in
 die Zwischenablage. Ändern lässt sich hier nichts. Die Bedeutung der Spalten steht im
-[Datenbankmodell](../datenbankmodell.md#transactions).
+[Datenbankmodell](../datenbankmodell.md#transactions_full).
 
 ## Buchungen erfassen, ändern und löschen
 

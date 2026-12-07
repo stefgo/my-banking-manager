@@ -109,7 +109,7 @@ describe("db-compare in memory", () => {
         expect(lines.filter((l) => l.startsWith("!"))).toEqual([]);
         expect(lines.at(-1)).toBe("Alles gleich.");
         // Every part read something, and the tables both states have are compared too
-        for (const title of ["Buchungen und Summe je Konto", "Abrufzustand der Konten", "Bank der Bankzugänge", "Zustimmungen bei der Bank", "Entscheidungen des Zuordners", "Verknüpfungen der Buchungen", "Regeln"]) {
+        for (const title of ["Buchungen und Summe je Konto", "Buchungen mit ihrem Datensatz", "Abrufzustand der Konten", "Bank der Bankzugänge", "Zustimmungen bei der Bank", "Entscheidungen des Zuordners", "Verknüpfungen der Buchungen", "Regeln"]) {
             expect(section(sections, title).lines.reduce((n, l) => n + l.rows, 0)).toBeGreaterThan(0);
         }
         expect(section(sections, "Tabelle transactions").lines.map((l) => l.part)).toEqual(["Konto 1", "Konto 2", "Konto 3"]);
@@ -171,10 +171,11 @@ describe("db-compare in memory", () => {
             ]);
             expect(off("Regeln")).toEqual([{ part: "", rows: 2, differences: 2 }]);
             expect(off("Buchungen und Summe je Konto")).toEqual([{ part: "Konto 1", rows: 1, differences: 1 }]);
+            expect(off("Buchungen mit ihrem Datensatz")).toEqual([{ part: "Konto 1", rows: 5, differences: 1 }]);
             expect(off("Tabelle transactions")).toEqual([{ part: "Konto 1", rows: 5, differences: 1 }]);
             expect(off("Tabelle transaction_categories")).toEqual([{ part: "", rows: 1, differences: 1 }]);
             expect(off("Tabelle bank_login_accounts")).toEqual([{ part: "", rows: 2, differences: 1 }]);
-            expect(formatCompare(sections).at(-1)).toBe("12 Abweichungen insgesamt.");
+            expect(formatCompare(sections).at(-1)).toBe("13 Abweichungen insgesamt.");
         } finally {
             migrations.pop();
         }

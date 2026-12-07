@@ -85,7 +85,7 @@ interface RunRow extends BookingRow {
 
 const RUN_SELECT = `SELECT t.id, t.account_id, t.booking_date, ${BANK_DAY} AS bank_date, t.amount, t.counterparty_name, t.ultimate_party, t.counterparty_iban, t.remittance,
     t.booking_text, t.reference, t.mandate_id, t.creditor_id, t.source, t.status, t.fingerprint, ${returnOf("t")} AS return_of_id, ${counterOf("t")} AS counter_id,
-    ${RETURNED} AS returned, NULL AS category_id FROM transactions t`;
+    ${RETURNED} AS returned, NULL AS category_id FROM transactions_full t`;
 
 /** Prepares bookings for the rules; accounts, groups and categories are loaded once. */
 export function ruleBookings(db: Db): (row: BookingRow) => RuleBooking {
@@ -314,7 +314,7 @@ function paidProbe(db: Db, hit: RuleResult, row: RunRow): RuleCounterMatch | nul
     if (!hit.paid) return { matches: 0, other: null };
     const found = paidFinds(db, { accountId: hit.create.accountId, amount: -row.amount, day: row.bank_date ?? row.booking_date }, hit.paid);
     if (found.length !== 1) return { matches: found.length, other: null };
-    const p = db.prepare("SELECT id, account_id, booking_date, amount, counterparty_name, ultimate_party, remittance FROM transactions WHERE id = ?").get(found[0]) as {
+    const p = db.prepare("SELECT id, account_id, booking_date, amount, counterparty_name, ultimate_party, remittance FROM transactions_full WHERE id = ?").get(found[0]) as {
         id: number;
         account_id: number;
         booking_date: string;
@@ -633,11 +633,11 @@ interface CounterRow {
 export function linkPaidCounters(db: Db, maxAgeDays: number | null, today = todayIso()): Set<number> {
     const rows = db
         .prepare(
-            `SELECT c.id, c.account_id, c.amount, o.id AS origin_id, COALESCE(o.original_booking_date, o.booking_date) AS day, cl.rule_id AS rule_id
-             FROM transaction_links cl JOIN transactions c ON c.id = cl.from_id JOIN transactions o ON o.id = cl.to_id
+            `SELECT c.id, c.account_id, c.amount, o.id AS origin_id, o.bank_date AS day, cl.rule_id AS rule_id
+             FROM transaction_links cl JOIN transactions c ON c.id = cl.from_id JOIN transactions_full o ON o.id = cl.to_id
              WHERE cl.kind = 'counter' AND cl.created = 1 AND ${paidOf("c")} IS NULL AND cl.paid_released = 0 AND cl.edited = 0 AND c.deleted_at IS NULL AND o.deleted_at IS NULL
                  AND cl.rule_id IN (SELECT r.id FROM rules r WHERE ${searchesPayment("r")})
-                 AND (? IS NULL OR COALESCE(o.original_booking_date, o.booking_date) >= date(?, ?))
+                 AND (? IS NULL OR o.bank_date >= date(?, ?))
              ORDER BY c.id`,
         )
         .all(maxAgeDays, today, `-${maxAgeDays ?? 0} days`) as CounterRow[];

@@ -49,7 +49,8 @@ const tables: Box[] = [
 
     table("transactions", 4, R2, "d-tx", ["→ users"]),
     table("transaction_links", 4, R5, "d-tx", ["→ transactions (from_id,", "to_id), rules"]),
-    table("imports", 4, R3, "d-tx", ["→ users"]),
+    table("transaction_records", 4, R3, "d-tx", ["→ accounts"]),
+    table("imports", 5, R4, "d-tx", ["→ users, accounts"]),
     table("transaction_edits", 5, R1, "d-tx"),
     table("transaction_unread", 5, R3, "d-tx", ["→ users"]),
 
@@ -87,8 +88,8 @@ const references: Edge[] = [
     { from: "accounts", to: "account_groups", style: "setnull" },
     { from: "balances", to: "accounts" },
     { from: "transactions", to: "accounts" },
-    { from: "transactions", to: "imports", style: "setnull" },
-    { from: "imports", to: "accounts" },
+    { from: "transactions", to: "transaction_records", style: "restrict" },
+    { from: "transaction_records", to: "imports", style: "setnull" },
     { from: "transfers", to: "accounts" },
     { from: "transfers", to: "standing_orders", style: "logical", label: "order_id", dx: 30, anchor: "start" },
     { from: "transfers", to: "scheduled_transfers", style: "logical" },

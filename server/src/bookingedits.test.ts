@@ -27,7 +27,7 @@ const list = async (query = "") => (await api<TransactionList>("GET", `/api/tran
 const balance = async () => (await api<Account[]>("GET", "/api/accounts")).body.find((a) => a.id === accountId)!.balance;
 const balanceAt = async (date: string) =>
     (await api<{ points: { date: string; balance: number }[] }>("GET", `/api/stats/series?scope=account:${accountId}&from=${date}&to=${date}`)).body.points.find((p) => p.date === date)?.balance;
-const rowCount = () => (t.vault.database.prepare("SELECT count(*) AS n FROM transactions WHERE account_id = ?").get(accountId) as { n: number }).n;
+const rowCount = () => (t.vault.database.prepare("SELECT count(*) AS n FROM transactions_full WHERE account_id = ?").get(accountId) as { n: number }).n;
 
 beforeEach(async () => {
     t = await createTestApp();

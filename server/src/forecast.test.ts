@@ -1,3 +1,4 @@
+import { insertTestBooking } from "./testing/bookings.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addDaysIso, type ForecastResponse } from "@mbm/shared";
 import { createConnection } from "./services/bankaccess.js";
@@ -30,8 +31,7 @@ const setIban = (id: number, iban: string) => db().prepare("UPDATE accounts SET 
 /** Columns not given take what a fetched booking without details has. */
 function book(accountId: number, date: string, amount: number, name: string, over: Record<string, string | number | null> = {}): number {
     const row: Record<string, string | number | null> = { account_id: accountId, booking_date: date, amount, counterparty_name: name, status: "booked", first_seen_at: `${date}T10:00:00.000Z`, source: "import", ...over };
-    const keys = Object.keys(row);
-    return Number(db().prepare(`INSERT INTO transactions (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")})`).run(...Object.values(row)).lastInsertRowid);
+    return insertTestBooking(db(), row);
 }
 const monthly = (accountId: number, day: string, amount: number, name: string, over: Record<string, string | number | null> = {}, months = ["2026-08", "2026-09", "2026-10", "2026-11"]) =>
     months.map((m) => book(accountId, `${m}-${day}`, amount, name, over));
@@ -78,7 +78,7 @@ describe("GET /api/stats/forecast", () => {
         const deleted = monthly(giro, "10", -4990, "Gelöscht");
         db().prepare("UPDATE transactions SET deleted_at = '2026-11-17T10:00:00Z' WHERE id = ?").run(deleted[1]!);
         for (const id of monthly(giro, "11", -3000, "Zurück")) insertReturnLink(db(), book(giro, "2026-11-12", 3000, "Zurück", { is_return: 1 }), id);
-        monthly(giro, "12", -100, "Saldo-Abgleich", { source: "manual" });
+        monthly(giro, "12", -100, "Saldo-Abgleich", { source: "adjustment" });
         expect((await forecast()).items).toEqual([]);
     });
 
@@ -98,7 +98,7 @@ describe("GET /api/stats/forecast", () => {
         const giro = await account("Giro");
         const cash = await account("Bargeld");
         for (const id of monthly(giro, "10", -20000, "Automat")) {
-            const date = (db().prepare("SELECT booking_date AS d FROM transactions WHERE id = ?").get(id) as { d: string }).d;
+            const date = (db().prepare("SELECT booking_date AS d FROM transactions_full WHERE id = ?").get(id) as { d: string }).d;
             const other = book(cash, date, 20000, "Giro", { source: "manual" });
             insertCounterLink(db(), { fromId: id, toId: other, created: false, origin: "user", ruleId: null });
         }

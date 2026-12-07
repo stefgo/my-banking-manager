@@ -60,8 +60,8 @@ text { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "L
 <path class="edge setnull" d="M540,366 L540,308.5" marker-end="url(#head-plain)"/>
 <path class="edge cascade" d="M723.3,302 L576.7,366" marker-end="url(#head-plain)"/>
 <path class="edge cascade" d="M671,382 L629,382" marker-end="url(#head-plain)"/>
-<path class="edge setnull" d="M760,404.5 L760,461.5" marker-end="url(#head-plain)"/>
-<path class="edge cascade" d="M711.5,461.5 L574.5,398" marker-end="url(#head-plain)"/>
+<path class="edge restrict" d="M760,404.5 L760,461.5" marker-end="url(#head-restrict)"/>
+<path class="edge setnull" d="M812.1,506.5 L927.9,556.5" marker-end="url(#head-plain)"/>
 <path class="edge cascade" d="M540,455 L540,398" marker-end="url(#head-plain)"/>
 <path class="edge logical" d="M540,513 L540,556.5" marker-end="url(#head-plain)"/>
 <path class="edge logical" d="M607.2,513 L707.9,556.5" marker-end="url(#head-plain)"/>
@@ -220,8 +220,14 @@ text { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "L
 <g class="d-tx">
 <rect class="box" x="671" y="461.5" width="178" height="45" rx="7"/>
 <rect class="stripe" x="671" y="461.5" width="5" height="45" rx="2"/>
-<text class="name" x="762" y="482" text-anchor="middle">imports</text>
-<text class="sub" x="762" y="496" text-anchor="middle">→ users</text>
+<text class="name" x="762" y="482" text-anchor="middle">transaction_records</text>
+<text class="sub" x="762" y="496" text-anchor="middle">→ accounts</text>
+</g>
+<g class="d-tx">
+<rect class="box" x="891" y="556.5" width="178" height="45" rx="7"/>
+<rect class="stripe" x="891" y="556.5" width="5" height="45" rx="2"/>
+<text class="name" x="982" y="577" text-anchor="middle">imports</text>
+<text class="sub" x="982" y="591" text-anchor="middle">→ users, accounts</text>
 </g>
 <g class="d-tx">
 <rect class="box" x="891" y="270" width="178" height="32" rx="7"/>

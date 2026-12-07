@@ -6,6 +6,8 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestApp, setUpSignedIn, type TestApp } from "../testing/testApp.js";
 import { insertCounterLink, insertPaidLink, markCounterEdited, removeCounterLink, removePaidLink } from "./linkstore.js";
+import { insertTestBooking } from "../testing/bookings.js";
+import { deleteBookings } from "./bookingstore.js";
 
 const NOW = "2026-11-01T00:00:00Z";
 let t: TestApp;
@@ -13,7 +15,7 @@ const db = () => t.vault.database;
 let account: number;
 
 const booking = (amount: number) =>
-    Number(db().prepare("INSERT INTO transactions (account_id, booking_date, amount, status, first_seen_at, source) VALUES (?, '2026-10-01', ?, 'booked', ?, 'bank')").run(account, amount, NOW).lastInsertRowid);
+    insertTestBooking(db(), { account_id: account, booking_date: "2026-10-01", amount, first_seen_at: NOW, source: "bank" });
 const pair = (fromId: number, toId: number, created = false) => insertCounterLink(db(), { fromId, toId, created, origin: "user", ruleId: null });
 const link = (fromId: number) => db().prepare("SELECT to_id AS t, edited AS e, paid_released AS r FROM transaction_links WHERE kind = 'counter' AND from_id = ?").get(fromId);
 
@@ -50,7 +52,7 @@ describe("links between bookings", () => {
         expect(removePaidLink(db(), made, true)).toBe(false);
         expect(link(made)).toEqual({ t: origin, e: 1, r: 1 });
         // A deleted booking takes its links along
-        db().prepare("DELETE FROM transactions WHERE id = ?").run(origin);
+        deleteBookings(db(), [origin]);
         expect(db().prepare("SELECT count(*) AS n FROM transaction_links WHERE ? IN (from_id, to_id)").get(made)).toEqual({ n: 0 });
     });
 

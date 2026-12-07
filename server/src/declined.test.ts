@@ -35,7 +35,7 @@ const tx = (bookingDate: string, amount: number, name: string, over: Record<stri
 });
 const fetched = (txs: ReturnType<typeof tx>[]) => applyFetch(db(), account, ConnectorTransaction.array().parse(txs), null, null);
 const list = async (q = "") => (await api<{ items: Transaction[] }>("GET", `/api/transactions?scope=all&range=all${q ? `&q=${encodeURIComponent(q)}` : ""}`)).body.items;
-const rows = () => db().prepare("SELECT counterparty_name AS name, status, deleted_at FROM transactions WHERE account_id = ? ORDER BY id").all(account) as { name: string; status: string; deleted_at: string | null }[];
+const rows = () => db().prepare("SELECT counterparty_name AS name, status, deleted_at FROM transactions_full WHERE account_id = ? ORDER BY id").all(account) as { name: string; status: string; deleted_at: string | null }[];
 
 beforeEach(async () => {
     t = await createTestApp();
@@ -90,9 +90,9 @@ describe("payment reported as rejected", () => {
 
     it("ignores the hint voided of older connectors and keeps nothing else as a mark", async () => {
         fetched([tx("2026-10-28", 1650, "A", { voided: { date: "2026-10-24", status: "rejected" } }), tx("2026-10-29", -700, "B")]);
-        expect(() => db().prepare("UPDATE transactions SET declined = 'weg' WHERE counterparty_name = 'B'").run()).toThrow(/CHECK/);
+        expect(() => db().prepare("UPDATE transaction_records SET declined = 'weg' WHERE counterparty_name = 'B'").run()).toThrow(/CHECK/);
         const items = await list();
         expect(items.map((i) => i.declined)).toEqual([null, null]);
-        expect(db().prepare("SELECT declined FROM transactions ORDER BY id").all()).toEqual([{ declined: "" }, { declined: "" }]);
+        expect(db().prepare("SELECT declined FROM transactions_full ORDER BY id").all()).toEqual([{ declined: "" }, { declined: "" }]);
     });
 });

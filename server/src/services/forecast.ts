@@ -8,7 +8,7 @@ import type { Db } from "../db/database.js";
 import { accountsInScope, balanceAt } from "./accounts.js";
 import { knownRuns, normIban, ownIbans } from "./orders.js";
 import { counterJoin, partnerIn } from "./linkstore.js";
-import { BALANCE_ADJUSTMENT, LIVE, NOT_RETURNED } from "./transactions.js";
+import { LIVE, NOT_RETURNED } from "./transactions.js";
 
 /** Orders due in so many days before today may not have been fetched as bookings yet. */
 const LOOK_BACK_DAYS = 14;
@@ -34,17 +34,17 @@ function loadBookings(db: Db, ids: number[], own: ReadonlyMap<string, number>, f
         .prepare(
             `SELECT t.id, t.account_id, t.booking_date, t.amount, t.counterparty_name, t.ultimate_party, t.counterparty_iban, t.mandate_id, t.creditor_id,
                     c.account_id AS counter_account_id, e.value AS edited
-             FROM transactions t
+             FROM transactions_full t
              ${counterJoin("t", "cl")}
              LEFT JOIN transactions c ON c.id = ${partnerIn("t", "cl")} AND c.${LIVE}
              LEFT JOIN transaction_edits e ON e.transaction_id = t.id AND e.field = 'counterparty'
              WHERE t.account_id IN (${ids.map(() => "?").join(",")}) AND t.booking_date >= ? AND t.${LIVE} AND ${NOT_RETURNED}
-               AND NOT (t.source = 'manual' AND t.counterparty_name = ?)
+               AND t.record_source <> 'adjustment'
                -- A settled booking and its settling booking (same account) change nothing together
                AND NOT COALESCE(c.account_id = t.account_id AND cl.created = 1, 0)
              ORDER BY t.booking_date, t.id`,
         )
-        .all(...ids, from, BALANCE_ADJUSTMENT) as {
+        .all(...ids, from) as {
         id: number;
         account_id: number;
         booking_date: string;

@@ -9,6 +9,7 @@ import { csvRaw, rawText } from "./rawdata.js";
 import { activeRules, ruleBookings, writeRuleCategories, writeRuleTexts, type StoredResult } from "./rules.js";
 import { dropCountersOfReturns, inheritReturnCategories, linkReturns } from "./returns.js";
 import { markNew } from "./unread.js";
+import { deleteBookings, insertBooking } from "./bookingstore.js";
 
 interface Planned extends ImportRow {
     state: "new" | "duplicate" | "invalid";
@@ -178,8 +179,8 @@ function plan(db: Db, accountId: number, content: string, selection: ImportSelec
     if (dates.length) {
         const rows = db
             .prepare(
-                `SELECT id, COALESCE(original_booking_date, booking_date) AS booking_date, COALESCE(original_amount, amount) AS amount, counterparty_name, counterparty_iban, counterparty_account, counterparty_bank_code, remittance, booking_text, reference, customer_reference, bank_reference, mandate_id, creditor_id, counterparty_bic
-                 FROM transactions WHERE account_id = ? AND COALESCE(original_booking_date, booking_date) BETWEEN ? AND ?`,
+                `SELECT id, bank_date AS booking_date, bank_amount AS amount, counterparty_name, counterparty_iban, counterparty_account, counterparty_bank_code, remittance, booking_text, reference, customer_reference, bank_reference, mandate_id, creditor_id, counterparty_bic
+                 FROM transactions_full WHERE account_id = ? AND bank_date BETWEEN ? AND ?`,
             )
             .all(accountId, dates[0], dates[dates.length - 1]) as {
             id: number;
@@ -413,17 +414,41 @@ export function commitImport(
             JSON.stringify(p.format),
         ).lastInsertRowid,
     );
-    const insertTx = db.prepare(
-        `INSERT INTO transactions (account_id, booking_date, value_date, amount, counterparty_name, counterparty_iban, counterparty_account, counterparty_bank_code, remittance, booking_text, reference, customer_reference, bank_reference, mandate_id, creditor_id, counterparty_bic, is_return, status, raw, first_seen_at, source, import_id, created_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'import', ?, ?)`,
-    );
     const insertCat = db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) VALUES (?, ?, ?, ?, ?)");
     const ids: number[] = [];
     const ruleResults = new Map<number, StoredResult>();
     // The row of the file as it was read, before the format's steps (plans/rohdaten-umsaetze.md)
     const rawOf = (r: Planned): string | null => rawText(csvRaw(r.line, p.header, p.cells[r.line - 1] ?? []));
     for (const r of fresh) {
-        const id = Number(insertTx.run(accountId, r.date, r.valueDate ?? r.date, r.amount, r.name, r.iban, r.counterpartyAccount, r.counterpartyBankCode, r.purpose, r.bookingText, r.reference, r.customerReference, r.bankReference, r.mandateId, r.creditorId, r.counterpartyBic, isReturnText(r.bookingText) ? 1 : 0, r.pending ? "pending" : "booked", rawOf(r), now, importId, userId).lastInsertRowid);
+        const id = insertBooking(
+            db,
+            accountId,
+            {
+                source: "import",
+                import_id: importId,
+                status: r.pending ? "pending" : "booked",
+                // A new row has a day and an amount (state "new")
+                booking_date: r.date!,
+                value_date: r.valueDate ?? r.date,
+                amount: r.amount!,
+                counterparty_name: r.name,
+                counterparty_iban: r.iban,
+                counterparty_account: r.counterpartyAccount,
+                counterparty_bank_code: r.counterpartyBankCode,
+                remittance: r.purpose,
+                booking_text: r.bookingText,
+                reference: r.reference,
+                customer_reference: r.customerReference,
+                bank_reference: r.bankReference,
+                mandate_id: r.mandateId,
+                creditor_id: r.creditorId,
+                counterparty_bic: r.counterpartyBic,
+                is_return: isReturnText(r.bookingText) ? 1 : 0,
+                raw: rawOf(r),
+                first_seen_at: now,
+            },
+            { createdBy: userId },
+        );
         // The category of a rule follows once the returns are linked; the one of the file stays
         if (r.categoryId && r.categorySource !== "rule") insertCat.run(id, r.categoryId, r.amount, r.categorySource ?? "auto", r.ruleId);
         if (r.ruleResult) ruleResults.set(id, r.ruleResult);
@@ -448,8 +473,9 @@ export function commitImport(
         categoriesFilled++;
     }
     // Only an empty kind of booking is filled in, one already stored stays
-    const fillBookingText = db.prepare("UPDATE transactions SET booking_text = ? WHERE id = ? AND booking_text = ''");
-    const markReturn = db.prepare("UPDATE transactions SET is_return = 1 WHERE id = ?");
+    const RECORD = "id = (SELECT record_id FROM transactions WHERE id = ?)";
+    const fillBookingText = db.prepare(`UPDATE transaction_records SET booking_text = ? WHERE ${RECORD} AND booking_text = ''`);
+    const markReturn = db.prepare(`UPDATE transaction_records SET is_return = 1 WHERE ${RECORD}`);
     let bookingTextsFilled = 0;
     for (const r of kept) {
         if (!r.fillsBookingText || r.storedId === null) continue;
@@ -460,7 +486,7 @@ export function commitImport(
     // The same for the details; a value from a file never becomes the end-to-end ID of a transfer.
     // A reference, account number or bank code the plan does not fill in goes as "", so it stays as it is.
     const fillDetails = db.prepare(
-        `UPDATE transactions SET
+        `UPDATE transaction_records SET
             reference = CASE WHEN reference = '' THEN ? ELSE reference END,
             customer_reference = CASE WHEN customer_reference = '' THEN ? ELSE customer_reference END,
             bank_reference = CASE WHEN bank_reference = '' THEN ? ELSE bank_reference END,
@@ -469,7 +495,7 @@ export function commitImport(
             counterparty_bic = CASE WHEN counterparty_bic = '' THEN ? ELSE counterparty_bic END,
             counterparty_account = CASE WHEN counterparty_account = '' THEN ? ELSE counterparty_account END,
             counterparty_bank_code = CASE WHEN counterparty_bank_code = '' THEN ? ELSE counterparty_bank_code END
-         WHERE id = ?`,
+         WHERE ${RECORD}`,
     );
     let detailsFilled = 0;
     for (const r of kept) {
@@ -493,8 +519,8 @@ export function listImports(db: Db): ImportRecord[] {
         .prepare(
             `SELECT i.id, i.account_id AS accountId, i.file_name AS fileName, i.imported_at AS importedAt, u.name AS userName,
                     i.rows, i.imported, i.skipped,
-                    (SELECT count(*) FROM transactions t WHERE t.import_id = i.id AND t.deleted_at IS NULL) AS remaining,
-                    (SELECT count(*) FROM transactions t WHERE t.import_id = i.id AND t.deleted_at IS NOT NULL) AS deleted
+                    (SELECT count(*) FROM transactions_full t WHERE t.import_id = i.id AND t.deleted_at IS NULL) AS remaining,
+                    (SELECT count(*) FROM transactions_full t WHERE t.import_id = i.id AND t.deleted_at IS NOT NULL) AS deleted
              FROM imports i LEFT JOIN users u ON u.id = i.user_id ORDER BY i.id DESC`,
         )
         .all() as ImportRecord[];
@@ -505,13 +531,11 @@ export function undoImport(db: Db, id: number): { accountId: number; fileName: s
     const row = db.prepare("SELECT account_id, file_name FROM imports WHERE id = ?").get(id) as { account_id: number; file_name: string } | undefined;
     if (!row) throw notFound("Import");
     // Deleted bookings no longer count in the balance
-    const { sum } = db.prepare("SELECT COALESCE(SUM(amount), 0) AS sum FROM transactions WHERE import_id = ? AND deleted_at IS NULL").get(id) as { sum: number };
+    const { sum } = db.prepare("SELECT COALESCE(SUM(amount), 0) AS sum FROM transactions_full WHERE import_id = ? AND deleted_at IS NULL").get(id) as { sum: number };
     // Counter bookings MBM made from imported bookings go too; those linked by hand stay
-    db.prepare(
-        `DELETE FROM transactions WHERE id IN (SELECT l.from_id FROM transaction_links l JOIN transactions o ON o.id = l.to_id
-                                               WHERE l.kind = 'counter' AND l.created = 1 AND o.import_id = ?)`,
-    ).run(id);
-    const removed = db.prepare("DELETE FROM transactions WHERE import_id = ?").run(id).changes;
+    const ids = (sql: string) => (db.prepare(sql).all(id) as { id: number }[]).map((r) => r.id);
+    deleteBookings(db, ids("SELECT l.from_id AS id FROM transaction_links l JOIN transactions_full o ON o.id = l.to_id WHERE l.kind = 'counter' AND l.created = 1 AND o.import_id = ?"));
+    const removed = deleteBookings(db, ids("SELECT id FROM transactions_full WHERE import_id = ?"));
     db.prepare("DELETE FROM imports WHERE id = ?").run(id);
     keepBankBalance(db, row.account_id, -sum);
     return { accountId: row.account_id, fileName: row.file_name, removed };

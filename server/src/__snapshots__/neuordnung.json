@@ -220,7 +220,7 @@
         "deletedAt": null
       },
       {
-        "id": 31,
+        "id": 19,
         "accountId": 1,
         "bookingDate": "2026-11-15",
         "valueDate": "2026-11-15",
@@ -272,7 +272,7 @@
         "deletedAt": null
       },
       {
-        "id": 32,
+        "id": 31,
         "accountId": 1,
         "bookingDate": "2026-11-08",
         "valueDate": "2026-11-08",
@@ -366,7 +366,7 @@
         "isReturn": false,
         "returnReason": "",
         "returnOfId": null,
-        "returnedById": 32,
+        "returnedById": 31,
         "categoryId": null,
         "categorySource": null,
         "createdAt": "2026-11-20T11:00:00.000Z",

@@ -7,6 +7,7 @@ import { balanceAt } from "./services/accounts.js";
 import { applyFetch } from "./services/fetchimport.js";
 import { createPsd2Connection } from "./services/bankaccess.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { insertTestBooking } from "./testing/bookings.js";
 
 let t: TestApp;
 let api: Awaited<ReturnType<typeof setUpSignedIn>>["api"];
@@ -122,9 +123,7 @@ describe("settling one booking", () => {
         await settle(a);
         expect(await status(a)).toEqual([409, "has_counter"]);
         // Offline account: its balance is the user's, "Saldo abgleichen" is the way there
-        const own = Number(
-            db().prepare("INSERT INTO transactions (account_id, booking_date, amount, counterparty_name, status, first_seen_at, source) VALUES (?, '2026-11-03', -1000, 'Kiosk', 'booked', ?, 'manual')").run(cash, NOW).lastInsertRowid,
-        );
+        const own = insertTestBooking(db(), { account_id: cash, booking_date: "2026-11-03", amount: -1000, counterparty_name: "Kiosk", first_seen_at: NOW, source: "manual" });
         expect(await status(own)).toEqual([400, "no_bank_balance"]);
         // Deleted
         const b = await idOf("Shop B");

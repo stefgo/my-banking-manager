@@ -24,7 +24,7 @@ const preview = async (mode: "empty" | "all" = "empty", ruleId?: number) => (awa
 const apply = (plan: RulePreview, mode: "empty" | "all", deviations: object[] = [], ruleId?: number) => api<{ changed: number }>("POST", "/api/rules/apply", { mode, planHash: plan.planHash, deviations, ruleId });
 const addRule = async (body: object) => (await api<Rule>("POST", "/api/rules", body)).body;
 const spotify = { query: "zweck:einkauf", extracts: [{ id: "s", input: { field: "remittance" }, type: "pattern", pattern: "Einkauf bei {h}" }], edits: [{ op: "set", field: "counterparty", value: "{h:titel}" }] };
-const bankColumns = () => t.vault.database.prepare("SELECT id, counterparty_name, ultimate_party, counterparty_iban, remittance, amount, booking_date, status, reference FROM transactions ORDER BY id").all();
+const bankColumns = () => t.vault.database.prepare("SELECT id, counterparty_name, ultimate_party, counterparty_iban, remittance, amount, booking_date, status, reference FROM transactions_full ORDER BY id").all();
 
 beforeEach(async () => {
     t = await createTestApp();
@@ -59,7 +59,8 @@ describe("rules on new bookings", () => {
         await addRule({ query: "zweck:einkauf", categoryId: cat, edits: [{ op: "set", field: "remittance", value: "Neu" }] });
         fetched([bank({ status: "pending", valueDate: null })]);
         const again = await one();
-        expect(again.id).not.toBe(pending.id);
+        // The same booking, with the bank's new record
+        expect(again.id).toBe(pending.id);
         expect(again).toMatchObject({ categoryId: null, edits: { counterparty: { value: "Von Hand", source: "manual" }, remittance: null } });
     });
 

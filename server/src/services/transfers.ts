@@ -829,7 +829,7 @@ export class TransferManager {
 export function linkBookedTransfers(db: Db, accountId: number): number {
     const rows = db
         .prepare(
-            `SELECT tr.*, (SELECT t.id FROM transactions t WHERE t.account_id = tr.account_id AND t.end_to_end_id = tr.end_to_end_id AND t.is_return = 0 ORDER BY t.status = 'booked' DESC, t.id LIMIT 1) AS tx,
+            `SELECT tr.*, (SELECT t.id FROM transactions_full t WHERE t.account_id = tr.account_id AND t.end_to_end_id = tr.end_to_end_id AND t.is_return = 0 ORDER BY t.status = 'booked' DESC, t.id LIMIT 1) AS tx,
                     (SELECT a.name FROM accounts a WHERE a.id = tr.account_id) AS account_name
              FROM transfers tr WHERE tr.account_id = ? AND tr.transaction_id IS NULL AND tr.status IN ('executed', 'unknown') AND tr.execution IN ('now', 'date') AND tr.action = 'create'`,
         )
@@ -925,7 +925,7 @@ export function listPayees(db: Db) {
     const suggestions = db
         .prepare(
             `SELECT t.counterparty_name AS name, t.counterparty_iban AS iban, MAX(t.booking_date) AS lastDate
-             FROM transactions t
+             FROM transactions_full t
              WHERE t.deleted_at IS NULL AND t.amount < 0 AND t.counterparty_iban IS NOT NULL AND t.counterparty_iban != '' AND t.counterparty_name != ''
                AND t.counterparty_iban NOT IN (SELECT iban FROM payees)
              GROUP BY t.counterparty_iban ORDER BY lastDate DESC LIMIT 200`,

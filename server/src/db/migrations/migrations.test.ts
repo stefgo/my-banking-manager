@@ -37,6 +37,7 @@ import { bankAccess } from "./0039-bank-access.js";
 import { fundingMembers } from "./0040-funding-members.js";
 import { transactionLinks } from "./0041-transaction-links.js";
 import { ruleDefinitions } from "./0042-rule-definitions.js";
+import { transactionRecords } from "./0043-transaction-records.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -1743,5 +1744,100 @@ describe("0042-rule-definitions", () => {
         expect(() => applyMigration(broken, ruleDefinitions)).toThrow();
         expect(columns(broken, "rules")).toContain("query");
         broken.close();
+    });
+});
+
+describe("0043-transaction-records", () => {
+    let db: Database.Database;
+
+    beforeEach(() => {
+        db = before(transactionRecords);
+        db.exec(`
+            INSERT INTO users (id, name, created_at) VALUES (1, 'Anna', '${T0}');
+            INSERT INTO accounts (id, kind, name, icon, color, position, created_at, opening_balance) VALUES
+                (1, 'giro', 'Giro', 'wallet', 'blue', 0, '${T0}', 0), (2, 'other', 'Bargeld', 'wallet', 'teal', 1, '${T0}', 0);
+            INSERT INTO imports (id, account_id, file_name, imported_at, user_id, rows, imported, skipped, column_map) VALUES (1, 1, 'a.csv', '${T0}', 1, 1, 1, 0, '{}');
+            INSERT INTO transactions (id, account_id, fingerprint, booking_date, value_date, amount, counterparty_name, remittance, status, raw, first_seen_at, source, import_id, created_by,
+                                      original_amount, original_booking_date, declined, deleted_at, counter_dropped_at, counter_dropped_account_id) VALUES
+                -- from the bank, day and amount changed by the user
+                (1, 1, 'f1', '2026-10-03', '2026-10-01', -5000, 'Laden', 'Einkauf', 'booked', '{"format":"enablebanking"}', '2026-10-01T08:00:00Z', 'bank', NULL, NULL, -4000, '2026-10-01', 'rejected', NULL, NULL, NULL),
+                (2, 1, NULL, '2026-10-04', NULL, -700, 'Datei', '', 'pending', NULL, '${T0}', 'import', 1, 1, NULL, NULL, '', NULL, NULL, NULL),
+                (3, 2, NULL, '2026-10-05', '2026-10-05', -300, 'Von Hand', '', 'booked', NULL, '${T0}', 'manual', NULL, 1, NULL, NULL, '', NULL, NULL, NULL),
+                -- the counter booking MBM made of booking 1, and the settlement of the matcher at booking 6
+                (4, 2, NULL, '2026-10-03', '2026-10-03', 5000, 'Giro', 'Einkauf', 'booked', NULL, '${T0}', 'manual', NULL, 1, NULL, NULL, '', NULL, NULL, NULL),
+                (5, 1, NULL, '2026-10-06', '2026-10-06', 900, 'Shop', '', 'booked', NULL, '${T0}', 'manual', NULL, NULL, NULL, NULL, '', NULL, NULL, NULL),
+                (6, 1, 'f6', '2026-10-06', NULL, -900, 'Shop', '', 'booked', NULL, '${T0}', 'bank', NULL, NULL, NULL, NULL, '', NULL, NULL, NULL),
+                (7, 2, NULL, '2026-10-07', '2026-10-07', 120, 'Saldo-Abgleich', 'Gezählt', 'booked', NULL, '${T0}', 'manual', NULL, 1, NULL, NULL, '', NULL, NULL, NULL),
+                -- deleted, with the hint of a counter booking dropped
+                (8, 1, 'f8', '2026-10-08', NULL, -50, 'Weg', '', 'booked', NULL, '${T0}', 'bank', NULL, NULL, NULL, NULL, '', '${T0}', '${T0}', 2),
+                (9, 1, NULL, '2026-10-09', NULL, -1, '', '', 'booked', NULL, '${T0}', 'manual', NULL, NULL, NULL, NULL, '', NULL, NULL, NULL);
+            DELETE FROM transactions WHERE id = 9;
+            INSERT INTO transaction_links (kind, from_id, to_id, created, origin, created_at) VALUES ('counter', 4, 1, 1, 'user', '${T0}'), ('counter', 5, 6, 1, 'matcher', '${T0}');
+            INSERT INTO funding_decisions (id, account_id, source, made_by, confidence, model_version, created_at, changed_at) VALUES (1, 1, 'settled', 'auto', 900, 1, '${T0}', '${T0}');
+            INSERT INTO funding_decision_members (decision_id, transaction_id, role, active) VALUES (1, 6, 'payment', 1), (1, 5, 'entry', 1);
+            INSERT INTO categories (id, parent_id, name, icon, color, position) VALUES (1, NULL, 'Freizeit', 'tag', 'green', 0);
+            INSERT INTO transaction_categories (transaction_id, category_id, amount, source) VALUES (1, 1, -5000, 'manual');
+        `);
+        applyMigration(db, transactionRecords);
+    });
+    afterEach(() => db.close());
+
+    it("gives each booking a record with its own id, the source's values and who delivered it", () => {
+        expect(db.prepare("SELECT id, source, amount, booking_date, import_id FROM transaction_records ORDER BY id").all()).toEqual([
+            { id: 1, source: "bank", amount: -4000, booking_date: "2026-10-01", import_id: null },
+            { id: 2, source: "import", amount: -700, booking_date: "2026-10-04", import_id: 1 },
+            { id: 3, source: "manual", amount: -300, booking_date: "2026-10-05", import_id: null },
+            { id: 4, source: "counter", amount: 5000, booking_date: "2026-10-03", import_id: null },
+            { id: 5, source: "matcher", amount: 900, booking_date: "2026-10-06", import_id: null },
+            { id: 6, source: "bank", amount: -900, booking_date: "2026-10-06", import_id: null },
+            { id: 7, source: "adjustment", amount: 120, booking_date: "2026-10-07", import_id: null },
+            { id: 8, source: "bank", amount: -50, booking_date: "2026-10-08", import_id: null },
+        ]);
+        expect(columns(db, "transactions")).toEqual(["id", "account_id", "record_id", "booking_date", "amount", "deleted_at", "created_by", "counter_dropped_at", "counter_dropped_account_id"]);
+        expect(db.prepare("SELECT id, record_id, booking_date, amount, deleted_at IS NOT NULL AS deleted, counter_dropped_account_id AS dropped FROM transactions WHERE id IN (1, 8) ORDER BY id").all()).toEqual([
+            { id: 1, record_id: 1, booking_date: "2026-10-03", amount: -5000, deleted: 0, dropped: null },
+            { id: 8, record_id: 8, booking_date: "2026-10-08", amount: -50, deleted: 1, dropped: 2 },
+        ]);
+    });
+
+    it("shows a booking with its record under the former names, the source as the API gives it", () => {
+        expect(db.prepare("SELECT source, record_source, fingerprint, raw, declined, bank_amount, bank_date, value_date, counterparty_name FROM transactions_full WHERE id = 1").get()).toEqual({
+            source: "bank",
+            record_source: "bank",
+            fingerprint: "f1",
+            raw: '{"format":"enablebanking"}',
+            declined: "rejected",
+            bank_amount: -4000,
+            bank_date: "2026-10-01",
+            value_date: "2026-10-01",
+            counterparty_name: "Laden",
+        });
+        expect(db.prepare("SELECT id, source, record_source FROM transactions_full WHERE id IN (4, 5, 7) ORDER BY id").all()).toEqual([
+            { id: 4, source: "manual", record_source: "counter" },
+            { id: 5, source: "manual", record_source: "matcher" },
+            { id: 7, source: "manual", record_source: "adjustment" },
+        ]);
+        expect((db.prepare("SELECT id FROM live_transactions ORDER BY id").all() as { id: number }[]).map((r) => r.id)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+        // What hangs on the bookings stays
+        expect(db.prepare("SELECT count(*) AS n FROM transaction_categories").get()).toEqual({ n: 1 });
+        expect(db.prepare("SELECT count(*) AS n FROM transaction_links").get()).toEqual({ n: 2 });
+        expect(db.prepare("SELECT count(*) AS n FROM funding_decision_members").get()).toEqual({ n: 2 });
+    });
+
+    it("never hands out an id again, keeps a fingerprint once per account and a record with its booking", () => {
+        expect(db.prepare("SELECT name, seq FROM sqlite_sequence WHERE name IN ('transactions', 'transaction_records') ORDER BY name").all()).toEqual([
+            { name: "transaction_records", seq: 9 },
+            { name: "transactions", seq: 9 },
+        ]);
+        const record = Number(db.prepare(`INSERT INTO transaction_records (account_id, source, status, booking_date, amount, first_seen_at) VALUES (2, 'manual', 'booked', '2026-10-10', 1, '${T0}')`).run().lastInsertRowid);
+        expect(record).toBe(10);
+        expect(db.prepare("INSERT INTO transactions (account_id, record_id, booking_date, amount) VALUES (2, ?, '2026-10-10', 1)").run(record).lastInsertRowid).toBe(10);
+        expect(() => db.exec(`INSERT INTO transaction_records (account_id, source, status, booking_date, amount, first_seen_at, fingerprint) VALUES (1, 'bank', 'booked', '2026-10-10', 1, '${T0}', 'f1')`)).toThrow(/UNIQUE/);
+        expect(() => db.exec("INSERT INTO transactions (account_id, record_id, booking_date, amount) VALUES (2, 10, '2026-10-10', 1)")).toThrow(/UNIQUE/);
+        expect(() => db.exec("DELETE FROM transaction_records WHERE id = 1")).toThrow(/FOREIGN KEY/);
+        expect(() => db.exec(`INSERT INTO transaction_records (account_id, source, status, booking_date, amount, first_seen_at) VALUES (1, 'other', 'booked', '2026-10-10', 1, '${T0}')`)).toThrow(/CHECK/);
+        // An account takes its bookings and their records along
+        db.exec("DELETE FROM accounts WHERE id = 2");
+        expect(db.prepare("SELECT count(*) AS n FROM transaction_records WHERE account_id = 2").get()).toEqual({ n: 0 });
     });
 });

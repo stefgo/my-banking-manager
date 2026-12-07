@@ -1,7 +1,7 @@
 import type { TxTechnical } from "@mbm/shared";
 
 /** Columns that hold an amount in cents: blurred like any amount while amounts are hidden. */
-export const AMOUNT_COLUMNS = new Set(["amount", "original_amount"]);
+export const AMOUNT_COLUMNS = new Set(["amount", "bank_amount"]);
 
 /** How a stored value reads: null and the empty text named as such, everything else as it is. */
 export function storedValue(value: string | number | null): { text: string; empty: boolean } {

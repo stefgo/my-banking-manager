@@ -112,7 +112,7 @@ describe("several users with the embedded connector", () => {
         expect(doneB.error).toBeNull();
 
         const db = t!.vault.database;
-        const rows = () => db.prepare("SELECT amount, status, counterparty_name AS name, booking_date AS date FROM transactions WHERE account_id = ? ORDER BY id").all(a.giro) as { amount: number; status: string; name: string; date: string }[];
+        const rows = () => db.prepare("SELECT amount, status, counterparty_name AS name, booking_date AS date FROM transactions_full WHERE account_id = ? ORDER BY id").all(a.giro) as { amount: number; status: string; name: string; date: string }[];
         const after = rows();
         expect(after.length).toBeGreaterThan(0);
         // No booking twice, and each booked one was taken over by exactly one of the two runs

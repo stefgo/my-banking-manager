@@ -2,6 +2,7 @@
 // without a decision, and neither a fetch nor an import doubles or loses a linked booking.
 
 import { ConnectorTransaction, formatSignedCents, type Account, type CategoryList, type ImportRecord, type Transaction, type TransactionList } from "@mbm/shared";
+import { insertTestBooking } from "./testing/bookings.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
@@ -22,8 +23,7 @@ const bankAccount = (name: string, iban: string) =>
 /** A booking as a fetch left it. */
 const book = (accountId: number, date: string, amount: number, over: Record<string, unknown> = {}): number => {
     const row = { account_id: accountId, booking_date: date, amount, counterparty_name: "X", status: "booked", first_seen_at: "2026-11-01T00:00:00Z", source: "bank", ...over };
-    const keys = Object.keys(row);
-    return Number(db().prepare(`INSERT INTO transactions (${keys.join(",")}) VALUES (${keys.map(() => "?").join(",")})`).run(...Object.values(row)).lastInsertRowid);
+    return insertTestBooking(db(), row);
 };
 const byHand = async (accountId: number, amount: number, over: Record<string, unknown> = {}) =>
     (await api<Transaction>("POST", `/api/accounts/${accountId}/transactions`, { bookingDate: "2026-11-02", amount, counterpartyName: "Von Hand", ...over })).body;
@@ -91,11 +91,11 @@ describe("candidates", () => {
     it("go by the bank's day on both sides, also after the booking date was changed", async () => {
         const out = book(giro, "2026-11-10", -5000);
         const near = book(savings, "2026-11-12", 5000);
-        const moved = book(cash, "2026-11-25", 5000, { original_amount: 5000, original_booking_date: "2026-11-11" });
+        const moved = book(cash, "2026-11-25", 5000, { bank_amount: 5000, bank_date: "2026-11-11" });
         expect(await candidates(out, 3)).toEqual([moved, near]);
         expect(await candidates(out)).toEqual([moved, near]);
         // The asked booking itself moved: its bank's day still counts
-        db().prepare("UPDATE transactions SET booking_date = '2026-10-01', original_amount = -5000, original_booking_date = '2026-11-10' WHERE id = ?").run(out);
+        db().prepare("UPDATE transactions SET booking_date = '2026-10-01' WHERE id = ?").run(out);
         expect(await candidates(out, 1)).toEqual([moved]);
     });
 

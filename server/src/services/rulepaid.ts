@@ -29,7 +29,7 @@ interface PaymentRow extends QueryRow {
 
 const PAYMENTS = `SELECT t.id, t.account_id, t.booking_date, ${BANK_DAY} AS bank_date, t.amount, t.counterparty_name, t.ultimate_party, t.counterparty_iban,
         t.remittance, t.booking_text, t.mandate_id, NULL AS category_id
-    FROM transactions t
+    FROM transactions_full t
     WHERE t.account_id = ? AND t.amount = ? AND t.amount < 0 AND t.deleted_at IS NULL AND t.status = 'booked' AND t.source <> 'manual' AND ${notEntry("t")}
         AND ${paidBy("t")} IS NULL`;
 

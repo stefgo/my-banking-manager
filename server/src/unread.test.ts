@@ -41,7 +41,7 @@ describe("new bookings", () => {
         const db = t.vault.database;
         const anna = (await api<{ id: number }>("GET", "/api/auth/me")).body.id;
         // As if a bank had brought them: new for Anna as well
-        db.prepare("INSERT INTO transaction_unread (user_id, transaction_id) SELECT ?, id FROM transactions WHERE source = 'import'").run(anna);
+        db.prepare("INSERT INTO transaction_unread (user_id, transaction_id) SELECT ?, id FROM transactions_full WHERE source = 'import'").run(anna);
         expect(await counts()).toEqual({ accounts: [{ accountId: cash.id, count: 2 }, { accountId: other.id, count: 2 }], total: 4 });
 
         const items = (await list(`&scope=account:${cash.id}`)).items;
@@ -66,7 +66,7 @@ describe("new bookings", () => {
         const { api, cash, other, list, counts } = await setUp();
         const db = t.vault.database;
         const anna = (await api<{ id: number }>("GET", "/api/auth/me")).body.id;
-        db.prepare("INSERT INTO transaction_unread (user_id, transaction_id) SELECT ?, id FROM transactions WHERE source = 'import'").run(anna);
+        db.prepare("INSERT INTO transaction_unread (user_id, transaction_id) SELECT ?, id FROM transactions_full WHERE source = 'import'").run(anna);
         const rent = (await list(`&scope=account:${cash.id}`)).items.find((x) => x.counterpartyName === "Hausverwaltung")!;
         expect((await api("DELETE", `/api/transactions/${rent.id}`)).status).toBe(200);
         // A row left over from older data, or a deleted booking marked as new: neither counts

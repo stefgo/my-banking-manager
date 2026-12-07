@@ -1,3 +1,4 @@
+import { insertTestBooking } from "../testing/bookings.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { WrongSecretError } from "../crypto/keystore.js";
 import type { Db } from "../db/database.js";
@@ -32,12 +33,7 @@ function account(connectionId: number | null, kind: string, externalId: string |
 
 function booking(accountId: number, over: Record<string, unknown>): number {
     const row: Record<string, unknown> = { account_id: accountId, booking_date: "2026-02-01", amount: -1000, counterparty_name: "", status: "booked", first_seen_at: NOW, source: "bank", ...over };
-    const keys = Object.keys(row);
-    return Number(
-        db()
-            .prepare(`INSERT INTO transactions (${keys.join(",")}) VALUES (${keys.map(() => "?").join(",")})`)
-            .run(...Object.values(row)).lastInsertRowid,
-    );
+    return insertTestBooking(db(), row);
 }
 
 beforeEach(async () => {
@@ -60,7 +56,7 @@ describe("paypal-info collect", () => {
 
         const pay = booking(paypal, { counterparty_name: "Shop", booking_text: "Zahlung" });
         const repay = booking(paypal, { counterparty_name: "PayPal", transfer: "repayment", amount: -500 });
-        const debit = booking(giro, { counterparty_name: "PayPal Europe", counterparty_iban: PAYPAL_IBAN, creditor_id: PAYPAL_CREDITOR_ID, booking_date: "2026-02-04", original_booking_date: "2026-02-03" });
+        const debit = booking(giro, { counterparty_name: "PayPal Europe", counterparty_iban: PAYPAL_IBAN, creditor_id: PAYPAL_CREDITOR_ID, booking_date: "2026-02-04", bank_date: "2026-02-03" });
         booking(card, { counterparty_name: "PAYPAL *SHOP", booking_date: "2026-02-02", amount: -2000 });
         booking(giro, { counterparty_name: "PayPal Europe", status: "pending" });
         booking(giro, { counterparty_name: "PayPal Europe", deleted_at: NOW });
@@ -131,7 +127,7 @@ describe("paypal-info collect", () => {
         } finally {
             ro.close();
         }
-        expect(db().prepare("SELECT count(*) AS n FROM transactions").get()).toEqual({ n: 1 });
+        expect(db().prepare("SELECT count(*) AS n FROM transactions_full").get()).toEqual({ n: 1 });
         await expect(openReadOnly(t.dataDir, "Anna", "falsch")).rejects.toBeInstanceOf(WrongSecretError);
     });
 });

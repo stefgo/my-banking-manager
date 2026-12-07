@@ -7,6 +7,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestApp, setUpSignedIn, type TestApp } from "../testing/testApp.js";
 import { DECISION_COLUMNS, setDecisionState, writeCase } from "./fundingstore.js";
+import { insertTestBooking } from "../testing/bookings.js";
 
 const NOW = "2026-11-01T00:00:00Z";
 let t: TestApp;
@@ -14,7 +15,7 @@ const db = () => t.vault.database;
 let account: number;
 
 const booking = (amount: number) =>
-    Number(db().prepare("INSERT INTO transactions (account_id, booking_date, amount, status, first_seen_at, source) VALUES (?, '2026-10-01', ?, 'booked', ?, 'bank')").run(account, amount, NOW).lastInsertRowid);
+    insertTestBooking(db(), { account_id: account, booking_date: "2026-10-01", amount, first_seen_at: NOW, source: "bank" });
 const decision = () =>
     Number(db().prepare("INSERT INTO funding_decisions (account_id, source, made_by, confidence, model_version, created_at, changed_at) VALUES (?, 'credit', 'auto', 900, 1, ?, ?)").run(account, NOW, NOW).lastInsertRowid);
 const read = (id: number) =>

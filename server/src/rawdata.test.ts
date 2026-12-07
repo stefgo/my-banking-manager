@@ -31,7 +31,7 @@ const tx = (over: Record<string, unknown> = {}) => ({
     ...over,
 });
 const fetched = (txs: ReturnType<typeof tx>[]) => applyFetch(db(), account, ConnectorTransaction.array().parse(txs), null, null);
-const raws = () => (db().prepare("SELECT raw FROM transactions WHERE account_id = ? ORDER BY id").all(account) as { raw: string | null }[]).map((r) => (r.raw === null ? null : JSON.parse(r.raw)));
+const raws = () => (db().prepare("SELECT raw FROM transactions_full WHERE account_id = ? ORDER BY id").all(account) as { raw: string | null }[]).map((r) => (r.raw === null ? null : JSON.parse(r.raw)));
 const importCsv = async (content: string) => (await api<{ imported: number; skipped: number }>("POST", `/api/accounts/${account}/import`, { fileName: "a.csv", content })).body;
 const CSV = "Datum;Betrag;Name;Notiz\n01.02.2026;-5,00;Kiosk;Zeitung\n";
 
@@ -70,7 +70,7 @@ describe("raw data of a fetched booking", () => {
 
     it("shows raw in the booking details as it is stored", async () => {
         fetched([tx({ raw: { format: "kku", data: ["4111", "2026-02-01"] } })]);
-        const id = (db().prepare("SELECT id FROM transactions").get() as { id: number }).id;
+        const id = (db().prepare("SELECT id FROM transactions_full").get() as { id: number }).id;
         const details = await api<TxTechnical>("GET", `/api/transactions/${id}/technical`);
         expect(details.body.raw).toEqual({ format: "kku", data: ["4111", "2026-02-01"] });
         expect(details.body.columns).toMatchObject({ declined: "", transfer: "" });
@@ -108,7 +108,7 @@ describe("raw data of an imported booking", () => {
         const [first, second] = raws();
         expect(first).toEqual({ format: "mt940", data: ":61:…" });
         expect(second).toMatchObject({ format: "csv", data: { line: 2 } });
-        expect(db().prepare("SELECT source FROM transactions ORDER BY id").all()).toEqual([{ source: "bank" }, { source: "bank" }]);
+        expect(db().prepare("SELECT source FROM transactions_full ORDER BY id").all()).toEqual([{ source: "bank" }, { source: "bank" }]);
     });
 });
 

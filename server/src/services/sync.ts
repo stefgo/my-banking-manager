@@ -305,7 +305,7 @@ export class SyncManager {
             // Closed while the run went on
             if (!isOpen(db(), t.id)) continue;
             // The day as the bank sent it, deleted bookings included: it is about what the bank delivered
-            const newest = (db().prepare("SELECT MAX(COALESCE(original_booking_date, booking_date)) AS d FROM transactions WHERE account_id = ? AND source = 'bank' AND status = 'booked'").get(t.id) as { d: string | null }).d;
+            const newest = (db().prepare("SELECT MAX(bank_date) AS d FROM transactions_full WHERE account_id = ? AND source = 'bank' AND status = 'booked'").get(t.id) as { d: string | null }).d;
             const { transactionsFetchedAt: fetchedAt, refetch } = syncState(db(), t.id);
             const refetchAll = refetch === "all";
             const refetchFrom = refetchAll ? null : refetch;
@@ -314,7 +314,7 @@ export class SyncManager {
             // A bank that changes the status of booked bookings later (PayPal: rejected once refunded) is
             // fetched from the oldest booking it delivered, each time: never into a time only an import covered.
             const oldest = t.caps.restatesBookings
-                ? (db().prepare("SELECT MIN(COALESCE(original_booking_date, booking_date)) AS d FROM transactions WHERE account_id = ? AND source = 'bank' AND status = 'booked'").get(t.id) as { d: string | null }).d
+                ? (db().prepare("SELECT MIN(bank_date) AS d FROM transactions_full WHERE account_id = ? AND source = 'bank' AND status = 'booked'").get(t.id) as { d: string | null }).d
                 : null;
             const regular = oldest ?? fetchFrom(newest, fetchedAt);
             const from = refetchAll ? undefined : refetchFrom && (!regular || refetchFrom < regular) ? refetchFrom : regular;

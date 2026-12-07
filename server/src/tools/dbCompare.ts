@@ -8,7 +8,8 @@
 // - every table both have, row by row on the columns both have; bookings per account
 // - per account: number of bookings and their sum
 // - what moved: the state of fetching, the bank of each access, the approvals at the bank, the
-//   members and rejections of each decision of the matcher, the links of each booking and each rule
+//   members and rejections of each decision of the matcher, the links of each booking, each rule,
+//   and each booking with its record (all columns it had, the source as the API gives it)
 // A reference to a booking that no longer exists counts as none: the app never showed it, and the
 // migrations leave it out.
 
@@ -117,11 +118,35 @@ function tableFacts(before: Map<string, Table>, after: Map<string, Table>): Fact
 /** What each section reads; `before` in the schema of 0037, `after` in the newest. */
 type Reader = (db: Db) => Parts;
 
-const balances: Reader = (db) =>
+const balancesOf =
+    (table: string): Reader =>
+    (db) =>
+        read(
+            db,
+            `SELECT account_id, count(*) AS n, COALESCE(SUM(amount), 0) AS sum, SUM(deleted_at IS NULL) AS kept, COALESCE(SUM(CASE WHEN deleted_at IS NULL AND status = 'booked' THEN amount END), 0) AS booked FROM ${table} GROUP BY account_id`,
+            (r) => r.account_id,
+            (r) => account(r.account_id),
+        );
+
+// Every column a booking had, as the app reads it: the source's day and amount where the user
+// changed them, and whether the user did (0043)
+const BOOKING_COLUMNS = `id, account_id, fingerprint, booking_date, value_date, amount, currency, counterparty_name, counterparty_iban, remittance, end_to_end_id, status, raw,
+    first_seen_at, source, import_id, created_by, booking_text, ultimate_party, reference, mandate_id, creditor_id, counterparty_bic, is_return, return_reason,
+    counterparty_account, counterparty_bank_code, customer_reference, bank_reference, deleted_at, counter_dropped_at, counter_dropped_account_id, declined, transfer, refund`;
+const bookingsBefore: Reader = (db) =>
     read(
         db,
-        "SELECT account_id, count(*) AS n, COALESCE(SUM(amount), 0) AS sum, SUM(deleted_at IS NULL) AS kept, COALESCE(SUM(CASE WHEN deleted_at IS NULL AND status = 'booked' THEN amount END), 0) AS booked FROM transactions GROUP BY account_id",
-        (r) => r.account_id,
+        `SELECT ${BOOKING_COLUMNS}, COALESCE(original_amount, amount) AS bank_amount, COALESCE(original_booking_date, booking_date) AS bank_date,
+                original_amount IS NOT NULL OR original_booking_date IS NOT NULL AS changed
+         FROM transactions`,
+        (r) => r.id,
+        (r) => account(r.account_id),
+    );
+const bookingsAfter: Reader = (db) =>
+    read(
+        db,
+        `SELECT ${BOOKING_COLUMNS}, bank_amount, bank_date, source <> 'manual' AND (amount <> bank_amount OR booking_date <> bank_date) AS changed FROM transactions_full`,
+        (r) => r.id,
         (r) => account(r.account_id),
     );
 
@@ -328,7 +353,8 @@ const rulesAfter: Reader = (db) => {
 };
 
 const MOVED: { title: string; before: Reader; after: Reader }[] = [
-    { title: "Buchungen und Summe je Konto", before: balances, after: balances },
+    { title: "Buchungen und Summe je Konto", before: balancesOf("transactions"), after: balancesOf("transactions_full") },
+    { title: "Buchungen mit ihrem Datensatz", before: bookingsBefore, after: bookingsAfter },
     { title: "Abrufzustand der Konten", before: syncBefore, after: syncAfter },
     { title: "Bank der Bankzugänge", before: banksBefore, after: banksAfter },
     { title: "Zustimmungen bei der Bank", before: consentsBefore, after: consentsAfter },

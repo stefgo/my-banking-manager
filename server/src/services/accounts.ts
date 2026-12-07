@@ -204,8 +204,8 @@ export function requireCounterTarget(db: Db, id: number): AccountRow {
 const ACCOUNT_SELECT = `
     SELECT a.*,
         COALESCE(a.opening_balance, 0) + COALESCE((SELECT SUM(t.amount) FROM transactions t WHERE t.account_id = a.id AND t.deleted_at IS NULL), 0) AS balance,
-        COALESCE((SELECT SUM(t.amount) FROM transactions t WHERE t.account_id = a.id AND t.status = 'pending' AND t.deleted_at IS NULL), 0) AS pending_sum,
-        (SELECT count(*) FROM transactions t WHERE t.account_id = a.id AND t.status = 'pending' AND t.deleted_at IS NULL) AS pending_count,
+        COALESCE((SELECT SUM(t.amount) FROM transactions_full t WHERE t.account_id = a.id AND t.status = 'pending' AND t.deleted_at IS NULL), 0) AS pending_sum,
+        (SELECT count(*) FROM transactions_full t WHERE t.account_id = a.id AND t.status = 'pending' AND t.deleted_at IS NULL) AS pending_count,
         (SELECT count(*) FROM transactions t WHERE t.account_id = a.id AND t.deleted_at IS NULL) AS tx_count
     FROM accounts a`;
 
@@ -337,7 +337,7 @@ export function balanceAt(db: Db, accountId: number, date: string): number {
  */
 export function alignBankBalance(db: Db, accountId: number, booked: number): void {
     const { s } = db
-        .prepare("SELECT COALESCE(SUM(amount), 0) AS s FROM transactions WHERE account_id = ? AND NOT (source = 'bank' AND status = 'pending') AND deleted_at IS NULL")
+        .prepare("SELECT COALESCE(SUM(amount), 0) AS s FROM transactions_full WHERE account_id = ? AND NOT (source = 'bank' AND status = 'pending') AND deleted_at IS NULL")
         .get(accountId) as { s: number };
     db.prepare("UPDATE accounts SET opening_balance = ? WHERE id = ?").run(booked - s, accountId);
 }

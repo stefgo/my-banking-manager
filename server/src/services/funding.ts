@@ -212,7 +212,7 @@ function fundingBookings(db: Db, accountId: number, noEntry: ReadonlySet<number>
             `SELECT t.id, ${BANK_DAY} AS date, t.amount, t.counterparty_name, t.ultimate_party, t.remittance, t.booking_text, t.source, t.declined, t.refund, t.transfer,
                     ${partnerIn("t", "cl")} AS counter, COALESCE(cl.created = 1 AND cl.from_id = t.id, 0) AS counter_created, ${entryOf("t")} AS counter_match_id,
                     p.account_id AS partner_account, ${entryOf("p")} AS partner_match, ${paidOf("t")} AS paid_tx_id, ${paidBy("t")} AS paid_by
-             FROM transactions t ${counterJoin("t", "cl")} LEFT JOIN transactions p ON p.id = ${partnerIn("t", "cl")}
+             FROM transactions_full t ${counterJoin("t", "cl")} LEFT JOIN transactions p ON p.id = ${partnerIn("t", "cl")}
              WHERE t.account_id = ? AND t.deleted_at IS NULL AND t.status = 'booked'
              ORDER BY t.id`,
         )
@@ -340,7 +340,7 @@ export function runAccountFunding(db: Db, accountId: number, today = todayIso())
         const entries = db
             .prepare(
                 `SELECT t.id, ${counterOf("t")} AS forId, t.amount, t.booking_text AS text, m.decision_id AS decision
-                 FROM transactions t JOIN funding_decision_members m ON m.transaction_id = t.id AND m.role = 'entry' WHERE t.account_id = ?`,
+                 FROM transactions_full t JOIN funding_decision_members m ON m.transaction_id = t.id AND m.role = 'entry' WHERE t.account_id = ?`,
             )
             .all(accountId) as {
             id: number;
@@ -387,7 +387,7 @@ export function runAccountFunding(db: Db, accountId: number, today = todayIso())
         const wanted = result.cases.flatMap((c, i) => c.entries.map((e) => ({ ...e, decision: decisionOf[i]! })));
         const pool = [...entries];
         const missing: typeof wanted = [];
-        const relabel = db.prepare("UPDATE transactions SET booking_text = ? WHERE id = ?");
+        const relabel = db.prepare("UPDATE transaction_records SET booking_text = ? WHERE id = (SELECT record_id FROM transactions WHERE id = ?)");
         for (const w of wanted) {
             const at = pool.findIndex((e) => e.forId === w.forId && e.amount === w.amount);
             if (at < 0) {
@@ -427,7 +427,7 @@ interface Booking {
 }
 
 function requireBooking(db: Db, id: number): Booking {
-    const row = db.prepare("SELECT id, account_id, amount, transfer, refund FROM transactions WHERE id = ? AND deleted_at IS NULL AND source <> 'manual'").get(id) as Booking | undefined;
+    const row = db.prepare("SELECT id, account_id, amount, transfer, refund FROM transactions_full WHERE id = ? AND deleted_at IS NULL AND source <> 'manual'").get(id) as Booking | undefined;
     if (!row) throw notFound("Umsatz");
     return row;
 }
@@ -575,7 +575,7 @@ export function retryFunding(db: Db, id: number): number {
 export function fundingCandidates(db: Db, txId: number): Transaction[] {
     const tx = requireBooking(db, txId);
     const s = fundingSettings(db, tx.account_id);
-    const { day } = db.prepare(`SELECT ${BANK_DAY} AS day FROM transactions t WHERE t.id = ?`).get(txId) as { day: string };
+    const { day } = db.prepare(`SELECT ${BANK_DAY} AS day FROM transactions_full t WHERE t.id = ?`).get(txId) as { day: string };
     const payment = "t.amount < 0 AND t.transfer = '' AND t.refund = 0";
     const [where, args] =
         tx.refund === 1
@@ -588,7 +588,7 @@ export function fundingCandidates(db: Db, txId: number): Transaction[] {
     if (where === null) throw badRequest("Zu diesem Umsatz gibt es nichts zuzuordnen.", "not_fundable");
     const ids = db
         .prepare(
-            `SELECT t.id FROM transactions t
+            `SELECT t.id FROM transactions_full t
              WHERE t.account_id = ? AND t.id <> ? AND t.deleted_at IS NULL AND t.status = 'booked' AND t.source <> 'manual' AND ${notEntry("t")} AND ${where}
              ORDER BY ABS(ABS(t.amount) - ?), ${BANK_DAY} DESC, t.id DESC LIMIT 50`,
         )
@@ -703,10 +703,10 @@ function freshOf(r: FundingDecisionRow, rows: readonly FundingDecisionRow[], see
 function overdueDecisions(db: Db, accountId: number, repaymentDays: number, today: string): Set<number> {
     const rows = db
         .prepare(
-            `SELECT d.id FROM funding_decisions d JOIN funding_decision_members m ON m.decision_id = d.id AND m.role = 'payment' JOIN transactions p ON p.id = m.transaction_id
+            `SELECT d.id FROM funding_decisions d JOIN funding_decision_members m ON m.decision_id = d.id AND m.role = 'payment' JOIN transactions_full p ON p.id = m.transaction_id
              WHERE d.account_id = ? AND d.state = 'active' AND d.source = 'credit' AND d.open = 0 AND p.deleted_at IS NULL
                  AND NOT EXISTS (SELECT 1 FROM funding_decision_members r WHERE r.decision_id = d.id AND r.role = 'repayment')
-                 AND COALESCE(p.original_booking_date, p.booking_date) < date(?, ?)`,
+                 AND p.bank_date < date(?, ?)`,
         )
         .all(accountId, today, `-${repaymentDays} days`) as { id: number }[];
     return new Set(rows.map((r) => r.id));

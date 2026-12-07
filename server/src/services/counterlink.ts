@@ -14,7 +14,7 @@ import { badRequest, conflict } from "../http/errors.js";
 import { accountsInScope } from "./accounts.js";
 import { cleanIban } from "./returns.js";
 import { noCounter } from "./linkstore.js";
-import { BALANCE_ADJUSTMENT, BANK_DAY, LINK_CANDIDATE, linkCounter, LIVE, NOT_RETURNED } from "./transactions.js";
+import { BANK_DAY, LINK_CANDIDATE, linkCounter, LIVE, NOT_RETURNED } from "./transactions.js";
 
 export type LinkFeature = "reference" | "iban" | "amount";
 
@@ -208,7 +208,7 @@ export function findPairs(bookings: readonly LinkBooking[]): LinkResult {
  * bank's day, as "Mit Umsatz verknüpfen" offers them; none with a booking of `taken`.
  */
 export function extendedPairs(db: Db, days: number, taken: ReadonlySet<number>): LinkPair[] {
-    const rows = db.prepare(`SELECT t.id, t.account_id, t.amount, ${BANK_DAY} AS date FROM transactions t WHERE ${LINK_CANDIDATE} ORDER BY t.id`).all() as {
+    const rows = db.prepare(`SELECT t.id, t.account_id, t.amount, ${BANK_DAY} AS date FROM transactions_full t WHERE ${LINK_CANDIDATE} ORDER BY t.id`).all() as {
         id: number;
         account_id: number;
         amount: number;
@@ -262,15 +262,15 @@ interface Row {
 export function linkableBookings(db: Db, amounts?: readonly number[]): LinkBooking[] {
     const rows = db
         .prepare(
-            `SELECT t.id, t.account_id, a.iban AS account_iban, t.amount, COALESCE(t.original_booking_date, t.booking_date) AS date,
+            `SELECT t.id, t.account_id, a.iban AS account_iban, t.amount, t.bank_date AS date,
                     t.counterparty_name, t.ultimate_party, t.remittance, t.counterparty_iban, t.reference
-             FROM transactions t JOIN accounts a ON a.id = t.account_id
+             FROM transactions_full t JOIN accounts a ON a.id = t.account_id
              WHERE ${noCounter("t")} AND t.status = 'booked' AND t.amount <> 0 AND t.${LIVE} AND t.is_return = 0
-               AND NOT (t.source = 'manual' AND t.counterparty_name = ?) AND ${NOT_RETURNED}
+               AND t.record_source <> 'adjustment' AND ${NOT_RETURNED}
                ${amounts ? "AND abs(t.amount) IN (SELECT value FROM json_each(?))" : ""}
              ORDER BY t.id`,
         )
-        .all(BALANCE_ADJUSTMENT, ...(amounts ? [JSON.stringify(amounts)] : [])) as Row[];
+        .all(...(amounts ? [JSON.stringify(amounts)] : [])) as Row[];
     return rows.map((r) => ({
         id: r.id,
         accountId: r.account_id,
@@ -346,7 +346,7 @@ export function planCounterLinks(db: Db, selection: LinkSelection): CounterLinkP
             `SELECT t.id, t.account_id, t.booking_date, ${BANK_DAY} AS bank_date, t.amount, COALESCE(ec.value, NULLIF(t.ultimate_party, ''), t.counterparty_name) AS counterparty,
                     COALESCE(er.value, t.remittance) AS remittance, t.counterparty_iban, t.booking_text, t.reference,
                     (SELECT x.category_id FROM transaction_categories x WHERE x.transaction_id = t.id ORDER BY abs(x.amount) DESC, x.category_id LIMIT 1) AS category_id
-             FROM transactions t
+             FROM transactions_full t
              LEFT JOIN transaction_edits ec ON ec.transaction_id = t.id AND ec.field = 'counterparty'
              LEFT JOIN transaction_edits er ON er.transaction_id = t.id AND er.field = 'remittance'
              WHERE t.id IN (SELECT value FROM json_each(?))`,

@@ -149,6 +149,12 @@ Nothing inside an HTML comment is published.
 
 ### Verbessert
 
+- **Vorgemerkte Umsätze behalten beim Buchen ihre Kennung:** Bucht die Bank einen vorgemerkten Umsatz, bleibt
+  er derselbe, mit Verknüpfungen und der Entscheidung über die Herkunft der Zahlung; offene Details bleiben offen.
+  Bisher ersetzte jeder Abruf die vorgemerkten Umsätze durch neue, und nur Kategorie, Änderungen und Lesestand
+  gingen über. In den technischen Werten heißen Betrag und Tag der Bank jetzt `bank_amount` und `bank_date`
+  (bisher `original_amount` und `original_booking_date`, nur nach einer Änderung gesetzt), dazu kommen
+  `record_id` und `record_source`.
 - **Regeln als „Wenn … dann …“:** Das Formular einer Regel hat nur noch „Wenn“ und „Dann“. Unter „Dann“
   stehen alle Aktionen nummeriert untereinander: Ausschnitte bilden, Gegenseite ändern, Zweck ändern und
   Kategorie setzen. Jede Aktion, auch die Kategorie, fügst du über „Aktion hinzufügen“ hinzu; „Kategorie

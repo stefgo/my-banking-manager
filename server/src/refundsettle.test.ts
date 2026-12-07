@@ -42,7 +42,7 @@ const fetched = (txs: ReturnType<typeof tx>[], booked = BALANCE) => applyFetch(d
 /** A fetch for an account whose bank changes bookings later and keeps their reference. */
 const byRef = (txs: ReturnType<typeof tx>[], booked = BALANCE) => applyFetch(db(), account, ConnectorTransaction.array().parse(txs), balance(booked), null, { byReference: true });
 const bankRows = () =>
-    db().prepare("SELECT id, booking_date AS day, amount, declined, refund, fingerprint AS fp, deleted_at IS NOT NULL AS gone FROM transactions WHERE account_id = ? AND source = 'bank' ORDER BY id").all(account) as {
+    db().prepare("SELECT id, booking_date AS day, amount, declined, refund, fingerprint AS fp, deleted_at IS NOT NULL AS gone FROM transactions_full WHERE account_id = ? AND source = 'bank' ORDER BY id").all(account) as {
         id: number;
         day: string;
         amount: number;
@@ -53,7 +53,7 @@ const bankRows = () =>
     }[];
 const list = async (q = "") => (await api<{ items: Transaction[] }>("GET", `/api/transactions?scope=all&range=all${q ? `&q=${encodeURIComponent(q)}` : ""}`)).body.items;
 const live = () =>
-    db().prepare(`SELECT t.id, t.amount, t.source, t.declined, t.refund, t.booking_text AS text, ${counterOf("t")} AS counter FROM transactions t WHERE t.account_id = ? AND t.deleted_at IS NULL ORDER BY t.id`).all(account) as {
+    db().prepare(`SELECT t.id, t.amount, t.source, t.declined, t.refund, t.booking_text AS text, ${counterOf("t")} AS counter FROM transactions_full t WHERE t.account_id = ? AND t.deleted_at IS NULL ORDER BY t.id`).all(account) as {
         id: number;
         amount: number;
         source: string;
@@ -67,7 +67,7 @@ const settling = () => live().filter((r) => r.source === "manual");
 const balanceByMbm = () =>
     (
         db()
-            .prepare("SELECT a.opening_balance + (SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE account_id = a.id AND deleted_at IS NULL AND NOT (source = 'bank' AND status = 'pending')) AS b FROM accounts a WHERE a.id = ?")
+            .prepare("SELECT a.opening_balance + (SELECT COALESCE(SUM(amount), 0) FROM transactions_full WHERE account_id = a.id AND deleted_at IS NULL AND NOT (source = 'bank' AND status = 'pending')) AS b FROM accounts a WHERE a.id = ?")
             .get(account) as { b: number }
     ).b;
 
@@ -166,7 +166,7 @@ describe("bookings known by their bank reference", () => {
         byRef([tx("2026-10-13", -2700, "Gartenwelt", { declined: "rejected", bankReference: "A1", raw: { format: "enablebanking", data: { status: "RJCT" } } })]);
         const rows = bankRows();
         expect(rows.map((r) => [r.day, r.amount, r.declined])).toEqual([["2026-10-12", -2750, "rejected"]]);
-        expect((db().prepare("SELECT raw FROM transactions WHERE id = ?").get(rows[0]!.id) as { raw: string }).raw).toContain("RJCT");
+        expect((db().prepare("SELECT raw FROM transactions_full WHERE id = ?").get(rows[0]!.id) as { raw: string }).raw).toContain("RJCT");
     });
 
     it("keeps a deleted payment deleted when it turns rejected, without settling it", async () => {

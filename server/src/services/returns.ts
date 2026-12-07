@@ -21,7 +21,7 @@ interface LinkRow {
 }
 
 // Amount and day as the bank sent them: what the user changed does not part a return from its booking
-const COLUMNS = "id, COALESCE(original_amount, amount) AS amount, COALESCE(original_booking_date, booking_date) AS booking_date, reference, mandate_id, creditor_id, counterparty_iban";
+const COLUMNS = "id, bank_amount AS amount, bank_date AS booking_date, reference, mandate_id, creditor_id, counterparty_iban";
 
 export const cleanIban = (iban: string | null | undefined): string => (iban ?? "").replace(/\s/g, "").toUpperCase();
 
@@ -38,16 +38,16 @@ const knownRef = (s: string): string => {
  */
 export function linkReturns(db: Db, accountId: number): number[] {
     const open = db
-        .prepare(`SELECT ${COLUMNS} FROM transactions WHERE account_id = ? AND is_return = 1 AND ${returnOf("transactions")} IS NULL AND status = 'booked' AND amount != 0 AND deleted_at IS NULL ORDER BY booking_date, id`)
+        .prepare(`SELECT ${COLUMNS} FROM transactions_full t WHERE account_id = ? AND is_return = 1 AND ${returnOf("t")} IS NULL AND status = 'booked' AND t.amount != 0 AND deleted_at IS NULL ORDER BY booking_date, id`)
         .all(accountId) as LinkRow[];
     if (!open.length) return [];
     const own = cleanIban((db.prepare("SELECT iban FROM accounts WHERE id = ?").get(accountId) as { iban: string | null } | undefined)?.iban);
     const originals = db.prepare(
-        `SELECT ${COLUMNS} FROM transactions o
-         WHERE o.account_id = ? AND COALESCE(o.original_amount, o.amount) = ? AND o.status = 'booked' AND o.is_return = 0 AND o.source != 'manual' AND o.deleted_at IS NULL
-           AND COALESCE(o.original_booking_date, o.booking_date) BETWEEN date(?, '-${MAX_DAYS} days') AND ?
+        `SELECT ${COLUMNS} FROM transactions_full o
+         WHERE o.account_id = ? AND o.bank_amount = ? AND o.status = 'booked' AND o.is_return = 0 AND o.source != 'manual' AND o.deleted_at IS NULL
+           AND o.bank_date BETWEEN date(?, '-${MAX_DAYS} days') AND ?
            AND ${returnedBy("o")} IS NULL
-         ORDER BY COALESCE(o.original_booking_date, o.booking_date) DESC, o.id DESC`,
+         ORDER BY o.bank_date DESC, o.id DESC`,
     );
     const matches: ((r: LinkRow, o: LinkRow) => boolean)[] = [
         (r, o) => !!knownRef(r.reference) && knownRef(r.reference) === knownRef(o.reference),

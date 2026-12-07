@@ -293,7 +293,9 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
   `server/src/services/syncstate.ts`, Beteiligte, Verworfenes und Zustand einer Entscheidung des
   Zuordners nur `server/src/services/fundingstore.ts`, Verknüpfungen zwischen Buchungen nur
   `server/src/services/linkstore.ts` (dort prüft `insertCounterLink`, dass eine Buchung in
-  höchstens einem Paar steht), Regeln und ihre Verweise nur `server/src/services/rulestore.ts`.
+  höchstens einem Paar steht), Regeln und ihre Verweise nur `server/src/services/rulestore.ts`,
+  Buchungen mit ihren Datensätzen nur `server/src/services/bookingstore.ts` (anlegen, Datensatz
+  ersetzen, löschen; dazu Betrag und Tag, denen der Datensatz einer Buchung von Hand folgt).
   Ein Test je Modul sucht nach anderen Stellen.
 - **Verweise einer Regel:** Eine Regel ist ein JSON-Dokument (`RuleDocument` in
   `shared/src/ruleDocument.ts`); was sie nennt, steht in `rule_refs`, ohne Löschregel. Wer eine
@@ -303,8 +305,16 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
   Ändert sich das Format so, dass alte Dokumente nicht mehr passen, steigt `RULE_DOCUMENT_VERSION`,
   `upgradeRuleDocument` bekommt den Schritt dazu, und eine Migration schreibt die Regeln um. Tests legen solche
   Daten über diese Funktionen an, nicht per SQL.
-- **Views** nur als Lesehilfe für Abfragen von Hand (`counter_sides`). Die Dienste lesen die
-  Tabellen selbst: Einen JOIN auf eine View mit `UNION ALL` baut SQLite für jede Abfrage ganz auf.
+- **Buchung und Datensatz:** Was die Quelle geliefert hat, steht in `transaction_records`, die
+  Buchung, die zählt, in `transactions` (*seit 0043*). Gelesen wird über die View
+  `transactions_full` (bzw. `live_transactions` ohne gelöschte): Sie zeigt die Spalten unter ihren
+  alten Namen, `source` so, wie die API es kennt (`bank`, `import`, `manual`), dazu `record_source`,
+  `bank_amount` und `bank_date`. Geschrieben wird in die Tabellen. Rechts in einem `LEFT JOIN`
+  (etwa die andere Seite eines Paars) steht `transactions` mit `transaction_records`, nicht die
+  View: SQLite kann eine View mit JOIN dort nicht auflösen. Tests legen Buchungen mit
+  `insertTestBooking` aus `server/src/testing/bookings.ts` an.
+- **Weitere Views** nur als Lesehilfe für Abfragen von Hand (`counter_sides`). Einen JOIN auf eine
+  View mit `UNION ALL` baut SQLite für jede Abfrage ganz auf.
 - Passwörter stehen nicht in der Datenbank: Sie werden gegen `keystore.json` geprüft
   (`server/src/crypto/keystore.ts`). Wer Benutzer anlegt, löscht oder ein Passwort
   setzt, pflegt dort den Eintrag über `Vault`.
@@ -314,13 +324,15 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
   Tabellen, seltenes Löschen) stehen mit Begründung in `WITHOUT_INDEX` in
   `server/src/db/migrations/migrations.test.ts`; der Test dort meldet jede neue Spalte ohne Index.
 - **Leer oder `NULL`:** Neue Textspalten sind `NOT NULL DEFAULT ''`. `NULL` nur, wo „fehlt“ und
-  „leer“ etwas anderes bedeuten. Ältere Ausnahmen in `transactions`: `counterparty_iban`,
+  „leer“ etwas anderes bedeuten. Ältere Ausnahmen in `transaction_records`: `counterparty_iban`,
   `end_to_end_id`, `value_date`, `fingerprint`, `raw`.
 - **Offline oder Bank:** Ein Konto ist offline, wenn es keinen Bankzugang hat (`connection_id IS
   NULL`, in `shared`: `isOffline`). `kind` sagt nur, was es ist (`giro`, `savings`, `credit_card`,
   `loan`, `other` für selbst angelegte). Ein vom Bankzugang gelöstes Konto behält seine Art. Einen
   Bankzugang mit Konten lässt das Schema nicht löschen; `deleteConnection` löst oder löscht sie vorher.
-- Der Fingerabdruck einer Bankbuchung ist je Konto eindeutig (Index `transactions_fingerprint`).
+- Der Fingerabdruck einer Bankbuchung ist je Konto eindeutig (Index `tr_fingerprint`). Eine
+  vorgemerkte Buchung der Bank behält beim nächsten Abruf ihre Kennung, wenn sie wiederkommt oder
+  gebucht ist, und bekommt einen neuen Datensatz; was die Bank nicht mehr schickt, geht.
 - Kategorien hängen über `transaction_categories` an Buchungen, eine Zeile je Anteil. Noch kann
   keine Route eine Buchung aufteilen, aber alles Lesende verträgt mehrere Anteile: Die Umsatzliste
   zeigt den größten Anteil und findet die Buchung unter jeder ihrer Kategorien, die Auswertungen
@@ -337,12 +349,14 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
   verrechnen ihre Summe per `keepBankBalance` im Anfangssaldo, der heutige Saldo bleibt also gleich.
   Ohne Bank-Saldo ändert sich der Anfangssaldo nicht.
 - Eine gebuchte Buchung der Bank übernimmt beim Abruf eine gleiche Buchung aus einem CSV-Import
-  (`duplicateKey`, `sameCounterparty`): Id, Kategorie und Lesestand bleiben, Quelle wird `bank`,
-  `import_id` wird leer. Vorgemerkte CSV-Zeilen nimmt ein Bankkonto nicht an.
+  oder eine von Hand (`duplicateKey`, `sameCounterparty`): Id, Kategorie und Lesestand bleiben, sie
+  bekommt den Datensatz der Bank (Quelle `bank`, ohne `import_id`). Wo die Bank nichts schickt,
+  bleibt der Wert der Datei; Betrag und Tag bleiben die gegebenen. Vorgemerkte CSV-Zeilen nimmt ein
+  Bankkonto nicht an.
 - **Neue Umsätze** gelten je Benutzer (`transaction_unread`, nur ungelesene Buchungen haben eine Zeile;
   `services/unread.ts`, Plan `plans/neue-umsaetze.md`):
-  - Abruf: neu für alle Benutzer; der gebuchte Nachfolger eines vorgemerkten Umsatzes übernimmt
-    dessen Lesestand (`fetchimport.ts`).
+  - Abruf: neu für alle Benutzer; ein vorgemerkter Umsatz, der gebucht wird, bleibt dieselbe
+    Buchung und behält seinen Lesestand (`fetchimport.ts`).
   - CSV-Import: neu für alle außer dem Importierenden. Von Hand und Gegenbuchungen: nie neu.
   - `Transaction.unread` gilt für den anfragenden Benutzer; `unreadCounts` zählt je Konto,
     `markRead` markiert per Ids (gelesen oder wieder neu) oder ein ganzes Konto als gelesen.
