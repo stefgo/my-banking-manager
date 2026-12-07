@@ -269,6 +269,10 @@ export function rangeBounds(range: TxRange, today = todayIso()): { from: string 
             return { from: toIsoDate(new Date(y, m - 1, 1)), to: null };
         case "last":
             return { from: toIsoDate(new Date(y, m - 2, 1)), to: toIsoDate(new Date(y, m - 1, 0)) };
+        case "year":
+            return { from: `${y}-01-01`, to: null };
+        case "lastYear":
+            return { from: `${y - 1}-01-01`, to: `${y - 1}-12-31` };
         case "30":
             return { from: addDaysIso(today, -29), to: null };
         case "90":

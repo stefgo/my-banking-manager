@@ -156,6 +156,9 @@ Nothing inside an HTML comment is published.
 
 ### Verbessert
 
+- **Zeitraum „Aktuelles Jahr“ und „Vorjahr“:** Der Zeitraum-Filter der Umsätze bietet jetzt auch das laufende
+  Kalenderjahr bis heute und das ganze Vorjahr. Beim Vorjahr zeigt der Kopf den Saldo zum 31. Dezember.
+
 - **PayPal-Regelvorlagen ohne vorgewählte Kategorie:** Die Vorlagen für Lastschriften, Kreditkarte und
   Auszahlungen belegen die Kategorie nicht mehr mit der ersten Kategorie vor, die nicht in Auswertungen zählt.
   Du wählst sie im Regelformular selbst, etwa „Umbuchung“.

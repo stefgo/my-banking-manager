@@ -9,7 +9,7 @@ export type ClientKind = z.infer<typeof ClientKind>;
 /** Device classes as the UI names them. */
 export const CLIENT_LABELS: Record<ClientKind, string> = { web: "Browser", macos: "macOS" };
 
-export const TxRange = z.enum(["month", "last", "30", "90", "365", "all"]);
+export const TxRange = z.enum(["month", "last", "year", "lastYear", "30", "90", "365", "all"]);
 export type TxRange = z.infer<typeof TxRange>;
 
 export const Theme = z.enum(["system", "dark", "light"]);

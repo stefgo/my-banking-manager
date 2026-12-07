@@ -256,6 +256,8 @@ export function pruneFilters(all: TxFilters, known: AllNodes): TxFilters {
 export const RANGE_LABELS: Record<TxRange, string> = {
     month: "Dieser Monat",
     last: "Letzter Monat",
+    year: "Aktuelles Jahr",
+    lastYear: "Vorjahr",
     "30": "30 Tage",
     "90": "90 Tage",
     "365": "12 Monate",

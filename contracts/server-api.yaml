@@ -5811,6 +5811,8 @@ paths:
               - "365"
               - month
               - last
+              - year
+              - lastYear
               - all
         - name: from
           in: query
@@ -13054,6 +13056,8 @@ paths:
               - "365"
               - month
               - last
+              - year
+              - lastYear
               - all
         - name: from
           in: query
@@ -13325,6 +13329,8 @@ paths:
               - "365"
               - month
               - last
+              - year
+              - lastYear
               - all
         - name: from
           in: query

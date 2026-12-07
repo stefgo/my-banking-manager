@@ -24,7 +24,7 @@ export function txSelection(p: { search: TxSearch; query: TxQueryNode | null; da
     const period = bounded
         ? { from: span!.from, end: span!.to && span!.to < today ? span!.to : today }
         : !dateInSearch && range !== "all"
-          ? { end: range === "last" ? addDaysIso(`${today.slice(0, 8)}01`, -1) : today }
+          ? { end: range === "last" ? addDaysIso(`${today.slice(0, 8)}01`, -1) : range === "lastYear" ? `${Number(today.slice(0, 4)) - 1}-12-31` : today }
           : undefined;
     return { period, narrowed: searched || search.cat !== "all" || search.dir !== "all" || search.stats !== "all" || isCategoryView(search) };
 }

@@ -39,8 +39,8 @@ Der Betrag im Kopf folgt der Suche und den Filtern:
 
 Einen Zeitraum wählst du im Filter oder mit einem Datum in der Suche, etwa `datum:3.2026`. Er endet
 hier höchstens heute: „Dieser Monat“ zeigt den Saldo zum heutigen Tag, „Letzter Monat“ den zum
-Monatsletzten. Liegt er ganz in der Zukunft, zeigt der Kopf keinen Betrag. `NICHT datum:…` zählt als
-Suche, nicht als Zeitraum.
+Monatsletzten, „Vorjahr“ den zum 31. Dezember. Liegt er ganz in der Zukunft, zeigt der Kopf keinen
+Betrag. `NICHT datum:…` zählt als Suche, nicht als Zeitraum.
 
 Hat ein Abruf keinen Saldo der Bank gebracht, steht neben den Knöpfen im Kopf **„Saldo der Bank vom … ·
 seitdem … Umsätze“**: Der Kontostand beruht auf einem älteren Saldo (siehe [Abruf ohne
