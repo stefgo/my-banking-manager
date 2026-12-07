@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Account, AccountGroup, Category } from "@mbm/shared";
-import { accountTree, accountsInScope, accountsInTreeOrder, categoryColor, categoryPath, categorySubtree, childRows, dropPosition, groupRows, hasBalance, indexCategories, inScope, isInSubtree, neutralCategory, scopeName, subtreeHasNone, sumBalance } from "./tree";
+import { accountTree, accountsInScope, accountsInTreeOrder, categoryColor, categoryPath, categorySubtree, childRows, dropPosition, groupRows, hasBalance, indexCategories, inScope, isInSubtree, scopeName, subtreeHasNone, sumBalance } from "./tree";
 
 const NO_INFO = { attributes: [], notes: "", dates: [] };
 const group = (id: number, parentId: number | null, position: number, name = `G${id}`): AccountGroup => ({ id, parentId, name, icon: "folder", color: "neutral", position, info: NO_INFO });
@@ -117,14 +117,6 @@ describe("categories", () => {
 
     it("names the path", () => {
         expect(categoryPath(idx, 2)).toBe("C1 › C2");
-    });
-
-    it("finds the first category left out of figures, depth first, or none", () => {
-        const left = (ids: number[]) => indexCategories([1, 2, 3, 4, 5].map((id) => ({ ...cat(id, id === 2 || id === 3 ? 1 : id === 5 ? 4 : null, null), excludedFromStats: ids.includes(id) })));
-        expect(neutralCategory(left([]))).toBeNull();
-        // A subcategory of the first top-level category comes before a later top-level one
-        expect(neutralCategory(left([3, 4]))).toBe(3);
-        expect(neutralCategory(left([5, 4]))).toBe(4);
     });
 
     describe("at any depth", () => {

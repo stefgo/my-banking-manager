@@ -166,7 +166,7 @@ Dafür gibt es unter **Einstellungen → Konten** bei jedem PayPal-Konto den Kno
 
     ![Die Vorlage für Lastschriften: nach „mandat:“ die Vorschläge](../assets/screenshots/einstellungen-regel-paypal-dark.png)
 
-- **Die Kategorie** ist mit der ersten Kategorie vorbelegt, die nicht in Auswertungen zählt, etwa
+- **Die Kategorie** wählst du im Formular selbst. Nimm eine, die nicht in Auswertungen zählt, etwa
   „Umbuchung“. Beide Seiten bekommen sie, so zählt keine Ausgabe doppelt: Gezählt wird die Zahlung an
   den Händler im PayPal-Konto.
 - **Die Reihenfolge:** Trifft eine ältere Regel dieselben Umsätze, etwa eine, die PayPal-Lastschriften

@@ -45,7 +45,7 @@ export function PaypalRulesDialog({ accountId }: { accountId: number }) {
         ui.close();
         openRuleForm({
             kind: "draft",
-            draft: { name: d.name, query: d.query, categoryId: d.categoryId, extracts: d.extracts, edits: [], accountIds: d.accountIds, link: d.link, create: d.create, placeFirst: true, gap: d.gap, note: TEXTS[d.key].note(account.name) },
+            draft: { name: d.name, query: d.query, categoryId: null, extracts: d.extracts, edits: [], accountIds: d.accountIds, link: d.link, create: d.create, placeFirst: true, gap: d.gap, note: TEXTS[d.key].note(account.name) },
         });
     };
     const rules = data?.rules.length ?? 0;
@@ -110,9 +110,6 @@ export function PaypalRulesDialog({ accountId }: { accountId: number }) {
                             ))}
                         </div>
                     </div>
-                )}
-                {data && data.templates[0]?.categoryId === null && (
-                    <Hint>Es gibt keine Kategorie, die nicht in Auswertungen zählt. Ohne sie zählen beide Seiten jeder Gegenbuchung in den Auswertungen; wähle im Formular eine passende Kategorie.</Hint>
                 )}
                 <p className="muted small">
                     Jede Vorlage öffnet das Regelformular, die Regel kommt vor ältere Regeln, die dieselben Umsätze treffen. Gespeichert wirkt sie auf neue Umsätze; für vorhandene

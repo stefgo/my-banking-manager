@@ -150,6 +150,10 @@ Nothing inside an HTML comment is published.
 
 ### Verbessert
 
+- **PayPal-Regelvorlagen ohne vorgewählte Kategorie:** Die Vorlagen für Lastschriften, Kreditkarte und
+  Auszahlungen belegen die Kategorie nicht mehr mit der ersten Kategorie vor, die nicht in Auswertungen zählt.
+  Du wählst sie im Regelformular selbst, etwa „Umbuchung“.
+
 - **Saldo eines Bankkontos:** Er ist jetzt immer der neueste Saldo der Bank plus die vorgemerkten Umsätze. Löschst
   du einen vorgemerkten Umsatz, zählt er sofort nicht mehr im Kontostand; bisher erst nach dem nächsten Abruf. Liefert
   die Bank bei einem Abruf einmal keinen Saldo, bleibt der Kontostand der zuletzt gemeldete, und die neuen Umsätze
@@ -264,4 +268,5 @@ beschreibt den neuen Stand.
 - **Herkunft von Zahlungen:** In „Was MBM gelernt hat“ heißt `corrected[].rejects` jetzt `rejections`, je Eintrag
   `{ part, transactionId }` statt eines Texts wie `refund:42`. Die Herkunft kennt `external` („Andere Quelle“), das
   Modell hat die Version 3. Neu sind `Account.fundingActive` und `POST /api/funding/source` für mehrere Zahlungen.
+- **PayPal-Regelvorlagen (`PaypalTemplate`):** `categoryId` entfällt; die Vorlagen geben keine Kategorie vor.
 - **Überweisungen und Importe:** `Transfer.createdBy` und `ImportRecord.userName` heißen `createdByName`.

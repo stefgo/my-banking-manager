@@ -35,22 +35,6 @@ export function listCategories(db: Db): CategoryList {
     return { items, uncategorized, none: getSlot(db) };
 }
 
-/** The first category left out of figures, depth first in the order of the tree; null if there is none. */
-export function neutralCategory(db: Db): number | null {
-    const rows = db.prepare("SELECT id, parent_id AS parent, excluded_from_stats AS excluded FROM categories ORDER BY position, id").all() as { id: number; parent: number | null; excluded: number }[];
-    const children = new Map<number | null, typeof rows>();
-    for (const r of rows) children.set(r.parent, [...(children.get(r.parent) ?? []), r]);
-    const visit = (parent: number | null): number | null => {
-        for (const r of children.get(parent) ?? []) {
-            if (r.excluded) return r.id;
-            const below = visit(r.id);
-            if (below !== null) return below;
-        }
-        return null;
-    };
-    return visit(null);
-}
-
 export function getCategory(db: Db, id: number): Category {
     const row = db.prepare(`${SELECT} WHERE c.id = ?`).get(id) as CategoryRow | undefined;
     if (!row) throw notFound("Kategorie");

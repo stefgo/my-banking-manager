@@ -133,19 +133,6 @@ export function indexCategories(items: Category[], none: UncategorizedSlot = TOP
     return { byId, top: sorted.filter((c) => c.parentId === null), children, none: slot };
 }
 
-/** The first category left out of figures, depth first in the order of the tree; null without one. */
-export function neutralCategory(idx: CategoryIndex): number | null {
-    const visit = (cats: Category[]): number | null => {
-        for (const c of cats) {
-            if (c.excludedFromStats) return c.id;
-            const below = visit(idx.children.get(c.id) ?? []);
-            if (below !== null) return below;
-        }
-        return null;
-    };
-    return visit(idx.top);
-}
-
 /** A row of the category tree: a category, or "none" for "Ohne Kategorie". */
 export type CategoryRowItem = Category | "none";
 

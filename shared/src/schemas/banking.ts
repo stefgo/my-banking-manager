@@ -833,7 +833,6 @@ export const PaypalTemplate = z
         key: PaypalTemplateKey,
         name: z.string(),
         query: z.string().describe("Search syntax; with gap mandate it ends in mandat: for the user to fill in"),
-        categoryId: Id.nullable().describe("The first category left out of figures, in the order of the tree; null when there is none"),
         accountIds: z.array(Id).nullable().describe("null: all accounts; empty with gap accounts"),
         extracts: z.array(RuleExtract).describe("Pieces the actions use, e.g. the shop for the payment search"),
         link: RuleLink.nullable(),

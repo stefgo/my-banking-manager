@@ -352,13 +352,6 @@ components:
         query:
           type: string
           description: "Search syntax; with gap mandate it ends in mandat: for the user to fill in"
-        categoryId:
-          anyOf:
-            - type: integer
-              exclusiveMinimum: 0
-              maximum: 9007199254740991
-            - type: "null"
-          description: The first category left out of figures, in the order of the tree; null when there is none
         accountIds:
           anyOf:
             - type: array
@@ -396,7 +389,6 @@ components:
         - key
         - name
         - query
-        - categoryId
         - accountIds
         - extracts
         - link

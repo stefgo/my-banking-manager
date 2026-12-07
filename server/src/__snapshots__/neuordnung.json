@@ -6220,7 +6220,6 @@
         "key": "debits",
         "name": "PayPal: Lastschriften",
         "query": "gegenseite:paypal <-0 mandat:",
-        "categoryId": 29,
         "accountIds": null,
         "extracts": [
           {
@@ -6243,7 +6242,6 @@
         "key": "card",
         "name": "PayPal: Kreditkarte",
         "query": "paypal",
-        "categoryId": 29,
         "accountIds": [],
         "extracts": [
           {
@@ -6266,7 +6264,6 @@
         "key": "payouts",
         "name": "PayPal: Auszahlungen",
         "query": "umsatzart:\"Auszahlung auf Bankkonto\"",
-        "categoryId": 29,
         "accountIds": [
           3
         ],

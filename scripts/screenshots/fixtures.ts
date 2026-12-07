@@ -1341,14 +1341,12 @@ const PAID_SEARCH = "konto:gleich gegenseite:{haendler} betrag:gegen abstand>=-1
 /** The rule drafts of the PayPal account, as services/paypal.ts makes them. */
 export function paypalTemplates(accountId: number): PaypalTemplates {
     const name = accounts.find((a) => a.id === accountId)!.name;
-    const categoryId = cat("Umbuchung");
     return {
         templates: [
             {
                 key: "debits",
                 name: `${name}: Lastschriften`,
                 query: "gegenseite:paypal <-0 mandat:",
-                categoryId,
                 accountIds: null,
                 extracts: [{ id: "a", input: { field: "remittance" }, type: "pattern", pattern: "Ihr Einkauf bei {haendler:wort}" }],
                 link: null,
@@ -1359,14 +1357,13 @@ export function paypalTemplates(accountId: number): PaypalTemplates {
                 key: "card",
                 name: `${name}: Kreditkarte`,
                 query: "paypal",
-                categoryId,
                 accountIds: [],
                 extracts: [{ id: "a", input: { field: "party" }, type: "pattern", pattern: "PAYPAL \\*{haendler:wort}" }],
                 link: null,
                 create: { accountId, matchQuery: PAID_SEARCH },
                 gap: "accounts",
             },
-            { key: "payouts", name: `${name}: Auszahlungen`, query: 'umsatzart:"Auszahlung auf Bankkonto"', categoryId, accountIds: [accountId], extracts: [], link: { query: "konto:anders gegenseite:paypal abstand>=0 abstand<=8" }, create: null, gap: null },
+            { key: "payouts", name: `${name}: Auszahlungen`, query: 'umsatzart:"Auszahlung auf Bankkonto"', accountIds: [accountId], extracts: [], link: { query: "konto:anders gegenseite:paypal abstand>=0 abstand<=8" }, create: null, gap: null },
         ],
         rules: rules.filter((r) => r.create?.accountId === accountId).map((r) => r.id),
     };

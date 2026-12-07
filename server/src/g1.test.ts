@@ -151,7 +151,7 @@ describe("G1: the boundary of a fetch", () => {
                     for (const d of templates) {
                         const query = d.gap === "mandate" ? `${d.query}${fill[pp]!.mandate}` : d.query;
                         const accountIds = d.gap === "accounts" ? [fill[pp]!.card] : d.accountIds;
-                        expect((await api<Rule>("POST", "/api/rules", { name: d.name, query, categoryId: d.categoryId, accountIds, extracts: d.extracts, link: d.link, create: d.create })).status).toBe(200);
+                        expect((await api<Rule>("POST", "/api/rules", { name: d.name, query, accountIds, extracts: d.extracts, link: d.link, create: d.create })).status).toBe(200);
                     }
                 } else {
                     await api("POST", "/api/rules", { query: `gegenseite:paypal <-0 mandat:${fill[pp]!.mandate}`, create: { accountId: pp } });
