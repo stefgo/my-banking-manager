@@ -5,13 +5,13 @@ import { call, errorText } from "../lib/api";
 import { isActive, setSyncRuns, startSync, useSyncRuns } from "../lib/bank";
 import { queryClient, useAccounts } from "../lib/queries";
 import { ui } from "../lib/ui";
-import { plural } from "../lib/format";
+import { dayMonth, plural } from "../lib/format";
 import { Modal, Button, Spinner } from "../components/common";
 import { Ic } from "../components/icons";
 import { Approval } from "../components/Approval";
 
 /** A finished run with nothing to read beyond its toast. */
-const quietlyDone = (r: SyncRun): boolean => r.status === "done" && r.newAccounts.length === 0 && r.missingAccounts.length === 0 && r.consentEndedAccounts.length === 0 && r.foreignCurrency === 0;
+const quietlyDone = (r: SyncRun): boolean => r.status === "done" && r.newAccounts.length === 0 && r.missingAccounts.length === 0 && r.consentEndedAccounts.length === 0 && r.foreignCurrency === 0 && r.noBalanceAccounts.length === 0;
 /** The approval at the bank has ended (PSD2): fetching again does not help, approving again does. */
 const consentEnded = (r: SyncRun): boolean => r.status === "error" && (r.error === "consent_expired" || r.error === "consent_needed");
 
@@ -51,6 +51,11 @@ function RunRow({ run }: { run: SyncRun }) {
     const [pin, setPin] = useState("");
     const accounts = useAccounts().data ?? [];
     const ended = run.consentEndedAccounts.map((id) => accounts.find((a) => a.id === id)?.name ?? `Konto ${id}`);
+    // Accounts the bank gave no balance for this time: their balance stays the older one
+    const noBalance = run.noBalanceAccounts.map((id) => {
+        const a = accounts.find((x) => x.id === id);
+        return { name: a?.name ?? `Konto ${id}`, day: a?.bankBalance?.day ?? null };
+    });
     const update = (r: SyncRun) => setSyncRuns([r, ...(queryClient.getQueryData<SyncRun[]>(["sync"]) ?? []).filter((x) => x.id !== r.id)]);
     const retry = (pins?: Record<string, string>) => {
         const target = run.accountIds.length === 1 ? { accountId: run.accountIds[0] } : { connectionId: run.connectionId };
@@ -105,6 +110,11 @@ function RunRow({ run }: { run: SyncRun }) {
             )}
             {run.status === "done" && run.ordersMessage && <p className="muted small">{run.ordersMessage}</p>}
             {run.foreignCurrency > 0 && <p className="muted small">{plural(run.foreignCurrency, "Umsatz", "Umsätze")} in einer anderen Währung als der des Kontos {run.foreignCurrency === 1 ? "hat" : "haben"} MBM nicht übernommen.</p>}
+            {noBalance.map((n) => (
+                <p key={n.name} className="muted small">
+                    Für „{n.name}“ hat die Bank keinen Saldo geliefert. Der Kontostand bleibt {n.day ? `der vom ${dayMonth(n.day)}` : "der bisherige"}; was seitdem gebucht wurde, fehlt darin bis zum nächsten Abruf mit Saldo.
+                </p>
+            ))}
             {run.newAccounts.length > 0 && <p className="muted small">Neu bei der Bank: {run.newAccounts.join(", ")}. In den Einstellungen unter „Bankzugänge“ zeigt „Konten abrufen“ sie unter „Weitere Konten bei der Bank“; dort kannst du sie übernehmen oder ausblenden.</p>}
             {ended.length > 0 && (
                 <>

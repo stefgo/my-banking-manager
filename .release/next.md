@@ -152,7 +152,9 @@ Nothing inside an HTML comment is published.
 - **Saldo eines Bankkontos:** Er ist jetzt immer der neueste Saldo der Bank plus die vorgemerkten Umsätze. Löschst
   du einen vorgemerkten Umsatz, zählt er sofort nicht mehr im Kontostand; bisher erst nach dem nächsten Abruf. Liefert
   die Bank bei einem Abruf einmal keinen Saldo, bleibt der Kontostand der zuletzt gemeldete, und die neuen Umsätze
-  verschieben nur den Verlauf davor; bisher änderten sie den Kontostand.
+  verschieben nur den Verlauf davor; bisher änderten sie den Kontostand. Dann steht im Kopf des Kontos „Saldo der
+  Bank vom … · seitdem … Umsätze“ mit dem ungefähren Kontostand, in der Kontenliste ein Warnzeichen am Konto, und
+  der Abruf meldet das Konto ohne Saldo. Der nächste Abruf mit Saldo gleicht es aus.
 - **Vorgemerkte Umsätze behalten beim Buchen ihre Kennung:** Bucht die Bank einen vorgemerkten Umsatz, bleibt
   er derselbe, mit Verknüpfungen und der Entscheidung über die Herkunft der Zahlung; offene Details bleiben offen.
   Bisher ersetzte jeder Abruf die vorgemerkten Umsätze durch neue, und nur Kategorie, Änderungen und Lesestand

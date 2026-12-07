@@ -771,6 +771,8 @@ export const accounts: Account[] = ACCOUNT_SEEDS.map((s) => {
         // Offline accounts, and PayPal: the server lets its accounts take counter bookings
         acceptsCounters: s.connectionId === null || s.id === PAYPAL,
         unproven: reconciliation(s.id).unproven,
+        // Every fetch brought a balance: nothing booked since
+        bankBalance: s.connectionId === null ? null : { day: TODAY, fetchedAt: at(TODAY), laterCount: 0, laterSum: 0 },
     };
 });
 

@@ -202,12 +202,31 @@ export function requireCounterTarget(db: Db, id: number): AccountRow {
 }
 
 // The balance is read, not kept (migration 0044): a bank account's is the newest balance of the bank
-// plus its pending bookings, an offline account's the opening balance plus its bookings.
+// plus its pending bookings, an offline account's the opening balance plus its bookings. What the
+// bank booked after its newest balance (first seen later, by a fetch without a balance) is not in
+// it until a fetch brings a balance again; `later_*` counts it for the hint at the account.
 const ACCOUNT_SELECT = `
-    SELECT a.*, b.balance, b.opening_balance AS opening, b.pending_sum, b.pending_count, b.transaction_count AS tx_count
-    FROM accounts a JOIN account_balances b ON b.account_id = a.id`;
+    SELECT a.*, b.balance, b.opening_balance AS opening, b.pending_sum, b.pending_count, b.transaction_count AS tx_count,
+        p.day AS bp_day, p.fetched_at AS bp_fetched_at,
+        (SELECT COUNT(*) FROM transaction_records r WHERE r.account_id = a.id AND r.source = 'bank' AND r.status = 'booked' AND r.first_seen_at > p.fetched_at) AS later_count,
+        (SELECT COALESCE(SUM(r.amount), 0) FROM transaction_records r WHERE r.account_id = a.id AND r.source = 'bank' AND r.status = 'booked' AND r.first_seen_at > p.fetched_at) AS later_sum
+    FROM accounts a JOIN account_balances b ON b.account_id = a.id
+    LEFT JOIN balance_points p ON a.connection_id IS NOT NULL AND a.closed_on IS NULL
+        AND p.id = (SELECT q.id FROM balance_points q WHERE q.account_id = a.id ORDER BY q.fetched_at DESC, q.day DESC LIMIT 1)`;
 
-const toAccount = (r: AccountRow & { balance: number; opening: number | null; pending_sum: number; pending_count: number; tx_count: number }, unproven = 0): Account => ({
+type AccountSelectRow = AccountRow & {
+    balance: number;
+    opening: number | null;
+    pending_sum: number;
+    pending_count: number;
+    tx_count: number;
+    bp_day: string | null;
+    bp_fetched_at: string | null;
+    later_count: number;
+    later_sum: number;
+};
+
+const toAccount = (r: AccountSelectRow, unproven = 0): Account => ({
     id: r.id,
     kind: r.kind,
     connectionId: r.connection_id,
@@ -231,15 +250,16 @@ const toAccount = (r: AccountRow & { balance: number; opening: number | null; pe
     acceptsCounters: acceptsCounters(r),
     // A closed account is not fetched any more: nothing to prove
     unproven: r.closed_on === null ? unproven : 0,
+    bankBalance: r.bp_day === null || r.bp_fetched_at === null ? null : { day: r.bp_day, fetchedAt: r.bp_fetched_at, laterCount: r.later_count, laterSum: r.later_sum },
 });
 
 export function listAccounts(db: Db): Account[] {
     const unproven = unprovenByAccount(db);
-    return (db.prepare(`${ACCOUNT_SELECT} ORDER BY a.position, a.id`).all() as Parameters<typeof toAccount>[0][]).map((r) => toAccount(r, unproven.get(r.id)));
+    return (db.prepare(`${ACCOUNT_SELECT} ORDER BY a.position, a.id`).all() as AccountSelectRow[]).map((r) => toAccount(r, unproven.get(r.id)));
 }
 
 export function getAccount(db: Db, id: number): Account {
-    const row = db.prepare(`${ACCOUNT_SELECT} WHERE a.id = ?`).get(id) as Parameters<typeof toAccount>[0] | undefined;
+    const row = db.prepare(`${ACCOUNT_SELECT} WHERE a.id = ?`).get(id) as AccountSelectRow | undefined;
     if (!row) throw notFound("Konto");
     return toAccount(row, reconcileTotals(accountSections(db, id)).unproven);
 }

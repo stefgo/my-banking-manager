@@ -89,6 +89,19 @@ export const MoveTreeNodeRequest = z.object({
 export const AccountKind = z.enum(["giro", "savings", "credit_card", "loan", "other"]);
 export type AccountKind = z.infer<typeof AccountKind>;
 
+/**
+ * The bank's newest balance of a bank account, the base of its balance, and what the bank booked
+ * since: bookings of the bank first seen after it, which the balance leaves out until a fetch brings
+ * a balance again.
+ */
+export const AccountBankBalance = z.object({
+    day: IsoDate.describe("Day of the bank's newest balance"),
+    fetchedAt: Timestamp.describe("When the fetch brought it"),
+    laterCount: z.number().int().describe("Booked bookings of the bank first seen after it, deleted ones included"),
+    laterSum: Cents.describe("Their amounts as the bank gave them"),
+});
+export type AccountBankBalance = z.infer<typeof AccountBankBalance>;
+
 export const Account = z.object({
     id: Id,
     kind: AccountKind,
@@ -112,6 +125,7 @@ export const Account = z.object({
     info: AccountInfo,
     acceptsCounters: z.boolean().describe("MBM may book counter bookings here (by hand or by the rule action \"Gegenbuchung anlegen\"): always for offline accounts, for bank accounts only where the server allows it"),
     unproven: Cents.describe("Cents the bookings do not explain in the sections of the reconciliation with the bank's balance that count; 0 without a balance history"),
+    bankBalance: AccountBankBalance.nullable().describe("The bank's newest balance and what was booked since; null for an offline account, a closed one and one the bank gave no balance for"),
 });
 export type Account = z.infer<typeof Account>;
 

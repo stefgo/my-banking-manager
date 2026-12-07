@@ -17,11 +17,14 @@ const CALLBACK = "http://localhost/bank-callback";
 
 let t: TestApp;
 let eb: FakeEnableBanking;
+/** The PayPal account the simulated bank holds; a test may change what it sends. */
+let paypal: ReturnType<typeof paypalAccount>;
 let api: Api;
 let secret: string;
 
 beforeEach(async () => {
-    eb = fakeEnableBanking({ applicationId: APP_ID, publicKey, aspsps: [PAYPAL], redirectUrls: [CALLBACK, "https://localhost/bank-callback"] });
+    paypal = paypalAccount();
+    eb = fakeEnableBanking({ applicationId: APP_ID, publicKey, aspsps: [PAYPAL], accounts: [paypal], redirectUrls: [CALLBACK, "https://localhost/bank-callback"] });
     t = await createTestApp({ connectors: { enablebanking: { embedded: true } } }, { loadEmbeddedConnectors: { enablebanking: () => createEmbeddedConnector({}, { client: { fetch: eb.fetch } }) } });
     ({ api, secret } = await setUpSignedIn(t));
 });
@@ -175,6 +178,21 @@ describe("PSD2 bank access", () => {
         await syncDone();
         expect(eb.calls.filter((c) => c.path.endsWith("/transactions")).at(-1)!.query).toEqual({ strategy: "longest" });
         expect(t.vault.database.prepare("SELECT COUNT(*) AS n FROM transaction_links l JOIN transactions_full s ON s.id = l.from_id WHERE l.kind = 'counter' AND l.created = 1 AND s.account_id = ?").get(accountId)).toEqual({ n: 2 });
+    });
+
+    it("names an account that got no balance this time, once it had one, and keeps the older balance", async () => {
+        const id = await approvedAccess();
+        const accountId = await takeOver(id);
+        const balances = paypal.balances;
+        paypal.balances = [];
+        // No balance before: nothing to miss
+        expect(await syncDone({ connectionId: id })).toMatchObject({ status: "done", noBalanceAccounts: [] });
+        paypal.balances = balances;
+        expect(await syncDone({ connectionId: id })).toMatchObject({ status: "done", noBalanceAccounts: [] });
+        paypal.balances = [];
+        expect(await syncDone({ connectionId: id })).toMatchObject({ status: "done", noBalanceAccounts: [accountId] });
+        const account = (await api<{ id: number; bankBalance: { laterCount: number } | null }[]>("GET", "/api/accounts")).body.find((a) => a.id === accountId);
+        expect(account?.bankBalance).toMatchObject({ laterCount: 0 });
     });
 
     it("marks the login when the approval has ended at the bank", async () => {

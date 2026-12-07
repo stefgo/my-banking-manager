@@ -42,6 +42,10 @@ hier höchstens heute: „Dieser Monat“ zeigt den Saldo zum heutigen Tag, „L
 Monatsletzten. Liegt er ganz in der Zukunft, zeigt der Kopf keinen Betrag. `NICHT datum:…` zählt als
 Suche, nicht als Zeitraum.
 
+Hat ein Abruf keinen Saldo der Bank gebracht, steht neben den Knöpfen im Kopf **„Saldo der Bank vom … ·
+seitdem … Umsätze“**: Der Kontostand beruht auf einem älteren Saldo (siehe [Abruf ohne
+Saldo](konten.md#abruf-ohne-saldo)).
+
 Bei einer **Kategorie** steht immer die Summe. Ein
 [aufgelöstes Konto](konten.md#konto-auflösen) zeigt „Saldo zum …“ nur, wenn der Zeitraum vor der
 Auflösung endet.

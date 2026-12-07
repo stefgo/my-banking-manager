@@ -16,6 +16,7 @@ const run = (patch: Partial<SyncRun>): SyncRun => ({
     ordersOnly: false,
     ordersMessage: null,
     foreignCurrency: 0,
+    noBalanceAccounts: [],
     error: null,
     message: null,
     startedAt: "2026-01-01T00:00:00.000Z",

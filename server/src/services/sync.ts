@@ -93,7 +93,7 @@ export class SyncManager {
             const run: Run = {
                 api: {
                     id: randomUUID(), connectionId: conn.id, connectionName: conn.name, status: "running", challenge: null, accountIds,
-                    newTransactions: 0, newAccounts: [], missingAccounts: [], consentEndedAccounts: [], ordersOnly: req.ordersOnly === true, ordersMessage: null, foreignCurrency: 0, error: null, message: null, startedAt: new Date().toISOString(), finishedAt: null,
+                    newTransactions: 0, newAccounts: [], missingAccounts: [], consentEndedAccounts: [], ordersOnly: req.ordersOnly === true, ordersMessage: null, foreignCurrency: 0, noBalanceAccounts: [], error: null, message: null, startedAt: new Date().toISOString(), finishedAt: null,
                 },
                 userId: user.id,
                 userName: user.name,
@@ -338,6 +338,10 @@ export class SyncManager {
             // The start of the run: what the bank booked while it waited for an approval is not passed over
             if (fetchesBookings) markTransactionsFetched(db(), t.id, run.api.startedAt);
             run.api.newTransactions += result.newTransactions;
+            // A balance was asked for and did not come: the account keeps its older one. Only worth a
+            // note where the bank gave one before; an account it never gives one for has none to miss.
+            const asked = withBalance.includes(t) || (t.kind === "credit_card" && !!t.caps.cardTransactions);
+            if (asked && balance === null && db().prepare("SELECT 1 FROM balance_points WHERE account_id = ? LIMIT 1").get(t.id)) run.api.noBalanceAccounts.push(t.id);
             this.emit(run);
         }
         // Orders: the bank's list replaces ours. Along with the bookings only where the bank

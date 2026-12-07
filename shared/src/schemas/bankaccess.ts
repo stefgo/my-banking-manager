@@ -232,6 +232,8 @@ export const SyncRun = z.object({
     ordersMessage: z.string().nullable(),
     /** PSD2: bookings left out because their currency differs from the account's. */
     foreignCurrency: z.number().int(),
+    /** Accounts that had a balance of the bank before but got none from this run; their balance stays the older one. */
+    noBalanceAccounts: z.array(Id),
     /** Error code ("pin_required", "pin_wrong", "consent_expired", "bank_error", …) and text, if the run failed. */
     error: z.string().nullable(),
     message: z.string().nullable(),

@@ -350,6 +350,12 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
   wird (`balanceAt`). Ein Bankkonto hat keinen gespeicherten Anfangssaldo (CHECK in `accounts`); die
   API liefert ihn als Saldo minus Buchungen. Liefert die Bank keinen Saldo, ist der Saldo die Summe
   der Buchungen. Ein Abruf ohne Saldo lässt den Saldo der Bank stehen, bis sie wieder einen meldet.
+  Was er bucht (auch ein vorgemerkter Umsatz, der gebucht wird), fehlt bis dahin im Saldo:
+  `Account.bankBalance` nennt Tag und Abrufzeit des Saldos der Bank und Zahl und Summe der gebuchten
+  Datensätze der Bank mit `first_seen_at` danach, gelöschte eingeschlossen (`ACCOUNT_SELECT` in
+  `accounts.ts`). Der Web-Client zeigt dann einen Hinweis mit dem ungefähren Kontostand
+  (`lib/staleBalance.ts`). Ein Abruf nennt in `SyncRun.noBalanceAccounts` die Konten, die schon einen
+  Saldo der Bank hatten und diesmal keinen bekamen.
 - Wird ein Bankkonto zum Offline-Konto (`toOffline`), bekommt es den letzten Saldo der Bank minus
   seine Buchungen als Anfangssaldo; die Einträge in `balance_points` bleiben als Verlauf.
 - Eine gebuchte Buchung der Bank übernimmt beim Abruf eine gleiche Buchung aus einem CSV-Import
