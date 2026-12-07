@@ -206,6 +206,27 @@ npm run db-check -w server -- --data data         # data gilt ab server/, also s
   Texte oder Kennungen. Mit `!` markiert sind Widersprüche, für die eine Migration eine Regel
   braucht.
 
+`db-compare` prüft vor einer Beta, ob die Migrationen der Neuordnung (alle nach `0037`) mit deinen
+echten Daten tun, was sie sollen. Es führt sie an einer Kopie im Arbeitsspeicher aus und vergleicht
+den Stand vorher und nachher. Wie `db-check` nimmt es nur Datenbanken mit dem Stand nach `0037` an.
+
+```bash
+npm run db-compare -w server -- --data data       # data gilt ab server/, also server/data
+```
+
+- Anmeldung und Öffnen wie bei `db-check`, nur lesend. Die Kopie liegt entschlüsselt nur im
+  Arbeitsspeicher des Werkzeugs und endet mit ihm. Eine Kopie des Datenverzeichnisses von Hand
+  brauchst du nicht, die Datenbank bleibt unverändert.
+- Verglichen werden jede Tabelle, die es vorher und nachher gibt, auf den Spalten, die beide haben,
+  und die Buchungen je Konto. Außerdem alles, was umgezogen ist: Anzahl und Summe der Buchungen je
+  Konto, der Abrufzustand, die Bank jedes Bankzugangs, die Zustimmungen bei der Bank, Beteiligte und
+  verworfene Teile jeder Entscheidung des Zuordners, die Verknüpfungen jeder Buchung und jede Regel.
+- Ein Verweis auf eine Buchung, die es nicht mehr gibt, zählt als keiner: MBM hat ihn nie gezeigt.
+- Die Ausgabe (`server/src/tools/dbCompare.ts`) nennt je Bereich „gleich“ oder die Anzahl der
+  Abweichungen, wo nötig je Konto, mit der internen Nummer, die MBM dem Konto gibt. Namen, Beträge,
+  Daten und Texte gibt sie nicht aus. Abweichungen dort, wo `db-check` einen Widerspruch mit `!`
+  meldet, sind erwartet: Die Migration löst ihn nach ihrer Regel auf.
+
 `server/tsconfig.json` leitet `better-sqlite3-multiple-ciphers` per `paths` auf dessen `index.d.ts`
 um, weil das Paket seine Typen nicht über `exports` angibt. tsx würde diese Umleitung auch zur
 Laufzeit anwenden und die Typdatei laden; deshalb nutzen das Dev-Skript und der Debugger
