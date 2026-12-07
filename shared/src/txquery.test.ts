@@ -194,7 +194,7 @@ describe("fields", () => {
         expect(matches("-ist:neu", { ...base, unread: true })).toBe(false);
         expect(matches("ist:bezahlt", { ...base, paid: true })).toBe(true);
         expect(matches("is:paid", base)).toBe(false);
-        expect(error("ist:alt")).toBe("„alt“ gibt es bei ist: nicht – möglich sind ist:neu, ist:verknüpft, ist:autoverknüpft, ist:ausgeglichen, ist:abgelehnt, ist:bezahlt und ist:herkunft-offen");
+        expect(error("ist:alt")).toBe("„alt“ gibt es bei ist: nicht – möglich sind ist:neu, ist:verknüpft, ist:autoverknüpft, ist:ausgeglichen, ist:abgelehnt, ist:vorgemerkt, ist:bezahlt und ist:herkunft-offen");
     });
 
     it("finds bookings by the origin of their payment with herkunft:, and open cases with ist:herkunft-offen", () => {
@@ -214,6 +214,15 @@ describe("fields", () => {
         expect(matches("ist:abgelehnt", { ...base, declined: true })).toBe(true);
         expect(matches("is:declined", { ...base, declined: true })).toBe(true);
         expect(error("ist:abgelehnt", "rule")).toMatch(/^ist: geht in Regeln nicht/);
+    });
+
+    it("finds pending bookings with ist:vorgemerkt, also in English", () => {
+        expect(matches("ist:vorgemerkt", base)).toBe(false);
+        expect(matches("ist:vorgemerkt", { ...base, pending: true })).toBe(true);
+        expect(matches("Ist:Vorgemerkt rewe", { ...base, pending: true })).toBe(true);
+        expect(matches("is:pending", { ...base, pending: true })).toBe(true);
+        expect(matches("-ist:vorgemerkt", { ...base, pending: true })).toBe(false);
+        expect(error("ist:vorgemerkt", "rule")).toMatch(/^ist: geht in Regeln nicht/);
     });
 
     it("finds settled bookings with ist:ausgeglichen, also in English", () => {

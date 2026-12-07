@@ -1169,6 +1169,19 @@ describe("transaction search", () => {
         expect(JSON.stringify(bad.body)).toContain("Schließende Klammer fehlt");
     });
 
+    it("finds pending bookings with ist:vorgemerkt", async () => {
+        const { api } = await setUpSignedIn(t);
+        const cash = (await api<Account>("POST", "/api/accounts", { name: "Bargeld" })).body;
+        await api("POST", `/api/accounts/${cash.id}/transactions`, { bookingDate: "2026-03-01", amount: -1000, counterpartyName: "Kino" });
+        await api("POST", `/api/accounts/${cash.id}/transactions`, { bookingDate: "2026-03-02", amount: -500, counterpartyName: "Kiosk", status: "pending" });
+        const names = async (q: string) =>
+            (await api<TransactionList>("GET", `/api/transactions?range=all&q=${encodeURIComponent(q)}`)).body.items.map((x) => x.counterpartyName).sort();
+        expect(await names("ist:vorgemerkt")).toEqual(["Kiosk"]);
+        expect(await names("is:pending")).toEqual(["Kiosk"]);
+        expect(await names("-ist:vorgemerkt")).toEqual(["Kino"]);
+        expect(await names("ist:vorgemerkt kino")).toEqual([]);
+    });
+
     it("searches by account and group, and by dates relative to today", async () => {
         const { api } = await setUpSignedIn(t);
         const groups = await api<AccountGroup[]>("GET", "/api/account-groups");

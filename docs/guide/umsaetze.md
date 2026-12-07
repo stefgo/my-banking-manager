@@ -416,6 +416,7 @@ Das ⓘ daneben zeigt die ganze Syntax.
 | `ist:autoverknüpft` | nur Umsätze, die MBM [selbst verknüpft](#automatisch-beim-abruf) hat |
 | `ist:ausgeglichen` | nur ausgeglichene Umsätze und ihre Ausgleiche, etwa [abgelehnte Zahlungen und Erstattungen](#abgelehnte-zahlung-und-erstattung) oder Zahlungen aus einer [anderen Quelle](konten.md#andere-quelle) |
 | `ist:abgelehnt` | nur Zahlungen, die die Bank [als abgelehnt oder abgebrochen](#abgelehnte-zahlung-und-erstattung) gemeldet hat |
+| `ist:vorgemerkt` | nur vorgemerkte Umsätze, die die Bank noch nicht gebucht hat; `-ist:vorgemerkt` nur gebuchte |
 | `herkunft:kredit` · `guthaben` · `abbuchung` · `erstattet` | Zahlungen mit dieser [Herkunft](konten.md#herkunft-von-zahlungen), dazu ihre Erstattungen, Rückzahlung, Kredit und Ausgleiche |
 | `ist:bezahlt` | Zahlungen mit einer zugeordneten Abbuchung und deren Gegenbuchungen ([Bezahlt mit](#herkunft-in-den-details)) |
 | `ist:herkunft-offen` | Fälle, die MBM offen gelassen hat oder heute anders zuordnen würde |

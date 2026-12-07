@@ -130,6 +130,9 @@ Nothing inside an HTML comment is published.
 - **Suchfeld `mandat:`:** Die Suche findet Lastschriften nach ihrem Mandat, etwa `mandat:PP-1234*`, englisch
   `mandate:`; Leerzeichen zählen nicht. Nach `mandat:` schlägt MBM die Mandate deiner Umsätze vor, jeweils mit
   Gegenseite, Konto, Anzahl und Zeitraum. So trennt eine Regel zwei Mandate desselben Gläubigers.
+- **Suche nach vorgemerkten Umsätzen:** `ist:vorgemerkt` (englisch `is:pending`) findet die Umsätze, die die Bank
+  noch nicht gebucht hat, `-ist:vorgemerkt` nur die gebuchten. Auch zusammen mit anderen Begriffen, etwa
+  `ist:vorgemerkt konto:giro`.
 - **Vorhandene Umsätze verknüpfen:** Einstellungen → Verknüpfungen schlägt in Schritten Paare unter den schon
   gespeicherten Umsätzen vor. Eindeutige sind vorausgewählt, bei mehrdeutigen wählst du; verknüpft wird erst nach
   deiner Prüfung. „Erweitert“ zeigt dazu die Paare, die wie bei „Mit Umsatz verknüpfen“ nur im Betrag und im
