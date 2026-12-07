@@ -411,6 +411,7 @@ Das ⓘ daneben zeigt die ganze Syntax.
 | `umsatzart:lastschrift` · `art:karten*` | nur in der Umsatzart der Bank; ohne Feld sucht MBM nicht darin |
 | `mandat:PP-1234*` | nur im Mandat einer Lastschrift; Leerzeichen zählen nicht, ohne Feld sucht MBM nicht darin. Die Vorschläge nennen zu jedem Mandat Gegenseite, Konto, Anzahl und Zeitraum |
 | `konto:giro` · `kategorie:Wohnen` | Konto oder Gruppe, Kategorie samt Unterkategorien |
+| `kategorie=Wohnen` · `kat=Wohnen` | nur Umsätze direkt in dieser Kategorie, ohne Unterkategorien und ohne ein „Ohne Kategorie“ darunter; `-kat=Wohnen` lässt nur diese weg |
 | `ist:neu` | nur neue Umsätze |
 | `ist:verknüpft` | nur Umsätze mit [Gegenbuchung](#umsätze-verknüpfen) |
 | `ist:autoverknüpft` | nur Umsätze, die MBM [selbst verknüpft](#automatisch-beim-abruf) hat |

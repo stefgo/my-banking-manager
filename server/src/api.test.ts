@@ -1169,6 +1169,25 @@ describe("transaction search", () => {
         expect(JSON.stringify(bad.body)).toContain("Schließende Klammer fehlt");
     });
 
+    it("finds a category without its subcategories with kat=", async () => {
+        const { api } = await setUpSignedIn(t);
+        const home = (await api<Category>("POST", "/api/categories", { parentId: null, name: "Wohnen Test" })).body;
+        const sub = (await api<Category>("POST", "/api/categories", { parentId: home.id, name: "Strom Test" })).body;
+        await api("POST", "/api/categories/uncategorized/move", { parentId: home.id, index: 0 });
+        const cash = (await api<Account>("POST", "/api/accounts", { name: "Bargeld" })).body;
+        const book = (counterpartyName: string, categoryId: number | null) =>
+            api("POST", `/api/accounts/${cash.id}/transactions`, { bookingDate: "2026-03-01", amount: -1000, counterpartyName, categoryId });
+        await book("Miete", home.id);
+        await book("Stadtwerke", sub.id);
+        await book("Kiosk", null);
+        const names = async (q: string) =>
+            (await api<TransactionList>("GET", `/api/transactions?range=all&q=${encodeURIComponent(q)}`)).body.items.map((x) => x.counterpartyName).sort();
+        expect(await names(`kat:"wohnen test"`)).toEqual(["Kiosk", "Miete", "Stadtwerke"]);
+        expect(await names(`kat="wohnen test"`)).toEqual(["Miete"]);
+        expect(await names(`kat:"wohnen test" -kat="wohnen test"`)).toEqual(["Kiosk", "Stadtwerke"]);
+        expect(await names("kat=-")).toEqual(["Kiosk"]);
+    });
+
     it("finds pending bookings with ist:vorgemerkt", async () => {
         const { api } = await setUpSignedIn(t);
         const cash = (await api<Account>("POST", "/api/accounts", { name: "Bargeld" })).body;

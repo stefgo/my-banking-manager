@@ -1,5 +1,5 @@
 // Suggestions while typing a search or a rule: field names of the search syntax, and after
-// "kategorie:" or "konto:" the names of categories or accounts, after "ist:" and "herkunft:" their values. English
+// "kategorie:", "kategorie=" or "konto:" the names of categories or accounts, after "ist:" and "herkunft:" their values. English
 // field names (amount:, purpose: …) are offered only where no German name fits the typed word.
 // The search for the other side of a rule's link adds abstand:, betrag:gegen, konto:gleich and
 // konto:anders, and after "{" the values the rule extracts. After "mandat:" come the mandates of the
@@ -79,7 +79,9 @@ export function suggest(text: string, caret: number, ctx: SuggestContext): Sugge
     if (!word) return null;
     const from = caret - word.length;
     const to = caret + rest.length;
-    const colon = word.indexOf(":");
+    // kategorie=…: one category without its subcategories, with the same names as kategorie:
+    const eq = word.includes(":") ? null : /^[a-zA-ZäöüÄÖÜ]+=/.exec(word);
+    const colon = eq && txQueryField(word.slice(0, eq[0].length - 1)) === "category" ? eq[0].length - 1 : word.indexOf(":");
 
     const mode = ctx.mode ?? "search";
     const counter = queryAllows(mode, "counter");
@@ -106,7 +108,8 @@ export function suggest(text: string, caret: number, ctx: SuggestContext): Sugge
     }
 
     const kind = txQueryField(word.slice(0, colon));
-    const field = word.slice(0, colon);
+    // The field with ":" or "=" as typed
+    const field = word.slice(0, colon + 1);
     const typed = foldText(word.slice(colon + 1).replace(/^"/, ""));
     if (kind === "mandate") {
         // Spaces do not count in a mandate, neither in the search nor here
@@ -115,7 +118,7 @@ export function suggest(text: string, caret: number, ctx: SuggestContext): Sugge
         const list = ctx.mandates ?? [];
         const items = [...list.filter((m) => fold(m.value).startsWith(bare)), ...list.filter((m) => !fold(m.value).startsWith(bare) && fold(m.value).includes(bare))]
             .slice(0, MAX)
-            .map((m) => ({ label: m.value, hint: m.hint, insert: `${field}:${/^[^\s"()]+$/.test(m.value) ? m.value : quoteTxQueryValue(m.value)} ` }));
+            .map((m) => ({ label: m.value, hint: m.hint, insert: `${field}${/^[^\s"()]+$/.test(m.value) ? m.value : quoteTxQueryValue(m.value)} ` }));
         if (items.length === 1 && fold(items[0]!.label) === bare) return null;
         return items.length ? { from, to, items } : null;
     }
@@ -126,10 +129,10 @@ export function suggest(text: string, caret: number, ctx: SuggestContext): Sugge
     const starts = unique.filter((n) => foldText(n).startsWith(typed));
     const contains = unique.filter((n) => !foldText(n).startsWith(typed) && foldText(n).includes(typed));
     const items = [
-        ...special.map(([v, hint]) => ({ label: v, hint, insert: `${field}:${v} ` })),
+        ...special.map(([v, hint]) => ({ label: v, hint, insert: `${field}${v} ` })),
         ...[...starts, ...contains].map((n) => ({
             label: n,
-            insert: `${field}:${/^[^\s"()]+$/.test(n) ? n : quoteTxQueryValue(n)} `,
+            insert: `${field}${/^[^\s"()]+$/.test(n) ? n : quoteTxQueryValue(n)} `,
         })),
     ].slice(0, MAX);
     // Nothing to offer once the value is written out in full

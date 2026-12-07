@@ -164,6 +164,25 @@ describe("fields", () => {
         expect(matches("kat:haus*")).toBe(true);
     });
 
+    it("finds a category without its subcategories with kategorie=", () => {
+        expect(matches("kategorie=lebensmittel")).toBe(true);
+        expect(matches("kat=haushalt")).toBe(false);
+        expect(matches("kat=haushalt", { ...base, category: "Haushalt", categoryPath: ["Haushalt"] })).toBe(true);
+        expect(matches("-kat=haushalt kat:haushalt")).toBe(true);
+        expect(matches('Category="Lebens*"')).toBe(true);
+        expect(matches("cat=leb*")).toBe(true);
+        expect(matches("kat=-")).toBe(false);
+        expect(matches("kat=-", salary)).toBe(true);
+        expect(matches('kat="ohne kategorie"', salary)).toBe(true);
+        // "Ohne Kategorie" below Haushalt belongs to kat:haushalt, never to kat=haushalt
+        const slot = { ...salary, categoryPath: ["Haushalt"] };
+        expect(matches("kat:haushalt", slot)).toBe(true);
+        expect(matches("kat=haushalt", slot)).toBe(false);
+        expect(error("kat=haushalt", "rule")).toMatch(/^kategorie: geht in Regeln nicht/);
+        expect(error("kat>haushalt")).toBe("Vergleiche gehen nur bei betrag und datum, nicht bei kat; nur die Kategorie ohne Unterkategorien: kat=…");
+        expect(error("kat=")).toBe("Nach „kat=“ fehlt ein Wert");
+    });
+
     it("finds bookings with a counter booking with ist:verknüpft", () => {
         const linked = { ...base, linked: true };
         for (const q of ["ist:verknüpft", "ist:VERKNÜPFT", "ist:verknuepft", "is:linked", "ist:linked"]) {

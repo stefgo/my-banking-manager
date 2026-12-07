@@ -49,6 +49,11 @@ describe("suggestions while typing", () => {
     it("offers category and account names after their field", () => {
         expect(at("kategorie:leb")?.items.map((i) => i.label)).toEqual(["Lebensmittel", "Lebensversicherung"]);
         expect(at("konto:geld")?.items.map((i) => i.label)).toEqual(["Bargeld"]);
+        expect(at("kat=leb")?.items.map((i) => i.insert)).toEqual(["kat=Lebensmittel ", "kat=Lebensversicherung "]);
+        expect(at("category=fre")?.items.map((i) => i.insert)).toEqual(['category="Freizeit & Kultur" ']);
+        expect(at("kat=lebensmittel")).toBeNull();
+        expect(at("konto=geld")).toBeNull();
+        expect(at("kat=leb", { ...ctx, mode: "rule" })).toBeNull();
         expect(at("zweck:leb")).toBeNull();
     });
 

@@ -38,6 +38,7 @@ const HELP: Block[] = [
             ["mandat:PP-1234*", "nur Mandat einer Lastschrift"],
             ["konto:giro", "Konto, seine IBAN oder Kontogruppe"],
             ["kategorie:Haushalt  ·  kat:", "Kategorie samt Unterkategorien", "category"],
+            ["kat=Haushalt", "nur diese Kategorie, ohne Unterkategorien", "category"],
             ["kat:-", "ohne Kategorie", "category"],
             ["ist:neu", "nur neue Umsätze", "flag"],
             ["ist:verknüpft", "nur Umsätze mit Gegenbuchung", "flag"],
