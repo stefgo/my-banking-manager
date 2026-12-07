@@ -158,9 +158,9 @@ Nothing inside an HTML comment is published.
 - **Vorgemerkte Umsätze behalten beim Buchen ihre Kennung:** Bucht die Bank einen vorgemerkten Umsatz, bleibt
   er derselbe, mit Verknüpfungen und der Entscheidung über die Herkunft der Zahlung; offene Details bleiben offen.
   Bisher ersetzte jeder Abruf die vorgemerkten Umsätze durch neue, und nur Kategorie, Änderungen und Lesestand
-  gingen über. In den technischen Werten heißen Betrag und Tag der Bank jetzt `bank_amount` und `bank_date`
-  (bisher `original_amount` und `original_booking_date`, nur nach einer Änderung gesetzt), dazu kommen
-  `record_id` und `record_source`.
+  gingen über. In den technischen Werten stehen Betrag und Tag der Bank im Datensatz (`transaction_records`),
+  getrennt von der Buchung (bisher `original_amount` und `original_booking_date`, nur nach einer Änderung
+  gesetzt); die Buchung nennt ihn mit `record_id`.
 - **Regeln als „Wenn … dann …“:** Das Formular einer Regel hat nur noch „Wenn“ und „Dann“. Unter „Dann“
   stehen alle Aktionen nummeriert untereinander: Ausschnitte bilden, Gegenseite ändern, Zweck ändern und
   Kategorie setzen. Jede Aktion, auch die Kategorie, fügst du über „Aktion hinzufügen“ hinzu; „Kategorie
@@ -237,3 +237,29 @@ Nothing inside an HTML comment is published.
 - **Überweisung und ihr Auftrag:** Meldet die Bank einen Dauer- oder Terminauftrag nicht mehr, verweist die
   Überweisung, die ihn angelegt oder geändert hat, nicht mehr auf ihn, und „Zum Auftrag“ entfällt. Bisher
   führte der Knopf zu einem Auftrag, den es nicht mehr gab.
+
+### Änderungen an der API
+
+Nur wichtig, wenn du die API selbst nutzt; der Web-Client ist angepasst. Die Datei `contracts/server-api.yaml`
+beschreibt den neuen Stand.
+
+- **Umsätze (`Transaction`):**
+  - `source` unterscheidet jetzt `bank`, `import`, `manual`, `counter`, `matcher` und `adjustment`;
+    bisher stand bei allem, was MBM selbst bucht, `manual`.
+  - Die Felder der Gegenbuchung `counterTransactionId`, `counterRole`, `counterAccountId`, `counterAuto`,
+    `counterRule` und `counterEdited`, dazu `settlement` und `autoSettled`, sind ein Objekt `counter`
+    (`transactionId`, `accountId`, `made`, `origin`, `rule`, `edited`, `paidReleased`) oder null.
+  - `declined` und `refund` stehen in `marks`, zusammen mit `transfer`.
+  - `paidTxId` heißt `paidId`, `paidBy` heißt `paidById`, `createdAt` heißt `firstSeenAt`; `currency` entfällt.
+  - `funding.role` sagt `entry` statt `booking`.
+  - Die technischen Werte liefern `booking` und `record` statt `columns`, dazu `links` und `fundingMembers`.
+- **Bankzugänge (`BankConnection`):** ein Objekt je Art. Bei `kind: "fints"` stehen `blz`, `fintsUrl` und `bic`
+  in `fints`, bei `kind: "psd2"` stehen `aspsp` und `country` in `psd2`; leere Felder der anderen Art entfallen.
+  Ebenso die Anmeldung (`myLogin`, `login`): `tanMethod`, `tanMedium` und `savePin` in `fints`, `consentUntil`
+  und `accountConsents` in `psd2`.
+- **Konten (`Account`):** `currency` ist die Währung des Kontos statt immer `EUR`. `openingBalance` gibt es nur
+  noch bei Offline-Konten, bei Bankkonten ist es null.
+- **Regeln (`Rule`):** `create.matchQuery` ist immer da, null ohne Suche nach der Zahlung.
+- **Herkunft von Zahlungen:** In „Was MBM gelernt hat“ heißt `corrected[].rejects` jetzt `rejections`, je Eintrag
+  `{ part, transactionId }` statt eines Texts wie `refund:42`.
+- **Überweisungen und Importe:** `Transfer.createdBy` und `ImportRecord.userName` heißen `createdByName`.
