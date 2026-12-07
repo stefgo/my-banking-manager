@@ -12955,10 +12955,30 @@ paths:
                                 - debit
                                 - settled
                             - type: "null"
-                        rejects:
+                        rejections:
                           type: array
                           items:
-                            type: string
+                            type: object
+                            properties:
+                              part:
+                                type: string
+                                enum:
+                                  - source
+                                  - repayment
+                                  - refund
+                                  - entry
+                                description: "source: the origin; repayment: the pairing with the repayment; refund: the pairing with a refund; entry: the credit or settlement the matcher booked"
+                              transactionId:
+                                anyOf:
+                                  - type: integer
+                                    exclusiveMinimum: 0
+                                    maximum: 9007199254740991
+                                  - type: "null"
+                                description: "The booking thrown out: the repayment, the refund, or the booking the entry was for; null for the origin"
+                            required:
+                              - part
+                              - transactionId
+                            additionalProperties: false
                         changedAt:
                           type: string
                           description: ISO 8601 date and time
@@ -12968,7 +12988,7 @@ paths:
                         - state
                         - madeBy
                         - source
-                        - rejects
+                        - rejections
                         - changedAt
                       additionalProperties: false
                 required:

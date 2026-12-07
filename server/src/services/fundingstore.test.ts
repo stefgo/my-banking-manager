@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestApp, setUpSignedIn, type TestApp } from "../testing/testApp.js";
-import { DECISION_COLUMNS, setDecisionState, writeCase } from "./fundingstore.js";
+import { readDecisions, setDecisionState, writeCase } from "./fundingstore.js";
 import { insertTestBooking } from "../testing/bookings.js";
 
 const NOW = "2026-11-01T00:00:00Z";
@@ -18,8 +18,10 @@ const booking = (amount: number) =>
     insertTestBooking(db(), { account_id: account, booking_date: "2026-10-01", amount, first_seen_at: NOW, source: "bank" });
 const decision = () =>
     Number(db().prepare("INSERT INTO funding_decisions (account_id, source, made_by, confidence, model_version, created_at, changed_at) VALUES (?, 'credit', 'auto', 900, 1, ?, ?)").run(account, NOW, NOW).lastInsertRowid);
-const read = (id: number) =>
-    db().prepare(`SELECT state, payment_id AS payment, refund_ids AS refunds, repayment_id AS repayment, rejects FROM (SELECT ${DECISION_COLUMNS} FROM funding_decisions d WHERE d.id = ?)`).get(id);
+const read = (id: number) => {
+    const d = readDecisions(db(), "d.id = ?", id)[0]!;
+    return { state: d.state, payment: d.paymentId, refunds: d.refundIds, repayment: d.repaymentId, rejections: d.rejections };
+};
 
 beforeEach(async () => {
     t = await createTestApp();
@@ -29,13 +31,31 @@ beforeEach(async () => {
 afterEach(() => t.close());
 
 describe("decisions of the matcher", () => {
-    it("reads a decision with its bookings and what was thrown out, as before", () => {
+    it("reads a decision with its bookings and what was thrown out, in their order", () => {
         const [pay, r1, r2, rep] = [booking(-5000), booking(2000), booking(1000), booking(5000)];
         const d = decision();
         writeCase(db(), d, { paymentId: pay, refundIds: [r2, r1], repaymentId: rep });
-        expect(read(d)).toEqual({ state: "active", payment: pay, refunds: `[${r2},${r1}]`, repayment: rep, rejects: "[]" });
-        setDecisionState(db(), d, "rejected", ["source", "repayment", `refund:${r1}`, `entry:${pay}`, "refund:999999"]);
-        expect(read(d)).toEqual({ state: "rejected", payment: pay, refunds: `[${r2},${r1}]`, repayment: rep, rejects: `["source","repayment","refund:${r1}","entry:${pay}"]` });
+        expect(read(d)).toEqual({ state: "active", payment: pay, refunds: [r2, r1], repayment: rep, rejections: [] });
+        const source = { part: "source", transactionId: null } as const;
+        const thrown = [source, { part: "repayment", transactionId: rep }, { part: "refund", transactionId: r1 }, { part: "entry", transactionId: pay }] as const;
+        // A booking that is gone is left out
+        setDecisionState(db(), d, "rejected", [...thrown, { part: "refund", transactionId: 999999 }]);
+        expect(read(d)).toEqual({ state: "rejected", payment: pay, refunds: [r2, r1], repayment: rep, rejections: thrown });
+        expect(() => setDecisionState(db(), d, "rejected", [{ part: "refund", transactionId: null }])).toThrow(/needs a booking/);
+        expect(() => setDecisionState(db(), d, "rejected", [{ part: "source", transactionId: pay }])).toThrow(/names a booking/);
+    });
+
+    it("reads several decisions at once, each with its own", () => {
+        const [p1, p2, r] = [booking(-5000), booking(-3000), booking(1000)];
+        const [d1, d2] = [decision(), decision()];
+        writeCase(db(), d1, { paymentId: p1, refundIds: [], repaymentId: null });
+        writeCase(db(), d2, { paymentId: p2, refundIds: [r], repaymentId: null });
+        setDecisionState(db(), d1, "rejected", [{ part: "source", transactionId: null }]);
+        expect(readDecisions(db(), "d.account_id = ?", account).map((d) => [d.id, d.paymentId, d.refundIds, d.rejections.length])).toEqual([
+            [d1, p1, [], 1],
+            [d2, p2, [r], 0],
+        ]);
+        expect(readDecisions(db(), "d.id = ?", 999999)).toEqual([]);
     });
 
     it("frees the bookings of a decision that is thrown out or replaced for a new one", () => {

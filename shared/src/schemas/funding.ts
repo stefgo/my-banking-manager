@@ -3,7 +3,7 @@
 
 import { z } from "zod";
 import { Id, Timestamp } from "./common.js";
-import { FundingLevelSchema, FundingOrigin, Transaction } from "./banking.js";
+import { FundingLevelSchema, FundingSourceSchema, Transaction } from "./banking.js";
 import { TXQUERY_MAX_LENGTH } from "../txquery.js";
 
 export const FundingPointView = z.object({
@@ -17,7 +17,7 @@ export const FundingCaseView = z.object({
     paymentId: Id.nullable(),
     refundIds: z.array(Id),
     repaymentId: Id.nullable(),
-    source: FundingOrigin.nullable(),
+    source: FundingSourceSchema.nullable(),
     madeBy: z.enum(["auto", "user"]),
     level: FundingLevelSchema,
     probability: z.number().min(0).max(1).describe("When it was decided"),
@@ -28,7 +28,7 @@ export const FundingCaseView = z.object({
     createdAt: Timestamp,
     points: z.array(FundingPointView).describe("Why: the points of each feature today; empty for the user's decisions"),
     repaymentPoints: z.array(FundingPointView).describe("Why the repayment belongs to the purchase"),
-    alternatives: z.array(z.object({ source: FundingOrigin, probability: z.number() })),
+    alternatives: z.array(z.object({ source: FundingSourceSchema, probability: z.number() })),
     neverCredit: z.boolean().describe("The payment never runs on credit (search in the settings)"),
     paidBy: Id.nullable().describe("The counter booking that paid the payment: the origin debit is proven"),
     overdue: z.boolean().describe("A credit without a repayment, older than the window of the repayment: a proof may be missing"),
@@ -73,7 +73,14 @@ export const FundingSettingsData = z.object({
 });
 export type FundingSettingsData = z.infer<typeof FundingSettingsData>;
 
-export const FundingSourceRequest = z.object({ source: FundingOrigin });
+/** What the user threw out of a decision of the matcher; it is never chosen again and teaches the matcher. */
+export const FundingRejection = z.object({
+    part: z.enum(["source", "repayment", "refund", "entry"]).describe("source: the origin; repayment: the pairing with the repayment; refund: the pairing with a refund; entry: the credit or settlement the matcher booked"),
+    transactionId: Id.nullable().describe("The booking thrown out: the repayment, the refund, or the booking the entry was for; null for the origin"),
+});
+export type FundingRejection = z.infer<typeof FundingRejection>;
+
+export const FundingSourceRequest = z.object({ source: FundingSourceSchema });
 export const FundingRepaymentRequest = z.object({ otherId: Id.nullable().describe("From a repayment: its purchase; from a purchase: its repayment. null: none") });
 export const FundingRefundRequest = z.object({ paymentId: Id.nullable().describe("The payment the refund belongs to; null: none") });
 
@@ -91,6 +98,6 @@ export const FundingModelView = z.object({
             values: z.array(z.object({ value: z.string(), start: z.number(), now: z.number() })),
         }),
     ),
-    corrected: z.array(z.object({ decisionId: Id, paymentId: Id.nullable(), state: z.enum(["active", "rejected", "replaced"]), madeBy: z.enum(["auto", "user"]), source: FundingOrigin.nullable(), rejects: z.array(z.string()), changedAt: Timestamp })),
+    corrected: z.array(z.object({ decisionId: Id, paymentId: Id.nullable(), state: z.enum(["active", "rejected", "replaced"]), madeBy: z.enum(["auto", "user"]), source: FundingSourceSchema.nullable(), rejections: z.array(FundingRejection), changedAt: Timestamp })),
 });
 export type FundingModelView = z.infer<typeof FundingModelView>;

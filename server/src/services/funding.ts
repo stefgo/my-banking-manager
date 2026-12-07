@@ -19,6 +19,7 @@ import {
     type FundingExclusions,
     type FundingModelView,
     type FundingOverview,
+    type FundingRejection,
     type FundingResult,
     type FundingSettings,
     type FundingSettingsData,
@@ -39,7 +40,7 @@ import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, notFound } from "../http/errors.js";
 import { neutralCategory } from "./categories.js";
-import { clearCase, DECISION_COLUMNS, notEntry, setDecisionState, setEntry, writeCase } from "./fundingstore.js";
+import { clearCase, notEntry, readDecisions, setDecisionState, setEntry, writeCase, type FundingDecision } from "./fundingstore.js";
 import { readBookings, readBookingsById, type Booking } from "./bookingview.js";
 import { counterOf } from "./linkstore.js";
 import { fundingSections } from "./reconcile.js";
@@ -90,26 +91,6 @@ export function fundingSettings(db: Db, accountId: number): FundingAccountSettin
 
 // ---------- Decisions ----------
 
-/** A decision with its bookings (`DECISION_COLUMNS`): payment_id, refund_ids, repayment_id and rejects come from fundingstore.ts. */
-export interface FundingDecisionRow {
-    id: number;
-    payment_id: number | null;
-    refund_ids: string;
-    repayment_id: number | null;
-    source: FundingSource | null;
-    state: "active" | "rejected" | "replaced";
-    made_by: "auto" | "user";
-    open: number;
-    rejects: string;
-    features: string;
-    confidence: number;
-    prior_only: number;
-    stale: number;
-    created_at: string;
-    changed_at: string;
-    learn: number;
-}
-
 /** What a decision saw: the features of its origin, of its repayment and of each refund. */
 interface Features {
     source?: Record<string, string>;
@@ -125,22 +106,25 @@ const parse = <T>(text: string, fallback: T): T => {
     }
 };
 
-const toDecided = (r: FundingDecisionRow): FundingDecided => ({
-    id: r.id,
-    paymentId: r.payment_id,
-    refundIds: parse<number[]>(r.refund_ids, []),
-    repaymentId: r.repayment_id,
-    source: r.source,
-    madeBy: r.made_by,
-    priorOnly: r.prior_only === 1,
-    open: r.open === 1,
+const toDecided = (d: FundingDecision): FundingDecided => ({
+    id: d.id,
+    paymentId: d.paymentId,
+    refundIds: [...d.refundIds],
+    repaymentId: d.repaymentId,
+    source: d.source,
+    madeBy: d.madeBy,
+    priorOnly: d.priorOnly,
+    open: d.open,
 });
+
+/** The decisions of an account, by id. */
+const decisionsOf = (db: Db, accountId: number): FundingDecision[] => readDecisions(db, "d.account_id = ?", accountId);
 
 /** A decision the user left as it was counts this much once the quiet days are over (F4). */
 const QUIET_WEIGHT = 0.25;
 
 /** The examples the decisions of an account give (plans/herkunft-zuordner.md, section 4). */
-export function fundingExamples(rows: readonly FundingDecisionRow[], today: string, quietDays: number): FundingExample[] {
+export function fundingExamples(rows: readonly FundingDecision[], today: string, quietDays: number): FundingExample[] {
     const examples: FundingExample[] = [];
     const quietBefore = new Date(Date.parse(`${today}T00:00:00Z`) - quietDays * 86_400_000).toISOString();
     const add = (f: Features, label: string, weight: number) => {
@@ -149,16 +133,15 @@ export function fundingExamples(rows: readonly FundingDecisionRow[], today: stri
         for (const values of Object.values(f.refunds ?? {})) examples.push({ task: "refundPair", label: "yes", values, weight });
     };
     for (const r of rows) {
-        if (r.learn !== 1) continue;
+        if (!r.learn) continue;
         const f = parse<Features>(r.features, {});
-        if (r.state === "active" && r.made_by === "user" && r.source !== null) add(f, r.source, 1);
-        else if (r.state === "active" && r.made_by === "auto" && r.prior_only === 0 && r.open === 0 && r.stale === 0 && r.source !== null && r.created_at < quietBefore) add(f, r.source, QUIET_WEIGHT);
+        if (r.state === "active" && r.madeBy === "user" && r.source !== null) add(f, r.source, 1);
+        else if (r.state === "active" && r.madeBy === "auto" && !r.priorOnly && !r.open && !r.stale && r.source !== null && r.createdAt < quietBefore) add(f, r.source, QUIET_WEIGHT);
         else if (r.state === "rejected") {
             // What the user threw out: a pairing becomes a counterexample (an origin has none, the new one is the example)
-            for (const part of parse<string[]>(r.rejects, [])) {
-                if (part === "repayment" && f.repayment) examples.push({ task: "repaymentPair", label: "no", values: f.repayment, weight: 1 });
-                const refund = /^refund:(\d+)$/.exec(part);
-                const values = refund ? f.refunds?.[refund[1]!] : undefined;
+            for (const x of r.rejections) {
+                if (x.part === "repayment" && f.repayment) examples.push({ task: "repaymentPair", label: "no", values: f.repayment, weight: 1 });
+                const values = x.part === "refund" ? f.refunds?.[String(x.transactionId)] : undefined;
                 if (values) examples.push({ task: "refundPair", label: "no", values, weight: 1 });
             }
         }
@@ -167,18 +150,16 @@ export function fundingExamples(rows: readonly FundingDecisionRow[], today: stri
 }
 
 /** What the user threw out, as exclusions for the matcher, and the bookings that get nothing. */
-function thrownOut(rows: readonly FundingDecisionRow[]): { exclude: Required<FundingExclusions>; noEntry: Set<number> } {
+function thrownOut(rows: readonly FundingDecision[]): { exclude: Required<FundingExclusions>; noEntry: Set<number> } {
     const exclude = { refundPairs: [] as [number, number][], repaymentPairs: [] as [number, number][], sources: [] as [number, FundingSource][] };
     const noEntry = new Set<number>();
     for (const r of rows) {
         if (r.state !== "rejected") continue;
-        for (const part of parse<string[]>(r.rejects, [])) {
-            if (part === "source" && r.payment_id !== null && r.source !== null) exclude.sources.push([r.payment_id, r.source]);
-            if (part === "repayment" && r.repayment_id !== null && r.payment_id !== null) exclude.repaymentPairs.push([r.repayment_id, r.payment_id]);
-            const refund = /^refund:(\d+)$/.exec(part);
-            if (refund && r.payment_id !== null) exclude.refundPairs.push([Number(refund[1]), r.payment_id]);
-            const entry = /^entry:(\d+)$/.exec(part);
-            if (entry) noEntry.add(Number(entry[1]));
+        for (const x of r.rejections) {
+            if (x.part === "source") {
+                if (r.paymentId !== null && r.source !== null) exclude.sources.push([r.paymentId, r.source]);
+            } else if (x.part === "entry") noEntry.add(x.transactionId!);
+            else if (r.paymentId !== null) (x.part === "repayment" ? exclude.repaymentPairs : exclude.refundPairs).push([x.transactionId!, r.paymentId]);
         }
     }
     return { exclude, noEntry };
@@ -246,8 +227,8 @@ function featuresOf(c: FundingCase, result: FundingResult): Features {
 }
 
 interface Assessment {
-    rows: FundingDecisionRow[];
-    active: FundingDecisionRow[];
+    rows: FundingDecision[];
+    active: FundingDecision[];
     settings: FundingAccountSettings;
     result: FundingResult;
     kept: (number | null)[];
@@ -269,7 +250,7 @@ function neverCreditOf(db: Db, accountId: number, query: string | null, today: s
 
 /** What the matcher makes of the account now, without writing anything; null where nothing is to do. */
 function assess(db: Db, accountId: number, today: string): Assessment | null {
-    const rows = db.prepare(`SELECT ${DECISION_COLUMNS} FROM funding_decisions d WHERE d.account_id = ? ORDER BY d.id`).all(accountId) as FundingDecisionRow[];
+    const rows = decisionsOf(db, accountId);
     const { exclude, noEntry } = thrownOut(rows);
     const bookings = fundingBookings(db, accountId, noEntry);
     const active = rows.filter((r) => r.state === "active");
@@ -291,7 +272,7 @@ function assess(db: Db, accountId: number, today: string): Assessment | null {
     }
     const counterparty = new Map(bookings.map((b) => [b.id, b.counterparty]));
     const partyHistory = new Map<string, FundingSource>();
-    for (const r of active) if (r.made_by === "user" && r.payment_id !== null && r.source !== null && counterparty.has(r.payment_id)) partyHistory.set(partyWords(counterparty.get(r.payment_id)!).join(" "), r.source);
+    for (const r of active) if (r.madeBy === "user" && r.paymentId !== null && r.source !== null && counterparty.has(r.paymentId)) partyHistory.set(partyWords(counterparty.get(r.paymentId)!).join(" "), r.source);
     const neverCredit = neverCreditOf(db, accountId, settings.neverCreditQuery, today);
     const out = reassess({ bookings, sections, today, settings, weights: learnWeights(fundingExamples(rows, today, settings.quietDays)), partyHistory, exclude, neverCredit }, decided);
     return { rows, active, settings, ...out };
@@ -330,7 +311,7 @@ export function runAccountFunding(db: Db, accountId: number, today = todayIso())
         for (const r of active) {
             if (keptIds.has(r.id)) continue;
             setDecisionState(db, r.id, "replaced", [], now);
-            if (r.made_by === "auto") replaced++;
+            if (r.madeBy === "auto") replaced++;
         }
         const insert = db.prepare(
             `INSERT INTO funding_decisions (account_id, source, made_by, open, features, confidence, prior_only, model_version, created_at, changed_at)
@@ -398,21 +379,21 @@ function requireDelivered(db: Db, id: number): Booking {
 }
 
 /** The active decision of the account in which booking `id` has role `role`. */
-const activeDecision = (db: Db, accountId: number, role: "payment" | "repayment" | "refund", id: number): FundingDecisionRow | undefined =>
-    db
-        .prepare(
-            `SELECT ${DECISION_COLUMNS} FROM funding_decision_members m JOIN funding_decisions d ON d.id = m.decision_id
-             WHERE m.transaction_id = ? AND m.role = ? AND m.active = 1 AND d.account_id = ?`,
-        )
-        .get(id, role, accountId) as FundingDecisionRow | undefined;
+const activeDecision = (db: Db, accountId: number, role: "payment" | "repayment" | "refund", id: number): FundingDecision | undefined =>
+    readDecisions(db, "d.id IN (SELECT m.decision_id FROM funding_decision_members m WHERE m.transaction_id = ? AND m.role = ? AND m.active = 1) AND d.account_id = ?", id, role, accountId)[0];
+
+/** Thrown out of a decision: its origin. */
+const SOURCE: FundingRejection = { part: "source", transactionId: null };
+/** Thrown out of a decision: the pairing with repayment `id`. */
+const repaymentOf = (id: number): FundingRejection => ({ part: "repayment", transactionId: id });
 
 /**
  * Takes decision `d` out: one of the matcher's counts as thrown out (`parts` say what, they are not
  * chosen again and teach the matcher); without parts, or one of the user's, it is replaced by the new one.
  */
-function takeOut(db: Db, d: FundingDecisionRow | undefined, parts: string[]): void {
+function takeOut(db: Db, d: FundingDecision | undefined, parts: FundingRejection[]): void {
     if (!d) return;
-    if (d.made_by === "auto" && parts.length) setDecisionState(db, d.id, "rejected", parts);
+    if (d.madeBy === "auto" && parts.length) setDecisionState(db, d.id, "rejected", parts);
     else setDecisionState(db, d.id, "replaced");
 }
 
@@ -436,7 +417,7 @@ function insertUserDecision(
 }
 
 /** The features `d` saw, for the user's decision that takes its place; only the parts it keeps. */
-function keptFeatures(d: FundingDecisionRow | undefined, keep: { source: boolean; repayment: boolean; refunds: readonly number[] }): Features {
+function keptFeatures(d: FundingDecision | undefined, keep: { source: boolean; repayment: boolean; refunds: readonly number[] }): Features {
     const f = d ? parse<Features>(d.features, {}) : {};
     const out: Features = {};
     if (keep.source && f.source) out.source = f.source;
@@ -451,10 +432,10 @@ export function setFundingSource(db: Db, paymentId: number, source: FundingSourc
     if (p.amount >= 0 || p.transfer !== null) throw badRequest("Die Herkunft lässt sich nur bei einer Zahlung festlegen.", "not_payment");
     return db.transaction(() => {
         const d = activeDecision(db, p.accountId, "payment", paymentId);
-        const refundIds = d ? parse<number[]>(d.refund_ids, []) : [];
-        const repaymentId = source === "credit" ? (d?.repayment_id ?? null) : null;
+        const refundIds = d?.refundIds ?? [];
+        const repaymentId = source === "credit" ? (d?.repaymentId ?? null) : null;
         // Not paid later: its repayment was none of its own either
-        takeOut(db, d, [...(d && d.source !== source ? ["source"] : []), ...(d?.repayment_id && repaymentId === null ? ["repayment"] : [])]);
+        takeOut(db, d, [...(d && d.source !== source ? [SOURCE] : []), ...(d?.repaymentId && repaymentId === null ? [repaymentOf(d.repaymentId)] : [])]);
         insertUserDecision(db, p.accountId, { paymentId, refundIds, repaymentId, source }, keptFeatures(d, { source: true, repayment: repaymentId !== null, refunds: refundIds }), userId);
         return runAccountFunding(db, p.accountId);
     })();
@@ -476,19 +457,19 @@ export function setFundingRepayment(db: Db, txId: number, otherId: number | null
         const dR = repaymentId === null ? undefined : activeDecision(db, tx.accountId, "repayment", repaymentId);
         const dK = paymentId === null ? undefined : activeDecision(db, tx.accountId, "payment", paymentId);
         if (repaymentId !== null && paymentId !== null) {
-            if (dR && dR.payment_id !== paymentId) takeOut(db, dR, ["repayment"]);
-            if (dK && dK.id !== dR?.id) takeOut(db, dK, dK.repayment_id !== null && dK.repayment_id !== repaymentId ? ["repayment"] : []);
+            if (dR && dR.paymentId !== paymentId) takeOut(db, dR, [repaymentOf(repaymentId)]);
+            if (dK && dK.id !== dR?.id) takeOut(db, dK, dK.repaymentId !== null && dK.repaymentId !== repaymentId ? [repaymentOf(dK.repaymentId)] : []);
             // The user confirms the matcher's pairing: theirs from now on
             if (dK && dK.id === dR?.id) takeOut(db, dK, []);
-            const refundIds = dK ? parse<number[]>(dK.refund_ids, []) : [];
-            insertUserDecision(db, tx.accountId, { paymentId, refundIds, repaymentId, source: "credit" }, keptFeatures(dK, { source: false, repayment: dK?.repayment_id === repaymentId, refunds: refundIds }), userId);
+            const refundIds = dK?.refundIds ?? [];
+            insertUserDecision(db, tx.accountId, { paymentId, refundIds, repaymentId, source: "credit" }, keptFeatures(dK, { source: false, repayment: dK?.repaymentId === repaymentId, refunds: refundIds }), userId);
         } else if (repaymentId !== null) {
             // A repayment without a purchase: fixed, it books nothing
-            takeOut(db, dR, ["repayment"]);
+            takeOut(db, dR, [repaymentOf(repaymentId)]);
             insertUserDecision(db, tx.accountId, { paymentId: null, refundIds: [], repaymentId, source: null }, {}, userId);
-        } else if (dK?.repayment_id) {
+        } else if (dK?.repaymentId) {
             // A purchase that was not paid later: its repayment was none of its own
-            takeOut(db, dK, ["repayment"]);
+            takeOut(db, dK, [repaymentOf(dK.repaymentId)]);
         }
         return runAccountFunding(db, tx.accountId);
     })();
@@ -503,17 +484,17 @@ export function setFundingRefund(db: Db, refundId: number, paymentId: number | n
     return db.transaction(() => {
         const dE = activeDecision(db, e.accountId, "refund", refundId);
         if (paymentId === null) {
-            takeOut(db, dE, [`refund:${refundId}`]);
+            takeOut(db, dE, [{ part: "refund", transactionId: refundId }]);
             insertUserDecision(db, e.accountId, { paymentId: null, refundIds: [refundId], repaymentId: null, source: "settled" }, {}, userId);
         } else {
             const dK = activeDecision(db, e.accountId, "payment", paymentId);
-            if (dE && dE.payment_id !== paymentId) takeOut(db, dE, [`refund:${refundId}`]);
+            if (dE && dE.paymentId !== paymentId) takeOut(db, dE, [{ part: "refund", transactionId: refundId }]);
             if (dK) takeOut(db, dK, []);
-            const refundIds = [...new Set([...(dK ? parse<number[]>(dK.refund_ids, []) : []), refundId])];
+            const refundIds = [...new Set([...(dK?.refundIds ?? []), refundId])];
             insertUserDecision(
                 db,
                 e.accountId,
-                { paymentId, refundIds, repaymentId: dK?.repayment_id ?? null, source: dK?.source ?? "settled" },
+                { paymentId, refundIds, repaymentId: dK?.repaymentId ?? null, source: dK?.source ?? "settled" },
                 keptFeatures(dK, { source: true, repayment: true, refunds: refundIds }),
                 userId,
             );
@@ -524,13 +505,13 @@ export function setFundingRefund(db: Db, refundId: number, paymentId: number | n
 
 /** "Falsch zugeordnet": the matcher looks again, without the origin and the repayment of decision `id`; returns its account. */
 export function retryFunding(db: Db, id: number): number {
-    const d = db.prepare(`SELECT ${DECISION_COLUMNS} FROM funding_decisions d WHERE d.id = ? AND d.state = 'active'`).get(id) as (FundingDecisionRow & { account_id: number }) | undefined;
+    const d = readDecisions(db, "d.id = ? AND d.state = 'active'", id)[0];
     if (!d) throw notFound("Entscheidung");
     db.transaction(() => {
-        setDecisionState(db, id, "rejected", ["source", ...(d.repayment_id !== null ? ["repayment"] : [])]);
-        runAccountFunding(db, d.account_id);
+        setDecisionState(db, id, "rejected", [SOURCE, ...(d.repaymentId !== null ? [repaymentOf(d.repaymentId)] : [])]);
+        runAccountFunding(db, d.accountId);
     })();
-    return d.account_id;
+    return d.accountId;
 }
 
 /**
@@ -569,20 +550,20 @@ export function fundingCandidates(db: Db, txId: number): Transaction[] {
 
 /** The learnt distributions of an account against the start knowledge, and the corrections. */
 export function fundingModel(db: Db, accountId: number, today = todayIso()): FundingModelView {
-    const rows = db.prepare(`SELECT ${DECISION_COLUMNS} FROM funding_decisions d WHERE d.account_id = ? ORDER BY d.id`).all(accountId) as FundingDecisionRow[];
+    const rows = decisionsOf(db, accountId);
     const settings = fundingSettings(db, accountId);
     const examples = fundingExamples(rows, today, settings.quietDays);
     const start = learnWeights([]);
     const now = learnWeights(examples);
-    const auto = rows.filter((r) => r.made_by === "auto" && r.prior_only === 0 && r.open === 0);
-    const corrected = rows.filter((r) => r.state === "rejected" || (r.made_by === "user" && r.state === "active"));
+    const auto = rows.filter((r) => r.madeBy === "auto" && !r.priorOnly && !r.open);
+    const corrected = rows.filter((r) => r.state === "rejected" || (r.madeBy === "user" && r.state === "active"));
     return {
         modelVersion: FUNDING_MODEL_VERSION,
         examples: examples.reduce((sum, e) => sum + e.weight, 0),
         corrections: corrected.length,
         // Own decisions the user left as they were, of all the matcher made beyond the start knowledge
         kept: { left: auto.filter((r) => r.state === "active").length, of: auto.filter((r) => r.state !== "replaced").length },
-        priorOnly: rows.filter((r) => r.state === "active" && r.prior_only === 1).length,
+        priorOnly: rows.filter((r) => r.state === "active" && r.priorOnly).length,
         features: FUNDING_FEATURES.flatMap((f) =>
             Object.keys(f.start).map((label) => ({
                 key: f.key,
@@ -592,7 +573,7 @@ export function fundingModel(db: Db, accountId: number, today = todayIso()): Fun
             })),
         ),
         corrected: corrected
-            .map((r) => ({ decisionId: r.id, paymentId: r.payment_id, state: r.state, madeBy: r.made_by, source: r.source, rejects: parse<string[]>(r.rejects, []), changedAt: r.changed_at }))
+            .map((r) => ({ decisionId: r.id, paymentId: r.paymentId, state: r.state, madeBy: r.madeBy, source: r.source, rejections: r.rejections, changedAt: r.changedAt }))
             .reverse(),
     };
 }
@@ -652,16 +633,16 @@ export function markFundingSeen(db: Db, accountId: number, userId: number): void
     ).run(userId, SEEN_KEY, JSON.stringify(seen), nowIso());
 }
 
-const bookingIds = (r: FundingDecisionRow) => [...(r.payment_id !== null ? [r.payment_id] : []), ...parse<number[]>(r.refund_ids, []), ...(r.repayment_id !== null ? [r.repayment_id] : [])];
+const bookingIds = (r: FundingDecision) => [...(r.paymentId !== null ? [r.paymentId] : []), ...r.refundIds, ...(r.repaymentId !== null ? [r.repaymentId] : [])];
 
 /**
  * Whether a decision of the matcher is new to the user: decided since they last opened the view,
  * beyond the start knowledge; "changed" where it took the place of an earlier decision of the matcher.
  */
-function freshOf(r: FundingDecisionRow, rows: readonly FundingDecisionRow[], seen: number): "new" | "changed" | null {
-    if (r.id <= seen || r.made_by !== "auto" || r.prior_only === 1 || r.open === 1) return null;
+function freshOf(r: FundingDecision, rows: readonly FundingDecision[], seen: number): "new" | "changed" | null {
+    if (r.id <= seen || r.madeBy !== "auto" || r.priorOnly || r.open) return null;
     const own = bookingIds(r);
-    return rows.some((x) => x.id < r.id && x.state === "replaced" && x.made_by === "auto" && bookingIds(x).some((id) => own.includes(id))) ? "changed" : "new";
+    return rows.some((x) => x.id < r.id && x.state === "replaced" && x.madeBy === "auto" && bookingIds(x).some((id) => own.includes(id))) ? "changed" : "new";
 }
 
 /**
@@ -686,15 +667,15 @@ export function fundingSummary(db: Db, userId: number, today = todayIso()): Fund
     const accounts = (db.prepare("SELECT DISTINCT account_id AS id FROM funding_decisions WHERE state = 'active'").all() as { id: number }[]).map((r) => r.id);
     const out: FundingSummary = [];
     for (const accountId of accounts) {
-        const rows = db.prepare(`SELECT ${DECISION_COLUMNS} FROM funding_decisions d WHERE d.account_id = ? ORDER BY d.id`).all(accountId) as FundingDecisionRow[];
+        const rows = decisionsOf(db, accountId);
         const active = rows.filter((r) => r.state === "active");
         const fresh = active.map((r) => freshOf(r, rows, seen[String(accountId)] ?? 0));
         const item = {
             accountId,
             fresh: fresh.filter((f) => f === "new").length,
             changed: fresh.filter((f) => f === "changed").length,
-            open: active.filter((r) => r.open === 1).length,
-            stale: active.filter((r) => r.stale === 1).length,
+            open: active.filter((r) => r.open).length,
+            stale: active.filter((r) => r.stale).length,
             overdue: overdueDecisions(db, accountId, fundingSettings(db, accountId).repaymentDays, today).size,
         };
         out.push(item);
@@ -706,7 +687,7 @@ export function fundingSummary(db: Db, userId: number, today = todayIso()): Fund
 export function fundingOverview(db: Db, accountId: number, userId: number, today = todayIso()): FundingOverview {
     const settings = fundingSettings(db, accountId);
     const a = fundable(db, accountId) ? assess(db, accountId, today) : null;
-    const rows = a?.rows ?? (db.prepare(`SELECT ${DECISION_COLUMNS} FROM funding_decisions d WHERE d.account_id = ? ORDER BY d.id`).all(accountId) as FundingDecisionRow[]);
+    const rows = a?.rows ?? decisionsOf(db, accountId);
     const seen = seenOf(db, userId)[String(accountId)] ?? 0;
     const overdue = overdueDecisions(db, accountId, settings.repaymentDays, today);
     const caseOf = new Map<number, FundingCase>();
@@ -718,25 +699,25 @@ export function fundingOverview(db: Db, accountId: number, userId: number, today
         .filter((r) => r.state === "active")
         .map((r) => {
             const c = caseOf.get(r.id);
-            const repayment = r.repayment_id !== null ? a?.result.repayments.find((x) => x.id === r.repayment_id) : undefined;
+            const repayment = r.repaymentId !== null ? a?.result.repayments.find((x) => x.id === r.repaymentId) : undefined;
             const probability = r.confidence / 1000;
             return {
                 decisionId: r.id,
-                paymentId: r.payment_id,
-                refundIds: parse<number[]>(r.refund_ids, []),
-                repaymentId: r.repayment_id,
+                paymentId: r.paymentId,
+                refundIds: [...r.refundIds],
+                repaymentId: r.repaymentId,
                 source: r.source,
-                madeBy: r.made_by,
-                level: r.made_by === "user" ? ("sure" as const) : levelOf(probability, settings),
+                madeBy: r.madeBy,
+                level: r.madeBy === "user" ? ("sure" as const) : levelOf(probability, settings),
                 probability,
-                open: r.open === 1,
-                stale: r.stale === 1,
-                priorOnly: r.prior_only === 1,
+                open: r.open,
+                stale: r.stale,
+                priorOnly: r.priorOnly,
                 fresh: freshOf(r, rows, seen),
-                createdAt: r.created_at,
-                points: r.made_by === "user" ? [] : (c?.points ?? []),
+                createdAt: r.createdAt,
+                points: r.madeBy === "user" ? [] : (c?.points ?? []),
                 repaymentPoints: repayment?.points ?? [],
-                alternatives: r.made_by === "user" ? [] : (c?.alternatives ?? []),
+                alternatives: r.madeBy === "user" ? [] : (c?.alternatives ?? []),
                 neverCredit: c?.neverCredit ?? false,
                 paidBy: c?.paidBy ?? null,
                 overdue: overdue.has(r.id),

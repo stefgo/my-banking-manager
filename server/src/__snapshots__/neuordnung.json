@@ -6026,7 +6026,7 @@
         "state": "active",
         "madeBy": "user",
         "source": "debit",
-        "rejects": [],
+        "rejections": [],
         "changedAt": "2026-11-20T11:00:00.000Z"
       }
     ]

@@ -800,7 +800,7 @@ function userDropsFundingEntry(db: Db, entryId: number): void {
     // Without the link it goes along with its booking (deleted by the user): nothing to learn
     if (!entry || entry.entryOf === null || !entry.counter) return;
     clearEntry(db, entryId);
-    setDecisionState(db, entry.entryOf, "rejected", [`entry:${entry.counter.transactionId}`]);
+    setDecisionState(db, entry.entryOf, "rejected", [{ part: "entry", transactionId: entry.counter.transactionId }]);
 }
 
 /** Settles each of `ids` on its own; skips those that cannot be settled, with the reason. */

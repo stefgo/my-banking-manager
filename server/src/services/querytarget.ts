@@ -1,7 +1,7 @@
 // Turns bookings into targets of the search syntax (`shared/src/txquery.ts`). Category and account
 // paths are loaded once per operation, not once per booking.
 
-import { isAutoLinked, settlementOf, toTxQueryTarget, type TxQueryOrigin, type TxQueryTarget } from "@mbm/shared";
+import { isAutoLinked, settlementOf, toTxQueryTarget, type FundingSource, type TxQueryTarget } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import type { Booking } from "./bookingview.js";
 import { getSlot } from "./categories.js";
@@ -21,7 +21,7 @@ export interface QueryState {
     /** New for the user searching. */
     unread?: boolean;
     /** For `herkunft:` and `ist:herkunft-offen`: the active decision of the matcher of the origin of payments. */
-    funding?: { source: TxQueryOrigin | null; open: boolean; stale: boolean } | null;
+    funding?: { source: FundingSource | null; open: boolean; stale: boolean } | null;
 }
 
 interface Node {

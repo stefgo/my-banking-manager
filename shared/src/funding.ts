@@ -20,8 +20,9 @@ import { foldText, parseTxQuery, txQueryHas, type TxQueryResult } from "./txquer
 /** 2: R knows "pending", M5 comes from the reconciliation with the balance (plans/herkunft-schritt-4b-5-6.md, C). */
 export const FUNDING_MODEL_VERSION = 2;
 
-export type FundingSource = "credit" | "balance" | "debit" | "settled";
-export const FUNDING_SOURCES: readonly FundingSource[] = ["credit", "balance", "debit", "settled"];
+/** Where the money of a payment came from: one list for the matcher, the API and the search. */
+export const FUNDING_SOURCES = ["credit", "balance", "debit", "settled"] as const;
+export type FundingSource = (typeof FUNDING_SOURCES)[number];
 
 export type FundingLevel = "sure" | "likely" | "possible" | "low";
 

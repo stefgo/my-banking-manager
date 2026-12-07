@@ -2,7 +2,9 @@
 // of it (funding_rejections), migration 0040. Only this module writes both tables and the state of a
 // decision: `active` of the members copies the state, for the index that keeps a booking in one
 // active decision at most (plans/datenbank-neuordnung.md, E4). A test looks for writes elsewhere.
+// `readDecisions` reads a decision with both, as rows.
 
+import type { FundingRejection, FundingSource } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 
 export type DecisionState = "active" | "rejected" | "replaced";
@@ -14,17 +16,98 @@ export interface DecisionCase {
     repaymentId: number | null;
 }
 
-const memberOf = (role: "payment" | "repayment") => `(SELECT dm.transaction_id FROM funding_decision_members dm WHERE dm.decision_id = d.id AND dm.role = '${role}')`;
+/** A decision of the matcher or the user, with its bookings and what the user threw out of it. */
+export interface FundingDecision extends DecisionCase {
+    id: number;
+    accountId: number;
+    /** null: a repayment the user said has no purchase. */
+    source: FundingSource | null;
+    state: DecisionState;
+    madeBy: "auto" | "user";
+    /** Not sure enough: `source` is a proposal. */
+    open: boolean;
+    /** The matcher would decide otherwise today, though not sure enough to change it. */
+    stale: boolean;
+    /** No feature had data: the start knowledge. */
+    priorOnly: boolean;
+    /** Counts for learning (false after "Gelerntes zurücksetzen"). */
+    learn: boolean;
+    /** JSON: the features the decision saw, of its origin, its repayment and each refund. */
+    features: string;
+    /** How sure the matcher was, per mille. */
+    confidence: number;
+    createdAt: string;
+    changedAt: string;
+    /** In the order they were thrown out. */
+    rejections: FundingRejection[];
+}
+
+interface DecisionRow {
+    id: number;
+    account_id: number;
+    source: FundingSource | null;
+    state: DecisionState;
+    made_by: "auto" | "user";
+    open: number;
+    stale: number;
+    prior_only: number;
+    learn: number;
+    features: string;
+    confidence: number;
+    created_at: string;
+    changed_at: string;
+}
+
+/**
+ * The decisions over funding_decisions as `d` that `where` selects, by id, each with its bookings and
+ * rejections; `args` fill the placeholders of `where`.
+ */
+export function readDecisions(db: Db, where: string, ...args: unknown[]): FundingDecision[] {
+    const rows = db.prepare(`SELECT d.* FROM funding_decisions d WHERE ${where} ORDER BY d.id`).all(...args) as DecisionRow[];
+    if (!rows.length) return [];
+    const out = new Map<number, FundingDecision>(
+        rows.map((r) => [
+            r.id,
+            {
+                id: r.id,
+                accountId: r.account_id,
+                paymentId: null,
+                refundIds: [],
+                repaymentId: null,
+                source: r.source,
+                state: r.state,
+                madeBy: r.made_by,
+                open: r.open === 1,
+                stale: r.stale === 1,
+                priorOnly: r.prior_only === 1,
+                learn: r.learn === 1,
+                features: r.features,
+                confidence: r.confidence,
+                createdAt: r.created_at,
+                changedAt: r.changed_at,
+                rejections: [],
+            },
+        ]),
+    );
+    const ids = JSON.stringify(rows.map((r) => r.id));
+    const members = db
+        .prepare("SELECT decision_id AS decision, transaction_id AS tx, role FROM funding_decision_members WHERE role <> 'entry' AND decision_id IN (SELECT value FROM json_each(?)) ORDER BY rowid")
+        .all(ids) as { decision: number; tx: number; role: "payment" | "refund" | "repayment" }[];
+    for (const m of members) {
+        const d = out.get(m.decision)!;
+        if (m.role === "payment") d.paymentId = m.tx;
+        else if (m.role === "repayment") d.repaymentId = m.tx;
+        else (d.refundIds as number[]).push(m.tx);
+    }
+    const rejections = db
+        .prepare("SELECT decision_id AS decision, part, transaction_id AS transactionId FROM funding_rejections WHERE decision_id IN (SELECT value FROM json_each(?)) ORDER BY rowid")
+        .all(ids) as ({ decision: number } & FundingRejection)[];
+    for (const { decision, ...r } of rejections) out.get(decision)!.rejections.push(r);
+    return [...out.values()];
+}
 
 /** JSON array of the refunds of decision `d`, in their order. */
 export const REFUND_IDS = "(SELECT json_group_array(dm.transaction_id ORDER BY dm.rowid) FROM funding_decision_members dm WHERE dm.decision_id = d.id AND dm.role = 'refund')";
-
-/** JSON array of what was thrown out of decision `d`, as the matcher reads it: source, repayment, refund:<id>, entry:<id>. */
-const REJECTS = `(SELECT json_group_array(CASE WHEN fr.part IN ('source', 'repayment') THEN fr.part ELSE fr.part || ':' || fr.transaction_id END ORDER BY fr.rowid)
-    FROM funding_rejections fr WHERE fr.decision_id = d.id)`;
-
-/** The columns of a decision for a query over funding_decisions as `d`, with its bookings as payment_id, refund_ids, repayment_id and rejects. */
-export const DECISION_COLUMNS = `d.*, ${memberOf("payment")} AS payment_id, ${REFUND_IDS} AS refund_ids, ${memberOf("repayment")} AS repayment_id, ${REJECTS} AS rejects`;
 
 /** The decision whose own booking (credit or settlement) booking `alias` is; null for any other booking. */
 export const entryOf = (alias: string): string => `(SELECT em.decision_id FROM funding_decision_members em WHERE em.transaction_id = ${alias}.id AND em.role = 'entry')`;
@@ -48,27 +131,16 @@ export function writeCase(db: Db, id: number, c: DecisionCase): void {
 }
 
 /**
- * Sets the state of decision `id`, the copy at its members, and adds what was thrown out (`rejects`:
- * source, repayment, refund:<id>, entry:<id>). A part that names no booking any more is left out.
+ * Sets the state of decision `id`, the copy at its members, and adds what was thrown out. A rejection
+ * of a booking that is gone is left out.
  */
-export function setDecisionState(db: Db, id: number, state: DecisionState, rejects: readonly string[] = [], at = new Date().toISOString()): void {
+export function setDecisionState(db: Db, id: number, state: DecisionState, rejections: readonly FundingRejection[] = [], at = new Date().toISOString()): void {
     db.prepare("UPDATE funding_decisions SET state = ?, changed_at = ? WHERE id = ?").run(state, at, id);
     db.prepare("UPDATE funding_decision_members SET active = ? WHERE decision_id = ?").run(state === "active" ? 1 : 0, id);
     const reject = db.prepare("INSERT INTO funding_rejections (decision_id, part, transaction_id) SELECT ?, ?, ? WHERE ? IS NULL OR EXISTS (SELECT 1 FROM transactions WHERE id = ?)");
-    for (const part of rejects) {
-        if (part === "source") {
-            reject.run(id, "source", null, null, null);
-            continue;
-        }
-        if (part === "repayment") {
-            const repayment = (db.prepare("SELECT transaction_id AS id FROM funding_decision_members WHERE decision_id = ? AND role = 'repayment'").get(id) as { id: number } | undefined)?.id;
-            if (repayment !== undefined) reject.run(id, "repayment", repayment, repayment, repayment);
-            continue;
-        }
-        const m = /^(refund|entry):(\d+)$/.exec(part);
-        if (!m) throw new Error(`Unknown part of a decision: ${part}`);
-        const txId = Number(m[2]);
-        reject.run(id, m[1], txId, txId, txId);
+    for (const r of rejections) {
+        if ((r.part === "source") !== (r.transactionId === null)) throw new Error(`A rejection of the ${r.part} ${r.part === "source" ? "names" : "needs"} a booking.`);
+        reject.run(id, r.part, r.transactionId, r.transactionId, r.transactionId);
     }
 }
 

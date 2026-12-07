@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Cents, ColorKeySchema as ColorKey, IconKeySchema as IconKey, Id, IsoDate, Name, Timestamp } from "./common.js";
 import { AccountScope, TxRange } from "./profile.js";
 import { IMPORT_FIELDS } from "../csv.js";
+import { FUNDING_SOURCES } from "../funding.js";
 import { FORMAT_FIELDS, FORMAT_MAX_STEPS, formatIssues, REFERENCE_KINDS } from "../importFormat.js";
 import { RULE_MAX_EDITS, RULE_MAX_EXTRACTS, ruleIssues } from "../ruleEngine.js";
 import { parseTxQuery } from "../txquery.js";
@@ -241,14 +242,14 @@ export const TxCounter = z.object({
 export type TxCounter = z.infer<typeof TxCounter>;
 
 /** Where the money of a payment came from (plans/herkunft-zuordner.md). */
-export const FundingOrigin = z.enum(["credit", "balance", "debit", "settled"]);
+export const FundingSourceSchema = z.enum(FUNDING_SOURCES);
 export const FundingLevelSchema = z.enum(["sure", "likely", "possible", "low"]);
 
 /** What the matcher decided about a booking: as the payment, a refund or repayment of it, or as its credit or settlement. */
 export const TxFunding = z.object({
     decisionId: Id,
     role: z.enum(["payment", "refund", "repayment", "entry"]).describe("entry: a credit or settlement the matcher booked"),
-    source: FundingOrigin.nullable().describe("null: a repayment the user said has no purchase"),
+    source: FundingSourceSchema.nullable().describe("null: a repayment the user said has no purchase"),
     madeBy: z.enum(["auto", "user"]),
     level: FundingLevelSchema.describe("How sure the matcher was; sure for the user's decisions"),
     open: z.boolean().describe("Not sure enough: source is a proposal, MBM books as before (0033)"),
