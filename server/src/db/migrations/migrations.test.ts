@@ -41,6 +41,7 @@ import { transactionRecords } from "./0043-transaction-records.js";
 import { balancePoints } from "./0044-balance-points.js";
 import { transactionViews } from "./0045-transaction-views.js";
 import { connectorKind } from "./0046-connector-kind.js";
+import { transferOrders } from "./0047-transfer-orders.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -1991,5 +1992,70 @@ describe("0046-connector-kind", () => {
         expect(() => db.exec(`INSERT INTO bank_connections (name, connector, bank_name, icon, color, created_at) VALUES ('Alt', 'enablebanking', 'Alt', 'x', 'x', '${T0}')`)).toThrow(/CHECK/);
         db.exec("DELETE FROM accounts WHERE connection_id = 2; DELETE FROM bank_connections WHERE id = 2");
         expect(db.prepare("SELECT (SELECT count(*) FROM psd2_connections) AS bank, (SELECT count(*) FROM bank_logins WHERE connection_id = 2) AS logins").get()).toEqual({ bank: 0, logins: 0 });
+    });
+});
+
+describe("0047-transfer-orders", () => {
+    let db: Database.Database;
+    const insert = (id: number | null, columns: Record<string, string | number | null>) => {
+        const all: Record<string, string | number | null> = {
+            id, request_id: `r${id}`, account_id: 1, created_by_name: "Anna", payee_name: "Erika", payee_iban: "DE89370400440532013000", amount: 100, remittance: "",
+            end_to_end_id: `MBM-${id}`, status: "executed", created_at: T0, updated_at: T0, ...columns,
+        };
+        db.prepare(`INSERT INTO transfers (${Object.keys(all).join(", ")}) VALUES (${Object.keys(all).map(() => "?").join(", ")})`).run(...Object.values(all));
+    };
+    const RHYTHM = { first_date: "2026-02-01", unit: "month", every: 1, execution_day: 1 };
+
+    beforeEach(() => {
+        db = before(transferOrders);
+        db.exec(`
+            INSERT INTO accounts (id, kind, name, icon, color, position, opening_balance, created_at) VALUES (1, 'other', 'Giro', 'landmark', 'blue', 0, 0, '${T0}');
+            INSERT INTO standing_orders (id, account_id, payee_name, payee_iban, amount, remittance, unit, every, execution_day, first_date, fetched_at)
+                VALUES (4, 1, 'Miete', 'DE89370400440532013000', 85000, '', 'month', 1, 1, '2026-01-01', '${T0}');
+            INSERT INTO scheduled_transfers (id, account_id, payee_name, payee_iban, amount, remittance, execution_date, fetched_at)
+                VALUES (7, 1, 'Rechnung', 'DE89370400440532013000', 4300, '', '2026-02-01', '${T0}');
+        `);
+        insert(1, {});
+        insert(2, { execution: "date", execution_date: "2026-02-01", order_id: 7 });
+        insert(3, { execution: "standing", ...RHYTHM, order_id: 4 });
+        // An order the bank no longer reports, an id of the other kind, an id at a one-off transfer
+        insert(4, { execution: "standing", ...RHYTHM, order_id: 99 });
+        insert(5, { execution: "date", execution_date: "2026-02-01", order_id: 4 });
+        insert(6, { order_id: 7 });
+        insert(9, {});
+        db.exec("DELETE FROM transfers WHERE id = 9");
+        applyMigration(db, transferOrders);
+    });
+    afterEach(() => db.close());
+
+    it("names the order in the column of its kind, NULL where it points nowhere, and keeps the rest", () => {
+        const names = columns(db, "transfers");
+        expect(names).not.toContain("order_id");
+        expect(names.slice(names.indexOf("last_date"), names.indexOf("last_date") + 4)).toEqual(["last_date", "standing_order_id", "scheduled_transfer_id", "bank_order_id"]);
+        expect(db.prepare("SELECT id, execution, standing_order_id AS standing, scheduled_transfer_id AS scheduled FROM transfers ORDER BY id").all()).toEqual([
+            { id: 1, execution: "now", standing: null, scheduled: null },
+            { id: 2, execution: "date", standing: null, scheduled: 7 },
+            { id: 3, execution: "standing", standing: 4, scheduled: null },
+            { id: 4, execution: "standing", standing: null, scheduled: null },
+            { id: 5, execution: "date", standing: null, scheduled: null },
+            { id: 6, execution: "now", standing: null, scheduled: null },
+        ]);
+        const indexes = (db.pragma("index_list(transfers)") as { name: string }[]).map((i) => i.name);
+        expect(indexes).toEqual(expect.arrayContaining(["transfers_account", "transfers_created", "transfers_transaction", "transfers_standing_order", "transfers_scheduled_transfer"]));
+        expect(db.pragma("foreign_key_check")).toEqual([]);
+    });
+
+    it("lets the link go with its order, refuses an order of the other kind and never hands out an id again", () => {
+        db.exec("DELETE FROM standing_orders WHERE id = 4; DELETE FROM scheduled_transfers WHERE id = 7");
+        expect(db.prepare("SELECT count(*) AS n FROM transfers WHERE standing_order_id IS NOT NULL OR scheduled_transfer_id IS NOT NULL").get()).toEqual({ n: 0 });
+        db.exec(`INSERT INTO standing_orders (id, account_id, payee_name, payee_iban, amount, remittance, unit, every, execution_day, first_date, fetched_at)
+                 VALUES (5, 1, 'Miete', 'DE89370400440532013000', 85000, '', 'month', 1, 1, '2026-01-01', '${T0}')`);
+        expect(() => db.exec("UPDATE transfers SET standing_order_id = 5 WHERE id = 2")).toThrow(/CHECK/);
+        expect(() => db.exec("UPDATE transfers SET standing_order_id = 5 WHERE id = 1")).toThrow(/CHECK/);
+        db.exec("UPDATE transfers SET standing_order_id = 5 WHERE id = 3");
+        expect(() => db.exec("UPDATE transfers SET standing_order_id = 77 WHERE id = 3")).toThrow(/FOREIGN KEY/);
+        // No id given: the next one after the highest ever handed out
+        insert(null, {});
+        expect(db.prepare("SELECT max(id) AS id FROM transfers").get()).toEqual({ id: 10 });
     });
 });

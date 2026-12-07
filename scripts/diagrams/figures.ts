@@ -90,8 +90,8 @@ const references: Edge[] = [
     { from: "transactions", to: "transaction_records", style: "restrict" },
     { from: "transaction_records", to: "imports", style: "setnull" },
     { from: "transfers", to: "accounts" },
-    { from: "transfers", to: "standing_orders", style: "logical", label: "order_id", dx: 30, anchor: "start" },
-    { from: "transfers", to: "scheduled_transfers", style: "logical" },
+    { from: "transfers", to: "standing_orders", style: "setnull" },
+    { from: "transfers", to: "scheduled_transfers", style: "setnull" },
 
     { from: "transaction_edits", to: "transactions" },
     { from: "transaction_unread", to: "transactions" },

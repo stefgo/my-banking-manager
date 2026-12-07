@@ -234,3 +234,6 @@ Nothing inside an HTML comment is published.
 - **Technische Werte nach Tabellen:** Die technischen Werte eines Umsatzes zeigen die Zeile aus
   `transactions` und ihren Datensatz aus `transaction_records` getrennt, dazu die Verknüpfungen und die
   Entscheidungen des Zuordners, zu denen er gehört. „Als JSON kopieren“ liefert dieselben Tabellen.
+- **Überweisung und ihr Auftrag:** Meldet die Bank einen Dauer- oder Terminauftrag nicht mehr, verweist die
+  Überweisung, die ihn angelegt oder geändert hat, nicht mehr auf ihn, und „Zum Auftrag“ entfällt. Bisher
+  führte der Knopf zu einem Auftrag, den es nicht mehr gab.

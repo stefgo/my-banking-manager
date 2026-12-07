@@ -151,7 +151,8 @@ interface TransferRow {
     every: number | null;
     execution_day: number | null;
     last_date: string | null;
-    order_id: number | null;
+    standing_order_id: number | null;
+    scheduled_transfer_id: number | null;
     bank_order_id: string | null;
     previous: string | null;
     created_at: string;
@@ -172,6 +173,11 @@ export function newEndToEndId(): string {
     const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     return `MBM-${[...randomBytes(31)].map((b) => alphabet[b % alphabet.length]).join("")}`;
 }
+
+/** The order a transfer made, changed or deleted, while the bank reports it: a standing order or a scheduled transfer, by its kind. */
+const orderIdOf = (r: Pick<TransferRow, "standing_order_id" | "scheduled_transfer_id">): number | null => r.standing_order_id ?? r.scheduled_transfer_id;
+/** The column of transfers that names an order of this kind. */
+const orderColumn = { standing: "standing_order_id", scheduled: "scheduled_transfer_id" } as const;
 
 const recurrenceOf = (r: TransferRow): ConnectorRecurrence | null =>
     r.execution === "standing" && r.first_date && r.unit && r.every && r.execution_day
@@ -194,7 +200,7 @@ const toApi = (r: TransferRow, userId: number, challenge: ConnectorChallenge | n
     action: r.action,
     executionDate: r.execution_date,
     recurrence: recurrenceOf(r),
-    orderId: r.order_id,
+    orderId: orderIdOf(r),
     bankOrderId: r.bank_order_id,
     previous: r.previous ? (JSON.parse(r.previous) as OrderSnapshot) : null,
     status: r.status,
@@ -237,7 +243,7 @@ const fingerprint = (d: Omit<Draft, "requestId" | "pin" | "previous" | "bankOrde
 
 const draftOfRow = (r: TransferRow) => ({
     accountId: r.account_id, payeeName: r.payee_name, payeeIban: r.payee_iban, payeeBic: r.payee_bic, amount: r.amount, remittance: r.remittance,
-    instant: r.instant === 1, execution: r.execution, action: r.action, executionDate: r.execution_date, recurrence: recurrenceOf(r), orderId: r.order_id,
+    instant: r.instant === 1, execution: r.execution, action: r.action, executionDate: r.execution_date, recurrence: recurrenceOf(r), orderId: orderIdOf(r),
 });
 
 const requireRow = (db: Db, id: number): TransferRow => {
@@ -503,12 +509,13 @@ export class TransferManager {
             db
                 .prepare(
                     `INSERT INTO transfers (request_id, account_id, login_id, created_by, created_by_name, payee_name, payee_iban, payee_bic, amount, remittance, end_to_end_id, instant, status, created_at, updated_at,
-                                            execution, action, execution_date, first_date, unit, every, execution_day, last_date, order_id, bank_order_id, previous)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitting', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                            execution, action, execution_date, first_date, unit, every, execution_day, last_date, standing_order_id, scheduled_transfer_id, bank_order_id, previous)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitting', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 )
                 .run(
                     d.requestId, d.accountId, target.id, session.userId, session.userName, d.payeeName, d.payeeIban, d.payeeBic, d.amount, d.remittance, newEndToEndId(), d.instant ? 1 : 0, now, now,
-                    d.execution, d.action, d.executionDate, r?.firstDate ?? null, r?.unit ?? null, r?.every ?? null, r?.executionDay ?? null, r?.lastDate ?? null, d.orderId, d.bankOrderId, d.previous ? JSON.stringify(d.previous) : null,
+                    d.execution, d.action, d.executionDate, r?.firstDate ?? null, r?.unit ?? null, r?.every ?? null, r?.executionDay ?? null, r?.lastDate ?? null,
+                    d.execution === "standing" ? d.orderId : null, d.execution === "date" ? d.orderId : null, d.bankOrderId, d.previous ? JSON.stringify(d.previous) : null,
                 ).lastInsertRowid,
         );
         logActivity(db, { userId: session.userId, userName: session.userName, deviceId: session.deviceId }, "transfer_submitted", target.account_name, `${describe(d)} an ${d.payeeName}, ${formatCents(d.amount)}`);
@@ -861,6 +868,7 @@ export function linkBookedTransfers(db: Db, accountId: number): number {
 export function resolveOrderTransfers(db: Db, accountId: number, kind: OrderKind): number {
     const table = kind === "standing" ? "standing_orders" : "scheduled_transfers";
     const execution = kind === "standing" ? "standing" : "date";
+    const column = orderColumn[kind];
     const rows = db
         .prepare(
             `SELECT tr.*, (SELECT a.name FROM accounts a WHERE a.id = tr.account_id) AS account_name FROM transfers tr
@@ -880,16 +888,16 @@ export function resolveOrderTransfers(db: Db, accountId: number, kind: OrderKind
             hit =
                 orders.find((o) => o.end_to_end_id === r.end_to_end_id) ??
                 (r.bank_order_id ? orders.find((o) => o.bank_order_id === r.bank_order_id && (r.action === "create" || sameData(o))) : undefined) ??
-                (r.action === "change" && r.order_id !== null ? orders.find((o) => o.id === r.order_id && sameData(o)) : undefined);
+                (r.action === "change" && orderIdOf(r) !== null ? orders.find((o) => o.id === orderIdOf(r) && sameData(o)) : undefined);
             if (!hit) continue;
             if (r.status === "executed") {
-                if (r.order_id !== hit.id) db.prepare("UPDATE transfers SET order_id = ?, bank_order_id = COALESCE(bank_order_id, ?) WHERE id = ?").run(hit.id, hit.bank_order_id, r.id);
+                if (orderIdOf(r) !== hit.id) db.prepare(`UPDATE transfers SET ${column} = ?, bank_order_id = COALESCE(bank_order_id, ?) WHERE id = ?`).run(hit.id, hit.bank_order_id, r.id);
                 continue;
             }
         }
         settled++;
         const message = r.action === "delete" ? "Der Auftrag ist nicht mehr im Bestand der Bank: Er wurde gelöscht." : "Der Bestand der Bank zeigt den Auftrag: Er wurde ausgeführt.";
-        db.prepare("UPDATE transfers SET status = 'executed', bank_message = ?, order_id = COALESCE(?, order_id), bank_order_id = COALESCE(bank_order_id, ?), updated_at = ? WHERE id = ?").run(
+        db.prepare(`UPDATE transfers SET status = 'executed', bank_message = ?, ${column} = COALESCE(?, ${column}), bank_order_id = COALESCE(bank_order_id, ?), updated_at = ? WHERE id = ?`).run(
             message, hit?.id ?? null, hit?.bank_order_id ?? null, nowIso(), r.id,
         );
         if (r.action !== "delete") upsertPayee(db, r.payee_name, r.payee_iban, r.payee_bic);

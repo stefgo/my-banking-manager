@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0046-connector-kind`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0047-transfer-orders`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -11,7 +11,7 @@ Stand: Schema nach Migration `0046-connector-kind`. Maßgeblich bleibt der Code 
 | Verschlüsselung | die ganze Datei samt WAL, SQLCipher-kompatibel (AES-256 + HMAC) |
 | Tabellen | 38, davon `migrations` für Umzug |
 | Views | 4: `counter_sides`, `transactions_full`, `live_transactions`, `account_balances` |
-| Migrationen | 46 |
+| Migrationen | 47 |
 
 ## Speicher und Schlüssel
 
@@ -916,7 +916,8 @@ Ein Auftrag von MBM an die Bank: eine Überweisung (execution now), ein Termin (
 | `every` | INTEGER |  | Bei standing: alle n Einheiten. *Seit 0010.* |
 | `execution_day` | INTEGER |  | Bei standing: Ausführungstag (wie in standing_orders). *Seit 0010.* |
 | `last_date` | TEXT |  | Bei standing: letzte Ausführung. *Seit 0010.* |
-| `order_id` | INTEGER | `ohne FK` | Zeile in standing_orders oder scheduled_transfers. Ohne Fremdschlüssel, weil jeder Abruf die Aufträge ersetzt. *Seit 0010.* |
+| `standing_order_id` | INTEGER | `→ standing_orders SET NULL` | Bei standing: der Dauerauftrag, den der Auftrag angelegt, geändert oder gelöscht hat, solange die Bank ihn meldet. *Seit 0047*, vorher `order_id` ohne Fremdschlüssel. |
+| `scheduled_transfer_id` | INTEGER | `→ scheduled_transfers SET NULL` | Bei date: ebenso die Terminüberweisung. *Seit 0047.* |
 | `bank_order_id` | TEXT |  | Kennung der Bank: angegeben bei change und delete, gemeldet bei create. *Seit 0010.* |
 | `previous` | TEXT |  | JSON: der Auftrag vor Änderung oder Löschung. *Seit 0010.* |
 
@@ -926,12 +927,15 @@ Ein Auftrag von MBM an die Bank: eine Überweisung (execution now), ein Termin (
 - date: mit execution_date, ohne Rhythmus
 - standing: mit first_date, unit, every, execution_day, ohne execution_date
 - change und delete: mit bank_order_id und previous
+- standing_order_id nur bei standing, scheduled_transfer_id nur bei date
 
 **Indizes:**
 
 - `transfers_account (account_id)`
 - `transfers_created (created_at)`
 - `transfers_transaction (transaction_id)`
+- `transfers_standing_order (standing_order_id)`
+- `transfers_scheduled_transfer (scheduled_transfer_id)`
 
 #### `standing_orders`
 
@@ -1068,6 +1072,7 @@ Die Löschregeln der Fremdschlüssel, nach dem Gelöschten geordnet. SQLite prü
 | Konto | `transactions` mit allem, was daran hängt, `transaction_records`, `account_sync_state`, `imports`, `balance_points`, `funding_decisions` (mit Beteiligten und Verworfenem), `funding_settings`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers` | `sync_runs.account_id`, `transactions.counter_dropped_account_id` | Vorher löst `releaseRuleRefs` die Regeln: Das Konto geht aus ihrem Geltungsbereich, „Gegenbuchung anlegen“ dorthin entfällt. Ohne Aktion oder ohne Konto im Geltungsbereich wird eine Regel abgeschaltet. |
 | Buchung, endgültig | ihr Datensatz in `transaction_records` (durch `deleteBookings`, nicht durch eine Löschregel), `transaction_categories`, `transaction_edits`, `transaction_unread`, ihre `transaction_links`, ihre Zeilen in `funding_decision_members` und `funding_rejections` | `transfers.transaction_id` | Buchungen von Bank und Import löscht MBM nur weich (`deleted_at`); endgültig die von Hand angelegten und, auf Wunsch, weich gelöschte Import-Buchungen. |
 | Import | – | `transactions.import_id` | Die Buchungen bleiben. „Import rückgängig“ löscht sie im Dienst ausdrücklich. |
+| Dauer- oder Terminauftrag (ein Abruf findet ihn nicht mehr) | – | `transfers.standing_order_id` bzw. `transfers.scheduled_transfer_id` | Ein Abruf behält die Zeile eines Auftrags, den die Bank unter derselben Kennung weiter meldet, mit ihrer ID. |
 | Kategorie | Unterkategorien, `transaction_categories` | `uncategorized_slot.parent_id` | Betroffene Buchungen stehen danach unter „Ohne Kategorie“. Vorher löst `releaseRuleRefs` die Regeln der Kategorie und ihrer Unterkategorien: Sie setzen die Zielkategorie oder keine; ohne Aktion wird eine Regel abgeschaltet. |
 | Regel | `rule_refs` | `transaction_categories.rule_id`, `transaction_links.rule_id` | Gesetzte Kategorien und Texte bleiben, verknüpfte Paare auch. |
 | Kontogruppe | – | `accounts.group_id`, `account_groups.parent_id` | Konten stehen danach ohne Gruppe, Untergruppen auf der obersten Ebene. `deleteGroup` rückt den Inhalt vorher eine Ebene nach oben; `releaseRuleRefs` setzt ihn in den Regeln an die Stelle der Gruppe und schaltet eine Regel ohne Konto im Geltungsbereich ab. |
@@ -1128,6 +1133,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0044-balance-points` | balance_points und die View account_balances: `balances` und `balance_history` werden eine Tabelle, der Eintrag aus `balances` kommt mit vorgemerkt, verfügbar und Kreditlinie auf seinen Tag. Der Saldo eines Bankkontos wird gelesen (neuester Saldo der Bank plus vorgemerkte Buchungen der Bank), nicht mehr über `opening_balance` nachgeführt: `opening_balance` wird bei Bankkonten NULL, bei Offline-Konten ohne Wert 0 (`accounts` neu gebaut, mit CHECK). Offline-Konten und Bankkonten ohne Saldo der Bank behalten ihren Saldo. |
 | `0045-transaction-views` | `transactions_full` und `live_transactions` neu: die Spalten unter den Namen der Tabellen, `source` ungefaltet; `record_source`, `bank_amount` und `bank_date` entfallen, Betrag und Tag des Datensatzes heißen `record_amount` und `record_date`. Keine Daten ändern sich. |
 | `0046-connector-kind` | `bank_connections.connector` sagt `psd2` statt `enablebanking`, wie die API; die Tabelle wird dafür neu gebaut, IDs und Verweise bleiben. |
+| `0047-transfer-orders` | `transfers.order_id` wird `standing_order_id` und `scheduled_transfer_id`, je mit Fremdschlüssel `ON DELETE SET NULL` und passend zur Art (`CHECK`); ein Verweis auf einen Auftrag, den es nicht mehr gibt, wird NULL. Die Tabelle wird neu gebaut, IDs bleiben. |
 
 ## Diese Seite pflegen
 

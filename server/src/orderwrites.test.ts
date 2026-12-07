@@ -171,6 +171,26 @@ describe("writing orders", () => {
         });
     });
 
+    it("keeps the link to the order across fetches and drops it once the bank no longer reports the order", async () => {
+        await setUpAccess();
+        const rent = (await fetchOrders()).find((o) => o.payeeName === "Hausverwaltung")!;
+        fc.on("changeStandingOrder", () => ({ status: "approval", operationId: OP, challenge: decoupled, vop: MATCH }));
+        fc.on("operation", () => {
+            standing = [{ ...RENT, amount: 90000 }, NO_ID];
+            return { status: "done", data: { bankMessage: "SEPA-Dauerauftrag geändert.", reference: null, bankOrderId: "DA-1", vop: MATCH }, state: "S9" };
+        });
+        const rhythm = { firstDate: "2024-01-01", unit: "month", every: 1, executionDay: 1, lastDate: null };
+        const res = await api<T>("POST", `/api/orders/standing/${rent.id}/change`, { requestId: randomUUID(), payeeName: "Hausverwaltung", payeeIban: RENT.payeeIban, amount: 90000, remittance: "Miete", execution: { kind: "standing", ...rhythm } });
+        await waitFor(res.body.id, (x) => x.status === "executed");
+        // MBM fetches the standing orders after the change: the order keeps its id
+        await until(async () => calls("standingOrders").length, (n) => n === 2, "fetch after the change");
+        expect((await transfer(res.body.id)).orderId).toBe(rent.id);
+        expect((await ordersNow()).find((o) => o.id === rent.id)).toMatchObject({ amount: 90000 });
+        standing = [NO_ID];
+        await fetchOrders();
+        expect((await transfer(res.body.id)).orderId).toBeNull();
+    });
+
     it("refuses changes the bank does not allow: the unit, a locked order, an order without identification", async () => {
         await setUpAccess();
         const list = await fetchOrders();
