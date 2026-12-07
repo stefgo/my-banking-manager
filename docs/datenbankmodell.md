@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0044-balance-points`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0045-transaction-views`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -11,7 +11,7 @@ Stand: Schema nach Migration `0044-balance-points`. Maßgeblich bleibt der Code 
 | Verschlüsselung | die ganze Datei samt WAL, SQLCipher-kompatibel (AES-256 + HMAC) |
 | Tabellen | 38, davon `migrations` für Umzug |
 | Views | 4: `counter_sides`, `transactions_full`, `live_transactions`, `account_balances` |
-| Migrationen | 44 |
+| Migrationen | 45 |
 
 ## Speicher und Schlüssel
 
@@ -67,7 +67,7 @@ Klick auf das Bild öffnet es in voller Größe.
 | Leer oder NULL | Neue Textspalten sind `NOT NULL DEFAULT ''`. NULL nur, wo „fehlt“ und „leer“ etwas anderes bedeuten; das steht dann in der Beschreibung. |
 | Symbole und Farben | `icon` und `color` sind Namen aus `shared/src/symbols.ts` bzw. der Palette (`violet`, `teal`, `neutral` …), keine Farbwerte. |
 | Reihenfolge | `position` ordnet Geschwister in Bäumen und Listen (Gruppen, Konten, Kategorien, Regeln, Karten). |
-| Views und Trigger | Views nur zum Lesen: `transactions_full` und `live_transactions` setzen eine Buchung aus ihren zwei Zeilen zusammen und sind der Weg, auf dem die Dienste Buchungen lesen, `account_balances` liefert den Saldo der Konten; `counter_sides` ist eine Lesehilfe für Abfragen von Hand. Geschrieben wird immer in die Tabellen. Keine Trigger: Was ein Index nicht ausdrücken kann, sichert genau ein Modul im Server, über das jede Änderung läuft (`bookingstore.ts`, `linkstore.ts`, `fundingstore.ts`, `syncstate.ts`, …), und ein Test sucht nach anderen Schreibstellen. Baut eine Migration eine Tabelle neu, die eine View liest, legt sie die View neu an. |
+| Views und Trigger | Views nur zum Lesen: `transactions_full` und `live_transactions` setzen eine Buchung aus ihren zwei Zeilen zusammen; die Dienste lesen Buchungen über `bookingview.ts`, das `transactions_full` liest, `account_balances` liefert den Saldo der Konten; `counter_sides` ist eine Lesehilfe für Abfragen von Hand. Geschrieben wird immer in die Tabellen. Keine Trigger: Was ein Index nicht ausdrücken kann, sichert genau ein Modul im Server, über das jede Änderung läuft (`bookingstore.ts`, `linkstore.ts`, `fundingstore.ts`, `syncstate.ts`, …), und ein Test sucht nach anderen Schreibstellen. Baut eine Migration eine Tabelle neu, die eine View liest, legt sie die View neu an. |
 | Kennungen | `INTEGER PRIMARY KEY AUTOINCREMENT`: Die Kennung einer gelöschten Zeile kommt nie wieder, auch nicht für einen Client, der sie noch kennt. Ausnahmen: `activity_log` (dort wird nie gelöscht) und `uncategorized_slot` (feste Kennung); geprüft in `migrations.test.ts`. |
 
 ## Tabellen
@@ -497,51 +497,54 @@ Wertstellung der Buchung, damit sie nie als geändert erscheinen.
 
 #### `transactions_full`
 
-View, *seit 0043*: jede Buchung mit ihrem Datensatz, die Spalten unter den Namen, die sie vor 0043 in
-`transactions` hatten. Die Dienste lesen Buchungen über diese View und `live_transactions`; geschrieben
+View, *seit 0043*, neu in *0045*: jede Buchung mit ihrem Datensatz, die Spalten unter den Namen der
+Tabellen, zuerst die von `transactions`, dann die von `transaction_records`. Betrag und Tag des
+Datensatzes heißen `record_amount` und `record_date`, weil die Buchung sie selbst hat. Bis 0045 hieß
+`source` hier die Herkunft, wie die API sie nannte (`bank`, `import`, `manual` für alles aus MBM), die
+echte stand in `record_source`; Betrag und Tag des Datensatzes hießen `bank_amount` und `bank_date`.
+Die Dienste lesen Buchungen über `server/src/services/bookingview.ts`, das diese View liest; geschrieben
 wird in die Tabellen.
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
 | `id` | INTEGER |  | `transactions.id` |
 | `account_id` | INTEGER |  | `transactions.account_id` |
-| `fingerprint` | TEXT |  | `transaction_records.fingerprint` |
+| `record_id` | INTEGER |  | `transactions.record_id` |
 | `booking_date` | TEXT |  | Der Buchungstag, der zählt (`transactions`). |
-| `value_date` | TEXT |  | `transaction_records.value_date` |
 | `amount` | INTEGER |  | Der Betrag, der zählt (`transactions`). |
+| `deleted_at` | TEXT |  | `transactions.deleted_at` |
+| `created_by` | INTEGER |  | `transactions.created_by` |
+| `counter_dropped_at` | TEXT |  | `transactions.counter_dropped_at` |
+| `counter_dropped_account_id` | INTEGER |  | `transactions.counter_dropped_account_id` |
+| `source` | TEXT |  | `transaction_records.source`: wer die Buchung geliefert hat, ungefaltet (`bank`, `import`, `manual`, `counter`, `matcher`, `adjustment`). |
+| `import_id` | INTEGER |  | `transaction_records.import_id` |
+| `fingerprint` | TEXT |  | `transaction_records.fingerprint` |
+| `status` | TEXT |  | `transaction_records.status` |
+| `record_date` | TEXT |  | `transaction_records.booking_date`: der Buchungstag der Quelle. Weichen Betrag oder Tag bei Bank und Import ab, zeigt die API die Buchung als geändert. |
+| `value_date` | TEXT |  | `transaction_records.value_date` |
+| `record_amount` | INTEGER |  | `transaction_records.amount`: der Betrag der Quelle. |
 | `currency` | TEXT |  | `transaction_records.currency` |
 | `counterparty_name` | TEXT |  | `transaction_records.counterparty_name` |
 | `counterparty_iban` | TEXT |  | `transaction_records.counterparty_iban` |
-| `remittance` | TEXT |  | `transaction_records.remittance` |
-| `end_to_end_id` | TEXT |  | `transaction_records.end_to_end_id` |
-| `status` | TEXT |  | `transaction_records.status` |
-| `raw` | TEXT |  | `transaction_records.raw` |
-| `first_seen_at` | TEXT |  | `transaction_records.first_seen_at` |
-| `source` | TEXT |  | Herkunft, wie die API sie nennt: `bank`, `import` oder `manual` (alle Datensätze, die in MBM entstanden sind). |
-| `import_id` | INTEGER |  | `transaction_records.import_id` |
-| `created_by` | INTEGER |  | `transactions.created_by` |
-| `booking_text` | TEXT |  | `transaction_records.booking_text` |
+| `counterparty_bic` | TEXT |  | `transaction_records.counterparty_bic` |
+| `counterparty_account` | TEXT |  | `transaction_records.counterparty_account` |
+| `counterparty_bank_code` | TEXT |  | `transaction_records.counterparty_bank_code` |
 | `ultimate_party` | TEXT |  | `transaction_records.ultimate_party` |
+| `remittance` | TEXT |  | `transaction_records.remittance` |
+| `booking_text` | TEXT |  | `transaction_records.booking_text` |
+| `end_to_end_id` | TEXT |  | `transaction_records.end_to_end_id` |
 | `reference` | TEXT |  | `transaction_records.reference` |
 | `mandate_id` | TEXT |  | `transaction_records.mandate_id` |
 | `creditor_id` | TEXT |  | `transaction_records.creditor_id` |
-| `counterparty_bic` | TEXT |  | `transaction_records.counterparty_bic` |
-| `is_return` | INTEGER |  | `transaction_records.is_return` |
-| `return_reason` | TEXT |  | `transaction_records.return_reason` |
-| `counterparty_account` | TEXT |  | `transaction_records.counterparty_account` |
-| `counterparty_bank_code` | TEXT |  | `transaction_records.counterparty_bank_code` |
 | `customer_reference` | TEXT |  | `transaction_records.customer_reference` |
 | `bank_reference` | TEXT |  | `transaction_records.bank_reference` |
-| `deleted_at` | TEXT |  | `transactions.deleted_at` |
-| `counter_dropped_at` | TEXT |  | `transactions.counter_dropped_at` |
-| `counter_dropped_account_id` | INTEGER |  | `transactions.counter_dropped_account_id` |
+| `is_return` | INTEGER |  | `transaction_records.is_return` |
+| `return_reason` | TEXT |  | `transaction_records.return_reason` |
 | `declined` | TEXT |  | `transaction_records.declined` |
 | `transfer` | TEXT |  | `transaction_records.transfer` |
 | `refund` | INTEGER |  | `transaction_records.refund` |
-| `record_id` | INTEGER |  | `transactions.record_id` |
-| `record_source` | TEXT |  | `transaction_records.source` |
-| `bank_amount` | INTEGER |  | `transaction_records.amount`: der Betrag der Quelle. |
-| `bank_date` | TEXT |  | `transaction_records.booking_date`: der Buchungstag der Quelle. Weichen Betrag oder Tag ab, zeigt die API die Buchung bei Bank und Import als geändert. |
+| `raw` | TEXT |  | `transaction_records.raw` |
+| `first_seen_at` | TEXT |  | `transaction_records.first_seen_at` |
 
 #### `live_transactions`
 
@@ -551,43 +554,42 @@ View, *seit 0043*: `transactions_full` ohne gelöschte Buchungen (`deleted_at IS
 | --- | --- | --- | --- |
 | `id` | INTEGER |  | Wie in `transactions_full`. |
 | `account_id` | INTEGER |  | Wie in `transactions_full`. |
-| `fingerprint` | TEXT |  | Wie in `transactions_full`. |
+| `record_id` | INTEGER |  | Wie in `transactions_full`. |
 | `booking_date` | TEXT |  | Wie in `transactions_full`. |
-| `value_date` | TEXT |  | Wie in `transactions_full`. |
 | `amount` | INTEGER |  | Wie in `transactions_full`. |
+| `deleted_at` | TEXT |  | Wie in `transactions_full`. |
+| `created_by` | INTEGER |  | Wie in `transactions_full`. |
+| `counter_dropped_at` | TEXT |  | Wie in `transactions_full`. |
+| `counter_dropped_account_id` | INTEGER |  | Wie in `transactions_full`. |
+| `source` | TEXT |  | Wie in `transactions_full`. |
+| `import_id` | INTEGER |  | Wie in `transactions_full`. |
+| `fingerprint` | TEXT |  | Wie in `transactions_full`. |
+| `status` | TEXT |  | Wie in `transactions_full`. |
+| `record_date` | TEXT |  | Wie in `transactions_full`. |
+| `value_date` | TEXT |  | Wie in `transactions_full`. |
+| `record_amount` | INTEGER |  | Wie in `transactions_full`. |
 | `currency` | TEXT |  | Wie in `transactions_full`. |
 | `counterparty_name` | TEXT |  | Wie in `transactions_full`. |
 | `counterparty_iban` | TEXT |  | Wie in `transactions_full`. |
-| `remittance` | TEXT |  | Wie in `transactions_full`. |
-| `end_to_end_id` | TEXT |  | Wie in `transactions_full`. |
-| `status` | TEXT |  | Wie in `transactions_full`. |
-| `raw` | TEXT |  | Wie in `transactions_full`. |
-| `first_seen_at` | TEXT |  | Wie in `transactions_full`. |
-| `source` | TEXT |  | Wie in `transactions_full`. |
-| `import_id` | INTEGER |  | Wie in `transactions_full`. |
-| `created_by` | INTEGER |  | Wie in `transactions_full`. |
-| `booking_text` | TEXT |  | Wie in `transactions_full`. |
+| `counterparty_bic` | TEXT |  | Wie in `transactions_full`. |
+| `counterparty_account` | TEXT |  | Wie in `transactions_full`. |
+| `counterparty_bank_code` | TEXT |  | Wie in `transactions_full`. |
 | `ultimate_party` | TEXT |  | Wie in `transactions_full`. |
+| `remittance` | TEXT |  | Wie in `transactions_full`. |
+| `booking_text` | TEXT |  | Wie in `transactions_full`. |
+| `end_to_end_id` | TEXT |  | Wie in `transactions_full`. |
 | `reference` | TEXT |  | Wie in `transactions_full`. |
 | `mandate_id` | TEXT |  | Wie in `transactions_full`. |
 | `creditor_id` | TEXT |  | Wie in `transactions_full`. |
-| `counterparty_bic` | TEXT |  | Wie in `transactions_full`. |
-| `is_return` | INTEGER |  | Wie in `transactions_full`. |
-| `return_reason` | TEXT |  | Wie in `transactions_full`. |
-| `counterparty_account` | TEXT |  | Wie in `transactions_full`. |
-| `counterparty_bank_code` | TEXT |  | Wie in `transactions_full`. |
 | `customer_reference` | TEXT |  | Wie in `transactions_full`. |
 | `bank_reference` | TEXT |  | Wie in `transactions_full`. |
-| `deleted_at` | TEXT |  | Wie in `transactions_full`. |
-| `counter_dropped_at` | TEXT |  | Wie in `transactions_full`. |
-| `counter_dropped_account_id` | INTEGER |  | Wie in `transactions_full`. |
+| `is_return` | INTEGER |  | Wie in `transactions_full`. |
+| `return_reason` | TEXT |  | Wie in `transactions_full`. |
 | `declined` | TEXT |  | Wie in `transactions_full`. |
 | `transfer` | TEXT |  | Wie in `transactions_full`. |
 | `refund` | INTEGER |  | Wie in `transactions_full`. |
-| `record_id` | INTEGER |  | Wie in `transactions_full`. |
-| `record_source` | TEXT |  | Wie in `transactions_full`. |
-| `bank_amount` | INTEGER |  | Wie in `transactions_full`. |
-| `bank_date` | TEXT |  | Wie in `transactions_full`. |
+| `raw` | TEXT |  | Wie in `transactions_full`. |
+| `first_seen_at` | TEXT |  | Wie in `transactions_full`. |
 
 #### `transaction_links`
 
@@ -1124,6 +1126,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0042-rule-definitions` | rules.definition und version: eine Regel als JSON-Dokument aus ihren Spalten, `rule_accounts` und `rule_groups`, geprüft mit dem Schema aus `shared`; passt eine Regel nicht, bricht die Migration ab. rules.updated_at. rule_refs: was jede Regel nennt, ohne Löschregel. `rule_accounts`, `rule_groups` und neun Spalten von `rules` samt Index `rules_create_account` entfallen. Am Verhalten ändert sich nichts. |
 | `0043-transaction-records` | transaction_records und die Views transactions_full und live_transactions: Was die Quelle zu einer Buchung geliefert hat, wird ein eigener Datensatz mit derselben Kennung; seine Herkunft unterscheidet zusätzlich angelegte Gegenbuchungen (`counter`), Buchungen des Zuordners (`matcher`) und den Saldo-Abgleich (`adjustment`). Betrag und Tag der Quelle kommen aus `original_amount` bzw. `original_booking_date`, wo gesetzt. `transactions` behält Kennung, Konto, `record_id`, Betrag und Tag, die zählen, Löschung, Urheber und den Hinweis auf eine gelöschte Gegenbuchung (neu gebaut); Salden und Kennungen bleiben. |
 | `0044-balance-points` | balance_points und die View account_balances: `balances` und `balance_history` werden eine Tabelle, der Eintrag aus `balances` kommt mit vorgemerkt, verfügbar und Kreditlinie auf seinen Tag. Der Saldo eines Bankkontos wird gelesen (neuester Saldo der Bank plus vorgemerkte Buchungen der Bank), nicht mehr über `opening_balance` nachgeführt: `opening_balance` wird bei Bankkonten NULL, bei Offline-Konten ohne Wert 0 (`accounts` neu gebaut, mit CHECK). Offline-Konten und Bankkonten ohne Saldo der Bank behalten ihren Saldo. |
+| `0045-transaction-views` | `transactions_full` und `live_transactions` neu: die Spalten unter den Namen der Tabellen, `source` ungefaltet; `record_source`, `bank_amount` und `bank_date` entfallen, Betrag und Tag des Datensatzes heißen `record_amount` und `record_date`. Keine Daten ändern sich. |
 
 ## Diese Seite pflegen
 

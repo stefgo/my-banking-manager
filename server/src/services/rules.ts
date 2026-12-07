@@ -621,11 +621,11 @@ interface CounterRow {
 export function linkPaidCounters(db: Db, maxAgeDays: number | null, today = todayIso()): Set<number> {
     const rows = db
         .prepare(
-            `SELECT c.id, c.account_id, c.amount, o.id AS origin_id, o.bank_date AS day, cl.rule_id AS rule_id
+            `SELECT c.id, c.account_id, c.amount, o.id AS origin_id, o.record_date AS day, cl.rule_id AS rule_id
              FROM transaction_links cl JOIN transactions c ON c.id = cl.from_id JOIN transactions_full o ON o.id = cl.to_id
              WHERE cl.kind = 'counter' AND cl.created = 1 AND ${paidOf("c")} IS NULL AND cl.paid_released = 0 AND cl.edited = 0 AND c.deleted_at IS NULL AND o.deleted_at IS NULL
                  AND cl.rule_id IN (SELECT r.id FROM rules r WHERE ${searchesPayment("r")})
-                 AND (? IS NULL OR o.bank_date >= date(?, ?))
+                 AND (? IS NULL OR o.record_date >= date(?, ?))
              ORDER BY c.id`,
         )
         .all(maxAgeDays, today, `-${maxAgeDays ?? 0} days`) as CounterRow[];

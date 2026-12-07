@@ -56,7 +56,7 @@ describe("paypal-info collect", () => {
 
         const pay = booking(paypal, { counterparty_name: "Shop", booking_text: "Zahlung" });
         const repay = booking(paypal, { counterparty_name: "PayPal", transfer: "repayment", amount: -500 });
-        const debit = booking(giro, { counterparty_name: "PayPal Europe", counterparty_iban: PAYPAL_IBAN, creditor_id: PAYPAL_CREDITOR_ID, booking_date: "2026-02-04", bank_date: "2026-02-03" });
+        const debit = booking(giro, { counterparty_name: "PayPal Europe", counterparty_iban: PAYPAL_IBAN, creditor_id: PAYPAL_CREDITOR_ID, booking_date: "2026-02-04", record_date: "2026-02-03" });
         booking(card, { counterparty_name: "PAYPAL *SHOP", booking_date: "2026-02-02", amount: -2000 });
         booking(giro, { counterparty_name: "PayPal Europe", status: "pending" });
         booking(giro, { counterparty_name: "PayPal Europe", deleted_at: NOW });

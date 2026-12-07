@@ -27,7 +27,7 @@ const knownRef = (s: string): string => {
 export function linkReturns(db: Db, accountId: number): number[] {
     const open = readBookings(
         db,
-        { where: `t.account_id = ? AND t.is_return = 1 AND ${returnOf("t")} IS NULL AND t.status = 'booked' AND t.amount != 0 AND t.deleted_at IS NULL`, order: "t.bank_date, t.id" },
+        { where: `t.account_id = ? AND t.is_return = 1 AND ${returnOf("t")} IS NULL AND t.status = 'booked' AND t.amount != 0 AND t.deleted_at IS NULL`, order: "t.record_date, t.id" },
         accountId,
     );
     if (!open.length) return [];
@@ -37,9 +37,9 @@ export function linkReturns(db: Db, accountId: number): number[] {
         readBookings(
             db,
             {
-                where: `t.account_id = ? AND t.bank_amount = ? AND t.status = 'booked' AND t.is_return = 0 AND t.record_source IN ('bank', 'import') AND t.deleted_at IS NULL
-                    AND t.bank_date BETWEEN date(?, '-${MAX_DAYS} days') AND ? AND ${returnedBy("t")} IS NULL`,
-                order: "t.bank_date DESC, t.id DESC",
+                where: `t.account_id = ? AND t.record_amount = ? AND t.status = 'booked' AND t.is_return = 0 AND t.source IN ('bank', 'import') AND t.deleted_at IS NULL
+                    AND t.record_date BETWEEN date(?, '-${MAX_DAYS} days') AND ? AND ${returnedBy("t")} IS NULL`,
+                order: "t.record_date DESC, t.id DESC",
             },
             accountId,
             -r.recordAmount,

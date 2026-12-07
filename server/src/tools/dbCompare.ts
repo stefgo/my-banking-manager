@@ -135,12 +135,12 @@ const balancesOf =
 // Every column a booking had, as the app reads it: the source's day and amount where the user
 // changed them, and whether the user did (0043)
 const BOOKING_COLUMNS = `id, account_id, fingerprint, booking_date, value_date, amount, currency, counterparty_name, counterparty_iban, remittance, end_to_end_id, status, raw,
-    first_seen_at, source, import_id, created_by, booking_text, ultimate_party, reference, mandate_id, creditor_id, counterparty_bic, is_return, return_reason,
+    first_seen_at, import_id, created_by, booking_text, ultimate_party, reference, mandate_id, creditor_id, counterparty_bic, is_return, return_reason,
     counterparty_account, counterparty_bank_code, customer_reference, bank_reference, deleted_at, counter_dropped_at, counter_dropped_account_id, declined, transfer, refund`;
 const bookingsBefore: Reader = (db) =>
     read(
         db,
-        `SELECT ${BOOKING_COLUMNS}, COALESCE(original_amount, amount) AS bank_amount, COALESCE(original_booking_date, booking_date) AS bank_date,
+        `SELECT ${BOOKING_COLUMNS}, source, COALESCE(original_amount, amount) AS bank_amount, COALESCE(original_booking_date, booking_date) AS bank_date,
                 original_amount IS NOT NULL OR original_booking_date IS NOT NULL AS changed
          FROM transactions`,
         (r) => r.id,
@@ -149,7 +149,10 @@ const bookingsBefore: Reader = (db) =>
 const bookingsAfter: Reader = (db) =>
     read(
         db,
-        `SELECT ${BOOKING_COLUMNS}, bank_amount, bank_date, source <> 'manual' AND (amount <> bank_amount OR booking_date <> bank_date) AS changed FROM transactions_full`,
+        // Before 0043 a booking made in MBM had the source manual (0045: the view no longer folds it)
+        `SELECT ${BOOKING_COLUMNS}, CASE WHEN source IN ('bank', 'import') THEN source ELSE 'manual' END AS source, record_amount AS bank_amount, record_date AS bank_date,
+                source IN ('bank', 'import') AND (amount <> record_amount OR booking_date <> record_date) AS changed
+         FROM transactions_full`,
         (r) => r.id,
         (r) => account(r.account_id),
     );

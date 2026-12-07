@@ -47,7 +47,7 @@ function loadBookings(db: Db, ids: number[], own: ReadonlyMap<string, number>, f
         {
             columns: "e.value AS edited",
             joins: "LEFT JOIN transaction_edits e ON e.transaction_id = t.id AND e.field = 'counterparty'",
-            where: `t.account_id IN (${ids.map(() => "?").join(",")}) AND t.booking_date >= ? AND t.${LIVE} AND ${NOT_RETURNED} AND t.record_source <> 'adjustment'`,
+            where: `t.account_id IN (${ids.map(() => "?").join(",")}) AND t.booking_date >= ? AND t.${LIVE} AND ${NOT_RETURNED} AND t.source <> 'adjustment'`,
             order: "t.booking_date, t.id",
         },
         ...ids,

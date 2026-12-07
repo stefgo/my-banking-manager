@@ -92,7 +92,7 @@ describe("candidates", () => {
     it("go by the bank's day on both sides, also after the booking date was changed", async () => {
         const out = book(giro, "2026-11-10", -5000);
         const near = book(savings, "2026-11-12", 5000);
-        const moved = book(cash, "2026-11-25", 5000, { bank_amount: 5000, bank_date: "2026-11-11" });
+        const moved = book(cash, "2026-11-25", 5000, { record_amount: 5000, record_date: "2026-11-11" });
         expect(await candidates(out, 3)).toEqual([moved, near]);
         expect(await candidates(out)).toEqual([moved, near]);
         // The asked booking itself moved: its bank's day still counts

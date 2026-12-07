@@ -68,7 +68,7 @@ type ApiBooking = Booking & ApiExtras;
 const FUNDING = `(SELECT json_object('id', d.id, 'paymentId', dp.transaction_id, 'repaymentId', (SELECT dr.transaction_id FROM funding_decision_members dr WHERE dr.decision_id = d.id AND dr.role = 'repayment'),
         'refundIds', json(${REFUND_IDS}), 'source', d.source,
         'madeBy', d.made_by, 'open', d.open, 'stale', d.stale, 'repaymentDays', COALESCE(fs.repayment_days, 60),
-        'paymentDay', (SELECT pp.bank_date FROM transactions_full pp WHERE pp.id = dp.transaction_id),
+        'paymentDay', (SELECT pp.record_date FROM transactions_full pp WHERE pp.id = dp.transaction_id),
         'level', CASE WHEN d.made_by = 'user' OR d.confidence >= COALESCE(fs.level_sure, 950) THEN 'sure' WHEN d.confidence >= COALESCE(fs.level_likely, 700) THEN 'likely'
                       WHEN d.confidence >= COALESCE(fs.level_possible, 300) THEN 'possible' ELSE 'low' END)
     FROM funding_decision_members fm JOIN funding_decisions d ON d.id = fm.decision_id LEFT JOIN funding_settings fs ON fs.account_id = d.account_id
@@ -825,8 +825,8 @@ export function settleMany(db: Db, ids: number[], userId: number | null, categor
 
 const cleanIbanSql = (column: string) => `UPPER(REPLACE(${column}, ' ', ''))`;
 
-/** The bank's day of booking `t`: the one it came with, also once the user changed it. */
-export const BANK_DAY = "t.bank_date";
+/** The source's day of booking `t`: the one its record came with, also once the user changed it. */
+export const RECORD_DAY = "t.record_date";
 
 /**
  * Bookings `t` that "Mit Umsatz verknüpfen" offers as the other side, and the extended search of a
@@ -847,9 +847,9 @@ export function counterCandidates(db: Db, txId: number, userId: number, days?: n
         db,
         {
             joins: "JOIN accounts other ON other.id = t.account_id JOIN accounts own ON own.id = ?",
-            where: `t.id <> ? AND t.amount = ? AND ${LINK_CANDIDATE} AND (? IS NULL OR abs(julianday(${BANK_DAY}) - julianday(?)) <= ?)`,
+            where: `t.id <> ? AND t.amount = ? AND ${LINK_CANDIDATE} AND (? IS NULL OR abs(julianday(${RECORD_DAY}) - julianday(?)) <= ?)`,
             order: `COALESCE(${cleanIbanSql("t.counterparty_iban")} = ${cleanIbanSql("own.iban")}, 0) OR COALESCE(${cleanIbanSql("?")} = ${cleanIbanSql("other.iban")}, 0) DESC,
-                    abs(julianday(${BANK_DAY}) - julianday(?)), t.booking_date DESC, t.id DESC`,
+                    abs(julianday(${RECORD_DAY}) - julianday(?)), t.booking_date DESC, t.id DESC`,
             limit: 50,
         },
         userId,
@@ -978,7 +978,7 @@ export function payees(db: Db, accountId?: number): { name: string; iban: string
     const rows = db
         .prepare(
             `SELECT counterparty_name AS name, MAX(counterparty_iban) AS iban, count(*) AS uses, MAX(booking_date) AS last
-             FROM transactions_full WHERE ${LIVE} AND counterparty_name <> '' AND record_source <> 'adjustment' ${accountId ? "AND account_id = ?" : ""}
+             FROM transactions_full WHERE ${LIVE} AND counterparty_name <> '' AND source <> 'adjustment' ${accountId ? "AND account_id = ?" : ""}
              GROUP BY counterparty_name COLLATE NOCASE ORDER BY uses DESC, last DESC LIMIT 200`,
         )
         .all(...(accountId ? [accountId] : [])) as { name: string; iban: string | null; uses: number }[];
@@ -993,7 +993,7 @@ export function mandates(db: Db): Mandate[] {
     return db
         .prepare(
             `SELECT t.mandate_id AS mandateId, t.creditor_id AS creditorId, t.account_id AS accountId, count(*) AS count,
-                    MIN(${BANK_DAY}) AS first, MAX(${BANK_DAY}) AS last,
+                    MIN(${RECORD_DAY}) AS first, MAX(${RECORD_DAY}) AS last,
                     (SELECT COALESCE(NULLIF(x.ultimate_party, ''), x.counterparty_name) AS name FROM transactions_full x
                      WHERE x.mandate_id = t.mandate_id AND x.creditor_id = t.creditor_id AND x.account_id = t.account_id AND x.${LIVE}
                      GROUP BY name ORDER BY count(*) DESC, name LIMIT 1) AS counterparty

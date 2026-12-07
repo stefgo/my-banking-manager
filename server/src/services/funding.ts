@@ -44,7 +44,7 @@ import { readBookings, readBookingsById, type Booking } from "./bookingview.js";
 import { counterOf } from "./linkstore.js";
 import { fundingSections } from "./reconcile.js";
 import { checkPaid } from "./rulepaid.js";
-import { BANK_DAY, CREDIT_TEXT, getTransactions, insertFundingEntry, matchingIds, removeFundingEntry, SETTLE_TEXT } from "./transactions.js";
+import { RECORD_DAY, CREDIT_TEXT, getTransactions, insertFundingEntry, matchingIds, removeFundingEntry, SETTLE_TEXT } from "./transactions.js";
 
 // ---------- Settings ----------
 
@@ -544,18 +544,18 @@ export function fundingCandidates(db: Db, txId: number): Transaction[] {
     const payment = "t.amount < 0 AND t.transfer = '' AND t.refund = 0";
     const [where, args] =
         tx.refund
-            ? [`${payment} AND -t.amount >= ? AND ${BANK_DAY} BETWEEN date(?, ?) AND ?`, [tx.amount, day, `-${s.refundDays} days`, day]]
+            ? [`${payment} AND -t.amount >= ? AND ${RECORD_DAY} BETWEEN date(?, ?) AND ?`, [tx.amount, day, `-${s.refundDays} days`, day]]
             : tx.transfer === "repayment"
-              ? [`${payment} AND ${BANK_DAY} BETWEEN date(?, ?) AND ?`, [day, `-${s.repaymentDays} days`, day]]
+              ? [`${payment} AND ${RECORD_DAY} BETWEEN date(?, ?) AND ?`, [day, `-${s.repaymentDays} days`, day]]
               : tx.amount < 0 && tx.transfer === null
-                ? [`t.transfer = 'repayment' AND ${BANK_DAY} BETWEEN ? AND date(?, ?)`, [day, day, `+${s.repaymentDays} days`]]
+                ? [`t.transfer = 'repayment' AND ${RECORD_DAY} BETWEEN ? AND date(?, ?)`, [day, day, `+${s.repaymentDays} days`]]
                 : [null, []];
     if (where === null) throw badRequest("Zu diesem Umsatz gibt es nichts zuzuordnen.", "not_fundable");
     const ids = db
         .prepare(
             `SELECT t.id FROM transactions_full t
-             WHERE t.account_id = ? AND t.id <> ? AND t.deleted_at IS NULL AND t.status = 'booked' AND t.source <> 'manual' AND ${notEntry("t")} AND ${where}
-             ORDER BY ABS(ABS(t.amount) - ?), ${BANK_DAY} DESC, t.id DESC LIMIT 50`,
+             WHERE t.account_id = ? AND t.id <> ? AND t.deleted_at IS NULL AND t.status = 'booked' AND t.source IN ('bank', 'import') AND ${notEntry("t")} AND ${where}
+             ORDER BY ABS(ABS(t.amount) - ?), ${RECORD_DAY} DESC, t.id DESC LIMIT 50`,
         )
         .all(tx.accountId, tx.id, ...args, Math.abs(tx.amount)) as { id: number }[];
     return getTransactions(
@@ -674,7 +674,7 @@ function overdueDecisions(db: Db, accountId: number, repaymentDays: number, toda
             `SELECT d.id FROM funding_decisions d JOIN funding_decision_members m ON m.decision_id = d.id AND m.role = 'payment' JOIN transactions_full p ON p.id = m.transaction_id
              WHERE d.account_id = ? AND d.state = 'active' AND d.source = 'credit' AND d.open = 0 AND p.deleted_at IS NULL
                  AND NOT EXISTS (SELECT 1 FROM funding_decision_members r WHERE r.decision_id = d.id AND r.role = 'repayment')
-                 AND p.bank_date < date(?, ?)`,
+                 AND p.record_date < date(?, ?)`,
         )
         .all(accountId, today, `-${repaymentDays} days`) as { id: number }[];
     return new Set(rows.map((r) => r.id));

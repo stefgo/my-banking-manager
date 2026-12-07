@@ -179,8 +179,8 @@ function plan(db: Db, accountId: number, content: string, selection: ImportSelec
     if (dates.length) {
         const rows = db
             .prepare(
-                `SELECT id, bank_date AS booking_date, bank_amount AS amount, counterparty_name, counterparty_iban, counterparty_account, counterparty_bank_code, remittance, booking_text, reference, customer_reference, bank_reference, mandate_id, creditor_id, counterparty_bic
-                 FROM transactions_full WHERE account_id = ? AND bank_date BETWEEN ? AND ?`,
+                `SELECT id, record_date AS booking_date, record_amount AS amount, counterparty_name, counterparty_iban, counterparty_account, counterparty_bank_code, remittance, booking_text, reference, customer_reference, bank_reference, mandate_id, creditor_id, counterparty_bic
+                 FROM transactions_full WHERE account_id = ? AND record_date BETWEEN ? AND ?`,
             )
             .all(accountId, dates[0], dates[dates.length - 1]) as {
             id: number;

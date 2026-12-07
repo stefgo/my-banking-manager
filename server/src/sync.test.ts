@@ -267,7 +267,7 @@ describe("a booking of the bank and its record", () => {
         expect(rowsOf("Bäcker")).toHaveLength(1);
         expect(records()).toBe(1);
         expect(db().prepare("SELECT count(*) AS n FROM transaction_links").get()).toEqual({ n: 0 });
-        expect(db().prepare("SELECT record_source, deleted_at FROM transactions_full WHERE id = ?").get(made)).toEqual({ record_source: "manual", deleted_at: null });
+        expect(db().prepare("SELECT source, deleted_at FROM transactions_full WHERE id = ?").get(made)).toEqual({ source: "manual", deleted_at: null });
     });
 
     it("keeps a deleted pending booking deleted when it is booked, and does not count it as new", async () => {
@@ -288,9 +288,9 @@ describe("a booking of the bank and its record", () => {
             tx({ amount: -1200, counterpartyName: "Buchladen", remittance: "", bookingDate: "2026-11-11", valueDate: "2026-11-12", endToEndId: "E2E-9" }),
         ]);
         const record = (id: number) =>
-            db().prepare("SELECT source, record_source, status, remittance, booking_text, value_date, end_to_end_id AS e2e, import_id, bank_amount, bank_date FROM transactions_full WHERE id = ?").get(id);
-        expect(record(byHand)).toEqual({ source: "bank", record_source: "bank", status: "booked", remittance: "Brötchen", booking_text: "KARTENZAHLUNG", value_date: "2026-11-10", e2e: null, import_id: null, bank_amount: -350, bank_date: "2026-11-10" });
-        expect(record(fromFile!.id)).toEqual({ source: "bank", record_source: "bank", status: "booked", remittance: "Roman", booking_text: "", value_date: "2026-11-12", e2e: "E2E-9", import_id: null, bank_amount: -1200, bank_date: "2026-11-11" });
+            db().prepare("SELECT source, status, remittance, booking_text, value_date, end_to_end_id AS e2e, import_id, record_amount, record_date FROM transactions_full WHERE id = ?").get(id);
+        expect(record(byHand)).toEqual({ source: "bank", status: "booked", remittance: "Brötchen", booking_text: "KARTENZAHLUNG", value_date: "2026-11-10", e2e: null, import_id: null, record_amount: -350, record_date: "2026-11-10" });
+        expect(record(fromFile!.id)).toEqual({ source: "bank", status: "booked", remittance: "Roman", booking_text: "", value_date: "2026-11-12", e2e: "E2E-9", import_id: null, record_amount: -1200, record_date: "2026-11-11" });
         expect(records()).toBe(2);
     });
 });

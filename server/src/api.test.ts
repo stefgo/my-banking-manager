@@ -299,7 +299,7 @@ describe("offline accounts", () => {
         const transfer = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.name === "Umbuchung")!;
         const counter = await api<Transaction>("POST", `/api/transactions/${spent.body.id}/counter`, { accountId: box.id, categoryId: transfer.id });
         expect(counter.body).toMatchObject({ accountId: box.id, amount: 1250, counter: { transactionId: spent.body.id, made: "self", origin: "user" }, source: "counter" });
-        const recordSource = (id: number) => (t.vault.database.prepare("SELECT record_source FROM transactions_full WHERE id = ?").get(id) as { record_source: string }).record_source;
+        const recordSource = (id: number) => (t.vault.database.prepare("SELECT source FROM transactions_full WHERE id = ?").get(id) as { source: string }).source;
         expect([recordSource(spent.body.id), recordSource(counter.body.id)]).toEqual(["manual", "counter"]);
         const list = await api<TransactionList>("GET", "/api/transactions?scope=all&range=all");
         expect(list.body.items.every((x) => x.categoryId === transfer.id)).toBe(true);
@@ -394,9 +394,9 @@ describe("offline accounts", () => {
         expect(await categoryOf(ce.id)).toBeNull();
         // Separated and kept, the counter booking MBM made is one by hand: its record follows its values
         await api("DELETE", `/api/transactions/${e.id}/counter?mode=keep`);
-        expect(t.vault.database.prepare("SELECT record_source, bank_amount FROM transactions_full WHERE id = ?").get(ce.id)).toEqual({ record_source: "manual", bank_amount: 1000 });
+        expect(t.vault.database.prepare("SELECT source, record_amount FROM transactions_full WHERE id = ?").get(ce.id)).toEqual({ source: "manual", record_amount: 1000 });
         await api("PATCH", `/api/transactions/${ce.id}`, { amount: 900 });
-        expect(t.vault.database.prepare("SELECT amount, bank_amount FROM transactions_full WHERE id = ?").get(ce.id)).toEqual({ amount: 900, bank_amount: 900 });
+        expect(t.vault.database.prepare("SELECT amount, record_amount FROM transactions_full WHERE id = ?").get(ce.id)).toEqual({ amount: 900, record_amount: 900 });
         expect((await api("POST", `/api/transactions/${(await book(null)).id}/counter`, { accountId: box.id, categoryId: 99999 })).status).toBe(400);
     });
 

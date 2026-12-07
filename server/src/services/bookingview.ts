@@ -84,8 +84,8 @@ export interface Booking {
 }
 
 /** The columns of a booking over `transactions_full t`, named as `Booking` names them. */
-const COLUMNS = `t.id, t.account_id AS accountId, t.record_id AS recordId, t.booking_date AS bookingDate, t.amount, t.bank_date AS recordDate, t.bank_amount AS recordAmount,
-    t.value_date AS valueDate, t.currency, t.status, t.record_source AS source, t.import_id AS importId, t.fingerprint, t.first_seen_at AS firstSeenAt,
+const COLUMNS = `t.id, t.account_id AS accountId, t.record_id AS recordId, t.booking_date AS bookingDate, t.amount, t.record_date AS recordDate, t.record_amount AS recordAmount,
+    t.value_date AS valueDate, t.currency, t.status, t.source, t.import_id AS importId, t.fingerprint, t.first_seen_at AS firstSeenAt,
     t.created_by AS createdBy, t.deleted_at AS deletedAt, t.counterparty_name AS counterpartyName, t.counterparty_iban AS counterpartyIban,
     t.counterparty_bic AS counterpartyBic, t.counterparty_account AS counterpartyAccount, t.counterparty_bank_code AS counterpartyBankCode,
     t.ultimate_party AS ultimateParty, t.remittance, t.booking_text AS bookingText, t.end_to_end_id AS endToEndId, t.reference, t.mandate_id AS mandateId,

@@ -39,6 +39,7 @@ import { transactionLinks } from "./0041-transaction-links.js";
 import { ruleDefinitions } from "./0042-rule-definitions.js";
 import { transactionRecords } from "./0043-transaction-records.js";
 import { balancePoints } from "./0044-balance-points.js";
+import { transactionViews } from "./0045-transaction-views.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -1917,5 +1918,39 @@ describe("0044-balance-points", () => {
         expect(() => db.exec("INSERT INTO balance_points (account_id, day, amount, currency, fetched_at) VALUES (1, '2026-11-02', 1, 'EUR', 'x')")).toThrow(/UNIQUE/);
         db.exec("DELETE FROM transactions WHERE account_id = 1; DELETE FROM transaction_records WHERE account_id = 1; DELETE FROM accounts WHERE id = 1");
         expect(db.prepare("SELECT count(*) AS n FROM balance_points WHERE account_id = 1").get()).toEqual({ n: 0 });
+    });
+});
+
+describe("0045-transaction-views", () => {
+    let db: Database.Database;
+    const book = (id: number, source: string, amount: number, day: string, record: { amount: number; day: string }, deleted: string | null = null) => {
+        db.prepare(`INSERT INTO transaction_records (id, account_id, source, status, booking_date, amount, first_seen_at) VALUES (?, 1, ?, 'booked', ?, ?, '${T0}')`).run(id, source, record.day, record.amount);
+        db.prepare("INSERT INTO transactions (id, account_id, record_id, booking_date, amount, deleted_at) VALUES (?, 1, ?, ?, ?, ?)").run(id, id, day, amount, deleted);
+    };
+
+    beforeEach(() => {
+        db = before(transactionViews);
+        db.exec(`INSERT INTO accounts (id, kind, name, icon, color, position, opening_balance, created_at) VALUES (1, 'other', 'Bargeld', 'wallet', 'teal', 0, 0, '${T0}')`);
+        // A booking the user changed, one MBM made, one deleted
+        book(1, "bank", -900, "2026-10-05", { amount: -1000, day: "2026-10-01" });
+        book(2, "counter", 500, "2026-10-02", { amount: 500, day: "2026-10-02" });
+        book(3, "adjustment", 20, "2026-10-03", { amount: 20, day: "2026-10-03" }, T0);
+        applyMigration(db, transactionViews);
+    });
+    afterEach(() => db.close());
+
+    it("names the columns as the tables do, the booking's first, and folds no source", () => {
+        const names = columns(db, "transactions_full");
+        expect(names.slice(0, 9)).toEqual(columns(db, "transactions"));
+        expect(names).toContain("record_date");
+        expect(names).toContain("record_amount");
+        for (const gone of ["record_source", "bank_amount", "bank_date"]) expect(names).not.toContain(gone);
+        expect(db.prepare("SELECT id, source, booking_date, amount, record_date, record_amount FROM transactions_full ORDER BY id").all()).toEqual([
+            { id: 1, source: "bank", booking_date: "2026-10-05", amount: -900, record_date: "2026-10-01", record_amount: -1000 },
+            { id: 2, source: "counter", booking_date: "2026-10-02", amount: 500, record_date: "2026-10-02", record_amount: 500 },
+            { id: 3, source: "adjustment", booking_date: "2026-10-03", amount: 20, record_date: "2026-10-03", record_amount: 20 },
+        ]);
+        expect(columns(db, "live_transactions")).toEqual(names);
+        expect((db.prepare("SELECT id FROM live_transactions ORDER BY id").all() as { id: number }[]).map((r) => r.id)).toEqual([1, 2]);
     });
 });

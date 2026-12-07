@@ -25,7 +25,7 @@ import { unlinkPaid } from "./transactions.js";
 export const PAID_CATCH_UP_DAYS = 30;
 
 /** Payments in an account of an amount that a counter booking may have paid: booked, live, from the bank or a file, not paid yet. */
-const PAYMENTS = `t.account_id = ? AND t.amount = ? AND t.amount < 0 AND t.deleted_at IS NULL AND t.status = 'booked' AND t.record_source IN ('bank', 'import')
+const PAYMENTS = `t.account_id = ? AND t.amount = ? AND t.amount < 0 AND t.deleted_at IS NULL AND t.status = 'booked' AND t.source IN ('bank', 'import')
     AND ${notEntry("t")} AND ${paidBy("t")} IS NULL`;
 
 /** The counter booking a search is relative to: its account, amount and the bank's day of what it counters. */

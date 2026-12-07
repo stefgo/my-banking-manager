@@ -7,7 +7,7 @@
 import { reconcile, reconcileTotals, todayIso, type Reconciliation, type ReconcileSection } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { notEntry } from "./fundingstore.js";
-import { BANK_DAY } from "./transactions.js";
+import { RECORD_DAY } from "./transactions.js";
 
 interface DaySum {
     account_id: number;
@@ -20,11 +20,11 @@ interface DaySum {
 function daySums(db: Db, accountId: number | null, own: boolean): DaySum[] {
     return db
         .prepare(
-            `SELECT t.account_id, ${BANK_DAY} AS date, SUM(t.amount) AS amount, COUNT(*) AS count
+            `SELECT t.account_id, ${RECORD_DAY} AS date, SUM(t.amount) AS amount, COUNT(*) AS count
              FROM transactions_full t
              WHERE t.deleted_at IS NULL AND t.status = 'booked' ${own ? "" : `AND ${notEntry("t")}`}
                  AND ${accountId === null ? "t.account_id IN (SELECT account_id FROM balance_points)" : "t.account_id = ?"}
-                 AND ${BANK_DAY} > (SELECT MIN(h.day) FROM balance_points h WHERE h.account_id = t.account_id)
+                 AND ${RECORD_DAY} > (SELECT MIN(h.day) FROM balance_points h WHERE h.account_id = t.account_id)
              GROUP BY t.account_id, date`,
         )
         .all(...(accountId === null ? [] : [accountId])) as DaySum[];
@@ -49,7 +49,7 @@ export function reconciliation(db: Db, accountId: number, today = todayIso()): R
     const gaps = (
         db
             .prepare(
-                `SELECT p.bank_date AS day FROM funding_decisions d
+                `SELECT p.record_date AS day FROM funding_decisions d
                  JOIN funding_decision_members m ON m.decision_id = d.id AND m.role = 'payment' JOIN transactions_full p ON p.id = m.transaction_id
                  WHERE d.account_id = ? AND d.state = 'active' AND json_extract(d.features, '$.source.M5') = 'nodrop'`,
             )

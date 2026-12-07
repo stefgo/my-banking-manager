@@ -85,7 +85,7 @@ describe("preview", () => {
     });
 
     it("sends the bank's day and the reference", async () => {
-        const a = book(giro, "2026-10-05", -5000, { counterparty_iban: SAVINGS, reference: "E2E-1", bank_amount: -5000, bank_date: "2026-10-01" });
+        const a = book(giro, "2026-10-05", -5000, { counterparty_iban: SAVINGS, reference: "E2E-1", record_amount: -5000, record_date: "2026-10-01" });
         const b = into("2026-10-02");
         db().prepare(`UPDATE transaction_records SET reference = 'NOTPROVIDED' WHERE ${RECORD_OF}`).run(b);
         const [p] = (await preview()).pairs;
@@ -108,7 +108,7 @@ describe("extended search", () => {
         const b = book(cash, "2026-10-04", 2000);
         book(cash, "2026-10-20", 2000); // too far
         book(giro, "2026-10-02", 2000); // same account
-        const moved = book(savings, "2026-12-01", 2000, { bank_amount: 2000, bank_date: "2026-09-29" });
+        const moved = book(savings, "2026-12-01", 2000, { record_amount: 2000, record_date: "2026-09-29" });
         expect(await keys()).toEqual([]);
         const { pairs } = await preview("?days=3");
         expect(pairs.map((p) => [p.key, p.feature, p.sure])).toEqual([

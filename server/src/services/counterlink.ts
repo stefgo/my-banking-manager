@@ -15,7 +15,7 @@ import { accountsInScope } from "./accounts.js";
 import { cleanIban } from "./returns.js";
 import { readBookings } from "./bookingview.js";
 import { noCounter } from "./linkstore.js";
-import { BANK_DAY, LINK_CANDIDATE, linkBookings, LIVE, NOT_RETURNED } from "./transactions.js";
+import { RECORD_DAY, LINK_CANDIDATE, linkBookings, LIVE, NOT_RETURNED } from "./transactions.js";
 
 export type LinkFeature = "reference" | "iban" | "amount";
 
@@ -209,7 +209,7 @@ export function findPairs(bookings: readonly LinkBooking[]): LinkResult {
  * bank's day, as "Mit Umsatz verknüpfen" offers them; none with a booking of `taken`.
  */
 export function extendedPairs(db: Db, days: number, taken: ReadonlySet<number>): LinkPair[] {
-    const rows = db.prepare(`SELECT t.id, t.account_id, t.amount, ${BANK_DAY} AS date FROM transactions_full t WHERE ${LINK_CANDIDATE} ORDER BY t.id`).all() as {
+    const rows = db.prepare(`SELECT t.id, t.account_id, t.amount, ${RECORD_DAY} AS date FROM transactions_full t WHERE ${LINK_CANDIDATE} ORDER BY t.id`).all() as {
         id: number;
         account_id: number;
         amount: number;
@@ -254,7 +254,7 @@ export function linkableBookings(db: Db, amounts?: readonly number[]): LinkBooki
             columns: "a.iban AS accountIban",
             joins: "JOIN accounts a ON a.id = t.account_id",
             where: `${noCounter("t")} AND t.status = 'booked' AND t.amount <> 0 AND t.${LIVE} AND t.is_return = 0
-                AND t.record_source <> 'adjustment' AND ${NOT_RETURNED}
+                AND t.source <> 'adjustment' AND ${NOT_RETURNED}
                 ${amounts ? "AND abs(t.amount) IN (SELECT value FROM json_each(?))" : ""}`,
         },
         ...(amounts ? [JSON.stringify(amounts)] : []),

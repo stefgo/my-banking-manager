@@ -306,10 +306,13 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
   `upgradeRuleDocument` bekommt den Schritt dazu, und eine Migration schreibt die Regeln um. Tests legen solche
   Daten über diese Funktionen an, nicht per SQL.
 - **Buchung und Datensatz:** Was die Quelle geliefert hat, steht in `transaction_records`, die
-  Buchung, die zählt, in `transactions` (*seit 0043*). Gelesen wird über die View
-  `transactions_full` (bzw. `live_transactions` ohne gelöschte): Sie zeigt die Spalten unter ihren
-  alten Namen, `source` so, wie die API es kennt (`bank`, `import`, `manual`), dazu `record_source`,
-  `bank_amount` und `bank_date`. Geschrieben wird in die Tabellen. Rechts in einem `LEFT JOIN`
+  Buchung, die zählt, in `transactions` (*seit 0043*). Wer eine Buchung als Objekt braucht, liest sie
+  mit `readBookings` aus `server/src/services/bookingview.ts` (Typ `Booking`, mit Paar, Rückgabe,
+  Zahlung und Eintrag des Zuordners); Summen, Zählungen und Filter bleiben SQL. Beide lesen die View
+  `transactions_full` (bzw. `live_transactions` ohne gelöschte): die Spalten unter den Namen der
+  Tabellen, `source` ungefaltet, Betrag und Tag des Datensatzes als `record_amount` und `record_date`
+  (*seit 0045*). Ob eine Buchung in MBM entstanden ist, sagt `madeInMbm` aus `shared`. Geschrieben
+  wird in die Tabellen. Rechts in einem `LEFT JOIN`
   (etwa die andere Seite eines Paars) steht `transactions` mit `transaction_records`, nicht die
   View: SQLite kann eine View mit JOIN dort nicht auflösen. Tests legen Buchungen mit
   `insertTestBooking` aus `server/src/testing/bookings.ts` an.

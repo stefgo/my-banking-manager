@@ -190,8 +190,8 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         // fingerprints go now: each gets the one of its new record, or the booking goes at the end.
         const oldPending = db
             .prepare(
-                `SELECT t.id, t.fingerprint, t.bank_date AS booking_date, t.bank_amount AS amount, t.counterparty_name, t.counterparty_iban, t.remittance, t.deleted_at
-                 FROM transactions_full t WHERE t.account_id = ? AND t.record_source = 'bank' AND t.status = 'pending' ORDER BY t.id`,
+                `SELECT t.id, t.fingerprint, t.record_date AS booking_date, t.record_amount AS amount, t.counterparty_name, t.counterparty_iban, t.remittance, t.deleted_at
+                 FROM transactions_full t WHERE t.account_id = ? AND t.source = 'bank' AND t.status = 'pending' ORDER BY t.id`,
             )
             .all(accountId) as OldPending[];
         db.prepare("UPDATE transaction_records SET fingerprint = NULL WHERE account_id = ? AND source = 'bank' AND status = 'pending'").run(accountId);
@@ -249,8 +249,8 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         const imported = new Map<string, { id: number; iban: string | null; name: string; purpose: string }[]>();
         const importedRows = db
             .prepare(
-                `SELECT id, bank_date AS booking_date, bank_amount AS amount, counterparty_iban AS iban, counterparty_name AS name, remittance AS purpose
-                 FROM transactions_full WHERE account_id = ? AND record_source IN ('import', 'manual') ORDER BY id`,
+                `SELECT id, record_date AS booking_date, record_amount AS amount, counterparty_iban AS iban, counterparty_name AS name, remittance AS purpose
+                 FROM transactions_full WHERE account_id = ? AND source IN ('import', 'manual') ORDER BY id`,
             )
             .all(accountId) as { id: number; booking_date: string; amount: number; iban: string | null; name: string; purpose: string }[];
         for (const r of importedRows) {
@@ -326,7 +326,7 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         const byFingerprint = db.prepare("SELECT id, declined, refund FROM transactions_full WHERE account_id = ? AND fingerprint = ?");
         const byReference = db.prepare(
             `SELECT id, declined, refund FROM transactions_full
-             WHERE account_id = ? AND record_source = 'bank' AND status = 'booked' AND bank_reference = ? AND (fingerprint IS NULL OR fingerprint NOT LIKE 'r:%')
+             WHERE account_id = ? AND source = 'bank' AND status = 'booked' AND bank_reference = ? AND (fingerprint IS NULL OR fingerprint NOT LIKE 'r:%')
              ORDER BY deleted_at IS NOT NULL, id LIMIT 1`,
         );
         // The bank's state of a booking it changed later: its marks and what it sent; amount and day stay.
@@ -369,8 +369,8 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         if (ownIban) {
             const rows = db
                 .prepare(
-                    `SELECT id, bank_date AS booking_date, bank_amount AS amount, remittance, end_to_end_id
-                     FROM transactions_full WHERE account_id = ? AND record_source = 'bank' AND status = 'booked' AND UPPER(REPLACE(counterparty_iban, ' ', '')) = ? ORDER BY id`,
+                    `SELECT id, record_date AS booking_date, record_amount AS amount, remittance, end_to_end_id
+                     FROM transactions_full WHERE account_id = ? AND source = 'bank' AND status = 'booked' AND UPPER(REPLACE(counterparty_iban, ' ', '')) = ? ORDER BY id`,
                 )
                 .all(accountId, ownIban) as { id: number; booking_date: string; amount: number; remittance: string; end_to_end_id: string | null }[];
             for (const r of rows) {

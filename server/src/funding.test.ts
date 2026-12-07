@@ -52,7 +52,7 @@ interface Entry {
 }
 /** MBM's own bookings in the account: settlements and credits. */
 const entries = () =>
-    db().prepare(`SELECT t.id, ${counterOf("t")} AS forId, t.amount, t.booking_text AS text, ${entryOf("t")} AS decision FROM transactions_full t WHERE t.account_id = ? AND t.source = 'manual' ORDER BY t.id`).all(account) as Entry[];
+    db().prepare(`SELECT t.id, ${counterOf("t")} AS forId, t.amount, t.booking_text AS text, ${entryOf("t")} AS decision FROM transactions_full t WHERE t.account_id = ? AND t.source NOT IN ('bank', 'import') ORDER BY t.id`).all(account) as Entry[];
 const bankId = (name: string, amount: number) => (db().prepare("SELECT id FROM transactions_full WHERE account_id = ? AND source = 'bank' AND counterparty_name = ? AND amount = ?").get(account, name, amount) as { id: number }).id;
 const decisions = () =>
     db()
@@ -79,7 +79,7 @@ const balanceByMbm = () =>
     (
         db()
             .prepare(
-                `SELECT b.balance - (SELECT COALESCE(SUM(amount), 0) FROM transactions_full WHERE account_id = b.account_id AND deleted_at IS NULL AND record_source = 'bank' AND status = 'pending') AS b
+                `SELECT b.balance - (SELECT COALESCE(SUM(amount), 0) FROM transactions_full WHERE account_id = b.account_id AND deleted_at IS NULL AND source = 'bank' AND status = 'pending') AS b
                  FROM account_balances b WHERE b.account_id = ?`,
             )
             .get(account) as { b: number }
@@ -110,7 +110,7 @@ describe("a fetch runs the matcher", () => {
         expect(items.find((i) => i.id === k)).toMatchObject({ counter: { made: "other", origin: "matcher" } });
         expect(items.find((i) => i.bookingText === "Kredit")).toMatchObject({ counter: { made: "self", origin: "matcher" }, source: "matcher", amount: 8000 });
         // The matcher made it: the API calls it a booking by hand, its record says who
-        expect(db().prepare("SELECT source, record_source FROM transactions_full WHERE id = ?").get(entries()[0]!.id)).toEqual({ source: "manual", record_source: "matcher" });
+        expect(db().prepare("SELECT source FROM transactions_full WHERE id = ?").get(entries()[0]!.id)).toEqual({ source: "matcher" });
     });
 
     it("settles a rejected payment and its refund in one case, as 0033 did, and changes nothing on the next run", () => {
@@ -136,7 +136,7 @@ describe("a fetch runs the matcher", () => {
         const d2 = Number(add.run(account, NOW, NOW).lastInsertRowid);
         writeCase(db(), d1, { paymentId: pay, refundIds: [], repaymentId: null });
         writeCase(db(), d2, { paymentId: null, refundIds: [ref], repaymentId: null });
-        const entryFor = (forId: number) => (db().prepare(`SELECT t.id FROM transactions_full t WHERE ${counterOf("t")} = ? AND t.source = 'manual'`).get(forId) as { id: number }).id;
+        const entryFor = (forId: number) => (db().prepare(`SELECT t.id FROM transactions_full t WHERE ${counterOf("t")} = ? AND t.source NOT IN ('bank', 'import')`).get(forId) as { id: number }).id;
         setEntry(db(), entryFor(pay), d1);
         setEntry(db(), entryFor(ref), d2);
         const ids = entries().map((e) => e.id);
@@ -182,7 +182,7 @@ describe("corrections of the user", () => {
         expect((await api("DELETE", `/api/transactions/${pay}/counter?mode=keep`)).status).toBe(200);
         run();
         expect(entries()).toEqual([expect.objectContaining({ forId: null, decision: null, amount: 2750 })]);
-        expect(db().prepare("SELECT record_source FROM transactions_full WHERE id = ?").get(entries()[0]!.id)).toEqual({ record_source: "manual" });
+        expect(db().prepare("SELECT source FROM transactions_full WHERE id = ?").get(entries()[0]!.id)).toEqual({ source: "manual" });
     });
 
     it("lets the settlement go with the payment the user deletes and assesses the case again, without learning", async () => {
