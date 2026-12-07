@@ -149,6 +149,8 @@ p { margin: 0; }
     display: flex; flex-direction: column; gap: 18px;
     padding-block: 22px; min-width: 0;
     overflow: hidden;
+    /* Reaches 6px into the gap to the divider, room for the trees' scrollbar (.sb-scroll) */
+    margin-right: -6px; padding-right: 6px;
 }
 /* Collapsed sidebar: a column of symbols, on "Umsätze" followed by the trees */
 @media (min-width: 861px) {
@@ -174,7 +176,14 @@ p { margin: 0; }
 .rail-btn[aria-current="page"] .ic { color: var(--iris); }
 .rail-btn[aria-pressed="true"] { color: var(--iris); background: var(--iris-soft); }
 .sb-user.compact { flex: none; width: 36px; height: 36px; padding: 0; justify-content: center; }
-.sb-resize { position: sticky; top: 0; height: 100dvh; cursor: col-resize; display: flex; justify-content: center; touch-action: none; outline: none; }
+/*
+ * The divider's line stands 21px from the amounts in the trees (inset in their rows) and 5px from the
+ * cards: the handle (10px wide) starts where the sidebar ends, the page moves up to it.
+ */
+.sb-resize { position: sticky; top: 0; height: 100dvh; margin-inline: -4px 6px; cursor: col-resize; display: flex; justify-content: center; touch-action: none; outline: none; }
+@media (min-width: 861px) {
+    .sb-resize ~ main { margin-left: -15px; }
+}
 .sb-resize::after { content: ""; width: 2px; height: 100%; border-radius: 2px; background: transparent; transition: background 0.15s; }
 .sb-resize:hover::after, .sb-resize.drag::after, .sb-resize:focus-visible::after { background: var(--iris); }
 body.resizing { cursor: col-resize; user-select: none; }
@@ -195,10 +204,13 @@ body.resizing { cursor: col-resize; user-select: none; }
 }
 .sb-search:hover { border-color: var(--line); color: var(--muted); }
 .sb-search .kbd { margin-left: auto; }
-/* Only the trees scroll; logo, navigation, search and the foot stay in place */
+/*
+ * Only the trees scroll; logo, navigation, search and the foot stay in place. The scrollbar sits in
+ * the sidebar's 6px on the right, beside the amounts: the rows end where the navigation ends.
+ */
 .sb-scroll {
     flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin;
-    display: grid; align-content: start; gap: 18px; margin-inline: -4px; padding: 2px 4px;
+    display: grid; align-content: start; gap: 18px; margin-right: -6px; padding: 2px 6px 2px 0;
 }
 .nav { display: grid; gap: 1px; }
 .nav a, .nav button {

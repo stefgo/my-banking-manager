@@ -254,6 +254,9 @@ Nothing inside an HTML comment is published.
   Beträge, beides in einer Zeile.
 - **Auswahlleiste neben den Details:** Stehen die Details als Seitenleiste rechts neben der Liste, liegt die
   Auswahlleiste mittig im Platz links davon und nicht mehr teils über den Details.
+- **Scrollbalken der Seitenleiste:** Der Scrollbalken neben Konten und Kategorien ist wieder ganz zu sehen
+  und liegt neben den Beträgen, nicht darüber. Bisher schnitt die Seitenleiste seinen rechten Rand ab. Der
+  Trenner zur Seite rückt näher an die Beträge, die Seite rückt bis 5 Pixel an ihn heran.
 
 ### Änderungen an der API
 
