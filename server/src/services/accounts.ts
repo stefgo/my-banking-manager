@@ -4,6 +4,7 @@ import { nowIso } from "../db/database.js";
 import { badRequest, conflict, HttpError, notFound } from "../http/errors.js";
 import { accountInfoValues, readAccountInfo, type AccountInfoColumns } from "./info.js";
 import { accountSections, unprovenByAccount } from "./reconcile.js";
+import { releaseRuleRefs } from "./rulestore.js";
 
 // ---------- Groups ----------
 
@@ -123,11 +124,10 @@ export function deleteGroup(db: Db, id: number): void {
     const parentOrder = siblings(db, row.parent_id);
     const at = parentOrder.findIndex((n) => n.kind === "group" && n.id === id);
     const content = siblings(db, id);
+    // While the content is still in the group
+    releaseRuleRefs(db, { groups: [id] });
     parentOrder.splice(at, 1, ...content);
     renumber(db, row.parent_id, parentOrder);
-    const ruleAccount = db.prepare("INSERT OR IGNORE INTO rule_accounts (rule_id, account_id) SELECT rule_id, ? FROM rule_groups WHERE group_id = ?");
-    const ruleGroup = db.prepare("INSERT OR IGNORE INTO rule_groups (rule_id, group_id) SELECT rule_id, ? FROM rule_groups WHERE group_id = ?");
-    for (const n of content) (n.kind === "group" ? ruleGroup : ruleAccount).run(n.id, id);
     db.prepare("DELETE FROM account_groups WHERE id = ?").run(id);
 }
 
@@ -199,19 +199,6 @@ export function requireCounterTarget(db: Db, id: number): AccountRow {
     const row = requireAccount(db, id);
     if (!acceptsCounters(row)) throw badRequest("In diesem Konto lassen sich keine Gegenbuchungen anlegen.", "no_counters");
     return row;
-}
-
-/**
- * Before accounts go: rules that book counter bookings in them lose that action, and a rule left
- * without any action is switched off.
- */
-export function forgetCounterTargets(db: Db, accountIds: readonly number[]): void {
-    if (!accountIds.length) return;
-    const ids = JSON.stringify(accountIds);
-    db.prepare(
-        "UPDATE rules SET active = 0 WHERE create_account_id IN (SELECT value FROM json_each(?)) AND category_id IS NULL AND edits = '[]' AND link_query IS NULL",
-    ).run(ids);
-    db.prepare("UPDATE rules SET create_account_id = NULL WHERE create_account_id IN (SELECT value FROM json_each(?))").run(ids);
 }
 
 const ACCOUNT_SELECT = `
@@ -319,8 +306,8 @@ export function reopenAccount(db: Db, id: number): Account {
 export function deleteAccount(db: Db, id: number): AccountRow {
     const row = requireAccount(db, id);
     if (row.connection_id !== null) throw conflict("Bankkonten verschwinden mit ihrem Bankzugang.", "not_offline");
+    releaseRuleRefs(db, { accounts: [id] });
     // Counter bookings in other accounts lose their partner; their category stays as it is
-    forgetCounterTargets(db, [id]);
     db.prepare("DELETE FROM accounts WHERE id = ?").run(id);
     const rest = siblings(db, row.group_id);
     renumber(db, row.group_id, rest);

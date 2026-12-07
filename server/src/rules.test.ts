@@ -302,12 +302,14 @@ describe("own values", () => {
         expect(after.edits).toMatchObject({ counterparty: null, remittance: { value: "Bleibt" } });
     });
 
-    it("keeps a rule with text actions when its category is deleted", async () => {
+    it("keeps a rule with text actions when its category is deleted, and switches one without any action off", async () => {
         const keeps = await addRule({ ...spotify, categoryId: cat });
-        const goes = await addRule({ query: "zweck:x", categoryId: cat });
+        const off = await addRule({ query: "zweck:x", categoryId: cat });
         await api("DELETE", `/api/categories/${cat}`);
         const rules = (await api<Rule[]>("GET", "/api/rules")).body;
-        expect(rules.map((r) => [r.id, r.categoryId])).toEqual([[keeps.id, null]]);
-        expect(goes.id).not.toBe(keeps.id);
+        expect(rules.map((r) => [r.id, r.categoryId, r.active])).toEqual([
+            [keeps.id, null, true],
+            [off.id, null, false],
+        ]);
     });
 });

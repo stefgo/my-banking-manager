@@ -4,10 +4,11 @@
 import type { BankConnection, BankLogin, ConnectorAccount, ConnectorLogin, Psd2Bank, Psd2Credentials, Psd2Login } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { HttpError, notFound } from "../http/errors.js";
-import { deleteAccount, forgetCounterTargets, isOpen, nextPosition, requireAccount, requireGroup } from "./accounts.js";
+import { deleteAccount, isOpen, nextPosition, requireAccount, requireGroup } from "./accounts.js";
 import { openForUser, sealForUser } from "./userkey.js";
 import { clearOrders } from "./orders.js";
 import { forgetTransactionsFetched } from "./syncstate.js";
+import { releaseRuleRefs } from "./rulestore.js";
 import { acceptCountersIfPaypal } from "./paypal.js";
 
 // ---------- Connections and logins ----------
@@ -251,7 +252,7 @@ export function deleteConnection(db: Db, id: number, accounts: "keep" | "delete"
     requireConnection(db, id);
     db.transaction(() => {
         if (accounts === "delete") {
-            forgetCounterTargets(db, (db.prepare("SELECT id FROM accounts WHERE connection_id = ?").all(id) as { id: number }[]).map((r) => r.id));
+            releaseRuleRefs(db, { accounts: (db.prepare("SELECT id FROM accounts WHERE connection_id = ?").all(id) as { id: number }[]).map((r) => r.id) });
             db.prepare("DELETE FROM accounts WHERE connection_id = ?").run(id);
         } else {
             const rows = db.prepare("SELECT id FROM accounts WHERE connection_id = ?").all(id) as { id: number }[];

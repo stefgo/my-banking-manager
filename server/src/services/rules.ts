@@ -8,6 +8,7 @@ import {
     compileRules,
     evaluateRule,
     evaluateRules,
+    normalizeRuleDocument,
     ruleConditionHits,
     ruleIssues,
     todayIso,
@@ -31,7 +32,6 @@ import {
     type TxEditField,
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
-import { nowIso } from "../db/database.js";
 import { badRequest, conflict, notFound } from "../http/errors.js";
 import { accountGroupPaths } from "./accounts.js";
 import { queryTargets, type QueryRow } from "./querytarget.js";
@@ -40,6 +40,7 @@ import { createSkip, createTargets, RETURNED } from "./rulecreate.js";
 import { counterSide, findOthers, linkPool, ruleFinds, surePairs, type LinkPool, type RuleFind } from "./rulelink.js";
 import { paidFinds } from "./rulepaid.js";
 import { counterOf, paidOf, returnOf } from "./linkstore.js";
+import { insertRule, readRules, removeRule, saveRule, searchesPayment, setRuleActive, setRulePositions } from "./rulestore.js";
 import { BANK_DAY, createCounterByRule, linkCounter, linkPaid } from "./transactions.js";
 
 export interface StoredRule extends RuleDefinition {
@@ -56,46 +57,9 @@ export interface StoredRule extends RuleDefinition {
 
 export type StoredResult = RuleResult<StoredRule>;
 
-interface RuleRow {
-    id: number;
-    name: string;
-    query: string;
-    category_id: number | null;
-    extracts: string;
-    edits: string;
-    all_accounts: number;
-    link_query: string | null;
-    create_account_id: number | null;
-    create_match_query: string | null;
-    position: number;
-    active: number;
-}
-
 function loadRules(db: Db, activeOnly = false): StoredRule[] {
-    const rows = db.prepare(`SELECT * FROM rules ${activeOnly ? "WHERE active = 1" : ""} ORDER BY position, id`).all() as RuleRow[];
-    const chosen = new Map<number, number[]>();
-    for (const r of db.prepare("SELECT rule_id, account_id FROM rule_accounts ORDER BY account_id").all() as { rule_id: number; account_id: number }[]) {
-        chosen.set(r.rule_id, [...(chosen.get(r.rule_id) ?? []), r.account_id]);
-    }
-    const groups = new Map<number, number[]>();
-    for (const r of db.prepare("SELECT rule_id, group_id FROM rule_groups ORDER BY group_id").all() as { rule_id: number; group_id: number }[]) {
-        groups.set(r.rule_id, [...(groups.get(r.rule_id) ?? []), r.group_id]);
-    }
-    return rows.map((r) => ({
-        id: r.id,
-        name: r.name,
-        query: r.query,
-        categoryId: r.category_id,
-        // Without accounts or groups left the rule hits nothing; it never turns into "all accounts"
-        accountIds: r.all_accounts === 1 ? null : (chosen.get(r.id) ?? []),
-        groupIds: r.all_accounts === 1 ? [] : (groups.get(r.id) ?? []),
-        extracts: JSON.parse(r.extracts) as RuleExtract[],
-        edits: JSON.parse(r.edits) as RuleEdit[],
-        link: r.link_query === null ? null : { query: r.link_query },
-        create: r.create_account_id === null ? null : { accountId: r.create_account_id, matchQuery: r.create_match_query },
-        position: r.position,
-        active: r.active === 1,
-    }));
+    // Without accounts or groups left a rule hits nothing; it never turns into "all accounts"
+    return readRules(db, activeOnly).map((r) => ({ id: r.id, ...r.doc, position: r.position, active: r.active }));
 }
 
 export const activeRules = (db: Db): CompiledRule<StoredRule>[] => compileRules(loadRules(db, true));
@@ -192,17 +156,6 @@ function requireGroups(db: Db, ids: readonly number[] | undefined): void {
     for (const id of ids ?? []) if (!known.get(id)) throw badRequest("Diese Gruppe gibt es nicht.");
 }
 
-/** Where a rule applies; without accounts (null) everywhere. */
-function setScope(db: Db, ruleId: number, accountIds: readonly number[] | null, groupIds: readonly number[]): void {
-    db.prepare("UPDATE rules SET all_accounts = ? WHERE id = ?").run(accountIds ? 0 : 1, ruleId);
-    db.prepare("DELETE FROM rule_accounts WHERE rule_id = ?").run(ruleId);
-    const add = db.prepare("INSERT INTO rule_accounts (rule_id, account_id) VALUES (?, ?)");
-    for (const id of new Set(accountIds ?? [])) add.run(ruleId, id);
-    db.prepare("DELETE FROM rule_groups WHERE rule_id = ?").run(ruleId);
-    const addGroup = db.prepare("INSERT INTO rule_groups (rule_id, group_id) VALUES (?, ?)");
-    for (const id of new Set(accountIds ? groupIds : [])) addGroup.run(ruleId, id);
-}
-
 export interface RuleInput {
     name: string;
     query: string;
@@ -231,27 +184,10 @@ export function createRule(db: Db, input: RuleInput & { before?: number | null }
     const at = input.before == null ? order.length : order.indexOf(input.before);
     if (at < 0) throw badRequest("Die Regel, vor die die neue kommen soll, gibt es nicht.");
     const pos = (db.prepare("SELECT COALESCE(MAX(position), -1) + 1 AS p FROM rules").get() as { p: number }).p;
-    const id = Number(
-        db
-            .prepare("INSERT INTO rules (name, query, category_id, extracts, edits, link_query, create_account_id, create_match_query, position, active, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)")
-            .run(
-                input.name,
-                input.query,
-                input.categoryId,
-                JSON.stringify(input.extracts),
-                JSON.stringify(input.edits),
-                input.link?.query ?? null,
-                input.create?.accountId ?? null,
-                input.create?.matchQuery || null,
-                pos,
-                nowIso(),
-            ).lastInsertRowid,
-    );
-    setScope(db, id, input.accountIds, input.groupIds);
+    const id = insertRule(db, input, pos);
     if (at < order.length) {
         order.splice(at, 0, id);
-        const stmt = db.prepare("UPDATE rules SET position = ? WHERE id = ?");
-        order.forEach((ruleId, i) => stmt.run(i, ruleId));
+        setRulePositions(db, order);
     }
     return id;
 }
@@ -267,6 +203,8 @@ export function updateRule(db: Db, id: number, input: Partial<RuleInput> & { act
         name: input.name ?? rule.name,
         query: input.query ?? rule.query,
         categoryId: input.categoryId === undefined ? rule.categoryId : input.categoryId,
+        accountIds: input.accountIds === undefined ? rule.accountIds : input.accountIds,
+        groupIds: input.accountIds === undefined ? rule.groupIds : (input.groupIds ?? []),
         extracts: input.extracts ?? rule.extracts,
         edits: input.edits ?? rule.edits,
         link: input.link === undefined ? rule.link : input.link,
@@ -275,31 +213,21 @@ export function updateRule(db: Db, id: number, input: Partial<RuleInput> & { act
     // Only the combination tells whether a rule still has an action and every value a source
     const [issue] = ruleIssues(next);
     if (issue) throw badRequest(issue);
-    db.prepare("UPDATE rules SET name = ?, query = ?, category_id = ?, extracts = ?, edits = ?, link_query = ?, create_account_id = ?, create_match_query = ?, active = ? WHERE id = ?").run(
-        next.name,
-        next.query,
-        next.categoryId,
-        JSON.stringify(next.extracts),
-        JSON.stringify(next.edits),
-        next.link?.query ?? null,
-        next.create?.accountId ?? null,
-        next.create?.matchQuery || null,
-        input.active === undefined ? (rule.active ? 1 : 0) : input.active ? 1 : 0,
-        id,
-    );
-    if (input.accountIds !== undefined) setScope(db, id, input.accountIds, input.groupIds ?? []);
+    // Switching a rule on or off leaves its document as it is
+    const { id: _, position: __, active: ___, ...stored } = rule;
+    if (JSON.stringify(normalizeRuleDocument(next)) !== JSON.stringify(normalizeRuleDocument(stored))) saveRule(db, id, next);
+    if (input.active !== undefined) setRuleActive(db, id, input.active);
 }
 
 export function deleteRule(db: Db, id: number): void {
     requireRule(db, id);
-    db.prepare("DELETE FROM rules WHERE id = ?").run(id);
+    removeRule(db, id);
 }
 
 export function orderRules(db: Db, ids: number[]): void {
     const all = new Set((db.prepare("SELECT id FROM rules").all() as { id: number }[]).map((r) => r.id));
     if (ids.length !== all.size || new Set(ids).size !== ids.length || ids.some((id) => !all.has(id))) throw badRequest("Die Reihenfolge muss alle Regeln genau einmal nennen.");
-    const stmt = db.prepare("UPDATE rules SET position = ? WHERE id = ?");
-    ids.forEach((id, i) => stmt.run(i, id));
+    setRulePositions(db, ids);
 }
 
 // ---------- Linking the other side ----------
@@ -708,7 +636,7 @@ export function linkPaidCounters(db: Db, maxAgeDays: number | null, today = toda
             `SELECT c.id, c.account_id, c.amount, o.id AS origin_id, COALESCE(o.original_booking_date, o.booking_date) AS day, cl.rule_id AS rule_id
              FROM transaction_links cl JOIN transactions c ON c.id = cl.from_id JOIN transactions o ON o.id = cl.to_id
              WHERE cl.kind = 'counter' AND cl.created = 1 AND ${paidOf("c")} IS NULL AND cl.paid_released = 0 AND cl.edited = 0 AND c.deleted_at IS NULL AND o.deleted_at IS NULL
-                 AND cl.rule_id IN (SELECT id FROM rules WHERE create_match_query IS NOT NULL)
+                 AND cl.rule_id IN (SELECT r.id FROM rules r WHERE ${searchesPayment("r")})
                  AND (? IS NULL OR COALESCE(o.original_booking_date, o.booking_date) >= date(?, ?))
              ORDER BY c.id`,
         )

@@ -36,6 +36,7 @@ import { accountSyncState } from "./0038-account-sync-state.js";
 import { bankAccess } from "./0039-bank-access.js";
 import { fundingMembers } from "./0040-funding-members.js";
 import { transactionLinks } from "./0041-transaction-links.js";
+import { ruleDefinitions } from "./0042-rule-definitions.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -1642,5 +1643,105 @@ describe("0041-transaction-links", () => {
         expect(db.prepare("SELECT rule_id, origin FROM transaction_links WHERE from_id = 4 AND kind = 'counter'").get()).toEqual({ rule_id: null, origin: "rule" });
         db.exec("DELETE FROM transactions WHERE id = 4");
         expect(db.prepare("SELECT count(*) AS n FROM transaction_links WHERE 4 IN (from_id, to_id)").get()).toEqual({ n: 0 });
+    });
+});
+
+describe("0042-rule-definitions", () => {
+    let db: Database.Database;
+    const EXTRACT = { id: "s1", input: { field: "remittance" }, type: "pattern", pattern: "{shop} {*}" };
+    const EDIT = { op: "set", field: "counterparty", value: "{shop}" };
+
+    beforeEach(() => {
+        db = before(ruleDefinitions);
+        db.exec(`
+            INSERT INTO accounts (id, kind, name, icon, color, position, created_at, opening_balance) VALUES
+                (1, 'giro', 'Giro', 'wallet', 'blue', 0, '${T0}', 0), (2, 'other', 'Bargeld', 'wallet', 'teal', 1, '${T0}', 0);
+            INSERT INTO account_groups (id, parent_id, name, icon, color, position) VALUES (5, NULL, 'Bank', 'folder', 'blue', 0);
+            INSERT INTO categories (id, parent_id, name, icon, color, position) VALUES (1, NULL, 'Freizeit', 'tag', 'green', 0);
+            INSERT INTO rules (id, name, query, category_id, extracts, edits, all_accounts, position, active, created_at, link_query, create_account_id, create_match_query) VALUES
+                (1, 'Alles', 'rewe', 1, '${JSON.stringify([EXTRACT])}', '${JSON.stringify([EDIT])}', 0, 2, 1, '2026-01-02T00:00:00Z', NULL, 2, ''),
+                (2, '', 'bar', NULL, '[]', '[]', 1, 0, 0, '${T0}', 'konto:anders betrag:gegen', NULL, NULL),
+                (3, '', 'nichts', NULL, '[]', '[]', 0, 1, 1, '${T0}', NULL, 2, 'betrag:gegen'),
+                (4, '', 'weg', 1, '[]', '[]', 1, 3, 1, '${T0}', NULL, NULL, NULL);
+            DELETE FROM rules WHERE id = 4;
+            INSERT INTO rule_accounts (rule_id, account_id) VALUES (1, 2), (1, 1);
+            INSERT INTO rule_groups (rule_id, group_id) VALUES (1, 5);
+            -- groups of a rule for all accounts have no meaning
+            INSERT INTO rule_groups (rule_id, group_id) VALUES (2, 5);
+            INSERT INTO transactions (id, account_id, booking_date, amount, status, first_seen_at, source) VALUES (1, 1, '2026-10-01', -100, 'booked', '${T0}', 'bank');
+            INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) VALUES (1, 1, -100, 'rule', 1);
+        `);
+        applyMigration(db, ruleDefinitions);
+    });
+    afterEach(() => db.close());
+
+    const rules = () =>
+        (db.prepare("SELECT id, position, active, definition, version, created_at, updated_at FROM rules ORDER BY id").all() as { definition: string }[]).map((r) => ({ ...r, definition: JSON.parse(r.definition) as unknown }));
+
+    it("makes a document of each rule, with its accounts and groups, and keeps order, state and times", () => {
+        expect(rules()).toEqual([
+            {
+                id: 1,
+                position: 2,
+                active: 1,
+                definition: { name: "Alles", query: "rewe", categoryId: 1, accountIds: [1, 2], groupIds: [5], extracts: [EXTRACT], edits: [EDIT], link: null, create: { accountId: 2, matchQuery: null } },
+                version: 1,
+                created_at: "2026-01-02T00:00:00Z",
+                updated_at: "2026-01-02T00:00:00Z",
+            },
+            {
+                id: 2,
+                position: 0,
+                active: 0,
+                definition: { name: "", query: "bar", categoryId: null, accountIds: null, groupIds: [], extracts: [], edits: [], link: { query: "konto:anders betrag:gegen" }, create: null },
+                version: 1,
+                created_at: T0,
+                updated_at: T0,
+            },
+            // Without accounts left it stays as it is
+            {
+                id: 3,
+                position: 1,
+                active: 1,
+                definition: { name: "", query: "nichts", categoryId: null, accountIds: [], groupIds: [], extracts: [], edits: [], link: null, create: { accountId: 2, matchQuery: "betrag:gegen" } },
+                version: 1,
+                created_at: T0,
+                updated_at: T0,
+            },
+        ]);
+    });
+
+    it("names what each rule points to in rule_refs, and nothing can go while a rule names it", () => {
+        expect(db.prepare("SELECT rule_id AS r, role, category_id AS c, account_id AS a, group_id AS g FROM rule_refs ORDER BY rule_id, rowid").all()).toEqual([
+            { r: 1, role: "category", c: 1, a: null, g: null },
+            { r: 1, role: "scope", c: null, a: 1, g: null },
+            { r: 1, role: "scope", c: null, a: 2, g: null },
+            { r: 1, role: "scope", c: null, a: null, g: 5 },
+            { r: 1, role: "create", c: null, a: 2, g: null },
+            { r: 3, role: "create", c: null, a: 2, g: null },
+        ]);
+        expect(() => db.exec("DELETE FROM categories WHERE id = 1")).toThrow(/FOREIGN KEY/);
+        expect(() => db.exec("DELETE FROM account_groups WHERE id = 5")).toThrow(/FOREIGN KEY/);
+        expect(() => db.exec("INSERT INTO rule_refs (rule_id, role, account_id) VALUES (2, 'category', 1)")).toThrow(/CHECK/);
+        expect(() => db.exec("INSERT INTO rule_refs (rule_id, role, category_id, account_id) VALUES (2, 'scope', 1, 1)")).toThrow(/CHECK/);
+        db.exec("DELETE FROM rules WHERE id = 1");
+        expect(db.prepare("SELECT count(*) AS n FROM rule_refs WHERE rule_id = 1").get()).toEqual({ n: 0 });
+        expect(db.prepare("SELECT rule_id FROM transaction_categories").get()).toEqual({ rule_id: null });
+    });
+
+    it("drops the old tables and columns and keeps the ids", () => {
+        expect(columns(db, "rules")).toEqual(["id", "position", "active", "definition", "version", "created_at", "updated_at"]);
+        expect(db.prepare("SELECT name FROM sqlite_master WHERE name IN ('rule_accounts', 'rule_groups', 'rules_create_account')").all()).toEqual([]);
+        expect(db.pragma("foreign_key_check")).toEqual([]);
+        expect(db.prepare("INSERT INTO rules (position, definition, version, created_at, updated_at) VALUES (9, '{}', 1, ?, ?)").run(T0, T0).lastInsertRowid).toBe(5);
+        expect(() => db.prepare("INSERT INTO rules (position, definition, version, created_at, updated_at) VALUES (9, 'kein JSON', 1, ?, ?)").run(T0, T0)).toThrow(/CHECK/);
+    });
+
+    it("stops at a rule whose values do not fit the document", () => {
+        const broken = before(ruleDefinitions);
+        broken.exec(`INSERT INTO rules (id, query, extracts, position, created_at) VALUES (1, 'x', '[{"type": "unknown"}]', 0, '${T0}')`);
+        expect(() => applyMigration(broken, ruleDefinitions)).toThrow();
+        expect(columns(broken, "rules")).toContain("query");
+        broken.close();
     });
 });

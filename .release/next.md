@@ -199,9 +199,11 @@ Nothing inside an HTML comment is published.
   anderen Buchung, mit Zeitraum „Alle“ und ohne Suche und Filter, und wählen sie dort aus; steht sie schon in
   der Liste, bleibt diese. In der Karte „Letzte Umsätze“ ist der geöffnete Umsatz markiert, und seine Details
   schließen sich, sobald er nicht mehr in der Karte steht.
-- **Regeln beim Löschen einer Kategorie:** Eine Regel, die nur verknüpft oder nur eine Gegenbuchung anlegt,
-  verschwindet nicht mehr, wenn du eine Kategorie löschst. Bisher löschte MBM dabei jede Regel ohne Kategorie und
-  ohne Textänderung.
+- **Regeln beim Löschen einer Kategorie, eines Kontos oder einer Gruppe:** MBM löscht keine Regel mehr von
+  selbst. Bleibt einer Regel nach dem Löschen keine Aktion, schaltet MBM sie ab; du kannst sie ansehen und neu
+  einstellen. Bisher löschte MBM beim Löschen einer Kategorie jede Regel ohne Kategorie und ohne Textänderung,
+  auch eine, die nur verknüpft oder nur eine Gegenbuchung anlegt. Ebenso wird eine Regel abgeschaltet, deren
+  Konten und Gruppen alle gelöscht sind; bisher blieb sie an und traf still nichts mehr.
 - **Reihenfolge in der Seitenleiste:** „Suchen“ steht jetzt etwas abgesetzt unter der Navigation:
   Übersicht, Umsätze, Überweisen, Aufträge, Suchen. Das gilt auch für die eingeklappte Symbolleiste.
 - **Sicherung vor einem Umbau der Datenbank:** Bringt ein Update Änderungen an der Datenbank mit, kopiert der

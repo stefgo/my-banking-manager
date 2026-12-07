@@ -103,9 +103,13 @@ describe("the action", () => {
     it("keeps a rule that only makes counter bookings when a category goes", async () => {
         const cat = await addCategory("Weg");
         const rule = await addRule(cashRule());
-        await addRule({ name: "Kat", query: "x", categoryId: cat });
+        const kat = await addRule({ name: "Kat", query: "x", categoryId: cat });
         expect((await api("DELETE", `/api/categories/${cat}`)).status).toBe(200);
-        expect((await api<Rule[]>("GET", "/api/rules")).body.map((r) => r.id)).toEqual([rule.id]);
+        // The rule left without an action is switched off, not deleted
+        expect((await api<Rule[]>("GET", "/api/rules")).body.map((r) => [r.id, r.active])).toEqual([
+            [rule.id, true],
+            [kat.id, false],
+        ]);
     });
 });
 

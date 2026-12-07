@@ -2,6 +2,7 @@ import { ROTATING_COLORS, type Category, type CategoryList, type Info, type Unca
 import type { Db } from "../db/database.js";
 import { badRequest, notFound } from "../http/errors.js";
 import { infoValues, readInfo, type InfoColumns } from "./info.js";
+import { releaseRuleRefs } from "./rulestore.js";
 
 interface CategoryRow extends InfoColumns {
     id: number;
@@ -196,15 +197,14 @@ export function deleteCategory(db: Db, id: number, moveTo?: number): Category {
              ON CONFLICT (transaction_id, category_id) DO UPDATE SET amount = amount + excluded.amount, source = 'manual', rule_id = NULL`,
         ).run(moveTo, ...ids);
         db.prepare(`DELETE FROM transaction_categories WHERE category_id IN (${marks})`).run(...ids);
-        db.prepare(`UPDATE rules SET category_id = ? WHERE category_id IN (${marks})`).run(moveTo, ...ids);
     }
+    // A rule sets `moveTo` instead or loses this action; one with nothing left to do is switched off
+    releaseRuleRefs(db, { categories: ids, moveTo: moveTo ?? null });
     // "Ohne Kategorie" below the deleted ones takes the deleted category's place
     const order = siblingOrder(db, cat.parentId);
     const slot = getSlot(db);
     const keep = slot.parentId !== null && ids.includes(slot.parentId);
     db.prepare("DELETE FROM categories WHERE id = ?").run(id);
-    // A rule only loses this action; one with nothing left to do goes
-    db.prepare("DELETE FROM rules WHERE category_id IS NULL AND edits = '[]' AND link_query IS NULL AND create_account_id IS NULL").run();
     renumber(db, cat.parentId, keep ? order.map((x) => (x === id ? "none" : x)) : order.filter((x) => x !== id));
     return cat;
 }

@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0041-transaction-links`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0042-rule-definitions`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -9,9 +9,9 @@ Stand: Schema nach Migration `0041-transaction-links`. Maßgeblich bleibt der Co
 | --- | --- |
 | Datenbank | SQLite über better-sqlite3-multiple-ciphers |
 | Verschlüsselung | die ganze Datei samt WAL, SQLCipher-kompatibel (AES-256 + HMAC) |
-| Tabellen | 39, davon `migrations` für Umzug |
+| Tabellen | 38, davon `migrations` für Umzug |
 | Views | 1, `counter_sides` |
-| Migrationen | 41 |
+| Migrationen | 42 |
 
 ## Speicher und Schlüssel
 
@@ -63,7 +63,7 @@ Klick auf das Bild öffnet es in voller Größe.
 | Daten | `TEXT` als `JJJJ-MM-TT` (Buchungstag, Wertstellung, Termine). |
 | Zeitpunkte | `TEXT` als ISO 8601 in UTC, Spalten auf `_at` (`created_at`, `fetched_at` …). |
 | Ja / Nein | `INTEGER` 0 oder 1; neuere Spalten mit `CHECK (x IN (0, 1))`. |
-| Strukturierte Werte | JSON in `TEXT` (`info_attributes`, `info_dates`, `config`, `raw`, `extracts`, `edits`, `previous` …), geprüft mit den Zod-Schemas in `shared`. |
+| Strukturierte Werte | JSON in `TEXT` (`info_attributes`, `info_dates`, `config`, `raw`, `definition`, `previous` …), geprüft mit den Zod-Schemas in `shared`. |
 | Leer oder NULL | Neue Textspalten sind `NOT NULL DEFAULT ''`. NULL nur, wo „fehlt“ und „leer“ etwas anderes bedeuten; das steht dann in der Beschreibung. |
 | Symbole und Farben | `icon` und `color` sind Namen aus `shared/src/symbols.ts` bzw. der Palette (`violet`, `teal`, `neutral` …), keine Farbwerte. |
 | Reihenfolge | `position` ordnet Geschwister in Bäumen und Listen (Gruppen, Konten, Kategorien, Regeln, Karten). |
@@ -690,53 +690,45 @@ Anteil einer Buchung an einer Kategorie. Auswertungen summieren diese Anteile, n
 
 #### `rules`
 
-Regel: Suchanfrage, dazu Kategorie, Textauszüge und Textänderungen. Bis 0007 hieß die Tabelle category_rules und konnte nur eine Kategorie setzen.
+Regel: Suchanfrage, dazu Kategorie, Textauszüge, Textänderungen und die Aktionen für Gegenbuchungen.
+Bis 0007 hieß die Tabelle category_rules und konnte nur eine Kategorie setzen. *Seit 0042* steht die
+Regel als ein Dokument in `definition`; vorher waren das neun Spalten, `rule_accounts` und
+`rule_groups`.
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
 | `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
-| `name` | TEXT | `NOT NULL` `DEFAULT ''` |  |
-| `query` | TEXT | `NOT NULL` | Suchanfrage in der Syntax der Umsatzliste. |
-| `category_id` | INTEGER | `→ categories SET NULL` | Zu setzende Kategorie; NULL: keine. |
-| `extracts` | TEXT | `NOT NULL` `DEFAULT []` | JSON: Auszüge aus Textfeldern (pattern, separator, keywords) mit benannten Teilen. |
-| `edits` | TEXT | `NOT NULL` `DEFAULT []` | JSON: Änderungen an Gegenseite oder Verwendungszweck (set, remove, replace), mit Platzhaltern aus den Auszügen. |
-| `all_accounts` | INTEGER | `NOT NULL` `DEFAULT 1` | 1: gilt für alle Konten; 0: nur für die in rule_accounts und die Gruppen in rule_groups. |
 | `position` | INTEGER | `NOT NULL` | Reihenfolge; frühere Regeln gehen vor. |
-| `active` | INTEGER | `NOT NULL` `DEFAULT 1` |  |
+| `active` | INTEGER | `NOT NULL` `DEFAULT 1` `CHECK 0 / 1` | 0: abgeschaltet, von Hand oder weil ihr nach dem Löschen einer Kategorie, eines Kontos oder einer Gruppe keine Aktion oder kein Konto mehr blieb. |
+| `definition` | TEXT | `NOT NULL` `CHECK json_valid` | JSON: die Felder des Formulars, mit den Namen der API (`RuleDocument` in `shared/src/ruleDocument.ts`). `name`; `query` (Suchanfrage in der Syntax der Umsatzliste); `categoryId`; `accountIds` (null: alle Konten) und `groupIds` (Kontogruppen, je mit ihren Untergruppen; nur mit gewählten Konten); `extracts` (Auszüge aus Textfeldern mit benannten Teilen); `edits` (Änderungen an Gegenseite oder Verwendungszweck mit Platzhaltern); `link` (Aktion „Mit Gegenbuchung verknüpfen“: `query`, die Suche der Gegenseite); `create` (Aktion „Gegenbuchung anlegen“: `accountId` und `matchQuery`, die Suche der Zahlung). *Seit 0042.* |
+| `version` | INTEGER | `NOT NULL` | Format von `definition`. Ein neues Feld mit Vorgabewert braucht keine Migration; passt ein älteres Dokument nicht mehr, schreibt eine Migration es über `upgradeRuleDocument` um. Eine Regel in einem Format, das der Server nicht kennt, lässt er aus. *Seit 0042.* |
 | `created_at` | TEXT | `NOT NULL` |  |
-| `link_query` | TEXT |  | Aktion „Mit Gegenbuchung verknüpfen“: Suche der Gegenseite, mit `betrag:gegen`, `abstand`, `konto:gleich`/`anders` und Ausschnitten; NULL: keine. *Seit 0026.* |
-| `create_account_id` | INTEGER | `→ accounts SET NULL` | Aktion „Gegenbuchung anlegen“: das Konto der Gegenbuchung; NULL: keine. Nicht zusammen mit `link_query`. Bevor ein Konto geht, nimmt der Dienst die Aktion heraus und schaltet eine Regel ohne Aktion ab. *Seit 0027.* |
-| `create_match_query` | TEXT |  | Zur Aktion „Gegenbuchung anlegen“: Suche der Zahlung im Zielkonto, die die Gegenbuchung bezahlt hat, mit `betrag:gegen`, `abstand`, `konto:gleich` und Ausschnitten; NULL: keine. *Seit 0036.* |
+| `updated_at` | TEXT | `NOT NULL` | Wann das Dokument zuletzt geschrieben wurde; Umsortieren und Ein- oder Ausschalten zählen nicht. *Seit 0042.* |
 
-**Indizes:**
+#### `rule_refs`
 
-- `rules_create_account (create_account_id)`
-
-#### `rule_accounts`
-
-Die Konten, für die eine Regel gilt, wenn all_accounts = 0. Seit Migration 0007.
+Jede Kategorie, jedes Konto und jede Gruppe, die eine Regel nennt, *seit 0042*. `saveRule` in
+`server/src/services/rulestore.ts` leitet die Zeilen bei jedem Speichern aus dem Dokument ab
+(`ruleRefs` in `shared`). Ohne Löschregel: Was eine Regel nennt, lässt sich erst löschen, wenn
+`releaseRuleRefs` die Regel davon gelöst hat (siehe [Was beim Löschen passiert](#was-beim-löschen-passiert)).
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
-| `rule_id` | INTEGER | `PK` `→ rules CASCADE` |  |
-| `account_id` | INTEGER | `PK` `→ accounts CASCADE` |  |
+| `rule_id` | INTEGER | `NOT NULL` `→ rules CASCADE` |  |
+| `role` | TEXT | `NOT NULL` `CHECK category / scope / create` | Die Kategorie, die sie setzt; ein Konto oder eine Gruppe, für die sie gilt; das Konto, in dem sie Gegenbuchungen anlegt. |
+| `category_id` | INTEGER | `→ categories`, ohne Löschregel | Bei `category`. |
+| `account_id` | INTEGER | `→ accounts`, ohne Löschregel | Bei `scope` (ein Konto) und `create`. |
+| `group_id` | INTEGER | `→ account_groups`, ohne Löschregel | Bei `scope` (eine Gruppe). |
+
+**Bedingungen:**
+
+- genau eine der drei Kennungen
+- (role = 'category') = (category_id IS NOT NULL)
+- role <> 'create' OR account_id IS NOT NULL
 
 **Indizes:**
 
-- `rule_accounts_account (account_id)`
-
-#### `rule_groups`
-
-Die Kontogruppen, für die eine Regel gilt, wenn all_accounts = 0. Eine Gruppe steht für alle Konten, die gerade in ihr und ihren Untergruppen liegen. Seit Migration 0021.
-
-| Spalte | Typ | Regeln | Bedeutung |
-| --- | --- | --- | --- |
-| `rule_id` | INTEGER | `PK` `→ rules CASCADE` |  |
-| `group_id` | INTEGER | `PK` `→ account_groups CASCADE` |  |
-
-**Indizes:**
-
-- `rule_groups_group (group_id)`
+- `rule_refs_rule (rule_id)`, `rule_refs_category (category_id)`, `rule_refs_account (account_id, role)`, `rule_refs_group (group_id)`
 
 #### `uncategorized_slot`
 
@@ -939,12 +931,12 @@ Die Löschregeln der Fremdschlüssel, nach dem Gelöschten geordnet. SQLite prü
 | --- | --- | --- | --- |
 | Benutzer | `devices`, `user_settings`, `dashboard_cards`, `bank_logins` (und deren `bank_login_accounts` und `bank_consents`), `transaction_unread` | `imports.user_id`, `transactions.created_by`, `funding_decisions.user_id`, `activity_log.user_id`, `sync_runs.user_id`, `transfers.created_by` | Namen bleiben in `activity_log.user_name` und `transfers.created_by_name`. |
 | Bankzugang | `fints_connections` oder `psd2_connections`, `bank_logins` (und deren `bank_consents`), `bank_ignored_accounts`, `sync_runs` | – | Gesperrt, solange Konten daran hängen: `deleteConnection` löst sie vorher (dann Offline-Konten) oder löscht sie. |
-| Konto | `transactions` mit allem, was daran hängt, `account_sync_state`, `imports`, `balances`, `balance_history`, `funding_decisions` (mit Beteiligten und Verworfenem), `funding_settings`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers`, `rule_accounts` | `sync_runs.account_id`, `rules.create_account_id`, `transactions.counter_dropped_account_id` | Regeln, die dort Gegenbuchungen anlegen, verlieren die Aktion vorher im Dienst; ohne Aktion werden sie abgeschaltet. |
+| Konto | `transactions` mit allem, was daran hängt, `account_sync_state`, `imports`, `balances`, `balance_history`, `funding_decisions` (mit Beteiligten und Verworfenem), `funding_settings`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers` | `sync_runs.account_id`, `transactions.counter_dropped_account_id` | Vorher löst `releaseRuleRefs` die Regeln: Das Konto geht aus ihrem Geltungsbereich, „Gegenbuchung anlegen“ dorthin entfällt. Ohne Aktion oder ohne Konto im Geltungsbereich wird eine Regel abgeschaltet. |
 | Buchung, endgültig | `transaction_categories`, `transaction_edits`, `transaction_unread`, ihre `transaction_links`, ihre Zeilen in `funding_decision_members` und `funding_rejections` | `transfers.transaction_id` | Buchungen von Bank und Import löscht MBM nur weich (`deleted_at`); endgültig die von Hand angelegten und, auf Wunsch, weich gelöschte Import-Buchungen. |
 | Import | – | `transactions.import_id` | Die Buchungen bleiben. „Import rückgängig“ löscht sie im Dienst ausdrücklich. |
-| Kategorie | Unterkategorien, `transaction_categories` | `rules.category_id`, `uncategorized_slot.parent_id` | Betroffene Buchungen stehen danach unter „Ohne Kategorie“. |
-| Regel | `rule_accounts`, `rule_groups` | `transaction_categories.rule_id`, `transaction_links.rule_id` | Gesetzte Kategorien und Texte bleiben, verknüpfte Paare auch. |
-| Kontogruppe | `rule_groups` | `accounts.group_id`, `account_groups.parent_id` | Konten stehen danach ohne Gruppe, Untergruppen auf der obersten Ebene. `deleteGroup` rückt den Inhalt vorher eine Ebene nach oben und trägt ihn in den Regeln der Gruppe ein. |
+| Kategorie | Unterkategorien, `transaction_categories` | `uncategorized_slot.parent_id` | Betroffene Buchungen stehen danach unter „Ohne Kategorie“. Vorher löst `releaseRuleRefs` die Regeln der Kategorie und ihrer Unterkategorien: Sie setzen die Zielkategorie oder keine; ohne Aktion wird eine Regel abgeschaltet. |
+| Regel | `rule_refs` | `transaction_categories.rule_id`, `transaction_links.rule_id` | Gesetzte Kategorien und Texte bleiben, verknüpfte Paare auch. |
+| Kontogruppe | – | `accounts.group_id`, `account_groups.parent_id` | Konten stehen danach ohne Gruppe, Untergruppen auf der obersten Ebene. `deleteGroup` rückt den Inhalt vorher eine Ebene nach oben; `releaseRuleRefs` setzt ihn in den Regeln an die Stelle der Gruppe und schaltet eine Regel ohne Konto im Geltungsbereich ab. |
 | Gerät oder Sitzung | – | `activity_log.device_id` | Normal wird eine Sitzung nur widerrufen (`revoked_at`). |
 
 ## Migrationen
@@ -997,6 +989,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0039-bank-access` | fints_connections und psd2_connections: Bankleitzahl, FinTS-Adresse, BIC, ASPSP und Land aus `bank_connections`, eine Zeile je Zugang. bank_consents: je Anmeldung eine Zustimmung je Ende ihrer Konten und ihrem eigenen Ende; `bank_login_accounts.consent_until` wird `consent_id`, `bank_logins.consent_until` entfällt. Konten einer Anmeldung ohne eigenes Ende (neue Anwendung) behalten keine Zustimmung. |
 | `0040-funding-members` | funding_decision_members und funding_rejections: Zahlung, Erstattungen, Rückzahlung und `transactions.counter_match_id` werden Zeilen, `rejects` ebenso. `funding_decisions` verliert `payment_id`, `refund_ids`, `repayment_id` und `rejects`, `transactions` verliert `counter_match_id` (beide neu gebaut). Kennungen ohne Buchung entfallen; steht eine Buchung in zwei aktiven Entscheidungen, bleibt sie in der jüngsten. |
 | `0041-transaction-links` | transaction_links und die View counter_sides: Paare, Rücklastschriften und bezahlte Zahlungen aus `transactions` übernommen, ein Paar als eine Zeile. Ein Paar, das nur eine Seite nennt, wird übernommen, wenn keine der beiden schon in einem anderen steht; von zwei Regeln an den Seiten gilt die der angelegten Seite. `transactions` verliert `counter_transaction_id`, `counter_created`, `counter_auto`, `counter_rule_id`, `counter_edited`, `paid_tx_id`, `paid_released`, `return_of_id` und das seit 0028 unbenutzte `funding_of_id` (neu gebaut). |
+| `0042-rule-definitions` | rules.definition und version: eine Regel als JSON-Dokument aus ihren Spalten, `rule_accounts` und `rule_groups`, geprüft mit dem Schema aus `shared`; passt eine Regel nicht, bricht die Migration ab. rules.updated_at. rule_refs: was jede Regel nennt, ohne Löschregel. `rule_accounts`, `rule_groups` und neun Spalten von `rules` samt Index `rules_create_account` entfallen. Am Verhalten ändert sich nichts. |
 
 ## Diese Seite pflegen
 

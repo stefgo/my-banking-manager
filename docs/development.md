@@ -272,7 +272,15 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
   `server/src/services/syncstate.ts`, Beteiligte, Verworfenes und Zustand einer Entscheidung des
   Zuordners nur `server/src/services/fundingstore.ts`, Verknüpfungen zwischen Buchungen nur
   `server/src/services/linkstore.ts` (dort prüft `insertCounterLink`, dass eine Buchung in
-  höchstens einem Paar steht). Ein Test je Modul sucht nach anderen Stellen. Tests legen solche
+  höchstens einem Paar steht), Regeln und ihre Verweise nur `server/src/services/rulestore.ts`.
+  Ein Test je Modul sucht nach anderen Stellen.
+- **Verweise einer Regel:** Eine Regel ist ein JSON-Dokument (`RuleDocument` in
+  `shared/src/ruleDocument.ts`); was sie nennt, steht in `rule_refs`, ohne Löschregel. Wer eine
+  Kategorie, ein Konto oder eine Kontogruppe löscht, ruft vorher `releaseRuleRefs` auf; fehlt der
+  Aufruf, lehnt SQLite das Löschen ab. Ein neues Feld im Dokument, das auf etwas verweist, gehört in
+  `ruleRefs`; der Test in `ruleDocument.test.ts` schlägt bei jedem neuen Feld fehl, bis er es kennt.
+  Ändert sich das Format so, dass alte Dokumente nicht mehr passen, steigt `RULE_DOCUMENT_VERSION`,
+  `upgradeRuleDocument` bekommt den Schritt dazu, und eine Migration schreibt die Regeln um. Tests legen solche
   Daten über diese Funktionen an, nicht per SQL.
 - **Views** nur als Lesehilfe für Abfragen von Hand (`counter_sides`). Die Dienste lesen die
   Tabellen selbst: Einen JOIN auf eine View mit `UNION ALL` baut SQLite für jede Abfrage ganz auf.

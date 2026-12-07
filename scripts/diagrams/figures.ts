@@ -57,8 +57,7 @@ const tables: Box[] = [
     table("categories", 6, R2, "d-cat", ["↺ parent_id"]),
     table("uncategorized_slot", 6, R1, "d-cat"),
     table("rules", 6, R3, "d-cat"),
-    table("rule_accounts", 6, R4, "d-cat", ["→ accounts"]),
-    table("rule_groups", 5, R4, "d-cat", ["→ account_groups"]),
+    table("rule_refs", 6, R4, "d-cat", ["→ categories, accounts,", "account_groups,", "ohne Löschregel"]),
 
     table("transfers", 3, R3, "d-ord", ["→ users, bank_logins,", "transactions"]),
     table("standing_orders", 3, R4, "d-ord", ["→ accounts"]),
@@ -99,11 +98,8 @@ const references: Edge[] = [
     { from: "transaction_categories", to: "transactions" },
     { from: "transaction_categories", to: "categories" },
     { from: "transaction_categories", to: "rules", style: "setnull" },
-    { from: "rules", to: "categories", style: "setnull" },
-    { from: "rules", to: "accounts", style: "setnull", label: "create_account_id" },
     { from: "uncategorized_slot", to: "categories", style: "setnull" },
-    { from: "rule_accounts", to: "rules" },
-    { from: "rule_groups", to: "rules" },
+    { from: "rule_refs", to: "rules" },
 ];
 
 export const overview: Diagram = {

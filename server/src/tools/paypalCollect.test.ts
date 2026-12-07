@@ -3,6 +3,7 @@ import { WrongSecretError } from "../crypto/keystore.js";
 import type { Db } from "../db/database.js";
 import { createConnection, createPsd2Connection } from "../services/bankaccess.js";
 import { insertCounterLink } from "../services/linkstore.js";
+import { insertRule } from "../services/rulestore.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "../testing/testApp.js";
 import { analyse, PAYPAL_CREDITOR_ID, PAYPAL_IBAN } from "./paypalAnalysis.js";
 import { openReadOnly } from "./cli.js";
@@ -65,7 +66,11 @@ describe("paypal-info collect", () => {
         booking(giro, { counterparty_name: "PayPal Europe", deleted_at: NOW });
         booking(savings, { counterparty_name: "PayPal Europe" });
         booking(offline, { counterparty_name: "PayPal Europe" });
-        const rule = Number(db().prepare("INSERT INTO rules (name, query, edits, position, created_at) VALUES ('PayPal', 'gegenseite:paypal', ?, 0, ?)").run(JSON.stringify([{ op: "set", field: "counterparty", value: "PayPal" }]), NOW).lastInsertRowid);
+        const rule = insertRule(
+            db(),
+            { name: "PayPal", query: "gegenseite:paypal", categoryId: null, accountIds: null, groupIds: [], extracts: [], edits: [{ op: "set", field: "counterparty", value: "PayPal" }], link: null, create: null },
+            0,
+        );
 
         const input = collect(db());
         expect(input.accounts).toEqual([

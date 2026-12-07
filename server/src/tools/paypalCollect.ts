@@ -8,8 +8,8 @@ import { counterColumns, counterJoin } from "../services/linkstore.js";
 import { activeRules, ruleBookings, type BookingRow } from "../services/rules.js";
 import type { AccountInfo, BalanceDay, Input, Row, RuleHit } from "./paypalAnalysis.js";
 
-/** The oldest schema the queries below read: pairs in transaction_links. */
-export const NEEDED_MIGRATION = "0041-transaction-links";
+/** The oldest schema the queries below read: rules as documents. */
+export const NEEDED_MIGRATION = "0042-rule-definitions";
 
 export const isRecentEnough = (db: Db): boolean => db.prepare("SELECT 1 FROM migrations WHERE name = ?").get(NEEDED_MIGRATION) !== undefined;
 

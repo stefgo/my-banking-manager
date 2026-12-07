@@ -59,8 +59,8 @@ Buchungen von Hand durchlaufen sie nie von selbst.
   gilt die Regel dort ab dann auch oder nicht mehr. Vorhandene Umsätze ändern sich dadurch nicht. Was in
   einer gewählten Gruppe liegt, trägt in der Liste den Hinweis „über Gruppe“. Die Wahl bleibt nach dem
   Umbenennen und Verschieben gültig. Löst du eine Gruppe auf, nehmen ihre Konten und Untergruppen in der
-  Regel ihren Platz ein. Ist nichts Gewähltes mehr da, zeigt die Regel „Konto oder Gruppe fehlt“ und
-  trifft nichts mehr.
+  Regel ihren Platz ein. Ist nichts Gewähltes mehr da, schaltet MBM die Regel ab, und sie zeigt
+  „Konto oder Gruppe fehlt“.
 - **Reihenfolge:** Die erste passende Regel gewinnt. Ziehe genauere Regeln nach oben. Die Liste zeigt
   je Regel ihre Treffer und wie viele davon eine Regel weiter oben erfasst. Eine neue Regel kommt ans
   Ende. Erfasst eine Regel weiter oben Treffer der neuen, bietet das Formular unter der Probe **Vor diese
@@ -68,6 +68,17 @@ Buchungen von Hand durchlaufen sie nie von selbst.
 - **Ändern:** Im Menü „…“ auf „Bearbeiten“, dann „Speichern“. Das ändert nur die Regel. Mit
   „Speichern & ausführen“ wendest du sie direkt danach auf vorhandene Umsätze an.
 - **Aus- und einschalten** mit dem Schalter, ohne die Regel zu löschen.
+- **Wenn etwas verschwindet, auf das eine Regel zeigt:** Die Regel bleibt, nur der Teil, der fehlt, entfällt.
+
+    | Du löschst | Mit der Regel geschieht |
+    | --- | --- |
+    | eine Kategorie und wählst ein Ziel | Sie setzt die Zielkategorie. |
+    | eine Kategorie ohne Ziel | „Kategorie setzen“ entfällt, die anderen Aktionen bleiben. |
+    | ein Konto | Es fällt aus „Gilt für“, „Gegenbuchung anlegen“ in dieses Konto entfällt. |
+    | eine Kontogruppe (auflösen) | Ihre Konten und Untergruppen treten an ihre Stelle. |
+
+    Bleibt danach keine Aktion oder kein Konto in „Gilt für“, schaltet MBM die Regel ab. Du findest sie in
+    der Liste, kannst sie ansehen, ergänzen und wieder einschalten.
 - **Menü „…“:** In jeder Zeile stehen dort alle Aktionen der Regel: bearbeiten, in den Umsätzen
   zeigen, ausführen, verschieben und löschen.
 

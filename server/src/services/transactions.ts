@@ -48,6 +48,7 @@ import {
     returnOf,
     type CounterOrigin,
 } from "./linkstore.js";
+import { ruleName } from "./rulestore.js";
 
 interface TxRow {
     id: number;
@@ -123,7 +124,7 @@ const LINKS = `${returnOf("t")} AS return_of_id, ${returnedBy("t")} AS returned_
 
 /** The other side of a move between own accounts: its pair `cl` and the other booking `cp` (TX_JOINS). */
 const PARTNER = `${counterColumns("t", "cl")}, cp.account_id AS partner_account_id, cp.declined <> '' OR cp.refund = 1 AS partner_marked, ${entryOf("cp")} AS partner_match,
-    (SELECT CASE WHEN rl.name <> '' THEN rl.name ELSE rl.query END FROM rules rl WHERE rl.id = cl.rule_id) AS counter_rule_name`;
+    (SELECT ${ruleName("rl")} FROM rules rl WHERE rl.id = cl.rule_id) AS counter_rule_name`;
 
 /**
  * The active decision of the matcher a booking belongs to (plans/herkunft-zuordner.md): as its

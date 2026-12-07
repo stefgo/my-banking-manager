@@ -16,6 +16,7 @@ export * from "./schemas/common.js";
 export * from "./schemas/system.js";
 export * from "./schemas/profile.js";
 export * from "./schemas/banking.js";
+export * from "./ruleDocument.js";
 export * from "./schemas/bankaccess.js";
 export * from "./api.js";
 export * from "./schemas/connector.js";
