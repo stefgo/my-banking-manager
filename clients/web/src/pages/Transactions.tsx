@@ -11,7 +11,7 @@ import { staleBalance, staleBalanceLabel, staleBalanceText } from "../lib/staleB
 import { useStartTransfer } from "../lib/transfer";
 import { readLocalSetting, writeLocalSetting } from "../lib/localSettings";
 import { accountsInScope, categoryColor, categoryPath, categorySubtree, hasBalance, scopeName } from "../lib/tree";
-import { dateText, fmt, plural } from "../lib/format";
+import { dateText, fmt, fmtSigned, plural } from "../lib/format";
 import { withDateRange, withoutDate } from "../lib/dateQuery";
 import { fieldProps, focusFirstError, type FieldErrors } from "../lib/fields";
 import { catList, catParam, cleanFilter, filterOf, isCategoryView, parseTxSearch, RANGE_LABELS, txViewOf, viewKeyOf, withFilter, type TxSearch } from "../lib/search";
@@ -370,6 +370,7 @@ function TransactionList() {
         return () => window.removeEventListener("keydown", onKey);
     }, [focus, order, picked, drawer, panel]);
 
+    const pickedTxs = useMemo(() => order.filter((t) => picked.has(t.id)), [order, picked]);
     const catItems = useCategoryItems({ none: true });
     // Several bookings at once: ask first, and say how many lose a category they already have
     const assignBulk = (v: string) => {
@@ -560,7 +561,9 @@ function TransactionList() {
             </p>
             {picked.size > 0 && (
                 <div className="bulk" role="toolbar" aria-label="Auswahl">
-                    <span>{picked.size} ausgewählt</span>
+                    <span>
+                        {picked.size} ausgewählt · <span className="amt" title="Summe der ausgewählten Beträge">{fmtSigned(pickedTxs.reduce((s, t) => s + t.amount, 0))}</span>
+                    </span>
                     <Picker
                         open={bulkCat}
                         onOpenChange={setBulkCat}
@@ -575,9 +578,9 @@ function TransactionList() {
                             </button>
                         }
                     />
-                    <LinkPicked txs={order.filter((t) => picked.has(t.id))} />
-                    <SourcePicked txs={order.filter((t) => picked.has(t.id))} />
-                    <ReadToggle txs={order.filter((t) => picked.has(t.id))} />
+                    <LinkPicked txs={pickedTxs} />
+                    <SourcePicked txs={pickedTxs} />
+                    <ReadToggle txs={pickedTxs} />
                     <button onClick={() => ui.pick(order.map((t) => t.id))}>Alle</button>
                     {selecting ? (
                         <button onClick={() => ui.clearPick()}>

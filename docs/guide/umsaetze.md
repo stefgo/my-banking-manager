@@ -118,8 +118,8 @@ ein, legt die Regel für die neue Lastschrift wieder eine Gegenbuchung an.
 
 *Die Details: Kategorie ändern, bearbeiten, löschen, als neu markieren, kopieren oder eine Gegenbuchung in einem Offline-Konto anlegen und mit einem anderen Umsatz verknüpfen.*
 
-**Mehrere Umsätze** wählst du mit ++x++, ++cmd++-Klick oder ++shift++-Klick aus. Dann weist ++c++
-ihnen eine Kategorie zu. Mit ++j++ und ++k++ gehst du durch die Liste, ++enter++ öffnet einen
+**Mehrere Umsätze** wählst du mit ++x++, ++cmd++-Klick oder ++shift++-Klick aus. Die Auswahlleiste
+unten nennt ihre Anzahl und die Summe ihrer Beträge. ++c++ weist ihnen eine Kategorie zu. Mit ++j++ und ++k++ gehst du durch die Liste, ++enter++ öffnet einen
 Umsatz.
 
 ### Technische Werte

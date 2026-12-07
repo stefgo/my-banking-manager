@@ -250,6 +250,10 @@ Nothing inside an HTML comment is published.
   führte der Knopf zu einem Auftrag, den es nicht mehr gab.
 - **Bereich auswählen ohne Textmarkierung:** Wählst du in der Umsatzliste mit gedrückter Umschalttaste einen
   Bereich von Umsätzen aus, markiert der Browser den Text dazwischen nicht mehr mit.
+- **Summe der Auswahl:** Die Auswahlleiste der Umsatzliste zeigt neben der Anzahl die Summe der ausgewählten
+  Beträge, beides in einer Zeile.
+- **Auswahlleiste neben den Details:** Stehen die Details als Seitenleiste rechts neben der Liste, liegt die
+  Auswahlleiste mittig im Platz links davon und nicht mehr teils über den Details.
 
 ### Änderungen an der API
 
