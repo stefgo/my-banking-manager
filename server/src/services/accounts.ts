@@ -174,6 +174,7 @@ interface AccountRow extends AccountInfoColumns {
     closed_on: string | null;
     iban: string | null;
     card_number: string | null;
+    currency: string;
     opening_balance: number | null;
     created_at: string;
     accepts_counters: number;
@@ -206,7 +207,7 @@ export function requireCounterTarget(db: Db, id: number): AccountRow {
 // bank booked after its newest balance (first seen later, by a fetch without a balance) is not in
 // it until a fetch brings a balance again; `later_*` counts it for the hint at the account.
 const ACCOUNT_SELECT = `
-    SELECT a.*, b.balance, b.opening_balance AS opening, b.pending_sum, b.pending_count, b.transaction_count AS tx_count,
+    SELECT a.*, b.balance, b.pending_sum, b.pending_count, b.transaction_count AS tx_count,
         p.day AS bp_day, p.fetched_at AS bp_fetched_at,
         (SELECT COUNT(*) FROM transaction_records r WHERE r.account_id = a.id AND r.source = 'bank' AND r.status = 'booked' AND r.first_seen_at > p.fetched_at) AS later_count,
         (SELECT COALESCE(SUM(r.amount), 0) FROM transaction_records r WHERE r.account_id = a.id AND r.source = 'bank' AND r.status = 'booked' AND r.first_seen_at > p.fetched_at) AS later_sum
@@ -216,7 +217,6 @@ const ACCOUNT_SELECT = `
 
 type AccountSelectRow = AccountRow & {
     balance: number;
-    opening: number | null;
     pending_sum: number;
     pending_count: number;
     tx_count: number;
@@ -239,8 +239,8 @@ const toAccount = (r: AccountSelectRow, unproven = 0): Account => ({
     closedOn: r.closed_on,
     iban: r.iban,
     cardNumber: r.card_number,
-    currency: "EUR",
-    openingBalance: r.opening,
+    currency: r.currency,
+    openingBalance: r.opening_balance,
     balance: r.balance,
     pendingSum: r.pending_sum,
     pendingCount: r.pending_count,

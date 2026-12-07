@@ -17,17 +17,32 @@ export const RULE_DOCUMENT_VERSION = 1;
 // The values were checked when the rule was saved; reading takes them as they are
 export const RuleDocument = z.strictObject({
     name: z.string(),
-    query: z.string(),
+    query: z.string().describe("Search syntax of the transaction list"),
     categoryId: Id.nullable(),
-    /** null: every account; then without groups. */
-    accountIds: z.array(Id).nullable(),
-    groupIds: z.array(Id),
+    accountIds: z.array(Id).nullable().describe("null: all accounts, then without groups. Empty together with groupIds only when everything chosen was deleted"),
+    groupIds: z.array(Id).describe("Account groups the rule applies in as well, each with the groups below it"),
     extracts: z.array(RuleExtract),
     edits: z.array(RuleEdit),
-    link: z.strictObject({ query: z.string() }).nullable(),
-    create: z.strictObject({ accountId: Id, matchQuery: z.string().nullable() }).nullable(),
+    link: z.strictObject({ query: z.string().describe("Search for the other side") }).nullable().describe("null: the rule links nothing"),
+    create: z
+        .strictObject({
+            accountId: Id.describe("Account the counter booking goes to"),
+            matchQuery: z.string().nullable().describe("Search for the payment the booking paid; null: none"),
+        })
+        .nullable()
+        .describe("null: the rule makes no counter booking"),
 });
 export type RuleDocument = z.infer<typeof RuleDocument>;
+
+/** A rule as the API gives it: its document, its place and state, and what it hits today. */
+export const Rule = RuleDocument.extend({
+    id: Id,
+    position: z.number().int(),
+    active: z.boolean(),
+    hits: z.number().int().describe("Bookings the rule hits"),
+    wins: z.number().int().describe("Bookings where it is the first active rule that hits"),
+});
+export type Rule = z.infer<typeof Rule>;
 
 const sortedIds = (ids: readonly number[]): number[] => [...new Set(ids)].sort((a, b) => a - b);
 

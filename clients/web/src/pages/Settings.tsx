@@ -196,7 +196,7 @@ function ImportsTab() {
                             <b>{i.fileName}</b>
                             <small>
                                 {accounts.find((a) => a.id === i.accountId)?.name ?? "gelöschtes Konto"} · {dateTime(i.importedAt)}
-                                {i.userName ? ` · ${i.userName}` : ""} · {i.imported} neu, {i.skipped} übersprungen
+                                {i.createdByName ? ` · ${i.createdByName}` : ""} · {i.imported} neu, {i.skipped} übersprungen
                                 {i.remaining !== i.imported ? ` · ${i.remaining} noch vorhanden` : ""}
                             </small>
                         </span>

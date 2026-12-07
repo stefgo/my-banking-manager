@@ -846,7 +846,7 @@ export const rules: Rule[] = parsedRules.map((r, i) => ({
     extracts: r.actions?.extracts ?? [],
     edits: r.actions?.edits ?? [],
     link: r.actions?.link ? { query: r.actions.link } : null,
-    create: r.actions?.create ? { accountId: r.actions.create } : null,
+    create: r.actions?.create ? { accountId: r.actions.create, matchQuery: null } : null,
     position: i,
     active: true,
     hits: transactions.filter((t) => matchTxQuery(r.node, targetOf(t))).length,
@@ -1251,7 +1251,7 @@ export const transferAccounts = [
 const transfer1 = (id: number, date: string, payeeName: string, payeeIban: string, amount: number, remittance: string, extra: object = {}) => ({
     id,
     accountId: GIRO,
-    createdBy: "Alex",
+    createdByName: "Alex",
     mine: true,
     payeeName,
     payeeIban,
@@ -1288,7 +1288,7 @@ export const transfers = [
         bankOrderId: "TU-5",
         bankMessage: "Auftrag zur Ausführung vorgemerkt.",
     }),
-    transfer1(3, "2026-11-03", "Kita Sonnenschein", "DE13500105179211312312", 6500, "Essensgeld November", { createdBy: "Sam", mine: false }),
+    transfer1(3, "2026-11-03", "Kita Sonnenschein", "DE13500105179211312312", 6500, "Essensgeld November", { createdByName: "Sam", mine: false }),
     transfer1(2, "2026-10-21", "Mia Muster", "DE44500105179438371294", 3200, "Konzertkarte", { vop: { result: "close_match", payeeName: "Mia Mustermann", reason: null, explanation: "", structured: false } }),
     transfer1(1, "2026-10-02", "Zahnarztpraxis Dr. Lächeln", "DE06500105178386297562", 8915, "Rechnung 2026-0912"),
 ];
@@ -1430,7 +1430,7 @@ export const importPreview: ImportPreview = {
 };
 
 export const imports = [
-    { id: 1, accountId: CASH, fileName: "kassenbuch-2026.csv", importedAt: at("2026-05-02", "17:52:00"), userName: "Alex", rows: 48, imported: 46, skipped: 2, remaining: 45, deleted: 1 },
+    { id: 1, accountId: CASH, fileName: "kassenbuch-2026.csv", importedAt: at("2026-05-02", "17:52:00"), createdByName: "Alex", rows: 48, imported: 46, skipped: 2, remaining: 45, deleted: 1 },
 ];
 
 const ACTIVITY: [string, string, string, string | null, string | null][] = [

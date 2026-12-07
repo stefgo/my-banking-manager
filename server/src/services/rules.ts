@@ -11,13 +11,13 @@ import {
     evaluateRules,
     madeInMbm,
     normalizeRuleDocument,
+    type RuleDocument,
     type Rule,
     type RuleBooking,
     type RuleChangeField,
     ruleConditionHits,
     type RuleCounterMatch,
     type RuleCreateDefinition,
-    type RuleDefinition,
     type RuleEdit,
     type RuleExtract,
     type RuleFieldChange,
@@ -45,17 +45,8 @@ import { paidOf } from "./linkstore.js";
 import { insertRule, readRules, removeRule, saveRule, searchesPayment, setRuleActive, setRulePositions } from "./rulestore.js";
 import { createCounterByRule, linkBookings, linkPaid } from "./transactions.js";
 
-export interface StoredRule extends RuleDefinition {
-    name: string;
-    position: number;
-    active: boolean;
-    extracts: RuleExtract[];
-    edits: RuleEdit[];
-    link: RuleLinkDefinition | null;
-    create: RuleCreateDefinition | null;
-    accountIds: number[] | null;
-    groupIds: number[];
-}
+/** A rule as stored: its document, with its id, place and state. */
+export type StoredRule = RuleDocument & { id: number; position: number; active: boolean };
 
 export type StoredResult = RuleResult<StoredRule>;
 

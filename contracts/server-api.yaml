@@ -3917,14 +3917,14 @@ paths:
                         - "null"
                     currency:
                       type: string
-                      const: EUR
+                      description: "Currency of the account (ISO 4217): as the bank reports it, EUR for an offline account"
                     openingBalance:
                       anyOf:
                         - type: integer
                           minimum: -9007199254740991
                           maximum: 9007199254740991
                         - type: "null"
-                      description: Balance before the first booking (offline accounts)
+                      description: "Offline account: the balance before the first booking, as set by the user; null for a bank account, whose balance comes from the bank"
                     balance:
                       type: integer
                       minimum: -9007199254740991
@@ -4346,14 +4346,14 @@ paths:
                       - "null"
                   currency:
                     type: string
-                    const: EUR
+                    description: "Currency of the account (ISO 4217): as the bank reports it, EUR for an offline account"
                   openingBalance:
                     anyOf:
                       - type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
                       - type: "null"
-                    description: Balance before the first booking (offline accounts)
+                    description: "Offline account: the balance before the first booking, as set by the user; null for a bank account, whose balance comes from the bank"
                   balance:
                     type: integer
                     minimum: -9007199254740991
@@ -4827,14 +4827,14 @@ paths:
                       - "null"
                   currency:
                     type: string
-                    const: EUR
+                    description: "Currency of the account (ISO 4217): as the bank reports it, EUR for an offline account"
                   openingBalance:
                     anyOf:
                       - type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
                       - type: "null"
-                    description: Balance before the first booking (offline accounts)
+                    description: "Offline account: the balance before the first booking, as set by the user; null for a bank account, whose balance comes from the bank"
                   balance:
                     type: integer
                     minimum: -9007199254740991
@@ -5193,14 +5193,14 @@ paths:
                       - "null"
                   currency:
                     type: string
-                    const: EUR
+                    description: "Currency of the account (ISO 4217): as the bank reports it, EUR for an offline account"
                   openingBalance:
                     anyOf:
                       - type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
                       - type: "null"
-                    description: Balance before the first booking (offline accounts)
+                    description: "Offline account: the balance before the first booking, as set by the user; null for a bank account, whose balance comes from the bank"
                   balance:
                     type: integer
                     minimum: -9007199254740991
@@ -5511,14 +5511,14 @@ paths:
                       - "null"
                   currency:
                     type: string
-                    const: EUR
+                    description: "Currency of the account (ISO 4217): as the bank reports it, EUR for an offline account"
                   openingBalance:
                     anyOf:
                       - type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
                       - type: "null"
-                    description: Balance before the first booking (offline accounts)
+                    description: "Offline account: the balance before the first booking, as set by the user; null for a bank account, whose balance comes from the bank"
                   balance:
                     type: integer
                     minimum: -9007199254740991
@@ -14973,10 +14973,6 @@ paths:
                 items:
                   type: object
                   properties:
-                    id:
-                      type: integer
-                      exclusiveMinimum: 0
-                      maximum: 9007199254740991
                     name:
                       type: string
                     query:
@@ -14996,7 +14992,7 @@ paths:
                             exclusiveMinimum: 0
                             maximum: 9007199254740991
                         - type: "null"
-                      description: "null: all accounts. Empty together with groupIds only when everything chosen was deleted"
+                      description: "null: all accounts, then without groups. Empty together with groupIds only when everything chosen was deleted"
                     groupIds:
                       type: array
                       items:
@@ -15014,16 +15010,40 @@ paths:
                         $ref: "#/components/schemas/RuleEdit"
                     link:
                       anyOf:
-                        - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the only other booking its search finds'
-                          $ref: "#/components/schemas/RuleLink"
+                        - type: object
+                          properties:
+                            query:
+                              type: string
+                              description: Search for the other side
+                          required:
+                            - query
+                          additionalProperties: false
                         - type: "null"
                       description: "null: the rule links nothing"
                     create:
                       anyOf:
-                        - description: 'The action "Gegenbuchung anlegen": books the opposite amount of the booking the rule wins in this account and links the two'
-                          $ref: "#/components/schemas/RuleCreate"
+                        - type: object
+                          properties:
+                            accountId:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                              description: Account the counter booking goes to
+                            matchQuery:
+                              description: "Search for the payment the booking paid; null: none"
+                              type:
+                                - string
+                                - "null"
+                          required:
+                            - accountId
+                            - matchQuery
+                          additionalProperties: false
                         - type: "null"
                       description: "null: the rule makes no counter booking"
+                    id:
+                      type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
                     position:
                       type: integer
                       minimum: -9007199254740991
@@ -15041,7 +15061,6 @@ paths:
                       maximum: 9007199254740991
                       description: Bookings where it is the first active rule that hits
                   required:
-                    - id
                     - name
                     - query
                     - categoryId
@@ -15051,6 +15070,7 @@ paths:
                     - edits
                     - link
                     - create
+                    - id
                     - position
                     - active
                     - hits
@@ -15152,10 +15172,6 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: integer
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
                   name:
                     type: string
                   query:
@@ -15175,7 +15191,7 @@ paths:
                           exclusiveMinimum: 0
                           maximum: 9007199254740991
                       - type: "null"
-                    description: "null: all accounts. Empty together with groupIds only when everything chosen was deleted"
+                    description: "null: all accounts, then without groups. Empty together with groupIds only when everything chosen was deleted"
                   groupIds:
                     type: array
                     items:
@@ -15193,16 +15209,40 @@ paths:
                       $ref: "#/components/schemas/RuleEdit"
                   link:
                     anyOf:
-                      - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the only other booking its search finds'
-                        $ref: "#/components/schemas/RuleLink"
+                      - type: object
+                        properties:
+                          query:
+                            type: string
+                            description: Search for the other side
+                        required:
+                          - query
+                        additionalProperties: false
                       - type: "null"
                     description: "null: the rule links nothing"
                   create:
                     anyOf:
-                      - description: 'The action "Gegenbuchung anlegen": books the opposite amount of the booking the rule wins in this account and links the two'
-                        $ref: "#/components/schemas/RuleCreate"
+                      - type: object
+                        properties:
+                          accountId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                            description: Account the counter booking goes to
+                          matchQuery:
+                            description: "Search for the payment the booking paid; null: none"
+                            type:
+                              - string
+                              - "null"
+                        required:
+                          - accountId
+                          - matchQuery
+                        additionalProperties: false
                       - type: "null"
                     description: "null: the rule makes no counter booking"
+                  id:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
                   position:
                     type: integer
                     minimum: -9007199254740991
@@ -15220,7 +15260,6 @@ paths:
                     maximum: 9007199254740991
                     description: Bookings where it is the first active rule that hits
                 required:
-                  - id
                   - name
                   - query
                   - categoryId
@@ -15230,6 +15269,7 @@ paths:
                   - edits
                   - link
                   - create
+                  - id
                   - position
                   - active
                   - hits
@@ -15324,10 +15364,6 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: integer
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
                   name:
                     type: string
                   query:
@@ -15347,7 +15383,7 @@ paths:
                           exclusiveMinimum: 0
                           maximum: 9007199254740991
                       - type: "null"
-                    description: "null: all accounts. Empty together with groupIds only when everything chosen was deleted"
+                    description: "null: all accounts, then without groups. Empty together with groupIds only when everything chosen was deleted"
                   groupIds:
                     type: array
                     items:
@@ -15365,16 +15401,40 @@ paths:
                       $ref: "#/components/schemas/RuleEdit"
                   link:
                     anyOf:
-                      - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the only other booking its search finds'
-                        $ref: "#/components/schemas/RuleLink"
+                      - type: object
+                        properties:
+                          query:
+                            type: string
+                            description: Search for the other side
+                        required:
+                          - query
+                        additionalProperties: false
                       - type: "null"
                     description: "null: the rule links nothing"
                   create:
                     anyOf:
-                      - description: 'The action "Gegenbuchung anlegen": books the opposite amount of the booking the rule wins in this account and links the two'
-                        $ref: "#/components/schemas/RuleCreate"
+                      - type: object
+                        properties:
+                          accountId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                            description: Account the counter booking goes to
+                          matchQuery:
+                            description: "Search for the payment the booking paid; null: none"
+                            type:
+                              - string
+                              - "null"
+                        required:
+                          - accountId
+                          - matchQuery
+                        additionalProperties: false
                       - type: "null"
                     description: "null: the rule makes no counter booking"
+                  id:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
                   position:
                     type: integer
                     minimum: -9007199254740991
@@ -15392,7 +15452,6 @@ paths:
                     maximum: 9007199254740991
                     description: Bookings where it is the first active rule that hits
                 required:
-                  - id
                   - name
                   - query
                   - categoryId
@@ -15402,6 +15461,7 @@ paths:
                   - edits
                   - link
                   - create
+                  - id
                   - position
                   - active
                   - hits
@@ -16887,7 +16947,8 @@ paths:
                     importedAt:
                       type: string
                       description: ISO 8601 date and time
-                    userName:
+                    createdByName:
+                      description: Who imported the file; null once the user is deleted
                       type:
                         - string
                         - "null"
@@ -16918,7 +16979,7 @@ paths:
                     - accountId
                     - fileName
                     - importedAt
-                    - userName
+                    - createdByName
                     - rows
                     - imported
                     - skipped
@@ -23164,8 +23225,9 @@ paths:
                     type: integer
                     exclusiveMinimum: 0
                     maximum: 9007199254740991
-                  createdBy:
+                  createdByName:
                     type: string
+                    description: Who started it; stays when the user is deleted
                   mine:
                     type: boolean
                   payeeName:
@@ -23402,7 +23464,7 @@ paths:
                 required:
                   - id
                   - accountId
-                  - createdBy
+                  - createdByName
                   - mine
                   - payeeName
                   - payeeIban
@@ -23476,8 +23538,9 @@ paths:
                       type: integer
                       exclusiveMinimum: 0
                       maximum: 9007199254740991
-                    createdBy:
+                    createdByName:
                       type: string
+                      description: Who started it; stays when the user is deleted
                     mine:
                       type: boolean
                     payeeName:
@@ -23714,7 +23777,7 @@ paths:
                   required:
                     - id
                     - accountId
-                    - createdBy
+                    - createdByName
                     - mine
                     - payeeName
                     - payeeIban
@@ -23779,8 +23842,9 @@ paths:
                     type: integer
                     exclusiveMinimum: 0
                     maximum: 9007199254740991
-                  createdBy:
+                  createdByName:
                     type: string
+                    description: Who started it; stays when the user is deleted
                   mine:
                     type: boolean
                   payeeName:
@@ -24017,7 +24081,7 @@ paths:
                 required:
                   - id
                   - accountId
-                  - createdBy
+                  - createdByName
                   - mine
                   - payeeName
                   - payeeIban
@@ -24082,8 +24146,9 @@ paths:
                     type: integer
                     exclusiveMinimum: 0
                     maximum: 9007199254740991
-                  createdBy:
+                  createdByName:
                     type: string
+                    description: Who started it; stays when the user is deleted
                   mine:
                     type: boolean
                   payeeName:
@@ -24320,7 +24385,7 @@ paths:
                 required:
                   - id
                   - accountId
-                  - createdBy
+                  - createdByName
                   - mine
                   - payeeName
                   - payeeIban
@@ -24398,8 +24463,9 @@ paths:
                     type: integer
                     exclusiveMinimum: 0
                     maximum: 9007199254740991
-                  createdBy:
+                  createdByName:
                     type: string
+                    description: Who started it; stays when the user is deleted
                   mine:
                     type: boolean
                   payeeName:
@@ -24636,7 +24702,7 @@ paths:
                 required:
                   - id
                   - accountId
-                  - createdBy
+                  - createdByName
                   - mine
                   - payeeName
                   - payeeIban
@@ -24701,8 +24767,9 @@ paths:
                     type: integer
                     exclusiveMinimum: 0
                     maximum: 9007199254740991
-                  createdBy:
+                  createdByName:
                     type: string
+                    description: Who started it; stays when the user is deleted
                   mine:
                     type: boolean
                   payeeName:
@@ -24939,7 +25006,7 @@ paths:
                 required:
                   - id
                   - accountId
-                  - createdBy
+                  - createdByName
                   - mine
                   - payeeName
                   - payeeIban
@@ -25095,8 +25162,9 @@ paths:
                     type: integer
                     exclusiveMinimum: 0
                     maximum: 9007199254740991
-                  createdBy:
+                  createdByName:
                     type: string
+                    description: Who started it; stays when the user is deleted
                   mine:
                     type: boolean
                   payeeName:
@@ -25333,7 +25401,7 @@ paths:
                 required:
                   - id
                   - accountId
-                  - createdBy
+                  - createdByName
                   - mine
                   - payeeName
                   - payeeIban
@@ -25423,8 +25491,9 @@ paths:
                     type: integer
                     exclusiveMinimum: 0
                     maximum: 9007199254740991
-                  createdBy:
+                  createdByName:
                     type: string
+                    description: Who started it; stays when the user is deleted
                   mine:
                     type: boolean
                   payeeName:
@@ -25661,7 +25730,7 @@ paths:
                 required:
                   - id
                   - accountId
-                  - createdBy
+                  - createdByName
                   - mine
                   - payeeName
                   - payeeIban

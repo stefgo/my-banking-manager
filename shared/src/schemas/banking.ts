@@ -116,8 +116,8 @@ export const Account = z.object({
     closedOn: IsoDate.nullable().describe("Closed account: the day from which it no longer counts in any balance and is not fetched; null: open"),
     iban: z.string().nullable(),
     cardNumber: z.string().nullable().describe("Card number of a credit card"),
-    currency: z.literal("EUR"),
-    openingBalance: Cents.nullable().describe("Balance before the first booking (offline accounts)"),
+    currency: z.string().describe("Currency of the account (ISO 4217): as the bank reports it, EUR for an offline account"),
+    openingBalance: Cents.nullable().describe("Offline account: the balance before the first booking, as set by the user; null for a bank account, whose balance comes from the bank"),
     balance: Cents.describe("Current balance, pending bookings included"),
     pendingSum: Cents,
     pendingCount: z.number().int(),
@@ -785,24 +785,6 @@ const RuleName = z.string().trim().max(80, "Name: höchstens 80 Zeichen");
 const RuleAccounts = z.array(Id).max(500).nullable();
 const RuleGroups = z.array(Id).max(500);
 
-export const Rule = z.object({
-    id: Id,
-    name: z.string(),
-    query: z.string().describe("Search syntax of the transaction list"),
-    categoryId: Id.nullable(),
-    accountIds: z.array(Id).nullable().describe("null: all accounts. Empty together with groupIds only when everything chosen was deleted"),
-    groupIds: z.array(Id).describe("Account groups the rule applies in as well, each with the groups below it"),
-    extracts: z.array(RuleExtract),
-    edits: z.array(RuleEdit),
-    link: RuleLink.nullable().describe("null: the rule links nothing"),
-    create: RuleCreate.nullable().describe("null: the rule makes no counter booking"),
-    position: z.number().int(),
-    active: z.boolean(),
-    hits: z.number().int().describe("Bookings the rule hits"),
-    wins: z.number().int().describe("Bookings where it is the first active rule that hits"),
-});
-export type Rule = z.infer<typeof Rule>;
-
 const checkRuleScope = (v: { accountIds?: number[] | null; groupIds?: number[] }, ctx: z.RefinementCtx) => {
     if (v.accountIds === undefined || v.groupIds === undefined) return;
     if (v.accountIds === null && v.groupIds.length) ctx.addIssue({ code: "custom", path: ["groupIds"], message: "Alle Konten und einzelne Gruppen schließen sich aus" });
@@ -1189,7 +1171,7 @@ export const ImportRecord = z.object({
     accountId: Id,
     fileName: z.string(),
     importedAt: Timestamp,
-    userName: z.string().nullable(),
+    createdByName: z.string().nullable().describe("Who imported the file; null once the user is deleted"),
     rows: z.number().int(),
     imported: z.number().int(),
     skipped: z.number().int(),

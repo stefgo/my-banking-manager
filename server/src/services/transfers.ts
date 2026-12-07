@@ -187,7 +187,7 @@ const recurrenceOf = (r: TransferRow): ConnectorRecurrence | null =>
 const toApi = (r: TransferRow, userId: number, challenge: ConnectorChallenge | null): Transfer => ({
     id: r.id,
     accountId: r.account_id,
-    createdBy: r.created_by_name,
+    createdByName: r.created_by_name,
     mine: r.created_by === userId,
     payeeName: r.payee_name,
     payeeIban: r.payee_iban,

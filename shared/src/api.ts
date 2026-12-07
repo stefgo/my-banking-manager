@@ -11,6 +11,7 @@ import * as K from "./schemas/bankaccess.js";
 import * as O from "./schemas/orders.js";
 import * as T from "./schemas/transfers.js";
 import * as F from "./schemas/funding.js";
+import { Rule } from "./ruleDocument.js";
 
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -147,9 +148,9 @@ export const routes = {
     deleteCategory: r({ method: "DELETE", path: "/api/categories/:id", summary: "Delete a category; its bookings move to `moveTo` or lose their category", tag: "Categories", access: "user", params: IdParam, query: B.DeleteCategoryQuery, response: Ok }),
     moveCategory: r({ method: "POST", path: "/api/categories/move", summary: "Move a category in the tree", tag: "Categories", access: "user", body: B.MoveCategoryRequest, response: Ok }),
     moveUncategorized: r({ method: "POST", path: "/api/categories/uncategorized/move", summary: "Move \"Ohne Kategorie\" in the tree", tag: "Categories", access: "user", body: B.MoveUncategorizedRequest, response: Ok }),
-    listRules: r({ method: "GET", path: "/api/rules", summary: "Rules in the order they are tried", tag: "Categories", access: "user", response: List(B.Rule) }),
-    createRule: r({ method: "POST", path: "/api/rules", summary: "Add a rule", tag: "Categories", access: "user", body: B.CreateRuleRequest, response: B.Rule }),
-    updateRule: r({ method: "PATCH", path: "/api/rules/:id", summary: "Change a rule", tag: "Categories", access: "user", params: IdParam, body: B.UpdateRuleRequest, response: B.Rule }),
+    listRules: r({ method: "GET", path: "/api/rules", summary: "Rules in the order they are tried", tag: "Categories", access: "user", response: List(Rule) }),
+    createRule: r({ method: "POST", path: "/api/rules", summary: "Add a rule", tag: "Categories", access: "user", body: B.CreateRuleRequest, response: Rule }),
+    updateRule: r({ method: "PATCH", path: "/api/rules/:id", summary: "Change a rule", tag: "Categories", access: "user", params: IdParam, body: B.UpdateRuleRequest, response: Rule }),
     deleteRule: r({ method: "DELETE", path: "/api/rules/:id", summary: "Delete a rule", tag: "Categories", access: "user", params: IdParam, response: Ok }),
     orderRules: r({ method: "PUT", path: "/api/rules/order", summary: "Reorder the rules", tag: "Categories", access: "user", body: B.OrderRulesRequest, response: Ok }),
     testRule: r({ method: "POST", path: "/api/rules/test", summary: "Try a rule draft on the stored bookings; writes nothing", tag: "Categories", access: "user", body: B.TestRuleRequest, response: B.RuleTestResult }),

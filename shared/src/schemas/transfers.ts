@@ -46,7 +46,7 @@ export const Transfer = z.object({
     id: Id,
     accountId: Id,
     /** Name of the user who started it. */
-    createdBy: z.string(),
+    createdByName: z.string().describe("Who started it; stays when the user is deleted"),
     /** Started by the signed-in user: only they can confirm, approve or cancel it. */
     mine: z.boolean(),
     payeeName: z.string(),
