@@ -9,35 +9,26 @@
 
 import { evaluateRules, matchTxQuery, type CompiledRule, type RuleBooking, type RuleCounterSide, type RuleResult, type TxQueryRef } from "@mbm/shared";
 import type { Db } from "../db/database.js";
-import type { BookingRow } from "./rules.js";
-import { BANK_DAY, LINK_CANDIDATE } from "./transactions.js";
-
-export interface PoolRow extends BookingRow {
-    id: number;
-    bank_date: string;
-}
+import { readBookings, type Booking } from "./bookingview.js";
+import type { RuleBookingInput } from "./rules.js";
+import { LINK_CANDIDATE } from "./transactions.js";
 
 /** The bookings that can be linked, prepared for the rules and the searches. */
 export interface LinkPool {
-    rows: ReadonlyMap<number, PoolRow>;
+    rows: ReadonlyMap<number, Booking>;
     bookings: ReadonlyMap<number, RuleBooking>;
     /** By signed amount. */
-    byAmount: ReadonlyMap<number, PoolRow[]>;
+    byAmount: ReadonlyMap<number, Booking[]>;
 }
 
-const POOL_SELECT = `SELECT t.id, t.account_id, t.booking_date, ${BANK_DAY} AS bank_date, t.amount, t.counterparty_name, t.ultimate_party, t.counterparty_iban,
-    t.remittance, t.booking_text, t.reference, t.mandate_id, t.creditor_id, NULL AS category_id FROM transactions_full t WHERE ${LINK_CANDIDATE}`;
-
 /** The bookings that can be linked; with `amounts` only those of these amounts, either sign; never those in `exclude`. */
-export function linkPool(db: Db, book: (row: BookingRow) => RuleBooking, amounts?: readonly number[], exclude: ReadonlySet<number> = new Set()): LinkPool {
-    const rows = (
-        amounts
-            ? db.prepare(`${POOL_SELECT} AND abs(t.amount) IN (SELECT value FROM json_each(?)) ORDER BY t.id`).all(JSON.stringify(amounts))
-            : db.prepare(`${POOL_SELECT} ORDER BY t.id`).all()
-    ) as PoolRow[];
-    const byId = new Map<number, PoolRow>();
+export function linkPool(db: Db, book: (b: RuleBookingInput) => RuleBooking, amounts?: readonly number[], exclude: ReadonlySet<number> = new Set()): LinkPool {
+    const rows = amounts
+        ? readBookings(db, { where: `${LINK_CANDIDATE} AND abs(t.amount) IN (SELECT value FROM json_each(?))` }, JSON.stringify(amounts))
+        : readBookings(db, { where: LINK_CANDIDATE });
+    const byId = new Map<number, Booking>();
     const bookings = new Map<number, RuleBooking>();
-    const byAmount = new Map<number, PoolRow[]>();
+    const byAmount = new Map<number, Booking[]>();
     for (const r of rows) {
         if (exclude.has(r.id)) continue;
         byId.set(r.id, r);
@@ -50,8 +41,8 @@ export function linkPool(db: Db, book: (row: BookingRow) => RuleBooking, amounts
 }
 
 /** The bookings of the pool the link of `result` finds for booking `b`: opposite amount, then its search. */
-export function findOthers(pool: LinkPool, b: { id: number; account_id: number; amount: number; bank_date: string }, link: NonNullable<RuleResult["link"]>): number[] {
-    const ref: TxQueryRef = { amount: b.amount, date: b.bank_date, accountId: b.account_id, values: link.values };
+export function findOthers(pool: LinkPool, b: Pick<Booking, "id" | "accountId" | "amount" | "recordDate">, link: NonNullable<RuleResult["link"]>): number[] {
+    const ref: TxQueryRef = { amount: b.amount, date: b.recordDate, accountId: b.accountId, values: link.values };
     return (pool.byAmount.get(-b.amount) ?? []).filter((c) => c.id !== b.id && matchTxQuery(link.node, pool.bookings.get(c.id)!.target, ref)).map((c) => c.id);
 }
 
@@ -105,14 +96,14 @@ export function surePairs(finds: ReadonlyMap<number, RuleFind>): RulePair[] {
     return out;
 }
 
-/** A booking of the pool as the rule form and a rule run show the other side. */
-export function counterSide(row: PoolRow): RuleCounterSide {
+/** A booking as the rule form and a rule run show the other side. */
+export function counterSide(b: Booking): RuleCounterSide {
     return {
-        transactionId: row.id,
-        accountId: row.account_id,
-        bookingDate: row.booking_date,
-        amount: row.amount,
-        counterparty: row.ultimate_party || row.counterparty_name,
-        remittance: row.remittance,
+        transactionId: b.id,
+        accountId: b.accountId,
+        bookingDate: b.bookingDate,
+        amount: b.amount,
+        counterparty: b.ultimateParty || b.counterpartyName,
+        remittance: b.remittance,
     };
 }

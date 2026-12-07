@@ -15,30 +15,14 @@ export const HAS_COUNTER = "Dieser Umsatz hat schon eine Gegenbuchung.";
 /** SQL: link `l` is the pair of booking `alias`. */
 const pairOf = (l: string, alias: string) => `${l}.kind = 'counter' AND (${l}.from_id = ${alias}.id OR ${l}.to_id = ${alias}.id)`;
 
-/** SQL: joins the pair of booking `alias` as `l`, where it has one (at most one row). */
-export const counterJoin = (alias: string, l: string): string => `LEFT JOIN transaction_links ${l} ON ${pairOf(l, alias)}`;
-
-/** SQL: the other side of booking `alias` in pair `l` from `counterJoin`; null without one. */
-export const partnerIn = (alias: string, l: string): string => `CASE WHEN ${l}.from_id = ${alias}.id THEN ${l}.to_id ELSE ${l}.from_id END`;
-
-/**
- * SQL: the columns transactions had for a pair, for booking `alias` with its pair joined as `l`:
- * counter_transaction_id, counter_created (MBM made this side), counter_auto (MBM or a rule linked
- * two bookings that were there), counter_rule_id, counter_edited and partner_created.
- */
-export const counterColumns = (alias: string, l: string): string =>
-    `${partnerIn(alias, l)} AS counter_transaction_id, COALESCE(${l}.created = 1 AND ${l}.from_id = ${alias}.id, 0) AS counter_created,
-     COALESCE(${l}.origin = 'auto' OR (${l}.origin = 'rule' AND ${l}.created = 0), 0) AS counter_auto, ${l}.rule_id AS counter_rule_id, COALESCE(${l}.edited, 0) AS counter_edited,
-     CASE WHEN ${l}.id IS NULL THEN NULL ELSE ${l}.created = 1 AND ${l}.to_id = ${alias}.id END AS partner_created`;
+/** SQL: the other side of booking `alias` in pair `l`. */
+const partnerIn = (alias: string, l: string): string => `CASE WHEN ${l}.from_id = ${alias}.id THEN ${l}.to_id ELSE ${l}.from_id END`;
 
 /** SQL: the other side of the pair of booking `alias`; null without one. */
 export const counterOf = (alias: string): string => `(SELECT ${partnerIn(alias, "l_c")} FROM transaction_links l_c WHERE ${pairOf("l_c", alias)})`;
 
 /** SQL: booking `alias` is in no pair. */
 export const noCounter = (alias: string): string => `NOT EXISTS (SELECT 1 FROM transaction_links l_c WHERE ${pairOf("l_c", alias)})`;
-
-/** SQL: booking `alias` is the side of its pair that MBM made. */
-export const madeByMbm = (alias: string): string => `EXISTS (SELECT 1 FROM transaction_links l_m WHERE l_m.kind = 'counter' AND l_m.from_id = ${alias}.id AND l_m.created = 1)`;
 
 /** SQL: the booking return `alias` gave back; null for any other booking. */
 export const returnOf = (alias: string): string => `(SELECT l_r.to_id FROM transaction_links l_r WHERE l_r.kind = 'return' AND l_r.from_id = ${alias}.id)`;

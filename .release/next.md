@@ -225,3 +225,6 @@ Nothing inside an HTML comment is published.
 - **Neue Anwendung bei Enable Banking:** Trägst du für einen PSD2-Zugang eine neue Anwendung ein, zeigt MBM
   bei den Konten keine Freigabe der alten Anwendung mehr an. Bisher stand dort weiter „Freigabe bis …“, obwohl
   diese Freigabe mit der neuen Anwendung nicht mehr gilt.
+- **Wer ausgeglichen hat:** „Von MBM ausgeglichen“ steht nur noch an einem Ausgleich, den MBM selbst gebucht
+  hat. Hast du eine abgelehnte oder erstattete Zahlung von Hand ausgeglichen, steht dort jetzt „Von dir
+  ausgeglichen“, bisher fälschlich „Von MBM ausgeglichen“.

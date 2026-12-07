@@ -28,6 +28,12 @@ interface Row {
 /** SQL: the name of rule `alias` as a link shows it, or its query when it has none. */
 export const ruleName = (alias: string): string => `COALESCE(NULLIF(json_extract(${alias}.definition, '$.name'), ''), json_extract(${alias}.definition, '$.query'))`;
 
+/** The name of every rule as a link shows it (`ruleName`), by id. */
+export function ruleNames(db: Db): Map<number, string> {
+    const rows = db.prepare(`SELECT r.id, ${ruleName("r")} AS name FROM rules r`).all() as { id: number; name: string | null }[];
+    return new Map(rows.flatMap((r) => (r.name === null ? [] : [[r.id, r.name] as [number, string]])));
+}
+
 /** SQL: rule `alias` makes counter bookings and searches the payment each paid ("Zahlung suchen"). */
 export const searchesPayment = (alias: string): string => `json_extract(${alias}.definition, '$.create.matchQuery') IS NOT NULL`;
 

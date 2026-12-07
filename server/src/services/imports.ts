@@ -227,18 +227,17 @@ function plan(db: Db, accountId: number, content: string, selection: ImportSelec
         const ruleResult = evaluateRules(
             rules,
             book({
-                account_id: accountId,
-                booking_date: r.date,
+                accountId,
+                bookingDate: r.date,
                 amount: r.amount,
-                counterparty_name: r.name,
-                ultimate_party: "",
-                counterparty_iban: r.iban,
+                counterpartyName: r.name,
+                ultimateParty: "",
+                counterpartyIban: r.iban,
                 remittance: r.purpose,
-                booking_text: r.bookingText,
+                bookingText: r.bookingText,
                 reference: r.reference,
-                mandate_id: r.mandateId,
-                creditor_id: r.creditorId,
-                category_id: null,
+                mandateId: r.mandateId,
+                creditorId: r.creditorId,
             }),
         );
         const fromFile = r.category ? categoryByName(categories, r.category, separator) : null;

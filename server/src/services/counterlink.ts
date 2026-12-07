@@ -13,8 +13,9 @@ import type { Db } from "../db/database.js";
 import { badRequest, conflict } from "../http/errors.js";
 import { accountsInScope } from "./accounts.js";
 import { cleanIban } from "./returns.js";
+import { readBookings } from "./bookingview.js";
 import { noCounter } from "./linkstore.js";
-import { BANK_DAY, LINK_CANDIDATE, linkCounter, LIVE, NOT_RETURNED } from "./transactions.js";
+import { BANK_DAY, LINK_CANDIDATE, linkBookings, LIVE, NOT_RETURNED } from "./transactions.js";
 
 export type LinkFeature = "reference" | "iban" | "amount";
 
@@ -242,46 +243,33 @@ export function extendedPairs(db: Db, days: number, taken: ReadonlySet<number>):
 
 // ---------- Stored bookings ----------
 
-interface Row {
-    id: number;
-    account_id: number;
-    account_iban: string | null;
-    amount: number;
-    date: string;
-    counterparty_name: string;
-    ultimate_party: string;
-    remittance: string;
-    counterparty_iban: string | null;
-    reference: string;
-}
-
 /**
- * The bookings that can be linked, as `linkCounter` accepts them, without returns and balance checks;
+ * The bookings that can be linked, as `linkBookings` accepts them, without returns and balance checks;
  * with `amounts` only those of these amounts, whatever their direction.
  */
 export function linkableBookings(db: Db, amounts?: readonly number[]): LinkBooking[] {
-    const rows = db
-        .prepare(
-            `SELECT t.id, t.account_id, a.iban AS account_iban, t.amount, t.bank_date AS date,
-                    t.counterparty_name, t.ultimate_party, t.remittance, t.counterparty_iban, t.reference
-             FROM transactions_full t JOIN accounts a ON a.id = t.account_id
-             WHERE ${noCounter("t")} AND t.status = 'booked' AND t.amount <> 0 AND t.${LIVE} AND t.is_return = 0
-               AND t.record_source <> 'adjustment' AND ${NOT_RETURNED}
-               ${amounts ? "AND abs(t.amount) IN (SELECT value FROM json_each(?))" : ""}
-             ORDER BY t.id`,
-        )
-        .all(...(amounts ? [JSON.stringify(amounts)] : [])) as Row[];
-    return rows.map((r) => ({
-        id: r.id,
-        accountId: r.account_id,
-        accountIban: r.account_iban,
-        amount: r.amount,
-        date: r.date,
-        counterparty: r.counterparty_name,
-        ultimateParty: r.ultimate_party,
-        remittance: r.remittance,
-        iban: r.counterparty_iban,
-        reference: r.reference,
+    const rows = readBookings<{ accountIban: string | null }>(
+        db,
+        {
+            columns: "a.iban AS accountIban",
+            joins: "JOIN accounts a ON a.id = t.account_id",
+            where: `${noCounter("t")} AND t.status = 'booked' AND t.amount <> 0 AND t.${LIVE} AND t.is_return = 0
+                AND t.record_source <> 'adjustment' AND ${NOT_RETURNED}
+                ${amounts ? "AND abs(t.amount) IN (SELECT value FROM json_each(?))" : ""}`,
+        },
+        ...(amounts ? [JSON.stringify(amounts)] : []),
+    );
+    return rows.map((b) => ({
+        id: b.id,
+        accountId: b.accountId,
+        accountIban: b.accountIban,
+        amount: b.amount,
+        date: b.recordDate,
+        counterparty: b.counterpartyName,
+        ultimateParty: b.ultimateParty,
+        remittance: b.remittance,
+        iban: b.counterpartyIban,
+        reference: b.reference,
     }));
 }
 
@@ -292,7 +280,7 @@ export function autoLinkCounters(db: Db, ids: readonly number[]): number {
     const asked = new Set(ids);
     // All of these amounts take part, so that a stored booking that fits better is not passed over
     const pairs = findPairs(linkableBookings(db, amounts)).sure.filter((p) => asked.has(p.outId) || asked.has(p.inId));
-    for (const p of pairs) linkCounter(db, p.outId, p.inId, true);
+    for (const p of pairs) linkBookings(db, p.outId, p.inId, "auto");
     return pairs.length;
 }
 
@@ -320,18 +308,11 @@ export interface LinkSelection {
     days?: number | undefined;
 }
 
-interface SideRow {
-    id: number;
-    account_id: number;
-    booking_date: string;
-    bank_date: string;
-    amount: number;
-    counterparty: string;
-    remittance: string;
-    counterparty_iban: string | null;
-    booking_text: string;
-    reference: string;
-    category_id: number | null;
+/** What a side of a pair shows besides the booking: the texts as the list shows them and the category of its largest share. */
+interface SideExtras {
+    shownCounterparty: string;
+    shownRemittance: string;
+    categoryId: number | null;
 }
 
 /** The pairs among all stored bookings with at least one side in the selection; writes nothing. */
@@ -341,32 +322,32 @@ export function planCounterLinks(db: Db, selection: LinkSelection): CounterLinkP
     const taken = new Set([...sure, ...ambiguous].flatMap((p) => [p.outId, p.inId]));
     const extended = selection.days ? extendedPairs(db, selection.days, taken) : [];
     const found = [...sure.map((p) => ({ ...p, sure: true })), ...[...ambiguous, ...extended].map((p) => ({ ...p, sure: false }))];
-    const rows = db
-        .prepare(
-            `SELECT t.id, t.account_id, t.booking_date, ${BANK_DAY} AS bank_date, t.amount, COALESCE(ec.value, NULLIF(t.ultimate_party, ''), t.counterparty_name) AS counterparty,
-                    COALESCE(er.value, t.remittance) AS remittance, t.counterparty_iban, t.booking_text, t.reference,
-                    (SELECT x.category_id FROM transaction_categories x WHERE x.transaction_id = t.id ORDER BY abs(x.amount) DESC, x.category_id LIMIT 1) AS category_id
-             FROM transactions_full t
-             LEFT JOIN transaction_edits ec ON ec.transaction_id = t.id AND ec.field = 'counterparty'
-             LEFT JOIN transaction_edits er ON er.transaction_id = t.id AND er.field = 'remittance'
-             WHERE t.id IN (SELECT value FROM json_each(?))`,
-        )
-        .all(JSON.stringify(found.flatMap((p) => [p.outId, p.inId]))) as SideRow[];
+    const rows = readBookings<SideExtras>(
+        db,
+        {
+            columns: `COALESCE(ec.value, NULLIF(t.ultimate_party, ''), t.counterparty_name) AS shownCounterparty, COALESCE(er.value, t.remittance) AS shownRemittance,
+                (SELECT x.category_id FROM transaction_categories x WHERE x.transaction_id = t.id ORDER BY abs(x.amount) DESC, x.category_id LIMIT 1) AS categoryId`,
+            joins: `LEFT JOIN transaction_edits ec ON ec.transaction_id = t.id AND ec.field = 'counterparty'
+                LEFT JOIN transaction_edits er ON er.transaction_id = t.id AND er.field = 'remittance'`,
+            where: "t.id IN (SELECT value FROM json_each(?))",
+        },
+        JSON.stringify(found.flatMap((p) => [p.outId, p.inId])),
+    );
     const sides = new Map(
-        rows.map((r): [number, CounterLinkSide] => [
-            r.id,
+        rows.map((b): [number, CounterLinkSide] => [
+            b.id,
             {
-                transactionId: r.id,
-                accountId: r.account_id,
-                bookingDate: r.booking_date,
-                bankDate: r.bank_date,
-                amount: r.amount,
-                counterparty: r.counterparty,
-                remittance: r.remittance,
-                iban: r.counterparty_iban,
-                bookingText: r.booking_text,
-                reference: knownReference(r.reference),
-                categoryId: r.category_id,
+                transactionId: b.id,
+                accountId: b.accountId,
+                bookingDate: b.bookingDate,
+                bankDate: b.recordDate,
+                amount: b.amount,
+                counterparty: b.shownCounterparty,
+                remittance: b.shownRemittance,
+                iban: b.counterpartyIban,
+                bookingText: b.bookingText,
+                reference: knownReference(b.reference),
+                categoryId: b.categoryId,
             },
         ]),
     );
@@ -399,6 +380,6 @@ export function commitCounterLinks(db: Db, input: ApplyLinks): number {
         if (used.has(id)) throw badRequest("Ein Umsatz steht in mehreren gewählten Paaren.");
         used.add(id);
     }
-    for (const p of pairs) linkCounter(db, p.out.transactionId, p.in.transactionId, true);
+    for (const p of pairs) linkBookings(db, p.out.transactionId, p.in.transactionId, "auto");
     return pairs.length;
 }

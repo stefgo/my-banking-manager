@@ -9,20 +9,7 @@
 import type { RuleCreateSkip } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { acceptsCounters } from "./accounts.js";
-import { NOT_RETURNED } from "./transactions.js";
-
-/** SQL for the selects of the rules: 1 when booking `t` is a linked return or was given back by one. */
-export const RETURNED = `NOT (${NOT_RETURNED})`;
-
-/** What the action looks at in a booking. */
-export interface CreateRow {
-    account_id: number;
-    booking_date: string;
-    amount: number;
-    status: "booked" | "pending";
-    counter_id: number | null;
-    returned: number;
-}
+import type { Booking } from "./bookingview.js";
 
 export interface CreateTarget {
     id: number;
@@ -39,13 +26,13 @@ export function createTargets(db: Db): (id: number) => CreateTarget | undefined 
 }
 
 /** Why booking `row` gets no counter booking in `target`; null when it gets one. */
-export function createSkip(row: CreateRow, target: CreateTarget | undefined): RuleCreateSkip | null {
+export function createSkip(b: Pick<Booking, "accountId" | "bookingDate" | "amount" | "status" | "counter" | "returned">, target: CreateTarget | undefined): RuleCreateSkip | null {
     if (!target || !acceptsCounters(target)) return "not_allowed";
-    if (row.counter_id !== null) return "has_counter";
-    if (row.status !== "booked") return "pending";
-    if (row.amount === 0) return "zero";
-    if (row.returned === 1) return "returned";
-    if (target.id === row.account_id) return "same_account";
-    if (target.closed_on !== null && row.booking_date >= target.closed_on) return "closed";
+    if (b.counter) return "has_counter";
+    if (b.status !== "booked") return "pending";
+    if (b.amount === 0) return "zero";
+    if (b.returned) return "returned";
+    if (target.id === b.accountId) return "same_account";
+    if (target.closed_on !== null && b.bookingDate >= target.closed_on) return "closed";
     return null;
 }

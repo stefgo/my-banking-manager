@@ -3,41 +3,25 @@
 
 import { toTxQueryTarget, type TxQueryOrigin, type TxQueryTarget } from "@mbm/shared";
 import type { Db } from "../db/database.js";
+import { settlementOf, type Booking } from "./bookingview.js";
 import { getSlot } from "./categories.js";
 
-export interface QueryRow {
-    account_id: number;
-    booking_date: string;
-    /** The bank's day where the booking date was changed; default: the booking date. */
-    bank_date?: string | null;
-    amount: number;
-    counterparty_name: string;
-    ultimate_party: string;
-    counterparty_iban: string | null;
-    /** SEPA mandate; "" or missing without one. */
-    mandate_id?: string;
-    remittance: string;
-    booking_text: string;
-    category_id: number | null;
-    /** Texts shown instead of the bank's; the search finds both. Rules never pass them. */
-    edit_counterparty?: string | null;
-    edit_remittance?: string | null;
-    /** 1 when new for the user searching. */
-    unread?: number;
-    /** The counter booking, if any. Rules never pass it. */
-    counter_transaction_id?: number | null;
-    counter_auto?: number;
-    /** For `ist:ausgeglichen`: whether either side was made by MBM, and the account of the other side. */
-    counter_created?: number;
-    partner_created?: number | null;
-    partner_account_id?: number | null;
-    /** For `ist:abgelehnt`: the connector's mark `declined`; "" or null without one. */
-    declined?: string | null;
-    /** For `herkunft:` and `ist:herkunft-offen`: the active decision of the matcher of the origin of payments (JSON). */
-    funding_json?: string | null;
-    /** For `ist:bezahlt`: the payment a counter booking paid, and the counter booking that paid a payment. */
-    paid_tx_id?: number | null;
-    paid_by?: number | null;
+/**
+ * What the search reads of a booking. Rules and the searches of their actions pass only the texts
+ * (they never read stored results); the list passes the whole booking.
+ */
+export type QueryBooking = Pick<Booking, "accountId" | "bookingDate" | "amount" | "counterpartyName" | "ultimateParty" | "counterpartyIban" | "remittance" | "bookingText"> &
+    Partial<Pick<Booking, "recordDate" | "mandateId" | "counter" | "declined" | "paidId" | "paidById">>;
+
+/** What the search reads besides the booking: its category, the texts shown instead of the bank's, and its state for the user. */
+export interface QueryState {
+    categoryId?: number | null;
+    /** Texts shown instead of the bank's; the search finds both. */
+    edits?: { counterparty: string | null; remittance: string | null };
+    /** New for the user searching. */
+    unread?: boolean;
+    /** For `herkunft:` and `ist:herkunft-offen`: the active decision of the matcher of the origin of payments. */
+    funding?: { source: TxQueryOrigin | null; open: boolean; stale: boolean } | null;
 }
 
 interface Node {
@@ -55,7 +39,7 @@ function pathOf(nodes: Map<number, Node>, id: number | null, cache: Map<number |
     return names;
 }
 
-export function queryTargets(db: Db): (row: QueryRow) => TxQueryTarget {
+export function queryTargets(db: Db): (b: QueryBooking, state?: QueryState) => TxQueryTarget {
     const cats = new Map(
         (db.prepare("SELECT id, name, parent_id FROM categories").all() as { id: number; name: string; parent_id: number | null }[]).map((c) => [c.id, { name: c.name, parent: c.parent_id }]),
     );
@@ -79,35 +63,35 @@ export function queryTargets(db: Db): (row: QueryRow) => TxQueryTarget {
         }
         return p;
     };
-    return (r) => {
-        const funding = r.funding_json ? (JSON.parse(r.funding_json) as { source: TxQueryOrigin | null; open: number; stale: number }) : null;
+    return (b, state = {}) => {
+        const categoryId = state.categoryId ?? null;
+        const counter = b.counter ?? null;
         return toTxQueryTarget({
-            counterparty: r.counterparty_name,
-            ultimateParty: r.ultimate_party,
-            counterpartyEdited: r.edit_counterparty ?? null,
-            remittance: r.remittance,
-            remittanceEdited: r.edit_remittance ?? null,
-            bookingText: r.booking_text,
-            iban: r.counterparty_iban,
-            mandateId: r.mandate_id ?? null,
-            amount: r.amount,
-            category: r.category_id ? (cats.get(r.category_id)?.name ?? "") : "",
-            categoryPath: pathOf(cats, r.category_id ?? slotParent, catPaths),
-            uncategorized: r.category_id === null,
-            accountPath: accountPath(r.account_id),
-            accountIban: accounts.get(r.account_id)?.iban ?? null,
-            bookingDate: r.booking_date,
-            bankDate: r.bank_date ?? null,
-            accountId: r.account_id,
-            unread: r.unread === 1,
-            linked: r.counter_transaction_id != null,
-            autoLinked: r.counter_transaction_id != null && r.counter_auto === 1,
-            // A counter booking MBM made in the same account settles the other side (settlementOf)
-            settled: r.counter_transaction_id != null && r.partner_account_id === r.account_id && (r.counter_created === 1 || r.partner_created === 1),
-            declined: r.declined === "rejected" || r.declined === "cancelled",
-            paid: r.paid_tx_id != null || r.paid_by != null,
-            origin: funding?.source ?? null,
-            fundingOpen: !!funding && (funding.open === 1 || funding.stale === 1),
+            counterparty: b.counterpartyName,
+            ultimateParty: b.ultimateParty,
+            counterpartyEdited: state.edits?.counterparty ?? null,
+            remittance: b.remittance,
+            remittanceEdited: state.edits?.remittance ?? null,
+            bookingText: b.bookingText,
+            iban: b.counterpartyIban,
+            mandateId: b.mandateId ?? null,
+            amount: b.amount,
+            category: categoryId ? (cats.get(categoryId)?.name ?? "") : "",
+            categoryPath: pathOf(cats, categoryId ?? slotParent, catPaths),
+            uncategorized: categoryId === null,
+            accountPath: accountPath(b.accountId),
+            accountIban: accounts.get(b.accountId)?.iban ?? null,
+            bookingDate: b.bookingDate,
+            bankDate: b.recordDate ?? null,
+            accountId: b.accountId,
+            unread: state.unread ?? false,
+            linked: counter !== null,
+            autoLinked: counter !== null && (counter.origin === "auto" || (counter.origin === "rule" && counter.made === null)),
+            settled: counter !== null && settlementOf({ accountId: b.accountId, counter }) !== null,
+            declined: (b.declined ?? null) !== null,
+            paid: (b.paidId ?? null) !== null || (b.paidById ?? null) !== null,
+            origin: state.funding?.source ?? null,
+            fundingOpen: !!state.funding && (state.funding.open || state.funding.stale),
         });
     };
 }

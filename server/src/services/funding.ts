@@ -38,11 +38,12 @@ import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, notFound } from "../http/errors.js";
 import { neutralCategory } from "./categories.js";
-import { clearCase, DECISION_COLUMNS, entryOf, notEntry, setDecisionState, setEntry, writeCase } from "./fundingstore.js";
-import { counterJoin, counterOf, paidBy, paidOf, partnerIn } from "./linkstore.js";
+import { clearCase, DECISION_COLUMNS, notEntry, setDecisionState, setEntry, writeCase } from "./fundingstore.js";
+import { madeInMbm, readBookings, readBookingsById, type Booking } from "./bookingview.js";
+import { counterOf } from "./linkstore.js";
 import { fundingSections } from "./reconcile.js";
 import { checkPaid } from "./rulepaid.js";
-import { BANK_DAY, CREDIT_TEXT, getTransaction, insertFundingEntry, matchingIds, removeFundingEntry, SETTLE_TEXT } from "./transactions.js";
+import { BANK_DAY, CREDIT_TEXT, getTransactions, insertFundingEntry, matchingIds, removeFundingEntry, SETTLE_TEXT } from "./transactions.js";
 
 // ---------- Settings ----------
 
@@ -184,62 +185,32 @@ function thrownOut(rows: readonly FundingDecisionRow[]): { exclude: Required<Fun
 
 // ---------- Bookings ----------
 
-interface BookingRow {
-    id: number;
-    date: string;
-    amount: number;
-    counterparty_name: string;
-    ultimate_party: string;
-    remittance: string;
-    booking_text: string;
-    source: "bank" | "import" | "manual";
-    declined: string;
-    refund: number;
-    transfer: string;
-    counter: number | null;
-    counter_created: number;
-    counter_match_id: number | null;
-    partner_account: number | null;
-    partner_match: number | null;
-    paid_tx_id: number | null;
-    paid_by: number | null;
-}
-
 /** The bookings of an account as the matcher sees them; MBM's own in the same account are left out. */
 function fundingBookings(db: Db, accountId: number, noEntry: ReadonlySet<number>): FundingBooking[] {
-    const rows = db
-        .prepare(
-            `SELECT t.id, ${BANK_DAY} AS date, t.amount, t.counterparty_name, t.ultimate_party, t.remittance, t.booking_text, t.source, t.declined, t.refund, t.transfer,
-                    ${partnerIn("t", "cl")} AS counter, COALESCE(cl.created = 1 AND cl.from_id = t.id, 0) AS counter_created, ${entryOf("t")} AS counter_match_id,
-                    p.account_id AS partner_account, ${entryOf("p")} AS partner_match, ${paidOf("t")} AS paid_tx_id, ${paidBy("t")} AS paid_by
-             FROM transactions_full t ${counterJoin("t", "cl")} LEFT JOIN transactions p ON p.id = ${partnerIn("t", "cl")}
-             WHERE t.account_id = ? AND t.deleted_at IS NULL AND t.status = 'booked'
-             ORDER BY t.id`,
-        )
-        .all(accountId) as BookingRow[];
     const out: FundingBooking[] = [];
-    for (const r of rows) {
-        if (r.counter_match_id !== null) continue;
-        if (r.counter_created === 1) {
+    for (const b of readBookings(db, { where: "t.account_id = ? AND t.deleted_at IS NULL AND t.status = 'booked'" }, accountId)) {
+        if (b.entryOf !== null) continue;
+        const counter = b.counter;
+        if (counter?.made === "self") {
             // A settlement in the same account is MBM's own; a counter booking of a debit elsewhere is a feature (M3, M8)
-            if (r.partner_account === accountId || r.partner_account === null) continue;
-            out.push({ id: r.id, date: r.date, amount: r.amount, counterparty: r.counterparty_name, text: `${r.counterparty_name} ${r.remittance}`, role: "debitCounter", declined: false, statusKnown: true, settledByHand: false, paid: r.paid_tx_id });
+            if (counter.accountId === accountId) continue;
+            out.push({ id: b.id, date: b.recordDate, amount: b.amount, counterparty: b.counterpartyName, text: `${b.counterpartyName} ${b.remittance}`, role: "debitCounter", declined: false, statusKnown: true, settledByHand: false, paid: b.paidId });
             continue;
         }
-        if (r.source === "manual") continue;
-        const role: FundingBooking["role"] = r.transfer === "repayment" ? "repayment" : r.refund === 1 ? "refund" : r.amount < 0 && r.transfer === "" ? "payment" : "other";
+        if (madeInMbm(b.source)) continue;
+        const role: FundingBooking["role"] = b.transfer === "repayment" ? "repayment" : b.refund ? "refund" : b.amount < 0 && b.transfer === null ? "payment" : "other";
         out.push({
-            id: r.id,
-            date: r.date,
-            amount: r.amount,
-            counterparty: r.counterparty_name || r.ultimate_party,
-            text: `${r.counterparty_name} ${r.remittance} ${r.booking_text}`,
+            id: b.id,
+            date: b.recordDate,
+            amount: b.amount,
+            counterparty: b.counterpartyName || b.ultimateParty,
+            text: `${b.counterpartyName} ${b.remittance} ${b.bookingText}`,
             role,
-            declined: r.declined !== "",
-            statusKnown: r.source === "bank",
+            declined: b.declined !== null,
+            statusKnown: b.source === "bank",
             // Linked to something else than a booking of the matcher, or the user took its booking away
-            settledByHand: (r.counter !== null && r.partner_match === null) || noEntry.has(r.id),
-            paid: r.paid_by,
+            settledByHand: (counter !== null && counter.origin !== "matcher") || noEntry.has(b.id),
+            paid: b.paidById,
         });
     }
     return out;
@@ -418,18 +389,11 @@ export function runAccountFunding(db: Db, accountId: number, today = todayIso())
 
 // ---------- Corrections ----------
 
-interface Booking {
-    id: number;
-    account_id: number;
-    amount: number;
-    transfer: string;
-    refund: number;
-}
-
-function requireBooking(db: Db, id: number): Booking {
-    const row = db.prepare("SELECT id, account_id, amount, transfer, refund FROM transactions_full WHERE id = ? AND deleted_at IS NULL AND source <> 'manual'").get(id) as Booking | undefined;
-    if (!row) throw notFound("Umsatz");
-    return row;
+/** A live booking from the bank or a file: only those take part in a decision. */
+function requireDelivered(db: Db, id: number): Booking {
+    const b = readBookingsById(db, [id])[0];
+    if (!b || b.deletedAt !== null || madeInMbm(b.source)) throw notFound("Umsatz");
+    return b;
 }
 
 /** The active decision of the account in which booking `id` has role `role`. */
@@ -482,16 +446,16 @@ function keptFeatures(d: FundingDecisionRow | undefined, keep: { source: boolean
 
 /** "Herkunft ändern": the money of payment `paymentId` came from `source`. */
 export function setFundingSource(db: Db, paymentId: number, source: FundingSource, userId: number | null): FundingRunSummary | null {
-    const p = requireBooking(db, paymentId);
-    if (p.amount >= 0 || p.transfer !== "") throw badRequest("Die Herkunft lässt sich nur bei einer Zahlung festlegen.", "not_payment");
+    const p = requireDelivered(db, paymentId);
+    if (p.amount >= 0 || p.transfer !== null) throw badRequest("Die Herkunft lässt sich nur bei einer Zahlung festlegen.", "not_payment");
     return db.transaction(() => {
-        const d = activeDecision(db, p.account_id, "payment", paymentId);
+        const d = activeDecision(db, p.accountId, "payment", paymentId);
         const refundIds = d ? parse<number[]>(d.refund_ids, []) : [];
         const repaymentId = source === "credit" ? (d?.repayment_id ?? null) : null;
         // Not paid later: its repayment was none of its own either
         takeOut(db, d, [...(d && d.source !== source ? ["source"] : []), ...(d?.repayment_id && repaymentId === null ? ["repayment"] : [])]);
-        insertUserDecision(db, p.account_id, { paymentId, refundIds, repaymentId, source }, keptFeatures(d, { source: true, repayment: repaymentId !== null, refunds: refundIds }), userId);
-        return runAccountFunding(db, p.account_id);
+        insertUserDecision(db, p.accountId, { paymentId, refundIds, repaymentId, source }, keptFeatures(d, { source: true, repayment: repaymentId !== null, refunds: refundIds }), userId);
+        return runAccountFunding(db, p.accountId);
     })();
 }
 
@@ -500,60 +464,60 @@ export function setFundingSource(db: Db, paymentId: number, source: FundingSourc
  * purchase, `otherId` is its repayment (null: it was not paid later).
  */
 export function setFundingRepayment(db: Db, txId: number, otherId: number | null, userId: number | null): FundingRunSummary | null {
-    const tx = requireBooking(db, txId);
+    const tx = requireDelivered(db, txId);
     const fromRepayment = tx.transfer === "repayment";
-    if (!fromRepayment && (tx.amount >= 0 || tx.transfer !== "")) throw badRequest("Eine Rückzahlung lässt sich nur einem Kauf zuordnen.", "not_payment");
-    const other = otherId === null ? null : requireBooking(db, otherId);
-    if (other && (other.account_id !== tx.account_id || (fromRepayment ? other.amount >= 0 || other.transfer !== "" : other.transfer !== "repayment"))) throw badRequest("Diese Buchungen passen nicht zusammen.", "mismatch");
+    if (!fromRepayment && (tx.amount >= 0 || tx.transfer !== null)) throw badRequest("Eine Rückzahlung lässt sich nur einem Kauf zuordnen.", "not_payment");
+    const other = otherId === null ? null : requireDelivered(db, otherId);
+    if (other && (other.accountId !== tx.accountId || (fromRepayment ? other.amount >= 0 || other.transfer !== null : other.transfer !== "repayment"))) throw badRequest("Diese Buchungen passen nicht zusammen.", "mismatch");
     const repaymentId = fromRepayment ? tx.id : (other?.id ?? null);
     const paymentId = fromRepayment ? (other?.id ?? null) : tx.id;
     return db.transaction(() => {
-        const dR = repaymentId === null ? undefined : activeDecision(db, tx.account_id, "repayment", repaymentId);
-        const dK = paymentId === null ? undefined : activeDecision(db, tx.account_id, "payment", paymentId);
+        const dR = repaymentId === null ? undefined : activeDecision(db, tx.accountId, "repayment", repaymentId);
+        const dK = paymentId === null ? undefined : activeDecision(db, tx.accountId, "payment", paymentId);
         if (repaymentId !== null && paymentId !== null) {
             if (dR && dR.payment_id !== paymentId) takeOut(db, dR, ["repayment"]);
             if (dK && dK.id !== dR?.id) takeOut(db, dK, dK.repayment_id !== null && dK.repayment_id !== repaymentId ? ["repayment"] : []);
             // The user confirms the matcher's pairing: theirs from now on
             if (dK && dK.id === dR?.id) takeOut(db, dK, []);
             const refundIds = dK ? parse<number[]>(dK.refund_ids, []) : [];
-            insertUserDecision(db, tx.account_id, { paymentId, refundIds, repaymentId, source: "credit" }, keptFeatures(dK, { source: false, repayment: dK?.repayment_id === repaymentId, refunds: refundIds }), userId);
+            insertUserDecision(db, tx.accountId, { paymentId, refundIds, repaymentId, source: "credit" }, keptFeatures(dK, { source: false, repayment: dK?.repayment_id === repaymentId, refunds: refundIds }), userId);
         } else if (repaymentId !== null) {
             // A repayment without a purchase: fixed, it books nothing
             takeOut(db, dR, ["repayment"]);
-            insertUserDecision(db, tx.account_id, { paymentId: null, refundIds: [], repaymentId, source: null }, {}, userId);
+            insertUserDecision(db, tx.accountId, { paymentId: null, refundIds: [], repaymentId, source: null }, {}, userId);
         } else if (dK?.repayment_id) {
             // A purchase that was not paid later: its repayment was none of its own
             takeOut(db, dK, ["repayment"]);
         }
-        return runAccountFunding(db, tx.account_id);
+        return runAccountFunding(db, tx.accountId);
     })();
 }
 
 /** "Andere Zahlung" or "Keine": refund `refundId` belongs to payment `paymentId` (null: to none). */
 export function setFundingRefund(db: Db, refundId: number, paymentId: number | null, userId: number | null): FundingRunSummary | null {
-    const e = requireBooking(db, refundId);
-    if (e.refund !== 1) throw badRequest("Nur eine Erstattung lässt sich einer Zahlung zuordnen.", "not_refund");
-    const p = paymentId === null ? null : requireBooking(db, paymentId);
-    if (p && (p.account_id !== e.account_id || p.amount >= 0 || p.transfer !== "" || -p.amount < e.amount)) throw badRequest("Diese Buchungen passen nicht zusammen.", "mismatch");
+    const e = requireDelivered(db, refundId);
+    if (!e.refund) throw badRequest("Nur eine Erstattung lässt sich einer Zahlung zuordnen.", "not_refund");
+    const p = paymentId === null ? null : requireDelivered(db, paymentId);
+    if (p && (p.accountId !== e.accountId || p.amount >= 0 || p.transfer !== null || -p.amount < e.amount)) throw badRequest("Diese Buchungen passen nicht zusammen.", "mismatch");
     return db.transaction(() => {
-        const dE = activeDecision(db, e.account_id, "refund", refundId);
+        const dE = activeDecision(db, e.accountId, "refund", refundId);
         if (paymentId === null) {
             takeOut(db, dE, [`refund:${refundId}`]);
-            insertUserDecision(db, e.account_id, { paymentId: null, refundIds: [refundId], repaymentId: null, source: "settled" }, {}, userId);
+            insertUserDecision(db, e.accountId, { paymentId: null, refundIds: [refundId], repaymentId: null, source: "settled" }, {}, userId);
         } else {
-            const dK = activeDecision(db, e.account_id, "payment", paymentId);
+            const dK = activeDecision(db, e.accountId, "payment", paymentId);
             if (dE && dE.payment_id !== paymentId) takeOut(db, dE, [`refund:${refundId}`]);
             if (dK) takeOut(db, dK, []);
             const refundIds = [...new Set([...(dK ? parse<number[]>(dK.refund_ids, []) : []), refundId])];
             insertUserDecision(
                 db,
-                e.account_id,
+                e.accountId,
                 { paymentId, refundIds, repaymentId: dK?.repayment_id ?? null, source: dK?.source ?? "settled" },
                 keptFeatures(dK, { source: true, repayment: true, refunds: refundIds }),
                 userId,
             );
         }
-        return runAccountFunding(db, e.account_id);
+        return runAccountFunding(db, e.accountId);
     })();
 }
 
@@ -573,16 +537,16 @@ export function retryFunding(db: Db, id: number): number {
  * repayment its purchases, for a purchase its repayments; within the days of the settings.
  */
 export function fundingCandidates(db: Db, txId: number): Transaction[] {
-    const tx = requireBooking(db, txId);
-    const s = fundingSettings(db, tx.account_id);
-    const { day } = db.prepare(`SELECT ${BANK_DAY} AS day FROM transactions_full t WHERE t.id = ?`).get(txId) as { day: string };
+    const tx = requireDelivered(db, txId);
+    const s = fundingSettings(db, tx.accountId);
+    const day = tx.recordDate;
     const payment = "t.amount < 0 AND t.transfer = '' AND t.refund = 0";
     const [where, args] =
-        tx.refund === 1
+        tx.refund
             ? [`${payment} AND -t.amount >= ? AND ${BANK_DAY} BETWEEN date(?, ?) AND ?`, [tx.amount, day, `-${s.refundDays} days`, day]]
             : tx.transfer === "repayment"
               ? [`${payment} AND ${BANK_DAY} BETWEEN date(?, ?) AND ?`, [day, `-${s.repaymentDays} days`, day]]
-              : tx.amount < 0 && tx.transfer === ""
+              : tx.amount < 0 && tx.transfer === null
                 ? [`t.transfer = 'repayment' AND ${BANK_DAY} BETWEEN ? AND date(?, ?)`, [day, day, `+${s.repaymentDays} days`]]
                 : [null, []];
     if (where === null) throw badRequest("Zu diesem Umsatz gibt es nichts zuzuordnen.", "not_fundable");
@@ -592,8 +556,11 @@ export function fundingCandidates(db: Db, txId: number): Transaction[] {
              WHERE t.account_id = ? AND t.id <> ? AND t.deleted_at IS NULL AND t.status = 'booked' AND t.source <> 'manual' AND ${notEntry("t")} AND ${where}
              ORDER BY ABS(ABS(t.amount) - ?), ${BANK_DAY} DESC, t.id DESC LIMIT 50`,
         )
-        .all(tx.account_id, tx.id, ...args, Math.abs(tx.amount)) as { id: number }[];
-    return ids.map((r) => getTransaction(db, r.id));
+        .all(tx.accountId, tx.id, ...args, Math.abs(tx.amount)) as { id: number }[];
+    return getTransactions(
+        db,
+        ids.map((r) => r.id),
+    );
 }
 
 // ---------- What the matcher learnt ----------
@@ -776,13 +743,7 @@ export function fundingOverview(db: Db, accountId: number, userId: number, today
         });
     const unpaired = (a?.result.repayments ?? []).filter((r) => r.paymentId === null).map((r) => ({ repaymentId: r.id, best: r.best }));
     const ids = [...new Set([...cases.flatMap((c) => [...(c.paymentId !== null ? [c.paymentId] : []), ...c.refundIds, ...(c.repaymentId !== null ? [c.repaymentId] : [])]), ...unpaired.flatMap((u) => [u.repaymentId, ...(u.best ? [u.best.paymentId] : [])])])];
-    const bookings = ids.flatMap((id) => {
-        try {
-            return [getTransaction(db, id)];
-        } catch {
-            return [];
-        }
-    });
+    const bookings = getTransactions(db, ids);
     return { enabled: settings.enabled, cases, unpaired, bookings };
 }
 

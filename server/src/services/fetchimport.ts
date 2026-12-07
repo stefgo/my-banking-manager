@@ -52,7 +52,8 @@ import { createByRules, evaluateNew, linkByRules, linkPaidCounters, writeRuleCat
 import { PAID_CATCH_UP_DAYS } from "./rulepaid.js";
 import { cleanIban, dropCountersOfReturns, inheritReturnCategories, linkReturns } from "./returns.js";
 import { runAccountFunding } from "./funding.js";
-import { followAmount, getTransaction, releaseCounter, separateCounter } from "./transactions.js";
+import { requireBooking } from "./bookingview.js";
+import { followAmount, releaseCounter, separateCounter } from "./transactions.js";
 import { deleteBookings, insertBooking, recordOf, replaceRecord, type RecordInput } from "./bookingstore.js";
 import { autoLinkCounters } from "./counterlink.js";
 import { linkBookedTransfers } from "./transfers.js";
@@ -313,7 +314,7 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
             }
             db.prepare("INSERT OR IGNORE INTO transaction_edits (transaction_id, field, value, source) SELECT ?, field, value, source FROM transaction_edits WHERE transaction_id = ?").run(id, from.id);
             if (from.deleted_at) {
-                releaseCounter(db, getTransaction(db, id));
+                releaseCounter(db, requireBooking(db, id));
                 db.prepare("UPDATE transactions SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL").run(from.deleted_at, id);
                 deletedIds.add(id);
             }

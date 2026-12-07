@@ -18,7 +18,6 @@ import { normalizeRuleDocument, RULE_DOCUMENT_VERSION, ruleRefs, upgradeRuleDocu
 import Database from "better-sqlite3-multiple-ciphers";
 import type { Db } from "../db/database.js";
 import { applyMigration, migrations } from "../db/migrations/index.js";
-import { counterColumns, counterJoin, paidOf, returnOf } from "../services/linkstore.js";
 import { readRules } from "../services/rulestore.js";
 import { CHECK_SCHEMA } from "./dbCheck.js";
 
@@ -339,12 +338,16 @@ const linksBefore: Reader = (db) =>
 const linksAfter: Reader = (db) =>
     read(
         db,
-        `SELECT t.id, t.account_id, x.counter_transaction_id AS partner, x.counter_created AS created, COALESCE(x.partner_created, 0) AS partner_created,
+        `SELECT t.id, t.account_id, x.counter_transaction_id AS partner, x.counter_created AS created, x.partner_created,
                 x.edited, x.released, x.counter_rule_id AS rule, x.counter_auto AS auto, x.return_of, x.paid
          FROM transactions t JOIN (
-             SELECT t.id, ${counterColumns("t", "cl")}, COALESCE(cl.edited, 0) AS edited, COALESCE(cl.paid_released, 0) AS released,
-                    ${returnOf("t")} AS return_of, ${paidOf("t")} AS paid
-             FROM transactions t ${counterJoin("t", "cl")}
+             SELECT t.id, CASE WHEN cl.from_id = t.id THEN cl.to_id ELSE cl.from_id END AS counter_transaction_id,
+                    COALESCE(cl.created = 1 AND cl.from_id = t.id, 0) AS counter_created, COALESCE(cl.created = 1 AND cl.to_id = t.id, 0) AS partner_created,
+                    COALESCE(cl.origin = 'auto' OR (cl.origin = 'rule' AND cl.created = 0), 0) AS counter_auto, cl.rule_id AS counter_rule_id,
+                    COALESCE(cl.edited, 0) AS edited, COALESCE(cl.paid_released, 0) AS released,
+                    (SELECT l.to_id FROM transaction_links l WHERE l.kind = 'return' AND l.from_id = t.id) AS return_of,
+                    (SELECT l.to_id FROM transaction_links l WHERE l.kind = 'paid' AND l.from_id = t.id) AS paid
+             FROM transactions t LEFT JOIN transaction_links cl ON cl.kind = 'counter' AND (cl.from_id = t.id OR cl.to_id = t.id)
          ) x ON x.id = t.id`,
         (r) => r.id,
         (r) => account(r.account_id),

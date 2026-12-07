@@ -7,7 +7,7 @@ import {
 import type { Db } from "../db/database.js";
 import { accountsInScope, balanceAt } from "./accounts.js";
 import { knownRuns, normIban, ownIbans } from "./orders.js";
-import { counterJoin, partnerIn } from "./linkstore.js";
+import { readBookings, settlementOf } from "./bookingview.js";
 import { LIVE, NOT_RETURNED } from "./transactions.js";
 
 /** Orders due in so many days before today may not have been fetched as bookings yet. */
@@ -30,48 +30,35 @@ function loadAccounts(db: Db, ids: number[], today: string): ForecastAccount[] {
 }
 
 function loadBookings(db: Db, ids: number[], own: ReadonlyMap<string, number>, from: string): ForecastBooking[] {
-    const rows = db
-        .prepare(
-            `SELECT t.id, t.account_id, t.booking_date, t.amount, t.counterparty_name, t.ultimate_party, t.counterparty_iban, t.mandate_id, t.creditor_id,
-                    c.account_id AS counter_account_id, e.value AS edited
-             FROM transactions_full t
-             ${counterJoin("t", "cl")}
-             LEFT JOIN transactions c ON c.id = ${partnerIn("t", "cl")} AND c.${LIVE}
-             LEFT JOIN transaction_edits e ON e.transaction_id = t.id AND e.field = 'counterparty'
-             WHERE t.account_id IN (${ids.map(() => "?").join(",")}) AND t.booking_date >= ? AND t.${LIVE} AND ${NOT_RETURNED}
-               AND t.record_source <> 'adjustment'
-               -- A settled booking and its settling booking (same account) change nothing together
-               AND NOT COALESCE(c.account_id = t.account_id AND cl.created = 1, 0)
-             ORDER BY t.booking_date, t.id`,
-        )
-        .all(...ids, from) as {
-        id: number;
-        account_id: number;
-        booking_date: string;
-        amount: number;
-        counterparty_name: string;
-        ultimate_party: string;
-        counterparty_iban: string | null;
-        mandate_id: string;
-        creditor_id: string;
-        counter_account_id: number | null;
-        edited: string | null;
-    }[];
-    return rows.map((r) => {
-        const iban = r.counterparty_iban ? normIban(r.counterparty_iban) : null;
-        const name = r.ultimate_party || r.counterparty_name;
-        return {
-            id: r.id,
-            accountId: r.account_id,
-            date: r.booking_date,
-            amount: r.amount,
-            // The bank's name: a rule may have renamed only some of the payments
-            key: seriesKey({ creditorId: r.creditor_id, mandateId: r.mandate_id, iban, name }),
-            iban,
-            name: r.edited ?? name,
-            ownAccountId: r.counter_account_id ?? (iban ? (own.get(iban) ?? null) : null),
-        };
-    });
+    const rows = readBookings<{ edited: string | null }>(
+        db,
+        {
+            columns: "e.value AS edited",
+            joins: "LEFT JOIN transaction_edits e ON e.transaction_id = t.id AND e.field = 'counterparty'",
+            where: `t.account_id IN (${ids.map(() => "?").join(",")}) AND t.booking_date >= ? AND t.${LIVE} AND ${NOT_RETURNED} AND t.record_source <> 'adjustment'`,
+            order: "t.booking_date, t.id",
+        },
+        ...ids,
+        from,
+    );
+    // A settled booking and its settling booking (same account) change nothing together
+    return rows
+        .filter((b) => settlementOf(b) === null)
+        .map((b) => {
+            const iban = b.counterpartyIban ? normIban(b.counterpartyIban) : null;
+            const name = b.ultimateParty || b.counterpartyName;
+            return {
+                id: b.id,
+                accountId: b.accountId,
+                date: b.bookingDate,
+                amount: b.amount,
+                // The bank's name: a rule may have renamed only some of the payments
+                key: seriesKey({ creditorId: b.creditorId, mandateId: b.mandateId, iban, name }),
+                iban,
+                name: b.edited ?? name,
+                ownAccountId: b.counter?.accountId ?? (iban ? (own.get(iban) ?? null) : null),
+            };
+        });
 }
 
 /** Transfers sent with MBM that no fetch has found as a booking yet. */
