@@ -1,11 +1,13 @@
 // Settling a booking with an unknown one (plans/paypal-baustein5.md): a general building block, for
 // every account with a bank balance.
 
-import { ConnectorTransaction, type Account, type CategoryList, type SettleManyResponse, type Transaction, type TransactionList } from "@mbm/shared";
+import { ConnectorTransaction, settlementOf, type Account, type CategoryList, type SettleManyResponse, type Transaction, type TransactionList } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { balanceAt } from "./services/accounts.js";
 import { applyFetch } from "./services/fetchimport.js";
+import { createPsd2Connection } from "./services/bankaccess.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { insertTestBooking } from "./testing/bookings.js";
 
 let t: TestApp;
 let api: Awaited<ReturnType<typeof setUpSignedIn>>["api"];
@@ -27,9 +29,7 @@ const fetched = (accountId: number, txs: Record<string, unknown>[], booked: numb
 
 function bankAccount(name: string): number {
     const conn = Number(
-        db()
-            .prepare("INSERT INTO bank_connections (name, connector, bank_name, blz, fints_url, icon, color, created_at, aspsp, country) VALUES (?, 'enablebanking', 'Bank', '', '', 'landmark', 'blue', ?, ?, 'DE')")
-            .run(name, NOW, name).lastInsertRowid,
+        createPsd2Connection(db(), { aspsp: name, country: "DE", name }).id,
     );
     return Number(db().prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, created_at) VALUES (?, ?, 'giro', ?, 'wallet', 'blue', 0, ?)").run(conn, name, name, NOW).lastInsertRowid);
 }
@@ -38,6 +38,8 @@ const all = async (q = "") => (await api<TransactionList>("GET", `/api/transacti
 const tx = async (id: number) => (await all()).find((x) => x.id === id)!;
 const account = async (id: number) => (await api<Account[]>("GET", "/api/accounts")).body.find((a) => a.id === id)!;
 const idOf = async (name: string) => (await all()).find((x) => x.counterpartyName === name)!.id;
+/** The wallet's balance before its first booking: a bank account has no opening balance of its own. */
+const openingOf = () => balanceAt(db(), wallet, "2026-11-01");
 const settle = (id: number, categoryId: number | null = neutral) => api<Transaction>("POST", `/api/transactions/${id}/settle`, { categoryId });
 
 beforeEach(async () => {
@@ -79,14 +81,12 @@ describe("settling one booking", () => {
             counterpartyName: "Unbekannt",
             bookingText: "Ausgleich",
             remittance: "Bestellung 1",
-            source: "manual",
-            counterTransactionId: payment,
-            counterRole: "created",
-            settlement: "entry",
+            source: "counter",
+            counter: { transactionId: payment, made: "self", origin: "user" },
             categoryId: neutral,
         });
         // The payment stays an expense with its own category
-        expect(await tx(payment)).toMatchObject({ counterTransactionId: entry.id, counterRole: "origin", settlement: "settled", categoryId: shopping });
+        expect(await tx(payment)).toMatchObject({ counter: { transactionId: entry.id, made: "other", accountId: entry.accountId }, categoryId: shopping });
         // Without a purpose the counterparty stands in for it
         const b = (await settle(await idOf("Shop B"))).body;
         expect(b.remittance).toBe("Shop B");
@@ -102,8 +102,8 @@ describe("settling one booking", () => {
         await settle(await idOf("Shop A"));
         const after = await account(wallet);
         expect(after.balance).toBe(-3700);
-        expect(after.openingBalance).toBe(before.openingBalance! - 5000);
-        // Before the day 50 € lower (the money was never there), from the day on as before
+        expect(after.openingBalance).toBeNull();
+        // Before the day 50 € lower (the money was never there, the balance before the first booking too), from the day on as before
         expect(history()).toEqual([was[0]! - 5000, was[1], was[2]]);
     });
 
@@ -123,9 +123,7 @@ describe("settling one booking", () => {
         await settle(a);
         expect(await status(a)).toEqual([409, "has_counter"]);
         // Offline account: its balance is the user's, "Saldo abgleichen" is the way there
-        const own = Number(
-            db().prepare("INSERT INTO transactions (account_id, booking_date, amount, counterparty_name, status, first_seen_at, source) VALUES (?, '2026-11-03', -1000, 'Kiosk', 'booked', ?, 'manual')").run(cash, NOW).lastInsertRowid,
-        );
+        const own = insertTestBooking(db(), { account_id: cash, booking_date: "2026-11-03", amount: -1000, counterparty_name: "Kiosk", first_seen_at: NOW, source: "manual" });
         expect(await status(own)).toEqual([400, "no_bank_balance"]);
         // Deleted
         const b = await idOf("Shop B");
@@ -159,27 +157,29 @@ describe("settling one booking", () => {
 describe("the life of a settling booking", () => {
     it("goes with the booking it settles, and the opening balance comes back", async () => {
         const payment = await idOf("Shop A");
-        const opening = (await account(wallet)).openingBalance!;
+        const opening = openingOf();
         const entry = (await settle(payment)).body;
         await api("DELETE", `/api/transactions/${payment}`);
         expect((await all()).find((x) => x.id === entry.id)).toBeUndefined();
         // Deleting a booking of the bank keeps the bank's balance, as without settling
-        expect(await account(wallet)).toMatchObject({ balance: -3700, openingBalance: opening - 5000 });
+        expect((await account(wallet)).balance).toBe(-3700);
+        expect(openingOf()).toBe(opening - 5000);
     });
 
     it("can be taken away, or kept as an ordinary booking by hand", async () => {
         const a = await idOf("Shop A");
-        const opening = (await account(wallet)).openingBalance!;
+        const opening = openingOf();
         await settle(a);
         expect((await api("DELETE", `/api/transactions/${a}/counter?mode=delete`)).status).toBe(200);
         expect((await all()).filter((x) => x.counterpartyName === "Unbekannt")).toEqual([]);
-        expect(await account(wallet)).toMatchObject({ balance: -3700, openingBalance: opening });
-        expect((await tx(a)).settlement).toBeNull();
+        expect((await account(wallet)).balance).toBe(-3700);
+        expect(openingOf()).toBe(opening);
+        expect(settlementOf(await tx(a))).toBeNull();
 
         const entry = (await settle(a)).body;
         await api("DELETE", `/api/transactions/${a}/counter?mode=keep`);
-        expect(await tx(entry.id)).toMatchObject({ counterTransactionId: null, settlement: null, counterpartyName: "Unbekannt" });
-        expect((await tx(a)).settlement).toBeNull();
+        expect(await tx(entry.id)).toMatchObject({ counter: null, counterpartyName: "Unbekannt" });
+        expect(settlementOf(await tx(a))).toBeNull();
     });
 
     it("follows amount and day of the booking it settles; the balance stays the bank's", async () => {

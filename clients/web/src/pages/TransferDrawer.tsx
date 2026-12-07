@@ -80,7 +80,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                         {t.bankMessage && row("Meldung", t.bankMessage)}
                         {t.bankReference && row("Referenz", <span className="mono">{t.bankReference}</span>)}
                         {row("End-to-End-ID", <span className="mono">{t.endToEndId}</span>)}
-                        {row("Gestartet", `${dateTime(t.createdAt)} von ${t.createdBy}`)}
+                        {row("Gestartet", `${dateTime(t.createdAt)} von ${t.createdByName}`)}
                         {t.finishedAt && row("Abgeschlossen", dateTime(t.finishedAt))}
                         {t.execution !== "standing" && t.action === "create" && row("Buchung", t.transactionId ? "angekommen" : t.status === "executed" || t.status === "unknown" ? "noch nicht abgerufen" : "keine")}
                     </dl>

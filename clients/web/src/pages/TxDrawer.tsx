@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Dialog as RDialog } from "radix-ui";
 import { ArrowLeftRight, Ban, CheckCheck, CircleDot, Copy, Link2, Pencil, RotateCcw, Scale, Send, Tag, Trash2, Undo2, Unlink, Wand2, X } from "lucide-react";
-import { groupIban, isOffline, quoteTxQueryValue, returnReasonText, routes, type RuleEdit } from "@mbm/shared";
+import { groupIban, isAutoLinked, isAutoSettled, isOffline, madeInMbm, quoteTxQueryValue, returnReasonText, routes, settlementOf, type RuleEdit } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useGroups, useRules, useSettings, useTransferAccounts, useTxById } from "../lib/queries";
 import { useStartTransfer } from "../lib/transfer";
@@ -49,11 +49,11 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
     const rules = useRules().data ?? [];
     const catItems = useCategoryItems({ none: true });
     const action = useAction();
-    const partner = useTxById(tx?.counterTransactionId ?? null);
+    const partner = useTxById(tx?.counter?.transactionId ?? null);
     const returnLink = tx?.returnOfId ?? tx?.returnedById ?? null;
     const returnPartner = useTxById(returnLink);
     // The payment a debit's counter booking paid, or that counter booking (plans/herkunft-schritt-4b-5-6.md, B)
-    const paidOther = useTxById(tx?.paidBy ?? tx?.paidTxId ?? null);
+    const paidOther = useTxById(tx?.paidById ?? tx?.paidId ?? null);
     const canTransfer = (useTransferAccounts().data ?? []).length > 0;
     const startTransfer = useStartTransfer();
     const showTx = useShowTx();
@@ -78,6 +78,8 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
     const close = () => ui.openTx(null);
     if (!tx) return null;
     const account = accounts.find((a) => a.id === tx.accountId);
+    const counter = tx.counter;
+    const settlement = settlementOf(tx);
     const bankName = connections.find((c) => c.id === account?.connectionId)?.bankName || "Die Bank";
     // Accounts a counter booking can go to: offline accounts, and bank accounts that allow it
     const offline = accounts.filter((a) => a.acceptsCounters && a.id !== tx.accountId);
@@ -98,7 +100,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
 
     /** Deletes the settling booking; the booking it settled stays as it was. */
     const removeSettlement = () => {
-        const entry = tx.settlement === "entry" ? tx : partner;
+        const entry = settlement === "entry" ? tx : partner;
         ui.confirm({
             title: "Ausgleich entfernen?",
             text: removeSettlementText(tx, entry),
@@ -109,7 +111,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                     topics: ["accounts", "transactions", "categories"],
                     ok: "Ausgleich entfernt",
                 });
-                if (ok && tx.settlement === "entry") close();
+                if (ok && settlement === "entry") close();
                 return ok;
             },
         });
@@ -262,12 +264,13 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                         {tx.counterpartyBic && row("BIC", <span className="mono">{tx.counterpartyBic}</span>)}
                         {row("Quelle", originText(tx))}
                         {tx.funding && <TxFundingRow tx={tx} f={tx.funding} />}
-                        {tx.settlement &&
+                        {counter &&
+                            settlement &&
                             row(
-                                tx.settlement === "settled" ? "Ausgeglichen" : "Ausgleich für",
+                                settlement === "settled" ? "Ausgeglichen" : "Ausgleich für",
                                 <>
-                                    <button className="link" onClick={() => showTx({ id: tx.counterTransactionId, accountId: tx.accountId })}>
-                                        {tx.settlement === "settled" ? (tx.autoSettled ? "im Saldo" : "mit unbekannter Buchung") : partner ? shownParty(partner) || shownPurpose(partner) || "Umsatz" : "Umsatz"}
+                                    <button className="link" onClick={() => showTx({ id: counter.transactionId, accountId: tx.accountId })}>
+                                        {settlement === "settled" ? (isAutoSettled(tx) ? "im Saldo" : "mit unbekannter Buchung") : partner ? shownParty(partner) || shownPurpose(partner) || "Umsatz" : "Umsatz"}
                                         {partner && <> · <span className="amt">{fmtSigned(partner.amount)}</span></>}
                                     </button>
                                     <button className="link" style={{ marginLeft: 10 }} onClick={removeSettlement}>
@@ -276,13 +279,13 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                     </button>
                                 </>,
                             )}
-                        {tx.counterTransactionId &&
-                            !tx.settlement &&
+                        {counter &&
+                            !settlement &&
                             row(
                                 "Gegenbuchung",
                                 <>
-                                    <button className="link" onClick={() => showTx({ id: tx.counterTransactionId, accountId: partner?.accountId })}>
-                                        {partner?.accountId === tx.accountId ? "im selben Konto" : (accounts.find((a) => a.id === partner?.accountId)?.name ?? "anderes Konto")}
+                                    <button className="link" onClick={() => showTx({ id: counter.transactionId, accountId: counter.accountId })}>
+                                        {counter.accountId === tx.accountId ? "im selben Konto" : (accounts.find((a) => a.id === counter.accountId)?.name ?? "anderes Konto")}
                                         {partner && <> · <span className="amt">{fmtSigned(partner.amount)}</span></>}
                                     </button>
                                     <button
@@ -293,33 +296,33 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                         <Ic icon={Unlink} size={13} />
                                         lösen
                                     </button>
-                                    {tx.counterRule ? (
+                                    {counter.rule ? (
                                         <span className="muted small" style={{ display: "block" }}>
-                                            {tx.counterRole === "linked" ? "verknüpft" : "angelegt"} durch Regel{" "}
+                                            {counter.made === null ? "verknüpft" : "angelegt"} durch Regel{" "}
                                             <button
                                                 className="link"
                                                 onClick={() => {
                                                     ui.openTx(null);
-                                                    openRuleForm({ kind: "edit", ruleId: tx.counterRule!.id });
+                                                    openRuleForm({ kind: "edit", ruleId: counter.rule!.id });
                                                 }}
                                             >
-                                                „{tx.counterRule.name}“
+                                                „{counter.rule.name}“
                                             </button>
                                         </span>
                                     ) : (
-                                        tx.counterAuto && <span className="muted small" style={{ display: "block" }}>automatisch verknüpft</span>
+                                        isAutoLinked(counter) && <span className="muted small" style={{ display: "block" }}>automatisch verknüpft</span>
                                     )}
-                                    {tx.counterRole === "created" && tx.counterEdited && <span className="muted small" style={{ display: "block" }}>von Hand geändert</span>}
+                                    {counter.made === "self" && counter.edited && <span className="muted small" style={{ display: "block" }}>von Hand geändert</span>}
                                 </>,
                             )}
-                        {(tx.paidBy !== null || tx.paidTxId !== null) &&
+                        {(tx.paidById !== null || tx.paidId !== null) &&
                             row(
-                                tx.paidBy !== null ? "Bezahlt mit" : "Bezahlt",
+                                tx.paidById !== null ? "Bezahlt mit" : "Bezahlt",
                                 <>
-                                    <button className="link" onClick={() => showTx({ id: tx.paidBy ?? tx.paidTxId, accountId: tx.accountId })}>
+                                    <button className="link" onClick={() => showTx({ id: tx.paidById ?? tx.paidId, accountId: tx.accountId })}>
                                         {!paidOther
                                             ? "Umsatz öffnen"
-                                            : tx.paidBy !== null
+                                            : tx.paidById !== null
                                               ? <>Abbuchung vom {dateText(paidOther.valueDate ?? paidOther.bookingDate)} · <span className="amt">{fmtSigned(paidOther.amount)}</span></>
                                               : <>Zahlung vom {dateText(paidOther.bookingDate)} an {shownParty(paidOther) || "Unbekannt"} · <span className="amt">{fmtSigned(paidOther.amount)}</span></>}
                                     </button>
@@ -328,35 +331,35 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                         lösen
                                     </button>
                                     <span className="muted small" style={{ display: "block" }}>
-                                        {tx.paidBy !== null ? "gefunden durch die Suche der Regel, die die Abbuchung gegenbucht" : "gefunden durch die Suche der Regel; die Gegenbuchung steht auf dem Tag der Zahlung"}
+                                        {tx.paidById !== null ? "gefunden durch die Suche der Regel, die die Abbuchung gegenbucht" : "gefunden durch die Suche der Regel; die Gegenbuchung steht auf dem Tag der Zahlung"}
                                     </span>
                                 </>,
                             )}
-                        {!tx.counterTransactionId &&
+                        {!counter &&
                             tx.counterDropped &&
                             row("Gegenbuchung", <span className="muted">{tx.counterDropped.accountId !== null ? `in „${accounts.find((a) => a.id === tx.counterDropped!.accountId)?.name ?? "Konto"}“ ` : ""}entfernt wegen Rücklastschrift</span>)}
                     </dl>
                     <TxOriginal key={tx.id} tx={tx} />
                     {showTechnical && <TxTechnical key={`tech-${tx.id}`} id={tx.id} />}
-                    {tx.declined && (
+                    {tx.marks.declined && (
                         <div className="offer">
                             <span>
-                                <Ic icon={Ban} size={15} /> <b>{declinedTitle(tx.declined)}</b> {declinedText(tx.declined, bankName, !!tx.funding)}
+                                <Ic icon={Ban} size={15} /> <b>{declinedTitle(tx.marks.declined)}</b> {declinedText(tx.marks.declined, bankName, !!tx.funding)}
                             </span>
                         </div>
                     )}
-                    {tx.refund && (
+                    {tx.marks.refund && (
                         <div className="offer">
                             <span>
                                 <Ic icon={Undo2} size={15} /> <b>{REFUND_TITLE}</b> {refundText(bankName, !!tx.funding)}
                             </span>
                         </div>
                     )}
-                    {tx.returnedById !== null && tx.counterRole === "origin" && partner && (
+                    {tx.returnedById !== null && counter?.made === "other" && partner && (
                         <div className="offer">
                             <span>
                                 <Ic icon={Undo2} size={15} /> Rücklastschrift: Die Gegenbuchung in <b>„{accounts.find((a) => a.id === partner.accountId)?.name ?? "Konto"}“</b> ist noch da
-                                {partner.counterEdited ? ", weil du sie geändert hast." : "."} Das Geld ist dort nie angekommen.
+                                {counter.edited ? ", weil du sie geändert hast." : "."} Das Geld ist dort nie angekommen.
                             </span>
                             <div className="row">
                                 <button
@@ -457,7 +460,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                         Daraus eine Regel machen
                                     </button>
                                 )}
-                                {!tx.counterTransactionId && offline.length > 0 && tx.status !== "pending" && (
+                                {!counter && offline.length > 0 && tx.status !== "pending" && (
                                     <button className="btn" onClick={() => ui.open({ kind: "counterBooking", txId: tx.id })}>
                                         <Ic icon={Link2} size={16} />
                                         {offline.every(isOffline) ? "Gegenbuchung in Offline-Konto …" : "Gegenbuchung anlegen …"}
@@ -479,14 +482,14 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                     className="btn btn-ghost btn-danger"
                                     onClick={() =>
                                         ui.confirm({
-                                            title: `${tx.source === "manual" ? "Buchung" : "Umsatz"} „${name}“ löschen?`,
+                                            title: `${madeInMbm(tx.source) ? "Buchung" : "Umsatz"} „${name}“ löschen?`,
                                             text: deleteText(tx),
                                             confirm: "Löschen",
                                             danger: true,
                                             onConfirm: async () => {
                                                 const ok = await action.succeeds(() => call(routes.deleteTransaction, { params: { id: tx.id } }), {
                                                     topics: ["accounts", "transactions", "categories", "unread"],
-                                                    ok: tx.source === "manual" ? "Buchung gelöscht" : "Umsatz gelöscht",
+                                                    ok: madeInMbm(tx.source) ? "Buchung gelöscht" : "Umsatz gelöscht",
                                                 });
                                                 if (ok) close();
                                                 return ok;

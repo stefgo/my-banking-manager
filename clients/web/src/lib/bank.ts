@@ -68,6 +68,7 @@ export function receiveSyncRuns(runs: SyncRun[]): void {
         if (r.status !== "done") continue;
         if (r.ordersMessage) ui.toast(`${r.connectionName}: ${r.ordersMessage}`, "error");
         if (r.foreignCurrency > 0) ui.toast(`${r.connectionName}: ${plural(r.foreignCurrency, "Umsatz", "Umsätze")} in Fremdwährung nicht übernommen`, "error");
+        if (r.noBalanceAccounts.length > 0) ui.toast(`${r.connectionName}: kein Saldo für ${plural(r.noBalanceAccounts.length, "Konto", "Konten")}`, "error");
         if (r.consentEndedAccounts.length > 0) ui.toast(`${r.connectionName}: Freigabe für ${plural(r.consentEndedAccounts.length, "Konto", "Konten")} abgelaufen, bitte erneuern`, "error");
         if (r.ordersOnly) ui.toast(`${r.connectionName}: Aufträge abgerufen`);
         else if (r.newTransactions > 0) ui.toast(`${r.connectionName}: ${plural(r.newTransactions, "neuer Umsatz", "neue Umsätze")}`);
@@ -110,7 +111,7 @@ function connectionOfAccount(accountId: number): number | undefined {
 export function canFetch(c: BankConnection): boolean {
     const l = c.myLogin;
     if (!l || l.status === "setup" || l.status === "credentials_lost") return false;
-    return c.kind !== "psd2" || (l.status !== "consent_needed" && !!l.consentUntil);
+    return l.kind !== "psd2" || (l.status !== "consent_needed" && !!l.psd2.consentUntil);
 }
 
 /** Sets up the own login at an access: FinTS or PSD2, by the kind of the access; a new FinTS access without one. */

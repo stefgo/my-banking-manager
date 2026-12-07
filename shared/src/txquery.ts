@@ -11,6 +11,7 @@
 // konto:gleich and konto:anders, and {name} for a value the rule extracted.
 
 import { addDaysIso, isValidIsoDate, todayIso } from "./dates.js";
+import type { FundingSource } from "./funding.js";
 import { formatCents, parseAmount } from "./money.js";
 
 export const TXQUERY_MAX_TERMS = 50;
@@ -34,8 +35,6 @@ export function quoteTxQueryValue(s: string): string {
 
 type TextField = "counterparty" | "remittance" | "bookingText" | "iban" | "mandate" | "account" | "category" | "amount";
 type QueryField = TextField | "date" | "flag" | "origin";
-/** The sources of the origin of payments (`FundingSource` of `funding.ts`). */
-export type TxQueryOrigin = "credit" | "balance" | "debit" | "settled";
 type Cmp = ">" | ">=" | "<" | "<=" | "=";
 
 export type TxQueryNode =
@@ -53,7 +52,7 @@ export type TxQueryNode =
     /** A counter booking and the payment it paid (ist:bezahlt). */
     | { k: "paid" }
     /** Decided by the matcher of the origin of payments with this source (herkunft:). */
-    | { k: "origin"; source: TxQueryOrigin }
+    | { k: "origin"; source: FundingSource }
     /** The matcher left its case open, or would decide it differently today (ist:herkunft-offen). */
     | { k: "fundingOpen" }
     /** Counter mode: the opposite amount of the booking the rule hit. */
@@ -112,7 +111,7 @@ export interface TxQueryTarget {
     declined: boolean;
     paid: boolean;
     /** The origin the matcher decided for the case of this booking; null without one. */
-    origin: TxQueryOrigin | null;
+    origin: FundingSource | null;
     fundingOpen: boolean;
     /** Further texts only a word without field searches (references of an import line). */
     extra: string[];
@@ -169,7 +168,7 @@ export interface TxQueryInput {
     /** A counter booking that paid a payment, or that payment (for `ist:bezahlt`); rules never see it. */
     paid?: boolean;
     /** Where the money of the case of this booking came from, as the matcher decided (for `herkunft:`); rules never see it. */
-    origin?: TxQueryOrigin | null;
+    origin?: FundingSource | null;
     /** The matcher left the case open or would decide it differently today (for `ist:herkunft-offen`); rules never see it. */
     fundingOpen?: boolean;
     /** Further texts only a word without field searches (references of an import line). */
@@ -560,7 +559,7 @@ const FLAG_VALUES = new Map<string, "unread" | "linked" | "autolinked" | "settle
 /** German values of `herkunft:`; for suggestions while typing. */
 export const TX_QUERY_ORIGINS = ["kredit", "guthaben", "abbuchung", "erstattet"] as const;
 /** All values of `herkunft:`, folded, also in English. */
-const ORIGIN_VALUES = new Map<string, TxQueryOrigin>([
+const ORIGIN_VALUES = new Map<string, FundingSource>([
     ["kredit", "credit"],
     ["credit", "credit"],
     ["guthaben", "balance"],

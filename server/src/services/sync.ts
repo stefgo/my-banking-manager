@@ -18,6 +18,7 @@ import * as bank from "./bankaccess.js";
 import { accountClosed, accountsInScope, isOpen, requireGroup } from "./accounts.js";
 import { applyFetch } from "./fetchimport.js";
 import { markOrdersFetched, replaceScheduledTransfers, replaceStandingOrders } from "./orders.js";
+import { markTransactionsFetched, syncState } from "./syncstate.js";
 import { resolveOrderTransfers } from "./transfers.js";
 import { logActivity } from "./users.js";
 
@@ -92,7 +93,7 @@ export class SyncManager {
             const run: Run = {
                 api: {
                     id: randomUUID(), connectionId: conn.id, connectionName: conn.name, status: "running", challenge: null, accountIds,
-                    newTransactions: 0, newAccounts: [], missingAccounts: [], consentEndedAccounts: [], ordersOnly: req.ordersOnly === true, ordersMessage: null, foreignCurrency: 0, error: null, message: null, startedAt: new Date().toISOString(), finishedAt: null,
+                    newTransactions: 0, newAccounts: [], missingAccounts: [], consentEndedAccounts: [], ordersOnly: req.ordersOnly === true, ordersMessage: null, foreignCurrency: 0, noBalanceAccounts: [], error: null, message: null, startedAt: new Date().toISOString(), finishedAt: null,
                 },
                 userId: user.id,
                 userName: user.name,
@@ -142,7 +143,7 @@ export class SyncManager {
 
     private client(run: Run): ConnectorClient {
         const db = this.ctx.vault.database;
-        return this.ctx.connectors.get(bank.requireConnection(db, run.api.connectionId).connector);
+        return this.ctx.connectors.get(bank.connectorOf(bank.requireConnection(db, run.api.connectionId)));
     }
 
     private isPsd2(run: Run): boolean {
@@ -163,7 +164,7 @@ export class SyncManager {
             (db.prepare("SELECT bla.account_id FROM bank_login_accounts bla JOIN accounts a ON a.id = bla.account_id WHERE bla.login_id = ? AND bla.missing_since IS NULL AND a.closed_on IS NULL ORDER BY bla.account_id").all(loginId) as { account_id: number }[]).map((r) => r.account_id);
         if (req.accountId !== undefined) {
             const row = db
-                .prepare("SELECT l.* FROM bank_login_accounts bla JOIN bank_logins l ON l.id = bla.login_id WHERE bla.account_id = ? AND l.user_id = ?")
+                .prepare(`SELECT ${bank.LOGIN_COLUMNS} FROM bank_login_accounts bla JOIN bank_logins l ON l.id = bla.login_id WHERE bla.account_id = ? AND l.user_id = ?`)
                 .get(req.accountId, userId) as bank.LoginRow | undefined;
             if (!row) {
                 const conn = db.prepare("SELECT c.name FROM accounts a JOIN bank_connections c ON c.id = a.connection_id WHERE a.id = ?").get(req.accountId) as { name: string } | undefined;
@@ -178,9 +179,9 @@ export class SyncManager {
                 ? [bank.requireLogin(db, req.connectionId, userId)]
                 : (db
                       .prepare(
-                          `SELECT l.* FROM bank_logins l JOIN bank_connections c ON c.id = l.connection_id
+                          `SELECT ${bank.LOGIN_COLUMNS} FROM bank_logins l JOIN bank_connections c ON c.id = l.connection_id
                            WHERE l.user_id = ? AND l.status != 'credentials_lost'
-                             AND (l.tan_method IS NOT NULL OR (c.connector = '${bank.PSD2_CONNECTOR}' AND l.consent_until IS NOT NULL))
+                             AND (l.tan_method IS NOT NULL OR (c.connector = 'psd2' AND EXISTS (SELECT 1 FROM bank_consents bc WHERE bc.login_id = l.id)))
                            ORDER BY l.id`,
                       )
                       .all(userId) as bank.LoginRow[]);
@@ -213,10 +214,6 @@ export class SyncManager {
                 const status = failed.code === "pin_wrong" ? "pin_wrong" : failed.code === "consent_expired" ? "consent_needed" : failed.code === "pin_required" ? bank.loginById(db, run.loginId).status : "error";
                 bank.setLoginStatus(db, run.loginId, status, failed.message.slice(0, 300));
             }
-            db.prepare("INSERT INTO sync_runs (connection_id, login_id, user_id, account_id, started_at, finished_at, trigger, result, new_transactions, details) VALUES (?, ?, ?, ?, ?, ?, 'manual', ?, ?, ?)").run(
-                run.api.connectionId, run.loginId, run.userId, run.api.accountIds.length === 1 ? run.api.accountIds[0] : null,
-                run.api.startedAt, run.api.finishedAt, failed ? failed.code : "ok", run.api.newTransactions, failed?.message ?? null,
-            );
             logActivity(db, { userId: run.userId, userName: run.userName, deviceId: null }, failed ? "sync_failed" : "sync", run.api.connectionName, failed ? failed.message.slice(0, 200) : run.api.ordersOnly ? "Aufträge abgerufen" : `${run.api.newTransactions} neue Umsätze`);
             this.ctx.events.changed("accounts", "transactions", "connections", "activity", "orders", "unread");
         } catch {
@@ -228,14 +225,14 @@ export class SyncManager {
     private async fetch(run: Run): Promise<void> {
         const db = () => this.ctx.vault.database;
         const conn = bank.requireConnection(db(), run.api.connectionId);
-        const client = this.ctx.connectors.get(conn.connector);
+        const client = this.ctx.connectors.get(bank.connectorOf(conn));
         const psd2 = bank.isPsd2(conn);
         if (psd2) {
             // An approval past its end: no need to ask Enable Banking
             const until = bank.loginById(db(), run.loginId).consent_until;
             if (!until || Date.parse(until) <= Date.now()) throw new HttpError(409, "consent_expired", `Die Freigabe bei ${conn.name} ist abgelaufen. Bitte neu freigeben.`);
         }
-        const bankRef = psd2 ? bank.psd2Bank(conn) : { blz: conn.blz, url: conn.fints_url };
+        const bankRef = psd2 ? bank.psd2Bank(conn) : bank.fintsBank(conn);
         const login = (): ConnectorLogin | ReturnType<typeof bank.psd2Login> => {
             const row = bank.loginById(db(), run.loginId);
             if (psd2) return bank.psd2Login(row, run.key);
@@ -281,7 +278,7 @@ export class SyncManager {
         const targets = run.api.accountIds
             .filter((id) => !run.api.missingAccounts.includes(id) && isOpen(db(), id))
             .map((id) => {
-                const row = db().prepare("SELECT a.kind, a.external_id, bla.account_ref, bla.allowed_operations, bla.consent_until FROM accounts a JOIN bank_login_accounts bla ON bla.account_id = a.id WHERE a.id = ? AND bla.login_id = ?").get(id, run.loginId) as
+                const row = db().prepare("SELECT a.kind, a.external_id, bla.account_ref, bla.allowed_operations, bc.valid_until AS consent_until FROM accounts a JOIN bank_login_accounts bla ON bla.account_id = a.id LEFT JOIN bank_consents bc ON bc.id = bla.consent_id WHERE a.id = ? AND bla.login_id = ?").get(id, run.loginId) as
                     | { kind: string; external_id: string; account_ref: string; allowed_operations: string; consent_until: string | null }
                     | undefined;
                 if (!row) return null;
@@ -304,18 +301,16 @@ export class SyncManager {
             // Closed while the run went on
             if (!isOpen(db(), t.id)) continue;
             // The day as the bank sent it, deleted bookings included: it is about what the bank delivered
-            const newest = (db().prepare("SELECT MAX(COALESCE(original_booking_date, booking_date)) AS d FROM transactions WHERE account_id = ? AND source = 'bank' AND status = 'booked'").get(t.id) as { d: string | null }).d;
-            const { f: fetchedAt, r: refetchAll, rf: refetchFrom } = db().prepare("SELECT transactions_fetched_at AS f, refetch_all AS r, refetch_from AS rf FROM accounts WHERE id = ?").get(t.id) as {
-                f: string | null;
-                r: number;
-                rf: string | null;
-            };
+            const newest = (db().prepare("SELECT MAX(record_date) AS d FROM transactions_full WHERE account_id = ? AND source = 'bank' AND status = 'booked'").get(t.id) as { d: string | null }).d;
+            const { transactionsFetchedAt: fetchedAt, refetch } = syncState(db(), t.id);
+            const refetchAll = refetch === "all";
+            const refetchFrom = refetchAll ? null : refetch;
             // Once from the start, when stored bookings are to learn something new (see migration 0016);
             // once from a day, when the connector brings something new for a time fetched before (0031).
             // A bank that changes the status of booked bookings later (PayPal: rejected once refunded) is
             // fetched from the oldest booking it delivered, each time: never into a time only an import covered.
             const oldest = t.caps.restatesBookings
-                ? (db().prepare("SELECT MIN(COALESCE(original_booking_date, booking_date)) AS d FROM transactions WHERE account_id = ? AND source = 'bank' AND status = 'booked'").get(t.id) as { d: string | null }).d
+                ? (db().prepare("SELECT MIN(record_date) AS d FROM transactions_full WHERE account_id = ? AND source = 'bank' AND status = 'booked'").get(t.id) as { d: string | null }).d
                 : null;
             const regular = oldest ?? fetchFrom(newest, fetchedAt);
             const from = refetchAll ? undefined : refetchFrom && (!regular || refetchFrom < regular) ? refetchFrom : regular;
@@ -335,10 +330,14 @@ export class SyncManager {
             const checked = ConnectorTransaction.array().safeParse(txs);
             if (!checked.success) throw new ConnectorCallError("internal", "Die Antwort des Konnektors passt nicht zum Vertrag.");
             if (!isOpen(db(), t.id)) continue;
-            const result = applyFetch(db(), t.id, checked.data, balance, run.userId, { refetchAll: !!refetchAll, byReference: !!t.caps.restatesBookings });
+            const result = applyFetch(db(), t.id, checked.data, balance, run.userId, { refetchAll, byReference: !!t.caps.restatesBookings });
             // The start of the run: what the bank booked while it waited for an approval is not passed over
-            if (fetchesBookings) db().prepare("UPDATE accounts SET transactions_fetched_at = ?, refetch_all = 0, refetch_from = NULL WHERE id = ?").run(run.api.startedAt, t.id);
+            if (fetchesBookings) markTransactionsFetched(db(), t.id, run.api.startedAt);
             run.api.newTransactions += result.newTransactions;
+            // A balance was asked for and did not come: the account keeps its older one. Only worth a
+            // note where the bank gave one before; an account it never gives one for has none to miss.
+            const asked = withBalance.includes(t) || (t.kind === "credit_card" && !!t.caps.cardTransactions);
+            if (asked && balance === null && db().prepare("SELECT 1 FROM balance_points WHERE account_id = ? LIMIT 1").get(t.id)) run.api.noBalanceAccounts.push(t.id);
             this.emit(run);
         }
         // Orders: the bank's list replaces ours. Along with the bookings only where the bank

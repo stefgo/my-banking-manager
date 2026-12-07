@@ -5,6 +5,7 @@
 import { ConnectorTransaction, type Account, type Rule, type RulePreview, type RuleTestResult, type Transaction, type TransactionList } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
+import { createConnection } from "./services/bankaccess.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
 const NOW = "2026-01-01T00:00:00Z";
@@ -16,14 +17,12 @@ let cash: number;
 
 const db = () => t.vault.database;
 const offline = (name: string) =>
-    Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, created_at) VALUES ('giro', ?, 'landmark', 'blue', 0, ?)").run(name, NOW).lastInsertRowid);
+    Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, opening_balance, created_at) VALUES ('giro', ?, 'landmark', 'blue', 0, 0, ?)").run(name, NOW).lastInsertRowid);
 /** A bank account of its own access; `accepts`: MBM may book counter bookings there. */
 let banks = 0;
 const bankAccount = (name: string, accepts: boolean) => {
     const conn = Number(
-        db()
-            .prepare("INSERT INTO bank_connections (name, connector, bank_name, blz, fints_url, icon, color, created_at, aspsp, country) VALUES ('Bank', 'fints', 'Bank', ?, 'https://fints.example/', 'landmark', 'blue', ?, '', '')")
-            .run(String(12030000 + banks++), NOW).lastInsertRowid,
+        createConnection(db(), { blz: "37050299", fintsUrl: `https://fints${banks++}.example/`, bankName: "Bank" }, null).id,
     );
     return Number(
         db()
@@ -104,9 +103,13 @@ describe("the action", () => {
     it("keeps a rule that only makes counter bookings when a category goes", async () => {
         const cat = await addCategory("Weg");
         const rule = await addRule(cashRule());
-        await addRule({ name: "Kat", query: "x", categoryId: cat });
+        const kat = await addRule({ name: "Kat", query: "x", categoryId: cat });
         expect((await api("DELETE", `/api/categories/${cat}`)).status).toBe(200);
-        expect((await api<Rule[]>("GET", "/api/rules")).body.map((r) => r.id)).toEqual([rule.id]);
+        // The rule left without an action is switched off, not deleted
+        expect((await api<Rule[]>("GET", "/api/rules")).body.map((r) => [r.id, r.active])).toEqual([
+            [rule.id, true],
+            [kat.id, false],
+        ]);
     });
 });
 
@@ -117,22 +120,19 @@ describe("at the fetch", () => {
         fetched(giro, [withdrawal(), bank({ bookingDate: "2026-11-11", amount: -500, counterpartyName: "Bäcker" })]);
         const [w, other] = await on(giro);
         const [c] = await on(cash);
-        expect(w).toMatchObject({ counterTransactionId: c!.id, counterRole: "origin", counterAccountId: cash, categoryId: cat, counterRule: { id: rule.id, name: "Bargeld" }, unread: true });
+        expect(w).toMatchObject({ counter: { transactionId: c!.id, made: "other", origin: "rule", accountId: cash, rule: { id: rule.id, name: "Bargeld" } }, categoryId: cat, unread: true });
         expect(c).toMatchObject({
-            counterTransactionId: w!.id,
-            counterRole: "created",
             amount: 20000,
             bookingDate: "2026-11-10",
             counterpartyName: "Giro",
             remittance: "GA 1234 Bargeld",
-            source: "manual",
+            source: "counter",
             categoryId: cat,
             categorySource: "rule",
-            counterRule: { id: rule.id },
-            counterEdited: false,
+            counter: { transactionId: w!.id, made: "self", rule: { id: rule.id }, edited: false },
             unread: false,
         });
-        expect(other!.counterTransactionId).toBeNull();
+        expect(other!.counter).toBeNull();
         expect((await accountOf(cash)).balance).toBe(20000);
     });
 
@@ -158,9 +158,9 @@ describe("at the fetch", () => {
         fetched(cash, [bank({ bookingDate: "2026-11-10", amount: 20000, counterpartyName: "Giro", remittance: "GA 1234 Bargeld" })]);
         fetched(giro, [withdrawal()]);
         const [w] = await on(giro);
-        const created = (await on(cash)).find((x) => x.counterRole === "created");
-        expect(w!.counterTransactionId).toBe(created!.id);
-        expect((await on(cash)).find((x) => x.source === "bank")!.counterTransactionId).toBeNull();
+        const created = (await on(cash)).find((x) => x.counter?.made === "self");
+        expect(w!.counter?.transactionId).toBe(created!.id);
+        expect((await on(cash)).find((x) => x.source === "bank")!.counter).toBeNull();
     });
 
     it("makes nothing for pending bookings and for a booking given back in the same fetch", async () => {
@@ -183,7 +183,7 @@ describe("at the fetch", () => {
         fetched(wallet, [bank({ bookingDate: "2026-11-01", amount: -1000, counterpartyName: "Shop" }), bank({ bookingDate: "2026-11-10", amount: 20000, counterpartyName: "Giro", remittance: "GA 1234 Bargeld" })], 25000);
         const rows = await on(wallet);
         expect(rows).toHaveLength(3);
-        expect(rows.filter((x) => x.counterRole === "created")).toHaveLength(1);
+        expect(rows.filter((x) => x.counter?.made === "self")).toHaveLength(1);
         expect((await accountOf(wallet)).balance).toBe(25000);
     });
 
@@ -206,7 +206,7 @@ describe("at the fetch", () => {
         fetched(giro, [withdrawal()]);
         const [w] = await on(giro);
         await api("PATCH", `/api/transactions/${w!.id}`, { amount: -25000, bookingDate: "2026-11-11" });
-        expect(await on(cash)).toMatchObject([{ amount: 25000, bookingDate: "2026-11-11", counterEdited: false }]);
+        expect(await on(cash)).toMatchObject([{ amount: 25000, bookingDate: "2026-11-11", counter: { edited: false } }]);
         await api("DELETE", `/api/transactions/${w!.id}`);
         expect(await on(cash)).toEqual([]);
     });
@@ -225,7 +225,7 @@ describe("a rule run and the sample", () => {
         expect(applied.status, JSON.stringify(applied.body)).toBe(200);
         expect(applied.body.changed).toBe(2);
         const made = await on(cash);
-        expect(made).toMatchObject([{ counterTransactionId: first!.transactionId, categoryId: cat, counterRule: { id: rule.id } }]);
+        expect(made).toMatchObject([{ counter: { transactionId: first!.transactionId, rule: { id: rule.id } }, categoryId: cat }]);
         // The second keeps its category and is offered again
         expect((await preview(rule.id)).items.map((i) => i.changes.map((c) => c.kind))).toEqual([["create"]]);
     });
@@ -265,7 +265,7 @@ describe("by hand", () => {
         expect((await api("POST", `/api/transactions/${w!.id}/counter`, { accountId: plain })).status).toBe(400);
         const r = await api<Transaction>("POST", `/api/transactions/${w!.id}/counter`, { accountId: wallet });
         expect(r.status).toBe(200);
-        expect(r.body).toMatchObject({ accountId: wallet, amount: 20000, counterRole: "created", counterRule: null });
+        expect(r.body).toMatchObject({ accountId: wallet, amount: 20000, counter: { made: "self", origin: "user", rule: null } });
     });
 });
 
@@ -284,17 +284,17 @@ describe("a return", () => {
         giveBack();
         expect(await on(cash)).toEqual([]);
         const after = (await on(giro)).find((x) => x.id === d.id)!;
-        expect(after).toMatchObject({ counterTransactionId: null, returnedById: expect.any(Number), counterDropped: { at: expect.any(String), accountId: cash } });
+        expect(after).toMatchObject({ counter: null, returnedById: expect.any(Number), counterDropped: { at: expect.any(String), accountId: cash } });
         expect((await accountOf(cash)).balance).toBe(0);
     });
 
     it("keeps a counter booking the user changed; the button deletes it", async () => {
         const { d, c } = await setUp();
         await api("PUT", `/api/transactions/${c.id}/edits/remittance`, { value: "Eigener Text" });
-        expect((await on(cash))[0]!.counterEdited).toBe(true);
+        expect((await on(cash))[0]!.counter!.edited).toBe(true);
         giveBack();
         const after = (await on(giro)).find((x) => x.id === d.id)!;
-        expect(after).toMatchObject({ counterTransactionId: c.id, counterRole: "origin", counterDropped: null, returnedById: expect.any(Number) });
+        expect(after).toMatchObject({ counter: { transactionId: c.id, made: "other" }, counterDropped: null, returnedById: expect.any(Number) });
         expect((await api("DELETE", `/api/transactions/${d.id}/counter?mode=delete`)).status).toBe(200);
         expect(await on(cash)).toEqual([]);
     });
@@ -302,10 +302,10 @@ describe("a return", () => {
     it("counts a category or amount changed by hand as a change, the move with its booking not", async () => {
         const { d, c } = await setUp();
         await api("PATCH", `/api/transactions/${d.id}`, { amount: -2600 });
-        expect((await on(cash))[0]!.counterEdited).toBe(false);
+        expect((await on(cash))[0]!.counter!.edited).toBe(false);
         const cat = await addCategory("Kauf");
         await api("PUT", "/api/transactions/category", { ids: [c.id], categoryId: cat });
-        expect((await on(cash))[0]!.counterEdited).toBe(true);
+        expect((await on(cash))[0]!.counter!.edited).toBe(true);
     });
 
     it("leaves counter bookings linked by hand alone", async () => {
@@ -315,7 +315,7 @@ describe("a return", () => {
         const [o] = await on(cash);
         expect((await api("POST", `/api/transactions/${d!.id}/counter/link`, { transactionId: o!.id })).status).toBe(200);
         giveBack();
-        expect((await on(cash))[0]!.counterTransactionId).toBe(d!.id);
+        expect((await on(cash))[0]!.counter?.transactionId).toBe(d!.id);
     });
 });
 

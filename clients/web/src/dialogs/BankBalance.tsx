@@ -5,6 +5,7 @@ import { errorText } from "../lib/api";
 import { useAccounts, useFundingSummary, useReconciliation } from "../lib/queries";
 import { dateText, fmt, fmtSigned, plural } from "../lib/format";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
+import { staleBalance, staleBalanceText } from "../lib/staleBalance";
 import { ui } from "../lib/ui";
 import { Hint, Modal, Switch } from "../components/common";
 import { Ic } from "../components/icons";
@@ -29,6 +30,7 @@ export function BankBalanceDialog({ accountId }: { accountId: number }) {
     const openTransactions = useOpenTransactions();
     const [onlyOpen, setOnlyOpen] = useState(true);
     if (!account) return null;
+    const stale = staleBalance(account);
     const open = (s: ReconcileSectionView) => s.status === "unproven" || s.status === "overproven";
     const shown = (data?.sections ?? []).filter((s) => !onlyOpen || open(s));
     const showBookings = (s: ReconcileSectionView) => {
@@ -43,6 +45,7 @@ export function BankBalanceDialog({ accountId }: { accountId: number }) {
                     Zwischen zwei Tagen mit einem Saldo der Bank sollten die Umsätze erklären, wie sich der Saldo geändert hat. Was übrig bleibt, ist eine Differenz. Differenzen mit
                     entgegengesetztem Vorzeichen, höchstens 13 Tage auseinander, heben sich auf: Das ist nur ein anderer Tag bei der Bank. Abschnitte der letzten 13 Tage sind vorläufig.
                 </p>
+                {stale && <Hint>{staleBalanceText(account, stale)}</Hint>}
                 {isPending ? (
                     <SkeletonRows rows={4} />
                 ) : isError ? (

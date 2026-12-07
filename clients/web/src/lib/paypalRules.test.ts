@@ -32,7 +32,7 @@ describe("templateFor", () => {
 describe("paidSearchPatch", () => {
     it("adds the draft's piece and search to a rule that books a counter booking", () => {
         const own: RuleExtract = { id: "p1", input: { field: "reference" }, type: "pattern", pattern: "Nr {nr:zahl}" };
-        expect(paidSearchPatch({ extracts: [own], create: { accountId: 9 } }, DEBITS)).toEqual({
+        expect(paidSearchPatch({ extracts: [own], create: { accountId: 9, matchQuery: null } }, DEBITS)).toEqual({
             extracts: [own, { id: "p2", input: { field: "remittance" }, type: "pattern", pattern: "Ihr Einkauf bei {haendler:wort}" }],
             create: { accountId: 9, matchQuery: SEARCH },
         });
@@ -46,6 +46,6 @@ describe("paidSearchPatch", () => {
     it("leaves rules that search already or book no counter booking", () => {
         expect(paidSearchPatch({ extracts: [], create: { accountId: 9, matchQuery: "betrag:gegen" } }, DEBITS)).toBeNull();
         expect(paidSearchPatch({ extracts: [], create: null }, DEBITS)).toBeNull();
-        expect(paidSearchPatch({ extracts: [], create: { accountId: 9 } }, undefined)).toBeNull();
+        expect(paidSearchPatch({ extracts: [], create: { accountId: 9, matchQuery: null } }, undefined)).toBeNull();
     });
 });

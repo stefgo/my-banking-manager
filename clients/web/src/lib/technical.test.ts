@@ -28,9 +28,23 @@ describe("technical values", () => {
     });
 
     it("copies the row with raw and the rows of the other tables", () => {
-        const json = JSON.parse(technicalJson({ columns: { id: 7, amount: -1250 }, raw: { bookingText: "Lastschrift" }, createdByName: null, categories: [{ category_id: 3 }], edits: [] }));
+        const json = JSON.parse(
+            technicalJson({
+                booking: { id: 7, amount: -1250 },
+                record: { id: 7, amount: -1250, source: "bank" },
+                raw: { bookingText: "Lastschrift" },
+                createdByName: null,
+                links: [{ id: 1, kind: "counter", from_id: 8, to_id: 7 }],
+                fundingMembers: [],
+                categories: [{ category_id: 3 }],
+                edits: [],
+            }),
+        );
         expect(json).toEqual({
-            transactions: { id: 7, amount: -1250, raw: { bookingText: "Lastschrift" } },
+            transactions: { id: 7, amount: -1250 },
+            transaction_records: { id: 7, amount: -1250, source: "bank", raw: { bookingText: "Lastschrift" } },
+            transaction_links: [{ id: 1, kind: "counter", from_id: 8, to_id: 7 }],
+            funding_decision_members: [],
             transaction_categories: [{ category_id: 3 }],
             transaction_edits: [],
         });

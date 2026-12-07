@@ -4,6 +4,7 @@
 import { ConnectorTransaction, type Transaction } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
+import { createConnection } from "./services/bankaccess.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
 let t: TestApp;
@@ -34,13 +35,13 @@ const tx = (bookingDate: string, amount: number, name: string, over: Record<stri
 });
 const fetched = (txs: ReturnType<typeof tx>[]) => applyFetch(db(), account, ConnectorTransaction.array().parse(txs), null, null);
 const list = async (q = "") => (await api<{ items: Transaction[] }>("GET", `/api/transactions?scope=all&range=all${q ? `&q=${encodeURIComponent(q)}` : ""}`)).body.items;
-const rows = () => db().prepare("SELECT counterparty_name AS name, status, deleted_at FROM transactions WHERE account_id = ? ORDER BY id").all(account) as { name: string; status: string; deleted_at: string | null }[];
+const rows = () => db().prepare("SELECT counterparty_name AS name, status, deleted_at FROM transactions_full WHERE account_id = ? ORDER BY id").all(account) as { name: string; status: string; deleted_at: string | null }[];
 
 beforeEach(async () => {
     t = await createTestApp();
     ({ api } = await setUpSignedIn(t));
     const conn = Number(
-        db().prepare("INSERT INTO bank_connections (name, connector, bank_name, blz, fints_url, icon, color, created_at) VALUES ('Testbank', 'fints', 'Testbank', '12030000', 'https://bank.example/', 'landmark', 'blue', ?)").run(NOW).lastInsertRowid,
+        createConnection(db(), { blz: "37050299", fintsUrl: "https://bank.example/", bankName: "Testbank" }, null).id,
     );
     account = Number(db().prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, created_at) VALUES (?, 'G', 'giro', 'Girokonto', 'wallet', 'blue', 0, ?)").run(conn, NOW).lastInsertRowid);
 });
@@ -55,9 +56,9 @@ describe("payment reported as rejected", () => {
         const items = await list();
         expect(items).toHaveLength(3);
         const byText = (name: string, amount: number) => items.find((i) => i.counterpartyName === name && i.amount === amount)!;
-        expect(byText("Buchladen", -1650)).toMatchObject({ declined: "rejected", status: "booked", categoryId: null, counterTransactionId: null });
-        expect(byText("Buchladen", 1650).declined).toBeNull();
-        expect(byText("Laden", -900).declined).toBe("cancelled");
+        expect(byText("Buchladen", -1650)).toMatchObject({ marks: { declined: "rejected" }, status: "booked", categoryId: null, counter: null });
+        expect(byText("Buchladen", 1650).marks.declined).toBeNull();
+        expect(byText("Laden", -900).marks.declined).toBe("cancelled");
         expect((await list("ist:abgelehnt")).map((i) => i.amount).sort()).toEqual([-1650, -900]);
     });
 
@@ -66,13 +67,13 @@ describe("payment reported as rejected", () => {
         fetched([tx("2026-10-28", -1650, "Buchladen", { declined: "rejected" }), tx("2026-10-28", -1650, "Buchladen")]);
         fetched([tx("2026-10-28", -1650, "Buchladen"), tx("2026-10-28", -1650, "Buchladen", { declined: "rejected" })]);
         const items = await list();
-        expect(items.map((i) => i.declined).sort()).toEqual([null, "rejected"]);
+        expect(items.map((i) => i.marks.declined).sort()).toEqual([null, "rejected"]);
     });
 
     it("follows a pending payment that the bank rejects later", async () => {
         fetched([tx("2026-10-28", -1650, "Buchladen", { status: "pending" })]);
         const [pending] = await list();
-        expect(pending).toMatchObject({ status: "pending", declined: null });
+        expect(pending).toMatchObject({ status: "pending", marks: { declined: null } });
         await api("DELETE", `/api/transactions/${pending!.id}`);
         fetched([tx("2026-10-28", -1650, "Buchladen", { declined: "rejected" })]);
         expect(rows()).toEqual([{ name: "Buchladen", status: "booked", deleted_at: expect.any(String) }]);
@@ -89,9 +90,9 @@ describe("payment reported as rejected", () => {
 
     it("ignores the hint voided of older connectors and keeps nothing else as a mark", async () => {
         fetched([tx("2026-10-28", 1650, "A", { voided: { date: "2026-10-24", status: "rejected" } }), tx("2026-10-29", -700, "B")]);
-        expect(() => db().prepare("UPDATE transactions SET declined = 'weg' WHERE counterparty_name = 'B'").run()).toThrow(/CHECK/);
+        expect(() => db().prepare("UPDATE transaction_records SET declined = 'weg' WHERE counterparty_name = 'B'").run()).toThrow(/CHECK/);
         const items = await list();
-        expect(items.map((i) => i.declined)).toEqual([null, null]);
-        expect(db().prepare("SELECT declined FROM transactions ORDER BY id").all()).toEqual([{ declined: "" }, { declined: "" }]);
+        expect(items.map((i) => i.marks.declined)).toEqual([null, null]);
+        expect(db().prepare("SELECT declined FROM transactions_full ORDER BY id").all()).toEqual([{ declined: "" }, { declined: "" }]);
     });
 });

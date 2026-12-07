@@ -1,9 +1,14 @@
+import { insertTestBooking } from "../testing/bookings.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { WrongSecretError } from "../crypto/keystore.js";
 import type { Db } from "../db/database.js";
+import { createConnection, createPsd2Connection } from "../services/bankaccess.js";
+import { insertCounterLink } from "../services/linkstore.js";
+import { insertRule } from "../services/rulestore.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "../testing/testApp.js";
 import { analyse, PAYPAL_CREDITOR_ID, PAYPAL_IBAN } from "./paypalAnalysis.js";
-import { collect, isRecentEnough, openReadOnly } from "./paypalCollect.js";
+import { openReadOnly } from "./cli.js";
+import { collect, isRecentEnough } from "./paypalCollect.js";
 
 const PASSWORD = "sehr-geheimes-passwort";
 const NOW = "2026-01-01T00:00:00Z";
@@ -13,29 +18,22 @@ const db = (): Db => t.vault.database;
 
 function connection(connector: "fints" | "enablebanking", aspsp = ""): number {
     const fints = connector === "fints";
-    return Number(
-        db()
-            .prepare("INSERT INTO bank_connections (name, connector, bank_name, blz, fints_url, icon, color, created_at, aspsp, country) VALUES ('Bank', ?, 'Bank', ?, ?, 'landmark', 'blue', ?, ?, ?)")
-            .run(connector, fints ? "12030000" : "", fints ? "https://fints.example/" : "", NOW, aspsp, fints ? "" : "DE").lastInsertRowid,
-    );
+    return fints
+        ? createConnection(db(), { blz: "37050299", fintsUrl: "https://fints.example/", bankName: "Bank", name: "Bank" }, null).id
+        : createPsd2Connection(db(), { aspsp, country: "DE", name: "Bank" }).id;
 }
 
 function account(connectionId: number | null, kind: string, externalId: string | null): number {
     return Number(
         db()
-            .prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, created_at) VALUES (?, ?, ?, 'Konto', 'landmark', 'blue', 0, ?)")
-            .run(connectionId, externalId, kind, NOW).lastInsertRowid,
+            .prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, opening_balance, created_at) VALUES (?, ?, ?, 'Konto', 'landmark', 'blue', 0, ?, ?)")
+            .run(connectionId, externalId, kind, connectionId === null ? 0 : null, NOW).lastInsertRowid,
     );
 }
 
 function booking(accountId: number, over: Record<string, unknown>): number {
     const row: Record<string, unknown> = { account_id: accountId, booking_date: "2026-02-01", amount: -1000, counterparty_name: "", status: "booked", first_seen_at: NOW, source: "bank", ...over };
-    const keys = Object.keys(row);
-    return Number(
-        db()
-            .prepare(`INSERT INTO transactions (${keys.join(",")}) VALUES (${keys.map(() => "?").join(",")})`)
-            .run(...Object.values(row)).lastInsertRowid,
-    );
+    return insertTestBooking(db(), row);
 }
 
 beforeEach(async () => {
@@ -58,13 +56,17 @@ describe("paypal-info collect", () => {
 
         const pay = booking(paypal, { counterparty_name: "Shop", booking_text: "Zahlung" });
         const repay = booking(paypal, { counterparty_name: "PayPal", transfer: "repayment", amount: -500 });
-        const debit = booking(giro, { counterparty_name: "PayPal Europe", counterparty_iban: PAYPAL_IBAN, creditor_id: PAYPAL_CREDITOR_ID, booking_date: "2026-02-04", original_booking_date: "2026-02-03" });
+        const debit = booking(giro, { counterparty_name: "PayPal Europe", counterparty_iban: PAYPAL_IBAN, creditor_id: PAYPAL_CREDITOR_ID, booking_date: "2026-02-04", record_date: "2026-02-03" });
         booking(card, { counterparty_name: "PAYPAL *SHOP", booking_date: "2026-02-02", amount: -2000 });
         booking(giro, { counterparty_name: "PayPal Europe", status: "pending" });
         booking(giro, { counterparty_name: "PayPal Europe", deleted_at: NOW });
         booking(savings, { counterparty_name: "PayPal Europe" });
         booking(offline, { counterparty_name: "PayPal Europe" });
-        const rule = Number(db().prepare("INSERT INTO rules (name, query, edits, position, created_at) VALUES ('PayPal', 'gegenseite:paypal', ?, 0, ?)").run(JSON.stringify([{ op: "set", field: "counterparty", value: "PayPal" }]), NOW).lastInsertRowid);
+        const rule = insertRule(
+            db(),
+            { name: "PayPal", query: "gegenseite:paypal", categoryId: null, accountIds: null, groupIds: [], extracts: [], edits: [{ op: "set", field: "counterparty", value: "PayPal" }], link: null, create: null },
+            0,
+        );
 
         const input = collect(db());
         expect(input.accounts).toEqual([
@@ -83,11 +85,12 @@ describe("paypal-info collect", () => {
 
     it("tells which bookings MBM made and whether their category counts in figures", () => {
         const paypal = account(connection("enablebanking", "PayPal"), "giro", "pp");
-        const made = booking(paypal, { amount: 1000, counter_created: 1 });
+        const made = booking(paypal, { amount: 1000, source: "manual" });
         const counted = booking(paypal, { amount: -300 });
         const neutral = booking(paypal, { amount: -400 });
         const split = booking(paypal, { amount: -500 });
         const plain = booking(paypal, { amount: -600 });
+        insertCounterLink(db(), { fromId: made, toId: booking(paypal, { amount: -1000 }), created: true, origin: "user", ruleId: null });
         const cat = (name: string, excluded: number) =>
             Number(db().prepare("INSERT INTO categories (parent_id, name, icon, color, position, excluded_from_stats) VALUES (NULL, ?, 'tag', 'green', 0, ?)").run(name, excluded).lastInsertRowid);
         const food = cat("Essen", 0);
@@ -124,7 +127,7 @@ describe("paypal-info collect", () => {
         } finally {
             ro.close();
         }
-        expect(db().prepare("SELECT count(*) AS n FROM transactions").get()).toEqual({ n: 1 });
+        expect(db().prepare("SELECT count(*) AS n FROM transactions_full").get()).toEqual({ n: 1 });
         await expect(openReadOnly(t.dataDir, "Anna", "falsch")).rejects.toBeInstanceOf(WrongSecretError);
     });
 });

@@ -27,6 +27,9 @@ import {
     standingOrderDates,
     toTxQueryTarget,
     matchTxQuery,
+    isAutoLinked,
+    madeInMbm,
+    settlementOf,
     compileRule,
     compileRules,
     evaluateRule,
@@ -143,23 +146,17 @@ export const connections: BankConnection[] = [
         kind: "fints",
         name: "Sparkasse",
         bankName: "Sparkasse Musterstadt",
-        blz: "12030000",
-        bic: "BYLADEM1001",
-        fintsUrl: "https://banking.example.org/fints",
-        psd2: null,
+        fints: { blz: "12030000", fintsUrl: "https://banking.example.org/fints", bic: "BYLADEM1001" },
         icon: "landmark",
         color: "red",
         myLogin: {
             id: 1,
             loginHint: "alex•••",
             status: "ready",
-            tanMethod: { id: "923", name: "pushTAN" },
-            tanMedium: "iPhone von Alex",
-            savePin: true,
             lastSyncAt: LAST_SYNC,
             lastError: null,
-            consentUntil: null,
-            accountConsents: [],
+            kind: "fints",
+            fints: { tanMethod: { id: "923", name: "pushTAN" }, tanMedium: "iPhone von Alex", savePin: true },
         },
         otherLogins: [{ userName: "Sam", status: "ready" }],
         accountCount: 3,
@@ -169,9 +166,6 @@ export const connections: BankConnection[] = [
         kind: "psd2",
         name: "PayPal",
         bankName: "PayPal",
-        blz: "",
-        bic: null,
-        fintsUrl: "",
         psd2: { aspsp: "PayPal", country: "DE" },
         icon: "wallet",
         color: "sky",
@@ -179,13 +173,10 @@ export const connections: BankConnection[] = [
             id: 2,
             loginHint: "App ••••5d6e",
             status: "ready",
-            tanMethod: null,
-            tanMedium: null,
-            savePin: true,
             lastSyncAt: LAST_SYNC,
             lastError: null,
-            consentUntil: "2027-05-14T09:31:00.000Z",
-            accountConsents: [{ accountId: PAYPAL, until: "2027-05-14T09:31:00.000Z" }],
+            kind: "psd2",
+            psd2: { consentUntil: "2027-05-14T09:31:00.000Z", accountConsents: [{ accountId: PAYPAL, until: "2027-05-14T09:31:00.000Z" }] },
         },
         otherLogins: [],
         accountCount: 1,
@@ -264,7 +255,7 @@ interface Booking {
     /** References the bank sent; none by default. */
     refs?: Partial<Pick<Transaction, "reference" | "customerReference" | "bankReference">>;
     /** The bank reported this payment as rejected or cancelled. */
-    declined?: Transaction["declined"];
+    declined?: Transaction["marks"]["declined"];
     /** The bank reported this booking as a refund. */
     refund?: boolean;
 }
@@ -281,13 +272,16 @@ function book(b: Booking): Transaction | null {
     if (b.date > TODAY) return null;
     const seedAccount = ACCOUNT_SEEDS.find((a) => a.id === b.account)!;
     const bank = seedAccount.connectionId !== null;
+    // The booking a counter booking or settlement is made for; MBM settles what the bank reported as rejected or as a refund
+    const origin = b.counterOf ? transactions.find((x) => x.id === b.counterOf)! : undefined;
+    const byMatcher = !!origin && origin.accountId === b.account && (origin.marks.declined !== null || origin.marks.refund);
+    const pairOrigin = byMatcher ? ("matcher" as const) : ("user" as const);
     const t: Transaction = {
         id: nextTxId++,
         accountId: b.account,
         bookingDate: b.date,
         valueDate: bank ? b.date : null,
         amount: b.amount,
-        currency: "EUR",
         counterpartyName: b.name,
         ultimateParty: "",
         counterpartyIban: b.iban ?? null,
@@ -303,22 +297,14 @@ function book(b: Booking): Transaction | null {
         counterpartyAccount: "",
         counterpartyBankCode: "",
         status: b.pending ? "pending" : "booked",
-        source: bank ? "bank" : "manual",
+        source: bank ? "bank" : !origin ? "manual" : byMatcher ? "matcher" : "counter",
         importId: null,
-        counterTransactionId: b.counterOf ?? null,
-        counterRole: b.counterOf ? "created" : null,
-        counterAccountId: b.counterOf ? transactions.find((x) => x.id === b.counterOf)!.accountId : null,
-        counterAuto: false,
-        counterRule: null,
-        counterEdited: false,
+        marks: { declined: b.declined ?? null, refund: b.refund ?? false, transfer: null },
         // A counter booking made in the same account settles the other side
-        settlement: b.counterOf && transactions.find((x) => x.id === b.counterOf)!.accountId === b.account ? "entry" : null,
-        declined: b.declined ?? null,
-        refund: b.refund ?? false,
-        autoSettled: false,
+        counter: origin ? { transactionId: origin.id, accountId: origin.accountId, made: "self", origin: pairOrigin, rule: null, edited: false, paidReleased: false } : null,
         funding: null,
-        paidTxId: null,
-        paidBy: null,
+        paidId: null,
+        paidById: null,
         counterDropped: null,
         isReturn: false,
         returnReason: "",
@@ -326,7 +312,7 @@ function book(b: Booking): Transaction | null {
         returnedById: null,
         categoryId: b.category ? cat(b.category) : null,
         categorySource: b.category ? (bank ? "rule" : "manual") : null,
-        createdAt: at(b.date, "09:29:12"),
+        firstSeenAt: at(b.date, "09:29:12"),
         // What the last fetches brought is new for Alex
         unread: bank && b.date >= "2026-11-18",
         edits: { counterparty: null, remittance: null },
@@ -334,12 +320,7 @@ function book(b: Booking): Transaction | null {
         deletedAt: null,
     };
     transactions.push(t);
-    const origin = transactions.find((x) => x.id === b.counterOf);
-    if (origin) {
-        // MBM settles what the bank reported as rejected or as a refund
-        t.autoSettled = !!t.settlement && (origin.declined !== null || origin.refund);
-        Object.assign(origin, { counterTransactionId: t.id, counterRole: "origin", counterAccountId: t.accountId, settlement: t.settlement ? "settled" : null, autoSettled: t.autoSettled });
-    }
+    if (origin) origin.counter = { transactionId: t.id, accountId: t.accountId, made: "other", origin: pairOrigin, rule: null, edited: false, paidReleased: false };
     return t;
 }
 
@@ -359,8 +340,9 @@ function pair(out: Transaction | null, back: Transaction | null, auto: boolean) 
         unlinked.push([out, back]);
         return;
     }
-    Object.assign(out, { counterTransactionId: back.id, counterRole: "linked", counterAccountId: back.accountId, counterAuto: true });
-    Object.assign(back, { counterTransactionId: out.id, counterRole: "linked", counterAccountId: out.accountId, counterAuto: true });
+    const link = { made: null, origin: "auto", rule: null, edited: false, paidReleased: false } as const;
+    out.counter = { ...link, transactionId: back.id, accountId: back.accountId };
+    back.counter = { ...link, transactionId: out.id, accountId: out.accountId };
 }
 
 const IBAN = {
@@ -459,12 +441,13 @@ if (roastery) book({ account: PAYPAL, date: "2026-11-15", amount: 1290, name: "U
 // payments stay at the start knowledge (settled, as before); the purchase at Eichenhain was paid
 // later, so it gets a credit and its repayment belongs to it.
 const byRef = (ref: string) => transactions.find((t) => t.bankReference === ref);
-const settlingOf = (t: Transaction | undefined) => transactions.find((x) => x.counterTransactionId === t?.id && x.accountId === t?.accountId && x.settlement === "entry");
+const settlingOf = (t: Transaction | undefined) => transactions.find((x) => x.counter?.transactionId === t?.id && x.accountId === t?.accountId && settlementOf(x) === "entry");
 const eichenhain = byRef("6FA78901BC234567K");
 const credit = eichenhain && book({ account: PAYPAL, date: eichenhain.bookingDate, amount: -eichenhain.amount, name: eichenhain.counterpartyName, remittance: eichenhain.remittance, category: "Umbuchung", bookingText: "Kredit", counterOf: eichenhain.id });
+// The matcher booked the credit
 if (credit && eichenhain) {
-    credit.autoSettled = true;
-    eichenhain.autoSettled = true;
+    credit.source = "matcher";
+    for (const t of [credit, eichenhain]) t.counter = { ...t.counter!, origin: "matcher" };
 }
 interface FundingFixture {
     id: number;
@@ -594,7 +577,7 @@ for (const d of fundingFixtures) {
     if (d.payment) d.payment.funding = { ...common, role: "payment" };
     if (d.repayment) d.repayment.funding = { ...common, role: "repayment" };
     for (const r of d.refunds) r.funding = { ...common, role: "refund" };
-    for (const e of [d.payment, ...d.refunds].map(settlingOf)) if (e) e.funding = { ...common, role: "booking" };
+    for (const e of [d.payment, ...d.refunds].map(settlingOf)) if (e) e.funding = { ...common, role: "entry" };
 }
 
 /** GET /api/accounts/:id/funding of the PayPal account. */
@@ -666,7 +649,7 @@ export function fundingCandidates(txId: number): Transaction[] {
     const t = transactions.find((x) => x.id === txId);
     if (!t) return [];
     return transactions
-        .filter((x) => x.accountId === t.accountId && x.id !== t.id && x.amount < 0 && x.source === "bank" && !x.bookingText.startsWith("Rückzahlung") && x.bookingDate <= t.bookingDate && -x.amount >= Math.abs(t.amount) * (t.refund ? 1 : 0))
+        .filter((x) => x.accountId === t.accountId && x.id !== t.id && x.amount < 0 && x.source === "bank" && !x.bookingText.startsWith("Rückzahlung") && x.bookingDate <= t.bookingDate && -x.amount >= Math.abs(t.amount) * (t.marks.refund ? 1 : 0))
         .sort((a, b) => Math.abs(Math.abs(a.amount) - Math.abs(t.amount)) - Math.abs(Math.abs(b.amount) - Math.abs(t.amount)) || b.bookingDate.localeCompare(a.bookingDate))
         .slice(0, 50);
 }
@@ -771,6 +754,8 @@ export const accounts: Account[] = ACCOUNT_SEEDS.map((s) => {
         // Offline accounts, and PayPal: the server lets its accounts take counter bookings
         acceptsCounters: s.connectionId === null || s.id === PAYPAL,
         unproven: reconciliation(s.id).unproven,
+        // Every fetch brought a balance: nothing booked since
+        bankBalance: s.connectionId === null ? null : { day: TODAY, fetchedAt: at(TODAY), laterCount: 0, laterSum: 0 },
     };
 });
 
@@ -814,10 +799,10 @@ function targetOf(t: Transaction) {
         bankDate: t.bookingDate,
         accountId: t.accountId,
         unread: t.unread,
-        linked: t.counterTransactionId !== null,
-        autoLinked: t.counterAuto,
-        settled: t.settlement !== null,
-        declined: t.declined !== null,
+        linked: t.counter !== null,
+        autoLinked: isAutoLinked(t.counter),
+        settled: settlementOf(t) !== null,
+        declined: t.marks.declined !== null,
         origin: t.funding?.source ?? null,
         fundingOpen: !!t.funding && (t.funding.open || t.funding.stale),
     });
@@ -861,7 +846,7 @@ export const rules: Rule[] = parsedRules.map((r, i) => ({
     extracts: r.actions?.extracts ?? [],
     edits: r.actions?.edits ?? [],
     link: r.actions?.link ? { query: r.actions.link } : null,
-    create: r.actions?.create ? { accountId: r.actions.create } : null,
+    create: r.actions?.create ? { accountId: r.actions.create, matchQuery: null } : null,
     position: i,
     active: true,
     hits: transactions.filter((t) => matchTxQuery(r.node, targetOf(t))).length,
@@ -871,9 +856,9 @@ export const rules: Rule[] = parsedRules.map((r, i) => ({
 // The counter bookings the PayPal rule made name it, at both sides
 {
     const rule = rules.find((r) => r.create?.accountId === PAYPAL)!;
-    for (const t of transactions.filter((x) => x.counterRole === "created" && x.accountId === PAYPAL)) {
-        const origin = transactions.find((x) => x.id === t.counterTransactionId)!;
-        for (const x of [t, origin]) x.counterRule = { id: rule.id, name: rule.name };
+    for (const t of transactions.filter((x) => x.counter?.made === "self" && x.counter.origin === "user" && x.accountId === PAYPAL && settlementOf(x) === null)) {
+        const origin = transactions.find((x) => x.id === t.counter!.transactionId)!;
+        for (const x of [t, origin]) x.counter = { ...x.counter!, origin: "rule", rule: { id: rule.id, name: rule.name } };
     }
 }
 
@@ -888,7 +873,7 @@ function createOf(t: Transaction, create: RuleResult["create"], paid: RuleResult
     if (!create) return null;
     const skip = !accounts.find((a) => a.id === create.accountId)?.acceptsCounters
         ? "not_allowed"
-        : t.counterTransactionId !== null
+        : t.counter !== null
           ? "has_counter"
           : t.status !== "booked"
             ? "pending"
@@ -902,7 +887,7 @@ function createOf(t: Transaction, create: RuleResult["create"], paid: RuleResult
 function paidOf(t: Transaction, accountId: number, paid: RuleResult["paid"]): RuleCounterMatch | null {
     if (!paid) return null;
     const ref = { amount: -t.amount, date: t.bookingDate, accountId, values: paid.values };
-    const found = transactions.filter((c) => c.accountId === accountId && c.amount === t.amount && c.amount < 0 && c.source !== "manual" && c.status === "booked" && matchTxQuery(paid.node, targetOf(c), ref));
+    const found = transactions.filter((c) => c.accountId === accountId && c.amount === t.amount && c.amount < 0 && !madeInMbm(c.source) && c.status === "booked" && matchTxQuery(paid.node, targetOf(c), ref));
     const side = found[0];
     return {
         matches: found.length,
@@ -915,7 +900,7 @@ function paidOf(t: Transaction, accountId: number, paid: RuleResult["paid"]): Ru
 
 /** What the rule's search for the other side finds for booking `t`, as the server works it out. */
 function counterOf(t: Transaction, link: RuleResult["link"]): RuleCounterMatch | null {
-    if (!link || t.counterTransactionId !== null) return null;
+    if (!link || t.counter !== null) return null;
     const ref = { amount: t.amount, date: t.bookingDate, accountId: t.accountId, values: link.values };
     const found = transactions.filter((c) => c.id !== t.id && c.amount === -t.amount && matchTxQuery(link.node, targetOf(c), ref));
     const side = found[0];
@@ -1237,7 +1222,7 @@ export function forecast(q: { scope: string }) {
             key: seriesKey({ creditorId: t.creditorId, mandateId: t.mandateId, iban: t.counterpartyIban, name: t.counterpartyName }),
             iban: t.counterpartyIban,
             name: t.counterpartyName,
-            ownAccountId: transactions.find((c) => c.id === t.counterTransactionId)?.accountId ?? (t.counterpartyIban ? (own.get(t.counterpartyIban) ?? null) : null),
+            ownAccountId: t.counter?.accountId ?? (t.counterpartyIban ? (own.get(t.counterpartyIban) ?? null) : null),
         })),
         known,
     });
@@ -1266,7 +1251,7 @@ export const transferAccounts = [
 const transfer1 = (id: number, date: string, payeeName: string, payeeIban: string, amount: number, remittance: string, extra: object = {}) => ({
     id,
     accountId: GIRO,
-    createdBy: "Alex",
+    createdByName: "Alex",
     mine: true,
     payeeName,
     payeeIban,
@@ -1303,7 +1288,7 @@ export const transfers = [
         bankOrderId: "TU-5",
         bankMessage: "Auftrag zur Ausführung vorgemerkt.",
     }),
-    transfer1(3, "2026-11-03", "Kita Sonnenschein", "DE13500105179211312312", 6500, "Essensgeld November", { createdBy: "Sam", mine: false }),
+    transfer1(3, "2026-11-03", "Kita Sonnenschein", "DE13500105179211312312", 6500, "Essensgeld November", { createdByName: "Sam", mine: false }),
     transfer1(2, "2026-10-21", "Mia Muster", "DE44500105179438371294", 3200, "Konzertkarte", { vop: { result: "close_match", payeeName: "Mia Mustermann", reason: null, explanation: "", structured: false } }),
     transfer1(1, "2026-10-02", "Zahnarztpraxis Dr. Lächeln", "DE06500105178386297562", 8915, "Rechnung 2026-0912"),
 ];
@@ -1445,7 +1430,7 @@ export const importPreview: ImportPreview = {
 };
 
 export const imports = [
-    { id: 1, accountId: CASH, fileName: "kassenbuch-2026.csv", importedAt: at("2026-05-02", "17:52:00"), userName: "Alex", rows: 48, imported: 46, skipped: 2, remaining: 45, deleted: 1 },
+    { id: 1, accountId: CASH, fileName: "kassenbuch-2026.csv", importedAt: at("2026-05-02", "17:52:00"), createdByName: "Alex", rows: 48, imported: 46, skipped: 2, remaining: 45, deleted: 1 },
 ];
 
 const ACTIVITY: [string, string, string, string | null, string | null][] = [
@@ -1515,7 +1500,7 @@ export const paypalOfferedAccounts = {
 
 // Every IBAN above has to pass the client's own check, or a form in a screenshot shows an error
 {
-    const all = [...connections.map((c) => c.blz), ...accounts.map((a) => a.iban), ...transactions.map((t) => t.counterpartyIban), ...orders.map((o) => o.payeeIban), ...transferPayees.payees.map((p) => p.iban), ...transferPayees.suggestions.map((p) => p.iban), ...transfers.map((t) => t.payeeIban)];
+    const all = [...connections.map((c) => (c.kind === "fints" ? c.fints.blz : null)), ...accounts.map((a) => a.iban), ...transactions.map((t) => t.counterpartyIban), ...orders.map((o) => o.payeeIban), ...transferPayees.payees.map((p) => p.iban), ...transferPayees.suggestions.map((p) => p.iban), ...transfers.map((t) => t.payeeIban)];
     for (const iban of all.filter((x): x is string => !!x && x.startsWith("DE"))) {
         const problem = ibanProblem(iban);
         if (problem) throw new Error(`fixtures: IBAN ${iban}: ${problem}`);
@@ -1531,10 +1516,10 @@ export function searchBanks(q: string) {
 // ---------- Links ----------
 
 export const counterLinkSummary = {
-    auto: transactions.filter((t) => t.counterAuto).length / 2,
+    auto: transactions.filter((t) => isAutoLinked(t.counter)).length / 2,
     manual: 0,
-    created: transactions.filter((t) => t.counterRole === "created" && t.settlement === null).length,
-    settled: transactions.filter((t) => t.settlement === "entry").length,
+    created: transactions.filter((t) => t.counter?.made === "self" && settlementOf(t) === null).length,
+    settled: transactions.filter((t) => settlementOf(t) === "entry").length,
 };
 
 export function counterLinks() {

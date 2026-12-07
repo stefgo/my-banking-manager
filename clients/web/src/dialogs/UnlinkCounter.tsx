@@ -12,7 +12,7 @@ import { Ic } from "../components/icons";
 /** Takes a booking and its counter booking apart; the user decides whether one of them is deleted. */
 export function UnlinkCounterDialog({ txId }: { txId: number }) {
     const tx = useTxById(txId);
-    const partner = useTxById(tx?.counterTransactionId);
+    const partner = useTxById(tx?.counter?.transactionId);
     const accounts = useAccounts().data ?? [];
     // Nothing is chosen beforehand
     const [mode, setMode] = useState<"keep" | "delete" | null>(null);

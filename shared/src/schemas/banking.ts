@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Cents, ColorKeySchema as ColorKey, IconKeySchema as IconKey, Id, IsoDate, Name, Timestamp } from "./common.js";
 import { AccountScope, TxRange } from "./profile.js";
 import { IMPORT_FIELDS } from "../csv.js";
+import { FUNDING_SOURCES } from "../funding.js";
 import { FORMAT_FIELDS, FORMAT_MAX_STEPS, formatIssues, REFERENCE_KINDS } from "../importFormat.js";
 import { RULE_MAX_EDITS, RULE_MAX_EXTRACTS, ruleIssues } from "../ruleEngine.js";
 import { parseTxQuery } from "../txquery.js";
@@ -89,6 +90,19 @@ export const MoveTreeNodeRequest = z.object({
 export const AccountKind = z.enum(["giro", "savings", "credit_card", "loan", "other"]);
 export type AccountKind = z.infer<typeof AccountKind>;
 
+/**
+ * The bank's newest balance of a bank account, the base of its balance, and what the bank booked
+ * since: bookings of the bank first seen after it, which the balance leaves out until a fetch brings
+ * a balance again.
+ */
+export const AccountBankBalance = z.object({
+    day: IsoDate.describe("Day of the bank's newest balance"),
+    fetchedAt: Timestamp.describe("When the fetch brought it"),
+    laterCount: z.number().int().describe("Booked bookings of the bank first seen after it, deleted ones included"),
+    laterSum: Cents.describe("Their amounts as the bank gave them"),
+});
+export type AccountBankBalance = z.infer<typeof AccountBankBalance>;
+
 export const Account = z.object({
     id: Id,
     kind: AccountKind,
@@ -102,8 +116,8 @@ export const Account = z.object({
     closedOn: IsoDate.nullable().describe("Closed account: the day from which it no longer counts in any balance and is not fetched; null: open"),
     iban: z.string().nullable(),
     cardNumber: z.string().nullable().describe("Card number of a credit card"),
-    currency: z.literal("EUR"),
-    openingBalance: Cents.nullable().describe("Balance before the first booking (offline accounts)"),
+    currency: z.string().describe("Currency of the account (ISO 4217): as the bank reports it, EUR for an offline account"),
+    openingBalance: Cents.nullable().describe("Offline account: the balance before the first booking, as set by the user; null for a bank account, whose balance comes from the bank"),
     balance: Cents.describe("Current balance, pending bookings included"),
     pendingSum: Cents,
     pendingCount: z.number().int(),
@@ -112,6 +126,7 @@ export const Account = z.object({
     info: AccountInfo,
     acceptsCounters: z.boolean().describe("MBM may book counter bookings here (by hand or by the rule action \"Gegenbuchung anlegen\"): always for offline accounts, for bank accounts only where the server allows it"),
     unproven: Cents.describe("Cents the bookings do not explain in the sections of the reconciliation with the bank's balance that count; 0 without a balance history"),
+    bankBalance: AccountBankBalance.nullable().describe("The bank's newest balance and what was booked since; null for an offline account, a closed one and one the bank gave no balance for"),
 });
 export type Account = z.infer<typeof Account>;
 
@@ -180,25 +195,61 @@ export const ReconcileResponse = z.object({
 // ---------- Transactions ----------
 
 export const TxStatus = z.enum(["booked", "pending"]);
-export const TxSource = z.enum(["bank", "manual", "import"]);
-export const CounterRole = z.enum(["origin", "created", "linked"]);
-export type CounterRole = z.infer<typeof CounterRole>;
+/**
+ * Who delivered a booking: the bank, a CSV file, the user by hand, or MBM itself: the side of a pair
+ * MBM made as counter booking (counter), a credit or settlement of the matcher (matcher), the
+ * balance adjustment of an offline account (adjustment).
+ */
+export const TxSource = z.enum(["bank", "import", "manual", "counter", "matcher", "adjustment"]);
+export type TxSource = z.infer<typeof TxSource>;
+/** Sources of bookings made in MBM: they follow their record, can be changed in full and are deleted for good. */
+export const MADE_IN_MBM: readonly TxSource[] = ["manual", "counter", "matcher", "adjustment"];
+export const madeInMbm = (source: TxSource): boolean => MADE_IN_MBM.includes(source);
 export const Settlement = z.enum(["entry", "settled"]);
 export type Settlement = z.infer<typeof Settlement>;
 export const CategorySource = z.enum(["rule", "manual", "auto"]);
 /** A payment the bank reported as rejected or cancelled and that MBM keeps as booked all the same. */
 export const Declined = z.enum(["rejected", "cancelled"]);
 export type Declined = z.infer<typeof Declined>;
+/** The connector's mark of a move between own pots (PayPal: repayment of "Später bezahlen", credit, payout). */
+export const TransferMark = z.enum(["repayment", "credit", "payout"]);
+export type TransferMark = z.infer<typeof TransferMark>;
+
+/** What the connector marked a booking as. */
+export const TxMarks = z.object({
+    declined: Declined.nullable().describe(
+        "The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance",
+    ),
+    refund: z.boolean().describe("The bank reported this booking as the refund of a payment; MBM settles it in the balance"),
+    transfer: TransferMark.nullable().describe("A move between own pots"),
+});
+export type TxMarks = z.infer<typeof TxMarks>;
+
+/** How the pair came about: linked or made by the user, found by MBM, by a rule, or booked by the matcher. */
+export const CounterOrigin = z.enum(["user", "auto", "rule", "matcher"]);
+export type CounterOrigin = z.infer<typeof CounterOrigin>;
+
+/** The pair a booking is in, seen from the booking. */
+export const TxCounter = z.object({
+    transactionId: Id.describe("The other side; both sides name each other"),
+    accountId: Id.describe("Account of the other side"),
+    made: z.enum(["self", "other"]).nullable().describe("Which side MBM made as counter booking or settlement: this one, the other one; null: two bookings linked"),
+    origin: CounterOrigin,
+    rule: z.object({ id: Id, name: z.string() }).nullable().describe("The rule that linked the pair or made the side; null when none did or it was deleted"),
+    edited: z.boolean().describe("The side MBM made was changed by a user since (amount, date, texts or category)"),
+    paidReleased: z.boolean().describe("The user took the payment of the side MBM made away; the search of the rule gives it none again"),
+});
+export type TxCounter = z.infer<typeof TxCounter>;
 
 /** Where the money of a payment came from (plans/herkunft-zuordner.md). */
-export const FundingOrigin = z.enum(["credit", "balance", "debit", "settled"]);
+export const FundingSourceSchema = z.enum(FUNDING_SOURCES);
 export const FundingLevelSchema = z.enum(["sure", "likely", "possible", "low"]);
 
 /** What the matcher decided about a booking: as the payment, a refund or repayment of it, or as its credit or settlement. */
 export const TxFunding = z.object({
     decisionId: Id,
-    role: z.enum(["payment", "refund", "repayment", "booking"]).describe("booking: a credit or settlement the matcher booked"),
-    source: FundingOrigin.nullable().describe("null: a repayment the user said has no purchase"),
+    role: z.enum(["payment", "refund", "repayment", "entry"]).describe("entry: a credit or settlement the matcher booked"),
+    source: FundingSourceSchema.nullable().describe("null: a repayment the user said has no purchase"),
     madeBy: z.enum(["auto", "user"]),
     level: FundingLevelSchema.describe("How sure the matcher was; sure for the user's decisions"),
     open: z.boolean().describe("Not sure enough: source is a proposal, MBM books as before (0033)"),
@@ -224,7 +275,6 @@ export const Transaction = z.object({
     bookingDate: IsoDate,
     valueDate: IsoDate.nullable(),
     amount: Cents,
-    currency: z.literal("EUR"),
     /** Holder of the counterparty's account (for a card payment often the processing bank). */
     counterpartyName: z.string(),
     /**
@@ -250,25 +300,11 @@ export const Transaction = z.object({
     status: TxStatus,
     source: TxSource,
     importId: Id.nullable(),
-    counterTransactionId: Id.nullable().describe("The other side of a move between own accounts; both sides name each other"),
-    counterRole: CounterRole.nullable().describe("origin: MBM made the other side as its counter booking; created: this one is that counter booking; linked: two bookings linked by hand. null without another side"),
-    counterAccountId: Id.nullable().describe("Account of the other side; null without one"),
-    counterAuto: z.boolean().describe("MBM found and linked the other side itself"),
-    counterRule: z.object({ id: Id, name: z.string() }).nullable().describe("The rule that linked or made the other side; null when none did or it was deleted"),
-    counterEdited: z.boolean().describe("A counter booking MBM made that the user changed since (amount, date, texts or category)"),
-    settlement: Settlement.nullable().describe(
-        "Settled with a booking in the same account: entry is the booking MBM made there (counterparty \"Unbekannt\", or that of the booking when autoSettled), settled the booking it settles. null for any other booking",
-    ),
-    declined: Declined.nullable().describe(
-        "The bank reported this payment as rejected or cancelled, which it does once the payment is refunded; MBM keeps it as booked and settles it in the balance. null for any other booking",
-    ),
-    refund: z.boolean().describe("The bank reported this booking as the refund of a payment; MBM settles it in the balance"),
-    autoSettled: z
-        .boolean()
-        .describe("The settlement belongs to a payment reported as rejected or cancelled, or to a refund: MBM made it when the bank reported it. false without a settlement"),
+    marks: TxMarks,
+    counter: TxCounter.nullable().describe("The other side of a move between own accounts, or of a settlement in the same account; null without one"),
     funding: TxFunding.nullable().describe("The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing"),
-    paidTxId: Id.nullable().describe("At a counter booking a rule made with \"Zahlung suchen\": the payment it paid; null otherwise"),
-    paidBy: Id.nullable().describe("At a payment: the counter booking that paid it; null otherwise"),
+    paidId: Id.nullable().describe("At a counter booking a rule made with \"Zahlung suchen\": the payment it paid; null otherwise"),
+    paidById: Id.nullable().describe("At a payment: the counter booking, not deleted, that paid it; null otherwise"),
     counterDropped: z
         .object({ at: Timestamp, accountId: Id.nullable() })
         .nullable()
@@ -276,10 +312,10 @@ export const Transaction = z.object({
     isReturn: z.boolean().describe("Gives back an earlier booking (return debit, cancellation)"),
     returnReason: z.string().describe("Reason code of the return as the bank sends it; \"\" if none"),
     returnOfId: Id.nullable().describe("The booking this return gives back"),
-    returnedById: Id.nullable().describe("The return that gave this booking back"),
+    returnedById: Id.nullable().describe("The return, not deleted, that gave this booking back"),
     categoryId: Id.nullable(),
     categorySource: CategorySource.nullable(),
-    createdAt: Timestamp,
+    firstSeenAt: Timestamp.describe("When MBM first saw the booking; stays when the bank takes over one by hand or from a file"),
     unread: z.boolean().describe("New: not looked at yet by the signed-in user"),
     edits: z
         .object({ counterparty: TxEdit.nullable(), remittance: TxEdit.nullable() })
@@ -292,16 +328,41 @@ export const Transaction = z.object({
 });
 export type Transaction = z.infer<typeof Transaction>;
 
+type PairSide = { accountId: number; counter: Pick<TxCounter, "accountId" | "made"> | null };
+
+/**
+ * Settled with a booking in the same account: `entry` is the side MBM made there, `settled` the
+ * booking it settles; null for any other booking. Neither a counter booking nor a rule makes a
+ * pair within one account.
+ */
+export function settlementOf(tx: PairSide): Settlement | null {
+    if (!tx.counter || tx.counter.accountId !== tx.accountId) return null;
+    return tx.counter.made === "self" ? "entry" : tx.counter.made === "other" ? "settled" : null;
+}
+
+/** The matcher booked the settlement of this pair, not the user. */
+export const isAutoSettled = (tx: PairSide & { counter: Pick<TxCounter, "accountId" | "made" | "origin"> | null }): boolean =>
+    settlementOf(tx) !== null && tx.counter!.origin === "matcher";
+
+/** MBM linked two bookings that were there, by itself or by a rule. */
+export const isAutoLinked = (counter: Pick<TxCounter, "made" | "origin"> | null): boolean =>
+    counter !== null && (counter.origin === "auto" || (counter.origin === "rule" && counter.made === null));
+
 /** A stored value as the database holds it. */
 const DbValue = z.union([z.string(), z.number(), z.null()]);
 
-/** What MBM stored about a booking, as it is: for the booking details of users who want to see it. */
+const DbRow = z.record(z.string(), DbValue);
+
+/** What MBM stored about a booking, as it is: its rows in the tables, for the booking details of users who want to see it. */
 export const TxTechnical = z.object({
-    columns: z.record(z.string(), DbValue).describe("Every column of the booking's row in transactions under its name, raw left out"),
-    raw: z.unknown().describe("The column raw: parsed when it holds JSON, its text when not, null when empty"),
+    booking: DbRow.describe("Its row in transactions"),
+    record: DbRow.describe("Its row in transaction_records, raw left out"),
+    raw: z.unknown().describe("The column raw of its record: parsed when it holds JSON, its text when not, null when empty"),
     createdByName: z.string().nullable().describe("Name of the user in created_by; null without one"),
-    categories: z.array(z.record(z.string(), DbValue)).describe("Its rows in transaction_categories"),
-    edits: z.array(z.record(z.string(), DbValue)).describe("Its rows in transaction_edits"),
+    links: z.array(DbRow).describe("Its rows in transaction_links, as either side"),
+    fundingMembers: z.array(DbRow).describe("Its rows in funding_decision_members"),
+    categories: z.array(DbRow).describe("Its rows in transaction_categories"),
+    edits: z.array(DbRow).describe("Its rows in transaction_edits"),
 });
 export type TxTechnical = z.infer<typeof TxTechnical>;
 
@@ -724,24 +785,6 @@ const RuleName = z.string().trim().max(80, "Name: höchstens 80 Zeichen");
 const RuleAccounts = z.array(Id).max(500).nullable();
 const RuleGroups = z.array(Id).max(500);
 
-export const Rule = z.object({
-    id: Id,
-    name: z.string(),
-    query: z.string().describe("Search syntax of the transaction list"),
-    categoryId: Id.nullable(),
-    accountIds: z.array(Id).nullable().describe("null: all accounts. Empty together with groupIds only when everything chosen was deleted"),
-    groupIds: z.array(Id).describe("Account groups the rule applies in as well, each with the groups below it"),
-    extracts: z.array(RuleExtract),
-    edits: z.array(RuleEdit),
-    link: RuleLink.nullable().describe("null: the rule links nothing"),
-    create: RuleCreate.nullable().describe("null: the rule makes no counter booking"),
-    position: z.number().int(),
-    active: z.boolean(),
-    hits: z.number().int().describe("Bookings the rule hits"),
-    wins: z.number().int().describe("Bookings where it is the first active rule that hits"),
-});
-export type Rule = z.infer<typeof Rule>;
-
 const checkRuleScope = (v: { accountIds?: number[] | null; groupIds?: number[] }, ctx: z.RefinementCtx) => {
     if (v.accountIds === undefined || v.groupIds === undefined) return;
     if (v.accountIds === null && v.groupIds.length) ctx.addIssue({ code: "custom", path: ["groupIds"], message: "Alle Konten und einzelne Gruppen schließen sich aus" });
@@ -1128,7 +1171,7 @@ export const ImportRecord = z.object({
     accountId: Id,
     fileName: z.string(),
     importedAt: Timestamp,
-    userName: z.string().nullable(),
+    createdByName: z.string().nullable().describe("Who imported the file; null once the user is deleted"),
     rows: z.number().int(),
     imported: z.number().int(),
     skipped: z.number().int(),

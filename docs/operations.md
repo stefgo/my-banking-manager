@@ -135,6 +135,12 @@ oder während er gesperrt ist. Das Backup ist ohne ein Benutzerpasswort oder den
 lesbar. Bewahre den Wiederherstellungsschlüssel getrennt vom Backup auf. Datenbank und
 `keystore.json` gehören zusammen: Ein Backup gilt mit den Passwörtern vom Zeitpunkt der Sicherung.
 
+Vor einem Update, das die Datenbank umbaut, kopiert der Server `mbm.db` selbst nach
+`mbm.db.before-<Migration>` im Datenverzeichnis, verschlüsselt wie die Datenbank. Es bleibt nur die
+jüngste Kopie. Sie ersetzt kein Backup, hilft aber, wenn nach einem Update etwas nicht stimmt:
+Server stoppen, `mbm.db` durch die Kopie ersetzen (`mbm.db-wal` und `mbm.db-shm` löschen) und die
+vorherige Version starten. Die Kopie gilt mit dem `keystore.json`, das daneben liegt.
+
 ## Dateirechte
 
 Das Datenverzeichnis und alles darin gehört dem Benutzer, unter dem der Server läuft; im Image ist

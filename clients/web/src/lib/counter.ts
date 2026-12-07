@@ -1,12 +1,12 @@
 // Pairs of bookings, on two own accounts or on one: which can be linked or settled, and what
 // separating or deleting does.
 
-import type { Account, Transaction } from "@mbm/shared";
+import { isAutoLinked, isAutoSettled, madeInMbm, settlementOf, type Account, type Transaction, type TxSource } from "@mbm/shared";
 import { fmtSigned } from "./format";
 
 /** A booking that can be linked to another one (the server checks it again). */
 export const isLinkable = (tx: Transaction): boolean =>
-    tx.counterTransactionId === null && tx.status === "booked" && tx.deletedAt === null && tx.amount !== 0 && tx.returnOfId === null && tx.returnedById === null;
+    tx.counter === null && tx.status === "booked" && tx.deletedAt === null && tx.amount !== 0 && tx.returnOfId === null && tx.returnedById === null;
 
 /** Two bookings that can be linked to each other. */
 export const canLinkPair = (a: Transaction, b: Transaction): boolean => a.id !== b.id && isLinkable(a) && isLinkable(b) && a.amount === -b.amount;
@@ -25,23 +25,26 @@ export function settleChoice(txs: Transaction[], accounts: Account[]): { ok: Tra
 
 /** What the link symbol of a booking says; `account` is the name of the other side's account. */
 export function linkTitle(tx: Transaction, account: string | undefined): string {
-    if (tx.settlement === "settled") return tx.autoSettled ? "Von MBM im Saldo ausgeglichen" : "Mit unbekannter Buchung ausgeglichen";
-    if (tx.settlement === "entry") return tx.autoSettled ? "Von MBM ausgeglichen" : "Von dir ausgeglichen";
+    const settlement = settlementOf(tx);
+    if (settlement === "settled") return isAutoSettled(tx) ? "Von MBM im Saldo ausgeglichen" : "Mit unbekannter Buchung ausgeglichen";
+    if (settlement === "entry") return isAutoSettled(tx) ? "Von MBM ausgeglichen" : "Von dir ausgeglichen";
+    const counter = tx.counter;
+    if (!counter) return "";
     const name = account ?? "einem anderen Konto";
-    if (tx.counterRole === "origin") return `Gegenbuchung in ${name}`;
-    if (tx.counterRole === "created") return `Gegenbuchung zu ${name}`;
-    const how = tx.counterRule ? `Durch Regel „${tx.counterRule.name}“ verknüpft` : tx.counterAuto ? "Automatisch verknüpft" : "Verknüpft";
-    return tx.counterAccountId === tx.accountId ? `${how} im selben Konto` : `${how} mit ${name}`;
+    if (counter.made === "other") return `Gegenbuchung in ${name}`;
+    if (counter.made === "self") return `Gegenbuchung zu ${name}`;
+    const how = counter.rule ? `Durch Regel „${counter.rule.name}“ verknüpft` : isAutoLinked(counter) ? "Automatisch verknüpft" : "Verknüpft";
+    return counter.accountId === tx.accountId ? `${how} im selben Konto` : `${how} mit ${name}`;
 }
 
 /** The booking that "Gegenbuchung löschen" deletes: the one MBM made, or of linked ones the other. */
-export const counterToDelete = (tx: Transaction, partner: Transaction): Transaction => (tx.counterRole === "created" ? tx : partner);
+export const counterToDelete = (tx: Transaction, partner: Transaction): Transaction => (tx.counter?.made === "self" ? tx : partner);
 
 /** What "Gegenbuchung löschen" means for the booking `gone`, whose other side `stays`. */
 export function counterDeleteText(gone: Transaction, stays: Transaction): string {
-    const parts = [gone.source === "manual" ? "Sie ist danach endgültig weg." : "Du kannst sie unter Einstellungen → Gelöschte wiederherstellen, dann ohne Verknüpfung."];
+    const parts = [madeInMbm(gone.source) ? "Sie ist danach endgültig weg." : "Du kannst sie unter Einstellungen → Gelöschte wiederherstellen, dann ohne Verknüpfung."];
     // The server takes it back only while both still carry the one the counter booking gave them
-    if (gone.counterRole === "created" && gone.categorySource === "auto" && stays.categorySource === "auto" && gone.categoryId === stays.categoryId)
+    if (gone.counter?.made === "self" && gone.categorySource === "auto" && stays.categorySource === "auto" && gone.categoryId === stays.categoryId)
         parts.push("Der andere Umsatz verliert die Kategorie, die er mit ihr bekommen hat.");
     return parts.join(" ");
 }
@@ -49,18 +52,19 @@ export function counterDeleteText(gone: Transaction, stays: Transaction): string
 /** What deleting a booking does, for the question before it. */
 export function deleteText(tx: Transaction): string {
     const amount = fmtSigned(tx.amount);
+    const settlement = settlementOf(tx);
     const counter =
-        tx.settlement === "settled"
+        settlement === "settled"
             ? "Der Ausgleich dazu wird mit gelöscht."
-            : tx.settlement === "entry"
+            : settlement === "entry"
               ? "Der andere Umsatz gilt danach nicht mehr als ausgeglichen."
-              : tx.counterRole === "origin"
+              : tx.counter?.made === "other"
                 ? "Die Gegenbuchung, die MBM dazu angelegt hat, wird mit gelöscht."
-                : tx.counterRole !== null
+                : tx.counter !== null
                   ? "Die Verknüpfung wird gelöst, der andere Umsatz bleibt."
                   : "";
     const text = (...parts: string[]) => parts.filter(Boolean).join(" ");
-    if (tx.source === "manual") return text(`Die Buchung über ${amount} wird gelöscht.`, counter, "Das lässt sich nicht rückgängig machen.");
+    if (madeInMbm(tx.source)) return text(`Die Buchung über ${amount} wird gelöscht.`, counter, "Das lässt sich nicht rückgängig machen.");
     return text(
         `Der Umsatz über ${amount} verschwindet aus Liste und Auswertungen und kommt auch beim nächsten Abruf nicht wieder.`,
         counter,
@@ -68,15 +72,25 @@ export function deleteText(tx: Transaction): string {
     );
 }
 
+/** Who delivered a booking, in words. */
+export const SOURCE_TEXT: Record<TxSource, string> = {
+    bank: "Abruf von der Bank",
+    import: "CSV-Import",
+    manual: "von Hand erfasst",
+    counter: "als Gegenbuchung angelegt",
+    matcher: "vom Zuordner gebucht",
+    adjustment: "Saldo-Abgleich",
+};
+
 /** Where a booking comes from, for the row "Quelle" in the details. */
 export function originText(tx: Transaction): string {
-    if (tx.settlement === "entry") return tx.autoSettled ? "von MBM ausgeglichen" : "von dir ausgeglichen";
-    return tx.source === "manual" ? "von Hand erfasst" : tx.source === "import" ? "CSV-Import" : "Abruf von der Bank";
+    if (settlementOf(tx) === "entry") return isAutoSettled(tx) ? "von MBM ausgeglichen" : "von dir ausgeglichen";
+    return SOURCE_TEXT[tx.source];
 }
 
 /** What "Ausgleich entfernen" does; `entry` is the settling booking, if loaded. */
 export function removeSettlementText(tx: Transaction, entry: Transaction | undefined): string {
     const amount = entry ? ` über ${fmtSigned(entry.amount)}` : "";
-    if (tx.autoSettled) return `Der Ausgleich${amount} wird gelöscht und kommt auch beim nächsten Abruf nicht wieder. Der Umsatz zählt danach wieder im Saldo; der Kontostand bleibt der der Bank.`;
+    if (isAutoSettled(tx)) return `Der Ausgleich${amount} wird gelöscht und kommt auch beim nächsten Abruf nicht wieder. Der Umsatz zählt danach wieder im Saldo; der Kontostand bleibt der der Bank.`;
     return `Die Buchung „Unbekannt“${amount} wird gelöscht. Der Umsatz gilt danach wieder als nicht ausgeglichen; der Saldo bleibt der der Bank.`;
 }

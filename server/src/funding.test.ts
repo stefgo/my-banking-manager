@@ -5,8 +5,12 @@
 import { ConnectorTransaction, type FundingModelView, type FundingOverview, type FundingSettingsData, type FundingSummary, type Transaction } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
-import { fundingExamples, fundingModel, resetFundingLearning, retryFunding, runAccountFunding, setFundingRefund, setFundingRepayment, setFundingSource, type FundingDecisionRow } from "./services/funding.js";
+import { fundingExamples, fundingModel, resetFundingLearning, retryFunding, runAccountFunding, setFundingRefund, setFundingRepayment, setFundingSource } from "./services/funding.js";
+import { createConnection } from "./services/bankaccess.js";
+import { entryOf, readDecisions, setDecisionState, setEntry, writeCase, type FundingDecision } from "./services/fundingstore.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { setBankBalance } from "./testing/accounts.js";
+import { counterOf } from "./services/linkstore.js";
 
 let t: TestApp;
 let api: Awaited<ReturnType<typeof setUpSignedIn>>["api"];
@@ -48,28 +52,33 @@ interface Entry {
 }
 /** MBM's own bookings in the account: settlements and credits. */
 const entries = () =>
-    db().prepare("SELECT id, counter_transaction_id AS forId, amount, booking_text AS text, counter_match_id AS decision FROM transactions WHERE account_id = ? AND source = 'manual' ORDER BY id").all(account) as Entry[];
-const bankId = (name: string, amount: number) => (db().prepare("SELECT id FROM transactions WHERE account_id = ? AND source = 'bank' AND counterparty_name = ? AND amount = ?").get(account, name, amount) as { id: number }).id;
+    db().prepare(`SELECT t.id, ${counterOf("t")} AS forId, t.amount, t.booking_text AS text, ${entryOf("t")} AS decision FROM transactions_full t WHERE t.account_id = ? AND t.source NOT IN ('bank', 'import') ORDER BY t.id`).all(account) as Entry[];
+const bankId = (name: string, amount: number) => (db().prepare("SELECT id FROM transactions_full WHERE account_id = ? AND source = 'bank' AND counterparty_name = ? AND amount = ?").get(account, name, amount) as { id: number }).id;
+/** The decisions of the account, under short names. */
 const decisions = () =>
-    db().prepare("SELECT id, payment_id AS payment, refund_ids AS refunds, repayment_id AS repayment, source, state, made_by AS by, open, prior_only AS prior, stale, rejects FROM funding_decisions WHERE account_id = ? ORDER BY id").all(account) as {
-        id: number;
-        payment: number | null;
-        refunds: string;
-        repayment: number | null;
-        source: string | null;
-        state: string;
-        by: string;
-        open: number;
-        prior: number;
-        stale: number;
-        rejects: string;
-    }[];
+    readDecisions(db(), "d.account_id = ?", account).map((d) => ({
+        id: d.id,
+        payment: d.paymentId,
+        refunds: d.refundIds,
+        repayment: d.repaymentId,
+        source: d.source,
+        state: d.state,
+        by: d.madeBy,
+        open: d.open,
+        prior: d.priorOnly,
+        stale: d.stale,
+        rejections: d.rejections,
+    }));
+const SOURCE = { part: "source", transactionId: null } as const;
 const active = () => decisions().filter((d) => d.state === "active");
-/** The account's balance by MBM: opening balance plus its bookings. */
+/** The account's balance as MBM shows it, without the bank's pending bookings: the bank's booked balance. */
 const balanceByMbm = () =>
     (
         db()
-            .prepare("SELECT a.opening_balance + (SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE account_id = a.id AND deleted_at IS NULL AND NOT (source = 'bank' AND status = 'pending')) AS b FROM accounts a WHERE a.id = ?")
+            .prepare(
+                `SELECT b.balance - (SELECT COALESCE(SUM(amount), 0) FROM transactions_full WHERE account_id = b.account_id AND deleted_at IS NULL AND source = 'bank' AND status = 'pending') AS b
+                 FROM account_balances b WHERE b.account_id = ?`,
+            )
             .get(account) as { b: number }
     ).b;
 const run = () => runAccountFunding(db(), account, "2026-12-06");
@@ -78,7 +87,7 @@ beforeEach(async () => {
     t = await createTestApp();
     ({ api } = await setUpSignedIn(t));
     const conn = Number(
-        db().prepare("INSERT INTO bank_connections (name, connector, bank_name, blz, fints_url, icon, color, created_at) VALUES ('Testbank', 'fints', 'Testbank', '12030000', 'https://bank.example/', 'landmark', 'blue', ?)").run(NOW).lastInsertRowid,
+        createConnection(db(), { blz: "37050299", fintsUrl: "https://bank.example/", bankName: "Testbank" }, null).id,
     );
     account = Number(db().prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, created_at) VALUES (?, 'G', 'giro', 'PayPal', 'wallet', 'blue', 0, ?)").run(conn, NOW).lastInsertRowid);
 });
@@ -92,11 +101,13 @@ describe("a fetch runs the matcher", () => {
         fetched([tx("2026-09-01", -8000, "Gartenwelt", { bankReference: "K1" }), repayment("2026-10-01", -8000, "R1")]);
         const k = bankId("Gartenwelt", -8000);
         expect(entries()).toEqual([{ id: expect.any(Number), forId: k, amount: 8000, text: "Kredit", decision: active()[0]!.id }]);
-        expect(active()).toEqual([expect.objectContaining({ payment: k, repayment: bankId("PayPal", -8000), source: "credit", by: "auto", open: 0, prior: 0 })]);
+        expect(active()).toEqual([expect.objectContaining({ payment: k, repayment: bankId("PayPal", -8000), source: "credit", by: "auto", open: false, prior: false })]);
         expect(balanceByMbm()).toBe(BALANCE);
         const items = (await api<{ items: Transaction[] }>("GET", "/api/transactions?scope=all&range=all")).body.items;
-        expect(items.find((i) => i.id === k)).toMatchObject({ settlement: "settled", autoSettled: true });
-        expect(items.find((i) => i.bookingText === "Kredit")).toMatchObject({ settlement: "entry", autoSettled: true, amount: 8000 });
+        expect(items.find((i) => i.id === k)).toMatchObject({ counter: { made: "other", origin: "matcher" } });
+        expect(items.find((i) => i.bookingText === "Kredit")).toMatchObject({ counter: { made: "self", origin: "matcher" }, source: "matcher", amount: 8000 });
+        // The matcher made it: the API calls it a booking by hand, its record says who
+        expect(db().prepare("SELECT source FROM transactions_full WHERE id = ?").get(entries()[0]!.id)).toEqual({ source: "matcher" });
     });
 
     it("settles a rejected payment and its refund in one case, as 0033 did, and changes nothing on the next run", () => {
@@ -106,7 +117,7 @@ describe("a fetch runs the matcher", () => {
             [2750, "Ausgleich"],
             [-2750, "Ausgleich"],
         ]);
-        expect(active()).toEqual([expect.objectContaining({ payment: bankId("Gartenwelt", -2750), refunds: `[${bankId("Gartenwelt", 2750)}]`, source: "settled" })]);
+        expect(active()).toEqual([expect.objectContaining({ payment: bankId("Gartenwelt", -2750), refunds: [bankId("Gartenwelt", 2750)], source: "settled" })]);
         expect(run()).toMatchObject({ decided: 0, replaced: 0, booked: 0, removed: 0 });
         expect(entries()).toEqual(before);
         expect(balanceByMbm()).toBe(BALANCE);
@@ -116,17 +127,19 @@ describe("a fetch runs the matcher", () => {
         fetched([tx("2026-10-12", -2750, "Gartenwelt", { declined: "rejected", bankReference: "A1" }), tx("2026-10-20", 2750, "Gartenwelt", { refund: true, bankReference: "A2" })]);
         // As the migration leaves it: one decision per settled booking, on the start knowledge
         const [pay, ref] = [bankId("Gartenwelt", -2750), bankId("Gartenwelt", 2750)];
-        db().prepare("UPDATE transactions SET counter_match_id = NULL").run();
         db().prepare("DELETE FROM funding_decisions").run();
-        const add = db().prepare("INSERT INTO funding_decisions (account_id, payment_id, refund_ids, source, made_by, confidence, prior_only, model_version, created_at, changed_at) VALUES (?, ?, ?, 'settled', 'auto', 1000, 1, 1, ?, ?)");
-        const d1 = add.run(account, pay, "[]", NOW, NOW).lastInsertRowid;
-        const d2 = add.run(account, null, `[${ref}]`, NOW, NOW).lastInsertRowid;
-        db().prepare("UPDATE transactions SET counter_match_id = ? WHERE counter_transaction_id = ? AND source = 'manual'").run(d1, pay);
-        db().prepare("UPDATE transactions SET counter_match_id = ? WHERE counter_transaction_id = ? AND source = 'manual'").run(d2, ref);
+        const add = db().prepare("INSERT INTO funding_decisions (account_id, source, made_by, confidence, prior_only, model_version, created_at, changed_at) VALUES (?, 'settled', 'auto', 1000, 1, 1, ?, ?)");
+        const d1 = Number(add.run(account, NOW, NOW).lastInsertRowid);
+        const d2 = Number(add.run(account, NOW, NOW).lastInsertRowid);
+        writeCase(db(), d1, { paymentId: pay, refundIds: [], repaymentId: null });
+        writeCase(db(), d2, { paymentId: null, refundIds: [ref], repaymentId: null });
+        const entryFor = (forId: number) => (db().prepare(`SELECT t.id FROM transactions_full t WHERE ${counterOf("t")} = ? AND t.source NOT IN ('bank', 'import')`).get(forId) as { id: number }).id;
+        setEntry(db(), entryFor(pay), d1);
+        setEntry(db(), entryFor(ref), d2);
         const ids = entries().map((e) => e.id);
         expect(run()).toMatchObject({ booked: 0, removed: 0, replaced: 2 });
         expect(entries().map((e) => e.id)).toEqual(ids);
-        expect(active()).toEqual([expect.objectContaining({ payment: pay, refunds: `[${ref}]`, source: "settled" })]);
+        expect(active()).toEqual([expect.objectContaining({ payment: pay, refunds: [ref], source: "settled" })]);
         expect(new Set(entries().map((e) => e.decision))).toEqual(new Set([active()[0]!.id]));
     });
 
@@ -153,7 +166,7 @@ describe("corrections of the user", () => {
         fetched([tx("2026-09-01", -8000, "Gartenwelt", { bankReference: "K1" }), repayment("2026-10-01", -8000, "R1")]);
         const [credit] = entries();
         expect((await api("DELETE", `/api/transactions/${credit!.id}`)).status).toBe(200);
-        expect(decisions()[0]).toMatchObject({ state: "rejected", rejects: `["entry:${bankId("Gartenwelt", -8000)}"]` });
+        expect(decisions()[0]).toMatchObject({ state: "rejected", rejections: [{ part: "entry", transactionId: bankId("Gartenwelt", -8000) }] });
         run();
         fetched([tx("2026-09-01", -8000, "Gartenwelt", { bankReference: "K1" }), repayment("2026-10-01", -8000, "R1")]);
         expect(entries()).toEqual([]);
@@ -166,6 +179,7 @@ describe("corrections of the user", () => {
         expect((await api("DELETE", `/api/transactions/${pay}/counter?mode=keep`)).status).toBe(200);
         run();
         expect(entries()).toEqual([expect.objectContaining({ forId: null, decision: null, amount: 2750 })]);
+        expect(db().prepare("SELECT source FROM transactions_full WHERE id = ?").get(entries()[0]!.id)).toEqual({ source: "manual" });
     });
 
     it("lets the settlement go with the payment the user deletes and assesses the case again, without learning", async () => {
@@ -173,7 +187,7 @@ describe("corrections of the user", () => {
         const k = bankId("Gartenwelt", -2750);
         await api("DELETE", `/api/transactions/${k}`);
         expect(entries()).toEqual([]);
-        expect(decisions()[0]).toMatchObject({ state: "replaced", rejects: "[]" });
+        expect(decisions()[0]).toMatchObject({ state: "replaced", rejections: [] });
         expect(active()).toEqual([]);
         // Restored, it gets its settlement back
         await api("POST", `/api/transactions/${k}/restore`);
@@ -183,7 +197,7 @@ describe("corrections of the user", () => {
 
     it("books nothing for a payment the user settled by hand", async () => {
         applyFetch(db(), account, ConnectorTransaction.array().parse([tx("2026-10-12", -2750, "Gartenwelt", { declined: "rejected", bankReference: "A1" })]), null, null);
-        db().prepare("INSERT INTO balances (account_id, amount, currency, fetched_at) VALUES (?, ?, 'EUR', ?)").run(account, BALANCE, NOW);
+        setBankBalance(db(), account, BALANCE, NOW.slice(0, 10), NOW);
         const pay = bankId("Gartenwelt", -2750);
         expect((await api("POST", `/api/transactions/${pay}/settle`, {})).status).toBe(200);
         run();
@@ -193,8 +207,11 @@ describe("corrections of the user", () => {
     it("never changes what the user decided: a payment from the balance gets no settlement", () => {
         fetched([tx("2026-10-12", -2750, "Gartenwelt", { declined: "rejected", bankReference: "A1" })]);
         const pay = bankId("Gartenwelt", -2750);
-        db().prepare("UPDATE funding_decisions SET state = 'rejected', rejects = '[\"source\"]'").run();
-        db().prepare("INSERT INTO funding_decisions (account_id, payment_id, source, made_by, confidence, model_version, created_at, changed_at) VALUES (?, ?, 'balance', 'user', 1000, 1, ?, ?)").run(account, pay, NOW, NOW);
+        for (const d of active()) setDecisionState(db(), d.id, "rejected", [SOURCE]);
+        const mine = Number(
+            db().prepare("INSERT INTO funding_decisions (account_id, source, made_by, confidence, model_version, created_at, changed_at) VALUES (?, 'balance', 'user', 1000, 1, ?, ?)").run(account, NOW, NOW).lastInsertRowid,
+        );
+        writeCase(db(), mine, { paymentId: pay, refundIds: [], repaymentId: null });
         run();
         expect(entries()).toEqual([]);
         expect(active()).toEqual([expect.objectContaining({ payment: pay, source: "balance", by: "user" })]);
@@ -210,9 +227,9 @@ describe("corrections by the matcher's service", () => {
         const k = bankId("Gartenwelt", -2750);
         setFundingSource(db(), k, "balance", null);
         expect(entries()).toEqual([]);
-        expect(decisions().map((d) => [d.state, d.by, d.source, d.rejects])).toEqual([
-            ["rejected", "auto", "settled", '["source"]'],
-            ["active", "user", "balance", "[]"],
+        expect(decisions().map((d) => [d.state, d.by, d.source, d.rejections])).toEqual([
+            ["rejected", "auto", "settled", [SOURCE]],
+            ["active", "user", "balance", []],
         ]);
         expect(run()).toMatchObject({ booked: 0, removed: 0, decided: 0 });
         expect(balanceByMbm()).toBe(BALANCE);
@@ -224,7 +241,7 @@ describe("corrections by the matcher's service", () => {
         expect(entries().map((e) => e.forId)).toEqual([k1]);
         setFundingRepayment(db(), r, k2, null);
         expect(entries().map((e) => [e.forId, e.text])).toEqual([[k2, "Kredit"]]);
-        expect(decisions().find((d) => d.payment === k1)).toMatchObject({ state: "rejected", rejects: '["repayment"]' });
+        expect(decisions().find((d) => d.payment === k1)).toMatchObject({ state: "rejected", rejections: [{ part: "repayment", transactionId: r }] });
         expect(active()).toEqual([expect.objectContaining({ payment: k2, repayment: r, source: "credit", by: "user" })]);
         run();
         expect(entries().map((e) => e.forId)).toEqual([k2]);
@@ -249,12 +266,12 @@ describe("corrections by the matcher's service", () => {
         expect(entries().map((x) => x.id)).toEqual(ids);
         expect(active().map((d) => [d.payment, d.refunds, d.by])).toEqual(
             expect.arrayContaining([
-                [k, "[]", "auto"],
-                [null, `[${e}]`, "user"],
+                [k, [], "auto"],
+                [null, [e], "user"],
             ]),
         );
         setFundingRefund(db(), e, k, null);
-        expect(active()).toEqual([expect.objectContaining({ payment: k, refunds: `[${e}]`, source: "settled", by: "user" })]);
+        expect(active()).toEqual([expect.objectContaining({ payment: k, refunds: [e], source: "settled", by: "user" })]);
         expect(entries().map((x) => x.id)).toEqual(ids);
     });
 
@@ -262,7 +279,7 @@ describe("corrections by the matcher's service", () => {
         fetched([pay("2026-09-01", -8000, "Alpha", "K1"), repayment("2026-10-01", -8000, "R1")]);
         retryFunding(db(), active()[0]!.id);
         expect(entries()).toEqual([]);
-        expect(decisions()[0]).toMatchObject({ state: "rejected", rejects: '["source","repayment"]' });
+        expect(decisions()[0]).toMatchObject({ state: "rejected", rejections: [SOURCE, { part: "repayment", transactionId: bankId("PayPal", -8000) }] });
     });
 
     it("shows what it learnt and forgets it on reset", () => {
@@ -283,35 +300,36 @@ describe("switched off", () => {
             [bankId("Laden", 2750), -2750, "Ausgleich"],
         ]);
         expect(active().map((d) => [d.payment, d.refunds, d.prior])).toEqual([
-            [bankId("Laden", -2750), "[]", 1],
-            [null, `[${bankId("Laden", 2750)}]`, 1],
+            [bankId("Laden", -2750), [], true],
+            [null, [bankId("Laden", 2750)], true],
         ]);
     });
 });
 
 describe("learning", () => {
-    const row = (over: Partial<FundingDecisionRow>): FundingDecisionRow => ({
+    const row = (over: Partial<FundingDecision>): FundingDecision => ({
         id: 1,
-        payment_id: 1,
-        refund_ids: "[]",
-        repayment_id: 2,
+        accountId: 1,
+        paymentId: 1,
+        refundIds: [],
+        repaymentId: 2,
         source: "credit",
         state: "active",
-        made_by: "auto",
-        open: 0,
-        rejects: "[]",
+        madeBy: "auto",
+        open: false,
+        rejections: [],
         features: JSON.stringify({ source: { R: "yes" }, repayment: { M1: "0", M2: "30" } }),
-        prior_only: 0,
-        stale: 0,
+        priorOnly: false,
+        stale: false,
         confidence: 1000,
-        created_at: "2026-10-01T00:00:00Z",
-        changed_at: "2026-10-01T00:00:00Z",
-        learn: 1,
+        createdAt: "2026-10-01T00:00:00Z",
+        changedAt: "2026-10-01T00:00:00Z",
+        learn: true,
         ...over,
     });
 
     it("counts a correction fully and a decision left alone a quarter, once the quiet days are over", () => {
-        expect(fundingExamples([row({ made_by: "user" })], "2026-10-02", 30).map((e) => [e.task, e.label, e.weight])).toEqual([
+        expect(fundingExamples([row({ madeBy: "user" })], "2026-10-02", 30).map((e) => [e.task, e.label, e.weight])).toEqual([
             ["source", "credit", 1],
             ["repaymentPair", "yes", 1],
         ]);
@@ -321,11 +339,11 @@ describe("learning", () => {
 
     it("learns nothing from the start knowledge, from open or stale decisions, or after a reset", () => {
         const late = "2027-01-01";
-        expect(fundingExamples([row({ prior_only: 1 }), row({ open: 1 }), row({ stale: 1 }), row({ learn: 0, made_by: "user" }), row({ state: "replaced" })], late, 30)).toEqual([]);
+        expect(fundingExamples([row({ priorOnly: true }), row({ open: true }), row({ stale: true }), row({ learn: false, madeBy: "user" }), row({ state: "replaced" })], late, 30)).toEqual([]);
     });
 
     it("turns a pairing the user threw out into a counterexample", () => {
-        expect(fundingExamples([row({ state: "rejected", rejects: '["repayment","source"]' })], "2026-10-02", 30)).toEqual([{ task: "repaymentPair", label: "no", values: { M1: "0", M2: "30" }, weight: 1 }]);
+        expect(fundingExamples([row({ state: "rejected", rejections: [{ part: "repayment", transactionId: 2 }, SOURCE] })], "2026-10-02", 30)).toEqual([{ task: "repaymentPair", label: "no", values: { M1: "0", M2: "30" }, weight: 1 }]);
     });
 });
 
@@ -341,7 +359,7 @@ describe("the API", () => {
         expect((await tx1(k)).funding).toEqual({ ...common, role: "payment" });
         expect((await tx1(e)).funding).toEqual({ ...common, role: "refund" });
         expect((await tx1(r)).funding).toEqual({ ...common, role: "repayment" });
-        expect((await tx1(entries()[0]!.id)).funding).toEqual({ ...common, role: "booking" });
+        expect((await tx1(entries()[0]!.id)).funding).toEqual({ ...common, role: "entry" });
         const search = async (q: string) => (await get<{ items: Transaction[] }>(`/api/transactions?scope=all&range=all&q=${encodeURIComponent(q)}`)).items.map((i) => i.id).sort();
         expect(await search("herkunft:kredit")).toEqual([k, e, r, entries()[0]!.id, entries()[1]!.id].sort());
         expect(await search("herkunft:guthaben")).toEqual([]);

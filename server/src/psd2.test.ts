@@ -8,6 +8,12 @@ import { fakeEnableBanking, PAYPAL, paypalAccount, secondPaypalAccount, type Fak
 import type { BankConnection, OfferedAccount, SyncRun } from "@mbm/shared";
 import { confirmCode, createTestApp, setUpSignedIn, signInCreatedUser, type TestApp } from "./testing/testApp.js";
 
+/** The approvals of the own login at a PSD2 access. */
+const approvals = (c: BankConnection | undefined) => {
+    if (c?.kind !== "psd2" || !c.myLogin) throw new Error("no own PSD2 login");
+    return c.myLogin.psd2;
+};
+
 type Api = Awaited<ReturnType<typeof setUpSignedIn>>["api"];
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -17,11 +23,14 @@ const CALLBACK = "http://localhost/bank-callback";
 
 let t: TestApp;
 let eb: FakeEnableBanking;
+/** The PayPal account the simulated bank holds; a test may change what it sends. */
+let paypal: ReturnType<typeof paypalAccount>;
 let api: Api;
 let secret: string;
 
 beforeEach(async () => {
-    eb = fakeEnableBanking({ applicationId: APP_ID, publicKey, aspsps: [PAYPAL], redirectUrls: [CALLBACK, "https://localhost/bank-callback"] });
+    paypal = paypalAccount();
+    eb = fakeEnableBanking({ applicationId: APP_ID, publicKey, aspsps: [PAYPAL], accounts: [paypal], redirectUrls: [CALLBACK, "https://localhost/bank-callback"] });
     t = await createTestApp({ connectors: { enablebanking: { embedded: true } } }, { loadEmbeddedConnectors: { enablebanking: () => createEmbeddedConnector({}, { client: { fetch: eb.fetch } }) } });
     ({ api, secret } = await setUpSignedIn(t));
 });
@@ -92,16 +101,21 @@ describe("PSD2 bank access", () => {
         const a = await api<BankConnection>("POST", "/api/psd2/connections", { aspsp: "PayPal", country: "DE" });
         const b = await api<BankConnection>("POST", "/api/psd2/connections", { aspsp: "PayPal", country: "DE" });
         expect(b.body.id).toBe(a.body.id);
-        expect(a.body).toMatchObject({ kind: "psd2", psd2: { aspsp: "PayPal", country: "DE" }, name: "PayPal", icon: "wallet", blz: "", fintsUrl: "", myLogin: null });
+        expect(a.body).toMatchObject({ kind: "psd2", psd2: { aspsp: "PayPal", country: "DE" }, name: "PayPal", icon: "wallet", myLogin: null });
+        expect(a.body).not.toHaveProperty("fints");
+        // One row in the table of its connector, none in the other
+        const db = t.vault.database;
+        expect(db.prepare("SELECT connection_id AS id, aspsp, country FROM psd2_connections").all()).toEqual([{ id: a.body.id, aspsp: "PayPal", country: "DE" }]);
+        expect(db.prepare("SELECT count(*) AS n FROM fints_connections").get()).toEqual({ n: 0 });
         expect((await api("PUT", `/api/bank-connections/${a.body.id}/login`, { loginName: "x", pin: "1" })).status).toBe(409);
         expect((await api("PUT", `/api/bank-connections/${a.body.id}/login/tan-method`, { tanMethod: "942" })).status).toBe(409);
     });
 
     it("sets the application, keeps the key sealed and shows only a hint", async () => {
         const conn = await api<BankConnection>("POST", "/api/psd2/connections", { aspsp: "PayPal", country: "DE" });
-        const login = await api<{ loginHint: string; status: string; consentUntil: string | null }>("PUT", `/api/bank-connections/${conn.body.id}/psd2-login`, { credentials });
+        const login = await api<{ loginHint: string; status: string; psd2: { consentUntil: string | null } }>("PUT", `/api/bank-connections/${conn.body.id}/psd2-login`, { credentials });
         expect(login.status).toBe(200);
-        expect(login.body).toMatchObject({ loginHint: `App ••••${APP_ID.slice(-4)}`, status: "setup", consentUntil: null });
+        expect(login.body).toMatchObject({ loginHint: `App ••••${APP_ID.slice(-4)}`, status: "setup", kind: "psd2", psd2: { consentUntil: null } });
         const row = t.vault.database.prepare("SELECT sealed_credentials AS c FROM bank_logins").get() as { c: string };
         expect(row.c).not.toContain("PRIVATE KEY");
         expect(row.c).not.toContain(APP_ID);
@@ -125,7 +139,7 @@ describe("PSD2 bank access", () => {
 
         const done = await api<BankConnection>("POST", "/api/psd2/consent", back);
         expect(done.status).toBe(200);
-        expect(Date.parse(done.body.myLogin!.consentUntil!)).toBeGreaterThan(Date.now() + 179 * 86_400_000);
+        expect(Date.parse(approvals(done.body).consentUntil!)).toBeGreaterThan(Date.now() + 179 * 86_400_000);
         expect((await api("POST", "/api/psd2/consent", back)).status).toBe(404);
         // The first approval started was replaced by the second one
         expect((await api("POST", "/api/psd2/consent", { state: "x".repeat(32), code: "c" })).status).toBe(404);
@@ -141,7 +155,7 @@ describe("PSD2 bank access", () => {
         const run = await syncDone();
         expect(run).toMatchObject({ status: "done", newTransactions: 3, foreignCurrency: 1, error: null });
         const txs = t.vault.database
-            .prepare("SELECT amount, booking_date AS d, NULLIF(declined, '') AS declined, refund FROM transactions WHERE account_id = ? AND source = 'bank' ORDER BY booking_date")
+            .prepare("SELECT amount, booking_date AS d, NULLIF(declined, '') AS declined, refund FROM transactions_full WHERE account_id = ? AND source = 'bank' ORDER BY booking_date")
             .all(accountId);
         // The rejected payment comes as booked with its mark, the refund with its own
         expect(txs).toEqual([
@@ -151,17 +165,17 @@ describe("PSD2 bank access", () => {
         ]);
         // Both are settled in the balance, with their counterparty
         const settling = t.vault.database
-            .prepare("SELECT s.amount, s.booking_date AS d, s.booking_text AS text, s.counterparty_name = o.counterparty_name AS party FROM transactions s JOIN transactions o ON o.id = s.counter_transaction_id WHERE s.account_id = ? AND s.counter_created = 1 ORDER BY s.booking_date")
+            .prepare("SELECT s.amount, s.booking_date AS d, s.booking_text AS text, s.counterparty_name = o.counterparty_name AS party FROM transaction_links l JOIN transactions_full s ON s.id = l.from_id JOIN transactions_full o ON o.id = l.to_id WHERE l.kind = 'counter' AND l.created = 1 AND s.account_id = ? ORDER BY s.booking_date")
             .all(accountId);
         expect(settling).toEqual([
             { amount: 750, d: "2026-11-17", text: "Ausgleich", party: 1 },
             { amount: -500, d: "2026-11-18", text: "Ausgleich", party: 1 },
         ]);
         // What the bank sent for each booking stays as it came
-        const raws = (t.vault.database.prepare("SELECT raw FROM transactions WHERE account_id = ? AND source = 'bank' ORDER BY booking_date").all(accountId) as { raw: string }[]).map((r) => JSON.parse(r.raw));
+        const raws = (t.vault.database.prepare("SELECT raw FROM transactions_full WHERE account_id = ? AND source = 'bank' ORDER BY booking_date").all(accountId) as { raw: string }[]).map((r) => JSON.parse(r.raw));
         expect(raws.map((r) => r.format)).toEqual(["enablebanking", "enablebanking", "enablebanking"]);
         expect(raws[0].data).toMatchObject({ status: "RJCT" });
-        expect(t.vault.database.prepare("SELECT amount FROM balances WHERE account_id = ?").get(accountId)).toEqual({ amount: 12345 });
+        expect(t.vault.database.prepare("SELECT p.amount FROM balance_points p WHERE p.account_id = ? ORDER BY p.fetched_at DESC, p.day DESC LIMIT 1").get(accountId)).toEqual({ amount: 12345 });
         const fetches = eb.calls.filter((c) => c.path.endsWith("/transactions"));
         expect(fetches[0]!.query).toEqual({ strategy: "longest" });
         expect(fetches[0]!.headers["psu-ip-address"]).toBe("127.0.0.1");
@@ -170,7 +184,22 @@ describe("PSD2 bank access", () => {
         // PayPal changes bookings later: the next fetch asks again for all it has
         await syncDone();
         expect(eb.calls.filter((c) => c.path.endsWith("/transactions")).at(-1)!.query).toEqual({ strategy: "longest" });
-        expect(t.vault.database.prepare("SELECT COUNT(*) AS n FROM transactions WHERE account_id = ? AND counter_created = 1").get(accountId)).toEqual({ n: 2 });
+        expect(t.vault.database.prepare("SELECT COUNT(*) AS n FROM transaction_links l JOIN transactions_full s ON s.id = l.from_id WHERE l.kind = 'counter' AND l.created = 1 AND s.account_id = ?").get(accountId)).toEqual({ n: 2 });
+    });
+
+    it("names an account that got no balance this time, once it had one, and keeps the older balance", async () => {
+        const id = await approvedAccess();
+        const accountId = await takeOver(id);
+        const balances = paypal.balances;
+        paypal.balances = [];
+        // No balance before: nothing to miss
+        expect(await syncDone({ connectionId: id })).toMatchObject({ status: "done", noBalanceAccounts: [] });
+        paypal.balances = balances;
+        expect(await syncDone({ connectionId: id })).toMatchObject({ status: "done", noBalanceAccounts: [] });
+        paypal.balances = [];
+        expect(await syncDone({ connectionId: id })).toMatchObject({ status: "done", noBalanceAccounts: [accountId] });
+        const account = (await api<{ id: number; bankBalance: { laterCount: number } | null }[]>("GET", "/api/accounts")).body.find((a) => a.id === accountId);
+        expect(account?.bankBalance).toMatchObject({ laterCount: 0 });
     });
 
     it("marks the login when the approval has ended at the bank", async () => {
@@ -192,7 +221,8 @@ describe("PSD2 bank access", () => {
     it("does not ask Enable Banking once the approval is past its end", async () => {
         const id = await approvedAccess();
         await takeOver(id);
-        t.vault.database.prepare("UPDATE bank_logins SET consent_until = '2020-01-01T00:00:00.000Z'").run();
+        // Every approval of the access ended in 2020, each at its own second
+        t.vault.database.prepare("UPDATE bank_consents SET valid_until = strftime('%Y-%m-%dT%H:%M:%fZ', '2020-01-01', '+' || id || ' seconds')").run();
         const before = eb.calls.length;
         const run = await syncDone({ connectionId: id });
         expect(run).toMatchObject({ status: "error", error: "consent_expired" });
@@ -217,8 +247,8 @@ describe("PSD2 bank access", () => {
         const id = await approvedAccess();
         await api("POST", `/api/bank-connections/${id}/login/accounts`);
         const sid = sessionId();
-        const again = await api<{ status: string; consentUntil: string | null }>("PUT", `/api/bank-connections/${id}/psd2-login`, { credentials });
-        expect(again.body).toMatchObject({ status: "setup", consentUntil: null });
+        const again = await api<{ status: string; psd2: { consentUntil: string | null } }>("PUT", `/api/bank-connections/${id}/psd2-login`, { credentials });
+        expect(again.body).toMatchObject({ status: "setup", psd2: { consentUntil: null } });
         expect(eb.sessionStatus(sid)).toBe("CLOSED");
     });
 });
@@ -252,9 +282,9 @@ describe("several approvals at one PSD2 access", () => {
 
         const run = await syncDone({ connectionId: id });
         expect(run).toMatchObject({ status: "done", consentEndedAccounts: [], error: null });
-        expect(t.vault.database.prepare("SELECT account_id AS id, amount FROM balances ORDER BY account_id").all()).toEqual([{ id: first, amount: 12345 }, { id: second, amount: 5000 }]);
+        expect(t.vault.database.prepare("SELECT account_id AS id, amount FROM balance_points ORDER BY account_id").all()).toEqual([{ id: first, amount: 12345 }, { id: second, amount: 5000 }]);
         const conn = (await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]!;
-        expect(conn.myLogin!.accountConsents.map((c) => c.accountId)).toEqual([first, second]);
+        expect(approvals(conn).accountConsents.map((c) => c.accountId)).toEqual([first, second]);
     });
 
     it("renews the approval of one account without touching the other", async () => {
@@ -279,21 +309,58 @@ describe("several approvals at one PSD2 access", () => {
 
         const run = await syncDone({ connectionId: id });
         expect(run).toMatchObject({ status: "done", consentEndedAccounts: [first], missingAccounts: [], error: null });
-        expect(t.vault.database.prepare("SELECT account_id AS id FROM balances").all()).toEqual([{ id: second }]);
-        const login = (await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]!.myLogin!;
-        expect(login.status).toBe("ready");
+        expect(t.vault.database.prepare("SELECT DISTINCT account_id AS id FROM balance_points").all()).toEqual([{ id: second }]);
+        const access = (await api<BankConnection[]>("GET", "/api/bank-connections")).body[0];
+        expect(access?.myLogin?.status).toBe("ready");
+        const login = approvals(access);
         const ended = login.accountConsents.find((c) => c.accountId === first)!;
         expect(Date.parse(ended.until)).toBeLessThanOrEqual(Date.now());
 
         // A closed account needs no approval: neither pointed out nor missed by the fetch
         await api("POST", `/api/accounts/${first}/close`, { date: "2026-11-01" });
         expect(await syncDone({ connectionId: id })).toMatchObject({ status: "done", consentEndedAccounts: [], missingAccounts: [] });
-        expect((await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]!.myLogin!.accountConsents.map((c) => c.accountId)).toEqual([second]);
+        expect(approvals((await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]).accountConsents.map((c) => c.accountId)).toEqual([second]);
         await api("POST", `/api/accounts/${first}/reopen`);
 
         // Approved again with the first account: both are fetched again
         await approveMore(id, [0]);
         expect((await syncDone({ connectionId: id })).consentEndedAccounts).toEqual([]);
+    });
+
+    it("keeps one row per approval and end, and drops those no account names any more", async () => {
+        const db = t.vault.database;
+        const consents = () => db.prepare("SELECT id, valid_until AS until FROM bank_consents ORDER BY id").all() as { id: number; until: string }[];
+        const consentOf = (account: number) => (db.prepare("SELECT consent_id AS c FROM bank_login_accounts WHERE account_id = ?").get(account) as { c: number | null }).c;
+
+        const id = await approvedAccess(api, [0]);
+        const first = await takeOver(id);
+        await approveMore(id, [1]);
+        const second = await takeOver(id, 1);
+        const [a, b] = consents();
+        expect([consentOf(first), consentOf(second)]).toEqual([a!.id, b!.id]);
+        // The login's end is the latest one
+        let login = approvals((await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]);
+        expect(login.consentUntil).toBe(b!.until);
+
+        // Renewed for the first account: its old approval goes, the other stays
+        await approveMore(id, [0]);
+        const [kept, renewed] = consents();
+        expect(kept).toEqual(b);
+        expect(renewed!.until > b!.until).toBe(true);
+        expect([consentOf(first), consentOf(second)]).toEqual([renewed!.id, b!.id]);
+        login = approvals((await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]);
+        expect(login.consentUntil).toBe(renewed!.until);
+        expect(login.accountConsents).toEqual([
+            { accountId: first, until: renewed!.until },
+            { accountId: second, until: b!.until },
+        ]);
+
+        // A new application: no approval of the old one is left
+        expect((await api("PUT", `/api/bank-connections/${id}/psd2-login`, { credentials })).status).toBe(200);
+        expect(consents()).toEqual([]);
+        expect([consentOf(first), consentOf(second)]).toEqual([null, null]);
+        login = approvals((await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]);
+        expect(login).toMatchObject({ consentUntil: null, accountConsents: [] });
     });
 
     it("ends all approvals when the login goes", async () => {

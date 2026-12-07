@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0037-funding-credit-from-gap`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0048-unused-columns`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -9,8 +9,9 @@ Stand: Schema nach Migration `0037-funding-credit-from-gap`. Maßgeblich bleibt 
 | --- | --- |
 | Datenbank | SQLite über better-sqlite3-multiple-ciphers |
 | Verschlüsselung | die ganze Datei samt WAL, SQLCipher-kompatibel (AES-256 + HMAC) |
-| Tabellen | 31, davon `migrations` für Umzug |
-| Migrationen | 21 |
+| Tabellen | 37, davon `migrations` für Umzug |
+| Views | 4: `counter_sides`, `transactions_full`, `live_transactions`, `account_balances` |
+| Migrationen | 48 |
 
 ## Speicher und Schlüssel
 
@@ -62,10 +63,11 @@ Klick auf das Bild öffnet es in voller Größe.
 | Daten | `TEXT` als `JJJJ-MM-TT` (Buchungstag, Wertstellung, Termine). |
 | Zeitpunkte | `TEXT` als ISO 8601 in UTC, Spalten auf `_at` (`created_at`, `fetched_at` …). |
 | Ja / Nein | `INTEGER` 0 oder 1; neuere Spalten mit `CHECK (x IN (0, 1))`. |
-| Strukturierte Werte | JSON in `TEXT` (`info_attributes`, `info_dates`, `config`, `raw`, `extracts`, `edits`, `previous` …), geprüft mit den Zod-Schemas in `shared`. |
+| Strukturierte Werte | JSON in `TEXT` (`info_attributes`, `info_dates`, `config`, `raw`, `definition`, `previous` …), geprüft mit den Zod-Schemas in `shared`. |
 | Leer oder NULL | Neue Textspalten sind `NOT NULL DEFAULT ''`. NULL nur, wo „fehlt“ und „leer“ etwas anderes bedeuten; das steht dann in der Beschreibung. |
 | Symbole und Farben | `icon` und `color` sind Namen aus `shared/src/symbols.ts` bzw. der Palette (`violet`, `teal`, `neutral` …), keine Farbwerte. |
 | Reihenfolge | `position` ordnet Geschwister in Bäumen und Listen (Gruppen, Konten, Kategorien, Regeln, Karten). |
+| Views und Trigger | Views nur zum Lesen: `transactions_full` und `live_transactions` setzen eine Buchung aus ihren zwei Zeilen zusammen; die Dienste lesen Buchungen über `bookingview.ts`, das `transactions_full` liest, `account_balances` liefert den Saldo der Konten; `counter_sides` ist eine Lesehilfe für Abfragen von Hand. Geschrieben wird immer in die Tabellen. Keine Trigger: Was ein Index nicht ausdrücken kann, sichert genau ein Modul im Server, über das jede Änderung läuft (`bookingstore.ts`, `linkstore.ts`, `fundingstore.ts`, `syncstate.ts`, …), und ein Test sucht nach anderen Schreibstellen. Baut eine Migration eine Tabelle neu, die eine View liest, legt sie die View neu an. |
 | Kennungen | `INTEGER PRIMARY KEY AUTOINCREMENT`: Die Kennung einer gelöschten Zeile kommt nie wieder, auch nicht für einen Client, der sie noch kennt. Ausnahmen: `activity_log` (dort wird nie gelöscht) und `uncategorized_slot` (feste Kennung); geprüft in `migrations.test.ts`. |
 
 ## Tabellen
@@ -158,36 +160,50 @@ Protokoll: wer wann was getan hat. Bleibt lesbar, wenn Benutzer oder Gerät gel�
 
 ### Bankzugänge
 
-Ein Bankzugang (bank_connections) ist die Bank selbst und wird von allen Benutzern geteilt. Jeder Benutzer hat daran höchstens eine eigene Anmeldung (bank_logins) mit eigenen, versiegelten Zugangsdaten. bank_login_accounts hält fest, welche Anmeldung welches Konto erreicht und was sie dort darf.
+Ein Bankzugang (bank_connections) ist die Bank selbst und wird von allen Benutzern geteilt. Was nur ein Konnektor kennt, steht in dessen Tabelle: fints_connections oder psd2_connections. Jeder Benutzer hat am Zugang höchstens eine eigene Anmeldung (bank_logins) mit eigenen, versiegelten Zugangsdaten. bank_login_accounts hält fest, welche Anmeldung welches Konto erreicht und was sie dort darf; bank_consents die Zustimmungen bei PSD2.
 
 #### `bank_connections`
 
-Eine Bank, über FinTS (Bankleitzahl und FinTS-Adresse) oder über PSD2 bei Enable Banking (ASPSP und Land).
+Eine Bank, über FinTS oder über PSD2 bei Enable Banking. Jeder Zugang hat genau eine Zeile in der Tabelle seines Konnektors. Das sichern `createConnection` und `createPsd2Connection` in `server/src/services/bankaccess.ts`: Nur sie legen Zugänge an, Haupt- und Untertabelle in einer Transaktion. Bis 0039 standen Bankleitzahl, FinTS-Adresse, BIC, ASPSP und Land hier, jeweils leer beim anderen Konnektor.
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
 | `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `name` | TEXT | `NOT NULL` | Anzeigename des Zugangs. |
-| `connector` | TEXT | `NOT NULL` `DEFAULT fints` `CHECK fints / enablebanking` | Welcher Konnektor mit der Bank spricht. |
+| `connector` | TEXT | `NOT NULL` `CHECK fints / psd2` | Art des Zugangs: FinTS oder PSD2 (über den Konnektor `enablebanking`). Bis *0046* hieß PSD2 hier `enablebanking`. |
 | `bank_name` | TEXT | `NOT NULL` | Name der Bank. |
-| `blz` | TEXT | `NOT NULL` | Bankleitzahl; leer bei PSD2. |
-| `bic` | TEXT |  |  |
-| `fints_url` | TEXT | `NOT NULL` | FinTS-Adresse; leer bei PSD2. |
 | `icon` | TEXT | `NOT NULL` | Symbolname. |
 | `color` | TEXT | `NOT NULL` | Farbname. |
 | `created_at` | TEXT | `NOT NULL` |  |
-| `aspsp` | TEXT | `NOT NULL` `DEFAULT ''` | PSD2: die Bank, wie Enable Banking sie nennt (z. B. PayPal); leer bei FinTS. *Seit 0015.* |
-| `country` | TEXT | `NOT NULL` `DEFAULT ''` | PSD2: Land der Bank (DE …); leer bei FinTS. *Seit 0015.* |
+
+#### `fints_connections`
+
+Was ein FinTS-Zugang braucht, *seit 0039*. Eine Zeile je Zugang mit `connector = 'fints'`.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `connection_id` | INTEGER | `PK` `→ bank_connections CASCADE` |  |
+| `blz` | TEXT | `NOT NULL` `CHECK nicht leer` | Bankleitzahl. |
+| `fints_url` | TEXT | `NOT NULL` `CHECK nicht leer` | FinTS-Adresse. |
+| `bic` | TEXT |  | Aus dem BLZ-Verzeichnis der Bundesbank, wenn bekannt. |
 
 **Bedingungen:**
 
-- FinTS genau dann, wenn aspsp und country leer sind
-- FinTS genau dann, wenn blz und fints_url gefüllt sind
+- UNIQUE (blz, fints_url): ein Zugang je Bank und Adresse
 
-**Indizes:**
+#### `psd2_connections`
 
-- `bank_connections_fints UNIQUE (blz, fints_url) WHERE connector = 'fints'`
-- `bank_connections_psd2 UNIQUE (aspsp, country) WHERE connector = 'enablebanking'`
+Was ein PSD2-Zugang über Enable Banking braucht, *seit 0039*. Eine Zeile je Zugang mit `connector = 'psd2'`.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `connection_id` | INTEGER | `PK` `→ bank_connections CASCADE` |  |
+| `aspsp` | TEXT | `NOT NULL` `CHECK nicht leer` | Die Bank, wie Enable Banking sie nennt (z. B. PayPal). |
+| `country` | TEXT | `NOT NULL` `CHECK nicht leer` | Land der Bank (DE …). |
+
+**Bedingungen:**
+
+- UNIQUE (aspsp, country): ein Zugang je Bank
 
 #### `bank_logins`
 
@@ -209,7 +225,6 @@ Die Anmeldung eines Benutzers an einem Bankzugang: Zugangsdaten, TAN-Verfahren u
 | `last_sync_at` | TEXT |  | Letzter erfolgreicher Abruf. |
 | `last_error` | TEXT |  | Letzte Fehlermeldung. |
 | `created_at` | TEXT | `NOT NULL` |  |
-| `consent_until` | TEXT |  | PSD2: wann die letzte Zustimmung bei der Bank endet (ein Zugang kann mehrere halten); NULL bei FinTS und vor der ersten Zustimmung. *Seit 0015.* |
 
 **Bedingungen:**
 
@@ -227,11 +242,30 @@ Welche Anmeldung welches Konto erreicht, wie der Konnektor es anspricht und welc
 | `allowed_operations` | TEXT | `NOT NULL` | JSON: was die Bank dieser Anmeldung für das Konto erlaubt (Umsätze, Überweisung, Daueraufträge …). |
 | `last_seen_at` | TEXT |  | Zuletzt von der Bank gemeldet. |
 | `missing_since` | TEXT |  | Seit wann die Bank das Konto nicht mehr meldet. |
-| `consent_until` | TEXT |  | PSD2: wann die Zustimmung endet, die das Konto erreicht (bei PayPal eine je Konto); NULL bei FinTS. *Seit 0018.* |
+| `consent_id` | INTEGER | `→ bank_consents SET NULL` | PSD2: die Zustimmung, die das Konto erreicht (bei PayPal eine je Konto); NULL bei FinTS. *Seit 0039, vorher das Ende als `consent_until`.* |
 
 **Indizes:**
 
 - `bank_login_accounts_account (account_id)`
+- `bank_login_accounts_consent (consent_id)`
+
+#### `bank_consents`
+
+Die Zustimmungen einer PSD2-Anmeldung bei der Bank, *seit 0039*. Eine Zeile je Zustimmung und Ende. Ohne Zeile hat die Anmeldung keine Zustimmung und wird nicht abgerufen. Wann die Zustimmungen der Anmeldung enden (`consentUntil` in der API), ist das späteste `valid_until`.
+
+- Eine neue Zustimmung (`setConsent`) trägt ihr Ende und das der erreichten Konten ein. Sie löscht Zustimmungen, auf die kein Konto mehr verweist, außer der mit dem spätesten Ende.
+- Eine neue Anwendung bei Enable Banking (`setPsd2Login`) löscht alle Zustimmungen der Anmeldung.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
+| `login_id` | INTEGER | `NOT NULL` `→ bank_logins CASCADE` |  |
+| `valid_until` | TEXT | `NOT NULL` | Wann die Zustimmung endet; mit `login_id` eindeutig. |
+| `created_at` | TEXT | `NOT NULL` |  |
+
+**Bedingungen:**
+
+- UNIQUE (login_id, valid_until)
 
 #### `bank_ignored_accounts`
 
@@ -243,33 +277,13 @@ Konten, die die Bank meldet, die aber nicht in MBM sollen: beim Angebot nicht ü
 | `external_id` | TEXT | `PK` | Kennung des Kontos beim Konnektor. |
 | `created_at` | TEXT | `NOT NULL` |  |
 
-#### `sync_runs`
-
-Ein Abruf bei der Bank: wann, durch wen, mit welchem Ergebnis.
-
-| Spalte | Typ | Regeln | Bedeutung |
-| --- | --- | --- | --- |
-| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
-| `connection_id` | INTEGER | `→ bank_connections CASCADE` |  |
-| `login_id` | INTEGER | `→ bank_logins SET NULL` |  |
-| `user_id` | INTEGER | `→ users SET NULL` |  |
-| `account_id` | INTEGER | `→ accounts SET NULL` | Ein einzelnes Konto; NULL: der ganze Zugang. |
-| `started_at` | TEXT | `NOT NULL` |  |
-| `finished_at` | TEXT |  |  |
-| `trigger` | TEXT | `NOT NULL` | Auslöser; derzeit immer manual (MBM ruft nie von selbst ab). |
-| `result` | TEXT |  | ok oder der Fehlercode. |
-| `new_transactions` | INTEGER | `NOT NULL` `DEFAULT 0` | Anzahl neuer Buchungen. |
-| `details` | TEXT |  | Fehlermeldung. |
-
-**Indizes:**
-
-- `sync_runs_connection`
-- `sync_runs_login`
-- `sync_runs_account`
-
 ### Konten
 
-Ein Konto mit Bankzugang heißt Bankkonto, eines ohne Offline-Konto. Die Art (kind) sagt, was ein Konto ist, nicht woher es kommt. Der angezeigte Saldo ist opening_balance plus die Summe aller nicht gelöschten Buchungen.
+Ein Konto mit Bankzugang heißt Bankkonto, eines ohne Offline-Konto. Die Art (kind) sagt, was ein
+Konto ist, nicht woher es kommt. Den angezeigten Saldo liest die View
+[`account_balances`](#account_balances), *seit 0044*. Bei einem Bankkonto ist er der neueste Saldo
+der Bank plus seine vorgemerkten Buchungen der Bank, bei einem Offline-Konto `opening_balance` plus
+alle nicht gelöschten Buchungen. Liefert die Bank keinen Saldo, ist es die Summe der Buchungen.
 
 #### `accounts`
 
@@ -281,36 +295,44 @@ Ein Konto: Girokonto, Sparkonto, Kreditkarte, Darlehen, PayPal oder ein selbst g
 | `connection_id` | INTEGER | `→ bank_connections sperrt` | Bankzugang; NULL: Offline-Konto. Ohne Löschregel: Ein Zugang lässt sich nicht löschen, solange Konten daran hängen (der Dienst löst oder löscht sie vorher). |
 | `external_id` | TEXT |  | Kennung des Kontos beim Konnektor. |
 | `iban` | TEXT |  |  |
-| `bic` | TEXT |  |  |
 | `card_number` | TEXT |  | Kreditkarten: volle Kartennummer, statt der IBAN angezeigt. |
 | `name` | TEXT | `NOT NULL` |  |
-| `currency` | TEXT | `NOT NULL` `DEFAULT EUR` |  |
+| `currency` | TEXT | `NOT NULL` `DEFAULT EUR` | Währung des Kontos, wie die Bank sie meldet. Ein Abruf übernimmt nur Buchungen in dieser Währung. |
 | `kind` | TEXT | `NOT NULL` `CHECK` | giro, savings, credit_card, loan, other (bis 0013 auch offline). |
-| `reference_account_id` | INTEGER | `→ accounts SET NULL` | Referenzkonto, etwa das Abrechnungskonto einer Kreditkarte. Im Code derzeit nicht verwendet. |
 | `group_id` | INTEGER | `→ account_groups SET NULL` | Gruppe in der Seitenleiste; NULL: ohne Gruppe. |
 | `icon` | TEXT | `NOT NULL` |  |
 | `color` | TEXT | `NOT NULL` |  |
 | `position` | INTEGER | `NOT NULL` | Reihenfolge innerhalb der Gruppe. |
 | `hidden` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | Ausgeblendet. |
-| `opening_balance` | INTEGER |  | Saldo vor der ersten Buchung, in Cent. Bei Bankkonten so gesetzt, dass die Buchungen zum gemeldeten Saldo führen. |
+| `opening_balance` | INTEGER |  | Saldo vor der ersten Buchung, in Cent; nur bei Offline-Konten, dort immer gesetzt. Bankkonten haben keinen (*seit 0044*; vorher so gesetzt, dass die Buchungen zum Saldo der Bank führen). Wird ein Bankkonto zum Offline-Konto, ist es der letzte Saldo der Bank minus die Buchungen. |
 | `created_at` | TEXT | `NOT NULL` |  |
 | `info_attributes` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, value }]: eigene Angaben, z. B. Vertragsnummer. |
 | `info_notes` | TEXT | `NOT NULL` `DEFAULT ''` | Freie Notizen. |
-| `orders_fetched_at` | TEXT |  | Letzter erfolgreicher Abruf der Aufträge; NULL: nie. |
-| `transactions_fetched_at` | TEXT |  | Letzter erfolgreicher Abruf der Buchungen; der nächste Abruf beginnt dort. *Seit 0009.* |
-| `refetch_all` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | 1: Der nächste Abruf reicht einmal so weit zurück, wie die Bank erlaubt. *Seit 0016.* |
 | `closed_on` | TEXT |  | Aufgelöst: der Tag, ab dem das Konto nicht mehr zählt und nicht mehr abgerufen wird; NULL: offen. *Seit 0019.* |
 | `info_dates` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, date, amount }]: eigene Termine, nach Datum sortiert; amount in Cent oder NULL. *Seit 0025.* |
 | `accepts_counters` | INTEGER | `NOT NULL` `DEFAULT 0` | 1: MBM darf in diesem Bankkonto Gegenbuchungen anlegen (von Hand oder per Regel); setzt nur der Server, bei Konten eines PayPal-Zugangs (seit 0028). Offline-Konten dürfen es immer. *Seit 0027.* |
-| `refetch_from` | TEXT |  | Der nächste Abruf reicht einmal bis zu diesem Tag zurück, danach NULL; NULL: wie immer. *Seit 0031.* |
 
 **Bedingungen:**
 
 - (connection_id IS NULL) = (external_id IS NULL): eine Kennung genau dann, wenn ein Bankzugang besteht
+- (connection_id IS NULL) = (opening_balance IS NOT NULL): ein Anfangssaldo genau dann, wenn es ein Offline-Konto ist (*seit 0044*)
 
 **Indizes:**
 
 - `accounts_external UNIQUE (connection_id, external_id) WHERE connection_id IS NOT NULL`
+
+#### `account_sync_state`
+
+Wie weit ein Bankkonto abgerufen ist, *seit 0038* (vorher Spalten in `accounts`). Eine Zeile je
+Konto, das schon abgerufen wurde oder erneut abgerufen werden soll; ohne Zeile: nie abgerufen,
+nichts vorgemerkt. Nur `server/src/services/syncstate.ts` schreibt die Tabelle.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `account_id` | INTEGER | `PK` `→ accounts CASCADE` |  |
+| `transactions_fetched_at` | TEXT |  | Letzter erfolgreicher Abruf der Buchungen; der nächste Abruf beginnt dort. NULL: nie, oder das Konto war zwischendurch Offline-Konto. |
+| `orders_fetched_at` | TEXT |  | Letzter erfolgreicher Abruf der Aufträge; NULL: nie. |
+| `refetch` | TEXT | `CHECK` | Der nächste Abruf reicht einmal weiter zurück: `all` so weit, wie die Bank erlaubt, oder bis zu diesem Tag (JJJJ-MM-TT). Danach NULL; NULL: wie immer. |
 
 #### `account_groups`
 
@@ -328,108 +350,263 @@ Baum der Kontogruppen in der Seitenleiste, beliebig tief.
 | `info_notes` | TEXT | `NOT NULL` `DEFAULT ''` |  |
 | `info_dates` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, date, amount }], wie bei `accounts`. *Seit 0025.* |
 
-#### `balances`
+#### `balance_points`
 
-Der zuletzt von der Bank gemeldete Saldo, ein Eintrag je Konto. Jeder Abruf überschreibt ihn; die
-früheren Werte stehen in [`balance_history`](#balance_history).
-
-| Spalte | Typ | Regeln | Bedeutung |
-| --- | --- | --- | --- |
-| `account_id` | INTEGER | `PK` `→ accounts CASCADE` |  |
-| `amount` | INTEGER | `NOT NULL` | Gebuchter Saldo in Cent. |
-| `currency` | TEXT | `NOT NULL` |  |
-| `booked_at` | TEXT |  | Stichtag des Saldos. |
-| `pending` | INTEGER |  | Summe der vorgemerkten Umsätze. |
-| `available` | INTEGER |  | Verfügbarer Betrag. |
-| `credit_line` | INTEGER |  | Kreditlinie. |
-| `fetched_at` | TEXT | `NOT NULL` |  |
-
-#### `balance_history`
-
-Der gebuchte Saldo der Bank je Konto und Tag, *seit 0029*. Jeder Abruf mit Saldo schreibt den Wert
-des Tages; ruft MBM am selben Tag noch einmal ab, gilt der letzte Abruf. Die Migration übernimmt den
-Wert aus `balances` als ersten Eintrag. Wird ein Konto zum Offline-Konto, bleibt die Historie. Aus ihr
+Der gebuchte Saldo der Bank je Konto und Tag, *seit 0044*; vorher `balances` (der letzte Wert) und
+`balance_history` (seit 0029, je Tag nur der Betrag). Jeder Abruf mit Saldo schreibt den Wert des
+Tages; ruft MBM am selben Tag noch einmal ab, gilt der letzte Abruf. Der Eintrag des neuesten Abrufs
+(`fetched_at`) ist der Saldo der Bank, aus dem [`account_balances`](#account_balances) den Saldo
+eines Bankkontos liest. Wird ein Konto zum Offline-Konto, bleiben die Einträge als Verlauf. Aus ihnen
 rechnet MBM den Abgleich mit dem Saldo der Bank (Abschnitte zwischen zwei Tagen) und das Merkmal M5
 des Zuordners.
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
-| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` | Aus 0044: die Kennung aus `balance_history`. |
 | `account_id` | INTEGER | `NOT NULL` `→ accounts CASCADE` | Mit `day` eindeutig. |
 | `day` | TEXT | `NOT NULL` | Tag des Saldos: der Stichtag der Bank, sonst der Tag des Abrufs. |
-| `amount` | INTEGER | `NOT NULL` | Gebuchter Saldo in Cent, wie `balances.amount`. |
+| `amount` | INTEGER | `NOT NULL` | Gebuchter Saldo in Cent. Was die Bank dazu meldet (vorgemerkt, verfügbar, Kreditlinie), hält MBM nicht fest (bis *0048* gespeichert, nie gelesen). |
 | `fetched_at` | TEXT | `NOT NULL` | Der Abruf, der den Wert lieferte. |
 
-### Buchungen
+**Indizes:**
 
-transactions ist die größte und am stärksten verknüpfte Tabelle. Die Spalten der Bank bleiben, wie sie kamen; was Benutzer oder Regeln ändern, liegt daneben (transaction_edits, original_amount, original_booking_date).
+- `bp_account_day UNIQUE (account_id, day)`
+- `bp_account_fetched (account_id, fetched_at)`: der neueste Abruf je Konto
+
+#### `account_balances`
+
+View, *seit 0044*: je Konto eine Zeile mit dem Saldo, wie MBM ihn zeigt. Die Dienste lesen Saldo,
+Anfangssaldo und Anzahlen der Konten hier.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `account_id` | INTEGER |  | `accounts.id` |
+| `balance` | INTEGER |  | Bankkonto mit Saldo der Bank: der neueste Eintrag in `balance_points` plus die nicht gelöschten vorgemerkten Buchungen der Bank. Sonst `opening_balance` (fehlt er, 0) plus alle nicht gelöschten Buchungen. Was ein Benutzer oder MBM in einem Bankkonto bucht, ändert, löscht oder importiert, verschiebt also nur den Verlauf davor. |
+| `opening_balance` | INTEGER |  | Offline-Konto: `accounts.opening_balance`. Bankkonto mit Saldo der Bank: `balance` minus alle nicht gelöschten Buchungen; ohne: NULL. |
+| `pending_sum` | INTEGER |  | Summe der nicht gelöschten vorgemerkten Buchungen. |
+| `pending_count` | INTEGER |  | Ihre Anzahl. |
+| `transaction_count` | INTEGER |  | Anzahl der nicht gelöschten Buchungen. |
+| `has_bank_balance` | INTEGER |  | 1: ein Bankkonto mit Saldo der Bank. Nur dort bucht der Zuordner und lässt sich ein Umsatz ausgleichen. |
 
 #### `transactions`
 
-Eine Buchung, von der Bank abgerufen (bank), aus einer CSV-Datei (import) oder von Hand angelegt (manual). AUTOINCREMENT: Eine Kennung wird nie neu vergeben, damit ein Client mit einer alten Kennung nie eine andere Buchung trifft.
+Eine Buchung, wie sie zählt. AUTOINCREMENT: Eine Kennung wird nie neu vergeben, damit ein Client mit
+einer alten Kennung nie eine andere Buchung trifft. Wird eine vorgemerkte Buchung der Bank gebucht,
+behält sie ihre Kennung und alles, was an ihr hängt; nur ihr Datensatz wechselt (*seit 0043*, vorher
+ersetzte jeder Abruf die vorgemerkten Buchungen). Buchungen und Datensätze legt nur
+`server/src/services/bookingstore.ts` an, ersetzt und löscht sie; ein Test sucht nach anderen Stellen.
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
 | `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `account_id` | INTEGER | `NOT NULL` `→ accounts CASCADE` |  |
-| `fingerprint` | TEXT |  | Erkennungsmerkmal, damit ein Abruf oder Import dieselbe Buchung nicht zweimal anlegt. Je Konto eindeutig; Doppel aus der Zeit vor 0012 tragen »‹fingerprint›~‹id›«. Bei Konten, deren Bank Umsätze nachträglich ändert (`restatesBookings`, PayPal), »r:‹Hash der bank_reference›«. |
-| `booking_date` | TEXT | `NOT NULL` | Buchungstag JJJJ-MM-TT; der Wert, der zählt. |
-| `value_date` | TEXT |  | Wertstellung. |
+| `record_id` | INTEGER | `NOT NULL` `UNIQUE` `→ transaction_records` | Ihr Datensatz, *seit 0043*. Ohne Löschregel: Ein Datensatz geht nur mit seiner Buchung (`deleteBookings`). |
+| `booking_date` | TEXT | `NOT NULL` | Buchungstag JJJJ-MM-TT; der Wert, der zählt. Weicht er vom Datensatz ab, hat ihn der Benutzer geändert oder eine Regel ihn an den Tag der Zahlung gelegt. |
 | `amount` | INTEGER | `NOT NULL` | Betrag in Cent, negativ für Abgänge; der Wert, der zählt. |
-| `currency` | TEXT | `NOT NULL` `DEFAULT EUR` |  |
-| `counterparty_name` | TEXT | `NOT NULL` `DEFAULT ''` | Name der Gegenseite. |
-| `counterparty_iban` | TEXT |  |  |
-| `remittance` | TEXT | `NOT NULL` `DEFAULT ''` | Verwendungszweck. |
-| `end_to_end_id` | TEXT |  | End-to-End-ID der Bank. Nur sie verknüpft eine Buchung mit einer Überweisung. |
-| `status` | TEXT | `NOT NULL` `CHECK booked / pending` | Gebucht oder vorgemerkt. Ein Abruf ersetzt alle vorgemerkten Buchungen der Bank. |
-| `raw` | TEXT |  | JSON: was die Bank oder die Datei zu der Buchung geliefert hat, unverändert, mit `format` und `data`. `enablebanking`: der Umsatz der PSD2-API; `mt940`: die Felder `:61:` und `:86:` als Text; `camt`: der Eintrag `Ntry`, wie der XML-Parser ihn liefert; `kku`: die Bestandteile einer Kreditkartenbuchung; `csv`: Zeilennummer und Zellen der Datei als Paare aus Spaltenkopf und Wert. Über 64 KiB nur `format` und `omitted: too_large`. Der Server wertet es nie aus, die Umsatzdetails zeigen es unter „Technische Angaben“. NULL bei Buchungen von Hand und solchen von vor *0032*, bis die Bank sie erneut liefert. |
-| `first_seen_at` | TEXT | `NOT NULL` | Wann MBM die Buchung zuerst gesehen hat. |
-| `source` | TEXT | `NOT NULL` `CHECK bank / manual / import` | Herkunft. |
-| `import_id` | INTEGER | `→ imports SET NULL` | Der Import, aus dem sie stammt. |
-| `counter_transaction_id` | INTEGER | `→ transactions SET NULL` | Gegenbuchung auf einem anderen eigenen Konto; beide Seiten zeigen aufeinander. |
-| `created_by` | INTEGER | `→ users SET NULL` | Wer sie von Hand angelegt hat. |
-| `booking_text` | TEXT | `NOT NULL` `DEFAULT ''` | Buchungstext der Bank, z. B. »Lastschrift«. *Seit 0003.* |
-| `ultimate_party` | TEXT | `NOT NULL` `DEFAULT ''` | Abweichender Beteiligter, z. B. der Händler einer Kartenzahlung. *Seit 0003.* |
-| `reference` | TEXT | `NOT NULL` `DEFAULT ''` | Referenz (aus der End-to-End-ID ohne NOTPROVIDED oder aus der Datei). Verknüpft nie mit Überweisungen. *Seit 0004.* |
-| `mandate_id` | TEXT | `NOT NULL` `DEFAULT ''` | SEPA-Mandatsreferenz. *Seit 0004.* |
-| `creditor_id` | TEXT | `NOT NULL` `DEFAULT ''` | Gläubiger-ID. *Seit 0004.* |
-| `counterparty_bic` | TEXT | `NOT NULL` `DEFAULT ''` | *Seit 0004.* |
-| `is_return` | INTEGER | `NOT NULL` `DEFAULT 0` | 1: Rücklastschrift oder Storno. *Seit 0005.* |
-| `return_reason` | TEXT | `NOT NULL` `DEFAULT ''` | Rückgabegrund. *Seit 0005.* |
-| `return_of_id` | INTEGER | `→ transactions SET NULL` | Die Buchung, die diese Rückgabe zurückgibt. Jede höchstens einmal. *Seit 0005.* |
-| `counterparty_account` | TEXT | `NOT NULL` `DEFAULT ''` | Kontonummer der Gegenseite, wenn die Bank keine IBAN nennt. *Seit 0006.* |
-| `counterparty_bank_code` | TEXT | `NOT NULL` `DEFAULT ''` | Bankleitzahl der Gegenseite dazu. *Seit 0006.* |
-| `customer_reference` | TEXT | `NOT NULL` `DEFAULT ''` | Kundenreferenz (KREF). *Seit 0008.* |
-| `bank_reference` | TEXT | `NOT NULL` `DEFAULT ''` | Eigene Referenz der Bank. *Seit 0008.* |
-| `funding_of_id` | INTEGER | `→ transactions CASCADE` | Nicht mehr verwendet, immer NULL (*seit 0028*). Zeigte von einer Buchung, die MBM für PayPal aus dem Saldo errechnet hatte, auf ihre Zahlung. Bleibt mit Index, weil SQLite eine Spalte mit Fremdschlüssel nur durch Neubau der Tabelle entfernt. *Seit 0016.* |
-| `deleted_at` | TEXT |  | Gelöscht. Die Zeile bleibt mit ihrem Fingerprint, damit kein Abruf und kein Import sie zurückbringt; sie lässt sich wiederherstellen. Von Hand angelegte Buchungen werden endgültig gelöscht. *Seit 0017.* |
-| `original_amount` | INTEGER |  | Betrag der Bank oder Datei, wenn ein Benutzer ihn geändert hat; NULL: unverändert. Der Abgleich mit Abrufen geht über diesen Wert. *Seit 0017.* |
-| `original_booking_date` | TEXT |  | Ebenso für den Buchungstag. *Seit 0017.* |
-| `counter_created` | INTEGER | `NOT NULL` `DEFAULT 0` | 1: Diese Buchung hat MBM als Gegenbuchung angelegt. 0 bei beiden Seiten: von Hand oder automatisch verknüpft. *Seit 0022.* |
-| `counter_auto` | INTEGER | `NOT NULL` `DEFAULT 0` | 1 an beiden Seiten: MBM hat das Paar selbst verknüpft. *Seit 0023.* |
-| `counter_rule_id` | INTEGER | `→ rules SET NULL` | An beiden Seiten: die Regel, deren Aktion „Mit Gegenbuchung verknüpfen“ das Paar verknüpft oder „Gegenbuchung anlegen“ die Gegenbuchung angelegt hat; NULL: keine oder gelöscht. *Seit 0026.* |
-| `counter_edited` | INTEGER | `NOT NULL` `DEFAULT 0` | An einer Gegenbuchung, die MBM angelegt hat: 1, sobald ein Benutzer sie geändert hat (Betrag, Tag, Texte, Kategorie). Dann bleibt sie bei einer Rücklastschrift stehen. *Seit 0027.* |
-| `counter_dropped_at` | TEXT |  | An einer zurückgegebenen Buchung: wann MBM die Gegenbuchung, die es für sie angelegt hatte, wegen der Rücklastschrift gelöscht hat; NULL: nie. *Seit 0027.* |
+| `deleted_at` | TEXT |  | Gelöscht. Die Zeile bleibt mit ihrem Datensatz und dessen Fingerprint, damit kein Abruf und kein Import sie zurückbringt; sie lässt sich wiederherstellen. Von Hand angelegte Buchungen werden endgültig gelöscht. *Seit 0017.* |
+| `created_by` | INTEGER | `→ users SET NULL` | Wer sie angelegt hat. |
+| `counter_dropped_at` | TEXT |  | An einer zurückgegebenen Buchung: wann MBM die Gegenbuchung, die es für sie angelegt hatte, wegen der Rücklastschrift gelöscht hat; NULL: nie. Ein Hinweis an der Buchung, keine Verknüpfung: Die Gegenbuchung gibt es nicht mehr. *Seit 0027.* |
 | `counter_dropped_account_id` | INTEGER | `→ accounts SET NULL` | Ebenso: das Konto, in dem diese Gegenbuchung lag. *Seit 0027.* |
-| `declined` | TEXT | `NOT NULL` `DEFAULT ''` `CHECK '' / rejected / cancelled` | Marke des Konnektors: von der Bank als abgelehnt bzw. abgebrochen gemeldet, trotzdem gebucht (PayPal: ganz oder teilweise erstattet). Geht in den Fingerprint ein. Bekommt die Buchung die Marke, gleicht MBM sie im Saldo aus. *Seit 0032*, vorher in `raw`. |
-| `transfer` | TEXT | `NOT NULL` `DEFAULT ''` `CHECK '' / repayment / credit / payout` | Marke des Konnektors für eine Bewegung zwischen eigenen Töpfen (PayPal: Rückzahlung von „Später bezahlen“, andere Gutschrift aus Kredit, Auszahlung aufs Bankkonto). *Seit 0032*, vorher in `raw`. |
-| `refund` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | Marke des Konnektors: 1, wenn die Bank die Buchung als Erstattung einer Zahlung gemeldet hat (PayPal: `sub_code` `REFUND`). Nicht im Fingerprint; ein Abruf trägt sie bei gespeicherten Buchungen nach. Bekommt die Buchung die Marke, gleicht MBM sie im Saldo aus. *Seit 0033.* |
-| `counter_match_id` | INTEGER | `→ funding_decisions SET NULL` | An einem Kredit oder Ausgleich, den der Zuordner angelegt hat: seine Entscheidung. NULL bei allen anderen Buchungen, auch bei einem Ausgleich von Hand. *Seit 0034.* |
-| `paid_tx_id` | INTEGER | `→ transactions SET NULL` | An einer Gegenbuchung, die eine Regel mit „Zahlung suchen“ angelegt hat: die Zahlung, die sie bezahlt hat. Die Gegenbuchung steht dann am Tag der Zahlung. *Seit 0036.* |
-| `paid_released` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | 1: Der Benutzer hat die Zahlung gelöst; die Suche ordnet dieser Gegenbuchung keine mehr zu. *Seit 0036.* |
 
 **Indizes:**
 
 - `transactions_account_date (account_id, booking_date)`
 - `transactions_date (booking_date)`
-- `transactions_fingerprint UNIQUE (account_id, fingerprint) WHERE fingerprint IS NOT NULL`
-- `transactions_return_of UNIQUE (return_of_id) WHERE return_of_id IS NOT NULL`
-- `transactions_import, transactions_counter, transactions_funding_of`
 - `transactions_deleted (account_id, deleted_at)`
-- `transactions_counter_rule (counter_rule_id)`
 - `transactions_counter_dropped_account (counter_dropped_account_id)`
-- `transactions_counter_match (counter_match_id)`
-- `transactions_paid (paid_tx_id)`
+
+#### `transaction_records`
+
+Was die Quelle zu einer Buchung geliefert hat, *seit 0043*; vorher Spalten von `transactions`, Betrag
+und Tag der Quelle nach einer Änderung in `original_amount` und `original_booking_date`. Genau ein
+Datensatz je Buchung, im selben Konto. Ein Abruf trägt fehlende Angaben nach und gibt einer
+vorgemerkten Buchung, die wiederkommt oder gebucht ist, einen neuen Datensatz. Übernimmt er eine
+Buchung von Hand oder aus einer Datei, bekommt sie den Datensatz der Bank; wo die Bank nichts
+schickt, bleibt der Wert der Datei, Betrag und Tag bleiben die gegebenen. Bei Datensätzen, die in
+MBM entstanden sind (`manual`, `counter`, `matcher`, `adjustment`), folgen Betrag, Tag und
+Wertstellung der Buchung, damit sie nie als geändert erscheinen.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` | Aus 0043: die Kennung der Buchung. |
+| `account_id` | INTEGER | `NOT NULL` `→ accounts CASCADE` | Immer das Konto der Buchung. |
+| `source` | TEXT | `NOT NULL` `CHECK bank / import / manual / counter / matcher / adjustment` | Wer den Datensatz geliefert hat: die Bank, eine CSV-Datei, der Benutzer von Hand, oder MBM selbst: die Seite eines Paars, die MBM als Gegenbuchung angelegt hat (`counter`), Kredit oder Ausgleich des Zuordners (`matcher`), der Saldo-Abgleich eines Offline-Kontos (`adjustment`). Trennt der Benutzer eine angelegte Gegenbuchung und behält sie, wird daraus `manual`. |
+| `import_id` | INTEGER | `→ imports SET NULL` | Der Import, aus dem der Datensatz stammt. |
+| `fingerprint` | TEXT |  | Erkennungsmerkmal, damit ein Abruf oder Import dieselbe Buchung nicht zweimal anlegt. Je Konto eindeutig; Doppel aus der Zeit vor 0012 tragen »‹fingerprint›~‹id›«. Bei Konten, deren Bank Umsätze nachträglich ändert (`restatesBookings`, PayPal), »r:‹Hash der bank_reference›«. Vorgemerkte Datensätze der Bank verlieren ihn zu Beginn jedes Abrufs. |
+| `status` | TEXT | `NOT NULL` `CHECK booked / pending` | Gebucht oder vorgemerkt. |
+| `booking_date` | TEXT | `NOT NULL` | Buchungstag, wie die Quelle ihn geliefert hat. |
+| `value_date` | TEXT |  | Wertstellung. |
+| `amount` | INTEGER | `NOT NULL` | Betrag in Cent, wie die Quelle ihn geliefert hat, in der Währung des Kontos (bis *0048* stand sie hier noch einmal). |
+| `counterparty_name` | TEXT | `NOT NULL` `DEFAULT ''` | Name der Gegenseite. |
+| `counterparty_iban` | TEXT |  |  |
+| `counterparty_bic` | TEXT | `NOT NULL` `DEFAULT ''` | BIC der Gegenseite. |
+| `counterparty_account` | TEXT | `NOT NULL` `DEFAULT ''` | Kontonummer der Gegenseite, wenn die Bank keine IBAN nennt. |
+| `counterparty_bank_code` | TEXT | `NOT NULL` `DEFAULT ''` | Bankleitzahl der Gegenseite dazu. |
+| `ultimate_party` | TEXT | `NOT NULL` `DEFAULT ''` | Abweichender Beteiligter, z. B. der Händler einer Kartenzahlung. |
+| `remittance` | TEXT | `NOT NULL` `DEFAULT ''` | Verwendungszweck. |
+| `booking_text` | TEXT | `NOT NULL` `DEFAULT ''` | Buchungstext der Bank, z. B. »Lastschrift«. |
+| `end_to_end_id` | TEXT |  | End-to-End-ID der Bank. Nur sie verknüpft eine Buchung mit einer Überweisung. |
+| `reference` | TEXT | `NOT NULL` `DEFAULT ''` | Referenz (aus der End-to-End-ID ohne NOTPROVIDED oder aus der Datei). Verknüpft nie mit Überweisungen. |
+| `mandate_id` | TEXT | `NOT NULL` `DEFAULT ''` | SEPA-Mandatsreferenz. |
+| `creditor_id` | TEXT | `NOT NULL` `DEFAULT ''` | Gläubiger-ID. |
+| `customer_reference` | TEXT | `NOT NULL` `DEFAULT ''` | Kundenreferenz (KREF). |
+| `bank_reference` | TEXT | `NOT NULL` `DEFAULT ''` | Eigene Referenz der Bank. |
+| `is_return` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | 1: Rücklastschrift oder Storno. |
+| `return_reason` | TEXT | `NOT NULL` `DEFAULT ''` | Rückgabegrund. |
+| `declined` | TEXT | `NOT NULL` `DEFAULT ''` `CHECK '' / rejected / cancelled` | Marke des Konnektors: von der Bank als abgelehnt bzw. abgebrochen gemeldet, trotzdem gebucht (PayPal: ganz oder teilweise erstattet). Geht in den Fingerprint ein. Bekommt die Buchung die Marke, gleicht MBM sie im Saldo aus. |
+| `transfer` | TEXT | `NOT NULL` `DEFAULT ''` `CHECK '' / repayment / credit / payout` | Marke des Konnektors für eine Bewegung zwischen eigenen Töpfen (PayPal: Rückzahlung von „Später bezahlen“, andere Gutschrift aus Kredit, Auszahlung aufs Bankkonto). |
+| `refund` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | Marke des Konnektors: 1, wenn die Bank die Buchung als Erstattung einer Zahlung gemeldet hat (PayPal: `sub_code` `REFUND`). Nicht im Fingerprint; ein Abruf trägt sie bei gespeicherten Buchungen nach. Bekommt die Buchung die Marke, gleicht MBM sie im Saldo aus. |
+| `raw` | TEXT |  | JSON: was die Bank oder die Datei zu der Buchung geliefert hat, unverändert, mit `format` und `data`. `enablebanking`: der Umsatz der PSD2-API; `mt940`: die Felder `:61:` und `:86:` als Text; `camt`: der Eintrag `Ntry`, wie der XML-Parser ihn liefert; `kku`: die Bestandteile einer Kreditkartenbuchung; `csv`: Zeilennummer und Zellen der Datei als Paare aus Spaltenkopf und Wert. Über 64 KiB nur `format` und `omitted: too_large`. Der Server wertet es nie aus, die Umsatzdetails zeigen es unter „Technische Angaben“. NULL bei Buchungen von Hand und solchen von vor *0032*, bis die Bank sie erneut liefert. |
+| `first_seen_at` | TEXT | `NOT NULL` | Wann MBM die Buchung zuerst gesehen hat; übernimmt die Bank eine Buchung von Hand oder aus einer Datei, bleibt der Zeitpunkt. |
+
+**Indizes:**
+
+- `tr_fingerprint UNIQUE (account_id, fingerprint) WHERE fingerprint IS NOT NULL`
+- `tr_import (import_id)`
+- `tr_account_source (account_id, source, status)`
+
+#### `transactions_full`
+
+View, *seit 0043*, neu in *0045*: jede Buchung mit ihrem Datensatz, die Spalten unter den Namen der
+Tabellen, zuerst die von `transactions`, dann die von `transaction_records`. Betrag und Tag des
+Datensatzes heißen `record_amount` und `record_date`, weil die Buchung sie selbst hat. Bis 0045 hieß
+`source` hier die Herkunft, wie die API sie nannte (`bank`, `import`, `manual` für alles aus MBM), die
+echte stand in `record_source`; Betrag und Tag des Datensatzes hießen `bank_amount` und `bank_date`.
+Die Dienste lesen Buchungen über `server/src/services/bookingview.ts`, das diese View liest; geschrieben
+wird in die Tabellen.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | INTEGER |  | `transactions.id` |
+| `account_id` | INTEGER |  | `transactions.account_id` |
+| `record_id` | INTEGER |  | `transactions.record_id` |
+| `booking_date` | TEXT |  | Der Buchungstag, der zählt (`transactions`). |
+| `amount` | INTEGER |  | Der Betrag, der zählt (`transactions`). |
+| `deleted_at` | TEXT |  | `transactions.deleted_at` |
+| `created_by` | INTEGER |  | `transactions.created_by` |
+| `counter_dropped_at` | TEXT |  | `transactions.counter_dropped_at` |
+| `counter_dropped_account_id` | INTEGER |  | `transactions.counter_dropped_account_id` |
+| `source` | TEXT |  | `transaction_records.source`: wer die Buchung geliefert hat, ungefaltet (`bank`, `import`, `manual`, `counter`, `matcher`, `adjustment`). |
+| `import_id` | INTEGER |  | `transaction_records.import_id` |
+| `fingerprint` | TEXT |  | `transaction_records.fingerprint` |
+| `status` | TEXT |  | `transaction_records.status` |
+| `record_date` | TEXT |  | `transaction_records.booking_date`: der Buchungstag der Quelle. Weichen Betrag oder Tag bei Bank und Import ab, zeigt die API die Buchung als geändert. |
+| `value_date` | TEXT |  | `transaction_records.value_date` |
+| `record_amount` | INTEGER |  | `transaction_records.amount`: der Betrag der Quelle. |
+| `counterparty_name` | TEXT |  | `transaction_records.counterparty_name` |
+| `counterparty_iban` | TEXT |  | `transaction_records.counterparty_iban` |
+| `counterparty_bic` | TEXT |  | `transaction_records.counterparty_bic` |
+| `counterparty_account` | TEXT |  | `transaction_records.counterparty_account` |
+| `counterparty_bank_code` | TEXT |  | `transaction_records.counterparty_bank_code` |
+| `ultimate_party` | TEXT |  | `transaction_records.ultimate_party` |
+| `remittance` | TEXT |  | `transaction_records.remittance` |
+| `booking_text` | TEXT |  | `transaction_records.booking_text` |
+| `end_to_end_id` | TEXT |  | `transaction_records.end_to_end_id` |
+| `reference` | TEXT |  | `transaction_records.reference` |
+| `mandate_id` | TEXT |  | `transaction_records.mandate_id` |
+| `creditor_id` | TEXT |  | `transaction_records.creditor_id` |
+| `customer_reference` | TEXT |  | `transaction_records.customer_reference` |
+| `bank_reference` | TEXT |  | `transaction_records.bank_reference` |
+| `is_return` | INTEGER |  | `transaction_records.is_return` |
+| `return_reason` | TEXT |  | `transaction_records.return_reason` |
+| `declined` | TEXT |  | `transaction_records.declined` |
+| `transfer` | TEXT |  | `transaction_records.transfer` |
+| `refund` | INTEGER |  | `transaction_records.refund` |
+| `raw` | TEXT |  | `transaction_records.raw` |
+| `first_seen_at` | TEXT |  | `transaction_records.first_seen_at` |
+
+#### `live_transactions`
+
+View, *seit 0043*: `transactions_full` ohne gelöschte Buchungen (`deleted_at IS NULL`).
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | INTEGER |  | Wie in `transactions_full`. |
+| `account_id` | INTEGER |  | Wie in `transactions_full`. |
+| `record_id` | INTEGER |  | Wie in `transactions_full`. |
+| `booking_date` | TEXT |  | Wie in `transactions_full`. |
+| `amount` | INTEGER |  | Wie in `transactions_full`. |
+| `deleted_at` | TEXT |  | Wie in `transactions_full`. |
+| `created_by` | INTEGER |  | Wie in `transactions_full`. |
+| `counter_dropped_at` | TEXT |  | Wie in `transactions_full`. |
+| `counter_dropped_account_id` | INTEGER |  | Wie in `transactions_full`. |
+| `source` | TEXT |  | Wie in `transactions_full`. |
+| `import_id` | INTEGER |  | Wie in `transactions_full`. |
+| `fingerprint` | TEXT |  | Wie in `transactions_full`. |
+| `status` | TEXT |  | Wie in `transactions_full`. |
+| `record_date` | TEXT |  | Wie in `transactions_full`. |
+| `value_date` | TEXT |  | Wie in `transactions_full`. |
+| `record_amount` | INTEGER |  | Wie in `transactions_full`. |
+| `counterparty_name` | TEXT |  | Wie in `transactions_full`. |
+| `counterparty_iban` | TEXT |  | Wie in `transactions_full`. |
+| `counterparty_bic` | TEXT |  | Wie in `transactions_full`. |
+| `counterparty_account` | TEXT |  | Wie in `transactions_full`. |
+| `counterparty_bank_code` | TEXT |  | Wie in `transactions_full`. |
+| `ultimate_party` | TEXT |  | Wie in `transactions_full`. |
+| `remittance` | TEXT |  | Wie in `transactions_full`. |
+| `booking_text` | TEXT |  | Wie in `transactions_full`. |
+| `end_to_end_id` | TEXT |  | Wie in `transactions_full`. |
+| `reference` | TEXT |  | Wie in `transactions_full`. |
+| `mandate_id` | TEXT |  | Wie in `transactions_full`. |
+| `creditor_id` | TEXT |  | Wie in `transactions_full`. |
+| `customer_reference` | TEXT |  | Wie in `transactions_full`. |
+| `bank_reference` | TEXT |  | Wie in `transactions_full`. |
+| `is_return` | INTEGER |  | Wie in `transactions_full`. |
+| `return_reason` | TEXT |  | Wie in `transactions_full`. |
+| `declined` | TEXT |  | Wie in `transactions_full`. |
+| `transfer` | TEXT |  | Wie in `transactions_full`. |
+| `refund` | INTEGER |  | Wie in `transactions_full`. |
+| `raw` | TEXT |  | Wie in `transactions_full`. |
+| `first_seen_at` | TEXT |  | Wie in `transactions_full`. |
+
+#### `transaction_links`
+
+Verknüpfungen zwischen zwei Buchungen, *seit 0041*; vorher neun Spalten in `transactions`. Eine Zeile je
+Paar, je Rücklastschrift und je bezahlter Zahlung. Eine Buchung steht in höchstens einem Paar. Ein
+Index kann das nicht ausdrücken, weil sie in `from_id` oder `to_id` stehen kann: Nur
+`server/src/services/linkstore.ts` schreibt Verknüpfungen, und `insertCounterLink` prüft das vor
+jedem Paar.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
+| `kind` | TEXT | `NOT NULL` `CHECK counter / return / paid` | `counter`: ein Paar, etwa eine Umbuchung zwischen eigenen Konten, eine Gegenbuchung oder ein Ausgleich. `return`: eine Rücklastschrift und die Buchung, die sie zurückgibt. `paid`: eine Gegenbuchung, die eine Regel mit „Zahlung suchen“ angelegt hat, und die Zahlung, die sie bezahlt hat; die Gegenbuchung steht dann am Tag der Zahlung. |
+| `from_id` | INTEGER | `NOT NULL` `→ transactions CASCADE` | `counter`: die Seite, die MBM angelegt hat, sonst die kleinere Kennung. `return`: die Rücklastschrift. `paid`: die Gegenbuchung. |
+| `to_id` | INTEGER | `NOT NULL` `→ transactions CASCADE` | Die andere Seite, die zurückgegebene Buchung bzw. die Zahlung. |
+| `created` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | `counter`: 1, wenn MBM `from_id` als Gegenbuchung oder Ausgleich angelegt hat. Nur diese Seite folgt der anderen und geht mit ihr. 0: zwei Buchungen verknüpft, die es schon gab. |
+| `origin` | TEXT | `CHECK user / auto / rule / matcher` | `counter`: von Hand verknüpft oder angelegt (auch ein Ausgleich von Hand), von MBM gefunden, durch eine Regel, oder Kredit bzw. Ausgleich des Zuordners. NULL bei den anderen Arten. |
+| `rule_id` | INTEGER | `→ rules SET NULL` | `counter`: die Regel, deren Aktion „Mit Gegenbuchung verknüpfen“ das Paar verknüpft oder „Gegenbuchung anlegen“ die Gegenbuchung angelegt hat; NULL: keine oder gelöscht (`origin` bleibt `rule`). |
+| `edited` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | `counter` mit `created = 1`: 1, sobald ein Benutzer die angelegte Gegenbuchung geändert hat (Betrag, Tag, Texte, Kategorie). Dann bleibt sie bei einer Rücklastschrift stehen und bekommt keine Zahlung. |
+| `paid_released` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | `counter` mit `created = 1`: 1, wenn der Benutzer die Zahlung der Gegenbuchung gelöst hat; die Suche ordnet ihr keine mehr zu. |
+| `created_at` | TEXT | `NOT NULL` | Bei Verknüpfungen aus der Zeit vor 0041: wann MBM die jüngere der beiden Buchungen zuerst gesehen hat. |
+
+**Bedingungen:**
+
+- from_id <> to_id
+- (kind = 'counter') = (origin IS NOT NULL)
+
+**Indizes:**
+
+- `tl_return_from UNIQUE (from_id) WHERE kind = 'return'`, `tl_return_to UNIQUE (to_id) WHERE kind = 'return'`: eine Rücklastschrift gibt eine Buchung zurück, jede Buchung höchstens eine.
+- `tl_paid_from UNIQUE (from_id) WHERE kind = 'paid'`: eine Gegenbuchung bezahlt höchstens eine Zahlung.
+- `tl_from (from_id, kind)`, `tl_to (to_id, kind)`, `tl_rule (rule_id)`
+
+#### `counter_sides`
+
+View, *seit 0041*: je Paar zwei Zeilen, eine je Seite. Für Abfragen von Hand („mit wem ist Buchung 42
+verknüpft?“); die Dienste lesen `transaction_links` selbst, das ist schneller.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `link_id` | INTEGER |  | `transaction_links.id` |
+| `tx_id` | INTEGER |  | Diese Seite. |
+| `partner_id` | INTEGER |  | Die andere Seite. |
+| `self_created` | INTEGER |  | 1: MBM hat diese Seite angelegt. |
+| `partner_created` | INTEGER |  | 1: MBM hat die andere Seite angelegt. |
+| `origin` | TEXT |  | Wie bei `transaction_links`. |
+| `rule_id` | INTEGER |  | Ebenso. |
+| `edited` | INTEGER |  | Ebenso. |
+| `paid_released` | INTEGER |  | Ebenso. |
 
 #### `imports`
 
@@ -488,22 +665,20 @@ Der Zuordner entscheidet, woher das Geld einer Zahlung kam, und bucht, was darau
 
 Eine Entscheidung über einen Fall: eine Zahlung mit ihren Erstattungen und ihrer Rückzahlung, eine
 Erstattung ohne Zahlung oder eine Rückzahlung ohne Kauf. *Seit 0034.* Je Zahlung und je Rückzahlung
-ist höchstens eine Entscheidung aktiv; für Erstattungen prüft das der Dienst. Kredit und Ausgleich,
-die daraus folgen, zeigen mit `transactions.counter_match_id` auf sie. Die Migration legt für jeden
-Ausgleich, den 0033 oder ein Abruf seitdem angelegt hat, eine Entscheidung `settled` an.
+Welche Buchungen dazugehören, steht in [`funding_decision_members`](#funding_decision_members), was
+der Benutzer verworfen hat, in [`funding_rejections`](#funding_rejections) (beides seit 0040, vorher
+Spalten und JSON-Listen hier). Den Zustand ändert nur `setDecisionState` in
+`server/src/services/fundingstore.ts`, zusammen mit `active` der Beteiligten. Die Migration 0034 legte
+für jeden Ausgleich, den 0033 oder ein Abruf seitdem angelegt hatte, eine Entscheidung `settled` an.
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
 | `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `account_id` | INTEGER | `NOT NULL` `→ accounts CASCADE` |  |
-| `payment_id` | INTEGER | `→ transactions SET NULL` | Die Zahlung; NULL bei einer Erstattung ohne Zahlung oder einer Rückzahlung ohne Kauf. |
-| `refund_ids` | TEXT | `NOT NULL` `DEFAULT '[]'` | JSON-Liste der Erstattungen, die zur Zahlung gehören. |
-| `repayment_id` | INTEGER | `→ transactions SET NULL` | Die Rückzahlung von „Später bezahlen“. |
 | `source` | TEXT | `CHECK credit / balance / debit / settled` | Herkunft: Kredit, Guthaben, Abbuchung, erstattet mit offener Herkunft. NULL nur, wenn eine Rückzahlung ausdrücklich zu keinem Kauf gehört. |
 | `state` | TEXT | `NOT NULL` `DEFAULT active` `CHECK active / rejected / replaced` | Gilt; vom Benutzer verworfen; vom Zuordner beim Neubewerten ersetzt. |
 | `made_by` | TEXT | `NOT NULL` `CHECK auto / user` | Vom Zuordner oder vom Benutzer. Was der Benutzer entschieden hat, ändert der Zuordner nie. |
 | `open` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | 1: Die Sicherheit reichte nicht. `source` ist dann ein Vorschlag, gebucht ist, was 0033 gebucht hätte. |
-| `rejects` | TEXT | `NOT NULL` `DEFAULT '[]'` | An einer verworfenen Entscheidung: JSON-Liste dessen, was der Benutzer verworfen hat (`source`, `repayment`, `refund:‹id›`, `entry:‹id›`). Der Zuordner wählt es nicht wieder. |
 | `features` | TEXT | `NOT NULL` `DEFAULT '{}'` | JSON: die Stufe jedes Merkmals beim Entscheiden, je Herkunft, Rückzahlung und Erstattung. Ohne Beträge und Namen. |
 | `confidence` | INTEGER | `NOT NULL` `CHECK 0–1000` | Sicherheit beim Entscheiden, in Promille. |
 | `prior_only` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | 1: Kein Merkmal hatte Daten, die Entscheidung folgt dem Startwissen. Aus ihr wird nicht gelernt. |
@@ -517,9 +692,44 @@ Ausgleich, den 0033 oder ein Abruf seitdem angelegt hat, eine Entscheidung `sett
 **Indizes:**
 
 - `funding_decisions_account (account_id, state)`
-- `funding_decisions_payment UNIQUE (payment_id) WHERE state = 'active' AND payment_id IS NOT NULL`
-- `funding_decisions_repayment UNIQUE (repayment_id) WHERE state = 'active' AND repayment_id IS NOT NULL`
-- `funding_decisions_payment_all (payment_id)`, `funding_decisions_repayment_all (repayment_id)`
+
+#### `funding_decision_members`
+
+Die Buchungen einer Entscheidung, *seit 0040*: Zahlung, Erstattungen, Rückzahlung und der Kredit oder
+Ausgleich, den der Zuordner dazu angelegt hat. Eine Buchung steht in höchstens einer aktiven
+Entscheidung; das sichert der Index `fdm_active`. Die Reihenfolge der Erstattungen ist die der Zeilen.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `decision_id` | INTEGER | `PK` `→ funding_decisions CASCADE` |  |
+| `transaction_id` | INTEGER | `PK` `→ transactions CASCADE` |  |
+| `role` | TEXT | `NOT NULL` `CHECK payment / refund / repayment / entry` | Zahlung, Erstattung, Rückzahlung von „Später bezahlen“ oder eigene Buchung des Zuordners (Kredit oder Ausgleich; vorher `transactions.counter_match_id`). |
+| `active` | INTEGER | `NOT NULL` `CHECK 0 / 1` | Kopie von `state = 'active'` der Entscheidung, weil ein teilweiser Index nicht in eine andere Tabelle schauen kann. |
+
+**Indizes:**
+
+- `fdm_active UNIQUE (transaction_id) WHERE active = 1`
+- `fdm_payment UNIQUE (decision_id) WHERE role = 'payment'`, `fdm_repayment UNIQUE (decision_id) WHERE role = 'repayment'`
+- `fdm_transaction (transaction_id, role)`
+
+#### `funding_rejections`
+
+Was der Benutzer aus einer Entscheidung verworfen hat, *seit 0040*. Der Zuordner wählt es nicht wieder
+und lernt daraus. Die Reihenfolge ist die der Zeilen.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `decision_id` | INTEGER | `NOT NULL` `→ funding_decisions CASCADE` |  |
+| `part` | TEXT | `NOT NULL` `CHECK source / repayment / refund / entry` | Die Herkunft, die Rückzahlung, eine Erstattung oder der Kredit oder Ausgleich zu einer Buchung. |
+| `transaction_id` | INTEGER | `→ transactions CASCADE` | Bei `repayment` die Rückzahlung, bei `refund` die Erstattung, bei `entry` die Buchung, für die der gelöschte Kredit oder Ausgleich war; NULL bei `source`. |
+
+**Bedingungen:**
+
+- (part = 'source') = (transaction_id IS NULL)
+
+**Indizes:**
+
+- `funding_rejections_decision (decision_id)`, `funding_rejections_transaction (transaction_id)`
 
 #### `funding_settings`
 
@@ -580,53 +790,45 @@ Anteil einer Buchung an einer Kategorie. Auswertungen summieren diese Anteile, n
 
 #### `rules`
 
-Regel: Suchanfrage, dazu Kategorie, Textauszüge und Textänderungen. Bis 0007 hieß die Tabelle category_rules und konnte nur eine Kategorie setzen.
+Regel: Suchanfrage, dazu Kategorie, Textauszüge, Textänderungen und die Aktionen für Gegenbuchungen.
+Bis 0007 hieß die Tabelle category_rules und konnte nur eine Kategorie setzen. *Seit 0042* steht die
+Regel als ein Dokument in `definition`; vorher waren das neun Spalten, `rule_accounts` und
+`rule_groups`.
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
 | `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
-| `name` | TEXT | `NOT NULL` `DEFAULT ''` |  |
-| `query` | TEXT | `NOT NULL` | Suchanfrage in der Syntax der Umsatzliste. |
-| `category_id` | INTEGER | `→ categories SET NULL` | Zu setzende Kategorie; NULL: keine. |
-| `extracts` | TEXT | `NOT NULL` `DEFAULT []` | JSON: Auszüge aus Textfeldern (pattern, separator, keywords) mit benannten Teilen. |
-| `edits` | TEXT | `NOT NULL` `DEFAULT []` | JSON: Änderungen an Gegenseite oder Verwendungszweck (set, remove, replace), mit Platzhaltern aus den Auszügen. |
-| `all_accounts` | INTEGER | `NOT NULL` `DEFAULT 1` | 1: gilt für alle Konten; 0: nur für die in rule_accounts und die Gruppen in rule_groups. |
 | `position` | INTEGER | `NOT NULL` | Reihenfolge; frühere Regeln gehen vor. |
-| `active` | INTEGER | `NOT NULL` `DEFAULT 1` |  |
+| `active` | INTEGER | `NOT NULL` `DEFAULT 1` `CHECK 0 / 1` | 0: abgeschaltet, von Hand oder weil ihr nach dem Löschen einer Kategorie, eines Kontos oder einer Gruppe keine Aktion oder kein Konto mehr blieb. |
+| `definition` | TEXT | `NOT NULL` `CHECK json_valid` | JSON: die Felder des Formulars, mit den Namen der API (`RuleDocument` in `shared/src/ruleDocument.ts`). `name`; `query` (Suchanfrage in der Syntax der Umsatzliste); `categoryId`; `accountIds` (null: alle Konten) und `groupIds` (Kontogruppen, je mit ihren Untergruppen; nur mit gewählten Konten); `extracts` (Auszüge aus Textfeldern mit benannten Teilen); `edits` (Änderungen an Gegenseite oder Verwendungszweck mit Platzhaltern); `link` (Aktion „Mit Gegenbuchung verknüpfen“: `query`, die Suche der Gegenseite); `create` (Aktion „Gegenbuchung anlegen“: `accountId` und `matchQuery`, die Suche der Zahlung). *Seit 0042.* |
+| `version` | INTEGER | `NOT NULL` | Format von `definition`. Ein neues Feld mit Vorgabewert braucht keine Migration; passt ein älteres Dokument nicht mehr, schreibt eine Migration es über `upgradeRuleDocument` um. Eine Regel in einem Format, das der Server nicht kennt, lässt er aus. *Seit 0042.* |
 | `created_at` | TEXT | `NOT NULL` |  |
-| `link_query` | TEXT |  | Aktion „Mit Gegenbuchung verknüpfen“: Suche der Gegenseite, mit `betrag:gegen`, `abstand`, `konto:gleich`/`anders` und Ausschnitten; NULL: keine. *Seit 0026.* |
-| `create_account_id` | INTEGER | `→ accounts SET NULL` | Aktion „Gegenbuchung anlegen“: das Konto der Gegenbuchung; NULL: keine. Nicht zusammen mit `link_query`. Bevor ein Konto geht, nimmt der Dienst die Aktion heraus und schaltet eine Regel ohne Aktion ab. *Seit 0027.* |
-| `create_match_query` | TEXT |  | Zur Aktion „Gegenbuchung anlegen“: Suche der Zahlung im Zielkonto, die die Gegenbuchung bezahlt hat, mit `betrag:gegen`, `abstand`, `konto:gleich` und Ausschnitten; NULL: keine. *Seit 0036.* |
+| `updated_at` | TEXT | `NOT NULL` | Wann das Dokument zuletzt geschrieben wurde; Umsortieren und Ein- oder Ausschalten zählen nicht. *Seit 0042.* |
 
-**Indizes:**
+#### `rule_refs`
 
-- `rules_create_account (create_account_id)`
-
-#### `rule_accounts`
-
-Die Konten, für die eine Regel gilt, wenn all_accounts = 0. Seit Migration 0007.
+Jede Kategorie, jedes Konto und jede Gruppe, die eine Regel nennt, *seit 0042*. `saveRule` in
+`server/src/services/rulestore.ts` leitet die Zeilen bei jedem Speichern aus dem Dokument ab
+(`ruleRefs` in `shared`). Ohne Löschregel: Was eine Regel nennt, lässt sich erst löschen, wenn
+`releaseRuleRefs` die Regel davon gelöst hat (siehe [Was beim Löschen passiert](#was-beim-löschen-passiert)).
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
-| `rule_id` | INTEGER | `PK` `→ rules CASCADE` |  |
-| `account_id` | INTEGER | `PK` `→ accounts CASCADE` |  |
+| `rule_id` | INTEGER | `NOT NULL` `→ rules CASCADE` |  |
+| `role` | TEXT | `NOT NULL` `CHECK category / scope / create` | Die Kategorie, die sie setzt; ein Konto oder eine Gruppe, für die sie gilt; das Konto, in dem sie Gegenbuchungen anlegt. |
+| `category_id` | INTEGER | `→ categories`, ohne Löschregel | Bei `category`. |
+| `account_id` | INTEGER | `→ accounts`, ohne Löschregel | Bei `scope` (ein Konto) und `create`. |
+| `group_id` | INTEGER | `→ account_groups`, ohne Löschregel | Bei `scope` (eine Gruppe). |
+
+**Bedingungen:**
+
+- genau eine der drei Kennungen
+- (role = 'category') = (category_id IS NOT NULL)
+- role <> 'create' OR account_id IS NOT NULL
 
 **Indizes:**
 
-- `rule_accounts_account (account_id)`
-
-#### `rule_groups`
-
-Die Kontogruppen, für die eine Regel gilt, wenn all_accounts = 0. Eine Gruppe steht für alle Konten, die gerade in ihr und ihren Untergruppen liegen. Seit Migration 0021.
-
-| Spalte | Typ | Regeln | Bedeutung |
-| --- | --- | --- | --- |
-| `rule_id` | INTEGER | `PK` `→ rules CASCADE` |  |
-| `group_id` | INTEGER | `PK` `→ account_groups CASCADE` |  |
-
-**Indizes:**
-
-- `rule_groups_group (group_id)`
+- `rule_refs_rule (rule_id)`, `rule_refs_category (category_id)`, `rule_refs_account (account_id, role)`, `rule_refs_group (group_id)`
 
 #### `uncategorized_slot`
 
@@ -682,7 +884,8 @@ Ein Auftrag von MBM an die Bank: eine Überweisung (execution now), ein Termin (
 | `every` | INTEGER |  | Bei standing: alle n Einheiten. *Seit 0010.* |
 | `execution_day` | INTEGER |  | Bei standing: Ausführungstag (wie in standing_orders). *Seit 0010.* |
 | `last_date` | TEXT |  | Bei standing: letzte Ausführung. *Seit 0010.* |
-| `order_id` | INTEGER | `ohne FK` | Zeile in standing_orders oder scheduled_transfers. Ohne Fremdschlüssel, weil jeder Abruf die Aufträge ersetzt. *Seit 0010.* |
+| `standing_order_id` | INTEGER | `→ standing_orders SET NULL` | Bei standing: der Dauerauftrag, den der Auftrag angelegt, geändert oder gelöscht hat, solange die Bank ihn meldet. *Seit 0047*, vorher `order_id` ohne Fremdschlüssel. |
+| `scheduled_transfer_id` | INTEGER | `→ scheduled_transfers SET NULL` | Bei date: ebenso die Terminüberweisung. *Seit 0047.* |
 | `bank_order_id` | TEXT |  | Kennung der Bank: angegeben bei change und delete, gemeldet bei create. *Seit 0010.* |
 | `previous` | TEXT |  | JSON: der Auftrag vor Änderung oder Löschung. *Seit 0010.* |
 
@@ -692,12 +895,15 @@ Ein Auftrag von MBM an die Bank: eine Überweisung (execution now), ein Termin (
 - date: mit execution_date, ohne Rhythmus
 - standing: mit first_date, unit, every, execution_day, ohne execution_date
 - change und delete: mit bank_order_id und previous
+- standing_order_id nur bei standing, scheduled_transfer_id nur bei date
 
 **Indizes:**
 
 - `transfers_account (account_id)`
 - `transfers_created (created_at)`
 - `transfers_transaction (transaction_id)`
+- `transfers_standing_order (standing_order_id)`
+- `transfers_scheduled_transfer (scheduled_transfer_id)`
 
 #### `standing_orders`
 
@@ -796,18 +1002,20 @@ und Bearbeiten sicherstellt:
 
 - **Keine Doppel:** Abruf und Import berechnen einen `fingerprint`, der je Konto eindeutig ist.
   Bei Konten mit `restatesBookings` steht er für die Transaktionsnummer der Bank, sonst für den Inhalt.
-  Vorgemerkte Buchungen der Bank (`status = 'pending'`) ersetzt jeder Abruf vollständig.
-- **Bankwerte bleiben:** Ändert jemand Betrag oder Buchungstag, wandert der Wert der Bank nach
-  `original_amount` bzw. `original_booking_date`; der Abgleich mit späteren Abrufen nutzt den
-  Originalwert. Gegenseite und Verwendungszweck ändern sich nur über `transaction_edits`.
+  Eine vorgemerkte Buchung der Bank (`status = 'pending'`), die wiederkommt oder gebucht ist,
+  behält ihre Kennung und bekommt einen neuen Datensatz; eine, die die Bank nicht mehr schickt, geht.
+- **Bankwerte bleiben:** Was die Quelle geliefert hat, steht in `transaction_records`; Betrag und
+  Buchungstag, die zählen, in `transactions`. Ändert jemand Betrag oder Tag, ändert sich nur die
+  Buchung; der Abgleich mit späteren Abrufen nutzt die Werte des Datensatzes. Gegenseite und
+  Verwendungszweck ändern sich nur über `transaction_edits`.
 - **Weich löschen:** Buchungen von Bank, Import und PayPal-Ergänzung bekommen `deleted_at` und
   bleiben mit Fingerprint stehen, damit sie nicht wiederkommen. Listen, Salden und Auswertungen
   lassen sie aus.
-- **Drei Selbstverweise:** `counter_transaction_id` verbindet eine Umbuchung zwischen eigenen
-  Konten (beide Seiten zeigen aufeinander). `counter_created` sagt, ob MBM eine Seite als
-  Gegenbuchung angelegt hat: Nur diese folgt der anderen und geht mit ihr. `return_of_id` zeigt von
-  einer Rücklastschrift auf die zurückgegebene Buchung, jede höchstens einmal. `funding_of_id` ist
-  seit 0028 unbenutzt.
+- **Verknüpfungen in eigener Tabelle:** `transaction_links` hält Paare (eine Zeile je Paar, eine
+  Buchung in höchstens einem), Rücklastschriften mit der zurückgegebenen Buchung und bezahlte
+  Zahlungen. `created` sagt, ob MBM eine Seite als Gegenbuchung angelegt hat: Nur diese folgt der
+  anderen und geht mit ihr. Lösen ist ein `DELETE`; eine endgültig gelöschte Buchung nimmt ihre
+  Verknüpfungen mit.
 - **Kategorie als Anteil:** Auswertungen summieren `transaction_categories.amount`. Beim
   Abruf vergeben nur Regeln Kategorien, auch für Gegenbuchungen, die Regeln anlegen.
 - **Überweisung und Buchung:** Eine Zeile in `transfers` trägt eine von MBM vergebene
@@ -827,14 +1035,15 @@ Die Löschregeln der Fremdschlüssel, nach dem Gelöschten geordnet. SQLite prü
 
 | Gelöscht wird | Geht mit (CASCADE) | Verweis wird geleert (SET NULL) | Hinweis |
 | --- | --- | --- | --- |
-| Benutzer | `devices`, `user_settings`, `dashboard_cards`, `bank_logins` (und deren `bank_login_accounts`), `transaction_unread` | `imports.user_id`, `transactions.created_by`, `funding_decisions.user_id`, `activity_log.user_id`, `sync_runs.user_id`, `transfers.created_by` | Namen bleiben in `activity_log.user_name` und `transfers.created_by_name`. |
-| Bankzugang | `bank_logins`, `bank_ignored_accounts`, `sync_runs` | – | Gesperrt, solange Konten daran hängen: `deleteConnection` löst sie vorher (dann Offline-Konten) oder löscht sie. |
-| Konto | `transactions` mit allem, was daran hängt, `imports`, `balances`, `balance_history`, `funding_decisions`, `funding_settings`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers`, `rule_accounts` | `accounts.reference_account_id` anderer Konten, `sync_runs.account_id`, `rules.create_account_id`, `transactions.counter_dropped_account_id` | Regeln, die dort Gegenbuchungen anlegen, verlieren die Aktion vorher im Dienst; ohne Aktion werden sie abgeschaltet. |
-| Buchung, endgültig | `transaction_categories`, `transaction_edits`, `transaction_unread` | `counter_transaction_id` und `return_of_id` anderer Buchungen, `transfers.transaction_id`, `funding_decisions.payment_id` und `repayment_id` | Buchungen von Bank und Import löscht MBM nur weich (`deleted_at`); endgültig die von Hand angelegten und, auf Wunsch, weich gelöschte Import-Buchungen. |
+| Benutzer | `devices`, `user_settings`, `dashboard_cards`, `bank_logins` (und deren `bank_login_accounts` und `bank_consents`), `transaction_unread` | `imports.user_id`, `transactions.created_by`, `funding_decisions.user_id`, `activity_log.user_id`, `transfers.created_by` | Namen bleiben in `activity_log.user_name` und `transfers.created_by_name`. |
+| Bankzugang | `fints_connections` oder `psd2_connections`, `bank_logins` (und deren `bank_consents`), `bank_ignored_accounts` | – | Gesperrt, solange Konten daran hängen: `deleteConnection` löst sie vorher (dann Offline-Konten) oder löscht sie. |
+| Konto | `transactions` mit allem, was daran hängt, `transaction_records`, `account_sync_state`, `imports`, `balance_points`, `funding_decisions` (mit Beteiligten und Verworfenem), `funding_settings`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers` | `transactions.counter_dropped_account_id` | Vorher löst `releaseRuleRefs` die Regeln: Das Konto geht aus ihrem Geltungsbereich, „Gegenbuchung anlegen“ dorthin entfällt. Ohne Aktion oder ohne Konto im Geltungsbereich wird eine Regel abgeschaltet. |
+| Buchung, endgültig | ihr Datensatz in `transaction_records` (durch `deleteBookings`, nicht durch eine Löschregel), `transaction_categories`, `transaction_edits`, `transaction_unread`, ihre `transaction_links`, ihre Zeilen in `funding_decision_members` und `funding_rejections` | `transfers.transaction_id` | Buchungen von Bank und Import löscht MBM nur weich (`deleted_at`); endgültig die von Hand angelegten und, auf Wunsch, weich gelöschte Import-Buchungen. |
 | Import | – | `transactions.import_id` | Die Buchungen bleiben. „Import rückgängig“ löscht sie im Dienst ausdrücklich. |
-| Kategorie | Unterkategorien, `transaction_categories` | `rules.category_id`, `uncategorized_slot.parent_id` | Betroffene Buchungen stehen danach unter „Ohne Kategorie“. |
-| Regel | `rule_accounts`, `rule_groups` | `transaction_categories.rule_id`, `transactions.counter_rule_id` | Gesetzte Kategorien und Texte bleiben, verknüpfte Paare auch. |
-| Kontogruppe | `rule_groups` | `accounts.group_id`, `account_groups.parent_id` | Konten stehen danach ohne Gruppe, Untergruppen auf der obersten Ebene. `deleteGroup` rückt den Inhalt vorher eine Ebene nach oben und trägt ihn in den Regeln der Gruppe ein. |
+| Dauer- oder Terminauftrag (ein Abruf findet ihn nicht mehr) | – | `transfers.standing_order_id` bzw. `transfers.scheduled_transfer_id` | Ein Abruf behält die Zeile eines Auftrags, den die Bank unter derselben Kennung weiter meldet, mit ihrer ID. |
+| Kategorie | Unterkategorien, `transaction_categories` | `uncategorized_slot.parent_id` | Betroffene Buchungen stehen danach unter „Ohne Kategorie“. Vorher löst `releaseRuleRefs` die Regeln der Kategorie und ihrer Unterkategorien: Sie setzen die Zielkategorie oder keine; ohne Aktion wird eine Regel abgeschaltet. |
+| Regel | `rule_refs` | `transaction_categories.rule_id`, `transaction_links.rule_id` | Gesetzte Kategorien und Texte bleiben, verknüpfte Paare auch. |
+| Kontogruppe | – | `accounts.group_id`, `account_groups.parent_id` | Konten stehen danach ohne Gruppe, Untergruppen auf der obersten Ebene. `deleteGroup` rückt den Inhalt vorher eine Ebene nach oben; `releaseRuleRefs` setzt ihn in den Regeln an die Stelle der Gruppe und schaltet eine Regel ohne Konto im Geltungsbereich ab. |
 | Gerät oder Sitzung | – | `activity_log.device_id` | Normal wird eine Sitzung nur widerrufen (`revoked_at`). |
 
 ## Migrationen
@@ -883,18 +1092,29 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0035-funding-never-credit` | funding_settings.never_credit_query: Suche für Zahlungen, die nie auf Kredit laufen. |
 | `0036-rule-paid` | rules.create_match_query, transactions.paid_tx_id und paid_released: Gegenbuchung der Zahlung zuordnen, die sie bezahlt hat (Baustein 2). |
 | `0037-funding-credit-from-gap` | funding_settings.credit_from_gap: Kredit aus einer Lücke im Saldo schließen. |
+| `0038-account-sync-state` | account_sync_state: Abrufzustand der Konten aus `accounts` übernommen (`refetch_all` wird `all`, sonst gilt `refetch_from`). `accounts` wird ohne diese vier Spalten und ohne das unbenutzte `reference_account_id` neu gebaut; Kennungen, Zeilen und Zähler bleiben. |
+| `0039-bank-access` | fints_connections und psd2_connections: Bankleitzahl, FinTS-Adresse, BIC, ASPSP und Land aus `bank_connections`, eine Zeile je Zugang. bank_consents: je Anmeldung eine Zustimmung je Ende ihrer Konten und ihrem eigenen Ende; `bank_login_accounts.consent_until` wird `consent_id`, `bank_logins.consent_until` entfällt. Konten einer Anmeldung ohne eigenes Ende (neue Anwendung) behalten keine Zustimmung. |
+| `0040-funding-members` | funding_decision_members und funding_rejections: Zahlung, Erstattungen, Rückzahlung und `transactions.counter_match_id` werden Zeilen, `rejects` ebenso. `funding_decisions` verliert `payment_id`, `refund_ids`, `repayment_id` und `rejects`, `transactions` verliert `counter_match_id` (beide neu gebaut). Kennungen ohne Buchung entfallen; steht eine Buchung in zwei aktiven Entscheidungen, bleibt sie in der jüngsten. |
+| `0041-transaction-links` | transaction_links und die View counter_sides: Paare, Rücklastschriften und bezahlte Zahlungen aus `transactions` übernommen, ein Paar als eine Zeile. Ein Paar, das nur eine Seite nennt, wird übernommen, wenn keine der beiden schon in einem anderen steht; von zwei Regeln an den Seiten gilt die der angelegten Seite. `transactions` verliert `counter_transaction_id`, `counter_created`, `counter_auto`, `counter_rule_id`, `counter_edited`, `paid_tx_id`, `paid_released`, `return_of_id` und das seit 0028 unbenutzte `funding_of_id` (neu gebaut). |
+| `0042-rule-definitions` | rules.definition und version: eine Regel als JSON-Dokument aus ihren Spalten, `rule_accounts` und `rule_groups`, geprüft mit dem Schema aus `shared`; passt eine Regel nicht, bricht die Migration ab. rules.updated_at. rule_refs: was jede Regel nennt, ohne Löschregel. `rule_accounts`, `rule_groups` und neun Spalten von `rules` samt Index `rules_create_account` entfallen. Am Verhalten ändert sich nichts. |
+| `0043-transaction-records` | transaction_records und die Views transactions_full und live_transactions: Was die Quelle zu einer Buchung geliefert hat, wird ein eigener Datensatz mit derselben Kennung; seine Herkunft unterscheidet zusätzlich angelegte Gegenbuchungen (`counter`), Buchungen des Zuordners (`matcher`) und den Saldo-Abgleich (`adjustment`). Betrag und Tag der Quelle kommen aus `original_amount` bzw. `original_booking_date`, wo gesetzt. `transactions` behält Kennung, Konto, `record_id`, Betrag und Tag, die zählen, Löschung, Urheber und den Hinweis auf eine gelöschte Gegenbuchung (neu gebaut); Salden und Kennungen bleiben. |
+| `0044-balance-points` | balance_points und die View account_balances: `balances` und `balance_history` werden eine Tabelle, der Eintrag aus `balances` kommt mit vorgemerkt, verfügbar und Kreditlinie auf seinen Tag. Der Saldo eines Bankkontos wird gelesen (neuester Saldo der Bank plus vorgemerkte Buchungen der Bank), nicht mehr über `opening_balance` nachgeführt: `opening_balance` wird bei Bankkonten NULL, bei Offline-Konten ohne Wert 0 (`accounts` neu gebaut, mit CHECK). Offline-Konten und Bankkonten ohne Saldo der Bank behalten ihren Saldo. |
+| `0045-transaction-views` | `transactions_full` und `live_transactions` neu: die Spalten unter den Namen der Tabellen, `source` ungefaltet; `record_source`, `bank_amount` und `bank_date` entfallen, Betrag und Tag des Datensatzes heißen `record_amount` und `record_date`. Keine Daten ändern sich. |
+| `0046-connector-kind` | `bank_connections.connector` sagt `psd2` statt `enablebanking`, wie die API; die Tabelle wird dafür neu gebaut, IDs und Verweise bleiben. |
+| `0047-transfer-orders` | `transfers.order_id` wird `standing_order_id` und `scheduled_transfer_id`, je mit Fremdschlüssel `ON DELETE SET NULL` und passend zur Art (`CHECK`); ein Verweis auf einen Auftrag, den es nicht mehr gibt, wird NULL. Die Tabelle wird neu gebaut, IDs bleiben. |
+| `0048-unused-columns` | Was nie gelesen wurde, entfällt: die Tabelle `sync_runs` (jeder Abruf steht im Aktivitätsprotokoll), `balance_points.currency`, `pending`, `available` und `credit_line`, `transaction_records.currency` und `accounts.bic`. `transactions_full` und `live_transactions` werden ohne `currency` neu angelegt. |
 
 ## Diese Seite pflegen
 
 Nach jeder neuen Migration:
 
-1. Neue Tabellen und Spalten hier eintragen, in der Reihenfolge der Datenbank und mit „Seit“; die
-   Migration in der Tabelle oben ergänzen und den Stand im Kopf der Seite.
+1. Neue Tabellen, Views und Spalten hier eintragen, in der Reihenfolge der Datenbank und mit
+   „Seit“; die Migration in der Tabelle oben ergänzen und den Stand im Kopf der Seite.
 2. Ändert sich eine Löschregel, auch [Was beim Löschen passiert](#was-beim-löschen-passiert).
 3. Neue Tabelle oder neuer Fremdschlüssel: in `scripts/diagrams/figures.ts` eintragen,
    `npm run diagrams` ausführen und das Bild ansehen. Was der Generator kann, steht in
    [scripts/diagrams/README.md](https://github.com/stefgo/my-banking-manager/blob/main/scripts/diagrams/README.md).
 
 `server/src/db/schemaDocs.test.ts` hält dich dabei: Er baut eine leere Datenbank mit allen
-Migrationen und vergleicht sie mit dieser Seite. Fehlt eine Tabelle oder Spalte, steht eine zu viel,
+Migrationen und vergleicht sie mit dieser Seite. Fehlt eine Tabelle, View oder Spalte, steht eine zu viel,
 stimmt die Reihenfolge nicht oder fehlt eine Tabelle im Übersichtsbild, schlägt `npm test` fehl.

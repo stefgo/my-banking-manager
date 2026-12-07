@@ -4,7 +4,7 @@
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { ContextMenu, DropdownMenu } from "radix-ui";
-import { Check, ChevronDown, GripVertical, MoreHorizontal, NotebookPen, Palette, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, GripVertical, MoreHorizontal, NotebookPen, Palette, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { isClosed, isOffline, routes, type Account, type AccountGroup, type AccountScope, type Category } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useIsSyncing } from "../lib/bank";
@@ -38,6 +38,7 @@ import { dateText, plural } from "../lib/format";
 import { createCategoryAndRename } from "../lib/treeCreate";
 import { accountMenu, groupMenu, orderEntries, type MenuEntry, type TreeOrder } from "../lib/menus";
 import { treeRowProps } from "../lib/treeKeys";
+import { staleBalance, staleBalanceText } from "../lib/staleBalance";
 
 // ---------- Menus ----------
 
@@ -211,6 +212,19 @@ function targetIndex(n: DragNode, parentId: number | null, index: number, pos: "
 // ---------- Account tree ----------
 
 /** Shown on a row while a fetch updates its account. */
+/** The balance rests on an older balance of the bank (plans/saldo-nicht-aktuell.md). */
+function StaleMark({ account }: { account: Account }) {
+    const stale = staleBalance(account);
+    if (!stale) return null;
+    const label = staleBalanceText(account, stale);
+    return (
+        <span className="tr-stale" title={label}>
+            <Ic icon={AlertTriangle} size={13} />
+            <span className="sr-only">{label}</span>
+        </span>
+    );
+}
+
 function SyncingMark({ label }: { label: string }) {
     return (
         <span className="tr-sync" title={label}>
@@ -434,6 +448,7 @@ function AccountRow({ account: a, depth, index, count, parentId, groups, account
                 <span className="tr-end">
                     {syncing && <SyncingMark label="Konto wird aktualisiert" />}
                     {!editing && <NewBadge count={unread} />}
+                    {!editing && <StaleMark account={a} />}
                     <BalanceAmt accounts={[a]} />
                     {moveOpen && <MoveTreePicker kind="account" id={a.id} name={a.name} parentId={parentId} groups={groups} onClose={() => setMoveOpen(false)} />}
                     {editing && <MenuButton items={items} tabIndex={-1} />}

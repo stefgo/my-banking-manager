@@ -15,6 +15,10 @@ an, und Scrollen blendet den Kopf wieder aus.
 
 *Die Umsätze eines Kontos. Vorgemerkte stehen oben, darunter die gebuchten nach Tagen mit Tagessumme und Saldo.*
 
+Bucht die Bank einen vorgemerkten Umsatz, bleibt er derselbe Umsatz: Kategorie, Verknüpfungen, die
+Herkunft der Zahlung und offene Details bleiben. Schickt die Bank einen vorgemerkten Umsatz nicht
+mehr, verschwindet er.
+
 Den Saldo zeigen die Tage ohne Suche und Filter und wenn nur ein Zeitraum gewählt ist. Mit einer
 Suche, einer Kategorie, einer Richtung oder einer Auswertung steht dort nur die Tagessumme der
 gefundenen Umsätze, denn sie ergeben den Saldo nicht. Auch bei einer Kategorie gibt es keinen; ein Saldo gehört zu Konten.
@@ -37,6 +41,10 @@ Einen Zeitraum wählst du im Filter oder mit einem Datum in der Suche, etwa `dat
 hier höchstens heute: „Dieser Monat“ zeigt den Saldo zum heutigen Tag, „Letzter Monat“ den zum
 Monatsletzten. Liegt er ganz in der Zukunft, zeigt der Kopf keinen Betrag. `NICHT datum:…` zählt als
 Suche, nicht als Zeitraum.
+
+Hat ein Abruf keinen Saldo der Bank gebracht, steht neben den Knöpfen im Kopf **„Saldo der Bank vom … ·
+seitdem … Umsätze“**: Der Kontostand beruht auf einem älteren Saldo (siehe [Abruf ohne
+Saldo](konten.md#abruf-ohne-saldo)).
 
 Bei einer **Kategorie** steht immer die Summe. Ein
 [aufgelöstes Konto](konten.md#konto-auflösen) zeigt „Saldo zum …“ nur, wenn der Zeitraum vor der
@@ -118,16 +126,20 @@ Umsatz.
 
 Hast du unter [Einstellungen → Profil](einstellungen.md#profil) **Technische Werte zeigen**
 eingeschaltet, steht unter „Originaldaten“ der Abschnitt **Technische Werte**. Aufgeklappt zeigt er
-alles, was MBM zu der Buchung gespeichert hat, mit den Namen der Datenbank: jede Spalte, auch leere
-(„leer“) und nicht gesetzte („NULL“), etwa Kennung, Fingerprint, End-to-End-ID und wann MBM die Buchung zuerst gesehen hat.
+alles, was MBM zu der Buchung gespeichert hat, Tabelle für Tabelle mit den Namen der Datenbank. Zuerst
+die Zeile aus `transactions` mit Betrag und Buchungstag, die zählen, dann ihr Datensatz aus
+`transaction_records`: was die Bank, die Datei oder deine Eingabe geliefert hat, mit jeder Spalte, auch
+leeren („leer“) und nicht gesetzten („NULL“), etwa Fingerprint, End-to-End-ID und wann MBM die Buchung
+zuerst gesehen hat. `source` sagt, wer sie geliefert hat.
 Darunter steht `raw`: was die Bank oder die CSV-Datei zu der Buchung geliefert hat, unverändert und
 mit dem Format, in dem es kam. Bei PSD2 (etwa PayPal) ist das der Umsatz, wie Enable Banking ihn
 schickt, bei FinTS die Zeilen `:61:` und `:86:` aus MT940, der Eintrag aus camt oder die Angaben der
 Kreditkartenbuchung, bei einem Import die Zeile der Datei mit ihren Spaltenköpfen. Buchungen von vor
 dieser Version bekommen `raw` beim nächsten Abruf, solange die Bank sie noch liefert. Früher
 importierte und von Hand erfasste Buchungen haben keins. Bei ausgeblendeten Beträgen ist `raw`
-unscharf, denn es enthält auch den Betrag. Es folgen die Anteile an Kategorien und was du oder eine
-Regel an Gegenseite und Zweck geändert habt. **Als JSON kopieren** legt alles in
+unscharf, denn es enthält auch den Betrag. Es folgen die Verknüpfungen (Gegenbuchung, Rückgabe,
+Zahlung), die Entscheidungen des Zuordners, zu denen die Buchung gehört, die Anteile an Kategorien
+und was du oder eine Regel an Gegenseite und Zweck geändert habt. **Als JSON kopieren** legt alles in
 die Zwischenablage. Ändern lässt sich hier nichts. Die Bedeutung der Spalten steht im
 [Datenbankmodell](../datenbankmodell.md#transactions).
 
@@ -171,8 +183,9 @@ einem Import kannst du dort auch [endgültig löschen](einstellungen.md#endgült
 !!! note "Der Kontostand bleibt der der Bank"
 
     Bei einem Bankkonto ändern Erfassen, Ändern und Löschen den Kontostand nicht, denn den meldet die
-    Bank. Die Differenz geht in den Anfangssaldo und verschiebt den Saldoverlauf vor dem Umsatz. Bei
-    einem Offline-Konto ändert sich der Kontostand wie erwartet.
+    Bank. Es verschiebt nur den Saldoverlauf vor dem Umsatz. Ausgenommen sind vorgemerkte Umsätze der
+    Bank: Sie zählen zum Kontostand, bis die Bank sie bucht. Löschst du einen, zählt er sofort nicht
+    mehr. Bei einem Offline-Konto ändert sich der Kontostand wie erwartet.
 
 ## Umsätze verknüpfen
 
@@ -247,8 +260,8 @@ MBM bucht dann im **selben Konto** den entgegengesetzten Betrag am Tag des Umsat
 „Unbekannt“ und der Umsatzart „Ausgleich“, und verknüpft beide. Der Zweck ist der des Umsatzes, ohne
 Zweck seine Gegenseite.
 
-- **Der Saldo bleibt der der Bank.** Ohne Ausgleich steckt der Betrag im Anfangssaldo, und der Verlauf
-  zeigt vor dem Tag Geld, das es auf dem Konto nie gab. Mit Ausgleich ist der Verlauf davor um den Betrag
+- **Der Saldo bleibt der der Bank.** Ohne Ausgleich zeigt der Verlauf vor dem Tag Geld, das es auf dem
+  Konto nie gab. Mit Ausgleich ist der Verlauf davor um den Betrag
   niedriger, am Tag heben sich beide auf.
 - **Der Umsatz behält seine Kategorie.** Eine Zahlung zählt weiter als Ausgabe. Der Ausgleich bekommt
   die Kategorie, die du im Dialog wählst. Vorbelegt ist die erste Kategorie, die nicht in Auswertungen
@@ -339,7 +352,8 @@ ihn danach nicht mehr und lernt aus ihr ([Herkunft von Zahlungen](konten.md#herk
 | Kredit oder Ausgleich von MBM | „angelegt vom Zuordner“ und die Zahlung | **entfernen** in der Zeile „Ausgleich für“ (kommt nicht wieder) |
 
 **Alle Fälle** öffnet [Herkunft von Zahlungen](konten.md#herkunft-von-zahlungen) des Kontos. Woher ein
-Umsatz selbst stammt (Abruf von der Bank, CSV-Import, von Hand), steht in der Zeile **Quelle**.
+Umsatz selbst stammt (Abruf von der Bank, CSV-Import, von Hand, als Gegenbuchung angelegt, vom Zuordner
+gebucht oder Saldo-Abgleich), steht in der Zeile **Quelle**.
 
 **Bezahlt mit** und **Bezahlt:** Hat die [Suche einer Regel](kategorien-regeln.md#gegenbuchungen-anlegen)
 die Zahlung zu einer Abbuchung gefunden, nennt die Zahlung in **Bezahlt mit** die Gegenbuchung der

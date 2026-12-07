@@ -13,6 +13,7 @@ const R1 = 286;
 const R2 = 382;
 const R3 = 484;
 const R4 = 579;
+const R5 = 674;
 
 /** A table: its centre in column `col` at height `y`; `sub` names references not drawn as an edge. */
 const table = (id: string, col: number, y: number, cls: string, sub: string[] = []): Box => ({ id, x: COL[col]!, y, w: 178, h: 32 + sub.length * 13, cls, sub });
@@ -26,21 +27,28 @@ const tables: Box[] = [
     table("import_formats", 6, Y0, "d-misc"),
     table("migrations", 6, Y1, "d-misc"),
 
+    table("fints_connections", 1, R0, "d-bank"),
+    table("psd2_connections", 2, R0, "d-bank"),
     table("bank_ignored_accounts", 1, R1, "d-bank"),
     table("bank_connections", 2, R1, "d-bank"),
-    table("sync_runs", 1, R2, "d-bank", ["→ users, accounts"]),
     table("bank_logins", 2, R2, "d-bank", ["→ users"]),
     table("bank_login_accounts", 2, R3, "d-bank"),
+    table("bank_consents", 1, R3, "d-bank"),
 
     table("account_groups", 3, R1, "d-acc", ["↺ parent_id"]),
-    table("accounts", 3, R2, "d-acc", ["↺ reference_account_id"]),
-    table("balance_history", 4, R0, "d-acc", ["→ accounts"]),
-    table("balances", 4, R1, "d-acc"),
+    table("accounts", 3, R2, "d-acc"),
+    table("account_sync_state", 3, R0, "d-acc", ["→ accounts"]),
+    table("balance_points", 4, R1, "d-acc"),
     table("funding_settings", 6, R0, "d-tx", ["→ accounts"]),
     table("funding_decisions", 5, R0, "d-tx", ["→ accounts, users"]),
+    // Wider than the rest: the longest table name
+    { ...table("funding_decision_members", 5, R5, "d-tx", ["→ funding_decisions,", "transactions"]), w: 212 },
+    table("funding_rejections", 6, R5, "d-tx", ["→ funding_decisions,", "transactions"]),
 
-    table("transactions", 4, R2, "d-tx", ["↺ counter_transaction_id, return_of_id,", "funding_of_id, paid_tx_id", "→ users, funding_decisions"]),
-    table("imports", 4, R3, "d-tx", ["→ users"]),
+    table("transactions", 4, R2, "d-tx", ["→ users"]),
+    table("transaction_links", 4, R5, "d-tx", ["→ transactions (from_id,", "to_id), rules"]),
+    table("transaction_records", 4, R3, "d-tx", ["→ accounts"]),
+    table("imports", 5, R4, "d-tx", ["→ users, accounts"]),
     table("transaction_edits", 5, R1, "d-tx"),
     table("transaction_unread", 5, R3, "d-tx", ["→ users"]),
 
@@ -48,8 +56,7 @@ const tables: Box[] = [
     table("categories", 6, R2, "d-cat", ["↺ parent_id"]),
     table("uncategorized_slot", 6, R1, "d-cat"),
     table("rules", 6, R3, "d-cat"),
-    table("rule_accounts", 6, R4, "d-cat", ["→ accounts"]),
-    table("rule_groups", 5, R4, "d-cat", ["→ account_groups"]),
+    table("rule_refs", 6, R4, "d-cat", ["→ categories, accounts,", "account_groups,", "ohne Löschregel"]),
 
     table("transfers", 3, R3, "d-ord", ["→ users, bank_logins,", "transactions"]),
     table("standing_orders", 3, R4, "d-ord", ["→ accounts"]),
@@ -64,40 +71,37 @@ const references: Edge[] = [
     { from: "dashboard_cards", to: "users" },
     { from: "activity_log", to: "devices", style: "setnull" },
 
+    { from: "fints_connections", to: "bank_connections" },
+    { from: "psd2_connections", to: "bank_connections" },
     { from: "bank_ignored_accounts", to: "bank_connections" },
     { from: "bank_logins", to: "bank_connections" },
-    { from: "sync_runs", to: "bank_logins", style: "setnull" },
-    { from: "sync_runs", to: "bank_connections" },
     { from: "bank_login_accounts", to: "bank_logins" },
     { from: "bank_login_accounts", to: "accounts" },
+    { from: "bank_login_accounts", to: "bank_consents", style: "setnull" },
+    { from: "bank_consents", to: "bank_logins" },
     { from: "accounts", to: "bank_connections", style: "restrict", label: "sperrt Löschen", dx: 6, dy: -14 },
 
     { from: "accounts", to: "account_groups", style: "setnull" },
-    { from: "balances", to: "accounts" },
+    { from: "balance_points", to: "accounts" },
     { from: "transactions", to: "accounts" },
-    { from: "transactions", to: "imports", style: "setnull" },
-    { from: "imports", to: "accounts" },
+    { from: "transactions", to: "transaction_records", style: "restrict" },
+    { from: "transaction_records", to: "imports", style: "setnull" },
     { from: "transfers", to: "accounts" },
-    { from: "transfers", to: "standing_orders", style: "logical", label: "order_id", dx: 30, anchor: "start" },
-    { from: "transfers", to: "scheduled_transfers", style: "logical" },
+    { from: "transfers", to: "standing_orders", style: "setnull" },
+    { from: "transfers", to: "scheduled_transfers", style: "setnull" },
 
     { from: "transaction_edits", to: "transactions" },
-    { from: "funding_decisions", to: "transactions", style: "setnull" },
     { from: "transaction_unread", to: "transactions" },
     { from: "transaction_categories", to: "transactions" },
     { from: "transaction_categories", to: "categories" },
     { from: "transaction_categories", to: "rules", style: "setnull" },
-    { from: "transactions", to: "rules", style: "setnull", label: "counter_rule_id" },
-    { from: "rules", to: "categories", style: "setnull" },
-    { from: "rules", to: "accounts", style: "setnull", label: "create_account_id" },
     { from: "uncategorized_slot", to: "categories", style: "setnull" },
-    { from: "rule_accounts", to: "rules" },
-    { from: "rule_groups", to: "rules" },
+    { from: "rule_refs", to: "rules" },
 ];
 
 export const overview: Diagram = {
     width: 1300,
-    height: 624,
+    height: 744,
     title: "Tabellen der MBM-Datenbank, farbig nach Bereich. Pfeile zeigen vom Fremdschlüssel zur Tabelle, auf die er verweist; durchgezogen ON DELETE CASCADE, gestrichelt SET NULL, orange ohne Löschregel, gepunktet ohne Fremdschlüssel.",
     boxes: tables,
     edges: references,

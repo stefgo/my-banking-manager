@@ -74,10 +74,12 @@ bei jedem Aufruf vom Server, die Sitzung der Freigabe steht im versiegelten Konn
 dev:server` erwartet; `dev:full` bettet ihn ein. Images: `mbm-enablebanking` (allein, über den
 Socket) und eingebaut in `mbm-server-full`.
 
-- **Server:** Ein PSD2-Zugang ist ein Bankzugang mit `connector = 'enablebanking'`, `aspsp` und
-  `country` statt BLZ und FinTS-Adresse (Migration `0015`). Das Login hält Application-ID und
-  Schlüssel versiegelt in `sealed_credentials`, die Sitzung im Konnektor-Zustand und das Ende der
-  Freigabe in `consent_until`. Routen: `psd2Banks`, `createPsd2Connection`, `setPsd2Login`,
+- **Server:** Ein PSD2-Zugang ist ein Bankzugang mit `connector = 'psd2'`; `aspsp` und `country`
+  stehen in `psd2_connections` statt BLZ und FinTS-Adresse in `fints_connections`. Mit der Bank
+  spricht der Konnektor `enablebanking`. In der API ist ein Zugang eine Union über `kind` mit dem
+  Teil `fints` oder `psd2`, ebenso die Anmeldung. Das Login hält Application-ID und Schlüssel
+  versiegelt in `sealed_credentials`, die Sitzung im Konnektor-Zustand und die Freigaben in
+  `bank_consents`. Routen: `psd2Banks`, `createPsd2Connection`, `setPsd2Login`,
   `startConsent`, `completeConsent` (`routes/bank.ts`). Die Rückleitung geht nur auf
   `/bank-callback` der eigenen Adresse oder auf `https://localhost/bank-callback`. Eine offene
   Freigabe lebt 15 Minuten im Arbeitsspeicher, einmal verwendbar, nur für ihren Benutzer.
@@ -102,7 +104,7 @@ Socket) und eingebaut in `mbm-server-full`.
   und Rückzahlungen mit Käufen, unscharf über Merkmale mit Punkten (naiver Bayes mit Startwissen).
   Daraus folgen im selben Konto ein Kredit (Umsatzart „Kredit“) oder Ausgleiche (Umsatzart
   „Ausgleich“, Gegenseite des Umsatzes, erste Kategorie, die nicht zählt), verknüpft mit ihrem Umsatz
-  und über `counter_match_id` mit ihrer Entscheidung in `funding_decisions`. Ohne Hinweis bucht er,
+  und als Rolle `entry` in `funding_decision_members` mit ihrer Entscheidung in `funding_decisions`. Ohne Hinweis bucht er,
   was der feste Ausgleich von 0033 gebucht hat: jede abgelehnte Zahlung und jede Erstattung
   ausgeglichen. Was der Benutzer entschieden hat, bleibt; was er löscht oder trennt, kommt nicht
   wieder und zählt als Korrektur. Eigene Entscheidungen ändert ein neuer Lauf nur, wo sie unter
@@ -191,6 +193,42 @@ npm run paypal-info -w server -- --data data      # data gilt ab server/, also s
 - Zeitfenster und Stichwörter stehen als Konstanten oben in `paypalAnalysis.ts`.
 - Die Ausgabe vor dem Weitergeben ansehen.
 
+`db-check` zählt, was die Neuordnung der Datenbank in jedem ihrer Schritte übernimmt und welche
+Zeilen sich widersprechen (etwa eine Gegenbuchung, die nicht zurückzeigt, oder eine Erstattung in
+zwei aktiven Entscheidungen des Zuordners). Es gilt für den Stand nach `0037` und lehnt ältere und
+neuere Datenbanken ab.
+
+```bash
+npm run db-check -w server -- --data data         # data gilt ab server/, also server/data
+```
+
+- Anmeldung und Öffnen wie bei `paypal-info`: nur lesend, ohne Migration, es schreibt keine Datei.
+  Beide Werkzeuge teilen sich `server/src/tools/cli.ts`.
+- Die Ausgabe (`server/src/tools/dbCheck.ts`) enthält nur Anzahlen, keine Namen, Beträge, Daten,
+  Texte oder Kennungen. Mit `!` markiert sind Widersprüche, für die eine Migration eine Regel
+  braucht.
+
+`db-compare` prüft vor einer Beta, ob die Migrationen der Neuordnung (alle nach `0037`) mit deinen
+echten Daten tun, was sie sollen. Es führt sie an einer Kopie im Arbeitsspeicher aus und vergleicht
+den Stand vorher und nachher. Wie `db-check` nimmt es nur Datenbanken mit dem Stand nach `0037` an.
+
+```bash
+npm run db-compare -w server -- --data data       # data gilt ab server/, also server/data
+```
+
+- Anmeldung und Öffnen wie bei `db-check`, nur lesend. Die Kopie liegt entschlüsselt nur im
+  Arbeitsspeicher des Werkzeugs und endet mit ihm. Eine Kopie des Datenverzeichnisses von Hand
+  brauchst du nicht, die Datenbank bleibt unverändert.
+- Verglichen werden jede Tabelle, die es vorher und nachher gibt, auf den Spalten, die beide haben,
+  und die Buchungen je Konto. Außerdem alles, was umgezogen ist: Anzahl und Summe der Buchungen je
+  Konto, der Abrufzustand, die Bank jedes Bankzugangs, die Zustimmungen bei der Bank, Beteiligte und
+  verworfene Teile jeder Entscheidung des Zuordners, die Verknüpfungen jeder Buchung und jede Regel.
+- Ein Verweis auf eine Buchung, die es nicht mehr gibt, zählt als keiner: MBM hat ihn nie gezeigt.
+- Die Ausgabe (`server/src/tools/dbCompare.ts`) nennt je Bereich „gleich“ oder die Anzahl der
+  Abweichungen, wo nötig je Konto, mit der internen Nummer, die MBM dem Konto gibt. Namen, Beträge,
+  Daten und Texte gibt sie nicht aus. Abweichungen dort, wo `db-check` einen Widerspruch mit `!`
+  meldet, sind erwartet: Die Migration löst ihn nach ihrer Regel auf.
+
 `server/tsconfig.json` leitet `better-sqlite3-multiple-ciphers` per `paths` auf dessen `index.d.ts`
 um, weil das Paket seine Typen nicht über `exports` angibt. tsx würde diese Umleitung auch zur
 Laufzeit anwenden und die Typdatei laden; deshalb nutzen das Dev-Skript und der Debugger
@@ -231,6 +269,57 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
   eine weitere Datei angehängt. Vor der ersten Version wurden alle zu `0001-initial`
   zusammengefasst (zuletzt am 2026-11-20); ab der ersten Version wird nicht mehr zusammengefasst,
   sonst passen bestehende Datenbanken nicht mehr dazu.
+- **Sicherung vor Migrationen:** Stehen bei einer Datenbank mit Daten Migrationen an, schreibt
+  `migrate` erst das WAL in die Datei und kopiert sie dann nach `mbm.db.before-<erste Migration>`
+  (`backupBeforeMigration`). Die Kopie ist die verschlüsselte Datei selbst, nur die jüngste bleibt.
+  Scheitert die Kopie, läuft keine Migration. Eine neue Datenbank bekommt keine Kopie.
+- **Vergleichsdaten:** `server/src/neuordnung.test.ts` baut über Dienste und Routen eine Instanz mit
+  erfundenen Daten. Sie enthält Paare, Rücklastschriften, „Zahlung suchen“, Entscheidungen des
+  Zuordners, Importe, geänderte und gelöschte Buchungen und PSD2-Zustimmungen. Der Test vergleicht
+  die Antworten der wichtigsten Routen mit `server/src/__snapshots__/neuordnung.json`. Ein Umbau der
+  Tabellen muss dieselben Antworten liefern. Ändert er eine absichtlich, schreibt
+  `npx vitest run server/src/neuordnung.test.ts -u` die Datei neu, und der Commit nennt den Grund.
+- **Neubau einer Tabelle:** SQLite entfernt eine Spalte mit Fremdschlüssel oder Index nur durch
+  einen Neubau. Die Migration läuft dann mit `foreignKeysOff`, kopiert die Zeilen samt `id` in die
+  neue Tabelle, legt deren Indizes neu an und setzt den Zähler von `AUTOINCREMENT` mindestens auf
+  den alten Stand (er geht mit der alten Tabelle verloren). Sie zählt die Zeilen vorher und nachher
+  und bricht ab, wenn etwas fehlt. Beispiele: `0038-account-sync-state`, `0039-bank-access`.
+  Für Tabellen, die über `ALTER TABLE` gewachsen sind, baut `rebuildWithout` aus
+  `server/src/db/migrations/rebuild.ts` die Tabelle aus ihrer eigenen Definition ohne die genannten
+  Spalten neu (`0040-funding-members`, `0041-transaction-links`). Eine View, die eine neu gebaute
+  Tabelle liest, legt die Migration neu an.
+- **Keine Trigger:** Regeln über mehrere Zeilen sichern eindeutige Indizes. Was ein Index nicht
+  ausdrücken kann, sichert genau eine Funktion im Dienst, über die jeder Weg geht. Beispiele: Einen
+  Bankzugang mit der Zeile seines Konnektors legen nur `createConnection` und
+  `createPsd2Connection` an, den Abrufzustand eines Kontos schreibt nur
+  `server/src/services/syncstate.ts`, Beteiligte, Verworfenes und Zustand einer Entscheidung des
+  Zuordners nur `server/src/services/fundingstore.ts`, Verknüpfungen zwischen Buchungen nur
+  `server/src/services/linkstore.ts` (dort prüft `insertCounterLink`, dass eine Buchung in
+  höchstens einem Paar steht), Regeln und ihre Verweise nur `server/src/services/rulestore.ts`,
+  Buchungen mit ihren Datensätzen nur `server/src/services/bookingstore.ts` (anlegen, Datensatz
+  ersetzen, löschen; dazu Betrag und Tag, denen der Datensatz einer Buchung von Hand folgt).
+  Ein Test je Modul sucht nach anderen Stellen.
+- **Verweise einer Regel:** Eine Regel ist ein JSON-Dokument (`RuleDocument` in
+  `shared/src/ruleDocument.ts`); was sie nennt, steht in `rule_refs`, ohne Löschregel. Wer eine
+  Kategorie, ein Konto oder eine Kontogruppe löscht, ruft vorher `releaseRuleRefs` auf; fehlt der
+  Aufruf, lehnt SQLite das Löschen ab. Ein neues Feld im Dokument, das auf etwas verweist, gehört in
+  `ruleRefs`; der Test in `ruleDocument.test.ts` schlägt bei jedem neuen Feld fehl, bis er es kennt.
+  Ändert sich das Format so, dass alte Dokumente nicht mehr passen, steigt `RULE_DOCUMENT_VERSION`,
+  `upgradeRuleDocument` bekommt den Schritt dazu, und eine Migration schreibt die Regeln um. Tests legen solche
+  Daten über diese Funktionen an, nicht per SQL.
+- **Buchung und Datensatz:** Was die Quelle geliefert hat, steht in `transaction_records`, die
+  Buchung, die zählt, in `transactions` (*seit 0043*). Wer eine Buchung als Objekt braucht, liest sie
+  mit `readBookings` aus `server/src/services/bookingview.ts` (Typ `Booking`, mit Paar, Rückgabe,
+  Zahlung und Eintrag des Zuordners); Summen, Zählungen und Filter bleiben SQL. Beide lesen die View
+  `transactions_full` (bzw. `live_transactions` ohne gelöschte): die Spalten unter den Namen der
+  Tabellen, `source` ungefaltet, Betrag und Tag des Datensatzes als `record_amount` und `record_date`
+  (*seit 0045*). Ob eine Buchung in MBM entstanden ist, sagt `madeInMbm` aus `shared`. Geschrieben
+  wird in die Tabellen. Rechts in einem `LEFT JOIN`
+  (etwa die andere Seite eines Paars) steht `transactions` mit `transaction_records`, nicht die
+  View: SQLite kann eine View mit JOIN dort nicht auflösen. Tests legen Buchungen mit
+  `insertTestBooking` aus `server/src/testing/bookings.ts` an.
+- **Weitere Views** nur als Lesehilfe für Abfragen von Hand (`counter_sides`). Einen JOIN auf eine
+  View mit `UNION ALL` baut SQLite für jede Abfrage ganz auf.
 - Passwörter stehen nicht in der Datenbank: Sie werden gegen `keystore.json` geprüft
   (`server/src/crypto/keystore.ts`). Wer Benutzer anlegt, löscht oder ein Passwort
   setzt, pflegt dort den Eintrag über `Vault`.
@@ -240,13 +329,15 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
   Tabellen, seltenes Löschen) stehen mit Begründung in `WITHOUT_INDEX` in
   `server/src/db/migrations/migrations.test.ts`; der Test dort meldet jede neue Spalte ohne Index.
 - **Leer oder `NULL`:** Neue Textspalten sind `NOT NULL DEFAULT ''`. `NULL` nur, wo „fehlt“ und
-  „leer“ etwas anderes bedeuten. Ältere Ausnahmen in `transactions`: `counterparty_iban`,
+  „leer“ etwas anderes bedeuten. Ältere Ausnahmen in `transaction_records`: `counterparty_iban`,
   `end_to_end_id`, `value_date`, `fingerprint`, `raw`.
 - **Offline oder Bank:** Ein Konto ist offline, wenn es keinen Bankzugang hat (`connection_id IS
   NULL`, in `shared`: `isOffline`). `kind` sagt nur, was es ist (`giro`, `savings`, `credit_card`,
   `loan`, `other` für selbst angelegte). Ein vom Bankzugang gelöstes Konto behält seine Art. Einen
   Bankzugang mit Konten lässt das Schema nicht löschen; `deleteConnection` löst oder löscht sie vorher.
-- Der Fingerabdruck einer Bankbuchung ist je Konto eindeutig (Index `transactions_fingerprint`).
+- Der Fingerabdruck einer Bankbuchung ist je Konto eindeutig (Index `tr_fingerprint`). Eine
+  vorgemerkte Buchung der Bank behält beim nächsten Abruf ihre Kennung, wenn sie wiederkommt oder
+  gebucht ist, und bekommt einen neuen Datensatz; was die Bank nicht mehr schickt, geht.
 - Kategorien hängen über `transaction_categories` an Buchungen, eine Zeile je Anteil. Noch kann
   keine Route eine Buchung aufteilen, aber alles Lesende verträgt mehrere Anteile: Die Umsatzliste
   zeigt den größten Anteil und findet die Buchung unter jeder ihrer Kategorien, die Auswertungen
@@ -257,18 +348,30 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
   Aufteilen selbst.
 - Saldo eines Offline-Kontos: Anfangssaldo + alle Buchungen. Der Anfangssaldo ist der Kontostand vor
   der ersten Buchung und hat kein Datum; auch importierte Buchungen jeden Datums zählen.
-- Saldo eines Bankkontos: ebenfalls Anfangssaldo + alle Buchungen (`services/accounts.ts`). Ein Abruf
-  mit Saldo setzt den Anfangssaldo per `alignBankBalance` so, dass der Saldo der Bank herauskommt;
-  dieser enthält alles außer den vorgemerkten Buchungen der Bank. Import und „Import rückgängig“
-  verrechnen ihre Summe per `keepBankBalance` im Anfangssaldo, der heutige Saldo bleibt also gleich.
-  Ohne Bank-Saldo ändert sich der Anfangssaldo nicht.
+- Saldo eines Bankkontos (*seit 0044*): der neueste Saldo der Bank aus `balance_points` plus die
+  nicht gelöschten vorgemerkten Buchungen der Bank. Gelesen wird er aus der View `account_balances`,
+  gespeichert und nachgeführt wird nichts: Was ein Benutzer, ein Import oder MBM in einem Bankkonto
+  bucht, ändert oder löscht, verschiebt nur den Verlauf davor, der vom Saldo aus rückwärts gerechnet
+  wird (`balanceAt`). Ein Bankkonto hat keinen gespeicherten Anfangssaldo (CHECK in `accounts`); die
+  API liefert ihn als Saldo minus Buchungen. Liefert die Bank keinen Saldo, ist der Saldo die Summe
+  der Buchungen. Ein Abruf ohne Saldo lässt den Saldo der Bank stehen, bis sie wieder einen meldet.
+  Was er bucht (auch ein vorgemerkter Umsatz, der gebucht wird), fehlt bis dahin im Saldo:
+  `Account.bankBalance` nennt Tag und Abrufzeit des Saldos der Bank und Zahl und Summe der gebuchten
+  Datensätze der Bank mit `first_seen_at` danach, gelöschte eingeschlossen (`ACCOUNT_SELECT` in
+  `accounts.ts`). Der Web-Client zeigt dann einen Hinweis mit dem ungefähren Kontostand
+  (`lib/staleBalance.ts`). Ein Abruf nennt in `SyncRun.noBalanceAccounts` die Konten, die schon einen
+  Saldo der Bank hatten und diesmal keinen bekamen.
+- Wird ein Bankkonto zum Offline-Konto (`toOffline`), bekommt es den letzten Saldo der Bank minus
+  seine Buchungen als Anfangssaldo; die Einträge in `balance_points` bleiben als Verlauf.
 - Eine gebuchte Buchung der Bank übernimmt beim Abruf eine gleiche Buchung aus einem CSV-Import
-  (`duplicateKey`, `sameCounterparty`): Id, Kategorie und Lesestand bleiben, Quelle wird `bank`,
-  `import_id` wird leer. Vorgemerkte CSV-Zeilen nimmt ein Bankkonto nicht an.
+  oder eine von Hand (`duplicateKey`, `sameCounterparty`): Id, Kategorie und Lesestand bleiben, sie
+  bekommt den Datensatz der Bank (Quelle `bank`, ohne `import_id`). Wo die Bank nichts schickt,
+  bleibt der Wert der Datei; Betrag und Tag bleiben die gegebenen. Vorgemerkte CSV-Zeilen nimmt ein
+  Bankkonto nicht an.
 - **Neue Umsätze** gelten je Benutzer (`transaction_unread`, nur ungelesene Buchungen haben eine Zeile;
   `services/unread.ts`, Plan `plans/neue-umsaetze.md`):
-  - Abruf: neu für alle Benutzer; der gebuchte Nachfolger eines vorgemerkten Umsatzes übernimmt
-    dessen Lesestand (`fetchimport.ts`).
+  - Abruf: neu für alle Benutzer; ein vorgemerkter Umsatz, der gebucht wird, bleibt dieselbe
+    Buchung und behält seinen Lesestand (`fetchimport.ts`).
   - CSV-Import: neu für alle außer dem Importierenden. Von Hand und Gegenbuchungen: nie neu.
   - `Transaction.unread` gilt für den anfragenden Benutzer; `unreadCounts` zählt je Konto,
     `markRead` markiert per Ids (gelesen oder wieder neu) oder ein ganzes Konto als gelesen.

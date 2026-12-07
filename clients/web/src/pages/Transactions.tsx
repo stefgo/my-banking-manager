@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowDownUp, BarChart3, CalendarDays, ChartColumn, ChartLine, ChartNoAxesCombined, ChartPie, Check, CheckCheck, ChevronDown, CircleDot, Folder, Landmark, Link2, Plus, RefreshCw, Route, Scale, Search, Send, Tag, Wand2, X } from "lucide-react";
+import { AlertTriangle, ArrowDownUp, BarChart3, CalendarDays, ChartColumn, ChartLine, ChartNoAxesCombined, ChartPie, Check, CheckCheck, ChevronDown, CircleDot, Folder, Landmark, Link2, Plus, RefreshCw, Route, Scale, Search, Send, Tag, Wand2, X } from "lucide-react";
 import { isActive, startSync, useConnections, useSyncRuns } from "../lib/bank";
 import { addDaysIso, dateBounds, groupCardNumber, groupIban, isClosed, isOffline, isValidIsoDate, parseTxQuery, routes, todayIso, TxRange, type AccountScope, type Transaction, type TxDateBounds } from "@mbm/shared";
 import { transactionsRoute } from "../router";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useFundingSummary, useGroups, useRules, useSeries, useTransactions, useTransferAccounts } from "../lib/queries";
 import { fundingHint } from "../lib/funding";
+import { staleBalance, staleBalanceLabel, staleBalanceText } from "../lib/staleBalance";
 import { useStartTransfer } from "../lib/transfer";
 import { readLocalSetting, writeLocalSetting } from "../lib/localSettings";
 import { accountsInScope, categoryColor, categoryPath, categorySubtree, hasBalance, scopeName } from "../lib/tree";
@@ -814,6 +815,8 @@ function ContextHeader({
     // The origin of payments: shown where the matcher decided something new or left something open
     const funding = account ? fundingSummary?.find((s) => s.accountId === account.id) : undefined;
     const fundingNote = fundingHint(funding);
+    // A fetch without a balance brought booked bookings the balance leaves out
+    const stale = account ? staleBalance(account) : null;
 
     return (
         <section className="hero ctx peek" ref={peekHead}>
@@ -924,6 +927,12 @@ function ContextHeader({
                     <button className="btn btn-sm" title="Herkunft von Zahlungen: was der Zuordner entschieden hat und was offen ist" onClick={() => ui.open({ kind: "funding", accountId: account.id })}>
                         <Ic icon={Route} size={14} />
                         {fundingNote}
+                    </button>
+                )}
+                {account && stale && (
+                    <button className="btn btn-sm stale-balance" title={staleBalanceText(account, stale)} onClick={() => ui.open({ kind: "bankBalance", accountId: account.id })}>
+                        <Ic icon={AlertTriangle} size={14} />
+                        {staleBalanceLabel(stale)}
                     </button>
                 )}
                 {account && account.unproven > 0 && (

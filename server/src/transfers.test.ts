@@ -4,6 +4,7 @@ import { confirmCode, createTestApp, setUpSignedIn, type TestApp } from "./testi
 import { startFakeConnector, type FakeConnector } from "./testing/fakeConnector.js";
 import { ConnectorClient } from "./connectors/client.js";
 import { TransferManager } from "./services/transfers.js";
+import { insertTestBooking } from "./testing/bookings.js";
 
 let t: TestApp;
 let fc: FakeConnector;
@@ -402,7 +403,7 @@ describe("transfers", () => {
         const { giro } = await setUpAccess();
         const db = t.vault.database;
         db.prepare("INSERT INTO payees (name, iban, last_used_at, created_at) VALUES ('Vermieter', ?, '2026-11-01', '2026-11-01')").run(PAYEE_IBAN);
-        db.prepare("INSERT INTO transactions (account_id, fingerprint, booking_date, amount, currency, counterparty_name, counterparty_iban, remittance, status, source, first_seen_at) VALUES (?, 'f1', '2026-11-10', -500, 'EUR', 'Stadtwerke', 'DE44500105175407324931', '', 'booked', 'manual', '2026-11-10')").run(giro);
+        insertTestBooking(db, { account_id: giro, fingerprint: "f1", booking_date: "2026-11-10", amount: -500, counterparty_name: "Stadtwerke", counterparty_iban: "DE44500105175407324931", source: "manual", first_seen_at: "2026-11-10" });
         const { body } = await api<{ payees: { id: number; name: string }[]; suggestions: { name: string; iban: string }[] }>("GET", "/api/transfers/payees");
         expect(body.payees.map((p) => p.name)).toEqual(["Vermieter"]);
         expect(body.suggestions).toEqual([{ name: "Stadtwerke", iban: "DE44500105175407324931", bic: null, lastDate: "2026-11-10" }]);

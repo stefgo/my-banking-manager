@@ -2,9 +2,12 @@
 // without a decision, and neither a fetch nor an import doubles or loses a linked booking.
 
 import { ConnectorTransaction, formatSignedCents, type Account, type CategoryList, type ImportRecord, type Transaction, type TransactionList } from "@mbm/shared";
+import { insertTestBooking } from "./testing/bookings.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { makeBankAccount, setBankBalance } from "./testing/accounts.js";
+import { insertReturnLink } from "./services/linkstore.js";
 
 const GIRO_IBAN = "DE02370502990001234567";
 const SAVINGS_IBAN = "DE89370400440532013000";
@@ -17,12 +20,11 @@ let cash: number;
 
 const db = () => t.vault.database;
 const bankAccount = (name: string, iban: string) =>
-    Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, created_at, iban) VALUES ('giro', ?, 'landmark', 'blue', 0, '2026-01-01T00:00:00Z', ?)").run(name, iban).lastInsertRowid);
+    Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, opening_balance, created_at, iban) VALUES ('giro', ?, 'landmark', 'blue', 0, 0, '2026-01-01T00:00:00Z', ?)").run(name, iban).lastInsertRowid);
 /** A booking as a fetch left it. */
 const book = (accountId: number, date: string, amount: number, over: Record<string, unknown> = {}): number => {
     const row = { account_id: accountId, booking_date: date, amount, counterparty_name: "X", status: "booked", first_seen_at: "2026-11-01T00:00:00Z", source: "bank", ...over };
-    const keys = Object.keys(row);
-    return Number(db().prepare(`INSERT INTO transactions (${keys.join(",")}) VALUES (${keys.map(() => "?").join(",")})`).run(...Object.values(row)).lastInsertRowid);
+    return insertTestBooking(db(), row);
 };
 const byHand = async (accountId: number, amount: number, over: Record<string, unknown> = {}) =>
     (await api<Transaction>("POST", `/api/accounts/${accountId}/transactions`, { bookingDate: "2026-11-02", amount, counterpartyName: "Von Hand", ...over })).body;
@@ -81,7 +83,7 @@ describe("candidates", () => {
         book(savings, "2026-11-10", 5000, { status: "pending" });
         book(savings, "2026-11-10", 5000, { deleted_at: "2026-11-11T00:00:00Z" });
         const returned = book(savings, "2026-11-09", 5000);
-        book(savings, "2026-11-10", -5000, { is_return: 1, return_of_id: returned });
+        insertReturnLink(db(), book(savings, "2026-11-10", -5000, { is_return: 1 }), returned);
         const taken = book(savings, "2026-11-10", 5000);
         expect((await link(taken, book(cash, "2026-11-10", -5000))).status).toBe(200);
         expect(await candidates(out)).toEqual([sameAccount, good]);
@@ -90,11 +92,11 @@ describe("candidates", () => {
     it("go by the bank's day on both sides, also after the booking date was changed", async () => {
         const out = book(giro, "2026-11-10", -5000);
         const near = book(savings, "2026-11-12", 5000);
-        const moved = book(cash, "2026-11-25", 5000, { original_amount: 5000, original_booking_date: "2026-11-11" });
+        const moved = book(cash, "2026-11-25", 5000, { record_amount: 5000, record_date: "2026-11-11" });
         expect(await candidates(out, 3)).toEqual([moved, near]);
         expect(await candidates(out)).toEqual([moved, near]);
         // The asked booking itself moved: its bank's day still counts
-        db().prepare("UPDATE transactions SET booking_date = '2026-10-01', original_amount = -5000, original_booking_date = '2026-11-10' WHERE id = ?").run(out);
+        db().prepare("UPDATE transactions SET booking_date = '2026-10-01' WHERE id = ?").run(out);
         expect(await candidates(out, 1)).toEqual([moved]);
     });
 
@@ -122,8 +124,8 @@ describe("linking", () => {
         const d = book(savings, "2026-11-12", 700);
         await setCategory(c, food);
         db().prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source) VALUES (?, ?, 700, 'rule')").run(d, food);
-        expect((await link(a, b)).body).toMatchObject({ id: a, counterTransactionId: b, counterRole: "linked", categoryId: null });
-        expect(await one(b)).toMatchObject({ counterTransactionId: a, counterRole: "linked", categoryId: null });
+        expect((await link(a, b)).body).toMatchObject({ id: a, counter: { transactionId: b, made: null, origin: "user" }, categoryId: null });
+        expect(await one(b)).toMatchObject({ counter: { transactionId: a, made: null }, categoryId: null });
         await link(c, d);
         for (let i = 0; i < 2; i++) {
             expect(await one(c)).toMatchObject({ categoryId: food, categorySource: "manual" });
@@ -142,10 +144,10 @@ describe("linking", () => {
         expect(await refused(book(savings, "2026-11-10", 5000, { deleted_at: "x" }))).toBe(409);
         expect(await refused(99999)).toBe(404);
         const returned = book(savings, "2026-11-09", 5000);
-        book(savings, "2026-11-10", -5000, { is_return: 1, return_of_id: returned });
+        insertReturnLink(db(), book(savings, "2026-11-10", -5000, { is_return: 1 }), returned);
         expect(await refused(returned)).toBe(409);
         const good = book(savings, "2026-11-10", 5000);
-        expect((await one(out))!.counterTransactionId).toBeNull();
+        expect((await one(out))!.counter).toBeNull();
         expect((await link(out, good)).status).toBe(200);
         expect(await refused(book(savings, "2026-11-10", 5000))).toBe(409);
         expect((await api("POST", `/api/transactions/${out}/counter`, { accountId: cash })).status).toBe(409);
@@ -154,8 +156,8 @@ describe("linking", () => {
     it("links two bookings of the same account, such as a purchase and its refund", async () => {
         const purchase = book(giro, "2026-11-10", -2500);
         const refund = book(giro, "2026-11-20", 2500);
-        expect((await link(refund, purchase)).body).toMatchObject({ counterTransactionId: purchase, counterAccountId: giro, counterAuto: false, counterRule: null });
-        expect(await one(purchase)).toMatchObject({ counterTransactionId: refund, counterAccountId: giro });
+        expect((await link(refund, purchase)).body).toMatchObject({ counter: { transactionId: purchase, accountId: giro, origin: "user", rule: null } });
+        expect(await one(purchase)).toMatchObject({ counter: { transactionId: refund, accountId: giro } });
     });
 
     it("treats a former counter booking whose origin went with its account like any other", async () => {
@@ -163,8 +165,8 @@ describe("linking", () => {
         const counter = (await api<Transaction>("POST", `/api/transactions/${out}/counter`, { accountId: cash })).body;
         db().prepare("DELETE FROM accounts WHERE id = ?").run(giro);
         const other = book(savings, "2026-11-10", -5000);
-        expect((await link(other, counter.id)).body.counterRole).toBe("linked");
-        expect((await one(counter.id))!.counterRole).toBe("linked");
+        expect((await link(other, counter.id)).body.counter?.made).toBeNull();
+        expect((await one(counter.id))!.counter!.made).toBeNull();
     });
 });
 
@@ -176,14 +178,14 @@ describe("the list", () => {
         book(giro, "2026-11-12", -10);
         await link(a, b);
         const made = (await api<Transaction>("POST", `/api/transactions/${atm}/counter`, { accountId: cash })).body;
-        const found = async () => (await all("&q=" + encodeURIComponent("ist:verknüpft"))).map((x) => [x.id, x.counterAccountId]).sort((x, y) => x[0]! - y[0]!);
+        const found = async () => (await all("&q=" + encodeURIComponent("ist:verknüpft"))).map((x) => [x.id, x.counter?.accountId ?? null]).sort((x, y) => x[0]! - y[0]!);
         expect(await found()).toEqual([[a, savings], [b, giro], [atm, cash], [made.id, giro]]);
         // Being new does not change with a link
         db().prepare("INSERT INTO transaction_unread (user_id, transaction_id) VALUES (1, ?)").run(a);
         expect((await all("&q=" + encodeURIComponent("ist:neu ist:verknüpft"))).map((x) => x.id)).toEqual([a]);
         await unlink(a, "keep");
         expect((await found()).map((x) => x[0])).toEqual([atm, made.id]);
-        expect(await one(a)).toMatchObject({ counterAccountId: null, unread: true });
+        expect(await one(a)).toMatchObject({ counter: null, unread: true });
         expect((await all("&q=" + encodeURIComponent("-ist:verknüpft")))).toHaveLength(3);
     });
 });
@@ -195,7 +197,7 @@ describe("taking a pair apart", () => {
         await link(a, b);
         expect((await api("DELETE", `/api/transactions/${a}/counter`)).status).toBe(400);
         expect((await unlink(a, "both")).status).toBe(400);
-        expect((await one(a))!.counterTransactionId).toBe(b);
+        expect((await one(a))!.counter?.transactionId).toBe(b);
         expect((await unlink(a, "keep")).status).toBe(200);
         expect((await unlink(a, "keep")).status).toBe(409);
     });
@@ -207,7 +209,7 @@ describe("taking a pair apart", () => {
         await link(a, b);
         for (const id of [a, b]) await setCategory(id, transfer);
         await unlink(b, "keep");
-        for (const id of [a, b]) expect(await one(id)).toMatchObject({ counterTransactionId: null, counterRole: null, categoryId: transfer });
+        for (const id of [a, b]) expect(await one(id)).toMatchObject({ counter: null, categoryId: transfer });
         expect((await link(a, b)).status).toBe(200);
         expect(await actions()).toContain("counter_unlinked");
         expect(await actions()).not.toContain("transaction_deleted");
@@ -217,16 +219,16 @@ describe("taking a pair apart", () => {
         const transfer = await category("Umbuchung");
         const a = book(giro, "2026-11-10", -5000);
         const made = (await api<Transaction>("POST", `/api/transactions/${a}/counter`, { accountId: cash, categoryId: transfer })).body;
-        expect([(await one(a))!.counterRole, made.counterRole]).toEqual(["origin", "created"]);
+        expect([(await one(a))!.counter!.made, made.counter!.made]).toEqual(["other", "self"]);
         await unlink(a, "keep");
-        for (const id of [a, made.id]) expect(await one(id)).toMatchObject({ counterRole: null, categoryId: transfer });
+        for (const id of [a, made.id]) expect(await one(id)).toMatchObject({ counter: null, categoryId: transfer });
         expect(await balanceOf(cash)).toBe(5000);
         // Linked by hand now: it follows no more and stays when the other side goes
         await link(a, made.id);
         await api("PATCH", `/api/transactions/${a}`, { amount: -6000 });
-        expect(await one(made.id)).toMatchObject({ amount: 5000, counterRole: "linked" });
+        expect(await one(made.id)).toMatchObject({ amount: 5000, counter: { made: null } });
         await api("DELETE", `/api/transactions/${a}`);
-        expect(await one(made.id)).toMatchObject({ amount: 5000, counterRole: null });
+        expect(await one(made.id)).toMatchObject({ amount: 5000, counter: null });
     });
 
     it.each(["origin", "created"] as const)("delete, asked at the %s side: the counter booking MBM made goes", async (side) => {
@@ -234,7 +236,7 @@ describe("taking a pair apart", () => {
         const made = (await api<Transaction>("POST", `/api/transactions/${a}/counter`, { accountId: cash, categoryId: await category("Umbuchung") })).body;
         expect((await unlink(side === "origin" ? a : made.id, "delete")).status).toBe(200);
         expect((await all()).map((x) => x.id)).toEqual([a]);
-        expect(await one(a)).toMatchObject({ counterTransactionId: null, categoryId: null });
+        expect(await one(a)).toMatchObject({ counter: null, categoryId: null });
         expect(await all("&deleted=true")).toEqual([]);
         expect(await balanceOf(cash)).toBe(0);
         const log = (await api<{ action: string; target: string; details: string }[]>("GET", "/api/activity")).body;
@@ -245,15 +247,16 @@ describe("taking a pair apart", () => {
         const transfer = await category("Umbuchung");
         const a = book(giro, "2026-11-10", -5000);
         const b = book(savings, "2026-11-10", 5000);
-        db().prepare("INSERT INTO balances (account_id, amount, currency, booked_at, fetched_at) VALUES (?, 80000, 'EUR', '2026-11-20', '2026-11-20T00:00:00Z')").run(savings);
+        makeBankAccount(db(), savings);
+        setBankBalance(db(), savings, 80000, "2026-11-20");
         const before = await balanceOf(savings);
         await setCategory(a, transfer);
         await link(a, b);
         await unlink(a, "delete");
-        expect(await one(a)).toMatchObject({ counterTransactionId: null, categoryId: transfer });
+        expect(await one(a)).toMatchObject({ counter: null, categoryId: transfer });
         expect((await all("&deleted=true")).map((x) => x.id)).toEqual([b]);
         expect(await balanceOf(savings)).toBe(before);
-        expect((await api<Transaction>("POST", `/api/transactions/${b}/restore`)).body).toMatchObject({ counterTransactionId: null, counterRole: null });
+        expect((await api<Transaction>("POST", `/api/transactions/${b}/restore`)).body).toMatchObject({ counter: null });
     });
 
     it("delete: a linked booking entered by hand goes for good", async () => {
@@ -274,9 +277,9 @@ describe("changing and deleting linked bookings", () => {
             const bankId = early ?? book(giro, "2026-11-10", -5000);
             await link(bankId, handId);
             await api("PATCH", `/api/transactions/${bankId}`, { amount: -4000, bookingDate: "2026-11-05" });
-            expect(await one(handId)).toMatchObject({ amount: 5000, bookingDate: "2026-11-02", counterTransactionId: bankId });
+            expect(await one(handId)).toMatchObject({ amount: 5000, bookingDate: "2026-11-02", counter: { transactionId: bankId } });
             await api("DELETE", `/api/transactions/${bankId}`);
-            expect(await one(handId)).toMatchObject({ amount: 5000, counterTransactionId: null });
+            expect(await one(handId)).toMatchObject({ amount: 5000, counter: null });
             await api("DELETE", `/api/transactions/${handId}`);
         }
     });
@@ -285,7 +288,7 @@ describe("changing and deleting linked bookings", () => {
         const a = book(giro, "2026-11-10", -5000);
         await link(a, (await byHand(cash, 5000)).id);
         expect((await api("DELETE", `/api/accounts/${cash}`)).status).toBe(200);
-        expect(await one(a)).toMatchObject({ counterTransactionId: null, counterRole: null });
+        expect(await one(a)).toMatchObject({ counter: null });
     });
 });
 
@@ -309,14 +312,14 @@ describe("fetch and import", () => {
         const other = book(savings, "2026-11-02", 5000);
         await link(hand.id, other);
         fetched(giro, [{ bookingDate: "2026-11-02", amount: -5000, counterpartyName: "Tagesgeld" }]);
-        expect((await all()).filter((x) => x.accountId === giro).map((x) => [x.id, x.source, x.counterTransactionId])).toEqual([[hand.id, "bank", other]]);
+        expect((await all()).filter((x) => x.accountId === giro).map((x) => [x.id, x.source, x.counter?.transactionId ?? null])).toEqual([[hand.id, "bank", other]]);
     });
 
     it("takes over no counter booking MBM made", async () => {
         const out = book(savings, "2026-11-02", -5000);
         const made = (await api<Transaction>("POST", `/api/transactions/${out}/counter`, { accountId: cash })).body;
         fetched(cash, [{ bookingDate: "2026-11-02", amount: 5000, counterpartyName: "Tagesgeld" }]);
-        expect(await one(made.id)).toMatchObject({ source: "manual", counterRole: "created" });
+        expect(await one(made.id)).toMatchObject({ source: "counter", counter: { made: "self" } });
         expect((await all()).filter((x) => x.accountId === cash)).toHaveLength(2);
     });
 
@@ -328,6 +331,6 @@ describe("fetch and import", () => {
         await api("POST", `/api/transactions/${seventy!.id}/counter`, { accountId: cash });
         const record = (await api<ImportRecord[]>("GET", "/api/imports")).body[0]!;
         expect((await api("DELETE", `/api/imports/${record.id}`)).status).toBe(200);
-        expect((await all()).map((x) => [x.id, x.counterTransactionId, x.counterRole])).toEqual([[hand.id, null, null]]);
+        expect((await all()).map((x) => [x.id, x.counter])).toEqual([[hand.id, null]]);
     });
 });

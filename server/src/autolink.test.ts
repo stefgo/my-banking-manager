@@ -1,6 +1,6 @@
 // Linking at the fetch: a booking that comes as booked finds its other side on another own account.
 
-import { ConnectorTransaction, type CategoryList, type Transaction, type TransactionList } from "@mbm/shared";
+import { ConnectorTransaction, isAutoLinked, type CategoryList, type Transaction, type TransactionList } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
@@ -15,7 +15,7 @@ let savings: number;
 
 const db = () => t.vault.database;
 const account = (name: string, iban: string | null) =>
-    Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, created_at, iban) VALUES ('giro', ?, 'landmark', 'blue', 0, '2026-01-01T00:00:00Z', ?)").run(name, iban).lastInsertRowid);
+    Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, opening_balance, created_at, iban) VALUES ('giro', ?, 'landmark', 'blue', 0, 0, '2026-01-01T00:00:00Z', ?)").run(name, iban).lastInsertRowid);
 const bank = (over: Record<string, unknown>) => ({
     valueDate: over.bookingDate, currency: "EUR", status: "booked", counterpartyName: "X", ultimateParty: "", counterpartyIban: null, counterpartyBic: null, remittance: "", endToEndId: null,
     mandateId: null, creditorId: null, bookingText: "", bankReference: null, isReturn: false, returnReason: "", ...over,
@@ -24,7 +24,7 @@ const fetched = (accountId: number, txs: Record<string, unknown>[], options = {}
 const out = (over: Record<string, unknown> = {}) => bank({ bookingDate: "2026-11-10", amount: -5000, counterpartyName: "Tagesgeld", counterpartyIban: SAVINGS, ...over });
 const into = (over: Record<string, unknown> = {}) => bank({ bookingDate: "2026-11-11", amount: 5000, counterpartyName: "Giro", ...over });
 const all = async (q = "") => (await api<TransactionList>("GET", `/api/transactions?scope=all&range=all${q ? `&q=${encodeURIComponent(q)}` : ""}`)).body.items.sort((a, b) => a.id - b.id);
-const pairs = async () => (await all()).filter((x) => x.counterTransactionId !== null && x.amount < 0).map((x) => [x.id, x.counterTransactionId, x.counterAuto]);
+const pairs = async () => (await all()).filter((x) => x.counter !== null && x.amount < 0).map((x) => [x.id, x.counter!.transactionId, isAutoLinked(x.counter)]);
 const only = async (accountId: number) => (await all()).filter((x) => x.accountId === accountId);
 
 beforeEach(async () => {
@@ -45,8 +45,8 @@ describe("linking at the fetch", () => {
         if (order !== "giro first") fetched(giro, [out()]);
         const [a] = await only(giro);
         const [b] = await only(savings);
-        expect(a).toMatchObject({ counterTransactionId: b!.id, counterRole: "linked", counterAuto: true, counterAccountId: savings, categoryId: null, unread: true });
-        expect(b).toMatchObject({ counterTransactionId: a!.id, counterRole: "linked", counterAuto: true, categoryId: null, unread: true });
+        expect(a).toMatchObject({ counter: { transactionId: b!.id, made: null, origin: "auto", accountId: savings }, categoryId: null, unread: true });
+        expect(b).toMatchObject({ counter: { transactionId: a!.id, made: null, origin: "auto" }, categoryId: null, unread: true });
         expect((await all("ist:autoverknüpft")).map((x) => x.id)).toEqual([a!.id, b!.id].sort((x, y) => x - y));
         expect(await all("ist:verknüpft -ist:autoverknüpft")).toEqual([]);
     });
@@ -121,7 +121,7 @@ describe("linking at the fetch", () => {
         fetched(savings, [into()]);
         const [a] = await only(giro);
         await api("DELETE", `/api/transactions/${a!.id}/counter?mode=keep`);
-        expect((await all()).map((x) => [x.counterTransactionId, x.counterAuto])).toEqual([[null, false], [null, false]]);
+        expect((await all()).map((x) => [x.counter?.transactionId ?? null, isAutoLinked(x.counter)])).toEqual([[null, false], [null, false]]);
         fetched(giro, [out()]);
         fetched(savings, [into()], { refetchAll: true });
         expect(await pairs()).toEqual([]);
@@ -144,6 +144,6 @@ describe("linking at the fetch", () => {
         fetched(giro, [out({ status: "pending" })]);
         await api("POST", "/api/transactions/read", { scope: "all" });
         fetched(giro, [out()]);
-        expect((await all()).map((x) => [x.unread, x.counterAuto])).toEqual([[false, true], [false, true]]);
+        expect((await all()).map((x) => [x.unread, isAutoLinked(x.counter)])).toEqual([[false, true], [false, true]]);
     });
 });

@@ -4,6 +4,8 @@ import { confirmCode, createTestApp, setUpSignedIn, type TestApp } from "./testi
 import { startFakeConnector, type FakeConnector } from "./testing/fakeConnector.js";
 import { applyFetch } from "./services/fetchimport.js";
 import { fetchFrom } from "./services/sync.js";
+import { insertTestBooking } from "./testing/bookings.js";
+import { insertCounterLink } from "./services/linkstore.js";
 
 let t: TestApp;
 let fc: FakeConnector;
@@ -81,7 +83,7 @@ async function waitFor(pred: (runs: Run[]) => boolean): Promise<Run[]> {
 
 const txsOf = (accountId: number) =>
     t.vault.database
-        .prepare("SELECT t.amount, t.status, t.counterparty_name AS name, c.name AS category FROM transactions t LEFT JOIN transaction_categories tc ON tc.transaction_id = t.id LEFT JOIN categories c ON c.id = tc.category_id WHERE t.account_id = ? ORDER BY t.booking_date, t.id")
+        .prepare("SELECT t.amount, t.status, t.counterparty_name AS name, c.name AS category FROM transactions_full t LEFT JOIN transaction_categories tc ON tc.transaction_id = t.id LEFT JOIN categories c ON c.id = tc.category_id WHERE t.account_id = ? ORDER BY t.booking_date, t.id")
         .all(accountId) as { amount: number; status: string; name: string; category: string | null }[];
 
 describe("taking over accounts", () => {
@@ -109,7 +111,7 @@ describe("CSV import into a bank account", () => {
     const fetched = (txs: unknown[], booked: number | null) => applyFetch(t.vault.database, accountId, ConnectorTransaction.array().parse(txs), booked === null ? null : bank(booked), null);
     const account = async () => (await api<{ id: number; balance: number; transactionCount: number }[]>("GET", "/api/accounts")).body.find((a) => a.id === accountId)!;
     const importCsv = async (content: string) => (await api<{ importId: number; imported: number; invalid: number }>("POST", `/api/accounts/${accountId}/import`, { fileName: "alt.csv", content })).body;
-    const rowsOf = (amount: number) => t.vault.database.prepare("SELECT id, source, import_id FROM transactions WHERE account_id = ? AND amount = ?").all(accountId, amount) as { id: number; source: string; import_id: number | null }[];
+    const rowsOf = (amount: number) => t.vault.database.prepare("SELECT id, source, import_id FROM transactions_full WHERE account_id = ? AND amount = ?").all(accountId, amount) as { id: number; source: string; import_id: number | null }[];
     const salary = tx({ amount: 20000, counterpartyName: "Muster GmbH", remittance: "Gehalt", ultimateParty: "" });
     const shop = tx({ bookingDate: "2026-11-12", valueDate: "2026-11-12", amount: -700, counterpartyName: "Laden", remittance: "Einkauf von der Bank", ultimateParty: "", endToEndId: "E2E-1" });
     let accountId: number;
@@ -135,10 +137,15 @@ describe("CSV import into a bank account", () => {
         expect(await account()).toMatchObject({ balance: 100000, transactionCount: 1 });
     });
 
-    it("counts what a fetch without a balance brought in", async () => {
+    it("keeps the bank's balance after a fetch without one: what it brought in moves the history before", async () => {
         fetched([salary, shop], null);
-        expect((await account()).balance).toBe(99300);
+        expect((await account()).balance).toBe(100000);
+        const series = async (day: string) => (await api<{ points: { date: string; balance: number }[] }>("GET", `/api/stats/series?scope=account:${accountId}&from=${day}&to=${day}`)).body.points[0]?.balance;
+        expect(await series("2026-11-11")).toBe(100700);
         await importCsv(OLD);
+        expect((await account()).balance).toBe(100000);
+        // The next balance of the bank holds the booking
+        fetched([salary, shop], 99300);
         expect((await account()).balance).toBe(99300);
     });
 
@@ -149,7 +156,7 @@ describe("CSV import into a bank account", () => {
         const result = fetched([salary, shop], 99300);
         expect(result.newTransactions).toBe(0);
         expect(rowsOf(-700)).toEqual([{ id: before!.id, source: "bank", import_id: null }]);
-        const stored = t.vault.database.prepare("SELECT t.remittance, t.end_to_end_id AS e2e, tc.category_id AS category FROM transactions t JOIN transaction_categories tc ON tc.transaction_id = t.id WHERE t.id = ?").get(before!.id);
+        const stored = t.vault.database.prepare("SELECT t.remittance, t.end_to_end_id AS e2e, tc.category_id AS category FROM transactions_full t JOIN transaction_categories tc ON tc.transaction_id = t.id WHERE t.id = ?").get(before!.id);
         expect(stored).toEqual({ remittance: "Einkauf von der Bank", e2e: "E2E-1", category: food });
         expect((await account()).balance).toBe(99300);
         // The booking belongs to the bank now, so undoing the import leaves it
@@ -161,7 +168,7 @@ describe("CSV import into a bank account", () => {
     it("takes over an imported booking that names a batch by its first item", async () => {
         await importCsv([HEAD, "01.10.2026;-30,00;;Rechnung 1;;"].join("\n"));
         fetched([tx({ bookingDate: "2026-10-01", valueDate: "2026-10-01", amount: -3000, remittance: "Sammelbuchung mit 2 Posten", replaces: { counterpartyIban: null, remittance: "Rechnung 1", endToEndId: null } })], null);
-        const rows = t.vault.database.prepare("SELECT remittance, source FROM transactions WHERE account_id = ? AND amount = -3000").all(accountId);
+        const rows = t.vault.database.prepare("SELECT remittance, source FROM transactions_full WHERE account_id = ? AND amount = -3000").all(accountId);
         expect(rows).toEqual([{ remittance: "Sammelbuchung mit 2 Posten", source: "bank" }]);
     });
 
@@ -182,15 +189,13 @@ describe("CSV import into a bank account", () => {
     });
 
     it("does not let a pending row imported earlier move the balance", async () => {
-        t.vault.database
-            .prepare("INSERT INTO transactions (account_id, booking_date, amount, status, first_seen_at, source) VALUES (?, '2026-11-15', -990, 'pending', '2026-11-16T00:00:00.000Z', 'import')")
-            .run(accountId);
+        insertTestBooking(t.vault.database, { account_id: accountId, booking_date: "2026-11-15", amount: -990, status: "pending", first_seen_at: "2026-11-16T00:00:00.000Z", source: "import" });
         fetched([salary], 100000);
         expect((await account()).balance).toBe(100000);
     });
 
     it("adds an import to an account the bank gives no balance for", async () => {
-        t.vault.database.prepare("DELETE FROM balances WHERE account_id = ?").run(accountId);
+        t.vault.database.prepare("DELETE FROM balance_points WHERE account_id = ?").run(accountId);
         const before = (await account()).balance;
         await importCsv(OLD);
         expect((await account()).balance).toBe(before - 4000);
@@ -203,6 +208,90 @@ describe("CSV import into a bank account", () => {
         expect(result.imported).toBe(2);
         const accounts = (await api<{ id: number; balance: number }[]>("GET", "/api/accounts")).body;
         expect(accounts.find((a) => a.id === cash)?.balance).toBe(4500);
+    });
+});
+
+describe("a booking of the bank and its record", () => {
+    const db = () => t.vault.database;
+    const fetched = (txs: unknown[]) => applyFetch(db(), accountId, ConnectorTransaction.array().parse(txs), null, null);
+    const kiosk = (over: Record<string, unknown> = {}) => tx({ amount: -990, counterpartyName: "Kiosk", remittance: "Zeitung", status: "pending", bookingDate: "2026-11-15", valueDate: null, ...over });
+    const rowsOf = (name: string) =>
+        db().prepare("SELECT id, record_id, status, booking_date, amount, deleted_at IS NOT NULL AS deleted FROM transactions_full WHERE account_id = ? AND counterparty_name = ? ORDER BY id").all(accountId, name) as {
+            id: number;
+            record_id: number;
+            status: string;
+            booking_date: string;
+            amount: number;
+            deleted: number;
+        }[];
+    const records = () => (db().prepare("SELECT count(*) AS n FROM transaction_records WHERE account_id = ?").get(accountId) as { n: number }).n;
+    let accountId: number;
+    let cash: number;
+
+    beforeEach(async () => {
+        accountId = (await setUpAccess()).ids.giro!;
+        cash = (await api<{ id: number }>("POST", "/api/accounts", { name: "Bargeld", icon: "banknote", color: "green", groupId: null, openingBalance: 0 })).body.id;
+    });
+
+    it("keeps a pending booking that is booked now, with what hangs on it, and only the bank's new record", async () => {
+        fetched([kiosk()]);
+        const [pending] = rowsOf("Kiosk");
+        const other = (await api<{ id: number }>("POST", `/api/accounts/${cash}/transactions`, { bookingDate: "2026-11-15", amount: 990, counterpartyName: "Giro" })).body.id;
+        // The API links no pending booking; one linked while booked earlier is pending again after a refetch
+        insertCounterLink(db(), { fromId: other, toId: pending!.id, created: false, origin: "user", ruleId: null });
+        const decision = Number(
+            db()
+                .prepare("INSERT INTO funding_decisions (account_id, source, made_by, confidence, model_version, user_id, created_at, changed_at) VALUES (?, 'balance', 'user', 1000, 1, 1, ?, ?)")
+                .run(accountId, "2026-11-15T00:00:00Z", "2026-11-15T00:00:00Z").lastInsertRowid,
+        );
+        db().prepare("INSERT INTO funding_decision_members (decision_id, transaction_id, role, active) VALUES (?, ?, 'payment', 1)").run(decision, pending!.id);
+
+        // Pending again, then booked a day later
+        fetched([kiosk()]);
+        expect(rowsOf("Kiosk")).toEqual([expect.objectContaining({ id: pending!.id, status: "pending" })]);
+        fetched([kiosk({ status: "booked", bookingDate: "2026-11-16", valueDate: "2026-11-16" })]);
+        const [booked] = rowsOf("Kiosk");
+        expect(booked).toMatchObject({ id: pending!.id, status: "booked", booking_date: "2026-11-16", amount: -990, deleted: 0 });
+        expect(booked!.record_id).not.toBe(pending!.record_id);
+        expect(records()).toBe(1);
+        expect(db().prepare("SELECT from_id AS f, to_id AS t FROM transaction_links WHERE kind = 'counter'").all()).toEqual([{ f: other, t: pending!.id }]);
+        expect(db().prepare("SELECT transaction_id AS id, active FROM funding_decision_members WHERE decision_id = ?").all(decision)).toEqual([{ id: pending!.id, active: 1 }]);
+    });
+
+    it("lets a pending booking the bank no longer sends go with its record and its links; one MBM made of it stays as by hand", async () => {
+        fetched([kiosk(), kiosk({ amount: -500, counterpartyName: "Bäcker" })]);
+        const [gone] = rowsOf("Kiosk");
+        const made = (await api<{ id: number }>("POST", `/api/transactions/${gone!.id}/counter`, { accountId: cash })).body.id;
+        fetched([kiosk({ amount: -500, counterpartyName: "Bäcker" })]);
+        expect(rowsOf("Kiosk")).toEqual([]);
+        expect(rowsOf("Bäcker")).toHaveLength(1);
+        expect(records()).toBe(1);
+        expect(db().prepare("SELECT count(*) AS n FROM transaction_links").get()).toEqual({ n: 0 });
+        expect(db().prepare("SELECT source, deleted_at FROM transactions_full WHERE id = ?").get(made)).toEqual({ source: "manual", deleted_at: null });
+    });
+
+    it("keeps a deleted pending booking deleted when it is booked, and does not count it as new", async () => {
+        fetched([kiosk()]);
+        const [pending] = rowsOf("Kiosk");
+        expect((await api("DELETE", `/api/transactions/${pending!.id}`)).status).toBe(200);
+        const result = fetched([kiosk({ status: "booked", bookingDate: "2026-11-16" })]);
+        expect(result.newTransactions).toBe(0);
+        expect(rowsOf("Kiosk")).toEqual([expect.objectContaining({ id: pending!.id, status: "booked", deleted: 1 })]);
+    });
+
+    it("takes over a booking by hand or from a file, keeping what the bank does not send and the day and amount given", async () => {
+        const byHand = (await api<{ id: number }>("POST", `/api/accounts/${accountId}/transactions`, { bookingDate: "2026-11-10", amount: -350, counterpartyName: "Bäcker", remittance: "Brötchen" })).body.id;
+        await api("POST", `/api/accounts/${accountId}/import`, { fileName: "a.csv", content: "Buchungstag;Betrag;Beguenstigter/Zahlungspflichtiger;Verwendungszweck\n11.11.2026;-12,00;Buchladen;Roman\n" });
+        const [fromFile] = rowsOf("Buchladen");
+        fetched([
+            tx({ amount: -350, counterpartyName: "Bäcker", remittance: "", bookingText: "KARTENZAHLUNG" }),
+            tx({ amount: -1200, counterpartyName: "Buchladen", remittance: "", bookingDate: "2026-11-11", valueDate: "2026-11-12", endToEndId: "E2E-9" }),
+        ]);
+        const record = (id: number) =>
+            db().prepare("SELECT source, status, remittance, booking_text, value_date, end_to_end_id AS e2e, import_id, record_amount, record_date FROM transactions_full WHERE id = ?").get(id);
+        expect(record(byHand)).toEqual({ source: "bank", status: "booked", remittance: "Brötchen", booking_text: "KARTENZAHLUNG", value_date: "2026-11-10", e2e: null, import_id: null, record_amount: -350, record_date: "2026-11-10" });
+        expect(record(fromFile!.id)).toEqual({ source: "bank", status: "booked", remittance: "Roman", booking_text: "", value_date: "2026-11-12", e2e: "E2E-9", import_id: null, record_amount: -1200, record_date: "2026-11-11" });
+        expect(records()).toBe(2);
     });
 });
 
@@ -235,15 +324,16 @@ describe("fetching", () => {
         const login = db.prepare("SELECT status, last_sync_at FROM bank_logins").get() as { status: string; last_sync_at: string | null };
         expect(login.status).toBe("ready");
         expect(login.last_sync_at).not.toBeNull();
-        expect(db.prepare("SELECT result, new_transactions FROM sync_runs").get()).toEqual({ result: "ok", new_transactions: 5 });
+        // The fetch is in the activity log, with what it brought
+        expect(db.prepare("SELECT action, details FROM activity_log WHERE action LIKE 'sync%'").all()).toEqual([{ action: "sync", details: "5 neue Umsätze" }]);
     });
 
-    it("keeps bookings once, replaces pending ones and carries their category over", async () => {
+    it("keeps bookings once and a pending booking that is booked now, with its id and category", async () => {
         const { ids } = await setUpAccess();
         await api("POST", "/api/sync", { accountId: ids.giro });
         await waitFor((r) => r[0]?.status === "done");
         const food = (await api<{ id: number }>("POST", "/api/categories", { name: "Snacks", parentId: null, icon: "coffee", color: "orange" })).body.id;
-        const pendingId = (t.vault.database.prepare("SELECT id FROM transactions WHERE status = 'pending'").get() as { id: number }).id;
+        const pendingId = (t.vault.database.prepare("SELECT id FROM transactions_full WHERE status = 'pending'").get() as { id: number }).id;
         await api("PUT", "/api/transactions/category", { ids: [pendingId], categoryId: food });
 
         // The pending booking is booked now, a day later
@@ -254,10 +344,11 @@ describe("fetching", () => {
         const giro = txsOf(ids.giro!);
         expect(giro).toHaveLength(4);
         expect(giro.at(-1)).toEqual({ amount: -990, status: "booked", name: "Kiosk", category: "Snacks" });
-        // The id of the replaced pending booking is not handed out again: a client holding it
-        // would otherwise meet another booking under it
-        const booked = t.vault.database.prepare("SELECT id FROM transactions WHERE account_id = ? AND counterparty_name = 'Kiosk'").get(ids.giro) as { id: number };
-        expect(booked.id).toBeGreaterThan(pendingId);
+        // The same booking, with the bank's booked record in place of the pending one
+        const booked = t.vault.database.prepare("SELECT id, record_id, booking_date FROM transactions_full WHERE account_id = ? AND counterparty_name = 'Kiosk'").get(ids.giro) as { id: number; record_id: number; booking_date: string };
+        expect(booked).toMatchObject({ id: pendingId, booking_date: "2026-11-16" });
+        expect(booked.record_id).not.toBe(pendingId);
+        expect(t.vault.database.prepare("SELECT count(*) AS n FROM transaction_records WHERE account_id = ?").get(ids.giro)).toEqual({ n: 4 });
     });
 
     it("carries every share of a split pending booking over to the booked one", async () => {
@@ -267,13 +358,13 @@ describe("fetching", () => {
         const db = t.vault.database;
         const a = (await api<{ id: number }>("POST", "/api/categories", { name: "Snacks", parentId: null, icon: "coffee", color: "orange" })).body.id;
         const b = (await api<{ id: number }>("POST", "/api/categories", { name: "Zeitung", parentId: null, icon: "coffee", color: "blue" })).body.id;
-        const pendingId = (db.prepare("SELECT id FROM transactions WHERE status = 'pending'").get() as { id: number }).id;
+        const pendingId = (db.prepare("SELECT id FROM transactions_full WHERE status = 'pending'").get() as { id: number }).id;
         db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source) VALUES (?, ?, -400, 'manual'), (?, ?, -590, 'manual')").run(pendingId, a, pendingId, b);
 
         giroTxs = [...giroTxs.slice(0, 3), tx({ amount: -990, counterpartyName: "Kiosk", bookingDate: "2026-11-16" })];
         await api("POST", "/api/sync", { accountId: ids.giro });
         await waitFor((r) => r.filter((x) => x.status === "done").length === 2);
-        const booked = db.prepare("SELECT id FROM transactions WHERE account_id = ? AND counterparty_name = 'Kiosk'").get(ids.giro) as { id: number };
+        const booked = db.prepare("SELECT id FROM transactions_full WHERE account_id = ? AND counterparty_name = 'Kiosk'").get(ids.giro) as { id: number };
         expect(db.prepare("SELECT category_id AS category, amount, source FROM transaction_categories WHERE transaction_id = ? ORDER BY category_id").all(booked.id)).toEqual([
             { category: a, amount: -400, source: "manual" },
             { category: b, amount: -590, source: "manual" },
@@ -288,7 +379,7 @@ describe("fetching", () => {
         giroTxs = [tx({ amount: -700, remittance: "Barzahlung", counterpartyAccount: "1234567", counterpartyBankCode: "12030000" })];
         await api("POST", "/api/sync", { accountId: ids.giro });
         await waitFor((r) => r.filter((x) => x.status === "done").length === 2);
-        expect(t.vault.database.prepare("SELECT counterparty_account AS a, counterparty_bank_code AS b FROM transactions WHERE account_id = ?").all(ids.giro)).toEqual([{ a: "1234567", b: "12030000" }]);
+        expect(t.vault.database.prepare("SELECT counterparty_account AS a, counterparty_bank_code AS b FROM transactions_full WHERE account_id = ?").all(ids.giro)).toEqual([{ a: "1234567", b: "12030000" }]);
     });
 
     it("keeps the customer and the bank reference, and adds them to a stored booking at the next fetch", async () => {
@@ -316,7 +407,8 @@ describe("fetching", () => {
     it("starts a fetch two weeks before the account's last fetch, not before a booking months back", async () => {
         const { ids } = await setUpAccess();
         const db = t.vault.database;
-        const fetchedAt = (id: number) => (db.prepare("SELECT transactions_fetched_at AS f FROM accounts WHERE id = ?").get(id) as { f: string | null }).f;
+        const fetchedAt = (id: number) => (db.prepare("SELECT transactions_fetched_at AS f FROM account_sync_state WHERE account_id = ?").get(id) as { f: string | null } | undefined)?.f ?? null;
+        const setFetchedAt = (id: number, at: string) => db.prepare("UPDATE account_sync_state SET transactions_fetched_at = ? WHERE account_id = ?").run(at, id);
         const fromOf = () => fc.received.filter((r) => r.route === "transactions").at(-1)?.body.from as string | undefined;
         const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
 
@@ -326,19 +418,20 @@ describe("fetching", () => {
         const [first] = await waitFor((r) => r[0]?.status === "done");
         expect(fromOf()).toBeUndefined();
         expect(fetchedAt(ids.giro!)).toBe((first as unknown as { startedAt: string }).startedAt);
-        // Only the fetched account has a time
+        // Only the fetched account has a time, the other no row
         expect(fetchedAt(ids.savings!)).toBeNull();
+        expect(db.prepare("SELECT count(*) AS n FROM account_sync_state WHERE account_id = ?").get(ids.savings)).toEqual({ n: 0 });
 
         // A fetch three days ago: two weeks before it, not two weeks before May
-        db.prepare("UPDATE accounts SET transactions_fetched_at = ? WHERE id = ?").run(daysAgo(3), ids.giro);
+        setFetchedAt(ids.giro!, daysAgo(3));
         await api("POST", "/api/sync", { accountId: ids.giro });
         await waitFor((r) => r.filter((x) => x.status === "done").length === 2);
         expect(fromOf()).toBe(daysAgo(17).slice(0, 10));
-        expect(t.vault.database.prepare("SELECT count(*) AS n FROM transactions WHERE account_id = ?").get(ids.giro)).toEqual({ n: 1 });
+        expect(t.vault.database.prepare("SELECT count(*) AS n FROM transactions_full WHERE account_id = ?").get(ids.giro)).toEqual({ n: 1 });
 
         // A run that fails keeps the time, so the next one leaves no gap
         const before = daysAgo(40);
-        db.prepare("UPDATE accounts SET transactions_fetched_at = ? WHERE id = ?").run(before, ids.giro);
+        setFetchedAt(ids.giro!, before);
         fc.on("transactions", () => ({ status: 422, json: { error: "bank_error", message: "Abruf nicht möglich" } }));
         await api("POST", "/api/sync", { accountId: ids.giro });
         await waitFor((r) => r.some((x) => x.status === "error"));
@@ -346,7 +439,7 @@ describe("fetching", () => {
         expect(fromOf()).toBe(daysAgo(54).slice(0, 10));
     });
 
-    it("reaches back once to the day an account is to be fetched from again, then as usual", async () => {
+    it("reaches back once to the day an account is to be fetched from again, or as far as the bank allows, then as usual", async () => {
         const { ids } = await setUpAccess();
         const db = t.vault.database;
         const fromOf = () => fc.received.filter((r) => r.route === "transactions").at(-1)?.body.from as string | undefined;
@@ -356,20 +449,28 @@ describe("fetching", () => {
         await waitFor((r) => r[0]?.status === "done");
 
         // A day later than the usual start does not shorten it
-        db.prepare("UPDATE accounts SET transactions_fetched_at = ?, refetch_from = ? WHERE id = ?").run(daysAgo(3), daysAgo(10).slice(0, 10), ids.giro);
+        const setState = db.prepare("UPDATE account_sync_state SET transactions_fetched_at = ?, refetch = ? WHERE account_id = ?");
+        setState.run(daysAgo(3), daysAgo(10).slice(0, 10), ids.giro);
         await api("POST", "/api/sync", { accountId: ids.giro });
         await waitFor((r) => r.filter((x) => x.status === "done").length === 2);
         expect(fromOf()).toBe(daysAgo(17).slice(0, 10));
 
-        db.prepare("UPDATE accounts SET transactions_fetched_at = ?, refetch_from = '2026-01-15' WHERE id = ?").run(daysAgo(3), ids.giro);
+        setState.run(daysAgo(3), "2026-01-15", ids.giro);
         await api("POST", "/api/sync", { accountId: ids.giro });
         await waitFor((r) => r.filter((x) => x.status === "done").length === 3);
         expect(fromOf()).toBe("2026-01-15");
-        expect(db.prepare("SELECT refetch_from AS rf FROM accounts WHERE id = ?").get(ids.giro)).toEqual({ rf: null });
+        expect(db.prepare("SELECT refetch FROM account_sync_state WHERE account_id = ?").get(ids.giro)).toEqual({ refetch: null });
 
         await api("POST", "/api/sync", { accountId: ids.giro });
         await waitFor((r) => r.filter((x) => x.status === "done").length === 4);
         expect(fromOf()).not.toBe("2026-01-15");
+
+        // "all": once as far back as the bank allows
+        setState.run(daysAgo(3), "all", ids.giro);
+        await api("POST", "/api/sync", { accountId: ids.giro });
+        await waitFor((r) => r.filter((x) => x.status === "done").length === 5);
+        expect(fromOf()).toBeUndefined();
+        expect(db.prepare("SELECT refetch FROM account_sync_state WHERE account_id = ?").get(ids.giro)).toEqual({ refetch: null });
     });
 
     it("fetches an account whose bank changes bookings later from its oldest fetched booking, every time", async () => {
@@ -382,7 +483,7 @@ describe("fetching", () => {
         await waitFor((r) => r[0]?.status === "done");
         expect(fromOf()).toBeUndefined();
         // Bookings from an import before it do not move the start
-        db.prepare("INSERT INTO transactions (account_id, booking_date, amount, status, first_seen_at, source) VALUES (?, '2025-01-01', -100, 'booked', '2026-01-01', 'import')").run(ids.giro);
+        insertTestBooking(db, { account_id: ids.giro, booking_date: "2025-01-01", amount: -100, first_seen_at: "2026-01-01", source: "import" });
         await api("POST", "/api/sync", { accountId: ids.giro });
         await waitFor((r) => r.filter((x) => x.status === "done").length === 2);
         expect(fromOf()).toBe("2026-11-10");
@@ -390,7 +491,7 @@ describe("fetching", () => {
         await waitFor((r) => r.filter((x) => x.status === "done").length === 3);
         expect(fromOf()).toBe("2026-11-10");
         // Bookings with a bank reference are known by it
-        const fps = db.prepare("SELECT bank_reference AS ref, fingerprint AS fp FROM transactions WHERE account_id = ? AND source = 'bank'").all(ids.giro) as { ref: string; fp: string }[];
+        const fps = db.prepare("SELECT bank_reference AS ref, fingerprint AS fp FROM transactions_full WHERE account_id = ? AND source = 'bank'").all(ids.giro) as { ref: string; fp: string }[];
         expect(fps.filter((r) => r.fp.startsWith("r:")).map((r) => r.ref)).toEqual(["R-1"]);
         expect(fps).toHaveLength(4);
     });
@@ -402,7 +503,7 @@ describe("fetching", () => {
         await api("POST", "/api/sync", { accountId: ids.giro });
         await waitFor((r) => r[0]?.status === "done");
         const db = t.vault.database;
-        const stored = (db.prepare("SELECT id FROM transactions WHERE account_id = ?").get(ids.giro) as { id: number }).id;
+        const stored = (db.prepare("SELECT id FROM transactions_full WHERE account_id = ?").get(ids.giro) as { id: number }).id;
         const category = (await api<{ id: number }>("POST", "/api/categories", { name: "Rechnungen", parentId: null, icon: "tag", color: "blue" })).body.id;
         await api("PUT", "/api/transactions/category", { ids: [stored], categoryId: category });
 
@@ -412,7 +513,7 @@ describe("fetching", () => {
             await waitFor((r) => r.filter((x) => x.status === "done").length === runs);
         }
         const rows = db
-            .prepare("SELECT t.id, t.counterparty_name AS name, t.counterparty_iban AS iban, t.remittance, t.mandate_id AS mandate, tc.category_id AS category FROM transactions t LEFT JOIN transaction_categories tc ON tc.transaction_id = t.id WHERE t.account_id = ?")
+            .prepare("SELECT t.id, t.counterparty_name AS name, t.counterparty_iban AS iban, t.remittance, t.mandate_id AS mandate, tc.category_id AS category FROM transactions_full t LEFT JOIN transaction_categories tc ON tc.transaction_id = t.id WHERE t.account_id = ?")
             .all(ids.giro);
         expect(rows).toEqual([{ id: stored, name: "", iban: null, remittance: "Sammelbuchung mit 2 Posten", mandate: "", category }]);
     });
@@ -423,21 +524,21 @@ describe("fetching", () => {
         await api("POST", "/api/sync", { accountId: ids.giro });
         await waitFor((r) => r[0]?.status === "done");
         const db = t.vault.database;
-        const pendingId = (db.prepare("SELECT id FROM transactions WHERE status = 'pending'").get() as { id: number }).id;
+        const pendingId = (db.prepare("SELECT id FROM transactions_full WHERE status = 'pending'").get() as { id: number }).id;
         const category = (await api<{ id: number }>("POST", "/api/categories", { name: "Bargeld", parentId: null, icon: "tag", color: "green" })).body.id;
         await api("PUT", "/api/transactions/category", { ids: [pendingId], categoryId: category });
 
         giroTxs = [tx({ amount: -500, remittance: "Kontoentgelt", bookingDate: "2026-11-16" })];
         await api("POST", "/api/sync", { accountId: ids.giro });
         await waitFor((r) => r.filter((x) => x.status === "done").length === 2);
-        const categoryOf = (remittance: string) => (db.prepare("SELECT tc.category_id AS c FROM transactions t LEFT JOIN transaction_categories tc ON tc.transaction_id = t.id WHERE t.account_id = ? AND t.remittance = ?").get(ids.giro, remittance) as { c: number | null }).c;
+        const categoryOf = (remittance: string) => (db.prepare("SELECT tc.category_id AS c FROM transactions_full t LEFT JOIN transaction_categories tc ON tc.transaction_id = t.id WHERE t.account_id = ? AND t.remittance = ?").get(ids.giro, remittance) as { c: number | null }).c;
         expect(categoryOf("Kontoentgelt")).toBeNull();
 
         // The same payment, with more text once it is booked, does keep its category
         giroTxs = [tx({ amount: -500, status: "pending", remittance: "Automat Hauptstrasse", bookingDate: "2026-11-17", valueDate: null })];
         await api("POST", "/api/sync", { accountId: ids.giro });
         await waitFor((r) => r.filter((x) => x.status === "done").length === 3);
-        const next = (db.prepare("SELECT id FROM transactions WHERE status = 'pending'").get() as { id: number }).id;
+        const next = (db.prepare("SELECT id FROM transactions_full WHERE status = 'pending'").get() as { id: number }).id;
         await api("PUT", "/api/transactions/category", { ids: [next], categoryId: category });
         giroTxs = [tx({ amount: -500, remittance: "Automat Hauptstrasse 12", bookingDate: "2026-11-18" })];
         await api("POST", "/api/sync", { accountId: ids.giro });
@@ -470,12 +571,12 @@ describe("fetching", () => {
         await waitFor((r) => r[0]?.status === "done");
         const db = t.vault.database;
         const unreadOf = (user: number) =>
-            (db.prepare("SELECT t.counterparty_name AS name, t.status FROM transaction_unread u JOIN transactions t ON t.id = u.transaction_id WHERE u.user_id = ? ORDER BY t.id").all(user) as { name: string; status: string }[]).map((r) => `${r.name}:${r.status}`);
+            (db.prepare("SELECT t.counterparty_name AS name, t.status FROM transaction_unread u JOIN transactions_full t ON t.id = u.transaction_id WHERE u.user_id = ? ORDER BY t.id").all(user) as { name: string; status: string }[]).map((r) => `${r.name}:${r.status}`);
         expect(unreadOf(ben)).toEqual(["Muster GmbH:booked", "Stadtwerke:booked", "Anna:booked", "Kiosk:pending"]);
         expect((await api<{ total: number }>("GET", "/api/transactions/unread")).body.total).toBe(4);
 
         // Anna reads the pending booking; at the next fetch it is booked
-        const pendingId = (db.prepare("SELECT id FROM transactions WHERE status = 'pending'").get() as { id: number }).id;
+        const pendingId = (db.prepare("SELECT id FROM transactions_full WHERE status = 'pending'").get() as { id: number }).id;
         await api("POST", "/api/transactions/read", { ids: [pendingId] });
         giroTxs = [...giroTxs.slice(0, 3), tx({ amount: -990, counterpartyName: "Kiosk", bookingDate: "2026-11-16" }), tx({ amount: -300, counterpartyName: "Bäcker", bookingDate: "2026-11-16" })];
         await api("POST", "/api/sync", { accountId: ids.giro });

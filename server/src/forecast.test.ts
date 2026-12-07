@@ -1,6 +1,10 @@
+import { insertTestBooking } from "./testing/bookings.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addDaysIso, type ForecastResponse } from "@mbm/shared";
+import { createConnection } from "./services/bankaccess.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { makeBankAccount, setBankBalance } from "./testing/accounts.js";
+import { insertCounterLink, insertReturnLink } from "./services/linkstore.js";
 
 const TODAY = "2026-11-17";
 let t: TestApp;
@@ -28,8 +32,7 @@ const setIban = (id: number, iban: string) => db().prepare("UPDATE accounts SET 
 /** Columns not given take what a fetched booking without details has. */
 function book(accountId: number, date: string, amount: number, name: string, over: Record<string, string | number | null> = {}): number {
     const row: Record<string, string | number | null> = { account_id: accountId, booking_date: date, amount, counterparty_name: name, status: "booked", first_seen_at: `${date}T10:00:00.000Z`, source: "import", ...over };
-    const keys = Object.keys(row);
-    return Number(db().prepare(`INSERT INTO transactions (${keys.join(", ")}) VALUES (${keys.map(() => "?").join(", ")})`).run(...Object.values(row)).lastInsertRowid);
+    return insertTestBooking(db(), row);
 }
 const monthly = (accountId: number, day: string, amount: number, name: string, over: Record<string, string | number | null> = {}, months = ["2026-08", "2026-09", "2026-10", "2026-11"]) =>
     months.map((m) => book(accountId, `${m}-${day}`, amount, name, over));
@@ -51,8 +54,9 @@ describe("GET /api/stats/forecast", () => {
 
     it("leaves out settled bookings and their settling bookings", async () => {
         const wallet = await account("Wallet");
-        // A balance of the bank makes it an account that can settle
-        db().prepare("INSERT INTO balances (account_id, amount, currency, booked_at, fetched_at) VALUES (?, 100000, 'EUR', ?, ?)").run(wallet, TODAY, `${TODAY}T08:00:00Z`);
+        // A bank account with a balance of the bank can settle
+        makeBankAccount(db(), wallet);
+        setBankBalance(db(), wallet, 100000, TODAY);
         for (const id of monthly(wallet, "10", -4990, "STADTWERKE 4711", { creditor_id: "DE98ZZZ1", mandate_id: "M-1" })) expect((await api("POST", `/api/transactions/${id}/settle`, {})).status).toBe(200);
         expect(brief(await forecast())).toEqual([]);
     });
@@ -75,8 +79,8 @@ describe("GET /api/stats/forecast", () => {
         const giro = await account("Giro");
         const deleted = monthly(giro, "10", -4990, "Gelöscht");
         db().prepare("UPDATE transactions SET deleted_at = '2026-11-17T10:00:00Z' WHERE id = ?").run(deleted[1]!);
-        for (const id of monthly(giro, "11", -3000, "Zurück")) book(giro, "2026-11-12", 3000, "Zurück", { is_return: 1, return_of_id: id });
-        monthly(giro, "12", -100, "Saldo-Abgleich", { source: "manual" });
+        for (const id of monthly(giro, "11", -3000, "Zurück")) insertReturnLink(db(), book(giro, "2026-11-12", 3000, "Zurück", { is_return: 1 }), id);
+        monthly(giro, "12", -100, "Saldo-Abgleich", { source: "adjustment" });
         expect((await forecast()).items).toEqual([]);
     });
 
@@ -96,9 +100,9 @@ describe("GET /api/stats/forecast", () => {
         const giro = await account("Giro");
         const cash = await account("Bargeld");
         for (const id of monthly(giro, "10", -20000, "Automat")) {
-            const date = (db().prepare("SELECT booking_date AS d FROM transactions WHERE id = ?").get(id) as { d: string }).d;
-            const other = book(cash, date, 20000, "Giro", { source: "manual", counter_transaction_id: id });
-            db().prepare("UPDATE transactions SET counter_transaction_id = ? WHERE id = ?").run(other, id);
+            const date = (db().prepare("SELECT booking_date AS d FROM transactions_full WHERE id = ?").get(id) as { d: string }).d;
+            const other = book(cash, date, 20000, "Giro", { source: "manual" });
+            insertCounterLink(db(), { fromId: id, toId: other, created: false, origin: "user", ruleId: null });
         }
         expect((await forecast()).items).toEqual([]);
         expect(brief(await forecast(`account:${giro}`))).toEqual(["2026-12-10 -20000 Automat series"]);
@@ -149,8 +153,9 @@ describe("GET /api/stats/forecast", () => {
         expect(f.points.at(-1)!.balance).toBeCloseTo(f.start.balance + f.rest.total, -1);
 
         // As a bank account, fetched four days ago: these days are made up for
-        const conn = db().prepare("INSERT INTO bank_connections (name, bank_name, blz, fints_url, icon, color, created_at) VALUES ('B', 'B', '37050299', 'https://bank.example.invalid/fints', 'landmark', 'violet', '2026-01-01T00:00:00Z')").run().lastInsertRowid;
-        db().prepare("UPDATE accounts SET external_id = 'X1', connection_id = ?, transactions_fetched_at = ? WHERE id = ?").run(conn, new Date(2026, 10, 13, 8).toISOString(), giro);
+        const conn = createConnection(db(), { blz: "37050299", fintsUrl: "https://bank.example.invalid/fints", bankName: "B", color: "violet" }, null).id;
+        db().prepare("UPDATE accounts SET external_id = 'X1', connection_id = ?, opening_balance = NULL WHERE id = ?").run(conn, giro);
+        db().prepare("INSERT INTO account_sync_state (account_id, transactions_fetched_at) VALUES (?, ?)").run(giro, new Date(2026, 10, 13, 8).toISOString());
         const stale = await forecast();
         expect(stale.asOf).toBe("2026-11-13");
         expect(stale.rest.total / stale.rest.perDay).toBeCloseTo(34, 0);

@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { ConnectorTransaction, type PaypalTemplates, type Rule, type TransactionList } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
+import { createConnection, createPsd2Connection } from "./services/bankaccess.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
@@ -59,14 +60,10 @@ let banks = 0;
 function account(connector: "fints" | "enablebanking", kind: string, name: string): number {
     const fints = connector === "fints";
     banks++;
-    const known = fints ? undefined : (db().prepare("SELECT id FROM bank_connections WHERE connector = 'enablebanking'").get() as { id: number } | undefined);
-    const conn =
-        known?.id ??
-        Number(
-            db()
-                .prepare("INSERT INTO bank_connections (name, connector, bank_name, blz, fints_url, icon, color, created_at, aspsp, country) VALUES (?, ?, 'Bank', ?, ?, 'landmark', 'blue', ?, ?, ?)")
-                .run(name, connector, fints ? `1203${banks}000` : "", fints ? `https://bank${banks}.example/` : "", NOW, fints ? "" : "PayPal", fints ? "" : "DE").lastInsertRowid,
-        );
+    // The PayPal access exists once; a second PayPal account joins it
+    const conn = fints
+        ? createConnection(db(), { blz: "37050299", fintsUrl: `https://bank${banks}.example/`, bankName: "Bank", name }, null).id
+        : createPsd2Connection(db(), { aspsp: "PayPal", country: "DE", name }).id;
     return Number(
         db()
             .prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, created_at, accepts_counters) VALUES (?, ?, ?, ?, 'landmark', 'blue', 0, ?, ?)")
@@ -123,7 +120,7 @@ describe("G1: the boundary of a fetch", () => {
         const outside = rows.filter((x) => x.accountId === giro || x.accountId === card);
         // Only the bookings the banks sent, without a category, texts of rules or a counter booking
         expect(outside.map((x) => x.source)).toEqual(["bank", "bank", "bank"]);
-        expect(outside.every((x) => x.categoryId === null && !x.edits.counterparty && !x.edits.remittance && x.counterTransactionId === null)).toBe(true);
+        expect(outside.every((x) => x.categoryId === null && !x.edits.counterparty && !x.edits.remittance && x.counter === null)).toBe(true);
         // MBM adds nothing to the PayPal account either
         expect(rows.filter((x) => x.accountId === paypal).map((x) => x.source)).toEqual(["bank", "bank", "bank"]);
     });
@@ -132,10 +129,10 @@ describe("G1: the boundary of a fetch", () => {
         const paypal = account("enablebanking", "giro", "PayPal");
         const giro = account("fints", "giro", "Giro");
         const card = account("fints", "credit_card", "Karte");
-        const cash = Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, created_at) VALUES ('giro', 'Ziel', 'landmark', 'blue', 0, ?)").run(NOW).lastInsertRowid);
+        const cash = Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, opening_balance, created_at) VALUES ('giro', 'Ziel', 'landmark', 'blue', 0, 0, ?)").run(NOW).lastInsertRowid);
         await api("POST", "/api/rules", { name: "Lastschrift", query: "umsatzart:lastschrift", create: { accountId: cash } });
         fetchAll(paypal, giro, card);
-        const made = (await all()).filter((x) => x.counterRole === "created");
+        const made = (await all()).filter((x) => x.counter?.made === "self");
         expect(made.map((x) => x.accountId)).toEqual([cash]);
     });
 
@@ -173,21 +170,21 @@ describe("G1: the boundary of a fetch", () => {
             const rows = await all();
             const name = new Map([[pp1, "PayPal"], [pp2, "PayPal 2"], [giro, "Giro"], [card1, "Karte"], [card2, "Karte 2"]]);
             return rows
-                .filter((x) => x.counterTransactionId !== null && x.counterRole !== "created" && (x.amount < 0 || x.accountId !== giro))
+                .filter((x) => x.counter !== null && x.counter.made !== "self" && (x.amount < 0 || x.accountId !== giro))
                 .map((x) => {
-                    const other = rows.find((o) => o.id === x.counterTransactionId)!;
-                    return `${name.get(x.accountId)} ${x.amount} → ${name.get(other.accountId)} ${other.amount} ${other.counterRole}`;
+                    const other = rows.find((o) => o.id === x.counter!.transactionId)!;
+                    return `${name.get(x.accountId)} ${x.amount} → ${name.get(other.accountId)} ${other.amount} ${other.counter!.made ?? "linked"}`;
                 })
                 .sort();
         };
         const drafts = await run(true);
         expect(drafts).toEqual(
             [
-                "Giro -2500 → PayPal 2500 created",
-                "Giro -1700 → PayPal 2 1700 created",
-                "Karte -800 → PayPal 800 created",
-                "Karte 300 → PayPal -300 created",
-                "Karte 2 -400 → PayPal 2 400 created",
+                "Giro -2500 → PayPal 2500 self",
+                "Giro -1700 → PayPal 2 1700 self",
+                "Karte -800 → PayPal 800 self",
+                "Karte 300 → PayPal -300 self",
+                "Karte 2 -400 → PayPal 2 400 self",
                 "PayPal -1000 → Giro 1000 linked",
             ].sort(),
         );

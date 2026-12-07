@@ -4,23 +4,12 @@
 
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
-import { deleteTransaction } from "./transactions.js";
+import { readBookings, type Booking } from "./bookingview.js";
+import { insertReturnLink, returnedBy, returnOf } from "./linkstore.js";
+import { deleteBooking } from "./transactions.js";
 
 /** SEPA allows refunds of unauthorized debits for 13 months; a little more for late bookings. */
 const MAX_DAYS = 400;
-
-interface LinkRow {
-    id: number;
-    amount: number;
-    booking_date: string;
-    reference: string;
-    mandate_id: string;
-    creditor_id: string;
-    counterparty_iban: string | null;
-}
-
-// Amount and day as the bank sent them: what the user changed does not part a return from its booking
-const COLUMNS = "id, COALESCE(original_amount, amount) AS amount, COALESCE(original_booking_date, booking_date) AS booking_date, reference, mandate_id, creditor_id, counterparty_iban";
 
 export const cleanIban = (iban: string | null | undefined): string => (iban ?? "").replace(/\s/g, "").toUpperCase();
 
@@ -36,34 +25,42 @@ const knownRef = (s: string): string => {
  * no part.
  */
 export function linkReturns(db: Db, accountId: number): number[] {
-    const open = db
-        .prepare(`SELECT ${COLUMNS} FROM transactions WHERE account_id = ? AND is_return = 1 AND return_of_id IS NULL AND status = 'booked' AND amount != 0 AND deleted_at IS NULL ORDER BY booking_date, id`)
-        .all(accountId) as LinkRow[];
+    const open = readBookings(
+        db,
+        { where: `t.account_id = ? AND t.is_return = 1 AND ${returnOf("t")} IS NULL AND t.status = 'booked' AND t.amount != 0 AND t.deleted_at IS NULL`, order: "t.record_date, t.id" },
+        accountId,
+    );
     if (!open.length) return [];
     const own = cleanIban((db.prepare("SELECT iban FROM accounts WHERE id = ?").get(accountId) as { iban: string | null } | undefined)?.iban);
-    const originals = db.prepare(
-        `SELECT ${COLUMNS} FROM transactions o
-         WHERE o.account_id = ? AND COALESCE(o.original_amount, o.amount) = ? AND o.status = 'booked' AND o.is_return = 0 AND o.source != 'manual' AND o.deleted_at IS NULL
-           AND COALESCE(o.original_booking_date, o.booking_date) BETWEEN date(?, '-${MAX_DAYS} days') AND ?
-           AND NOT EXISTS (SELECT 1 FROM transactions r WHERE r.return_of_id = o.id AND r.deleted_at IS NULL)
-         ORDER BY COALESCE(o.original_booking_date, o.booking_date) DESC, o.id DESC`,
-    );
-    const link = db.prepare("UPDATE transactions SET return_of_id = ? WHERE id = ?");
-    const matches: ((r: LinkRow, o: LinkRow) => boolean)[] = [
+    // Amount and day as the source delivered them: what the user changed does not part a return from its booking
+    const originals = (r: Booking): Booking[] =>
+        readBookings(
+            db,
+            {
+                where: `t.account_id = ? AND t.record_amount = ? AND t.status = 'booked' AND t.is_return = 0 AND t.source IN ('bank', 'import') AND t.deleted_at IS NULL
+                    AND t.record_date BETWEEN date(?, '-${MAX_DAYS} days') AND ? AND ${returnedBy("t")} IS NULL`,
+                order: "t.record_date DESC, t.id DESC",
+            },
+            accountId,
+            -r.recordAmount,
+            r.recordDate,
+            r.recordDate,
+        );
+    const matches: ((r: Booking, o: Booking) => boolean)[] = [
         (r, o) => !!knownRef(r.reference) && knownRef(r.reference) === knownRef(o.reference),
-        (r, o) => !!r.mandate_id && !!r.creditor_id && r.mandate_id === o.mandate_id && r.creditor_id === o.creditor_id,
+        (r, o) => !!r.mandateId && !!r.creditorId && r.mandateId === o.mandateId && r.creditorId === o.creditorId,
         (r, o) => {
-            const iban = cleanIban(r.counterparty_iban);
-            return !!iban && iban !== own && iban === cleanIban(o.counterparty_iban);
+            const iban = cleanIban(r.counterpartyIban);
+            return !!iban && iban !== own && iban === cleanIban(o.counterpartyIban);
         },
     ];
     const linked = new Set<number>();
     for (const same of matches) {
         for (const r of open) {
             if (linked.has(r.id)) continue;
-            const original = (originals.all(accountId, -r.amount, r.booking_date, r.booking_date) as LinkRow[]).find((o) => same(r, o));
+            const original = originals(r).find((o) => same(r, o));
             if (!original) continue;
-            link.run(original.id, r.id);
+            insertReturnLink(db, r.id, original.id);
             linked.add(r.id);
         }
     }
@@ -75,7 +72,7 @@ export function inheritReturnCategories(db: Db, returnIds: readonly number[]): v
     const inherit = db.prepare(
         `INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id)
          SELECT r.id, c.category_id, -c.amount, 'auto', NULL
-         FROM transactions r JOIN transaction_categories c ON c.transaction_id = r.return_of_id
+         FROM transactions r JOIN transaction_categories c ON c.transaction_id = ${returnOf("r")}
          WHERE r.id = ? AND NOT EXISTS (SELECT 1 FROM transaction_categories x WHERE x.transaction_id = r.id)`,
     );
     for (const id of returnIds) inherit.run(id);
@@ -88,17 +85,18 @@ export function inheritReturnCategories(db: Db, returnIds: readonly number[]): v
  */
 export function dropCountersOfReturns(db: Db, returnIds: readonly number[]): number {
     const find = db.prepare(
-        `SELECT o.id, c.id AS counter_id, c.account_id, c.counter_edited
-         FROM transactions r JOIN transactions o ON o.id = r.return_of_id
-         JOIN transactions c ON c.id = o.counter_transaction_id AND c.counter_created = 1 AND c.counter_transaction_id = o.id
-         WHERE r.id = ? AND r.deleted_at IS NULL AND o.deleted_at IS NULL AND c.deleted_at IS NULL`,
+        `SELECT o.id, c.id AS counter_id, c.account_id, cl.edited AS counter_edited
+         FROM transaction_links rl JOIN transactions r ON r.id = rl.from_id JOIN transactions o ON o.id = rl.to_id
+         JOIN transaction_links cl ON cl.kind = 'counter' AND cl.to_id = o.id AND cl.created = 1
+         JOIN transactions c ON c.id = cl.from_id
+         WHERE rl.kind = 'return' AND r.id = ? AND r.deleted_at IS NULL AND o.deleted_at IS NULL AND c.deleted_at IS NULL`,
     );
     const note = db.prepare("UPDATE transactions SET counter_dropped_at = ?, counter_dropped_account_id = ? WHERE id = ?");
     let dropped = 0;
     for (const id of returnIds) {
         const row = find.get(id) as { id: number; counter_id: number; account_id: number; counter_edited: number } | undefined;
         if (!row || row.counter_edited === 1) continue;
-        deleteTransaction(db, row.counter_id);
+        deleteBooking(db, row.counter_id);
         note.run(nowIso(), row.account_id, row.id);
         dropped++;
     }

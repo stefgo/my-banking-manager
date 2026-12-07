@@ -24,13 +24,13 @@ const preview = async (mode: "empty" | "all" = "empty", ruleId?: number) => (awa
 const apply = (plan: RulePreview, mode: "empty" | "all", deviations: object[] = [], ruleId?: number) => api<{ changed: number }>("POST", "/api/rules/apply", { mode, planHash: plan.planHash, deviations, ruleId });
 const addRule = async (body: object) => (await api<Rule>("POST", "/api/rules", body)).body;
 const spotify = { query: "zweck:einkauf", extracts: [{ id: "s", input: { field: "remittance" }, type: "pattern", pattern: "Einkauf bei {h}" }], edits: [{ op: "set", field: "counterparty", value: "{h:titel}" }] };
-const bankColumns = () => t.vault.database.prepare("SELECT id, counterparty_name, ultimate_party, counterparty_iban, remittance, amount, booking_date, status, reference FROM transactions ORDER BY id").all();
+const bankColumns = () => t.vault.database.prepare("SELECT id, counterparty_name, ultimate_party, counterparty_iban, remittance, amount, booking_date, status, reference FROM transactions_full ORDER BY id").all();
 
 beforeEach(async () => {
     t = await createTestApp();
     ({ api } = await setUpSignedIn(t));
     const db = t.vault.database;
-    accountId = Number(db.prepare("INSERT INTO accounts (kind, name, icon, color, position, created_at, iban) VALUES ('giro', 'Giro', 'landmark', 'blue', 0, '2026-01-01T00:00:00Z', ?)").run(OWN).lastInsertRowid);
+    accountId = Number(db.prepare("INSERT INTO accounts (kind, name, icon, color, position, opening_balance, created_at, iban) VALUES ('giro', 'Giro', 'landmark', 'blue', 0, 0, '2026-01-01T00:00:00Z', ?)").run(OWN).lastInsertRowid);
     cat = (await api<{ id: number }>("POST", "/api/categories", { name: "Abos", parentId: null, icon: "coffee", color: "orange" })).body.id;
     other = (await api<{ id: number }>("POST", "/api/categories", { name: "Reisen", parentId: null, icon: "coffee", color: "blue" })).body.id;
 });
@@ -59,7 +59,8 @@ describe("rules on new bookings", () => {
         await addRule({ query: "zweck:einkauf", categoryId: cat, edits: [{ op: "set", field: "remittance", value: "Neu" }] });
         fetched([bank({ status: "pending", valueDate: null })]);
         const again = await one();
-        expect(again.id).not.toBe(pending.id);
+        // The same booking, with the bank's new record
+        expect(again.id).toBe(pending.id);
         expect(again).toMatchObject({ categoryId: null, edits: { counterparty: { value: "Von Hand", source: "manual" }, remittance: null } });
     });
 
@@ -302,12 +303,14 @@ describe("own values", () => {
         expect(after.edits).toMatchObject({ counterparty: null, remittance: { value: "Bleibt" } });
     });
 
-    it("keeps a rule with text actions when its category is deleted", async () => {
+    it("keeps a rule with text actions when its category is deleted, and switches one without any action off", async () => {
         const keeps = await addRule({ ...spotify, categoryId: cat });
-        const goes = await addRule({ query: "zweck:x", categoryId: cat });
+        const off = await addRule({ query: "zweck:x", categoryId: cat });
         await api("DELETE", `/api/categories/${cat}`);
         const rules = (await api<Rule[]>("GET", "/api/rules")).body;
-        expect(rules.map((r) => [r.id, r.categoryId])).toEqual([[keeps.id, null]]);
-        expect(goes.id).not.toBe(keeps.id);
+        expect(rules.map((r) => [r.id, r.categoryId, r.active])).toEqual([
+            [keeps.id, null, true],
+            [off.id, null, false],
+        ]);
     });
 });

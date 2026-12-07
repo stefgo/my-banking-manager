@@ -11,7 +11,9 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit --customConditions development",
-    "paypal-info": "tsx --tsconfig tsconfig.dev.json --conditions=development src/tools/paypal-info.ts"
+    "paypal-info": "tsx --tsconfig tsconfig.dev.json --conditions=development src/tools/paypal-info.ts",
+    "db-check": "tsx --tsconfig tsconfig.dev.json --conditions=development src/tools/db-check.ts",
+    "db-compare": "tsx --tsconfig tsconfig.dev.json --conditions=development src/tools/db-compare.ts"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",

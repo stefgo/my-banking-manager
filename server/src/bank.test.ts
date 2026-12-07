@@ -53,11 +53,14 @@ describe("bank directory and connections", () => {
     });
 
     it("checks the bank and returns the existing connection for the same address", async () => {
-        const a = await api<{ id: number; name: string; bic: string; myLogin: unknown }>("POST", "/api/bank-connections", { blz: BLZ, fintsUrl: URL_ });
-        expect(a.body).toMatchObject({ name: "Kreissparkasse Köln", bic: "COKSDE33XXX", myLogin: null });
+        const a = await api<{ id: number; name: string; myLogin: unknown }>("POST", "/api/bank-connections", { blz: BLZ, fintsUrl: URL_ });
+        expect(a.body).toMatchObject({ name: "Kreissparkasse Köln", kind: "fints", fints: { blz: BLZ, fintsUrl: URL_, bic: "COKSDE33XXX" }, myLogin: null });
         const b = await api<{ id: number }>("POST", "/api/bank-connections", { blz: BLZ, fintsUrl: URL_ });
         expect(b.body.id).toBe(a.body.id);
         expect(fc.received.filter((r) => r.route === "checkBank")[0]?.body).toEqual({ bank: { blz: BLZ, url: URL_ } });
+        // One row in the table of its connector, none in the other
+        expect(t.vault.database.prepare("SELECT connection_id AS id, blz, fints_url AS url, bic FROM fints_connections").all()).toEqual([{ id: a.body.id, blz: BLZ, url: URL_, bic: "COKSDE33XXX" }]);
+        expect(t.vault.database.prepare("SELECT count(*) AS n FROM psd2_connections").get()).toEqual({ n: 0 });
     });
 
     it("reports an unreachable connector", async () => {
@@ -84,15 +87,15 @@ describe("own login", () => {
         });
         const res = await api<{ status: string }>("POST", `/api/bank-connections/${id}/login/accounts`);
         expect(res.body.status).toBe("done");
-        const list = await api<{ myLogin: { tanMethod: { name: string }; status: string } }[]>("GET", "/api/bank-connections");
-        expect(list.body[0]?.myLogin).toMatchObject({ tanMethod: { id: "923", name: "pushTAN 2.0" }, status: "setup" });
+        const list = await api<{ myLogin: unknown }[]>("GET", "/api/bank-connections");
+        expect(list.body[0]?.myLogin).toMatchObject({ kind: "fints", fints: { tanMethod: { id: "923", name: "pushTAN 2.0" } }, status: "setup" });
     });
 
     it("never stores a PIN that should not be stored, not even sealed", async () => {
         const created = await api<{ id: number }>("POST", "/api/bank-connections", { blz: BLZ, fintsUrl: URL_ });
         const id = created.body.id;
-        const set = await api<{ login: { savePin: boolean } }>("PUT", `/api/bank-connections/${id}/login`, { loginName: "anna1234567", pin: PIN, savePin: false });
-        expect(set.body.login.savePin).toBe(false);
+        const set = await api<{ login: { fints: { savePin: boolean } } }>("PUT", `/api/bank-connections/${id}/login`, { loginName: "anna1234567", pin: PIN, savePin: false });
+        expect(set.body.login.fints.savePin).toBe(false);
         expect(fc.received.find((r) => r.route === "tanMethods")!.body.login.pin).toBe(PIN);
         await api("PUT", `/api/bank-connections/${id}/login/tan-method`, { tanMethod: "923" });
 
@@ -187,10 +190,10 @@ describe("taking over accounts", () => {
         const [giroId, savingsId] = body.created as [number, number];
         expect((await api("POST", `/api/bank-connections/${id}/accounts`, { accounts: [], ignore: ["nope"] })).status).toBe(404);
 
-        t.vault.database.prepare("UPDATE accounts SET transactions_fetched_at = '2026-11-20T10:00:00.000Z' WHERE id = ?").run(giroId);
+        t.vault.database.prepare("INSERT INTO account_sync_state (account_id, transactions_fetched_at) VALUES (?, '2026-11-20T10:00:00.000Z')").run(giroId);
         expect((await api("POST", `/api/accounts/${giroId}/detach`, { mode: "keep" })).status).toBe(200);
         // Attached again later, its next fetch starts from its newest booking
-        expect(t.vault.database.prepare("SELECT transactions_fetched_at AS f FROM accounts WHERE id = ?").get(giroId)).toEqual({ f: null });
+        expect(t.vault.database.prepare("SELECT transactions_fetched_at AS f FROM account_sync_state WHERE account_id = ?").get(giroId)).toEqual({ f: null });
         expect((await api("POST", `/api/accounts/${savingsId}/detach`, { mode: "delete" })).status).toBe(200);
         const accounts = (await api<{ id: number; kind: string; connectionId: number | null }[]>("GET", "/api/accounts")).body;
         expect(accounts.find((a) => a.id === giroId)).toMatchObject({ kind: "giro", connectionId: null });
@@ -228,6 +231,7 @@ describe("taking over accounts", () => {
         const accounts = await api<{ id: number; kind: string; connectionId: null }[]>("GET", "/api/accounts");
         expect(accounts.body.find((a) => a.id === body.created[0])).toMatchObject({ kind: "giro", connectionId: null });
         expect((await api<unknown[]>("GET", "/api/bank-connections")).body).toEqual([]);
+        expect(t.vault.database.prepare("SELECT count(*) AS n FROM fints_connections").get()).toEqual({ n: 0 });
     });
 });
 

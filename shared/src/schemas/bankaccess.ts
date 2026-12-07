@@ -27,44 +27,78 @@ export const FintsUrl = z.string().trim().url("Bitte eine Adresse wie https://â€
 /** consent_needed: PSD2 approval missing, ended or revoked; the user approves again at the bank. */
 export const BankLoginStatus = z.enum(["setup", "ready", "credentials_lost", "pin_wrong", "error", "consent_needed"]);
 
-export const BankLogin = z.object({
+/** What every login has, whatever its connector. */
+const LoginCommon = {
     id: Id,
     loginHint: z.string(),
     status: BankLoginStatus,
-    tanMethod: z.object({ id: z.string(), name: z.string() }).nullable(),
-    tanMedium: z.string().nullable(),
-    savePin: z.boolean(),
     lastSyncAt: Timestamp.nullable(),
     lastError: z.string().nullable(),
-    /** PSD2: when the last approval at the bank ends; null for FinTS and before the first approval. */
-    consentUntil: Timestamp.nullable(),
-    /** PSD2: per account taken over, when the approval that reaches it ends (one access may hold several approvals). */
-    accountConsents: z.array(z.object({ accountId: Id, until: Timestamp })),
+};
+
+/** A login at a FinTS access: login name and PIN, a TAN method. */
+export const BankLoginFints = z.object({
+    ...LoginCommon,
+    kind: z.literal("fints"),
+    fints: z.object({
+        tanMethod: z.object({ id: z.string(), name: z.string() }).nullable(),
+        tanMedium: z.string().nullable(),
+        savePin: z.boolean(),
+    }),
 });
+
+/** A login at a PSD2 access: the own Enable Banking application and its approvals at the bank. */
+export const BankLoginPsd2 = z.object({
+    ...LoginCommon,
+    kind: z.literal("psd2"),
+    psd2: z.object({
+        consentUntil: Timestamp.nullable().describe("When the last approval at the bank ends; null before the first approval"),
+        accountConsents: z.array(z.object({ accountId: Id, until: Timestamp })).describe("Per account taken over, when the approval that reaches it ends (one access may hold several approvals)"),
+    }),
+});
+
+export type BankLoginFints = z.infer<typeof BankLoginFints>;
+export type BankLoginPsd2 = z.infer<typeof BankLoginPsd2>;
+/** The approvals of a PSD2 login at the bank. */
+export type Psd2Approvals = BankLoginPsd2["psd2"];
+
+export const BankLogin = z.discriminatedUnion("kind", [BankLoginFints, BankLoginPsd2]);
 export type BankLogin = z.infer<typeof BankLogin>;
 
 /** fints: FinTS with login name and PIN; psd2: through Enable Banking with an approval at the bank. */
 export const BankConnectionKind = z.enum(["fints", "psd2"]);
 export type BankConnectionKind = z.infer<typeof BankConnectionKind>;
 
-export const BankConnection = z.object({
+/** What a FinTS access needs: bank code, FinTS address and, from the bank directory, the BIC. */
+export const FintsBank = z.object({ blz: z.string(), fintsUrl: z.string(), bic: z.string().nullable() });
+export type FintsBank = z.infer<typeof FintsBank>;
+
+/** What every access has, whatever its connector. */
+const ConnectionCommon = {
     id: Id,
-    kind: BankConnectionKind,
     name: z.string(),
     bankName: z.string(),
-    blz: z.string(),
-    bic: z.string().nullable(),
-    fintsUrl: z.string(),
-    /** PSD2: the bank as Enable Banking names it; null for FinTS (blz and fintsUrl are then empty for PSD2). */
-    psd2: Psd2Bank.nullable(),
     icon: IconKeySchema,
     color: ColorKeySchema,
-    /** The signed-in user's login; null if they have none yet. */
-    myLogin: BankLogin.nullable(),
     /** Logins of other users: only name and status. */
     otherLogins: z.array(z.object({ userName: z.string(), status: BankLoginStatus })),
     accountCount: z.number().int(),
-});
+};
+
+export const BankConnection = z.discriminatedUnion("kind", [
+    z.object({
+        ...ConnectionCommon,
+        kind: z.literal("fints"),
+        fints: FintsBank,
+        myLogin: BankLoginFints.nullable().describe("The signed-in user's login; null if they have none yet"),
+    }),
+    z.object({
+        ...ConnectionCommon,
+        kind: z.literal("psd2"),
+        psd2: Psd2Bank.describe("The bank as Enable Banking names it"),
+        myLogin: BankLoginPsd2.nullable().describe("The signed-in user's login; null if they have none yet"),
+    }),
+]);
 export type BankConnection = z.infer<typeof BankConnection>;
 
 export const CreateConnectionRequest = z.object({
@@ -187,7 +221,7 @@ export const CompleteConsentRequest = z.object({
     code: z.string().min(1).max(2_000),
 });
 /** The access after the approval; `newAccounts`: accounts of the approval not taken over or hidden yet. */
-export const CompleteConsentResponse = BankConnection.extend({ newAccounts: z.number().int() });
+export const CompleteConsentResponse = z.intersection(BankConnection, z.object({ newAccounts: z.number().int() }));
 
 export const BankOperationParam = z.object({ id: z.string().uuid() });
 export const BankTanRequest = z.object({ tan: z.string().trim().min(1).max(64) });
@@ -232,6 +266,8 @@ export const SyncRun = z.object({
     ordersMessage: z.string().nullable(),
     /** PSD2: bookings left out because their currency differs from the account's. */
     foreignCurrency: z.number().int(),
+    /** Accounts that had a balance of the bank before but got none from this run; their balance stays the older one. */
+    noBalanceAccounts: z.array(Id),
     /** Error code ("pin_required", "pin_wrong", "consent_expired", "bank_error", â€¦) and text, if the run failed. */
     error: z.string().nullable(),
     message: z.string().nullable(),

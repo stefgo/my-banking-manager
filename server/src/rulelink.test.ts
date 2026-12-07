@@ -16,7 +16,7 @@ let visa: number;
 
 const db = () => t.vault.database;
 const account = (name: string, iban: string | null) =>
-    Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, created_at, iban) VALUES ('giro', ?, 'landmark', 'blue', 0, '2026-01-01T00:00:00Z', ?)").run(name, iban).lastInsertRowid);
+    Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, opening_balance, created_at, iban) VALUES ('giro', ?, 'landmark', 'blue', 0, 0, '2026-01-01T00:00:00Z', ?)").run(name, iban).lastInsertRowid);
 const bank = (over: Record<string, unknown>) => ({
     valueDate: over.bookingDate, currency: "EUR", status: "booked", counterpartyName: "X", ultimateParty: "", counterpartyIban: null, counterpartyBic: null, remittance: "", endToEndId: null,
     mandateId: null, creditorId: null, bookingText: "", bankReference: null, isReturn: false, returnReason: "", ...over,
@@ -27,7 +27,7 @@ const settle = (over: Record<string, unknown> = {}) => bank({ bookingDate: "2026
 const credit = (over: Record<string, unknown> = {}) => bank({ bookingDate: "2026-11-12", amount: 81240, counterpartyName: "Ausgleich", remittance: "Zahlung erhalten", ...over });
 const all = async (q = "") => (await api<TransactionList>("GET", `/api/transactions?scope=all&range=all${q ? `&q=${encodeURIComponent(q)}` : ""}`)).body.items.sort((a, b) => a.id - b.id);
 const on = async (accountId: number) => (await all()).filter((x) => x.accountId === accountId);
-const pairs = async () => (await all()).filter((x) => x.counterTransactionId !== null && x.id < x.counterTransactionId).map((x) => [x.id, x.counterTransactionId]);
+const pairs = async () => (await all()).filter((x) => x.counter !== null && x.id < x.counter.transactionId).map((x) => [x.id, x.counter!.transactionId]);
 const addRule = async (body: object) => {
     const r = await api<Rule>("POST", "/api/rules", body);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
@@ -76,8 +76,8 @@ describe("at the fetch", () => {
         if (order !== "giro first") fetched(giro, [settle()]);
         const [a] = await on(giro);
         const [b] = await on(visa);
-        expect(a).toMatchObject({ counterTransactionId: b!.id, counterAccountId: visa, counterAuto: true, counterRule: { id: rule.id, name: "Kartenabrechnung" }, categoryId: null, unread: true });
-        expect(b).toMatchObject({ counterTransactionId: a!.id, counterRule: { id: rule.id } });
+        expect(a).toMatchObject({ counter: { transactionId: b!.id, accountId: visa, made: null, origin: "rule", rule: { id: rule.id, name: "Kartenabrechnung" } }, categoryId: null, unread: true });
+        expect(b).toMatchObject({ counter: { transactionId: a!.id, rule: { id: rule.id } } });
         expect(await all("ist:autoverknüpft")).toHaveLength(2);
     });
 
@@ -95,7 +95,7 @@ describe("at the fetch", () => {
         ]);
         const [rewe, , refund] = await on(giro);
         expect(await pairs()).toEqual([[rewe!.id, refund!.id]]);
-        expect(refund).toMatchObject({ counterAccountId: giro });
+        expect(refund).toMatchObject({ counter: { accountId: giro } });
     });
 
     it("leaves out the rule when the value it extracts is missing, so the next one wins", async () => {
@@ -132,7 +132,7 @@ describe("at the fetch", () => {
         await api("PATCH", `/api/transactions/${a!.id}`, { bookingDate: "2026-12-30" });
         fetched(visa, [credit({ amount: 81239 }), credit({ bookingDate: "2026-11-13", amount: 81240 })]);
         expect(await pairs()).toHaveLength(1);
-        expect((await on(visa)).find((x) => x.counterTransactionId)).toMatchObject({ amount: 81240 });
+        expect((await on(visa)).find((x) => x.counter !== null)).toMatchObject({ amount: 81240 });
     });
 
     it("lets a rule further up win and leaves the fixed features first", async () => {
@@ -149,7 +149,7 @@ describe("at the fetch", () => {
         fetched(giro, [bank({ bookingDate: "2026-11-20", amount: -1000, counterpartyName: "Tagesgeld", counterpartyIban: SAVINGS })]);
         fetched(savings, [bank({ bookingDate: "2026-11-20", amount: 1000, counterpartyName: "Giro" })]);
         const moved = (await on(savings))[0]!;
-        expect(moved).toMatchObject({ counterAuto: true, counterRule: null });
+        expect(moved).toMatchObject({ counter: { origin: "auto", rule: null } });
     });
 
     it("keeps a pair when its rule goes, and links no pair again that was taken apart", async () => {
@@ -158,13 +158,13 @@ describe("at the fetch", () => {
         fetched(visa, [credit()]);
         const [a] = await on(giro);
         await api("DELETE", `/api/rules/${rule.id}`);
-        expect((await on(giro))[0]).toMatchObject({ counterTransactionId: expect.any(Number), counterAuto: true, counterRule: null });
+        expect((await on(giro))[0]).toMatchObject({ counter: { transactionId: expect.any(Number), origin: "rule", rule: null } });
         await addRule(card);
         await api("DELETE", `/api/transactions/${a!.id}/counter?mode=keep`);
         fetched(giro, [settle()]);
         fetched(visa, [credit()]);
         expect(await pairs()).toEqual([]);
-        expect((await on(giro))[0]).toMatchObject({ counterRule: null, counterAuto: false });
+        expect((await on(giro))[0]).toMatchObject({ counter: null });
     });
 });
 
@@ -195,7 +195,7 @@ describe("trying and running a rule", () => {
         ]);
         expect((await apply(plan, [{ key: plan.items[1]!.key, field: "counter", selected: true }], rule.id)).status).toBe(400);
         expect((await apply(plan, [], rule.id)).body).toEqual({ changed: 1 });
-        expect((await all()).find((x) => x.id === settlement!.id)).toMatchObject({ counterTransactionId: first!.id, counterRule: { id: rule.id } });
+        expect((await all()).find((x) => x.id === settlement!.id)).toMatchObject({ counter: { transactionId: first!.id, origin: "rule", rule: { id: rule.id } } });
         // Linked bookings are left alone afterwards
         expect((await preview(rule.id)).items.map((i) => i.transactionId)).toEqual([october!.id]);
     });

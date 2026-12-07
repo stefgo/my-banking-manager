@@ -4,6 +4,7 @@ import { nowIso } from "../db/database.js";
 import { badRequest, conflict, HttpError, notFound } from "../http/errors.js";
 import { accountInfoValues, readAccountInfo, type AccountInfoColumns } from "./info.js";
 import { accountSections, unprovenByAccount } from "./reconcile.js";
+import { releaseRuleRefs } from "./rulestore.js";
 
 // ---------- Groups ----------
 
@@ -123,11 +124,10 @@ export function deleteGroup(db: Db, id: number): void {
     const parentOrder = siblings(db, row.parent_id);
     const at = parentOrder.findIndex((n) => n.kind === "group" && n.id === id);
     const content = siblings(db, id);
+    // While the content is still in the group
+    releaseRuleRefs(db, { groups: [id] });
     parentOrder.splice(at, 1, ...content);
     renumber(db, row.parent_id, parentOrder);
-    const ruleAccount = db.prepare("INSERT OR IGNORE INTO rule_accounts (rule_id, account_id) SELECT rule_id, ? FROM rule_groups WHERE group_id = ?");
-    const ruleGroup = db.prepare("INSERT OR IGNORE INTO rule_groups (rule_id, group_id) SELECT rule_id, ? FROM rule_groups WHERE group_id = ?");
-    for (const n of content) (n.kind === "group" ? ruleGroup : ruleAccount).run(n.id, id);
     db.prepare("DELETE FROM account_groups WHERE id = ?").run(id);
 }
 
@@ -174,6 +174,7 @@ interface AccountRow extends AccountInfoColumns {
     closed_on: string | null;
     iban: string | null;
     card_number: string | null;
+    currency: string;
     opening_balance: number | null;
     created_at: string;
     accepts_counters: number;
@@ -201,28 +202,31 @@ export function requireCounterTarget(db: Db, id: number): AccountRow {
     return row;
 }
 
-/**
- * Before accounts go: rules that book counter bookings in them lose that action, and a rule left
- * without any action is switched off.
- */
-export function forgetCounterTargets(db: Db, accountIds: readonly number[]): void {
-    if (!accountIds.length) return;
-    const ids = JSON.stringify(accountIds);
-    db.prepare(
-        "UPDATE rules SET active = 0 WHERE create_account_id IN (SELECT value FROM json_each(?)) AND category_id IS NULL AND edits = '[]' AND link_query IS NULL",
-    ).run(ids);
-    db.prepare("UPDATE rules SET create_account_id = NULL WHERE create_account_id IN (SELECT value FROM json_each(?))").run(ids);
-}
-
+// The balance is read, not kept (migration 0044): a bank account's is the newest balance of the bank
+// plus its pending bookings, an offline account's the opening balance plus its bookings. What the
+// bank booked after its newest balance (first seen later, by a fetch without a balance) is not in
+// it until a fetch brings a balance again; `later_*` counts it for the hint at the account.
 const ACCOUNT_SELECT = `
-    SELECT a.*,
-        COALESCE(a.opening_balance, 0) + COALESCE((SELECT SUM(t.amount) FROM transactions t WHERE t.account_id = a.id AND t.deleted_at IS NULL), 0) AS balance,
-        COALESCE((SELECT SUM(t.amount) FROM transactions t WHERE t.account_id = a.id AND t.status = 'pending' AND t.deleted_at IS NULL), 0) AS pending_sum,
-        (SELECT count(*) FROM transactions t WHERE t.account_id = a.id AND t.status = 'pending' AND t.deleted_at IS NULL) AS pending_count,
-        (SELECT count(*) FROM transactions t WHERE t.account_id = a.id AND t.deleted_at IS NULL) AS tx_count
-    FROM accounts a`;
+    SELECT a.*, b.balance, b.pending_sum, b.pending_count, b.transaction_count AS tx_count,
+        p.day AS bp_day, p.fetched_at AS bp_fetched_at,
+        (SELECT COUNT(*) FROM transaction_records r WHERE r.account_id = a.id AND r.source = 'bank' AND r.status = 'booked' AND r.first_seen_at > p.fetched_at) AS later_count,
+        (SELECT COALESCE(SUM(r.amount), 0) FROM transaction_records r WHERE r.account_id = a.id AND r.source = 'bank' AND r.status = 'booked' AND r.first_seen_at > p.fetched_at) AS later_sum
+    FROM accounts a JOIN account_balances b ON b.account_id = a.id
+    LEFT JOIN balance_points p ON a.connection_id IS NOT NULL AND a.closed_on IS NULL
+        AND p.id = (SELECT q.id FROM balance_points q WHERE q.account_id = a.id ORDER BY q.fetched_at DESC, q.day DESC LIMIT 1)`;
 
-const toAccount = (r: AccountRow & { balance: number; pending_sum: number; pending_count: number; tx_count: number }, unproven = 0): Account => ({
+type AccountSelectRow = AccountRow & {
+    balance: number;
+    pending_sum: number;
+    pending_count: number;
+    tx_count: number;
+    bp_day: string | null;
+    bp_fetched_at: string | null;
+    later_count: number;
+    later_sum: number;
+};
+
+const toAccount = (r: AccountSelectRow, unproven = 0): Account => ({
     id: r.id,
     kind: r.kind,
     connectionId: r.connection_id,
@@ -235,7 +239,7 @@ const toAccount = (r: AccountRow & { balance: number; pending_sum: number; pendi
     closedOn: r.closed_on,
     iban: r.iban,
     cardNumber: r.card_number,
-    currency: "EUR",
+    currency: r.currency,
     openingBalance: r.opening_balance,
     balance: r.balance,
     pendingSum: r.pending_sum,
@@ -246,15 +250,16 @@ const toAccount = (r: AccountRow & { balance: number; pending_sum: number; pendi
     acceptsCounters: acceptsCounters(r),
     // A closed account is not fetched any more: nothing to prove
     unproven: r.closed_on === null ? unproven : 0,
+    bankBalance: r.bp_day === null || r.bp_fetched_at === null ? null : { day: r.bp_day, fetchedAt: r.bp_fetched_at, laterCount: r.later_count, laterSum: r.later_sum },
 });
 
 export function listAccounts(db: Db): Account[] {
     const unproven = unprovenByAccount(db);
-    return (db.prepare(`${ACCOUNT_SELECT} ORDER BY a.position, a.id`).all() as Parameters<typeof toAccount>[0][]).map((r) => toAccount(r, unproven.get(r.id)));
+    return (db.prepare(`${ACCOUNT_SELECT} ORDER BY a.position, a.id`).all() as AccountSelectRow[]).map((r) => toAccount(r, unproven.get(r.id)));
 }
 
 export function getAccount(db: Db, id: number): Account {
-    const row = db.prepare(`${ACCOUNT_SELECT} WHERE a.id = ?`).get(id) as Parameters<typeof toAccount>[0] | undefined;
+    const row = db.prepare(`${ACCOUNT_SELECT} WHERE a.id = ?`).get(id) as AccountSelectRow | undefined;
     if (!row) throw notFound("Konto");
     return toAccount(row, reconcileTotals(accountSections(db, id)).unproven);
 }
@@ -282,6 +287,7 @@ export function updateAccount(
     if (input.openingBalance !== undefined && row.connection_id !== null) {
         throw badRequest("Den Anfangssaldo gibt es nur bei Offline-Konten.");
     }
+    // A bank account has no opening balance: its balance is the bank's
     db.prepare("UPDATE accounts SET name = ?, icon = ?, color = ?, hidden = ?, opening_balance = ?, info_attributes = ?, info_notes = ?, info_dates = ? WHERE id = ?").run(
         input.name ?? row.name,
         input.icon ?? row.icon,
@@ -319,8 +325,8 @@ export function reopenAccount(db: Db, id: number): Account {
 export function deleteAccount(db: Db, id: number): AccountRow {
     const row = requireAccount(db, id);
     if (row.connection_id !== null) throw conflict("Bankkonten verschwinden mit ihrem Bankzugang.", "not_offline");
+    releaseRuleRefs(db, { accounts: [id] });
     // Counter bookings in other accounts lose their partner; their category stays as it is
-    forgetCounterTargets(db, [id]);
     db.prepare("DELETE FROM accounts WHERE id = ?").run(id);
     const rest = siblings(db, row.group_id);
     renumber(db, row.group_id, rest);
@@ -340,22 +346,12 @@ export function accountsInScope(db: Db, scope: AccountScope): number[] {
 /** Balance of an account at the end of `date`. */
 export function balanceAt(db: Db, accountId: number, date: string): number {
     const after = (db.prepare("SELECT COALESCE(SUM(amount), 0) AS s FROM transactions WHERE account_id = ? AND booking_date > ? AND deleted_at IS NULL").get(accountId, date) as { s: number }).s;
-    return getAccount(db, accountId).balance - after;
+    const row = db.prepare("SELECT balance FROM account_balances WHERE account_id = ?").get(accountId) as { balance: number } | undefined;
+    if (!row) throw notFound("Konto");
+    return row.balance - after;
 }
 
-/**
- * Sets the opening balance so that the bookings lead to the booked balance the bank just sent.
- * That balance holds every booking but the bank's own pending ones. Deleted bookings do not count,
- * changed ones with the value that counts: what the user changed only moves the history before it.
- */
-export function alignBankBalance(db: Db, accountId: number, booked: number): void {
-    const { s } = db
-        .prepare("SELECT COALESCE(SUM(amount), 0) AS s FROM transactions WHERE account_id = ? AND NOT (source = 'bank' AND status = 'pending') AND deleted_at IS NULL")
-        .get(accountId) as { s: number };
-    db.prepare("UPDATE accounts SET opening_balance = ? WHERE id = ?").run(booked - s, accountId);
-}
-
-/** Offsets bookings added to (or, negative, removed from) an account with a bank balance, whose balance they do not change. */
-export function keepBankBalance(db: Db, accountId: number, change: number): void {
-    db.prepare("UPDATE accounts SET opening_balance = COALESCE(opening_balance, 0) - ? WHERE id = ? AND EXISTS (SELECT 1 FROM balances b WHERE b.account_id = accounts.id)").run(change, accountId);
+/** Whether an account has a balance of the bank: a bank account the bank sent a balance for. */
+export function hasBankBalance(db: Db, accountId: number): boolean {
+    return (db.prepare("SELECT has_bank_balance AS b FROM account_balances WHERE account_id = ?").get(accountId) as { b: number } | undefined)?.b === 1;
 }

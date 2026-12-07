@@ -1,6 +1,7 @@
 import { ConnectorTransaction } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { insertBankAccount } from "./testing/accounts.js";
 import { applyFetch } from "./services/fetchimport.js";
 import { linkBookedTransfers } from "./services/transfers.js";
 
@@ -36,9 +37,7 @@ const flow = async (from: string, to: string) => (await api<{ income: number; ex
 beforeEach(async () => {
     t = await createTestApp();
     ({ api } = await setUpSignedIn(t));
-    accountId = Number(
-        t.vault.database.prepare("INSERT INTO accounts (kind, name, icon, color, position, created_at, iban) VALUES ('giro', 'Giro', 'landmark', 'blue', 0, '2026-01-01T00:00:00Z', ?)").run(OWN).lastInsertRowid,
-    );
+    accountId = insertBankAccount(t.vault.database, { name: "Giro", iban: OWN });
 });
 
 afterEach(async () => {

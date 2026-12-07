@@ -149,6 +149,18 @@ Nothing inside an HTML comment is published.
 
 ### Verbessert
 
+- **Saldo eines Bankkontos:** Er ist jetzt immer der neueste Saldo der Bank plus die vorgemerkten Umsätze. Löschst
+  du einen vorgemerkten Umsatz, zählt er sofort nicht mehr im Kontostand; bisher erst nach dem nächsten Abruf. Liefert
+  die Bank bei einem Abruf einmal keinen Saldo, bleibt der Kontostand der zuletzt gemeldete, und die neuen Umsätze
+  verschieben nur den Verlauf davor; bisher änderten sie den Kontostand. Dann steht im Kopf des Kontos „Saldo der
+  Bank vom … · seitdem … Umsätze“ mit dem ungefähren Kontostand, in der Kontenliste ein Warnzeichen am Konto, und
+  der Abruf meldet das Konto ohne Saldo. Der nächste Abruf mit Saldo gleicht es aus.
+- **Vorgemerkte Umsätze behalten beim Buchen ihre Kennung:** Bucht die Bank einen vorgemerkten Umsatz, bleibt
+  er derselbe, mit Verknüpfungen und der Entscheidung über die Herkunft der Zahlung; offene Details bleiben offen.
+  Bisher ersetzte jeder Abruf die vorgemerkten Umsätze durch neue, und nur Kategorie, Änderungen und Lesestand
+  gingen über. In den technischen Werten stehen Betrag und Tag der Bank im Datensatz (`transaction_records`),
+  getrennt von der Buchung (bisher `original_amount` und `original_booking_date`, nur nach einer Änderung
+  gesetzt); die Buchung nennt ihn mit `record_id`.
 - **Regeln als „Wenn … dann …“:** Das Formular einer Regel hat nur noch „Wenn“ und „Dann“. Unter „Dann“
   stehen alle Aktionen nummeriert untereinander: Ausschnitte bilden, Gegenseite ändern, Zweck ändern und
   Kategorie setzen. Jede Aktion, auch die Kategorie, fügst du über „Aktion hinzufügen“ hinzu; „Kategorie
@@ -199,8 +211,55 @@ Nothing inside an HTML comment is published.
   anderen Buchung, mit Zeitraum „Alle“ und ohne Suche und Filter, und wählen sie dort aus; steht sie schon in
   der Liste, bleibt diese. In der Karte „Letzte Umsätze“ ist der geöffnete Umsatz markiert, und seine Details
   schließen sich, sobald er nicht mehr in der Karte steht.
-- **Regeln beim Löschen einer Kategorie:** Eine Regel, die nur verknüpft oder nur eine Gegenbuchung anlegt,
-  verschwindet nicht mehr, wenn du eine Kategorie löschst. Bisher löschte MBM dabei jede Regel ohne Kategorie und
-  ohne Textänderung.
+- **Regeln beim Löschen einer Kategorie, eines Kontos oder einer Gruppe:** MBM löscht keine Regel mehr von
+  selbst. Bleibt einer Regel nach dem Löschen keine Aktion, schaltet MBM sie ab; du kannst sie ansehen und neu
+  einstellen. Bisher löschte MBM beim Löschen einer Kategorie jede Regel ohne Kategorie und ohne Textänderung,
+  auch eine, die nur verknüpft oder nur eine Gegenbuchung anlegt. Ebenso wird eine Regel abgeschaltet, deren
+  Konten und Gruppen alle gelöscht sind; bisher blieb sie an und traf still nichts mehr.
 - **Reihenfolge in der Seitenleiste:** „Suchen“ steht jetzt etwas abgesetzt unter der Navigation:
   Übersicht, Umsätze, Überweisen, Aufträge, Suchen. Das gilt auch für die eingeklappte Symbolleiste.
+- **Sicherung vor einem Umbau der Datenbank:** Bringt ein Update Änderungen an der Datenbank mit, kopiert der
+  Server `mbm.db` vorher nach `mbm.db.before-<Migration>` im Datenverzeichnis. Die Kopie ist verschlüsselt wie die
+  Datenbank, es bleibt nur die jüngste. Klappt die Kopie nicht, baut der Server nichts um und meldet beim Entsperren
+  einen Fehler. Wie du im Notfall zur Kopie zurückkehrst, steht unter Technische Details › Backup.
+- **Neue Anwendung bei Enable Banking:** Trägst du für einen PSD2-Zugang eine neue Anwendung ein, zeigt MBM
+  bei den Konten keine Freigabe der alten Anwendung mehr an. Bisher stand dort weiter „Freigabe bis …“, obwohl
+  diese Freigabe mit der neuen Anwendung nicht mehr gilt.
+- **Wer ausgeglichen hat:** „Von MBM ausgeglichen“ steht nur noch an einem Ausgleich, den MBM selbst gebucht
+  hat. Hast du eine abgelehnte oder erstattete Zahlung von Hand ausgeglichen, steht dort jetzt „Von dir
+  ausgeglichen“, bisher fälschlich „Von MBM ausgeglichen“.
+- **Quelle eines Umsatzes:** Die Zeile „Quelle“ in den Details unterscheidet jetzt alles, was MBM selbst
+  bucht: „als Gegenbuchung angelegt“, „vom Zuordner gebucht“ und „Saldo-Abgleich“. Bisher stand bei
+  allen „von Hand erfasst“.
+- **Technische Werte nach Tabellen:** Die technischen Werte eines Umsatzes zeigen die Zeile aus
+  `transactions` und ihren Datensatz aus `transaction_records` getrennt, dazu die Verknüpfungen und die
+  Entscheidungen des Zuordners, zu denen er gehört. „Als JSON kopieren“ liefert dieselben Tabellen.
+- **Überweisung und ihr Auftrag:** Meldet die Bank einen Dauer- oder Terminauftrag nicht mehr, verweist die
+  Überweisung, die ihn angelegt oder geändert hat, nicht mehr auf ihn, und „Zum Auftrag“ entfällt. Bisher
+  führte der Knopf zu einem Auftrag, den es nicht mehr gab.
+
+### Änderungen an der API
+
+Nur wichtig, wenn du die API selbst nutzt; der Web-Client ist angepasst. Die Datei `contracts/server-api.yaml`
+beschreibt den neuen Stand.
+
+- **Umsätze (`Transaction`):**
+  - `source` unterscheidet jetzt `bank`, `import`, `manual`, `counter`, `matcher` und `adjustment`;
+    bisher stand bei allem, was MBM selbst bucht, `manual`.
+  - Die Felder der Gegenbuchung `counterTransactionId`, `counterRole`, `counterAccountId`, `counterAuto`,
+    `counterRule` und `counterEdited`, dazu `settlement` und `autoSettled`, sind ein Objekt `counter`
+    (`transactionId`, `accountId`, `made`, `origin`, `rule`, `edited`, `paidReleased`) oder null.
+  - `declined` und `refund` stehen in `marks`, zusammen mit `transfer`.
+  - `paidTxId` heißt `paidId`, `paidBy` heißt `paidById`, `createdAt` heißt `firstSeenAt`; `currency` entfällt.
+  - `funding.role` sagt `entry` statt `booking`.
+  - Die technischen Werte liefern `booking` und `record` statt `columns`, dazu `links` und `fundingMembers`.
+- **Bankzugänge (`BankConnection`):** ein Objekt je Art. Bei `kind: "fints"` stehen `blz`, `fintsUrl` und `bic`
+  in `fints`, bei `kind: "psd2"` stehen `aspsp` und `country` in `psd2`; leere Felder der anderen Art entfallen.
+  Ebenso die Anmeldung (`myLogin`, `login`): `tanMethod`, `tanMedium` und `savePin` in `fints`, `consentUntil`
+  und `accountConsents` in `psd2`.
+- **Konten (`Account`):** `currency` ist die Währung des Kontos statt immer `EUR`. `openingBalance` gibt es nur
+  noch bei Offline-Konten, bei Bankkonten ist es null.
+- **Regeln (`Rule`):** `create.matchQuery` ist immer da, null ohne Suche nach der Zahlung.
+- **Herkunft von Zahlungen:** In „Was MBM gelernt hat“ heißt `corrected[].rejects` jetzt `rejections`, je Eintrag
+  `{ part, transactionId }` statt eines Texts wie `refund:42`.
+- **Überweisungen und Importe:** `Transfer.createdBy` und `ImportRecord.userName` heißen `createdByName`.

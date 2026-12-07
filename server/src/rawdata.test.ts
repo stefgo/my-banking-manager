@@ -4,6 +4,7 @@ import { ConnectorTransaction, type TxTechnical } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
 import { csvRaw, RAW_LIMIT, rawText, transferMark } from "./services/rawdata.js";
+import { createConnection } from "./services/bankaccess.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
 let t: TestApp;
@@ -30,7 +31,7 @@ const tx = (over: Record<string, unknown> = {}) => ({
     ...over,
 });
 const fetched = (txs: ReturnType<typeof tx>[]) => applyFetch(db(), account, ConnectorTransaction.array().parse(txs), null, null);
-const raws = () => (db().prepare("SELECT raw FROM transactions WHERE account_id = ? ORDER BY id").all(account) as { raw: string | null }[]).map((r) => (r.raw === null ? null : JSON.parse(r.raw)));
+const raws = () => (db().prepare("SELECT raw FROM transactions_full WHERE account_id = ? ORDER BY id").all(account) as { raw: string | null }[]).map((r) => (r.raw === null ? null : JSON.parse(r.raw)));
 const importCsv = async (content: string) => (await api<{ imported: number; skipped: number }>("POST", `/api/accounts/${account}/import`, { fileName: "a.csv", content })).body;
 const CSV = "Datum;Betrag;Name;Notiz\n01.02.2026;-5,00;Kiosk;Zeitung\n";
 
@@ -38,7 +39,7 @@ beforeEach(async () => {
     t = await createTestApp();
     ({ api } = await setUpSignedIn(t));
     const conn = Number(
-        db().prepare("INSERT INTO bank_connections (name, connector, bank_name, blz, fints_url, icon, color, created_at) VALUES ('Testbank', 'fints', 'Testbank', '12030000', 'https://bank.example/', 'landmark', 'blue', ?)").run(NOW).lastInsertRowid,
+        createConnection(db(), { blz: "37050299", fintsUrl: "https://bank.example/", bankName: "Testbank" }, null).id,
     );
     account = Number(db().prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, created_at) VALUES (?, 'G', 'giro', 'Girokonto', 'wallet', 'blue', 0, ?)").run(conn, NOW).lastInsertRowid);
 });
@@ -69,10 +70,10 @@ describe("raw data of a fetched booking", () => {
 
     it("shows raw in the booking details as it is stored", async () => {
         fetched([tx({ raw: { format: "kku", data: ["4111", "2026-02-01"] } })]);
-        const id = (db().prepare("SELECT id FROM transactions").get() as { id: number }).id;
+        const id = (db().prepare("SELECT id FROM transactions_full").get() as { id: number }).id;
         const details = await api<TxTechnical>("GET", `/api/transactions/${id}/technical`);
         expect(details.body.raw).toEqual({ format: "kku", data: ["4111", "2026-02-01"] });
-        expect(details.body.columns).toMatchObject({ declined: "", transfer: "" });
+        expect(details.body.record).toMatchObject({ declined: "", transfer: "" });
     });
 });
 
@@ -107,7 +108,7 @@ describe("raw data of an imported booking", () => {
         const [first, second] = raws();
         expect(first).toEqual({ format: "mt940", data: ":61:…" });
         expect(second).toMatchObject({ format: "csv", data: { line: 2 } });
-        expect(db().prepare("SELECT source FROM transactions ORDER BY id").all()).toEqual([{ source: "bank" }, { source: "bank" }]);
+        expect(db().prepare("SELECT source FROM transactions_full ORDER BY id").all()).toEqual([{ source: "bank" }, { source: "bank" }]);
     });
 });
 

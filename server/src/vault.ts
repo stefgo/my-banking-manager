@@ -139,7 +139,8 @@ export class Vault {
     private async open(dataKey: Buffer): Promise<Opened> {
         const db = openDatabase(this.dbFile, dataKey);
         try {
-            await migrate(db);
+            const { applied, backup } = await migrate(db);
+            if (backup) this.log.info({ backup: path.basename(backup), migrations: applied.length }, "database copied before migrations");
         } catch (err) {
             db.close();
             throw err;

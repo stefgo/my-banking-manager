@@ -4,7 +4,7 @@ import { routes, type BankConnection, type Psd2BankInfo } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { refreshBank, useConnections } from "../lib/bank";
 import { copyText } from "../lib/clipboard";
-import { afterConsent, LOCALHOST_CALLBACK, ownCallback, PSD2_COUNTRIES, readKeyFile, readRedirect, redirectErrorText } from "../lib/psd2";
+import { afterConsent, LOCALHOST_CALLBACK, ownCallback, PSD2_COUNTRIES, psd2Approvals, readKeyFile, readRedirect, redirectErrorText } from "../lib/psd2";
 import { ui } from "../lib/ui";
 import { Modal, Button, Hint } from "../components/common";
 import { Field } from "../components/form";
@@ -109,7 +109,7 @@ export function Psd2SetupDialog({ connectionId, mode }: { connectionId?: number;
     const pickBank = (b: Psd2BankInfo) =>
         run(async () => {
             // The access exists with an own approval: a further account joins it; a new application would end the approvals
-            const own = (connections ?? []).find((c) => c.psd2?.aspsp === b.name && c.psd2.country === b.country && c.myLogin?.consentUntil && c.myLogin.status !== "credentials_lost");
+            const own = (connections ?? []).find((c) => c.kind === "psd2" && c.psd2.aspsp === b.name && c.psd2.country === b.country && c.myLogin?.psd2.consentUntil && c.myLogin.status !== "credentials_lost");
             if (own) {
                 setConn(own);
                 setAdding(true);
@@ -148,10 +148,10 @@ export function Psd2SetupDialog({ connectionId, mode }: { connectionId?: number;
         });
 
     const shownBanks = (banks ?? []).filter((b) => b.name.toLowerCase().includes(filter.trim().toLowerCase()));
-    const hasAccess = (b: Psd2BankInfo) => (connections ?? []).some((c) => c.psd2?.aspsp === b.name && c.psd2.country === b.country && c.myLogin);
+    const hasAccess = (b: Psd2BankInfo) => (connections ?? []).some((c) => c.kind === "psd2" && c.psd2.aspsp === b.name && c.psd2.country === b.country && c.myLogin);
     const title = step === "intro" ? "Bank über PSD2" : step === "credentials" ? "Enable-Banking-Anwendung" : step === "bank" ? "Bank wählen" : step === "consent" ? (adding ? `Weiteres Konto bei ${bankName} freigeben` : `Bei ${bankName} freigeben`) : "Freigabe abschließen";
     // The access already holds approvals: the new one joins them, or renews the one of the same account
-    const hasApprovals = !!(conn ?? existing)?.myLogin?.consentUntil;
+    const hasApprovals = !!psd2Approvals(conn ?? existing)?.consentUntil;
 
     return (
         <Modal title={title} onClose={() => ui.close()}>

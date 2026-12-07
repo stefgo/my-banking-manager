@@ -36,6 +36,17 @@ import { fundingDecisions } from "./0034-funding-decisions.js";
 import { fundingNeverCredit } from "./0035-funding-never-credit.js";
 import { rulePaid } from "./0036-rule-paid.js";
 import { fundingCreditFromGap } from "./0037-funding-credit-from-gap.js";
+import { accountSyncState } from "./0038-account-sync-state.js";
+import { bankAccess } from "./0039-bank-access.js";
+import { fundingMembers } from "./0040-funding-members.js";
+import { transactionLinks } from "./0041-transaction-links.js";
+import { ruleDefinitions } from "./0042-rule-definitions.js";
+import { transactionRecords } from "./0043-transaction-records.js";
+import { balancePoints } from "./0044-balance-points.js";
+import { transactionViews } from "./0045-transaction-views.js";
+import { connectorKind } from "./0046-connector-kind.js";
+import { transferOrders } from "./0047-transfer-orders.js";
+import { unusedColumns } from "./0048-unused-columns.js";
 
 export interface Migration {
     name: string;
@@ -51,7 +62,8 @@ export interface Migration {
 // that shipped; add the next file and list it here.
 export const migrations: Migration[] = [initial, unread, bookingDetails, importFormats, bookingReturns, counterpartyAccount, ruleActions, bookingReferences, transactionsFetchedAt, orderWrites,
     foreignKeyIndexes, bookingGuards, accountKind, transferChecks, psd2Connections, paypalFunding, bookingEdits, psd2AccountConsents, accountClosed, stableIds, ruleGroups, counterCreated, counterAuto, dropCounterDefault,
-    infoDates, ruleLink, ruleCreate, paypalFromRules, balanceHistory, voidedHint, declinedPayments, transactionMarks, refundSettlements, fundingDecisions, fundingNeverCredit, rulePaid, fundingCreditFromGap];
+    infoDates, ruleLink, ruleCreate, paypalFromRules, balanceHistory, voidedHint, declinedPayments, transactionMarks, refundSettlements, fundingDecisions, fundingNeverCredit, rulePaid, fundingCreditFromGap,
+    accountSyncState, bankAccess, fundingMembers, transactionLinks, ruleDefinitions, transactionRecords, balancePoints, transactionViews, connectorKind, transferOrders, unusedColumns];
 
 /** Runs one migration inside a transaction. */
 export function applyMigration(db: Database.Database, m: Migration): void {

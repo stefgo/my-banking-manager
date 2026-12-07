@@ -1,8 +1,10 @@
 // Linking bookings stored before: a preview that writes nothing, then only what was chosen.
 
-import type { CategoryList, CounterLinkPreview, CounterLinkSummary, Transaction, TransactionList } from "@mbm/shared";
+import { isAutoLinked, type CategoryList, type CounterLinkPreview, type CounterLinkSummary, type Transaction, type TransactionList } from "@mbm/shared";
+import { insertTestBooking, RECORD_OF } from "./testing/bookings.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { makeBankAccount, setBankBalance } from "./testing/accounts.js";
 
 const GIRO = "DE02370502990001234567";
 const SAVINGS = "DE89370400440532013000";
@@ -14,11 +16,10 @@ let savings: number;
 
 const db = () => t.vault.database;
 const account = (name: string, iban: string | null) =>
-    Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, created_at, iban) VALUES ('giro', ?, 'landmark', 'blue', 0, '2026-01-01T00:00:00Z', ?)").run(name, iban).lastInsertRowid);
+    Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, opening_balance, created_at, iban) VALUES ('giro', ?, 'landmark', 'blue', 0, 0, '2026-01-01T00:00:00Z', ?)").run(name, iban).lastInsertRowid);
 const book = (accountId: number, date: string, amount: number, over: Record<string, unknown> = {}): number => {
     const row = { account_id: accountId, booking_date: date, amount, counterparty_name: "X", status: "booked", first_seen_at: "2026-11-01T00:00:00Z", source: "bank", ...over };
-    const keys = Object.keys(row);
-    return Number(db().prepare(`INSERT INTO transactions (${keys.join(",")}) VALUES (${keys.map(() => "?").join(",")})`).run(...Object.values(row)).lastInsertRowid);
+    return insertTestBooking(db(), row);
 };
 const out = (date: string, amount = -5000) => book(giro, date, amount, { counterparty_iban: SAVINGS, counterparty_name: "Tagesgeld" });
 const into = (date: string, amount = 5000) => book(savings, date, amount, { counterparty_name: "Giro" });
@@ -44,14 +45,14 @@ describe("preview", () => {
         const [a, b] = [out("2026-10-01"), into("2026-10-02")];
         const [c, d] = [out("2026-11-01", -700), into("2026-11-01", 700)];
         db().prepare("INSERT INTO transaction_edits (transaction_id, field, value, source) VALUES (?, 'counterparty', 'Mein Tagesgeld', 'manual')").run(c);
-        const before = db().prepare("SELECT * FROM transactions ORDER BY id").all();
+        const before = db().prepare("SELECT * FROM transactions_full ORDER BY id").all();
         const { pairs } = await preview();
         expect(pairs.map((p) => [p.key, p.feature, p.sure])).toEqual([[`${c}-${d}`, "iban", true], [`${a}-${b}`, "iban", true]]);
         expect(pairs[0]).toMatchObject({
             out: { transactionId: c, accountId: giro, bookingDate: "2026-11-01", amount: -700, counterparty: "Mein Tagesgeld", iban: SAVINGS, bookingText: "", categoryId: null },
             in: { transactionId: d, accountId: savings, amount: 700, counterparty: "Giro", iban: null },
         });
-        expect(db().prepare("SELECT * FROM transactions ORDER BY id").all()).toEqual(before);
+        expect(db().prepare("SELECT * FROM transactions_full ORDER BY id").all()).toEqual(before);
     });
 
     it("sends what the search needs: kind of booking and category of each side", async () => {
@@ -84,9 +85,9 @@ describe("preview", () => {
     });
 
     it("sends the bank's day and the reference", async () => {
-        const a = book(giro, "2026-10-05", -5000, { counterparty_iban: SAVINGS, reference: "E2E-1", original_amount: -5000, original_booking_date: "2026-10-01" });
+        const a = book(giro, "2026-10-05", -5000, { counterparty_iban: SAVINGS, reference: "E2E-1", record_amount: -5000, record_date: "2026-10-01" });
         const b = into("2026-10-02");
-        db().prepare("UPDATE transactions SET reference = 'NOTPROVIDED' WHERE id = ?").run(b);
+        db().prepare(`UPDATE transaction_records SET reference = 'NOTPROVIDED' WHERE ${RECORD_OF}`).run(b);
         const [p] = (await preview()).pairs;
         expect(p).toMatchObject({ key: `${a}-${b}`, out: { bookingDate: "2026-10-05", bankDate: "2026-10-01", reference: "E2E-1" }, in: { bankDate: "2026-10-02", reference: "" } });
     });
@@ -107,7 +108,7 @@ describe("extended search", () => {
         const b = book(cash, "2026-10-04", 2000);
         book(cash, "2026-10-20", 2000); // too far
         book(giro, "2026-10-02", 2000); // same account
-        const moved = book(savings, "2026-12-01", 2000, { original_amount: 2000, original_booking_date: "2026-09-29" });
+        const moved = book(savings, "2026-12-01", 2000, { record_amount: 2000, record_date: "2026-09-29" });
         expect(await keys()).toEqual([]);
         const { pairs } = await preview("?days=3");
         expect(pairs.map((p) => [p.key, p.feature, p.sure])).toEqual([
@@ -145,8 +146,8 @@ describe("extended search", () => {
         expect((await apply({ days: 7, planHash: plan.planHash })).body).toEqual({ linked: 0 });
         expect((await apply({ days: 7, planHash: plan.planHash, deviations: [{ key: `${a}-${b}`, selected: true }] })).body).toEqual({ linked: 1 });
         const items = await all();
-        expect(items.find((x) => x.id === a)).toMatchObject({ counterTransactionId: b, counterAuto: true });
-        expect(items.find((x) => x.id === c)!.counterTransactionId).toBeNull();
+        expect(items.find((x) => x.id === a)).toMatchObject({ counter: { transactionId: b, origin: "auto" } });
+        expect(items.find((x) => x.id === c)!.counter).toBeNull();
     });
 });
 
@@ -161,7 +162,7 @@ describe("linking", () => {
         const { planHash } = await preview();
         expect((await apply({ planHash })).body).toEqual({ linked: 2 });
         const items = await all();
-        expect(items.every((x) => x.counterAuto && x.counterRole === "linked")).toBe(true);
+        expect(items.every((x) => isAutoLinked(x.counter) && x.counter!.made === null)).toBe(true);
         expect(items.find((x) => x.id === a)).toMatchObject({ categoryId: cat, categorySource: "manual", unread: false });
         expect(items.find((x) => x.id === b)).toMatchObject({ categoryId: null, unread: true });
         expect(await keys()).toEqual([]);
@@ -176,8 +177,8 @@ describe("linking", () => {
         const { planHash } = await preview();
         expect((await apply({ planHash, deviations: [{ key: `${a}-${b}`, selected: false }, { key: `${c2}-${d}`, selected: true }] })).body).toEqual({ linked: 1 });
         const items = await all();
-        expect(items.filter((x) => x.counterTransactionId !== null).map((x) => x.id).sort()).toEqual([c2, d].sort());
-        expect(items.find((x) => x.id === c1)!.counterTransactionId).toBeNull();
+        expect(items.filter((x) => x.counter !== null).map((x) => x.id).sort()).toEqual([c2, d].sort());
+        expect(items.find((x) => x.id === c1)!.counter).toBeNull();
     });
 
     it("refuses a booking in two chosen pairs, an unknown pair and an outdated check, and then saves nothing", async () => {
@@ -191,7 +192,7 @@ describe("linking", () => {
         await api("DELETE", `/api/transactions/${d}`);
         const stale = await apply({ planHash });
         expect([stale.status, stale.body.error]).toEqual([409, "link_plan_stale"]);
-        expect((await all()).every((x) => x.counterTransactionId === null)).toBe(true);
+        expect((await all()).every((x) => x.counter === null)).toBe(true);
     });
 
     it("offers a pair that was taken apart again, as any other", async () => {
@@ -213,7 +214,8 @@ describe("summary", () => {
         const cash = (await api<{ id: number }>("POST", "/api/accounts", { name: "Bargeld" })).body.id;
         expect((await api<Transaction>("POST", `/api/transactions/${z}/counter`, { accountId: cash })).status).toBe(200);
         // Settled with an unknown booking: a counter booking MBM made in the same account
-        db().prepare("INSERT INTO balances (account_id, amount, currency, booked_at, fetched_at) VALUES (?, 0, 'EUR', '2026-11-20', '2026-11-20T00:00:00Z') ON CONFLICT DO NOTHING").run(giro);
+        makeBankAccount(db(), giro);
+        setBankBalance(db(), giro, 0, "2026-11-20");
         expect((await api("POST", `/api/transactions/${book(giro, "2026-01-03", -30)}/settle`, {})).status).toBe(200);
         expect(await summary()).toEqual({ auto: 1, manual: 1, created: 1, settled: 1 });
     });

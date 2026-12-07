@@ -5,6 +5,8 @@ import { ConnectorTransaction, formatSignedCents, type Account, type ImportRecor
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { insertReturnLink } from "./services/linkstore.js";
+import { insertBankAccount } from "./testing/accounts.js";
 
 const OWN = "DE02370502990001234567";
 const WERKE = "DE89370400440532013000";
@@ -26,14 +28,12 @@ const list = async (query = "") => (await api<TransactionList>("GET", `/api/tran
 const balance = async () => (await api<Account[]>("GET", "/api/accounts")).body.find((a) => a.id === accountId)!.balance;
 const balanceAt = async (date: string) =>
     (await api<{ points: { date: string; balance: number }[] }>("GET", `/api/stats/series?scope=account:${accountId}&from=${date}&to=${date}`)).body.points.find((p) => p.date === date)?.balance;
-const rowCount = () => (t.vault.database.prepare("SELECT count(*) AS n FROM transactions WHERE account_id = ?").get(accountId) as { n: number }).n;
+const rowCount = () => (t.vault.database.prepare("SELECT count(*) AS n FROM transactions_full WHERE account_id = ?").get(accountId) as { n: number }).n;
 
 beforeEach(async () => {
     t = await createTestApp();
     ({ api } = await setUpSignedIn(t));
-    accountId = Number(
-        t.vault.database.prepare("INSERT INTO accounts (kind, name, icon, color, position, created_at, iban) VALUES ('giro', 'Giro', 'landmark', 'blue', 0, '2026-01-01T00:00:00Z', ?)").run(OWN).lastInsertRowid,
-    );
+    accountId = insertBankAccount(t.vault.database, { name: "Giro", iban: OWN });
 });
 
 afterEach(async () => {
@@ -77,6 +77,19 @@ describe("bookings by hand on a bank account", () => {
 });
 
 describe("deleting bookings of the bank", () => {
+    it("takes a deleted pending booking out of the balance at once and back in on restore; a booked one stays in", async () => {
+        fetched([booking(), coffee({ status: "pending", valueDate: null })], 100_000);
+        expect(await balance()).toBe(99_650);
+        const [strom, cup] = await list();
+        expect((await api("DELETE", `/api/transactions/${cup!.id}`)).status).toBe(200);
+        expect(await balance()).toBe(100_000);
+        expect((await api("POST", `/api/transactions/${cup!.id}/restore`)).status).toBe(200);
+        expect(await balance()).toBe(99_650);
+        // The bank's booked balance holds a booked booking, deleted or not: the history before it moves
+        expect((await api("DELETE", `/api/transactions/${strom!.id}`)).status).toBe(200);
+        expect(await balance()).toBe(99_650);
+    });
+
     it("keeps a deleted booking from coming back and brings it back on restore", async () => {
         fetched([booking(), coffee()], 100_000);
         const [, cup] = await list();
@@ -192,7 +205,7 @@ describe("deleting bookings from an import for good", () => {
         const [paid, refund] = await list();
         await api("PUT", `/api/transactions/${paid!.id}/edits/remittance`, { value: "Zeitung" });
         // The second row gives the first back
-        t.vault.database.prepare("UPDATE transactions SET return_of_id = ? WHERE id = ?").run(paid!.id, refund!.id);
+        insertReturnLink(t.vault.database, refund!.id, paid!.id);
         await api("DELETE", `/api/transactions/${paid!.id}`);
         expect(await record(importId)).toMatchObject({ remaining: 1, deleted: 1 });
         const before = await balance();
@@ -200,7 +213,7 @@ describe("deleting bookings from an import for good", () => {
         expect((await purge(paid!.id)).status).toBe(200);
         expect(rowCount()).toBe(1);
         expect(t.vault.database.prepare("SELECT count(*) AS n FROM transaction_edits WHERE transaction_id = ?").get(paid!.id)).toEqual({ n: 0 });
-        expect(t.vault.database.prepare("SELECT return_of_id FROM transactions WHERE id = ?").get(refund!.id)).toEqual({ return_of_id: null });
+        expect(t.vault.database.prepare("SELECT count(*) AS n FROM transaction_links WHERE from_id = ? OR to_id = ?").get(refund!.id, refund!.id)).toEqual({ n: 0 });
         expect(await balance()).toBe(before);
         expect(await record(importId)).toMatchObject({ remaining: 1, deleted: 0 });
         expect((await list("&deleted=true")).length).toBe(0);

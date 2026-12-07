@@ -8,6 +8,7 @@ import { loadConfig } from "./config.js";
 import { loadWebClient } from "./http/webclient.js";
 import { requireUser } from "./services/users.js";
 import { confirmCode, createTestApp, nextCode, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { RECORD_OF } from "./testing/bookings.js";
 
 let t: TestApp;
 
@@ -297,7 +298,9 @@ describe("offline accounts", () => {
         // Counter booking: from cash into the money box, both get the chosen category
         const transfer = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.name === "Umbuchung")!;
         const counter = await api<Transaction>("POST", `/api/transactions/${spent.body.id}/counter`, { accountId: box.id, categoryId: transfer.id });
-        expect(counter.body).toMatchObject({ accountId: box.id, amount: 1250, counterTransactionId: spent.body.id });
+        expect(counter.body).toMatchObject({ accountId: box.id, amount: 1250, counter: { transactionId: spent.body.id, made: "self", origin: "user" }, source: "counter" });
+        const recordSource = (id: number) => (t.vault.database.prepare("SELECT source FROM transactions_full WHERE id = ?").get(id) as { source: string }).source;
+        expect([recordSource(spent.body.id), recordSource(counter.body.id)]).toEqual(["manual", "counter"]);
         const list = await api<TransactionList>("GET", "/api/transactions?scope=all&range=all");
         expect(list.body.items.every((x) => x.categoryId === transfer.id)).toBe(true);
         expect((await api("DELETE", `/api/transactions/${spent.body.id}/counter?mode=delete`)).status).toBe(200);
@@ -308,6 +311,7 @@ describe("offline accounts", () => {
         // Reconcile: counted 40,00 € → difference booking
         const rec = await api<{ difference: number; transactionId: number }>("POST", `/api/accounts/${cash.id}/reconcile`, { date: "2026-11-05", balance: 4000 });
         expect(rec.body.difference).toBe(-750);
+        expect(recordSource(rec.body.transactionId)).toBe("adjustment");
         expect((await api<Account[]>("GET", "/api/accounts")).body.find((a) => a.id === cash.id)!.balance).toBe(4000);
 
         // Tree: move the money box into "Alltag" before the cash account
@@ -329,16 +333,17 @@ describe("offline accounts", () => {
 
         const first = await api<TxTechnical>("GET", `/api/transactions/${spent.id}/technical`);
         expect(first.status).toBe(200);
-        expect(first.body.columns).toMatchObject({ id: spent.id, account_id: cash.id, amount: -1250, counterparty_name: "Wochenmarkt", source: "manual", fingerprint: null, created_by: 1 });
-        expect(first.body.columns).not.toHaveProperty("raw");
+        expect(first.body.booking).toMatchObject({ id: spent.id, account_id: cash.id, amount: -1250, created_by: 1 });
+        expect(first.body.record).toMatchObject({ id: spent.id, counterparty_name: "Wochenmarkt", source: "manual", fingerprint: null });
+        expect(first.body.record).not.toHaveProperty("raw");
         expect(first.body).toMatchObject({ raw: null, createdByName: "Anna", edits: [] });
         expect(first.body.categories).toEqual([{ transaction_id: spent.id, category_id: food.id, amount: -1250, source: "manual", rule_id: null }]);
 
         // raw comes parsed when it holds JSON, as its text when not
         const db = t.vault.database;
-        db.prepare("UPDATE transactions SET raw = ? WHERE id = ?").run(JSON.stringify({ bookingText: "Lastschrift", declined: "rejected" }), spent.id);
+        db.prepare(`UPDATE transaction_records SET raw = ? WHERE ${RECORD_OF}`).run(JSON.stringify({ bookingText: "Lastschrift", declined: "rejected" }), spent.id);
         expect((await api<TxTechnical>("GET", `/api/transactions/${spent.id}/technical`)).body.raw).toEqual({ bookingText: "Lastschrift", declined: "rejected" });
-        db.prepare("UPDATE transactions SET raw = ? WHERE id = ?").run("kein JSON", spent.id);
+        db.prepare(`UPDATE transaction_records SET raw = ? WHERE ${RECORD_OF}`).run("kein JSON", spent.id);
         expect((await api<TxTechnical>("GET", `/api/transactions/${spent.id}/technical`)).body.raw).toBe("kein JSON");
 
         expect((await api("GET", "/api/transactions/999999/technical")).status).toBe(404);
@@ -387,6 +392,11 @@ describe("offline accounts", () => {
         const ce = (await api<Transaction>("POST", `/api/transactions/${e.id}/counter`, { accountId: box.id })).body;
         expect(await categoryOf(e.id)).toBeNull();
         expect(await categoryOf(ce.id)).toBeNull();
+        // Separated and kept, the counter booking MBM made is one by hand: its record follows its values
+        await api("DELETE", `/api/transactions/${e.id}/counter?mode=keep`);
+        expect(t.vault.database.prepare("SELECT source, record_amount FROM transactions_full WHERE id = ?").get(ce.id)).toEqual({ source: "manual", record_amount: 1000 });
+        await api("PATCH", `/api/transactions/${ce.id}`, { amount: 900 });
+        expect(t.vault.database.prepare("SELECT amount, record_amount FROM transactions_full WHERE id = ?").get(ce.id)).toEqual({ amount: 900, record_amount: 900 });
         expect((await api("POST", `/api/transactions/${(await book(null)).id}/counter`, { accountId: box.id, categoryId: 99999 })).status).toBe(400);
     });
 
@@ -981,7 +991,7 @@ describe("CSV import", () => {
         })).body;
         expect(result).toMatchObject({ recategorized: 1, bookingTextsFilled: 1, filled: 1, excluded: 1 });
         const db = t.vault.database;
-        const stored = (id: number) => db.prepare("SELECT t.booking_text AS bookingText, c.category_id AS categoryId FROM transactions t JOIN transaction_categories c ON c.transaction_id = t.id WHERE t.id = ?").get(id);
+        const stored = (id: number) => db.prepare("SELECT t.booking_text AS bookingText, c.category_id AS categoryId FROM transactions_full t JOIN transaction_categories c ON c.transaction_id = t.id WHERE t.id = ?").get(id);
         expect(stored(onlyCategory)).toEqual({ bookingText: "", categoryId: market.id });
         expect(stored(onlyFill)).toEqual({ bookingText: "LASTSCHRIFT", categoryId: rent.id });
         expect(second!.categoryState).toBe("differs");

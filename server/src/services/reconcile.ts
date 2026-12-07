@@ -6,7 +6,8 @@
 
 import { reconcile, reconcileTotals, todayIso, type Reconciliation, type ReconcileSection } from "@mbm/shared";
 import type { Db } from "../db/database.js";
-import { BANK_DAY } from "./transactions.js";
+import { notEntry } from "./fundingstore.js";
+import { RECORD_DAY } from "./transactions.js";
 
 interface DaySum {
     account_id: number;
@@ -19,17 +20,17 @@ interface DaySum {
 function daySums(db: Db, accountId: number | null, own: boolean): DaySum[] {
     return db
         .prepare(
-            `SELECT t.account_id, ${BANK_DAY} AS date, SUM(t.amount) AS amount, COUNT(*) AS count
-             FROM transactions t
-             WHERE t.deleted_at IS NULL AND t.status = 'booked' ${own ? "" : "AND t.counter_match_id IS NULL"}
-                 AND ${accountId === null ? "t.account_id IN (SELECT account_id FROM balance_history)" : "t.account_id = ?"}
-                 AND ${BANK_DAY} > (SELECT MIN(h.day) FROM balance_history h WHERE h.account_id = t.account_id)
+            `SELECT t.account_id, ${RECORD_DAY} AS date, SUM(t.amount) AS amount, COUNT(*) AS count
+             FROM transactions_full t
+             WHERE t.deleted_at IS NULL AND t.status = 'booked' ${own ? "" : `AND ${notEntry("t")}`}
+                 AND ${accountId === null ? "t.account_id IN (SELECT account_id FROM balance_points)" : "t.account_id = ?"}
+                 AND ${RECORD_DAY} > (SELECT MIN(h.day) FROM balance_points h WHERE h.account_id = t.account_id)
              GROUP BY t.account_id, date`,
         )
         .all(...(accountId === null ? [] : [accountId])) as DaySum[];
 }
 
-const historyOf = (db: Db, accountId: number) => db.prepare("SELECT day, amount FROM balance_history WHERE account_id = ? ORDER BY day").all(accountId) as { day: string; amount: number }[];
+const historyOf = (db: Db, accountId: number) => db.prepare("SELECT day, amount FROM balance_points WHERE account_id = ? ORDER BY day").all(accountId) as { day: string; amount: number }[];
 
 /** The sections of an account, oldest first; `own`: with the matcher's own bookings, as the bank sees the account. */
 export function accountSections(db: Db, accountId: number, today = todayIso(), own = true): ReconcileSection[] {
@@ -48,7 +49,8 @@ export function reconciliation(db: Db, accountId: number, today = todayIso()): R
     const gaps = (
         db
             .prepare(
-                `SELECT COALESCE(p.original_booking_date, p.booking_date) AS day FROM funding_decisions d JOIN transactions p ON p.id = d.payment_id
+                `SELECT p.record_date AS day FROM funding_decisions d
+                 JOIN funding_decision_members m ON m.decision_id = d.id AND m.role = 'payment' JOIN transactions_full p ON p.id = m.transaction_id
                  WHERE d.account_id = ? AND d.state = 'active' AND json_extract(d.features, '$.source.M5') = 'nodrop'`,
             )
             .all(accountId) as { day: string }[]
@@ -63,7 +65,7 @@ export function reconciliation(db: Db, accountId: number, today = todayIso()): R
 
 /** Cents not proven per account, for the hint in its head; accounts without a history are missing (0). */
 export function unprovenByAccount(db: Db, today = todayIso()): Map<number, number> {
-    const history = db.prepare("SELECT account_id, day, amount FROM balance_history ORDER BY account_id, day").all() as { account_id: number; day: string; amount: number }[];
+    const history = db.prepare("SELECT account_id, day, amount FROM balance_points ORDER BY account_id, day").all() as { account_id: number; day: string; amount: number }[];
     const byAccount = new Map<number, { days: { day: string; amount: number }[]; sums: DaySum[] }>();
     for (const h of history) {
         const a = byAccount.get(h.account_id) ?? { days: [], sums: [] };

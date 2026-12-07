@@ -359,7 +359,8 @@ aus](umsaetze.md#mit-unbekannter-buchung-ausgleichen).
 ![Der Dialog „Abgleich mit dem Saldo der Bank“ mit einem nicht belegten Abschnitt](../assets/screenshots/abgleich-dark.png)
 
 Der Abgleich gilt für jedes Konto mit einem Saldo der Bank. Bei einem Girokonto, das die Bank vollständig
-liefert, bleibt er belegt.
+liefert, bleibt er belegt. Hat ein Abruf keinen Saldo gebracht, steht oben im Dialog, was seitdem fehlt
+(siehe [Abruf ohne Saldo](#abruf-ohne-saldo)).
 
 ## Abrufen
 
@@ -383,6 +384,24 @@ vier Abrufe am Tag.
 
 Solange ein Abruf läuft, dreht sich in der Kontenliste ein Symbol neben jedem Konto, das gerade
 aktualisiert wird. Liegt das Konto in einer zugeklappten Gruppe, steht das Symbol an der Gruppe.
+
+### Abruf ohne Saldo
+
+Der Kontostand eines Bankkontos ist der neueste Saldo der Bank plus die vorgemerkten Umsätze. Liefert
+die Bank bei einem Abruf einmal keinen Saldo, etwa weil ihre Abfrage dafür fehlschlägt, bleibt der
+Saldo der vorige. Was der Abruf an gebuchten Umsätzen bringt, fehlt dann im Kontostand, auch ein
+vorgemerkter Umsatz, den die Bank inzwischen gebucht hat. Die Tagessalden davor liegen um denselben
+Betrag daneben.
+
+Das zeigt MBM dir:
+
+- Das Ergebnis des Abrufs nennt das Konto: „Für „Girokonto“ hat die Bank keinen Saldo geliefert“.
+- Im Kopf des Kontos steht **„Saldo der Bank vom 05.12. · seitdem 1 Umsatz“**, in der Kontenliste ein
+  Warnzeichen am Kontostand. Der Text dazu nennt den Betrag und den ungefähren Kontostand. Ein Klick
+  öffnet den [Abgleich mit dem Saldo der Bank](#abgleich-mit-dem-saldo-der-bank).
+
+Der nächste Abruf mit Saldo gleicht alles aus, dann verschwindet der Hinweis. Liefert die Bank für ein
+Konto nie einen Saldo, ist der Kontostand die Summe der Umsätze, und es gibt keinen Hinweis.
 
 ## Offline-Konten
 

@@ -1298,7 +1298,7 @@ function VopDecision({ t, onEdit }: { t: Transfer; onEdit: (d: TransferDraft) =>
                     </div>
                 </>
             ) : (
-                <p>Gestartet von {t.createdBy}. Nur {t.createdBy} kann bestätigen oder abbrechen.</p>
+                <p>Gestartet von {t.createdByName}. Nur {t.createdByName} kann bestätigen oder abbrechen.</p>
             )}
         </VopCard>
     );
@@ -1317,7 +1317,7 @@ function ApprovalWait({ t }: { t: Transfer }) {
             {t.vop && t.vop.result !== "none" && <VopCard t={t} />}
             <div className="tan" role="status" aria-live="polite">
                 {decoupled && <Orb />}
-                <h2>{!t.mine ? `Wartet auf die Freigabe durch ${t.createdBy}` : decoupled ? "Bitte in der App freigeben" : "TAN eingeben"}</h2>
+                <h2>{!t.mine ? `Wartet auf die Freigabe durch ${t.createdByName}` : decoupled ? "Bitte in der App freigeben" : "TAN eingeben"}</h2>
                 {t.mine && c?.text && <p className="muted approval-text">{c.text}</p>}
                 {t.mine && (c?.medium || c?.methodName) && <small className="faint">{[c.methodName, c.medium && `Gerät: ${c.medium}`].filter(Boolean).join(" · ")}</small>}
                 {until && <span className="countdown">gültig bis {until} Uhr</span>}
@@ -1467,7 +1467,7 @@ const statusTone = (t: Transfer): Tone =>
 function History({ transfers }: { transfers: Transfer[] }) {
     const open = useUi((s) => s.drawerTransfer);
     const accounts = useAccounts().data ?? [];
-    const several = new Set(transfers.map((t) => t.createdBy)).size > 1;
+    const several = new Set(transfers.map((t) => t.createdByName)).size > 1;
     return (
         <section className="panel list-panel" aria-label="Verlauf">
             <div className="day">
@@ -1478,7 +1478,7 @@ function History({ transfers }: { transfers: Transfer[] }) {
                 {transfers.map((t) => {
                     const [d, m] = chipDate(localDate(t.createdAt));
                     const kind = t.execution === "now" ? "" : t.action === "create" && t.executionDate ? `${kindLabel(t)} für ${dateText(t.executionDate)}` : kindLabel(t);
-                    const detail = [kind, STATUS_LABEL[t.status], accounts.find((a) => a.id === t.accountId)?.name, several ? `von ${t.createdBy}` : "", t.remittance].filter(Boolean).join(" · ");
+                    const detail = [kind, STATUS_LABEL[t.status], accounts.find((a) => a.id === t.accountId)?.name, several ? `von ${t.createdByName}` : "", t.remittance].filter(Boolean).join(" · ");
                     return (
                         <button key={t.id} type="button" className={`up ${open === t.id ? "sel" : ""}`} aria-pressed={open === t.id || undefined} onClick={() => ui.openTransfer(open === t.id ? null : t.id)}>
                             <span className="datechip">
