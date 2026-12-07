@@ -1,6 +1,6 @@
 import type { Account, Transaction, TxCounter } from "@mbm/shared";
 import { describe, expect, it } from "vitest";
-import { canLinkPair, canSettle, counterDeleteText, counterToDelete, deleteText, linkTitle, originText, removeSettlementText, settleChoice } from "./counter";
+import { canLinkPair, canSetSource, counterDeleteText, counterToDelete, deleteText, linkTitle, originText, removeSettlementText, sourceChoice } from "./counter";
 
 const tx = (over: Partial<Transaction> = {}) =>
     ({ id: 1, accountId: 1, amount: -5000, status: "booked", source: "bank", deletedAt: null, counter: null, returnOfId: null, returnedById: null, categoryId: null, categorySource: null, ...over }) as Transaction;
@@ -21,26 +21,31 @@ describe("linking two bookings", () => {
     });
 });
 
-describe("settling with an unknown booking", () => {
-    const acc = (id: number, over: Partial<Account> = {}) => ({ id, connectionId: 7, closedOn: null, ...over }) as Account;
-    const accounts = [acc(1), acc(2, { connectionId: null }), acc(3, { closedOn: "2026-11-30" })];
+describe("setting the origin of a payment", () => {
+    const acc = (id: number, over: Partial<Account> = {}) => ({ id, connectionId: 7, closedOn: null, fundingActive: true, ...over }) as Account;
+    const accounts = [acc(1), acc(2, { fundingActive: false })];
+    const marks = (over: Partial<Transaction["marks"]>) => ({ marks: { declined: null, refund: false, transfer: null, ...over } });
+    const pay = (over: Partial<Transaction> = {}) => tx({ ...marks({}), ...over });
 
-    it("is offered for a linkable booking on an open account with a bank balance", () => {
-        expect(canSettle(tx(), accounts[0])).toBe(true);
-        expect(canSettle(tx({ accountId: 2 }), accounts[1])).toBe(false);
-        expect(canSettle(tx({ accountId: 3 }), accounts[2])).toBe(false);
-        expect(canSettle(tx(), undefined)).toBe(false);
-        for (const bad of [{ amount: 0 }, { status: "pending" as const }, { deletedAt: "x" }, { counter: pair() }, { returnOfId: 9 }, { returnedById: 9 }]) expect(canSettle(tx(bad), accounts[0])).toBe(false);
+    it("is offered for a payment on an account the matcher works on", () => {
+        expect(canSetSource(pay(), accounts[0])).toBe(true);
+        expect(canSetSource(pay({ counter: settledBy("other", "matcher") }), accounts[0])).toBe(true);
+        expect(canSetSource(pay({ accountId: 2 }), accounts[1])).toBe(false);
+        expect(canSetSource(pay(), undefined)).toBe(false);
+        for (const bad of [{ amount: 0 }, { amount: 500 }, { status: "pending" as const }, { deletedAt: "x" }, { source: "manual" as const }, { counter: pair() }, marks({ refund: true }), marks({ transfer: "repayment" })])
+            expect(canSetSource(pay(bad as Partial<Transaction>), accounts[0])).toBe(false);
     });
 
-    it("of chosen bookings takes those that fit, with their sum", () => {
-        const choice = settleChoice([tx({ id: 1 }), tx({ id: 2, amount: 1500 }), tx({ id: 3, accountId: 2 }), tx({ id: 4, counter: pair() })], accounts);
-        expect(choice.ok.map((t) => t.id)).toEqual([1, 2]);
-        expect(choice).toMatchObject({ sum: -3500, skipped: 2 });
+    it("of chosen bookings takes the payments that fit", () => {
+        const choice = sourceChoice([pay({ id: 1 }), pay({ id: 2, amount: 1500 }), pay({ id: 3, accountId: 2 }), pay({ id: 4, amount: -200 })], accounts);
+        expect(choice.ok.map((t) => t.id)).toEqual([1, 4]);
+        expect(choice.skipped).toBe(2);
     });
+});
 
+describe("a settlement by hand, from before „Andere Quelle“", () => {
     it("names both sides in the link symbol and when deleting", () => {
-        expect(linkTitle(tx({ counter: settledBy("other") }), "Wallet")).toBe("Mit unbekannter Buchung ausgeglichen");
+        expect(linkTitle(tx({ counter: settledBy("other") }), "Wallet")).toBe("Von dir im Saldo ausgeglichen");
         expect(linkTitle(tx({ counter: settledBy("self") }), "Wallet")).toBe("Von dir ausgeglichen");
         expect(deleteText(tx({ counter: settledBy("other") }))).toContain("Der Ausgleich dazu wird mit gelöscht.");
         expect(deleteText(tx({ source: "counter", counter: settledBy("self") }))).toContain("nicht mehr als ausgeglichen");

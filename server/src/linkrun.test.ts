@@ -5,6 +5,7 @@ import { insertTestBooking, RECORD_OF } from "./testing/bookings.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 import { makeBankAccount, setBankBalance } from "./testing/accounts.js";
+import { runAccountFunding } from "./services/funding.js";
 
 const GIRO = "DE02370502990001234567";
 const SAVINGS = "DE89370400440532013000";
@@ -213,10 +214,11 @@ describe("summary", () => {
         await api("POST", `/api/transactions/${x}/counter/link`, { transactionId: y });
         const cash = (await api<{ id: number }>("POST", "/api/accounts", { name: "Bargeld" })).body.id;
         expect((await api<Transaction>("POST", `/api/transactions/${z}/counter`, { accountId: cash })).status).toBe(200);
-        // Settled with an unknown booking: a counter booking MBM made in the same account
+        // Settled in the balance: a counter booking the matcher made in the same account
         makeBankAccount(db(), giro);
         setBankBalance(db(), giro, 0, "2026-11-20");
-        expect((await api("POST", `/api/transactions/${book(giro, "2026-01-03", -30)}/settle`, {})).status).toBe(200);
+        book(giro, "2026-01-03", -30, { declined: "rejected" });
+        runAccountFunding(db(), giro);
         expect(await summary()).toEqual({ auto: 1, manual: 1, created: 1, settled: 1 });
     });
 });

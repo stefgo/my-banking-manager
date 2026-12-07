@@ -100,10 +100,10 @@ Socket) und eingebaut in `mbm-server-full`.
 - **Zuordner, Herkunft von Zahlungen** (`shared/src/funding.ts`, `services/funding.ts`): Nach jedem
   Abruf, vor den Regeln, die anlegen oder verknüpfen, entscheidet der Server je Konto mit Saldo der
   Bank, woher das Geld einer Zahlung kam: Kredit („Später bezahlen“, die Rückzahlung belegt ihn),
-  Guthaben, Abbuchung oder erstattet mit offener Herkunft. Er paart dazu Erstattungen mit Zahlungen
+  Guthaben, Abbuchung, eine andere Quelle oder erstattet mit offener Herkunft. Er paart dazu Erstattungen mit Zahlungen
   und Rückzahlungen mit Käufen, unscharf über Merkmale mit Punkten (naiver Bayes mit Startwissen).
   Daraus folgen im selben Konto ein Kredit (Umsatzart „Kredit“) oder Ausgleiche (Umsatzart
-  „Ausgleich“, Gegenseite des Umsatzes, erste Kategorie, die nicht zählt), verknüpft mit ihrem Umsatz
+  „Ausgleich“, Gegenseite des Umsatzes, ohne Kategorie; sie zählen nie in Auswertungen), verknüpft mit ihrem Umsatz
   und als Rolle `entry` in `funding_decision_members` mit ihrer Entscheidung in `funding_decisions`. Ohne Hinweis bucht er,
   was der feste Ausgleich von 0033 gebucht hat: jede abgelehnte Zahlung und jede Erstattung
   ausgeglichen. Was der Benutzer entschieden hat, bleibt; was er löscht oder trennt, kommt nicht

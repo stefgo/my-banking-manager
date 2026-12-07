@@ -27,6 +27,7 @@
       },
       "acceptsCounters": false,
       "unproven": 0,
+      "fundingActive": false,
       "bankBalance": {
         "day": "2026-11-19",
         "fetchedAt": "2026-11-20T11:00:00.000Z",
@@ -61,6 +62,7 @@
       },
       "acceptsCounters": false,
       "unproven": 0,
+      "fundingActive": false,
       "bankBalance": {
         "day": "2026-11-15",
         "fetchedAt": "2026-11-20T11:00:00.000Z",
@@ -95,6 +97,7 @@
       },
       "acceptsCounters": true,
       "unproven": 0,
+      "fundingActive": true,
       "bankBalance": {
         "day": "2026-11-15",
         "fetchedAt": "2026-11-20T11:00:00.000Z",
@@ -129,6 +132,7 @@
       },
       "acceptsCounters": true,
       "unproven": 0,
+      "fundingActive": false,
       "bankBalance": null
     }
   ],
@@ -749,8 +753,8 @@
         "returnReason": "",
         "returnOfId": null,
         "returnedById": null,
-        "categoryId": 29,
-        "categorySource": "auto",
+        "categoryId": null,
+        "categorySource": null,
         "firstSeenAt": "2026-11-20T11:00:00.000Z",
         "unread": false,
         "edits": {
@@ -1125,8 +1129,8 @@
         "returnReason": "",
         "returnOfId": null,
         "returnedById": null,
-        "categoryId": 29,
-        "categorySource": "auto",
+        "categoryId": null,
+        "categorySource": null,
         "firstSeenAt": "2026-11-20T11:00:00.000Z",
         "unread": false,
         "edits": {
@@ -1618,8 +1622,8 @@
         "returnReason": "",
         "returnOfId": null,
         "returnedById": null,
-        "categoryId": 29,
-        "categorySource": "auto",
+        "categoryId": null,
+        "categorySource": null,
         "firstSeenAt": "2026-11-20T11:00:00.000Z",
         "unread": false,
         "edits": {
@@ -2301,14 +2305,14 @@
         "color": "neutral",
         "position": 7,
         "excludedFromStats": true,
-        "count": 3,
+        "count": 0,
         "info": {
           "attributes": [],
           "notes": ""
         }
       }
     ],
-    "uncategorized": 22,
+    "uncategorized": 25,
     "none": {
       "parentId": null,
       "position": null
@@ -4091,7 +4095,7 @@
         "source": "settled",
         "madeBy": "auto",
         "level": "likely",
-        "probability": 0.91,
+        "probability": 0.901,
         "open": false,
         "stale": false,
         "priorOnly": true,
@@ -4128,11 +4132,11 @@
         "alternatives": [
           {
             "source": "balance",
-            "probability": 0.08821130207307813
+            "probability": 0.09703871027632517
           },
           {
             "source": "debit",
-            "probability": 0.0021096452983038463
+            "probability": 0.0023207599715320106
           }
         ],
         "neverCredit": false,
@@ -4505,7 +4509,7 @@
     "creditFromGap": false
   },
   "fundingModel.paypal": {
-    "modelVersion": 2,
+    "modelVersion": 3,
     "examples": 0,
     "corrections": 1,
     "kept": {
@@ -5471,6 +5475,28 @@
       {
         "key": "R",
         "task": "source",
+        "label": "external",
+        "values": [
+          {
+            "value": "yes",
+            "start": 0.001,
+            "now": 0.001
+          },
+          {
+            "value": "no",
+            "start": 0.699,
+            "now": 0.699
+          },
+          {
+            "value": "pending",
+            "start": 0.3,
+            "now": 0.3
+          }
+        ]
+      },
+      {
+        "key": "R",
+        "task": "source",
         "label": "settled",
         "values": [
           {
@@ -5563,6 +5589,33 @@
             "value": "none",
             "start": 0.05,
             "now": 0.05
+          },
+          {
+            "value": "pending",
+            "start": 0.05,
+            "now": 0.05
+          }
+        ]
+      },
+      {
+        "key": "M3",
+        "task": "source",
+        "label": "external",
+        "values": [
+          {
+            "value": "shop",
+            "start": 0.01,
+            "now": 0.01
+          },
+          {
+            "value": "amount",
+            "start": 0.04,
+            "now": 0.04
+          },
+          {
+            "value": "none",
+            "start": 0.9,
+            "now": 0.9
           },
           {
             "value": "pending",
@@ -5667,6 +5720,28 @@
       {
         "key": "M4",
         "task": "source",
+        "label": "external",
+        "values": [
+          {
+            "value": "none",
+            "start": 0.6,
+            "now": 0.6
+          },
+          {
+            "value": "partial",
+            "start": 0.15,
+            "now": 0.15
+          },
+          {
+            "value": "full",
+            "start": 0.25,
+            "now": 0.25
+          }
+        ]
+      },
+      {
+        "key": "M4",
+        "task": "source",
         "label": "settled",
         "values": [
           {
@@ -5740,6 +5815,23 @@
       {
         "key": "M5",
         "task": "source",
+        "label": "external",
+        "values": [
+          {
+            "value": "drop",
+            "start": 0.02,
+            "now": 0.02
+          },
+          {
+            "value": "nodrop",
+            "start": 0.9800000000000001,
+            "now": 0.9800000000000001
+          }
+        ]
+      },
+      {
+        "key": "M5",
+        "task": "source",
         "label": "settled",
         "values": [
           {
@@ -5761,23 +5853,28 @@
         "values": [
           {
             "value": "credit",
-            "start": 0.4,
-            "now": 0.4
+            "start": 0.34,
+            "now": 0.34
           },
           {
             "value": "balance",
-            "start": 0.2,
-            "now": 0.2
+            "start": 0.165,
+            "now": 0.165
           },
           {
             "value": "debit",
-            "start": 0.2,
-            "now": 0.2
+            "start": 0.165,
+            "now": 0.165
+          },
+          {
+            "value": "external",
+            "start": 0.165,
+            "now": 0.165
           },
           {
             "value": "settled",
-            "start": 0.2,
-            "now": 0.2
+            "start": 0.165,
+            "now": 0.165
           }
         ]
       },
@@ -5788,23 +5885,28 @@
         "values": [
           {
             "value": "credit",
-            "start": 0.2,
-            "now": 0.2
+            "start": 0.165,
+            "now": 0.165
           },
           {
             "value": "balance",
-            "start": 0.4,
-            "now": 0.4
+            "start": 0.34,
+            "now": 0.34
           },
           {
             "value": "debit",
-            "start": 0.2,
-            "now": 0.2
+            "start": 0.165,
+            "now": 0.165
+          },
+          {
+            "value": "external",
+            "start": 0.165,
+            "now": 0.165
           },
           {
             "value": "settled",
-            "start": 0.2,
-            "now": 0.2
+            "start": 0.165,
+            "now": 0.165
           }
         ]
       },
@@ -5815,23 +5917,60 @@
         "values": [
           {
             "value": "credit",
-            "start": 0.2,
-            "now": 0.2
+            "start": 0.165,
+            "now": 0.165
           },
           {
             "value": "balance",
-            "start": 0.2,
-            "now": 0.2
+            "start": 0.165,
+            "now": 0.165
           },
           {
             "value": "debit",
-            "start": 0.4,
-            "now": 0.4
+            "start": 0.34,
+            "now": 0.34
+          },
+          {
+            "value": "external",
+            "start": 0.165,
+            "now": 0.165
           },
           {
             "value": "settled",
-            "start": 0.2,
-            "now": 0.2
+            "start": 0.165,
+            "now": 0.165
+          }
+        ]
+      },
+      {
+        "key": "M6",
+        "task": "source",
+        "label": "external",
+        "values": [
+          {
+            "value": "credit",
+            "start": 0.165,
+            "now": 0.165
+          },
+          {
+            "value": "balance",
+            "start": 0.165,
+            "now": 0.165
+          },
+          {
+            "value": "debit",
+            "start": 0.165,
+            "now": 0.165
+          },
+          {
+            "value": "external",
+            "start": 0.34,
+            "now": 0.34
+          },
+          {
+            "value": "settled",
+            "start": 0.165,
+            "now": 0.165
           }
         ]
       },
@@ -5842,23 +5981,28 @@
         "values": [
           {
             "value": "credit",
-            "start": 0.2,
-            "now": 0.2
+            "start": 0.165,
+            "now": 0.165
           },
           {
             "value": "balance",
-            "start": 0.2,
-            "now": 0.2
+            "start": 0.165,
+            "now": 0.165
           },
           {
             "value": "debit",
-            "start": 0.2,
-            "now": 0.2
+            "start": 0.165,
+            "now": 0.165
+          },
+          {
+            "value": "external",
+            "start": 0.165,
+            "now": 0.165
           },
           {
             "value": "settled",
-            "start": 0.4,
-            "now": 0.4
+            "start": 0.34,
+            "now": 0.34
           }
         ]
       },
@@ -5920,6 +6064,28 @@
             "value": "booked",
             "start": 0.6,
             "now": 0.6
+          },
+          {
+            "value": "unknown",
+            "start": 0.1,
+            "now": 0.1
+          }
+        ]
+      },
+      {
+        "key": "M7",
+        "task": "source",
+        "label": "external",
+        "values": [
+          {
+            "value": "declined",
+            "start": 0.2,
+            "now": 0.2
+          },
+          {
+            "value": "booked",
+            "start": 0.7,
+            "now": 0.7
           },
           {
             "value": "unknown",
@@ -5998,6 +6164,23 @@
             "value": "no",
             "start": 0.5,
             "now": 0.5
+          }
+        ]
+      },
+      {
+        "key": "M8",
+        "task": "source",
+        "label": "external",
+        "values": [
+          {
+            "value": "yes",
+            "start": 0.02,
+            "now": 0.02
+          },
+          {
+            "value": "no",
+            "start": 0.9800000000000001,
+            "now": 0.9800000000000001
           }
         ]
       },

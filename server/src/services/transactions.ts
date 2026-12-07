@@ -8,8 +8,6 @@ import {
     matchTxQuery,
     parseTxQuery,
     RULE_FIELD_LIMITS,
-    type SettleManyResponse,
-    type SettleSkipReason,
     todayIso,
     toIsoDate,
     type Transaction,
@@ -28,7 +26,7 @@ import { accountClosed, accountsInScope, balanceAt, getAccount, requireAccount, 
 import { readBookings, readBookingsById, requireBooking, type Booking, type BookingQuery } from "./bookingview.js";
 import { descendantIds, getSlot } from "./categories.js";
 import { queryTargets, type QueryState } from "./querytarget.js";
-import { clearEntry, entryOf, REFUND_IDS, setDecisionState, setEntry } from "./fundingstore.js";
+import { clearEntry, entryOf, notEntry, REFUND_IDS, setDecisionState, setEntry } from "./fundingstore.js";
 import {
     HAS_COUNTER,
     insertCounterLink,
@@ -291,8 +289,8 @@ const EXCLUDED_CATEGORIES = "SELECT id FROM categories WHERE excluded_from_stats
 /** A share (`tc`) that counts in figures. Bookings without a category always count, wherever "Ohne Kategorie" sits in the tree. */
 const REPORTABLE_SHARE = `(tc.category_id IS NULL OR tc.category_id NOT IN (${EXCLUDED_CATEGORIES}))`;
 
-/** A booking (`t`) that counts in figures with at least one share. */
-const REPORTABLE = `(${NOT_RETURNED} AND t.id IN (SELECT x.id FROM transactions x LEFT JOIN transaction_categories tc ON tc.transaction_id = x.id WHERE ${REPORTABLE_SHARE}))`;
+/** A booking (`t`) that counts in figures with at least one share; a booking of the matcher never does. */
+const REPORTABLE = `(${NOT_RETURNED} AND ${notEntry("t")} AND t.id IN (SELECT x.id FROM transactions x LEFT JOIN transaction_categories tc ON tc.transaction_id = x.id WHERE ${REPORTABLE_SHARE}))`;
 
 /**
  * The categories a category filter ("none" or ids, comma-separated, not "all") picks: each with its subcategories,
@@ -710,77 +708,37 @@ export function unlinkPaid(db: Db, counterId: number, released: boolean): void {
     if (origin) setBookingValues(db, counterId, { booking_date: origin.day });
 }
 
-// ---------- Settling with an unknown booking ----------
+// ---------- Bookings of the matcher ----------
 
-/** Counterparty and kind of booking of a settling booking. */
-export const SETTLE_COUNTERPARTY = "Unbekannt";
+/** Kind of booking of a settlement the matcher books. */
 export const SETTLE_TEXT = "Ausgleich";
 
-const SETTLE_REFUSALS: Record<SettleSkipReason, () => Error> = {
-    not_found: () => notFound("Umsatz"),
-    deleted: () => conflict("Dieser Umsatz ist gelöscht. Stelle ihn zuerst wieder her.", "deleted"),
-    pending: () => conflict("Vorgemerkte Umsätze lassen sich erst ausgleichen, wenn sie gebucht sind.", "pending"),
-    zero: () => badRequest("Ein Umsatz über 0,00 € lässt sich nicht ausgleichen.", "zero"),
-    has_counter: () => conflict(HAS_COUNTER, "has_counter"),
-    returned: () => conflict("Dieser Umsatz gehört zu einer Rückbuchung.", "returned"),
-    no_bank_balance: () => badRequest("Ausgleichen geht nur bei Konten mit Saldo von der Bank. In einem Offline-Konto gleichst du den Saldo ab.", "no_bank_balance"),
-    closed: () => accountClosed("Dieses Konto ist aufgelöst."),
-};
-
-/** Why `b` cannot be settled; null if it can. */
-function settleBlocker(db: Db, b: Booking): SettleSkipReason | null {
-    if (b.deletedAt) return "deleted";
-    if (b.status === "pending") return "pending";
-    if (b.amount === 0) return "zero";
-    if (b.counter) return "has_counter";
-    if (b.returned) return "returned";
+/**
+ * Whether booking `b` can get a booking of the matcher: live, booked, not 0, without a counter
+ * booking and not part of a return, in an open account with a bank balance (which stays the bank's).
+ */
+function canGetEntry(db: Db, b: Booking): boolean {
+    if (b.deletedAt || b.status === "pending" || b.amount === 0 || b.counter || b.returned) return false;
     const account = db.prepare("SELECT a.closed_on, b.has_bank_balance AS bank FROM accounts a JOIN account_balances b ON b.account_id = a.id WHERE a.id = ?").get(b.accountId) as
         | { closed_on: string | null; bank: number }
         | undefined;
-    if (!account?.bank) return "no_bank_balance";
-    if (account.closed_on !== null) return "closed";
-    return null;
+    return !!account?.bank && account.closed_on === null;
 }
-
-/** Books the settling booking of `b`, which can be settled; returns its id. */
-function insertSettlement(db: Db, b: Booking, userId: number | null, categoryId: number | null): number {
-    const id = insertCounter(db, b, b.accountId, userId, "user", null, { counterparty: SETTLE_COUNTERPARTY, bookingText: SETTLE_TEXT });
-    // Only the settling booking: the settled one is what it is (a payment stays an expense)
-    if (categoryId !== null) setCategory(db, id, categoryId, "auto");
-    return id;
-}
-
-/**
- * Settles a booking without evidence: the money came from a source MBM does not know, or went to
- * one. Books the opposite amount in the same account ("Unbekannt", "Ausgleich", on the day of the
- * booking) and links both. Only on an account with a bank balance, which stays the bank's: the
- * settling booking moves the amount in the history before its day. `categoryId` goes to the
- * settling booking only. Returns the settling booking.
- */
-export function settleWithUnknown(db: Db, txId: number, userId: number | null, categoryId: number | null): Transaction {
-    const b = requireBooking(db, txId);
-    const blocker = settleBlocker(db, b);
-    if (blocker) throw SETTLE_REFUSALS[blocker]();
-    if (categoryId !== null) requireCategory(db, categoryId);
-    return getTransaction(db, insertSettlement(db, b, userId, categoryId));
-}
-
-// ---------- Bookings of the matcher ----------
 
 /** Kind of booking of a credit the matcher books (plans/herkunft-zuordner.md, F1 a). */
 export const CREDIT_TEXT = "Kredit";
 
 /**
  * Books what the matcher decided for booking `txId`: the opposite amount in the same account, on its
- * day, linked, with its counterparty, the kind "Kredit" or "Ausgleich", `categoryId` and decision
- * `decisionId`. Returns its id; null where the booking cannot be settled (pending, linked already …).
+ * day, linked, with its counterparty, the kind "Kredit" or "Ausgleich" and decision `decisionId`,
+ * without a category: it never counts in figures (plans/herkunft-andere-quelle.md, F4, F7). Returns
+ * its id; null where the booking cannot get one (pending, linked already …).
  */
-export function insertFundingEntry(db: Db, txId: number, kind: "credit" | "settle", decisionId: number, categoryId: number | null): number | null {
+export function insertFundingEntry(db: Db, txId: number, kind: "credit" | "settle", decisionId: number): number | null {
     const b = readBookingsById(db, [txId])[0];
-    if (!b || settleBlocker(db, b)) return null;
+    if (!b || !canGetEntry(db, b)) return null;
     const entry = insertCounter(db, b, b.accountId, null, "matcher", null, { counterparty: b.counterpartyName, bookingText: kind === "credit" ? CREDIT_TEXT : SETTLE_TEXT });
     setEntry(db, entry, decisionId);
-    if (categoryId !== null) setCategory(db, entry, categoryId, "auto");
     return entry;
 }
 
@@ -801,26 +759,6 @@ function userDropsFundingEntry(db: Db, entryId: number): void {
     if (!entry || entry.entryOf === null || !entry.counter) return;
     clearEntry(db, entryId);
     setDecisionState(db, entry.entryOf, "rejected", [{ part: "entry", transactionId: entry.counter.transactionId }]);
-}
-
-/** Settles each of `ids` on its own; skips those that cannot be settled, with the reason. */
-export function settleMany(db: Db, ids: number[], userId: number | null, categoryId: number | null): SettleManyResponse {
-    if (categoryId !== null) requireCategory(db, categoryId);
-    const unique = [...new Set(ids)];
-    const found = new Map(readBookingsById(db, unique).map((b) => [b.id, b]));
-    let settled = 0;
-    const skipped: SettleManyResponse["skipped"] = [];
-    for (const id of unique) {
-        const b = found.get(id);
-        const blocker = b ? settleBlocker(db, b) : "not_found";
-        if (blocker) {
-            skipped.push({ id, reason: blocker });
-            continue;
-        }
-        insertSettlement(db, b!, userId, categoryId);
-        settled++;
-    }
-    return { settled, skipped };
 }
 
 const cleanIbanSql = (column: string) => `UPPER(REPLACE(${column}, ' ', ''))`;
@@ -1079,7 +1017,8 @@ export function balanceSeries(db: Db, scope: AccountScope, days: number, range?:
 
 /**
  * Income and expenses of the bookings of `ids` between `from` and `to` as they count in figures: per share (a split
- * booking counts with each share in its category), without returns and excluded categories such as own transfers.
+ * booking counts with each share in its category), without returns, bookings of the matcher and excluded categories
+ * such as own transfers.
  * `filter` narrows them like the list: only the shares in the picked categories (which then count even if excluded),
  * or only bookings in or out. Its arguments follow those of `ids`, `from` and `to`.
  */
@@ -1106,6 +1045,7 @@ function flowQuery(db: Db, ids: number[], select: string, tail = "", filter: Flo
             WHERE t.account_id IN (${ids.map(() => "?").join(",")}) AND t.booking_date BETWEEN ? AND ?
               AND t.${LIVE}
               AND ${NOT_RETURNED}
+              AND ${notEntry("t")}
               AND ${where.join(" AND ")}
             ${tail}`;
     return { sql, args };
@@ -1156,7 +1096,7 @@ export function categorySums(db: Db, scope: AccountScope, from: string, to: stri
             `SELECT tc.category_id AS categoryId, SUM(COALESCE(tc.amount, t.amount)) AS amount, count(*) AS count
              FROM transactions t LEFT JOIN transaction_categories tc ON tc.transaction_id = t.id
              WHERE t.account_id IN (${ids.map(() => "?").join(",")}) AND t.booking_date BETWEEN ? AND ? AND t.${LIVE}
-               AND ${NOT_RETURNED}
+               AND ${NOT_RETURNED} AND ${notEntry("t")}
              GROUP BY tc.category_id`,
         )
         .all(...ids, from, to) as { categoryId: number | null; amount: number; count: number }[];

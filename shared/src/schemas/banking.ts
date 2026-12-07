@@ -126,6 +126,7 @@ export const Account = z.object({
     info: AccountInfo,
     acceptsCounters: z.boolean().describe("MBM may book counter bookings here (by hand or by the rule action \"Gegenbuchung anlegen\"): always for offline accounts, for bank accounts only where the server allows it"),
     unproven: Cents.describe("Cents the bookings do not explain in the sections of the reconciliation with the bank's balance that count; 0 without a balance history"),
+    fundingActive: z.boolean().describe("The matcher works on the account (open, bank balance, switched on, with a decision or a gap in the reconciliation): the origin of its payments can be set"),
     bankBalance: AccountBankBalance.nullable().describe("The bank's newest balance and what was booked since; null for an offline account, a closed one and one the bank gave no balance for"),
 });
 export type Account = z.infer<typeof Account>;
@@ -460,25 +461,6 @@ export const CounterBookingRequest = z.object({
     categoryId: Id.nullable().optional().describe("Category of both bookings. Missing or null: none, the booking keeps its own"),
 });
 
-export const SettleRequest = z.object({
-    categoryId: Id.nullable().optional().describe("Category of the settling booking only; the settled one keeps its own. Missing or null: none"),
-});
-
-export const SettleManyRequest = SettleRequest.extend({
-    ids: z.array(Id).min(1).max(5000).describe("Bookings to settle, each with its own settling booking"),
-});
-
-export const SettleSkipReason = z
-    .enum(["not_found", "deleted", "pending", "zero", "has_counter", "returned", "no_bank_balance", "closed"])
-    .describe("Why a booking was not settled");
-export type SettleSkipReason = z.infer<typeof SettleSkipReason>;
-
-export const SettleManyResponse = z.object({
-    settled: z.number().int(),
-    skipped: z.array(z.object({ id: Id, reason: SettleSkipReason })),
-});
-export type SettleManyResponse = z.infer<typeof SettleManyResponse>;
-
 export const LinkCounterRequest = z.object({
     transactionId: Id.describe("The booking with the opposite amount, on another account or the same"),
 });
@@ -489,7 +471,7 @@ export const CounterLinkSummary = z.object({
     auto: z.number().int().describe("Pairs MBM linked itself"),
     manual: z.number().int().describe("Pairs linked by hand"),
     created: z.number().int().describe("Pairs with a counter booking MBM made in another account"),
-    settled: z.number().int().describe("Bookings settled with an unknown booking (a counter booking MBM made in the same account)"),
+    settled: z.number().int().describe("Bookings settled in the balance: a counter booking MBM made in the same account, by the matcher or (before plans/herkunft-andere-quelle.md) by hand"),
 });
 export type CounterLinkSummary = z.infer<typeof CounterLinkSummary>;
 

@@ -81,6 +81,19 @@ export const FundingRejection = z.object({
 export type FundingRejection = z.infer<typeof FundingRejection>;
 
 export const FundingSourceRequest = z.object({ source: FundingSourceSchema });
+export const FundingSourcesRequest = z.object({
+    ids: z.array(Id).min(1).max(5000).describe("Payments whose money came from `source`"),
+    source: FundingSourceSchema,
+});
+export const FundingSkipReason = z
+    .enum(["not_found", "not_payment", "pending", "has_counter", "inactive"])
+    .describe("not_payment: no payment (money in, a transfer, a refund); has_counter: linked to another booking; inactive: an account in which the matcher does not work");
+export type FundingSkipReason = z.infer<typeof FundingSkipReason>;
+export const FundingSourcesResponse = z.object({
+    set: z.number().int().describe("Payments whose origin was set"),
+    skipped: z.array(z.object({ id: Id, reason: FundingSkipReason })),
+});
+export type FundingSourcesResponse = z.infer<typeof FundingSourcesResponse>;
 export const FundingRepaymentRequest = z.object({ otherId: Id.nullable().describe("From a repayment: its purchase; from a purchase: its repayment. null: none") });
 export const FundingRefundRequest = z.object({ paymentId: Id.nullable().describe("The payment the refund belongs to; null: none") });
 

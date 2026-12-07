@@ -88,14 +88,13 @@ afterEach(async () => {
 });
 
 describe("settling rejected payments and refunds", () => {
-    it("settles a rejected payment and its refund with their counterparty and a category left out of figures", async () => {
+    it("settles a rejected payment and its refund with their counterparty and without a category", async () => {
         fetched([tx("2026-10-12", -2750, "Gartenwelt", { declined: "rejected", bankReference: "A1" }), tx("2026-10-20", 2750, "Gartenwelt", { refund: true, bankReference: "A2" }), tx("2026-10-21", -900, "Laden")]);
         const items = await list();
-        const neutral = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.excludedFromStats)!;
         const entries = items.filter((i) => settlementOf(i) === "entry");
         expect(entries.map((e) => [e.amount, e.bookingDate, e.counterpartyName, e.bookingText, e.categoryId, isAutoSettled(e), e.source]).sort()).toEqual([
-            [-2750, "2026-10-20", "Gartenwelt", "Ausgleich", neutral.id, true, "matcher"],
-            [2750, "2026-10-12", "Gartenwelt", "Ausgleich", neutral.id, true, "matcher"],
+            [-2750, "2026-10-20", "Gartenwelt", "Ausgleich", null, true, "matcher"],
+            [2750, "2026-10-12", "Gartenwelt", "Ausgleich", null, true, "matcher"],
         ]);
         // The bookings themselves keep what they had, and only they are settled
         const settled = items.filter((i) => settlementOf(i) === "settled");

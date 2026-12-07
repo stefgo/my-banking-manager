@@ -195,13 +195,13 @@ describe("corrections of the user", () => {
         expect(balanceByMbm()).toBe(BALANCE);
     });
 
-    it("books nothing for a payment the user settled by hand", async () => {
-        applyFetch(db(), account, ConnectorTransaction.array().parse([tx("2026-10-12", -2750, "Gartenwelt", { declined: "rejected", bankReference: "A1" })]), null, null);
+    it("books nothing for a payment the user linked by hand", async () => {
+        applyFetch(db(), account, ConnectorTransaction.array().parse([tx("2026-10-12", -2750, "Gartenwelt", { declined: "rejected", bankReference: "A1" }), tx("2026-10-13", 2750, "Zurück", { bookingText: "Gutschrift", bankReference: "A2" })]), null, null);
         setBankBalance(db(), account, BALANCE, NOW.slice(0, 10), NOW);
         const pay = bankId("Gartenwelt", -2750);
-        expect((await api("POST", `/api/transactions/${pay}/settle`, {})).status).toBe(200);
+        expect((await api("POST", `/api/transactions/${pay}/counter/link`, { transactionId: bankId("Zurück", 2750) })).status).toBe(200);
         run();
-        expect(entries()).toEqual([expect.objectContaining({ forId: pay, decision: null, text: "Ausgleich" })]);
+        expect(entries()).toEqual([]);
     });
 
     it("never changes what the user decided: a payment from the balance gets no settlement", () => {

@@ -68,11 +68,6 @@ Nothing inside an HTML comment is published.
   eine Regel wie jede andere. Nach dem Einrichten eines PayPal-Zugangs öffnen sich die Vorlagen von selbst.
 - **„Vor diese Regeln setzen“:** Trifft eine neue Regel Umsätze, die schon eine andere Regel bekommt, setzt ein
   Schalter im Formular sie vor diese Regel. Bei den Vorlagen für PayPal ist er an.
-- **Mit unbekannter Buchung ausgleichen:** Kam das Geld für einen Umsatz aus einer Quelle, die MBM nicht kennt (bei
-  PayPal etwa ein Gutschein oder eine andere Karte), hältst du das in den Details fest, für mehrere Umsätze über die
-  Auswahlleiste. MBM bucht im selben Konto den entgegengesetzten Betrag als „Unbekannt“ und verknüpft beide. Der
-  Saldo bleibt der der Bank, der Verlauf davor stimmt; der Umsatz behält seine Kategorie, der Ausgleich bekommt eine,
-  die nicht in Auswertungen zählt. Nur bei Konten mit Saldo von der Bank. `ist:ausgeglichen` findet beide Seiten.
 - **Abgelehnte Zahlungen und Erstattungen:** Wird eine Zahlung erstattet, ganz oder teilweise, meldet PayPal sie von
   da an als abgelehnt. MBM übernimmt solche Zahlungen jetzt als gebuchte Umsätze („Als abgelehnt gemeldet“,
   `ist:abgelehnt`), Erstattungen als „Als Erstattung gemeldet“. In Auswertungen zählen beide mit ihrer Kategorie. Was
@@ -90,9 +85,15 @@ Nothing inside an HTML comment is published.
   - **Später bezahlen:** ein Kredit über den Betrag am Tag des Kaufs (Umsatzart „Kredit“), Erstattungen tilgen ihn.
     Erkannt an der Rückzahlung, auch nach Teilerstattungen; Ratenzahlungen noch nicht.
   - **Guthaben** oder **Abbuchung** (Girokonto, Karte): nichts dazu, die Abbuchung bucht die Regel für PayPal.
+  - **Andere Quelle:** Kam das Geld aus einer Quelle, die MBM nicht abruft (ein Gutschein, eine andere Karte, die
+    Zeit vor deinen ersten Umsätzen im Girokonto), legst du das in den Details mit „Herkunft festlegen …“ fest, für
+    mehrere Zahlungen über „Herkunft …“ in der Auswahlleiste. MBM gleicht die Zahlung und jede Erstattung im Saldo
+    aus. Fehlt im Saldo genau ihr Betrag und kam nach dem Suchfenster keine Rückzahlung, schlägt MBM sie vor; selbst
+    bucht es sie nie. Nur in Konten, in denen der Zuordner arbeitet, etwa PayPal.
   - **Erstattet, Herkunft offen:** ein Ausgleich an der Zahlung und an jeder Erstattung (Umsatzart „Ausgleich“). Das
     ist das Startwissen, solange kein Merkmal anderes zeigt.
-  - Kredit und Ausgleich bekommen die erste Kategorie, die nicht in Auswertungen zählt.
+  - Kredit und Ausgleich haben keine Kategorie und zählen nie in Auswertungen, auch wenn du ihnen eine gibst. Das
+    Update nimmt ihnen eine Kategorie, die ohnehin nicht zählte, etwa „Umbuchung“.
   - **Ohne Bestätigung:** Ab „wahrscheinlich“ (70 %) ordnet MBM selbst zu. Unsichere Fälle bleiben offen und buchen
     wie beim Startwissen. Was du festgelegt hast, ändert MBM nie.
   - **Korrigieren** in den Details unter **Herkunft**: „Herkunft ändern …“, „Rückzahlung …“ und „Falsch zugeordnet“
@@ -261,5 +262,6 @@ beschreibt den neuen Stand.
   noch bei Offline-Konten, bei Bankkonten ist es null.
 - **Regeln (`Rule`):** `create.matchQuery` ist immer da, null ohne Suche nach der Zahlung.
 - **Herkunft von Zahlungen:** In „Was MBM gelernt hat“ heißt `corrected[].rejects` jetzt `rejections`, je Eintrag
-  `{ part, transactionId }` statt eines Texts wie `refund:42`.
+  `{ part, transactionId }` statt eines Texts wie `refund:42`. Die Herkunft kennt `external` („Andere Quelle“), das
+  Modell hat die Version 3. Neu sind `Account.fundingActive` und `POST /api/funding/source` für mehrere Zahlungen.
 - **Überweisungen und Importe:** `Transfer.createdBy` und `ImportRecord.userName` heißen `createdByName`.

@@ -5,7 +5,7 @@ import { staleBalance, staleBalanceLabel, staleBalanceText } from "./staleBalanc
 const account = (patch: Partial<Account> = {}): Account => ({
     id: 1, kind: "giro", connectionId: 1, name: "Giro", icon: "landmark", color: "blue", groupId: null, position: 0, hidden: false, closedOn: null, iban: null, cardNumber: null,
     currency: "EUR", openingBalance: null, balance: 597846, pendingSum: -1500, pendingCount: 1, transactionCount: 8, createdAt: "", info: { attributes: [], notes: "", dates: [] },
-    acceptsCounters: false, unproven: 0, bankBalance: { day: "2026-12-05", fetchedAt: "2026-12-05T08:00:00.000Z", laterCount: 1, laterSum: -1200 }, ...patch,
+    acceptsCounters: false, unproven: 0, fundingActive: false, bankBalance: { day: "2026-12-05", fetchedAt: "2026-12-05T08:00:00.000Z", laterCount: 1, laterSum: -1200 }, ...patch,
 });
 const plain = (s: string) => s.replace(/\s/g, " ");
 

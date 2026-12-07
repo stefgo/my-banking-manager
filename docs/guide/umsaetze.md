@@ -247,47 +247,6 @@ denn PayPal nennt keine IBAN.
 Vorhandene Umsätze verknüpfst du unter [Einstellungen → Verknüpfungen](einstellungen.md#verknüpfungen). In den
 Details steht „automatisch verknüpft“, `ist:autoverknüpft` in der [Suche](#suche) findet diese Umsätze.
 
-## Mit unbekannter Buchung ausgleichen
-
-Manchmal kam das Geld für einen Umsatz aus einer Quelle, die MBM nicht kennt, oder es ging an ein
-unbekanntes Ziel. Bei PayPal etwa eine Zahlung mit einem Gutschein, mit einer Karte, die MBM nicht abruft,
-oder eine Zahlung aus der Zeit, bevor du dein Girokonto in MBM hattest. Es gibt dafür keinen Beleg, und es
-wird auch keinen geben. Das hältst du mit **Mit unbekannter Buchung ausgleichen …** in den Details fest.
-
-![Dialog „Mit unbekannter Buchung ausgleichen“](../assets/screenshots/ausgleichen-dark.png)
-
-MBM bucht dann im **selben Konto** den entgegengesetzten Betrag am Tag des Umsatzes, mit der Gegenseite
-„Unbekannt“ und der Umsatzart „Ausgleich“, und verknüpft beide. Der Zweck ist der des Umsatzes, ohne
-Zweck seine Gegenseite.
-
-- **Der Saldo bleibt der der Bank.** Ohne Ausgleich zeigt der Verlauf vor dem Tag Geld, das es auf dem
-  Konto nie gab. Mit Ausgleich ist der Verlauf davor um den Betrag
-  niedriger, am Tag heben sich beide auf.
-- **Der Umsatz behält seine Kategorie.** Eine Zahlung zählt weiter als Ausgabe. Der Ausgleich bekommt
-  die Kategorie, die du im Dialog wählst. Vorbelegt ist die erste Kategorie, die nicht in Auswertungen
-  zählt, etwa „Umbuchung“; so zählt er nicht als Einnahme.
-- **Immer der ganze Betrag:** Wie jede Gegenbuchung hat der Ausgleich genau den entgegengesetzten Betrag.
-- **Nur bei Konten mit Saldo von der Bank**, also bei Bankkonten und PayPal. In einem
-  [Offline-Konto](konten.md#offline-konten) würde der Ausgleich den Saldo ändern; dort gleichst du den
-  Saldo ab. Vorgemerkte Umsätze, Umsätze mit einer Gegenbuchung und Rückbuchungen lassen sich nicht ausgleichen.
-
-![Details eines ausgeglichenen Umsatzes](../assets/screenshots/umsatz-ausgeglichen-dark.png)
-
-In den Details des Umsatzes steht danach **Ausgeglichen** mit einem Link zum Ausgleich, in denen des
-Ausgleichs **Ausgleich für** und als Quelle „von dir ausgeglichen“. **Entfernen** daneben löscht den
-Ausgleich; der Umsatz gilt dann wieder als nicht ausgeglichen. Löschst du den Umsatz, geht der Ausgleich
-mit. Änderst du Betrag oder Tag des Umsatzes, zieht der Ausgleich mit. In der Liste tragen beide das
-Verknüpfungssymbol, `ist:ausgeglichen` in der [Suche](#suche) findet beide Seiten. Regeln nehmen einen
-ausgeglichenen Umsatz nicht mehr, die Prognose in [„Saldo mit Verlauf“](uebersicht.md#die-karten) lässt das Paar aus.
-
-**Mehrere auf einmal:** Wähle die Umsätze in der Liste aus und klicke in der Auswahlleiste
-**Ausgleichen**. Der Dialog nennt, wie viele Umsätze welchen Betrag ausgleichen und wie viele übersprungen
-werden. Jeder Umsatz bekommt seinen eigenen Ausgleich.
-
-Taucht später doch ein Beleg auf, etwa eine Lastschrift, die eine [Regel für
-PayPal](konten.md#abbuchungen-von-girokonto-und-karte) bucht, entferne den Ausgleich selbst. MBM erkennt
-das noch nicht.
-
 ## Abgelehnte Zahlung und Erstattung
 
 Wird eine Zahlung erstattet, ganz oder teilweise, meldet PayPal die Erstattung als Gutschrift und die
@@ -304,9 +263,9 @@ stattdessen einen Kredit; kam das Geld aus dem Guthaben oder per Abbuchung, buch
 ![Details einer Zahlung mit dem Abschnitt „Als abgelehnt gemeldet“](../assets/screenshots/umsatz-abgelehnt-dark.png)
 
 - **Im Saldo** zählen ausgeglichene Zahlungen und Erstattungen danach nicht mehr. Der Kontostand bleibt der von PayPal.
-- **In Auswertungen** zählen beide mit ihrer Kategorie. Der Ausgleich bekommt die erste Kategorie, die
-  nicht in Auswertungen zählt, etwa „Umbuchung“. Gib Zahlung und Erstattung dieselbe Kategorie, dann
-  bleibt nur der Betrag, den du behalten hast.
+- **In Auswertungen** zählen beide mit ihrer Kategorie. Der Ausgleich hat keine Kategorie und zählt
+  nie mit. Gib Zahlung und Erstattung dieselbe Kategorie, dann bleibt nur der Betrag, den du behalten
+  hast.
 
 Zwei Beispiele:
 
@@ -321,9 +280,8 @@ dafür an ihrer Transaktionsnummer, so geraten auch zwei gleiche Zahlungen am se
 durcheinander. Betrag und Tag bleiben, wie MBM sie zuerst bekam. Damit MBM die Änderung mitbekommt,
 holt jeder Abruf bei PayPal alles ab dem ältesten abgerufenen Umsatz.
 
-**Ausgleich entfernen** geht in den Details wie bei einem [Ausgleich von
-Hand](#mit-unbekannter-buchung-ausgleichen), ebenso beim Kredit. Er kommt beim nächsten Abruf nicht
-wieder, und MBM lernt daraus. Löschst du die Zahlung oder die Erstattung, geht ihr Ausgleich mit.
+**Ausgleich entfernen** geht in den Details mit **entfernen** in der Zeile „Ausgeglichen“, ebenso
+beim Kredit. Er kommt beim nächsten Abruf nicht wieder, und MBM lernt daraus. Löschst du die Zahlung oder die Erstattung, geht ihr Ausgleich mit.
 
 **Wo der Ausgleich nicht ganz stimmt:** Hast du aus dem Guthaben, per Karte oder per Lastschrift
 bezahlt und nur einen Teil erstattet bekommen, gehört kein Ausgleich dazu. MBM erkennt das am Saldo je
@@ -347,9 +305,10 @@ ihn danach nicht mehr und lernt aus ihr ([Herkunft von Zahlungen](konten.md#herk
 | Umsatz | Die Zeile zeigt | Korrekturen |
 |---|---|---|
 | Zahlung | die Herkunft, bei „Später bezahlen“ den Tag der Rückzahlung oder „Rückzahlung steht aus“, nach dem Suchfenster mit „seit n Tagen. Fehlt ein Beleg?“ | **Herkunft ändern …** (mit dem, was MBM je Herkunft bucht), **Rückzahlung …** (eine andere oder keine), **Falsch zugeordnet** (MBM sucht Herkunft und Rückzahlung neu, ohne diese) |
+| Zahlung ohne Fall | keine Zeile | **Herkunft festlegen …** unten in den Details, etwa [„Andere Quelle“](konten.md#andere-quelle) |
 | Erstattung | die Zahlung, zu der sie gehört | **Andere Zahlung …**, **Keine** |
 | Rückzahlung | den Kauf, den sie bezahlt | **Anderer Kauf …**, **Kein Kauf** |
-| Kredit oder Ausgleich von MBM | „angelegt vom Zuordner“ und die Zahlung | **entfernen** in der Zeile „Ausgleich für“ (kommt nicht wieder) |
+| Kredit oder Ausgleich von MBM | „angelegt vom Zuordner“ und die Zahlung; an der Kategorie „zählt nicht in Auswertungen“ | **entfernen** in der Zeile „Ausgleich für“ (kommt nicht wieder) |
 
 **Alle Fälle** öffnet [Herkunft von Zahlungen](konten.md#herkunft-von-zahlungen) des Kontos. Woher ein
 Umsatz selbst stammt (Abruf von der Bank, CSV-Import, von Hand, als Gegenbuchung angelegt, vom Zuordner
@@ -455,7 +414,7 @@ Das ⓘ daneben zeigt die ganze Syntax.
 | `ist:neu` | nur neue Umsätze |
 | `ist:verknüpft` | nur Umsätze mit [Gegenbuchung](#umsätze-verknüpfen) |
 | `ist:autoverknüpft` | nur Umsätze, die MBM [selbst verknüpft](#automatisch-beim-abruf) hat |
-| `ist:ausgeglichen` | nur ausgeglichene Umsätze und ihre Ausgleiche, [von dir](#mit-unbekannter-buchung-ausgleichen) oder [von MBM](#abgelehnte-zahlung-und-erstattung) |
+| `ist:ausgeglichen` | nur ausgeglichene Umsätze und ihre Ausgleiche, etwa [abgelehnte Zahlungen und Erstattungen](#abgelehnte-zahlung-und-erstattung) oder Zahlungen aus einer [anderen Quelle](konten.md#andere-quelle) |
 | `ist:abgelehnt` | nur Zahlungen, die die Bank [als abgelehnt oder abgebrochen](#abgelehnte-zahlung-und-erstattung) gemeldet hat |
 | `herkunft:kredit` · `guthaben` · `abbuchung` · `erstattet` | Zahlungen mit dieser [Herkunft](konten.md#herkunft-von-zahlungen), dazu ihre Erstattungen, Rückzahlung, Kredit und Ausgleiche |
 | `ist:bezahlt` | Zahlungen mit einer zugeordneten Abbuchung und deren Gegenbuchungen ([Bezahlt mit](#herkunft-in-den-details)) |

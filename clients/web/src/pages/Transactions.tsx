@@ -20,7 +20,7 @@ import { useAllNodes } from "../lib/usePruneViews";
 import { useTxHead } from "../lib/useTxHead";
 import type { TxHead } from "../lib/txHead";
 import { listFlows } from "../lib/listFlows";
-import { canLinkPair, settleChoice } from "../lib/counter";
+import { canLinkPair, sourceChoice } from "../lib/counter";
 import { listHolds } from "../lib/txJump";
 import { getUi, ui, useUi } from "../lib/ui";
 import { Amt, BalanceAmt, Button, Empty, Kbd, Modal, NoBankAccess } from "../components/common";
@@ -576,7 +576,7 @@ function TransactionList() {
                         }
                     />
                     <LinkPicked txs={order.filter((t) => picked.has(t.id))} />
-                    <SettlePicked txs={order.filter((t) => picked.has(t.id))} />
+                    <SourcePicked txs={order.filter((t) => picked.has(t.id))} />
                     <ReadToggle txs={order.filter((t) => picked.has(t.id))} />
                     <button onClick={() => ui.pick(order.map((t) => t.id))}>Alle</button>
                     {selecting ? (
@@ -608,15 +608,15 @@ function LinkPicked({ txs }: { txs: Transaction[] }) {
     );
 }
 
-/** Settles the picked bookings with unknown ones, offered when at least one of them can be. */
-function SettlePicked({ txs }: { txs: Transaction[] }) {
+/** Sets the origin of the picked payments, offered when at least one of them can have one. */
+function SourcePicked({ txs }: { txs: Transaction[] }) {
     const accounts = useAccounts().data ?? [];
-    const { ok, sum, skipped } = settleChoice(txs, accounts);
+    const { ok, skipped } = sourceChoice(txs, accounts);
     if (!ok.length) return null;
     return (
-        <button onClick={() => ui.open({ kind: "settle", txIds: ok.map((t) => t.id), sum, skipped })}>
-            <Ic icon={Scale} size={15} />
-            Ausgleichen
+        <button onClick={() => ui.open({ kind: "fundingSource", txIds: ok.map((t) => t.id), skipped })}>
+            <Ic icon={Route} size={15} />
+            Herkunft …
         </button>
     );
 }

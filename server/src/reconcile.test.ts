@@ -110,6 +110,20 @@ describe("a gap over a payment's amount", () => {
     });
 });
 
+describe("another source", () => {
+    it("is proposed for a gap after the window of the repayment; MBM books nothing until the user takes it", async () => {
+        fetchedOn(ago(120), 10000);
+        fetchedOn(ago(100), 10000, [tx(ago(110), -3000, "Gutscheinladen")]);
+        const k = (await items()).find((i) => i.counterpartyName === "Gutscheinladen")!;
+        expect((await get<FundingOverview>(`/api/accounts/${account}/funding`)).cases).toEqual([expect.objectContaining({ paymentId: k.id, source: "external", open: true })]);
+        expect((await items()).filter((i) => i.bookingText === "Ausgleich")).toEqual([]);
+        expect((await accountOf()).fundingActive).toBe(true);
+        expect((await api("POST", `/api/transactions/${k.id}/funding/source`, { source: "external" })).status).toBe(200);
+        expect((await items()).filter((i) => i.bookingText === "Ausgleich")).toEqual([expect.objectContaining({ amount: 3000, bookingDate: k.bookingDate, categoryId: null })]);
+        expect((await get<Reconciliation>(`/api/accounts/${account}/reconciliation`)).sections[0]).toMatchObject({ status: "proven", rest: 0 });
+    });
+});
+
 describe("a credit without a repayment", () => {
     it("is shown after the window of the repayment, in the hint, the case and the details, and stays", async () => {
         fetchedOn(ago(120), 10000);
