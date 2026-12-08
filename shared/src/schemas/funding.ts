@@ -93,8 +93,8 @@ export const FundingSourcesRequest = z.object({
     source: FundingSourceSchema,
 });
 export const FundingSkipReason = z
-    .enum(["not_found", "not_payment", "pending", "has_counter", "inactive"])
-    .describe("not_payment: no payment (money in, a transfer, a refund); has_counter: linked to another booking; inactive: an account in which the matcher does not work");
+    .enum(["not_found", "not_payment", "pending", "has_counter", "inactive", "paid"])
+    .describe("not_payment: no payment (money in, a transfer, a refund); has_counter: linked to another booking; inactive: an account in which the matcher does not work; paid: a counter booking pays it, only for several at once");
 export type FundingSkipReason = z.infer<typeof FundingSkipReason>;
 export const FundingSourcesResponse = z.object({
     set: z.number().int().describe("Payments whose origin was set"),

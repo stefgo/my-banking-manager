@@ -1,9 +1,9 @@
 import type { Account, Transaction, TxCounter } from "@mbm/shared";
 import { describe, expect, it } from "vitest";
-import { canLinkPair, canSetSource, counterDeleteText, counterToDelete, deleteText, linkTitle, originText, removeSettlementText, sourceChoice } from "./counter";
+import { canLinkPair, canSetSource, counterDeleteText, counterTargets, counterToDelete, deleteText, linkTitle, originText, removeSettlementText, sourceChoice } from "./counter";
 
 const tx = (over: Partial<Transaction> = {}) =>
-    ({ id: 1, accountId: 1, amount: -5000, status: "booked", source: "bank", deletedAt: null, counter: null, returnOfId: null, returnedById: null, categoryId: null, categorySource: null, ...over }) as Transaction;
+    ({ id: 1, accountId: 1, bookingDate: "2026-11-10", amount: -5000, status: "booked", source: "bank", deletedAt: null, counter: null, returnOfId: null, returnedById: null, paidById: null, categoryId: null, categorySource: null, ...over }) as Transaction;
 const other = (over: Partial<Transaction> = {}) => tx({ id: 2, accountId: 2, amount: 5000, ...over });
 /** The pair of a booking: linked by the user with a booking on account 9, unless `over` says otherwise. */
 const pair = (over: Partial<TxCounter> = {}): TxCounter => ({ transactionId: 9, accountId: 9, made: null, origin: "user", rule: null, edited: false, paidReleased: false, ...over });
@@ -18,6 +18,20 @@ describe("linking two bookings", () => {
         for (const bad of [{ amount: 4999 }, { amount: -5000 }, { status: "pending" as const }, { deletedAt: "x" }, { counter: pair() }, { returnOfId: 9 }, { returnedById: 9 }])
             expect(canLinkPair(tx(), other(bad))).toBe(false);
         expect(canLinkPair(tx({ amount: 0 }), other({ amount: 0 }))).toBe(false);
+    });
+});
+
+describe("making a counter booking by hand", () => {
+    const acc = (id: number, over: Partial<Account> = {}) => ({ id, acceptsCounters: true, closedOn: null, ...over }) as Account;
+
+    it("goes to another account that takes it, closed only for a booking before that day, as with a rule", () => {
+        const accounts = [acc(1), acc(2), acc(3, { acceptsCounters: false }), acc(4, { closedOn: "2026-11-10" }), acc(5, { closedOn: "2026-11-11" })];
+        expect(counterTargets(tx(), accounts).map((a) => a.id)).toEqual([2, 5]);
+    });
+
+    it("is not offered for a booking that cannot be linked: pending, 0, linked or part of a return", () => {
+        for (const bad of [{ status: "pending" as const }, { amount: 0 }, { deletedAt: "x" }, { counter: pair() }, { returnOfId: 9 }, { returnedById: 9 }])
+            expect(counterTargets(tx(bad), [acc(2)])).toEqual([]);
     });
 });
 
@@ -40,6 +54,12 @@ describe("setting the origin of a payment", () => {
         const choice = sourceChoice([pay({ id: 1 }), pay({ id: 2, amount: 1500 }), pay({ id: 3, accountId: 2 }), pay({ id: 4, amount: -200 })], accounts);
         expect(choice.ok.map((t) => t.id)).toEqual([1, 4]);
         expect(choice.skipped).toBe(2);
+    });
+
+    it("of chosen bookings skips a payment a counter booking pays: its proof stays", () => {
+        const choice = sourceChoice([pay({ id: 1 }), pay({ id: 2, paidById: 7 })], accounts);
+        expect(choice.ok.map((t) => t.id)).toEqual([1]);
+        expect(choice.skipped).toBe(1);
     });
 });
 

@@ -4,6 +4,7 @@ import { isClosed, isOffline, routes } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useGroups, useTxById } from "../lib/queries";
 import { accountsInTreeOrder, categoryPath } from "../lib/tree";
+import { counterTargets } from "../lib/counter";
 import { fmtSigned } from "../lib/format";
 import { fieldProps, focusFirstError } from "../lib/fields";
 import { ui } from "../lib/ui";
@@ -25,13 +26,13 @@ export function CounterBookingDialog({ txId }: { txId: number }) {
     const [targetError, setTargetError] = useState<string | undefined>();
 
     const groupsData = useGroups().data;
-    // Same order as the account tree in the sidebar
-    const offline = useMemo(() => accountsInTreeOrder(groupsData ?? [], accountsData ?? []).filter((a) => a.acceptsCounters && a.id !== tx?.accountId), [groupsData, accountsData, tx?.accountId]);
-    const accountItems = useMemo(() => accountPickItems(offline), [offline]);
+    // Same order as the account tree in the sidebar; a closed account only for bookings before it closed
+    const targets = useMemo(() => (tx ? counterTargets(tx, accountsInTreeOrder(groupsData ?? [], accountsData ?? [])) : []), [groupsData, accountsData, tx]);
+    const accountItems = useMemo(() => accountPickItems(targets), [targets]);
     if (!tx) return null;
 
-    const open = offline.filter((a) => !isClosed(a));
-    const target = offline.find((a) => a.id === accountId) ?? (open.length === 1 ? open[0] : undefined);
+    const open = targets.filter((a) => !isClosed(a));
+    const target = targets.find((a) => a.id === accountId) ?? (targets.length === 1 ? targets[0] : open.length === 1 ? open[0] : undefined);
     const catHint = cat === null ? "Ohne Kategorie behält dieser Umsatz seine bisherige, die Gegenbuchung bleibt ohne." : "Beide Buchungen bekommen diese Kategorie.";
 
     const submit = async (e: React.FormEvent) => {
@@ -52,7 +53,7 @@ export function CounterBookingDialog({ txId }: { txId: number }) {
         <Modal title="Gegenbuchung anlegen" onClose={() => ui.close()} narrow>
             <form className="form-grid" style={{ gap: 16 }} onSubmit={submit} noValidate>
                 <p className="muted">
-                    Der Betrag wird umgekehrt als <b className="amt">{fmtSigned(-tx.amount)}</b> in {offline.every(isOffline) ? "einem Offline-Konto" : "einem anderen Konto"} gebucht und mit diesem Umsatz verknüpft.
+                    Der Betrag wird umgekehrt als <b className="amt">{fmtSigned(-tx.amount)}</b> in {targets.every(isOffline) ? "einem Offline-Konto" : "einem anderen Konto"} gebucht und mit diesem Umsatz verknüpft.
                 </p>
                 <Field id="cb-acc" label="Zielkonto" error={targetError}>
                     <Picker

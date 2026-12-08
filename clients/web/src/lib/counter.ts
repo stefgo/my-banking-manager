@@ -8,6 +8,14 @@ import { fmtSigned } from "./format";
 export const isLinkable = (tx: Transaction): boolean =>
     tx.counter === null && tx.status === "booked" && tx.deletedAt === null && tx.amount !== 0 && tx.returnOfId === null && tx.returnedById === null;
 
+/**
+ * The accounts a counter booking of `tx` can go to (the rule action "Gegenbuchung anlegen" takes the
+ * same): another account that accepts counter bookings, not closed on the booking's day. Nothing for
+ * a booking that cannot be linked (the server checks it again).
+ */
+export const counterTargets = (tx: Transaction, accounts: Account[]): Account[] =>
+    isLinkable(tx) ? accounts.filter((a) => a.acceptsCounters && a.id !== tx.accountId && (a.closedOn === null || tx.bookingDate < a.closedOn)) : [];
+
 /** Two bookings that can be linked to each other. */
 export const canLinkPair = (a: Transaction, b: Transaction): boolean => a.id !== b.id && isLinkable(a) && isLinkable(b) && a.amount === -b.amount;
 
@@ -27,9 +35,12 @@ export const canSetSource = (tx: Transaction, account: Account | undefined): boo
     !tx.marks.refund &&
     (tx.counter === null || tx.counter.origin === "matcher");
 
-/** Of chosen bookings, the payments whose origin can be set, and how many cannot. */
+/**
+ * Of chosen bookings, the payments whose origin can be set, and how many cannot. A payment a counter
+ * booking pays keeps that proof: only its own details change it.
+ */
 export function sourceChoice(txs: Transaction[], accounts: Account[]): { ok: Transaction[]; skipped: number } {
-    const ok = txs.filter((t) => canSetSource(t, accounts.find((a) => a.id === t.accountId)));
+    const ok = txs.filter((t) => t.paidById === null && canSetSource(t, accounts.find((a) => a.id === t.accountId)));
     return { ok, skipped: txs.length - ok.length };
 }
 

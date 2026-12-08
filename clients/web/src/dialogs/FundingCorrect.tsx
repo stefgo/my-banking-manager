@@ -22,7 +22,9 @@ const choiceName = (c: SourceChoice): string => (c === "mixed" ? MIXED_NAME : SO
  * "Herkunft ändern", "Herkunft festlegen": where the money of a payment came from, or of several
  * picked ones (`skipped`: picked bookings that cannot have one). MBM keeps it and learns from it. For
  * one payment, a debit can name the counter booking that paid it, in part with "Abbuchung und
- * Guthaben" (plans/herkunft-guthaben-und-abbuchung.md): that is a proof, not a correction.
+ * Guthaben" (plans/herkunft-guthaben-und-abbuchung.md): that is a proof, not a correction. Any other
+ * choice lets the counter booking that paid it go, for good. A proposal of the matcher that is not
+ * sure enough is "festlegen", unchanged its decision is "Bestätigen".
  */
 export function FundingSourceDialog({ txIds, skipped = 0 }: { txIds: number[]; skipped?: number }) {
     const single = txIds.length === 1;
@@ -30,9 +32,12 @@ export function FundingSourceDialog({ txIds, skipped = 0 }: { txIds: number[]; s
     const paidBy = useTxById(tx?.paidById ?? null);
     const debits = useFundingDebits(single ? txIds[0]! : null);
     const action = useAction();
-    const decided = tx?.funding?.role === "payment" ? tx.funding.source : null;
+    const decision = tx?.funding?.role === "payment" ? tx.funding : null;
+    const decided = decision?.source ?? null;
     // A counter booking that paid the payment says what it is now, unless the user decided otherwise
     const now: SourceChoice | null = tx && paidBy && (decided === null || decided === "debit") ? (paidBy.amount < -tx.amount ? "mixed" : "debit") : decided;
+    // Not sure enough: what the matcher proposes, not yet an origin
+    const proposal = !!decision?.open && !paidBy;
     const [picked, setPicked] = useState<SourceChoice | null>(null);
     // undefined: nothing picked yet; null: no counter booking
     const [counterPicked, setCounterPicked] = useState<number | null | undefined>(undefined);
@@ -42,13 +47,22 @@ export function FundingSourceDialog({ txIds, skipped = 0 }: { txIds: number[]; s
     const offered = withDebit ? (debits.data ?? []).filter((c) => (chosen === "mixed" ? c.amount < -tx.amount : c.amount === -tx.amount)) : [];
     const want = counterPicked === undefined ? (tx?.paidById ?? null) : counterPicked;
     const counter = offered.some((c) => c.id === want) ? want : null;
+    const paidById = tx?.paidById ?? null;
+    // Only the matcher's decision is worth confirming unchanged; the user's own and a proof are kept anyway
+    const unchanged = single && chosen !== null && chosen === now && (!withDebit || counter === paidById);
+    const confirm = unchanged && decision?.madeBy === "auto" && paidById === null;
+    // The counter bookings are still loading: no choice of one yet, nothing to release by mistake
+    const loading = withDebit && debits.isPending;
+    // The counter booking that paid it so far does not any more, and the search never gives it back
+    const releases = paidById !== null && counter === null && !loading;
+    const blocked = !chosen || loading || (chosen === "mixed" && counter === null) || (unchanged && !confirm);
     const submit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!chosen || (chosen === "mixed" && counter === null)) return;
+        if (blocked || !chosen) return;
         const source: FundingSource = chosen === "mixed" ? "debit" : chosen;
         const name = `Herkunft „${choiceName(chosen)}“`;
         const ok = tx
-            ? await action.succeeds(() => call(routes.setFundingSource, { params: { id: tx.id }, body: { source, ...(withDebit && counter !== null ? { counterId: counter } : {}) } }), { topics: [...TOPICS], ok: `${name} festgelegt` })
+            ? await action.succeeds(() => call(routes.setFundingSource, { params: { id: tx.id }, body: { source, ...(withDebit && counter !== null ? { counterId: counter } : {}) } }), { topics: [...TOPICS], ok: `${name} ${confirm ? "bestätigt" : "festgelegt"}` })
             : await action.succeeds(() => call(routes.setFundingSources, { body: { ids: txIds, source } }), {
                   topics: [...TOPICS],
                   ok: (r) => `${name} für ${plural(r.set, "Zahlung", "Zahlungen")} festgelegt${r.skipped.length ? `, ${r.skipped.length} übersprungen` : ""}`,
@@ -90,13 +104,13 @@ export function FundingSourceDialog({ txIds, skipped = 0 }: { txIds: number[]; s
                             Keine Gegenbuchung passt: gesucht wird im Konto der Zahlung, {chosen === "mixed" ? "kleiner als die Zahlung" : "über genau ihren Betrag"}, noch keiner anderen Zahlung zugeordnet, von einem Tag vor der Zahlung bis zur Wartezeit auf eine Abbuchung danach. Gegenbuchungen legen die Regeln für Girokonto und Karte an; fehlt sie, ergänze die Regel.
                         </p>
                     )}
-                    {chosen === "debit" && counterItem(null, "Keine bestimmte", "Die Herkunft gilt ohne Beleg, wie bisher.")}
+                    {chosen === "debit" && counterItem(null, "Keine bestimmte", paidById === null ? "Die Herkunft gilt ohne Beleg, wie bisher." : "Die Herkunft gilt ohne Beleg.")}
                 </div>
             )}
         </div>
     );
     return (
-        <Modal title={now ? "Herkunft ändern" : "Herkunft festlegen"} onClose={() => ui.close()}>
+        <Modal title={now && !proposal ? "Herkunft ändern" : "Herkunft festlegen"} onClose={() => ui.close()}>
             <form className="form-grid" style={{ maxWidth: "none", gap: 16 }} onSubmit={submit} noValidate>
                 {tx ? (
                     <p className="muted">
@@ -105,7 +119,7 @@ export function FundingSourceDialog({ txIds, skipped = 0 }: { txIds: number[]; s
                 ) : (
                     <p className="muted">
                         {plural(txIds.length, "Zahlung", "Zahlungen")}: Woher kam das Geld? Die Wahl gilt für jede, MBM bucht danach und lernt daraus.
-                        {skipped > 0 && <> {plural(skipped, "ausgewählter Umsatz wird", "ausgewählte Umsätze werden")} übersprungen: keine Zahlung, vorgemerkt, verknüpft oder in einem Konto ohne Zuordner.</>}
+                        {skipped > 0 && <> {plural(skipped, "ausgewählter Umsatz wird", "ausgewählte Umsätze werden")} übersprungen: keine Zahlung, vorgemerkt, verknüpft, mit einer Abbuchung belegt oder in einem Konto ohne Zuordner.</>}
                     </p>
                 )}
                 <div className="kind-list" role="radiogroup" aria-label="Herkunft">
@@ -116,7 +130,7 @@ export function FundingSourceDialog({ txIds, skipped = 0 }: { txIds: number[]; s
                                 <span>
                                     <b>
                                         {choiceName(c)}
-                                        {c === now && <span className="pill">bisher</span>}
+                                        {c === now && <span className="pill">{proposal ? "Vorschlag" : "bisher"}</span>}
                                     </b>
                                     <small>{c === "mixed" ? MIXED_TEXT : SOURCE_TEXT[c]}</small>
                                 </span>
@@ -126,12 +140,17 @@ export function FundingSourceDialog({ txIds, skipped = 0 }: { txIds: number[]; s
                         </Fragment>
                     ))}
                 </div>
+                {releases && chosen && (
+                    <Hint>
+                        Die Abbuchung{paidBy && <> vom {dateText(paidBy.valueDate ?? paidBy.bookingDate)}</>} bezahlt diese Zahlung bisher. Mit dieser Wahl löst MBM die Zuordnung, für immer: Die Suche der Regel ordnet die beiden nicht wieder zu.
+                    </Hint>
+                )}
                 <div className="actions">
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>
                         Abbrechen
                     </button>
-                    <Button className="btn-primary" type="submit" busy={action.pending} disabled={!chosen || (chosen === "mixed" && counter === null)}>
-                        Festlegen
+                    <Button className="btn-primary" type="submit" busy={action.pending} disabled={blocked}>
+                        {confirm ? "Bestätigen" : "Festlegen"}
                     </Button>
                 </div>
             </form>

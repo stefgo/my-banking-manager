@@ -116,7 +116,7 @@ ein, legt die Regel für die neue Lastschrift wieder eine Gegenbuchung an.
 
 ![Die Details eines Umsatzes neben der Liste](../assets/screenshots/umsatz-details-dark.png)
 
-*Die Details: Kategorie ändern, bearbeiten, löschen, als neu markieren, kopieren oder eine Gegenbuchung in einem Offline-Konto anlegen und mit einem anderen Umsatz verknüpfen.*
+*Die Details: Kategorie ändern, bearbeiten, löschen, als neu markieren, kopieren, eine Gegenbuchung anlegen oder mit einem anderen Umsatz verknüpfen.*
 
 **Mehrere Umsätze** wählst du mit ++x++, ++cmd++-Klick oder ++shift++-Klick aus. Die Auswahlleiste
 unten nennt ihre Anzahl und die Summe ihrer Beträge. ++c++ weist ihnen eine Kategorie zu. Mit ++j++ und ++k++ gehst du durch die Liste, ++enter++ öffnet einen
@@ -304,7 +304,7 @@ ihn danach nicht mehr und lernt aus ihr ([Herkunft von Zahlungen](konten.md#herk
 
 | Umsatz | Die Zeile zeigt | Korrekturen |
 |---|---|---|
-| Zahlung | die Herkunft, bei „Später bezahlen“ den Tag der Rückzahlung oder „Rückzahlung steht aus“, nach dem Suchfenster mit „seit n Tagen. Fehlt ein Beleg?“ | **Herkunft ändern …** (mit dem, was MBM je Herkunft bucht), **Rückzahlung …** (eine andere oder keine), **Falsch zugeordnet** (MBM sucht Herkunft und Rückzahlung neu, ohne diese) |
+| Zahlung | die Herkunft, bei „Später bezahlen“ den Tag der Rückzahlung oder „Rückzahlung steht aus“, nach dem Suchfenster mit „seit n Tagen. Fehlt ein Beleg?“ | **Herkunft ändern …**, bei einem offenen Fall **Herkunft festlegen …** (mit dem, was MBM je Herkunft bucht), **Rückzahlung …** (eine andere oder keine), **Falsch zugeordnet** (MBM sucht Herkunft und Rückzahlung neu, ohne diese) |
 | Zahlung ohne Fall | keine Zeile | **Herkunft festlegen …** unten in den Details, etwa [„Andere Quelle“](konten.md#andere-quelle) |
 | Erstattung | die Zahlung, zu der sie gehört | **Andere Zahlung …**, **Keine** |
 | Rückzahlung | den Kauf, den sie bezahlt | **Anderer Kauf …**, **Kein Kauf** |

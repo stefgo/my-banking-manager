@@ -99,7 +99,9 @@ Nothing inside an HTML comment is published.
   - **Korrigieren** in den Details unter **Herkunft**: „Herkunft ändern …“, „Rückzahlung …“ und „Falsch zugeordnet“
     an der Zahlung, „Andere Zahlung …“ und „Keine“ an der Erstattung, „Anderer Kauf …“ und „Kein Kauf“ an der
     Rückzahlung. Ein Kredit oder Ausgleich, den du löschst oder trennst, kommt nicht wieder. MBM lernt aus jeder
-    Korrektur, Zuordnungen ohne Korrektur zählen nach 30 Tagen mit einem Viertel.
+    Korrektur, Zuordnungen ohne Korrektur zählen nach 30 Tagen mit einem Viertel. Bei einem offenen Fall heißt es
+    „Herkunft festlegen …“, MBMs Vorschlag ist als „Vorschlag“ vorausgewählt; lässt du die Wahl, wie MBM sie
+    getroffen hat, heißt die Schaltfläche „Bestätigen“.
   - **Hinweis am Konto** wie „Herkunft: 1 neu, 2 offen“. Er öffnet „Herkunft von Zahlungen“, auch im Menü des Kontos:
     die Reiter Offen, Zugeordnet und Beim Startwissen, je Fall „Warum?“ mit den Punkten je Merkmal, dazu
     Einstellungen und „Was MBM gelernt hat“.
@@ -115,7 +117,9 @@ Nothing inside an HTML comment is published.
     „Herkunft ändern …“ bzw. „Herkunft festlegen …“ die Herkunft „Abbuchung und Guthaben“ und die Gegenbuchung der
     Abbuchung. Sie bezahlt dann einen Teil der Zahlung und rückt auf deren Tag; die Details zeigen etwa „Abbuchung
     70,00 € und Guthaben 30,00 €“. Unter „Abbuchung“ wählst du ebenso eine Gegenbuchung über den vollen Betrag, wenn
-    die Suche der Regel keine eindeutige Zahlung fand. Eine andere Herkunft als „Abbuchung“ löst die Zuordnung.
+    die Suche der Regel keine eindeutige Zahlung fand. Eine andere Herkunft als „Abbuchung“ oder dort „Keine
+    bestimmte“ löst die Zuordnung für immer; der Dialog weist darauf hin. „Herkunft …“ in der Auswahlleiste
+    überspringt Zahlungen, die eine Abbuchung belegt.
   - **Kredit schon am Kauf:** Fehlt im Saldo der Bank genau der Betrag einer Zahlung, schlägt MBM „Später
     bezahlen“ vor, auch vor der Rückzahlung. Mit der Einstellung „Kredit aus dem Saldo schließen“ bucht MBM den
     Kredit selbst (Vorgabe: aus, der Fall bleibt offen). Ein Kredit ohne Rückzahlung nach dem Suchfenster steht unter
@@ -161,6 +165,12 @@ Nothing inside an HTML comment is published.
   bekommen es beim nächsten Abruf, solange die Bank sie noch liefert. Früher importierte Buchungen bleiben ohne.
 
 ### Verbessert
+
+- **Gegenbuchung von Hand:** Die Schaltfläche in den Details heißt immer „Gegenbuchung anlegen …“ (bisher je nach
+  Zielkonten auch „Gegenbuchung in Offline-Konto …“). Sie gilt jetzt für dieselben Umsätze und Konten wie die
+  Regelaktion: nicht für vorgemerkte Umsätze, Umsätze über 0,00 € und zurückgegebene Lastschriften samt ihrer
+  Rückbuchung; ein aufgelöstes Konto bietet der Dialog nur für Umsätze vor dem Tag der Auflösung an. Bisher ließ
+  sich auch eine Gegenbuchung in ein aufgelöstes Konto anlegen.
 
 - **Zeitraum „Aktuelles Jahr“ und „Vorjahr“:** Der Zeitraum-Filter der Umsätze bietet jetzt auch das laufende
   Kalenderjahr bis heute und das ganze Vorjahr. Beim Vorjahr zeigt der Kopf den Saldo zum 31. Dezember.
@@ -291,6 +301,10 @@ beschreibt den neuen Stand.
 - **Regeln (`Rule`):** `create.matchQuery` ist immer da, null ohne Suche nach der Zahlung.
 - **Herkunft von Zahlungen:** In „Was MBM gelernt hat“ heißt `corrected[].rejects` jetzt `rejections`, je Eintrag
   `{ part, transactionId }` statt eines Texts wie `refund:42`. Die Herkunft kennt `external` („Andere Quelle“), das
-  Modell hat die Version 3. Neu sind `Account.fundingActive` und `POST /api/funding/source` für mehrere Zahlungen.
+  Modell hat die Version 3. Neu sind `Account.fundingActive` und `POST /api/funding/source` für mehrere Zahlungen;
+  dort überspringt MBM Zahlungen, die eine Gegenbuchung bezahlt (`reason: "paid"`). `POST
+  /api/transactions/:id/funding/source` mit `source: "debit"` ohne `counterId` löst eine solche Gegenbuchung.
+- **Gegenbuchung anlegen (`POST /api/transactions/:id/counter`):** lehnt ab wie die Regelaktion, mit den Fehlern
+  `pending`, `zero`, `returned`, `same_account` und, für ein am Tag des Umsatzes aufgelöstes Konto, `account_closed`.
 - **PayPal-Regelvorlagen (`PaypalTemplate`):** `categoryId` entfällt; die Vorlagen geben keine Kategorie vor.
 - **Überweisungen und Importe:** `Transfer.createdBy` und `ImportRecord.userName` heißen `createdByName`.

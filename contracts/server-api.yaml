@@ -11504,7 +11504,8 @@ paths:
                             - pending
                             - has_counter
                             - inactive
-                          description: "not_payment: no payment (money in, a transfer, a refund); has_counter: linked to another booking; inactive: an account in which the matcher does not work"
+                            - paid
+                          description: "not_payment: no payment (money in, a transfer, a refund); has_counter: linked to another booking; inactive: an account in which the matcher does not work; paid: a counter booking pays it, only for several at once"
                       required:
                         - id
                         - reason

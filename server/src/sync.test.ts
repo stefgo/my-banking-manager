@@ -261,7 +261,11 @@ describe("a booking of the bank and its record", () => {
     it("lets a pending booking the bank no longer sends go with its record and its links; one MBM made of it stays as by hand", async () => {
         fetched([kiosk(), kiosk({ amount: -500, counterpartyName: "Bäcker" })]);
         const [gone] = rowsOf("Kiosk");
+        // Made before MBM refused counter bookings of pending ones: booked for that moment
+        const status = (value: string) => db().prepare("UPDATE transaction_records SET status = ? WHERE id = ?").run(value, gone!.record_id);
+        status("booked");
         const made = (await api<{ id: number }>("POST", `/api/transactions/${gone!.id}/counter`, { accountId: cash })).body.id;
+        status("pending");
         fetched([kiosk({ amount: -500, counterpartyName: "Bäcker" })]);
         expect(rowsOf("Kiosk")).toEqual([]);
         expect(rowsOf("Bäcker")).toHaveLength(1);
