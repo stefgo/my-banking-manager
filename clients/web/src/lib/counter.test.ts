@@ -1,9 +1,9 @@
 import type { Account, Transaction, TxCounter } from "@mbm/shared";
 import { describe, expect, it } from "vitest";
-import { canLinkPair, canSetSource, counterDeleteText, counterTargets, counterToDelete, deleteText, linkTitle, originText, removeSettlementText, sourceChoice } from "./counter";
+import { canLinkPair, canSetSource, counterDeleteText, counterTargets, counterToDelete, deleteText, hasLinkSymbol, linkTitle, originText, removeSettlementText, sourceChoice } from "./counter";
 
 const tx = (over: Partial<Transaction> = {}) =>
-    ({ id: 1, accountId: 1, bookingDate: "2026-11-10", amount: -5000, status: "booked", source: "bank", deletedAt: null, counter: null, returnOfId: null, returnedById: null, paidById: null, categoryId: null, categorySource: null, ...over }) as Transaction;
+    ({ id: 1, accountId: 1, bookingDate: "2026-11-10", amount: -5000, status: "booked", source: "bank", deletedAt: null, counter: null, returnOfId: null, returnedById: null, paidId: null, paidById: null, categoryId: null, categorySource: null, ...over }) as Transaction;
 const other = (over: Partial<Transaction> = {}) => tx({ id: 2, accountId: 2, amount: 5000, ...over });
 /** The pair of a booking: linked by the user with a booking on account 9, unless `over` says otherwise. */
 const pair = (over: Partial<TxCounter> = {}): TxCounter => ({ transactionId: 9, accountId: 9, made: null, origin: "user", rule: null, edited: false, paidReleased: false, ...over });
@@ -81,6 +81,14 @@ describe("the link symbol", () => {
         expect(linkTitle(tx({ counter: pair() }), undefined)).toBe("Verknüpft mit einem anderen Konto");
         expect(linkTitle(tx({ counter: pair({ accountId: 3, origin: "rule", rule: { id: 4, name: "Kreditkarte" } }) }), "Kreditkarte")).toBe("Durch Regel „Kreditkarte“ verknüpft mit Kreditkarte");
         expect(linkTitle(tx({ counter: pair({ accountId: 1 }) }), "Girokonto")).toBe("Verknüpft im selben Konto");
+    });
+
+    it("marks „Bezahlt mit“ and „Bezahlt“ too, alone or after the counter booking", () => {
+        expect(hasLinkSymbol(tx())).toBe(false);
+        expect(hasLinkSymbol(tx({ paidById: 7 }))).toBe(true);
+        expect(hasLinkSymbol(tx({ paidId: 7 }))).toBe(true);
+        expect(linkTitle(tx({ paidById: 7 }), undefined)).toBe("Bezahlt mit einer Abbuchung");
+        expect(linkTitle(tx({ paidId: 7, counter: pair({ made: "self" }) }), "Giro")).toBe("Gegenbuchung zu Giro; bezahlt eine Zahlung");
     });
 });
 

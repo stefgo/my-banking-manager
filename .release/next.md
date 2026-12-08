@@ -109,7 +109,8 @@ Nothing inside an HTML comment is published.
     „Später bezahlen“ laufen. Sie bekommen keine Rückzahlung und keinen Kredit.
   - **Zahlung suchen:** Die Aktion „Gegenbuchung anlegen“ einer Regel kann die Zahlung suchen, die die Abbuchung
     bezahlt hat. Findet die Suche genau eine, rückt die Gegenbuchung auf den Tag der Zahlung, und die Zahlung gilt als
-    belegt durch die Abbuchung. Die Details zeigen „Bezahlt mit“ bzw. „Bezahlt“, „Lösen“ hebt die Zuordnung für
+    belegt durch die Abbuchung. Die Details zeigen „Bezahlt mit“ bzw. „Bezahlt“, in der Liste tragen beide das
+    Verknüpfungssymbol. „Lösen“ hebt die Zuordnung für
     immer auf. Die PayPal-Vorlagen für Lastschriften und Kreditkarte bringen Händler-Ausschnitt und Suche mit;
     vorhandene Regeln ändert MBM nicht von sich aus. In „Regeln für PayPal …“ öffnet „Zahlung suchen ergänzen …“
     eine solche Regel mit Ausschnitt und Suche schon eingetragen; du prüfst die Probe und speicherst.

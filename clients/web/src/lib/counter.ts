@@ -46,6 +46,16 @@ export function sourceChoice(txs: Transaction[], accounts: Account[]): { ok: Tra
 
 /** What the link symbol of a booking says; `account` is the name of the other side's account. */
 export function linkTitle(tx: Transaction, account: string | undefined): string {
+    const counter = counterTitle(tx, account);
+    const paid = tx.paidById !== null ? "bezahlt mit einer Abbuchung" : tx.paidId !== null ? "bezahlt eine Zahlung" : "";
+    if (!paid) return counter;
+    return counter ? `${counter}; ${paid}` : paid.charAt(0).toUpperCase() + paid.slice(1);
+}
+
+/** Has a link the list marks with the link symbol: a counter booking or "Bezahlt mit" / "Bezahlt". */
+export const hasLinkSymbol = (tx: Transaction): boolean => tx.counter !== null || tx.paidById !== null || tx.paidId !== null;
+
+function counterTitle(tx: Transaction, account: string | undefined): string {
     const settlement = settlementOf(tx);
     if (settlement === "settled") return isAutoSettled(tx) ? "Von MBM im Saldo ausgeglichen" : "Von dir im Saldo ausgeglichen";
     if (settlement === "entry") return isAutoSettled(tx) ? "Von MBM ausgeglichen" : "Von dir ausgeglichen";

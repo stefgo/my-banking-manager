@@ -9,7 +9,7 @@ import { call } from "../lib/api";
 import { useAction, type useCategoryIndex } from "../lib/queries";
 import { categoryColor, categoryPath, type CategoryIndex } from "../lib/tree";
 import { dateText, dayMonth, fmt, fmtSigned, shownParty, shownPurpose } from "../lib/format";
-import { linkTitle } from "../lib/counter";
+import { hasLinkSymbol, linkTitle } from "../lib/counter";
 import { ui } from "../lib/ui";
 import { Ic, Sym } from "./icons";
 import { Picker } from "./pickers";
@@ -102,14 +102,14 @@ export const TxRow = memo(function TxRow({ tx, idx, accountName, counterName, in
                 }
             />
             <span className="tx-main">
-                <span className={`tx-name ${tx.counter !== null ? "has-link" : ""}`}>
+                <span className={`tx-name ${hasLinkSymbol(tx) ? "has-link" : ""}`}>
                     {tx.unread && (
                         <span className="new-dot" title="Neu">
                             <span className="sr-only">Neu: </span>
                         </span>
                     )}
                     <span className="tx-name-t">{name}</span>
-                    {tx.counter !== null && (
+                    {hasLinkSymbol(tx) && (
                         <span className="tx-link" title={linkTitle(tx, counterName)}>
                             <Ic icon={Link2} size={13} aria-hidden />
                             <span className="sr-only"> {linkTitle(tx, counterName)}</span>

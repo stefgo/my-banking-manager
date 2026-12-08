@@ -317,7 +317,8 @@ gebucht oder Saldo-Abgleich), steht in der Zeile **Quelle**.
 **Bezahlt mit** und **Bezahlt:** Hat die [Suche einer Regel](kategorien-regeln.md#gegenbuchungen-anlegen)
 die Zahlung zu einer Abbuchung gefunden oder hast du die Gegenbuchung in „Herkunft ändern …“ gewählt
 ([Abbuchung und Guthaben](konten.md#abbuchung-und-guthaben)), nennt die Zahlung in **Bezahlt mit** die
-Gegenbuchung der Abbuchung, die Gegenbuchung in **Bezahlt** die Zahlung, je als Link. Hat sie nur einen
+Gegenbuchung der Abbuchung, die Gegenbuchung in **Bezahlt** die Zahlung, je als Link. In der Liste tragen
+beide das **Verknüpfungssymbol**, sein Hinweis nennt „Bezahlt mit einer Abbuchung“ bzw. „bezahlt eine Zahlung“. Hat sie nur einen
 Teil bezahlt, steht dabei der Rest aus dem Guthaben. Die Herkunft der Zahlung ist dann „Abbuchung,
 belegt“ bzw. „Abbuchung … und Guthaben …“; „Herkunft ändern …“ wählt eine andere. **Lösen** in einer der
 beiden Zeilen hebt die Zuordnung auf: Die Gegenbuchung kehrt auf den Tag der Abbuchung zurück, MBM ordnet
