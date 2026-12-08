@@ -995,19 +995,19 @@ a.mini { text-decoration: none; }
 .fd-source { text-align: right; flex: none; }
 .fd-main b, .fd-source b { font-weight: 500; }
 .fd-main small, .fd-source small { color: var(--faint); font-size: 12px; }
-.fd-debits { display: grid; gap: 6px; }
+.fd-debits { display: grid; gap: 6px; margin: 2px 0 6px 24px; }
 /* "Herkunft festlegen": denser rows, its counter bookings included (plans/herkunft-dialog-kompakt.md) */
 .fd-choices .bank-item { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; padding: 6px; }
 /* Block, so its lines follow its own 12px font instead of the 14px line box around it */
 .fd-choices > .bank-item small { display: block; line-height: 1.4; }
 .fd-choices .acc-ic { width: 22px; height: 22px; border-radius: 7px; }
-/* The full text of the choice below the list, so the list stays put (plans/herkunft-dialog-kompakt.md, 4.) */
-.fd-detail { display: grid; gap: 10px; padding: 10px 12px; border-radius: 11px; border: 1px solid var(--line-soft); }
-.fd-texts { display: grid; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
-.fd-texts > p { grid-area: 1 / 1; visibility: hidden; }
-.fd-texts > p.on { visibility: visible; }
-/* Grows downwards only: centred, a change of its height would move the whole dialog */
-.modal-wrap:has(.fd-choices) { align-items: start; padding-top: 10vh; }
+/* At most 600px high: title, payment, hint and buttons stay, the choices scroll (padding keeps focus rings in view) */
+.modal:has(.fd-choices) { display: flex; flex-direction: column; overflow-y: hidden; max-height: min(600px, calc(100dvh - 32px)); }
+.modal:has(.fd-choices) > .m-body { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.modal:has(.fd-choices) > .m-body > * { flex-shrink: 0; }
+.modal:has(.fd-choices) > .m-body > .form-grid { display: flex; flex-direction: column; min-height: 0; flex-shrink: 1; }
+.modal:has(.fd-choices) > .m-body > .form-grid > * { flex-shrink: 0; }
+.modal:has(.fd-choices) > .m-body > .form-grid > .fd-choices { flex-shrink: 1; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; align-content: start; padding: 2px; margin: -2px; }
 .fd-tools { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; font-size: 12.5px; }
 .fd-tools:empty { display: none; }
 .fd-why { display: grid; gap: 10px; padding: 10px 12px; border-radius: 9px; background: var(--surface-2); }

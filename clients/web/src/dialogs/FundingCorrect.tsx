@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { Check } from "lucide-react";
 import { FUNDING_SOURCES, routes, type FundingSource, type Transaction } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
@@ -17,7 +17,7 @@ const nameOf = (t: Transaction): string => shownParty(t) || shownPurpose(t) || "
 type SourceChoice = FundingSource | "mixed";
 const CHOICES: SourceChoice[] = FUNDING_SOURCES.flatMap((s): SourceChoice[] => (s === "debit" ? [s, "mixed"] : [s]));
 const choiceName = (c: SourceChoice): string => (c === "mixed" ? MIXED_NAME : SOURCE_NAME[c]);
-/** One line in the list, the full text below it for the choice picked (plans/herkunft-dialog-kompakt.md). */
+/** The full text for the choice picked, one line for the others (plans/herkunft-dialog-kompakt.md). */
 const choiceText = (c: SourceChoice, full: boolean): string => (c === "mixed" ? (full ? MIXED_TEXT : MIXED_SHORT) : full ? SOURCE_TEXT[c] : SOURCE_SHORT[c]);
 
 /**
@@ -45,7 +45,6 @@ export function FundingSourceDialog({ txIds, skipped = 0 }: { txIds: number[]; s
     // undefined: nothing picked yet; null: no counter booking
     const [counterPicked, setCounterPicked] = useState<number | null | undefined>(undefined);
     const chosen = picked ?? now;
-    const choices = CHOICES.filter((c) => c !== "mixed" || single);
     if (single && !tx) return null;
     const withDebit = tx !== undefined && (chosen === "debit" || chosen === "mixed");
     const offered = withDebit ? (debits.data ?? []).filter((c) => (chosen === "mixed" ? c.amount < -tx.amount : c.amount === -tx.amount)) : [];
@@ -127,31 +126,22 @@ export function FundingSourceDialog({ txIds, skipped = 0 }: { txIds: number[]; s
                     </p>
                 )}
                 <div className="kind-list fd-choices" role="radiogroup" aria-label="Herkunft">
-                    {choices.map((c) => (
-                        <button key={c} type="button" role="radio" aria-checked={c === chosen} aria-label={choiceName(c)} aria-describedby={`${uid}-${c} ${uid}-${c}-full`} className={`bank-item ${c === chosen ? "on" : ""}`} onClick={() => setPicked(c)}>
-                            <span className="acc-ic">{c === chosen ? <Ic icon={Check} size={14} /> : null}</span>
-                            <span>
-                                <b>
-                                    {choiceName(c)}
-                                    {c === now && <span className="pill">{proposal ? "Vorschlag" : "bisher"}</span>}
-                                </b>
-                                <small id={`${uid}-${c}`}>{choiceText(c, false)}</small>
-                            </span>
-                            <span />
-                        </button>
+                    {CHOICES.filter((c) => c !== "mixed" || single).map((c) => (
+                        <Fragment key={c}>
+                            <button type="button" role="radio" aria-checked={c === chosen} aria-label={choiceName(c)} aria-describedby={`${uid}-${c}`} className={`bank-item ${c === chosen ? "on" : ""}`} onClick={() => setPicked(c)}>
+                                <span className="acc-ic">{c === chosen ? <Ic icon={Check} size={14} /> : null}</span>
+                                <span>
+                                    <b>
+                                        {choiceName(c)}
+                                        {c === now && <span className="pill">{proposal ? "Vorschlag" : "bisher"}</span>}
+                                    </b>
+                                    <small id={`${uid}-${c}`}>{choiceText(c, c === chosen)}</small>
+                                </span>
+                                <span />
+                            </button>
+                            {c === chosen && debitList}
+                        </Fragment>
                     ))}
-                </div>
-                <div className="fd-detail">
-                    {/* Every full text in one cell, only the chosen one seen: the cell keeps the height of the longest, a change of choice moves nothing */}
-                    <div className="fd-texts">
-                        <p className={chosen === null ? "on" : ""}>Wähle, woher das Geld kam.</p>
-                        {choices.map((c) => (
-                            <p key={c} id={`${uid}-${c}-full`} className={c === chosen ? "on" : ""}>
-                                {choiceText(c, true)}
-                            </p>
-                        ))}
-                    </div>
-                    {debitList}
                 </div>
                 {releases && chosen && (
                     <Hint>
