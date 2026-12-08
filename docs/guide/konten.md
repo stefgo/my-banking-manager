@@ -322,9 +322,13 @@ Geld, das es auf dem Konto nie gab, und der Abgleich meldet „nicht belegt“.
 ![Der Dialog „Herkunft festlegen“ mit „Andere Quelle“](../assets/screenshots/herkunft-festlegen-dark.png)
 
 - **Herkunft festlegen …** steht in den Details einer Zahlung, über die MBM noch nicht entschieden hat;
-  sonst heißt es „Herkunft ändern …“ in der Zeile **Herkunft**. **Mehrere auf einmal:** Wähle die
+  sonst heißt es „Herkunft ändern …“ in der Zeile **Herkunft**, bei einem offenen Fall „Herkunft
+  festlegen …“. Was MBM vorschlägt, ist im Dialog vorausgewählt und als „Vorschlag“ markiert, was gilt,
+  als „bisher“. Lässt du die Wahl, wie MBM sie getroffen hat, heißt die Schaltfläche **Bestätigen**: Der
+  Fall gilt dann als von dir festgelegt. **Mehrere auf einmal:** Wähle die
   Zahlungen in der Liste aus und klicke in der Auswahlleiste **Herkunft …**. Die Wahl gilt für jede;
-  Umsätze, die keine Zahlung sind, vorgemerkt, verknüpft oder in einem anderen Konto, überspringt MBM.
+  Umsätze, die keine Zahlung sind, vorgemerkt, verknüpft, mit einer Abbuchung belegt
+  ([Abbuchung und Guthaben](#abbuchung-und-guthaben)) oder in einem anderen Konto, überspringt MBM.
 - **Nur in Konten, in denen der Zuordner arbeitet:** Konten mit Saldo der Bank, in denen MBM schon über
   eine Zahlung entschieden hat oder der Abgleich etwas „nicht belegt“ findet, etwa PayPal. Ein
   Girokonto, das die Bank vollständig liefert, braucht das nicht; dort bietet MBM es nicht an.
@@ -361,9 +365,10 @@ Zahlung, und MBM hält den Kauf meist für „Guthaben“.
   die Regel; bis dahin stimmt auch der Saldo nicht.
 - **Ganzer Betrag:** Unter **Abbuchung** kannst du ebenso eine Gegenbuchung über genau den Betrag
   wählen, etwa wenn die Suche der Regel zwei Zahlungen fand und deshalb keine zugeordnet hat.
-- **Rückgängig:** **Lösen** in der Zeile „Bezahlt mit“ oder eine andere Herkunft als „Abbuchung“. Die
-  Gegenbuchung kehrt auf den Tag der Abbuchung zurück, und die Suche der Regel ordnet sie nie wieder zu.
-  Auswählen kannst du sie weiterhin.
+- **Rückgängig:** **Lösen** in der Zeile „Bezahlt mit“, eine andere Herkunft als „Abbuchung“ oder unter
+  „Abbuchung“ **Keine bestimmte**; der Dialog weist darauf hin. Die Gegenbuchung kehrt auf den Tag der
+  Abbuchung zurück, und die Suche der Regel ordnet sie nie wieder zu. Auswählen kannst du sie weiterhin.
+  Über die Auswahlleiste ändert sich die Herkunft einer belegten Zahlung nicht, nur in ihren Details.
 
 ### Was bei PayPal nicht zählen soll
 
@@ -477,8 +482,10 @@ Gruppe und einen **Anfangssaldo**: den Kontostand vor der ersten Buchung.
   siehe [Buchungen erfassen, ändern und löschen](umsaetze.md#buchungen-erfassen-ändern-und-löschen).
 - **Saldo abgleichen:** Du gibst den gezählten Bestand ein, MBM bucht die Differenz.
 - **Gegenbuchung:** In den Details eines Umsatzes, etwa einer Abhebung am Geldautomaten, legt
-  „Gegenbuchung in Offline-Konto“ denselben Betrag mit umgekehrtem Vorzeichen im Offline-Konto
-  an. Im Dialog kannst du eine Kategorie für beide wählen, etwa „Umbuchung“; dann zählen sie nicht als
+  „Gegenbuchung anlegen …“ denselben Betrag mit umgekehrtem Vorzeichen im Offline-Konto
+  an. Es gelten dieselben Grenzen wie für die [Regel](kategorien-regeln.md#gegenbuchungen-anlegen): nicht
+  für vorgemerkte Umsätze, Umsätze über 0,00 € oder Lastschriften, die zurückgegeben wurden, und in ein
+  aufgelöstes Konto nur für Umsätze vor dem Tag der Auflösung. Im Dialog kannst du eine Kategorie für beide wählen, etwa „Umbuchung“; dann zählen sie nicht als
   Einnahme oder Ausgabe.
   Gibt es die andere Seite schon, [verknüpfst du beide](umsaetze.md#umsätze-verknüpfen) stattdessen.
   Bei jedem Abruf von selbst geht das mit einer [Regel](kategorien-regeln.md#gegenbuchungen-anlegen), etwa

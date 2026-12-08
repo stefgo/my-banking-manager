@@ -428,8 +428,11 @@ function keptFeatures(d: FundingDecision | undefined, keep: { source: boolean; r
     return out;
 }
 
+/** Why the origin of a single payment cannot be set; "paid" only refuses a payment of several. */
+type SourceBlocker = Exclude<FundingSkipReason, "paid">;
+
 /** Why the origin of booking `p` cannot be set; null if it can. */
-function sourceBlocker(db: Db, p: Booking): FundingSkipReason | null {
+function sourceBlocker(db: Db, p: Booking): SourceBlocker | null {
     if (p.amount >= 0 || p.transfer !== null || p.refund) return "not_payment";
     if (p.status === "pending") return "pending";
     // Linked to something else than a booking of the matcher: the link says where the money went
@@ -438,7 +441,7 @@ function sourceBlocker(db: Db, p: Booking): FundingSkipReason | null {
     return null;
 }
 
-const SOURCE_REFUSALS: Record<FundingSkipReason, () => Error> = {
+const SOURCE_REFUSALS: Record<SourceBlocker, () => Error> = {
     not_found: () => notFound("Umsatz"),
     not_payment: () => badRequest("Die Herkunft lässt sich nur bei einer Zahlung festlegen.", "not_payment"),
     pending: () => badRequest("Bei einer vorgemerkten Zahlung lässt sich die Herkunft erst festlegen, wenn sie gebucht ist.", "pending"),
@@ -448,10 +451,11 @@ const SOURCE_REFUSALS: Record<FundingSkipReason, () => Error> = {
 
 /**
  * Writes the user's decision that the money of payment `p` came from `source`; the run is the caller's.
- * Another origin than a debit says the counter booking that paid it did not: it lets go, for good.
+ * Without a counter booking, also with "debit" ("Keine bestimmte"), the user says the counter booking
+ * that paid it did not: it lets go, for good.
  */
 function decideSource(db: Db, p: Booking, source: FundingSource, userId: number | null): void {
-    if (source !== "debit" && p.paidById !== null) unlinkPaid(db, p.paidById, true);
+    if (p.paidById !== null) unlinkPaid(db, p.paidById, true);
     const d = activeDecision(db, p.accountId, "payment", p.id);
     const refundIds = d?.refundIds ?? [];
     const repaymentId = source === "credit" ? (d?.repaymentId ?? null) : null;
@@ -518,7 +522,10 @@ export function fundingDebits(db: Db, txId: number): Transaction[] {
     return getTransactions(db, debitIds(db, p));
 }
 
-/** "Herkunft …" for a selection: sets `source` for each payment of `ids` that can have one, then runs each account once. */
+/**
+ * "Herkunft …" for a selection: sets `source` for each payment of `ids` that can have one, then runs
+ * each account once. Payments a counter booking pays are skipped: their proof stays.
+ */
 export function setFundingSources(db: Db, ids: readonly number[], source: FundingSource, userId: number | null): FundingSourcesResponse {
     const unique = [...new Set(ids)];
     const found = new Map(readBookingsById(db, unique).map((b) => [b.id, b]));
@@ -527,7 +534,8 @@ export function setFundingSources(db: Db, ids: readonly number[], source: Fundin
     return db.transaction(() => {
         for (const id of unique) {
             const p = found.get(id);
-            const blocker = !p || p.deletedAt !== null || madeInMbm(p.source) ? "not_found" : sourceBlocker(db, p);
+            // A payment a counter booking proves keeps it: that is a fact, not to be overwritten in passing
+            const blocker = !p || p.deletedAt !== null || madeInMbm(p.source) ? "not_found" : (sourceBlocker(db, p) ?? (p.paidById !== null ? "paid" : null));
             if (blocker) {
                 skipped.push({ id, reason: blocker });
                 continue;

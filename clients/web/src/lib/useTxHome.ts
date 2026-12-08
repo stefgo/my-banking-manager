@@ -7,6 +7,7 @@ import { txHome, type TxSearch } from "./search";
 export function useTxHome(): Partial<TxSearch> {
     const last = useLocalSetting("lastTxView");
     const kept = useLocalSetting("txFilters");
+    const pin = useLocalSetting("txPin");
     const accounts = useAccounts().data;
     const groups = useGroups().data;
     const { data: categories, index } = useCategoryIndex();
@@ -20,7 +21,8 @@ export function useTxHome(): Partial<TxSearch> {
                     categories: categories && new Set(index.byId.keys()),
                 },
                 kept,
+                pin,
             ),
-        [last, kept, accounts, groups, categories, index],
+        [last, kept, pin, accounts, groups, categories, index],
     );
 }

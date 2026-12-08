@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Dialog as RDialog } from "radix-ui";
 import { ArrowLeftRight, Ban, CheckCheck, CircleDot, Copy, Link2, Pencil, RotateCcw, Route, Send, Tag, Trash2, Undo2, Unlink, Wand2, X } from "lucide-react";
-import { groupIban, isAutoLinked, isAutoSettled, isOffline, madeInMbm, quoteTxQueryValue, returnReasonText, routes, settlementOf, type RuleEdit } from "@mbm/shared";
+import { groupIban, isAutoLinked, isAutoSettled, madeInMbm, quoteTxQueryValue, returnReasonText, routes, settlementOf, type RuleEdit } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useGroups, useRules, useSettings, useTransferAccounts, useTxById } from "../lib/queries";
 import { useStartTransfer } from "../lib/transfer";
-import { canSetSource, deleteText, isLinkable, originText, removeSettlementText } from "../lib/counter";
+import { canSetSource, counterTargets, deleteText, isLinkable, originText, removeSettlementText } from "../lib/counter";
 import { firstRuleFor } from "../lib/querytarget";
 import { categoryAncestors, categoryColor, categoryPath } from "../lib/tree";
 import { dateText, fmt, fmtSigned, partyName, shownParty, shownPurpose } from "../lib/format";
@@ -82,7 +82,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
     const settlement = settlementOf(tx);
     const bankName = connections.find((c) => c.id === account?.connectionId)?.bankName || "Die Bank";
     // Accounts a counter booking can go to: offline accounts, and bank accounts that allow it
-    const offline = accounts.filter((a) => a.acceptsCounters && a.id !== tx.accountId);
+    const targets = counterTargets(tx, accounts);
     const c = tx.categoryId !== null ? index.byId.get(tx.categoryId) : undefined;
     // Rules and offers read the bank's name; everything shown here is the adjusted one
     const bankParty = partyName(tx);
@@ -461,10 +461,10 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                         Daraus eine Regel machen
                                     </button>
                                 )}
-                                {!counter && offline.length > 0 && tx.status !== "pending" && (
+                                {targets.length > 0 && (
                                     <button className="btn" onClick={() => ui.open({ kind: "counterBooking", txId: tx.id })}>
                                         <Ic icon={Link2} size={16} />
-                                        {offline.every(isOffline) ? "Gegenbuchung in Offline-Konto …" : "Gegenbuchung anlegen …"}
+                                        Gegenbuchung anlegen …
                                     </button>
                                 )}
                                 {!tx.funding && canSetSource(tx, account) && (
@@ -473,7 +473,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                         Herkunft festlegen …
                                     </button>
                                 )}
-                                {isLinkable(tx) && accounts.length > 1 && (
+                                {isLinkable(tx) && (
                                     <button className="btn" onClick={() => ui.open({ kind: "linkCounter", txId: tx.id })}>
                                         <Ic icon={ArrowLeftRight} size={16} />
                                         Mit Umsatz verknüpfen …

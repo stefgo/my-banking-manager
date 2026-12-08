@@ -15,7 +15,8 @@ Maßgeblich für das Design ist der Web-Client selbst. Antworten an den Nutzer a
   keine Bankdaten oder Geheimnisse in Logs. Clients speichern keine Bankdaten (auch nicht im
   Browser-Speicher). Einzige Ausnahme: reine Ansichtswerte ohne Bank- oder Personenbezug (IDs, feste
   Auswahlwerte, Ja/Nein: Breite und Klappzustände der Seitenleiste, „Verlauf“, „Infos“ und Filter der
-  Umsatzliste je Konto, Gruppe und Kategorie, zuletzt gezeigte Ansicht der Umsätze) liegen unverschlüsselt
+  Umsatzliste je Konto, Gruppe und Kategorie, angepinnte Filter der Umsatzliste, zuletzt gezeigte
+  Ansicht der Umsätze) liegen unverschlüsselt
   im `localStorage` des Browsers. Nie Namen, Beträge oder Suchtexte.
   Öffentliche Verzeichnisse ohne Bank- oder Personenbezug (BLZ-Verzeichnis der Bundesbank,
   `<dataDir>/blz.json`) liegen unverschlüsselt, lesbar formatiert.

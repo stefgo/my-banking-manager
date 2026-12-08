@@ -9,6 +9,7 @@ import { loadWebClient } from "./http/webclient.js";
 import { requireUser } from "./services/users.js";
 import { confirmCode, createTestApp, nextCode, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 import { RECORD_OF } from "./testing/bookings.js";
+import { insertReturnLink } from "./services/linkstore.js";
 
 let t: TestApp;
 
@@ -398,6 +399,35 @@ describe("offline accounts", () => {
         await api("PATCH", `/api/transactions/${ce.id}`, { amount: 900 });
         expect(t.vault.database.prepare("SELECT amount, record_amount FROM transactions_full WHERE id = ?").get(ce.id)).toEqual({ amount: 900, record_amount: 900 });
         expect((await api("POST", `/api/transactions/${(await book(null)).id}/counter`, { accountId: box.id, categoryId: 99999 })).status).toBe(400);
+    });
+
+    it("refuses a counter booking by hand where the rule action would make none", async () => {
+        const { api } = await setUpSignedIn(t);
+        const cash = (await api<Account>("POST", "/api/accounts", { name: "Bargeld" })).body;
+        const box = (await api<Account>("POST", "/api/accounts", { name: "Spardose" })).body;
+        const book = async (bookingDate: string, over: object = {}) =>
+            (await api<Transaction>("POST", `/api/accounts/${cash.id}/transactions`, { bookingDate, amount: -1000, counterpartyName: "Spardose", ...over })).body;
+        const counter = (id: number) => api<{ error: string }>("POST", `/api/transactions/${id}/counter`, { accountId: box.id });
+
+        expect((await counter((await book("2026-03-02", { status: "pending" })).id)).body.error).toBe("pending");
+        const zero = await book("2026-03-02");
+        await api("PATCH", `/api/transactions/${zero.id}`, { amount: 0 });
+        expect((await counter(zero.id)).body.error).toBe("zero");
+        // A debit and the return that gave it back: the money never arrived
+        const [debit, back] = [await book("2026-03-02"), await book("2026-03-04", { amount: 1000 })];
+        insertReturnLink(t.vault.database, back.id, debit.id);
+        expect((await counter(debit.id)).body.error).toBe("returned");
+        expect((await counter(back.id)).body.error).toBe("returned");
+        expect((await api<{ error: string }>("POST", `/api/transactions/${(await book("2026-03-02")).id}/counter`, { accountId: cash.id })).body.error).toBe("same_account");
+
+        // A closed account takes counter bookings of the days before it closed only
+        const before = await book("2026-03-14");
+        const after = await book("2026-03-15");
+        await api("POST", `/api/accounts/${box.id}/close`, { date: "2026-03-15" });
+        const closed = await counter(after.id);
+        expect(closed.status).toBe(422);
+        expect(closed.body.error).toBe("account_closed");
+        expect((await counter(before.id)).status).toBe(200);
     });
 
     it("changes only amount and date of an imported booking and keeps it when deleted", async () => {

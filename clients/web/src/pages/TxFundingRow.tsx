@@ -73,7 +73,7 @@ export function TxFundingRow({ tx, f }: { tx: Transaction; f: TxFunding }) {
             tools = (
                 <>
                     <button className="link" onClick={() => ui.open({ kind: "fundingSource", txIds: [tx.id] })}>
-                        Herkunft ändern …
+                        {f.open ? "Herkunft festlegen …" : "Herkunft ändern …"}
                     </button>
                     {f.source === "credit" && (
                         <button className="link" onClick={() => ui.open({ kind: "fundingPick", txId: tx.id, as: "payment" })}>

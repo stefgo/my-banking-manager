@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, ArrowDownUp, BarChart3, CalendarDays, ChartColumn, ChartLine, ChartNoAxesCombined, ChartPie, Check, CheckCheck, ChevronDown, CircleDot, Folder, Landmark, Link2, Plus, RefreshCw, Route, Scale, Search, Send, Tag, Wand2, X } from "lucide-react";
+import { AlertTriangle, ArrowDownUp, BarChart3, CalendarDays, ChartColumn, ChartLine, ChartNoAxesCombined, ChartPie, Check, CheckCheck, ChevronDown, CircleDot, Folder, Landmark, Link2, Pin, Plus, RefreshCw, Route, Scale, Search, Send, Tag, Wand2, X } from "lucide-react";
 import { isActive, startSync, useConnections, useSyncRuns } from "../lib/bank";
 import { addDaysIso, dateBounds, groupCardNumber, groupIban, isClosed, isOffline, isValidIsoDate, parseTxQuery, routes, todayIso, TxRange, type AccountScope, type Transaction, type TxDateBounds } from "@mbm/shared";
 import { transactionsRoute } from "../router";
@@ -9,12 +9,12 @@ import { useAccounts, useAction, useCategoryIndex, useFundingSummary, useGroups,
 import { fundingHint } from "../lib/funding";
 import { staleBalance, staleBalanceLabel, staleBalanceText } from "../lib/staleBalance";
 import { useStartTransfer } from "../lib/transfer";
-import { readLocalSetting, writeLocalSetting } from "../lib/localSettings";
+import { readLocalSetting, useLocalSetting, writeLocalSetting } from "../lib/localSettings";
 import { accountsInScope, categoryColor, categoryPath, categorySubtree, hasBalance, scopeName } from "../lib/tree";
 import { dateText, fmt, fmtSigned, plural } from "../lib/format";
 import { withDateRange, withoutDate } from "../lib/dateQuery";
 import { fieldProps, focusFirstError, type FieldErrors } from "../lib/fields";
-import { catList, catParam, cleanFilter, filterOf, isCategoryView, parseTxSearch, RANGE_LABELS, txViewOf, viewKeyOf, withFilter, type TxSearch } from "../lib/search";
+import { catList, catParam, cleanFilter, filterOf, filterPatch, isCategoryView, parseTxSearch, pinnedFilter, RANGE_LABELS, sameFilter, txViewOf, viewKeyOf, withFilter, withPin, type TxSearch } from "../lib/search";
 import { showsDayBalances, txFigure, txSelection, type TxFigure } from "../lib/txFigure";
 import { useAllNodes } from "../lib/usePruneViews";
 import { useTxHead } from "../lib/useTxHead";
@@ -108,8 +108,11 @@ function TransactionList() {
     const { index } = useCategoryIndex();
     // Filters, search text and head belong to the view shown; other views keep theirs
     const viewKey = viewKeyOf(search);
+    // Pinned, search and filters hold in every view (see `pinnedFilter`)
+    const pin = useLocalSetting("txPin");
+    const pinned = pin !== null;
     // The search text lives in memory, never in the URL (see `ui.searches`)
-    const searchText = useUi((s) => s.searches[viewKey] ?? "");
+    const searchText = useUi((s) => (pinned ? s.pinnedSearch : (s.searches[viewKey] ?? "")));
     const [q, setQ] = useState(searchText);
     const [seenQ, setSeenQ] = useState({ viewKey, searchText });
     const viewChanged = seenQ.viewKey !== viewKey;
@@ -122,29 +125,42 @@ function TransactionList() {
     const qRef = useRef<HTMLInputElement>(null);
     const toolbar = useStickyBar();
     const hints = useSuggest({ value: q, onChange: setQ, inputRef: qRef });
+    /** Stores the search text: the pinned one, or that of the view. */
+    const storeSearch = (text: string) => (pinned ? ui.setPinnedSearch(text) : ui.setSearch(viewKey, text));
     /** Replaces the search at once, without waiting for the typing delay. */
     const replaceSearch = (text: string) => {
         setQ(text);
-        ui.setSearch(viewKey, text);
+        storeSearch(text);
     };
 
     // Filters per view: only a change in the filter bar is kept, never the filters an entry
-    // (rule, overview, link) brings along
+    // (rule, overview, link) brings along. Pinned, the change goes to the pin and no view keeps it.
     const setFilters = (patch: Partial<TxSearch>) => {
         const next = parseTxSearch({ ...search, ...patch } as Record<string, unknown>);
-        const kept = readLocalSetting("txFilters");
-        const merged = withFilter(kept, viewKeyOf(next), filterOf(next));
-        if (merged !== kept) writeLocalSetting("txFilters", merged);
+        if (pin) {
+            writeLocalSetting("txPin", withPin(pin, next));
+        } else {
+            const kept = readLocalSetting("txFilters");
+            const merged = withFilter(kept, viewKeyOf(next), filterOf(next));
+            if (merged !== kept) writeLocalSetting("txFilters", merged);
+        }
         void navigate({ to: "/transactions", search: (s) => ({ ...s, ...patch }) });
     };
 
     // Coming to a view without filters in the URL (bookmark, back, palette) brings back the ones
-    // this browser kept for it; the ways into the list bring them along already
+    // this browser kept for it; the ways into the list bring them along already. Pinned, every view
+    // shows the pinned filters, whatever the URL brings.
     const keptView = useRef<string | null>(null);
     const hasFilter = !!filterOf(search);
     useEffect(() => {
         if (viewKey === keptView.current) return;
         keptView.current = viewKey;
+        if (pin) {
+            const catView = isCategoryView(search);
+            const f = pinnedFilter(pin, catView);
+            if (!sameFilter(filterOf(search), f)) void navigate({ to: "/transactions", search: (s) => ({ ...s, ...filterPatch(f, catView) }), replace: true });
+            return;
+        }
         const stored = readLocalSetting("txFilters")[viewKey];
         if (!hasFilter && stored) void navigate({ to: "/transactions", search: (s) => ({ ...s, ...stored }), replace: true });
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -159,10 +175,10 @@ function TransactionList() {
     // Typing waits a moment before it becomes a request
     useEffect(() => {
         if (q === searchText) return;
-        const t = setTimeout(() => ui.setSearch(viewKey, q), 220);
+        const t = setTimeout(() => storeSearch(q), 220);
         return () => clearTimeout(t);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [q, viewKey]);
+    }, [q, viewKey, pinned]);
 
     // An invalid search is not sent; the last valid one stays in effect
     const parsed = useMemo(() => parseTxQuery(searchText), [searchText]);
@@ -236,6 +252,21 @@ function TransactionList() {
     const resetAll = () => {
         if (searching) replaceSearch("");
         if (filtersSet) setFilters({ ...(catView ? { scope: undefined } : { cat: undefined }), dir: undefined, stats: undefined, range: undefined });
+    };
+    // Pinning takes what the view shows into every view. Loosening it, the view keeps it as its
+    // own; the other views show their own search and filters again, as before.
+    const togglePin = () => {
+        if (pin) {
+            const kept = readLocalSetting("txFilters");
+            const merged = withFilter(kept, viewKey, filterOf(search));
+            if (merged !== kept) writeLocalSetting("txFilters", merged);
+            ui.setSearch(viewKey, q);
+            writeLocalSetting("txPin", null);
+            ui.setPinnedSearch("");
+        } else {
+            ui.setPinnedSearch(q);
+            writeLocalSetting("txPin", filterOf(search) ?? {});
+        }
     };
     const pickRange = (v: TxRange | "custom") => {
         if (v === "custom") return setCustomRange(true);
@@ -498,6 +529,16 @@ function TransactionList() {
                             onPick={pickRange}
                         />
                     </Removable>
+                    <button
+                        type="button"
+                        className="picker-btn pin-btn"
+                        aria-pressed={pinned}
+                        title={pinned ? "Angepinnt: Suche und Filter gelten in jeder Ansicht. Klicken zum Lösen" : "Suche und Filter anpinnen: Sie gelten dann in jeder Ansicht"}
+                        onClick={togglePin}
+                    >
+                        <Ic icon={Pin} size={15} />
+                        {pinned ? "Angepinnt" : "Anpinnen"}
+                    </button>
                 </div>
                 {customRange && (
                     <CustomRangeDialog

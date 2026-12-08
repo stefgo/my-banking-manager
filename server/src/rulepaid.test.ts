@@ -3,7 +3,7 @@
 // then stands on the payment's day. The link goes with the payment, a new amount or the user, and the
 // matcher takes such a payment as paid by the debit.
 
-import { ConnectorTransaction, type FundingOverview, type Rule, type RulePreview, type RuleTestResult, type Transaction, type TransactionList } from "@mbm/shared";
+import { ConnectorTransaction, type FundingOverview, type FundingSourcesResponse, type Rule, type RulePreview, type RuleTestResult, type Transaction, type TransactionList } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
 import { createConnection } from "./services/bankaccess.js";
@@ -241,6 +241,26 @@ describe("by hand, a debit for part of a payment (plans/herkunft-guthaben-und-ab
         expect(overview.cases.filter((c) => c.paymentId === p.id)).toMatchObject([{ madeBy: "user", source: "balance", paidBy: null }]);
         // Released: still offered by hand, but the search of a rule never links it again
         expect((await api<Transaction[]>("GET", `/api/transactions/${p.id}/funding/debits`)).body.map((d) => d.id)).toEqual([small.id]);
+    });
+
+    it("goes for good with a debit but none of the counter bookings („Keine bestimmte“)", async () => {
+        const p = await thePayment();
+        const small = await counterOf(7000);
+        await api("POST", `/api/transactions/${p.id}/funding/source`, { source: "debit", counterId: small.id });
+        expect((await api("POST", `/api/transactions/${p.id}/funding/source`, { source: "debit" })).status).toBe(200);
+        expect(await counterOf(7000)).toMatchObject({ paidId: null, bookingDate: "2026-11-08" });
+        expect((await thePayment()).paidById).toBeNull();
+        const overview = (await api<FundingOverview>("GET", `/api/accounts/${wallet}/funding`)).body;
+        expect(overview.cases.filter((c) => c.paymentId === p.id)).toMatchObject([{ madeBy: "user", source: "debit", paidBy: null }]);
+    });
+
+    it("stays when several payments get an origin at once", async () => {
+        const p = await thePayment();
+        const small = await counterOf(7000);
+        await api("POST", `/api/transactions/${p.id}/funding/source`, { source: "debit", counterId: small.id });
+        const r = await api<FundingSourcesResponse>("POST", "/api/funding/source", { ids: [p.id], source: "balance" });
+        expect(r.body).toEqual({ set: 0, skipped: [{ id: p.id, reason: "paid" }] });
+        expect((await counterOf(7000)).paidId).toBe(p.id);
     });
 
     it("goes where the payment becomes smaller than the counter booking", async () => {

@@ -8,6 +8,7 @@ import {
     matchTxQuery,
     parseTxQuery,
     RULE_FIELD_LIMITS,
+    type RuleCreateSkip,
     todayIso,
     toIsoDate,
     type Transaction,
@@ -24,6 +25,7 @@ import { nowIso } from "../db/database.js";
 import { badRequest, conflict, notFound } from "../http/errors.js";
 import { accountClosed, accountsInScope, balanceAt, getAccount, requireAccount, requireCounterTarget, requireOffline } from "./accounts.js";
 import { readBookings, readBookingsById, requireBooking, type Booking, type BookingQuery } from "./bookingview.js";
+import { createSkip } from "./rulecreate.js";
 import { descendantIds, getSlot } from "./categories.js";
 import { queryTargets, type QueryState } from "./querytarget.js";
 import { clearEntry, entryOf, notEntry, REFUND_IDS, setDecisionState, setEntry } from "./fundingstore.js";
@@ -655,17 +657,29 @@ function insertCounter(
     })();
 }
 
+/** Why a counter booking by hand is refused: the same reasons as for the rule action (`createSkip`). */
+const CREATE_REFUSALS: Record<RuleCreateSkip, () => Error> = {
+    has_counter: () => conflict(HAS_COUNTER, "has_counter"),
+    pending: () => conflict("Vorgemerkte Umsätze bekommen erst eine Gegenbuchung, wenn sie gebucht sind.", "pending"),
+    zero: () => badRequest("Ein Umsatz über 0,00 € bekommt keine Gegenbuchung.", "zero"),
+    returned: () => conflict("Dieser Umsatz gehört zu einer Rückbuchung: Das Geld ist nie angekommen.", "returned"),
+    same_account: () => badRequest("Die Gegenbuchung muss in einem anderen Konto liegen.", "same_account"),
+    closed: () => accountClosed("Dieses Konto ist an diesem Tag schon aufgelöst."),
+    not_allowed: () => badRequest("In diesem Konto lassen sich keine Gegenbuchungen anlegen.", "no_counters"),
+};
+
 /**
  * Books the opposite amount of `txId` in `targetId`, an account that accepts counter bookings
  * (e.g. a cash withdrawal from the current account → cash). Both get `categoryId`; without one the
- * booking keeps its own and the counter booking has none.
+ * booking keeps its own and the counter booking has none. Refused for the same bookings and accounts
+ * as the rule action "Gegenbuchung anlegen".
  */
 export function createCounter(db: Db, txId: number, targetId: number, userId: number | null, categoryId: number | null): Transaction {
     const b = requireBooking(db, txId);
     requireLive(b);
     const target = requireCounterTarget(db, targetId);
-    if (b.accountId === targetId) throw badRequest("Die Gegenbuchung muss in einem anderen Konto liegen.");
-    if (b.counter) throw conflict(HAS_COUNTER, "has_counter");
+    const skip = createSkip(b, target);
+    if (skip) throw CREATE_REFUSALS[skip]();
     if (categoryId) requireCategory(db, categoryId);
     const id = insertCounter(db, b, target.id, userId, "user", null);
     if (categoryId !== null) {

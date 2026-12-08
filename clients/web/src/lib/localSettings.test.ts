@@ -25,6 +25,18 @@ describe("local settings", () => {
         expect(readLocalSetting("sidebarCollapsed")).toBe(false);
         expect(readLocalSetting("txHeads")).toEqual({});
         expect(readLocalSetting("txFilters")).toEqual({});
+        expect(readLocalSetting("txPin")).toBeNull();
+    });
+
+    it("keeps the pinned filters, never a search text", () => {
+        const storage = memoryStorage();
+        vi.stubGlobal("localStorage", storage);
+        writeLocalSetting("txPin", { cat: "5", scope: "account:2", dir: "out", q: "rewe" } as never);
+        expect(JSON.parse(storage.getItem("mbm.txPin") ?? "null")).toEqual({ cat: "5", scope: "account:2", dir: "out" });
+        writeLocalSetting("txPin", { cat: "all" });
+        expect(JSON.parse(storage.getItem("mbm.txPin") ?? "null")).toEqual({ cat: "5", scope: "account:2", dir: "out" });
+        writeLocalSetting("txPin", null);
+        expect(storage.getItem("mbm.txPin")).toBe("null");
     });
 
     it("reads valid values and ignores broken ones", () => {

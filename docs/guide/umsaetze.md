@@ -116,7 +116,7 @@ ein, legt die Regel für die neue Lastschrift wieder eine Gegenbuchung an.
 
 ![Die Details eines Umsatzes neben der Liste](../assets/screenshots/umsatz-details-dark.png)
 
-*Die Details: Kategorie ändern, bearbeiten, löschen, als neu markieren, kopieren oder eine Gegenbuchung in einem Offline-Konto anlegen und mit einem anderen Umsatz verknüpfen.*
+*Die Details: Kategorie ändern, bearbeiten, löschen, als neu markieren, kopieren, eine Gegenbuchung anlegen oder mit einem anderen Umsatz verknüpfen.*
 
 **Mehrere Umsätze** wählst du mit ++x++, ++cmd++-Klick oder ++shift++-Klick aus. Die Auswahlleiste
 unten nennt ihre Anzahl und die Summe ihrer Beträge. ++c++ weist ihnen eine Kategorie zu. Mit ++j++ und ++k++ gehst du durch die Liste, ++enter++ öffnet einen
@@ -304,7 +304,7 @@ ihn danach nicht mehr und lernt aus ihr ([Herkunft von Zahlungen](konten.md#herk
 
 | Umsatz | Die Zeile zeigt | Korrekturen |
 |---|---|---|
-| Zahlung | die Herkunft, bei „Später bezahlen“ den Tag der Rückzahlung oder „Rückzahlung steht aus“, nach dem Suchfenster mit „seit n Tagen. Fehlt ein Beleg?“ | **Herkunft ändern …** (mit dem, was MBM je Herkunft bucht), **Rückzahlung …** (eine andere oder keine), **Falsch zugeordnet** (MBM sucht Herkunft und Rückzahlung neu, ohne diese) |
+| Zahlung | die Herkunft, bei „Später bezahlen“ den Tag der Rückzahlung oder „Rückzahlung steht aus“, nach dem Suchfenster mit „seit n Tagen. Fehlt ein Beleg?“ | **Herkunft ändern …**, bei einem offenen Fall **Herkunft festlegen …** (mit dem, was MBM je Herkunft bucht), **Rückzahlung …** (eine andere oder keine), **Falsch zugeordnet** (MBM sucht Herkunft und Rückzahlung neu, ohne diese) |
 | Zahlung ohne Fall | keine Zeile | **Herkunft festlegen …** unten in den Details, etwa [„Andere Quelle“](konten.md#andere-quelle) |
 | Erstattung | die Zahlung, zu der sie gehört | **Andere Zahlung …**, **Keine** |
 | Rückzahlung | den Kauf, den sie bezahlt | **Anderer Kauf …**, **Kein Kauf** |
@@ -317,7 +317,8 @@ gebucht oder Saldo-Abgleich), steht in der Zeile **Quelle**.
 **Bezahlt mit** und **Bezahlt:** Hat die [Suche einer Regel](kategorien-regeln.md#gegenbuchungen-anlegen)
 die Zahlung zu einer Abbuchung gefunden oder hast du die Gegenbuchung in „Herkunft ändern …“ gewählt
 ([Abbuchung und Guthaben](konten.md#abbuchung-und-guthaben)), nennt die Zahlung in **Bezahlt mit** die
-Gegenbuchung der Abbuchung, die Gegenbuchung in **Bezahlt** die Zahlung, je als Link. Hat sie nur einen
+Gegenbuchung der Abbuchung, die Gegenbuchung in **Bezahlt** die Zahlung, je als Link. In der Liste tragen
+beide das **Verknüpfungssymbol**, sein Hinweis nennt „Bezahlt mit einer Abbuchung“ bzw. „bezahlt eine Zahlung“. Hat sie nur einen
 Teil bezahlt, steht dabei der Rest aus dem Guthaben. Die Herkunft der Zahlung ist dann „Abbuchung,
 belegt“ bzw. „Abbuchung … und Guthaben …“; „Herkunft ändern …“ wählt eine andere. **Lösen** in einer der
 beiden Zeilen hebt die Zuordnung auf: Die Gegenbuchung kehrt auf den Tag der Abbuchung zurück, MBM ordnet
@@ -348,6 +349,26 @@ Kommst du zurück, steht alles wie zuletzt. Filter, Verlauf und Infos merkt sich
 Neuladen hinaus. Den Suchtext, auch einen Zeitraum über „Benutzerdefiniert …“, behält er nur bis zum
 Neuladen oder Abmelden. Öffnest du eine Ansicht aus der Übersicht, beginnt sie ohne Suche.
 Löschst du ein Konto, eine Gruppe oder eine Kategorie, verschwindet sie auch aus den gemerkten Filtern.
+
+## Suche und Filter anpinnen
+
+Willst du dieselbe Suche oder dieselben Filter in mehreren Konten sehen, etwa alle Umsätze bei einem Händler
+oder nur „Auswertbar“ im Vormonat, klicke rechts in der Filterleiste auf **Anpinnen**. Suche und Filter, die du
+gerade siehst, gelten dann in jeder Ansicht: Wechselst du Konto, Gruppe oder Kategorie, bleiben sie stehen.
+Was du jetzt änderst, ändert die angepinnten Werte; die eigenen Werte der Ansichten bleiben unberührt.
+
+![Suche „Frischemarkt“ und Filter „Ausgaben“, auf dem Girokonto angepinnt, in der Kontogruppe „Alltag“](../assets/screenshots/filter-angepinnt-dark.png)
+
+Der Kategoriefilter gilt in den Ansichten von Konten und Gruppen, der Kontofilter in denen von Kategorien.
+Beide bleiben angepinnt, auch wenn du zwischen den Arten wechselst.
+
+Ein Klick auf **Angepinnt** löst die Suche und die Filter wieder. Die Ansicht, die du gerade siehst, behält sie
+als ihre eigenen; alle anderen zeigen wieder ihre eigenen Werte wie vor dem Anpinnen. Öffnest du die Liste mit
+einer eigenen Suche oder eigenen Filtern (Befehlspalette, Treffer einer Regel, eine Karte der Übersicht, ein
+Sprung zu einem Umsatz), löst sich der Pin ebenfalls. Ein Hinweis sagt es dir dann.
+
+Die angepinnten Filter merkt sich der Browser auch über das Neuladen hinaus, den angepinnten Suchtext nur bis
+zum Neuladen oder Abmelden.
 
 ## Verlauf
 

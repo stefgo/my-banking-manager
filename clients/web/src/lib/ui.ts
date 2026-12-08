@@ -132,6 +132,8 @@ interface UiState {
      * IBAN), so it lives here and never in the URL, where the browser history would keep it on disk.
      */
     searches: Readonly<Record<TxViewKey, string>>;
+    /** Search text pinned for every view (see `txPin`); in memory only, like `searches`. */
+    pinnedSearch: string;
 }
 
 let state: UiState = {
@@ -149,6 +151,7 @@ let state: UiState = {
     cardsEditing: false,
     renaming: null,
     searches: {},
+    pinnedSearch: "",
 };
 
 /** Longest search text kept. */
@@ -255,6 +258,11 @@ export const ui = {
         const search = text.slice(0, MAX_SEARCH);
         if (search !== (state.searches[view] ?? "")) set({ searches: { ...state.searches, [view]: search } });
     },
+    /** The search text pinned for every view. */
+    setPinnedSearch(text: string) {
+        const search = text.slice(0, MAX_SEARCH);
+        if (search !== state.pinnedSearch) set({ pinnedSearch: search });
+    },
     /** Forgets the search texts of views that no longer exist. */
     pruneSearches(known: AllNodes) {
         const searches = pruneViews(state.searches, known);
@@ -262,7 +270,7 @@ export const ui = {
     },
     /** Signed out: nothing searched for is left. */
     clearSearches() {
-        set({ searches: {} });
+        set({ searches: {}, pinnedSearch: "" });
     },
     /** Shows a message; errors stay until closed, others go after a few seconds. */
     toast(text: string, tone: Toast["tone"] = "ok") {

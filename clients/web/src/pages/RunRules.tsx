@@ -96,7 +96,7 @@ function RunDetails({ item, index, accounts, choice, onChoice }: { item: RuleRun
                             {c.kind !== "ambiguous" && (
                                 <label className="check-row rv-part">
                                     <input type="checkbox" checked={on} onChange={(e) => onChoice(setChosen([item], e.target.checked, choice, c.field))} />
-                                    <span>{c.field === "counter" ? (c.kind === "create" ? "Gegenbuchung anlegen" : "Gegenbuchung verknüpfen") : `${FIELD_TEXT[c.field]} ${KIND_TEXT[c.kind]}`}</span>
+                                    <span>{c.field === "counter" ? (c.kind === "create" ? "Gegenbuchung anlegen" : "Mit Gegenbuchung verknüpfen") : `${FIELD_TEXT[c.field]} ${KIND_TEXT[c.kind]}`}</span>
                                 </label>
                             )}
                         </Fragment>
