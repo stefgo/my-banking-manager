@@ -304,7 +304,7 @@ ihn danach nicht mehr und lernt aus ihr ([Herkunft von Zahlungen](konten.md#herk
 
 | Umsatz | Die Zeile zeigt | Korrekturen |
 |---|---|---|
-| Zahlung | die Herkunft, bei „Später bezahlen“ den Tag der Rückzahlung oder „Rückzahlung steht aus“, nach dem Suchfenster mit „seit n Tagen. Fehlt ein Beleg?“ | **Herkunft ändern …**, bei einem offenen Fall **Herkunft festlegen …** (unter den Optionen steht, was MBM bei der gewählten dazu bucht), **Rückzahlung …** (eine andere oder keine), **Falsch zugeordnet** (MBM sucht Herkunft und Rückzahlung neu, ohne diese) |
+| Zahlung | die Herkunft, bei „Später bezahlen“ den Tag der Rückzahlung oder „Rückzahlung steht aus“, nach dem Suchfenster mit „seit n Tagen. Fehlt ein Beleg?“ | **Herkunft ändern …**, bei einem offenen Fall **Herkunft festlegen …** (bei der gewählten Herkunft mit dem, was MBM dazu bucht), **Rückzahlung …** (eine andere oder keine), **Falsch zugeordnet** (MBM sucht Herkunft und Rückzahlung neu, ohne diese) |
 | Zahlung ohne Fall | keine Zeile | **Herkunft festlegen …** unten in den Details, etwa [„Andere Quelle“](konten.md#andere-quelle) |
 | Erstattung | die Zahlung, zu der sie gehört | **Andere Zahlung …**, **Keine** |
 | Rückzahlung | den Kauf, den sie bezahlt | **Anderer Kauf …**, **Kein Kauf** |
