@@ -111,12 +111,18 @@ Nothing inside an HTML comment is published.
     immer auf. Die PayPal-Vorlagen für Lastschriften und Kreditkarte bringen Händler-Ausschnitt und Suche mit;
     vorhandene Regeln ändert MBM nicht von sich aus. In „Regeln für PayPal …“ öffnet „Zahlung suchen ergänzen …“
     eine solche Regel mit Ausschnitt und Suche schon eingetragen; du prüfst die Probe und speicherst.
+  - **Abbuchung und Guthaben:** Reichte das Guthaben nicht und wurde nur der Rest abgebucht, wählst du in
+    „Herkunft ändern …“ bzw. „Herkunft festlegen …“ die Herkunft „Abbuchung und Guthaben“ und die Gegenbuchung der
+    Abbuchung. Sie bezahlt dann einen Teil der Zahlung und rückt auf deren Tag; die Details zeigen etwa „Abbuchung
+    70,00 € und Guthaben 30,00 €“. Unter „Abbuchung“ wählst du ebenso eine Gegenbuchung über den vollen Betrag, wenn
+    die Suche der Regel keine eindeutige Zahlung fand. Eine andere Herkunft als „Abbuchung“ löst die Zuordnung.
   - **Kredit schon am Kauf:** Fehlt im Saldo der Bank genau der Betrag einer Zahlung, schlägt MBM „Später
     bezahlen“ vor, auch vor der Rückzahlung. Mit der Einstellung „Kredit aus dem Saldo schließen“ bucht MBM den
     Kredit selbst (Vorgabe: aus, der Fall bleibt offen). Ein Kredit ohne Rückzahlung nach dem Suchfenster steht unter
     „Offen“ und im Hinweis am Konto („1 ohne Rückzahlung“); MBM nimmt ihn nicht selbst weg.
   - **Suche:** `herkunft:kredit`, `herkunft:guthaben`, `herkunft:abbuchung`, `herkunft:erstattet`,
-    `ist:herkunft-offen` und `ist:bezahlt`.
+    `ist:herkunft-offen` und `ist:bezahlt`. `herkunft:abbuchung` findet auch Zahlungen, die eine Gegenbuchung
+    bezahlt hat, `herkunft:guthaben` auch die teilweise bezahlten.
   - Berechnet wird alles auf deinem Server, ohne Dienst und ohne Sprachmodell.
   - Die bisherige Zeile „Herkunft“ in den Details (Abruf, Import, von Hand) heißt jetzt „Quelle“.
 - **Abgleich mit dem Saldo der Bank:** MBM vergleicht die Salden der Bank zwischen zwei Abrufen mit den Umsätzen.
@@ -155,6 +161,9 @@ Nothing inside an HTML comment is published.
   bekommen es beim nächsten Abruf, solange die Bank sie noch liefert. Früher importierte Buchungen bleiben ohne.
 
 ### Verbessert
+
+- **Zeitraum „Aktuelles Jahr“ und „Vorjahr“:** Der Zeitraum-Filter der Umsätze bietet jetzt auch das laufende
+  Kalenderjahr bis heute und das ganze Vorjahr. Beim Vorjahr zeigt der Kopf den Saldo zum 31. Dezember.
 
 - **PayPal-Regelvorlagen ohne vorgewählte Kategorie:** Die Vorlagen für Lastschriften, Kreditkarte und
   Auszahlungen belegen die Kategorie nicht mehr mit der ersten Kategorie vor, die nicht in Auswertungen zählt.
@@ -254,6 +263,9 @@ Nothing inside an HTML comment is published.
   Beträge, beides in einer Zeile.
 - **Auswahlleiste neben den Details:** Stehen die Details als Seitenleiste rechts neben der Liste, liegt die
   Auswahlleiste mittig im Platz links davon und nicht mehr teils über den Details.
+- **Scrollbalken der Seitenleiste:** Der Scrollbalken neben Konten und Kategorien ist wieder ganz zu sehen
+  und liegt neben den Beträgen, nicht darüber. Bisher schnitt die Seitenleiste seinen rechten Rand ab. Der
+  Trenner zur Seite rückt näher an die Beträge, die Seite rückt bis 5 Pixel an ihn heran.
 
 ### Änderungen an der API
 

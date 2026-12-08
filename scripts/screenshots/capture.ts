@@ -426,6 +426,8 @@ const ANSWERS: Partial<Record<keyof typeof routes, Answer>> = {
     fundingSettings: () => fx.fundingSettings,
     fundingModel: () => fx.fundingModel,
     fundingCandidates: (r) => fx.fundingCandidates(Number(r.params.id)),
+    // "Herkunft festlegen" asks for the debits of the payment; the picture shows another source
+    fundingDebits: () => [],
 };
 
 // Fixed paths before paths with a placeholder, as Fastify decides: /api/transfers/payees is not

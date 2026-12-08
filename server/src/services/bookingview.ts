@@ -78,6 +78,8 @@ export interface Booking {
     paidId: number | null;
     /** At a payment: the counter booking, not deleted, that paid it. */
     paidById: number | null;
+    /** At a payment: the amount of that counter booking; smaller than the payment where the rest came from the balance. */
+    paidByAmount: number | null;
     /** The decision of the matcher whose own booking (credit or settlement) this is. */
     entryOf: number | null;
 }
@@ -112,6 +114,7 @@ interface LinkRow {
     paidReleased: number;
     fromAccount: number;
     toAccount: number;
+    fromAmount: number;
     fromLive: number;
     toLive: number;
 }
@@ -120,7 +123,7 @@ interface LinkRow {
 const ALL_LINKS_FROM = 1000;
 
 const LINK_SELECT = `SELECT l.kind, l.from_id AS fromId, l.to_id AS toId, l.created, l.origin, l.rule_id AS ruleId, l.edited, l.paid_released AS paidReleased,
-        f.account_id AS fromAccount, o.account_id AS toAccount, f.deleted_at IS NULL AS fromLive, o.deleted_at IS NULL AS toLive
+        f.account_id AS fromAccount, o.account_id AS toAccount, f.amount AS fromAmount, f.deleted_at IS NULL AS fromLive, o.deleted_at IS NULL AS toLive
     FROM transaction_links l JOIN transactions f ON f.id = l.from_id JOIN transactions o ON o.id = l.to_id`;
 
 const IDS = "(SELECT value FROM json_each(?))";
@@ -150,7 +153,7 @@ function linkFacts(db: Db, ids: readonly number[]): { links: Map<number, LinkRow
     return { links, entries: new Map(entryRows.map((r) => [r.id, r.decision])) };
 }
 
-type Row = Omit<Booking, "isReturn" | "declined" | "transfer" | "refund" | "counterDropped" | "counter" | "returnOfId" | "returnedById" | "returned" | "paidId" | "paidById" | "entryOf"> & {
+type Row = Omit<Booking, "isReturn" | "declined" | "transfer" | "refund" | "counterDropped" | "counter" | "returnOfId" | "returnedById" | "returned" | "paidId" | "paidById" | "paidByAmount" | "entryOf"> & {
     isReturn: number;
     declined: string;
     transfer: string;
@@ -171,6 +174,7 @@ function toBooking<X>(row: Row & X, links: readonly LinkRow[], entryOf: number |
     let returnOfLive = false;
     let paidId: number | null = null;
     let paidById: number | null = null;
+    let paidByAmount: number | null = null;
     for (const l of links) {
         const from = l.fromId === id;
         if (l.kind === "counter") {
@@ -189,7 +193,10 @@ function toBooking<X>(row: Row & X, links: readonly LinkRow[], entryOf: number |
                 returnOfLive = l.toLive === 1;
             } else if (l.fromLive === 1) returnedById = l.fromId;
         } else if (from) paidId = l.toId;
-        else if (paidById === null && l.fromLive === 1) paidById = l.fromId;
+        else if (paidById === null && l.fromLive === 1) {
+            paidById = l.fromId;
+            paidByAmount = l.fromAmount;
+        }
     }
     return {
         ...(rest as Omit<Row, "isReturn" | "declined" | "transfer" | "refund" | "counterDroppedAt" | "counterDroppedAccountId"> & X),
@@ -204,6 +211,7 @@ function toBooking<X>(row: Row & X, links: readonly LinkRow[], entryOf: number |
         returned: (returnOfId !== null && returnOfLive) || returnedById !== null,
         paidId,
         paidById,
+        paidByAmount,
         entryOf,
     };
 }

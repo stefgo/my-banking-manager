@@ -146,6 +146,10 @@ export const useFundingModel = (accountId: number, enabled: boolean) =>
 export const useFundingCandidates = (txId: number) =>
     useQuery({ queryKey: ["funding", "candidates", txId], queryFn: () => call(routes.fundingCandidates, { params: { id: txId } }), staleTime: 0, gcTime: 0 });
 
+/** "Welche Abbuchung?": counter bookings of debits that may have paid payment `txId`; null: none asked for. */
+export const useFundingDebits = (txId: number | null) =>
+    useQuery({ queryKey: ["funding", "debits", txId], queryFn: () => call(routes.fundingDebits, { params: { id: txId! } }), enabled: txId !== null, staleTime: 0, gcTime: 0 });
+
 export const useSeries = (scope: AccountScope, days: number, range?: TxRange, span?: TxDateBounds) =>
     useQuery({
         queryKey: ["stats", "series", scope, days, range, span?.from, span?.to],

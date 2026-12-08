@@ -570,7 +570,7 @@ jedem Paar.
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
 | `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
-| `kind` | TEXT | `NOT NULL` `CHECK counter / return / paid` | `counter`: ein Paar, etwa eine Umbuchung zwischen eigenen Konten, eine Gegenbuchung oder ein Ausgleich. `return`: eine Rücklastschrift und die Buchung, die sie zurückgibt. `paid`: eine Gegenbuchung, die eine Regel mit „Zahlung suchen“ angelegt hat, und die Zahlung, die sie bezahlt hat; die Gegenbuchung steht dann am Tag der Zahlung. |
+| `kind` | TEXT | `NOT NULL` `CHECK counter / return / paid` | `counter`: ein Paar, etwa eine Umbuchung zwischen eigenen Konten, eine Gegenbuchung oder ein Ausgleich. `return`: eine Rücklastschrift und die Buchung, die sie zurückgibt. `paid`: eine Gegenbuchung, die eine Regel angelegt hat, und die Zahlung, die sie bezahlt hat, gefunden durch „Zahlung suchen“ oder vom Benutzer gewählt; die Gegenbuchung steht dann am Tag der Zahlung. Sie ist höchstens so groß wie die Zahlung, den Rest zahlte das Guthaben. |
 | `from_id` | INTEGER | `NOT NULL` `→ transactions CASCADE` | `counter`: die Seite, die MBM angelegt hat, sonst die kleinere Kennung. `return`: die Rücklastschrift. `paid`: die Gegenbuchung. |
 | `to_id` | INTEGER | `NOT NULL` `→ transactions CASCADE` | Die andere Seite, die zurückgegebene Buchung bzw. die Zahlung. |
 | `created` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | `counter`: 1, wenn MBM `from_id` als Gegenbuchung oder Ausgleich angelegt hat. Nur diese Seite folgt der anderen und geht mit ihr. 0: zwei Buchungen verknüpft, die es schon gab. |

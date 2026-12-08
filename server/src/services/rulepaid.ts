@@ -5,12 +5,14 @@
 // the payment. Nothing here knows a bank.
 //
 // The search over the counter bookings of the rules is `linkPaidCounters` in rules.ts.
-// - A payment always has the opposite amount of the counter booking and is paid by at most one;
-//   only money going out is a payment (a card credit's counter booking finds none).
+// - The search finds a payment of the opposite amount only, and a payment is paid by at most one
+//   counter booking; only money going out is a payment (a card credit's counter booking finds none).
+//   By hand the user may give a counter booking a larger payment: the rest came from the account's
+//   own balance (plans/herkunft-guthaben-und-abbuchung.md).
 // - The user takes a payment away in the details; that counter booking is never given one again.
 //   One the user changed (transaction_links.edited) neither.
-// - A link goes where the payment is deleted or changes its amount (checkPaid, and the changes in
-//   transactions.ts).
+// - A link goes where the payment is deleted, changes its amount or becomes smaller than the
+//   counter booking (checkPaid, and the changes in transactions.ts).
 
 import { matchTxQuery, type RuleResult } from "@mbm/shared";
 import type { Db } from "../db/database.js";
@@ -44,12 +46,12 @@ export function paidFinds(db: Db, ref: PaidRef, paid: NonNullable<RuleResult["pa
         .map((b) => b.id);
 }
 
-/** Takes the payment away from counter bookings of the account whose payment is gone or of another amount; true where one changed. */
+/** Takes the payment away from counter bookings of the account whose payment is gone or smaller than they are; true where one changed. */
 export function checkPaid(db: Db, accountId: number): boolean {
     const broken = db
         .prepare(
             `SELECT c.id FROM transaction_links pl JOIN transactions c ON c.id = pl.from_id LEFT JOIN transactions p ON p.id = pl.to_id
-             WHERE pl.kind = 'paid' AND c.account_id = ? AND (p.id IS NULL OR p.deleted_at IS NOT NULL OR p.amount <> -c.amount OR c.deleted_at IS NOT NULL)`,
+             WHERE pl.kind = 'paid' AND c.account_id = ? AND (p.id IS NULL OR p.deleted_at IS NOT NULL OR c.amount > -p.amount OR c.deleted_at IS NOT NULL)`,
         )
         .all(accountId) as { id: number }[];
     for (const b of broken) unlinkPaid(db, b.id, false);

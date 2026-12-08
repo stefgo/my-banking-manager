@@ -23,10 +23,12 @@ describe("txSelection", () => {
         expect(select("", { scope: "account:1" })).toEqual({ period: undefined, narrowed: false });
     });
 
-    it("ends a range today, the last month with its last day", () => {
+    it("ends a range today, the last month and the last year with their last day", () => {
         expect(select("", {}, "month")).toEqual({ period: { end: TODAY }, narrowed: false });
         expect(select("", {}, "365")).toEqual({ period: { end: TODAY }, narrowed: false });
+        expect(select("", {}, "year")).toEqual({ period: { end: TODAY }, narrowed: false });
         expect(select("", {}, "last")).toEqual({ period: { end: "2026-10-31" }, narrowed: false });
+        expect(select("", {}, "lastYear")).toEqual({ period: { end: "2025-12-31" }, narrowed: false });
     });
 
     it("takes a period from a search of dates alone, until today at most", () => {

@@ -45,10 +45,10 @@ import { badRequest, notFound } from "../http/errors.js";
 import { getAccount } from "./accounts.js";
 import { clearCase, notEntry, readDecisions, setDecisionState, setEntry, writeCase, type FundingDecision } from "./fundingstore.js";
 import { readBookings, readBookingsById, type Booking } from "./bookingview.js";
-import { counterOf } from "./linkstore.js";
+import { counterOf, paidOf } from "./linkstore.js";
 import { fundingSections } from "./reconcile.js";
 import { checkPaid } from "./rulepaid.js";
-import { RECORD_DAY, CREDIT_TEXT, getTransactions, insertFundingEntry, matchingIds, removeFundingEntry, SETTLE_TEXT } from "./transactions.js";
+import { RECORD_DAY, CREDIT_TEXT, getTransactions, insertFundingEntry, linkPaid, matchingIds, removeFundingEntry, SETTLE_TEXT, unlinkPaid } from "./transactions.js";
 
 // ---------- Settings ----------
 
@@ -446,8 +446,12 @@ const SOURCE_REFUSALS: Record<FundingSkipReason, () => Error> = {
     inactive: () => badRequest("In diesem Konto arbeitet der Zuordner nicht, die Herkunft lässt sich hier nicht festlegen.", "inactive"),
 };
 
-/** Writes the user's decision that the money of payment `p` came from `source`; the run is the caller's. */
+/**
+ * Writes the user's decision that the money of payment `p` came from `source`; the run is the caller's.
+ * Another origin than a debit says the counter booking that paid it did not: it lets go, for good.
+ */
 function decideSource(db: Db, p: Booking, source: FundingSource, userId: number | null): void {
+    if (source !== "debit" && p.paidById !== null) unlinkPaid(db, p.paidById, true);
     const d = activeDecision(db, p.accountId, "payment", p.id);
     const refundIds = d?.refundIds ?? [];
     const repaymentId = source === "credit" ? (d?.repaymentId ?? null) : null;
@@ -456,15 +460,62 @@ function decideSource(db: Db, p: Booking, source: FundingSource, userId: number 
     insertUserDecision(db, p.accountId, { paymentId: p.id, refundIds, repaymentId, source }, keptFeatures(d, { source: true, repayment: repaymentId !== null, refunds: refundIds }), userId);
 }
 
-/** "Herkunft ändern", "Herkunft festlegen": the money of payment `paymentId` came from `source`. */
-export function setFundingSource(db: Db, paymentId: number, source: FundingSource, userId: number | null): FundingRunSummary | null {
+/**
+ * "Herkunft ändern", "Herkunft festlegen": the money of payment `paymentId` came from `source`. With
+ * `counterId` (only for a debit) the user picked the counter booking of the debit
+ * (plans/herkunft-guthaben-und-abbuchung.md): it pays the payment, whole or in part, the rest came
+ * from the balance. That is a proof, not a correction: the decision of the payment ends, and the
+ * matcher finds the origin from it as from a counter booking a rule gave the payment.
+ */
+export function setFundingSource(db: Db, paymentId: number, source: FundingSource, userId: number | null, counterId?: number): FundingRunSummary | null {
     const p = requireDelivered(db, paymentId);
     const blocker = sourceBlocker(db, p);
     if (blocker) throw SOURCE_REFUSALS[blocker]();
+    if (counterId !== undefined) {
+        if (source !== "debit") throw badRequest("Eine Gegenbuchung lässt sich nur mit der Herkunft „Abbuchung“ wählen.", "counter_needs_debit");
+        if (!debitIds(db, p).includes(counterId)) throw badRequest("Diese Gegenbuchung passt nicht zu der Zahlung.", "counter_mismatch");
+    }
     return db.transaction(() => {
-        decideSource(db, p, source, userId);
+        if (counterId === undefined) decideSource(db, p, source, userId);
+        else {
+            if (p.paidById !== counterId) {
+                if (p.paidById !== null) unlinkPaid(db, p.paidById, false);
+                linkPaid(db, counterId, p.id);
+            }
+            const d = activeDecision(db, p.accountId, "payment", p.id);
+            if (d) setDecisionState(db, d.id, "replaced");
+        }
         return runAccountFunding(db, p.accountId);
     })();
+}
+
+/**
+ * The counter bookings of debits that may have paid payment `p`: made in its account for a booking of
+ * another account, live, money in, at most the payment's amount, paying no other payment, the debit
+ * from a day before the payment to the waiting time after it; the nearest first.
+ */
+function debitIds(db: Db, p: Booking): number[] {
+    const s = fundingSettings(db, p.accountId);
+    return (
+        db
+            .prepare(
+                `SELECT t.id FROM transactions_full t
+                 JOIN transaction_links cl ON cl.kind = 'counter' AND cl.created = 1 AND cl.from_id = t.id
+                 JOIN transactions_full o ON o.id = cl.to_id
+                 WHERE t.account_id = ? AND o.account_id <> t.account_id AND t.deleted_at IS NULL AND o.deleted_at IS NULL
+                     AND t.amount > 0 AND t.amount <= ? AND (${paidOf("t")} IS NULL OR ${paidOf("t")} = ?)
+                     AND o.record_date BETWEEN date(?, '-1 day') AND date(?, ?)
+                 ORDER BY ABS(julianday(o.record_date) - julianday(?)), t.amount DESC, t.id`,
+            )
+            .all(p.accountId, -p.amount, p.id, p.recordDate, p.recordDate, `+${s.waitDays} days`, p.recordDate) as { id: number }[]
+    ).map((r) => r.id);
+}
+
+/** "Welche Abbuchung?": the counter bookings of debits that may have paid payment `txId`. */
+export function fundingDebits(db: Db, txId: number): Transaction[] {
+    const p = requireDelivered(db, txId);
+    if (sourceBlocker(db, p)) return [];
+    return getTransactions(db, debitIds(db, p));
 }
 
 /** "Herkunft …" for a selection: sets `source` for each payment of `ids` that can have one, then runs each account once. */
@@ -768,6 +819,7 @@ export function fundingOverview(db: Db, accountId: number, userId: number, today
                 alternatives: r.madeBy === "user" ? [] : (c?.alternatives ?? []),
                 neverCredit: c?.neverCredit ?? false,
                 paidBy: c?.paidBy ?? null,
+                paidAmount: c?.paidAmount ?? null,
                 overdue: overdue.has(r.id),
             };
         });

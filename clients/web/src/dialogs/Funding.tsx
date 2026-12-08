@@ -3,8 +3,8 @@ import { Check, GraduationCap, RotateCcw, Settings2, Undo2 } from "lucide-react"
 import { parseNeverCredit, routes, type FundingCaseView, type FundingOverview, type FundingSettingsData, type FundingSource, type Transaction } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { useAccounts, useAction, useFundingModel, useFundingOverview, useFundingSettings, useTransactions } from "../lib/queries";
-import { dateText, fmtSigned, plural, shownParty, shownPurpose } from "../lib/format";
-import { decidedText, featureName, featureValue, labelName, LEVEL_NAME, percent, pointsText, SOURCE_NAME, STALE_TEXT } from "../lib/funding";
+import { dateText, fmt, fmtSigned, plural, shownParty, shownPurpose } from "../lib/format";
+import { decidedText, featureName, featureValue, labelName, LEVEL_NAME, mixedText, percent, pointsText, SOURCE_NAME, STALE_TEXT } from "../lib/funding";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
 import { useShowTx } from "../lib/useShowTx";
 import { useSuggest } from "../lib/useSuggest";
@@ -190,7 +190,7 @@ function CaseRow({ c, byId, fresh }: { c: FundingCaseView; byId: ReadonlyMap<num
                     </small>
                 </span>
                 <span className="fd-source">
-                    <b>{c.paymentId === null && c.repaymentId !== null && c.source === null ? "Rückzahlung ohne Kauf" : c.paymentId === null ? "Erstattung ohne Zahlung" : SOURCE_NAME[source]}</b>
+                    <b>{c.paymentId === null && c.repaymentId !== null && c.source === null ? "Rückzahlung ohne Kauf" : c.paymentId === null ? "Erstattung ohne Zahlung" : c.paidAmount !== null && main ? mixedText(main.amount, c.paidAmount) : SOURCE_NAME[source]}</b>
                     <small>{decidedText(c, c.madeBy === "auto" ? c.probability : undefined)}</small>
                 </span>
             </div>
@@ -213,7 +213,12 @@ function CaseRow({ c, byId, fresh }: { c: FundingCaseView; byId: ReadonlyMap<num
 
 function Why({ c }: { c: FundingCaseView }) {
     if (c.paidBy !== null)
-        return <p className="muted small fd-why">Belegt: Die Suche der Regel, die die Abbuchung gegenbucht, hat genau diese Zahlung gefunden. Es gibt nichts zu gewichten und nichts zu buchen.</p>;
+        return (
+            <p className="muted small fd-why">
+                Belegt: Die Gegenbuchung der Abbuchung bezahlt diese Zahlung, gefunden durch die Suche der Regel oder von dir gewählt.
+                {c.paidAmount !== null && <> Sie deckt {fmt(c.paidAmount)}, den Rest zahlte das Guthaben.</>} Es gibt nichts zu gewichten und nichts zu buchen.
+            </p>
+        );
     if (c.priorOnly)
         return <p className="muted small fd-why">Kein Merkmal hatte Daten. Der Zuordner bleibt beim Startwissen und bucht wie bisher: abgelehnte Zahlungen und Erstattungen werden ausgeglichen.</p>;
     const others = c.alternatives.filter((a) => a.source !== c.source && a.probability >= 0.01);

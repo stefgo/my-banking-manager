@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Check } from "lucide-react";
 import { FUNDING_SOURCES, routes, type FundingSource, type Transaction } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
-import { useAction, useFundingCandidates, useTxById } from "../lib/queries";
-import { dateText, fmtSigned, plural, shownParty, shownPurpose } from "../lib/format";
-import { SOURCE_NAME, SOURCE_TEXT } from "../lib/funding";
+import { useAction, useFundingCandidates, useFundingDebits, useTxById } from "../lib/queries";
+import { dateText, fmt, fmtSigned, plural, shownParty, shownPurpose } from "../lib/format";
+import { MIXED_NAME, MIXED_TEXT, SOURCE_NAME, SOURCE_TEXT } from "../lib/funding";
 import { ui } from "../lib/ui";
 import { Button, Hint, Modal } from "../components/common";
 import { Ic } from "../components/icons";
@@ -13,29 +13,88 @@ import { SkeletonRows } from "../components/Skeleton";
 const TOPICS = ["accounts", "transactions", "funding", "activity"] as const;
 const nameOf = (t: Transaction): string => shownParty(t) || shownPurpose(t) || "Umsatz";
 
+/** A choice of "Herkunft ändern": a source, or a debit for part of the payment with the rest from the balance. */
+type SourceChoice = FundingSource | "mixed";
+const CHOICES: SourceChoice[] = FUNDING_SOURCES.flatMap((s): SourceChoice[] => (s === "debit" ? [s, "mixed"] : [s]));
+const choiceName = (c: SourceChoice): string => (c === "mixed" ? MIXED_NAME : SOURCE_NAME[c]);
+
 /**
  * "Herkunft ändern", "Herkunft festlegen": where the money of a payment came from, or of several
- * picked ones (`skipped`: picked bookings that cannot have one). MBM keeps it and learns from it.
+ * picked ones (`skipped`: picked bookings that cannot have one). MBM keeps it and learns from it. For
+ * one payment, a debit can name the counter booking that paid it, in part with "Abbuchung und
+ * Guthaben" (plans/herkunft-guthaben-und-abbuchung.md): that is a proof, not a correction.
  */
 export function FundingSourceDialog({ txIds, skipped = 0 }: { txIds: number[]; skipped?: number }) {
-    const tx = useTxById(txIds.length === 1 ? txIds[0]! : null);
+    const single = txIds.length === 1;
+    const tx = useTxById(single ? txIds[0]! : null);
+    const paidBy = useTxById(tx?.paidById ?? null);
+    const debits = useFundingDebits(single ? txIds[0]! : null);
     const action = useAction();
-    const now = tx?.funding?.role === "payment" ? tx.funding.source : null;
-    const [picked, setPicked] = useState<FundingSource | null>(null);
+    const decided = tx?.funding?.role === "payment" ? tx.funding.source : null;
+    // A counter booking that paid the payment says what it is now, unless the user decided otherwise
+    const now: SourceChoice | null = tx && paidBy && (decided === null || decided === "debit") ? (paidBy.amount < -tx.amount ? "mixed" : "debit") : decided;
+    const [picked, setPicked] = useState<SourceChoice | null>(null);
+    // undefined: nothing picked yet; null: no counter booking
+    const [counterPicked, setCounterPicked] = useState<number | null | undefined>(undefined);
     const chosen = picked ?? now;
-    if (txIds.length === 1 && !tx) return null;
+    if (single && !tx) return null;
+    const withDebit = tx !== undefined && (chosen === "debit" || chosen === "mixed");
+    const offered = withDebit ? (debits.data ?? []).filter((c) => (chosen === "mixed" ? c.amount < -tx.amount : c.amount === -tx.amount)) : [];
+    const want = counterPicked === undefined ? (tx?.paidById ?? null) : counterPicked;
+    const counter = offered.some((c) => c.id === want) ? want : null;
     const submit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!chosen) return;
-        const name = `Herkunft „${SOURCE_NAME[chosen]}“`;
+        if (!chosen || (chosen === "mixed" && counter === null)) return;
+        const source: FundingSource = chosen === "mixed" ? "debit" : chosen;
+        const name = `Herkunft „${choiceName(chosen)}“`;
         const ok = tx
-            ? await action.succeeds(() => call(routes.setFundingSource, { params: { id: tx.id }, body: { source: chosen } }), { topics: [...TOPICS], ok: `${name} festgelegt` })
-            : await action.succeeds(() => call(routes.setFundingSources, { body: { ids: txIds, source: chosen } }), {
+            ? await action.succeeds(() => call(routes.setFundingSource, { params: { id: tx.id }, body: { source, ...(withDebit && counter !== null ? { counterId: counter } : {}) } }), { topics: [...TOPICS], ok: `${name} festgelegt` })
+            : await action.succeeds(() => call(routes.setFundingSources, { body: { ids: txIds, source } }), {
                   topics: [...TOPICS],
                   ok: (r) => `${name} für ${plural(r.set, "Zahlung", "Zahlungen")} festgelegt${r.skipped.length ? `, ${r.skipped.length} übersprungen` : ""}`,
               });
         if (ok) ui.close();
     };
+    const counterItem = (id: number | null, title: React.ReactNode, sub: string, amount?: number) => (
+        <button key={id ?? "none"} type="button" role="radio" aria-checked={id === counter} className={`bank-item ${id === counter ? "on" : ""}`} onClick={() => setCounterPicked(id)}>
+            <span className="acc-ic">{id === counter ? <Ic icon={Check} size={16} /> : null}</span>
+            <span>
+                <b>{title}</b>
+                <small>{sub}</small>
+            </span>
+            {amount !== undefined ? <span className="amt">{fmtSigned(amount)}</span> : <span />}
+        </button>
+    );
+    const debitList = tx && withDebit && (
+        <div className="fd-debits">
+            <p className="muted small">{chosen === "mixed" ? "Welche Abbuchung? Der Rest kam aus dem Guthaben." : "Welche Abbuchung? Optional: Mit der Gegenbuchung ist die Herkunft belegt."}</p>
+            {debits.isPending ? (
+                <SkeletonRows rows={2} />
+            ) : debits.isError ? (
+                <Hint tone="bad">{errorText(debits.error)}</Hint>
+            ) : (
+                <div className="kind-list bank-results" role="radiogroup" aria-label="Abbuchung">
+                    {offered.map((c) =>
+                        counterItem(
+                            c.id,
+                            <>
+                                {nameOf(c)}
+                                {c.id === tx.paidById && <span className="pill">bisher</span>}
+                            </>,
+                            [dateText(c.valueDate ?? c.bookingDate), chosen === "mixed" ? `Guthaben ${fmt(-tx.amount - c.amount)}` : shownParty(c) && shownPurpose(c)].filter(Boolean).join(" · "),
+                            c.amount,
+                        ),
+                    )}
+                    {offered.length === 0 && (
+                        <p className="muted small">
+                            Keine Gegenbuchung passt: gesucht wird im Konto der Zahlung, {chosen === "mixed" ? "kleiner als die Zahlung" : "über genau ihren Betrag"}, noch keiner anderen Zahlung zugeordnet, von einem Tag vor der Zahlung bis zur Wartezeit auf eine Abbuchung danach. Gegenbuchungen legen die Regeln für Girokonto und Karte an; fehlt sie, ergänze die Regel.
+                        </p>
+                    )}
+                    {chosen === "debit" && counterItem(null, "Keine bestimmte", "Die Herkunft gilt ohne Beleg, wie bisher.")}
+                </div>
+            )}
+        </div>
+    );
     return (
         <Modal title={now ? "Herkunft ändern" : "Herkunft festlegen"} onClose={() => ui.close()}>
             <form className="form-grid" style={{ maxWidth: "none", gap: 16 }} onSubmit={submit} noValidate>
@@ -50,25 +109,28 @@ export function FundingSourceDialog({ txIds, skipped = 0 }: { txIds: number[]; s
                     </p>
                 )}
                 <div className="kind-list" role="radiogroup" aria-label="Herkunft">
-                    {FUNDING_SOURCES.map((s) => (
-                        <button key={s} type="button" role="radio" aria-checked={s === chosen} className={`bank-item ${s === chosen ? "on" : ""}`} onClick={() => setPicked(s)}>
-                            <span className="acc-ic">{s === chosen ? <Ic icon={Check} size={16} /> : null}</span>
-                            <span>
-                                <b>
-                                    {SOURCE_NAME[s]}
-                                    {s === now && <span className="pill">bisher</span>}
-                                </b>
-                                <small>{SOURCE_TEXT[s]}</small>
-                            </span>
-                            <span />
-                        </button>
+                    {CHOICES.filter((c) => c !== "mixed" || single).map((c) => (
+                        <Fragment key={c}>
+                            <button type="button" role="radio" aria-checked={c === chosen} className={`bank-item ${c === chosen ? "on" : ""}`} onClick={() => setPicked(c)}>
+                                <span className="acc-ic">{c === chosen ? <Ic icon={Check} size={16} /> : null}</span>
+                                <span>
+                                    <b>
+                                        {choiceName(c)}
+                                        {c === now && <span className="pill">bisher</span>}
+                                    </b>
+                                    <small>{c === "mixed" ? MIXED_TEXT : SOURCE_TEXT[c]}</small>
+                                </span>
+                                <span />
+                            </button>
+                            {c === chosen && debitList}
+                        </Fragment>
                     ))}
                 </div>
                 <div className="actions">
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>
                         Abbrechen
                     </button>
-                    <Button className="btn-primary" type="submit" busy={action.pending} disabled={!chosen}>
+                    <Button className="btn-primary" type="submit" busy={action.pending} disabled={!chosen || (chosen === "mixed" && counter === null)}>
                         Festlegen
                     </Button>
                 </div>

@@ -222,6 +222,12 @@ describe("fields", () => {
         expect(matches("herkunft:guthaben", { ...base, origin: "credit" })).toBe(false);
         expect(matches("Herkunft:Erstattet", { ...base, origin: "settled" })).toBe(true);
         expect(matches("origin:debit", { ...base, origin: "debit" })).toBe(true);
+        // Paid by a counter booking: from a debit, a part of it with the rest from the balance
+        expect(matches("herkunft:abbuchung", { ...base, paidShare: "whole" })).toBe(true);
+        expect(matches("herkunft:guthaben", { ...base, paidShare: "whole" })).toBe(false);
+        expect(matches("herkunft:abbuchung", { ...base, paidShare: "part" })).toBe(true);
+        expect(matches("herkunft:guthaben", { ...base, paidShare: "part" })).toBe(true);
+        expect(matches("herkunft:kredit", { ...base, paidShare: "part" })).toBe(false);
         expect(matches("ist:herkunft-offen", { ...base, origin: "settled" })).toBe(false);
         expect(matches("ist:herkunft-offen", { ...base, fundingOpen: true })).toBe(true);
         expect(error("herkunft:karte")).toBe("„karte“ gibt es bei herkunft: nicht – möglich sind herkunft:kredit, herkunft:guthaben, herkunft:abbuchung und herkunft:erstattet");
