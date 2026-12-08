@@ -97,6 +97,20 @@ const SHOTS: Shot[] = [
         },
     },
     { name: "suche", route: `/transactions`, themes: ["dark"], prepare: (page) => search(page, "gegenseite:Frischemarkt betrag:>50") },
+    {
+        // Search and filter pinned on the Girokonto, then the group "Alltag" picked in the sidebar
+        name: "filter-angepinnt",
+        route: `/transactions?scope=account:${fx.GIRO}`,
+        themes: ["dark"],
+        prepare: async (page) => {
+            await page.locator("#q").fill("Frischemarkt");
+            await page.getByRole("button", { name: /^Richtung:/ }).click();
+            await page.getByRole("menuitem", { name: "Ausgaben", exact: true }).click();
+            await page.getByRole("button", { name: "Anpinnen" }).click();
+            await page.locator(".sidebar").getByText("Alltag", { exact: true }).click();
+            await page.getByRole("button", { name: "Angepinnt" }).waitFor();
+        },
+    },
     { name: "bargeld", route: `/transactions?scope=account:${fx.CASH}`, themes: ["dark"] },
     { name: "paypal", route: `/transactions?scope=account:${fx.PAYPAL}`, themes: ["dark"] },
     {

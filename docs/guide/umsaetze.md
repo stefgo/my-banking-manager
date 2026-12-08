@@ -350,6 +350,26 @@ Neuladen hinaus. Den Suchtext, auch einen Zeitraum über „Benutzerdefiniert �
 Neuladen oder Abmelden. Öffnest du eine Ansicht aus der Übersicht, beginnt sie ohne Suche.
 Löschst du ein Konto, eine Gruppe oder eine Kategorie, verschwindet sie auch aus den gemerkten Filtern.
 
+## Suche und Filter anpinnen
+
+Willst du dieselbe Suche oder dieselben Filter in mehreren Konten sehen, etwa alle Umsätze bei einem Händler
+oder nur „Auswertbar“ im Vormonat, klicke rechts in der Filterleiste auf **Anpinnen**. Suche und Filter, die du
+gerade siehst, gelten dann in jeder Ansicht: Wechselst du Konto, Gruppe oder Kategorie, bleiben sie stehen.
+Was du jetzt änderst, ändert die angepinnten Werte; die eigenen Werte der Ansichten bleiben unberührt.
+
+![Suche „Frischemarkt“ und Filter „Ausgaben“, auf dem Girokonto angepinnt, in der Kontogruppe „Alltag“](../assets/screenshots/filter-angepinnt-dark.png)
+
+Der Kategoriefilter gilt in den Ansichten von Konten und Gruppen, der Kontofilter in denen von Kategorien.
+Beide bleiben angepinnt, auch wenn du zwischen den Arten wechselst.
+
+Ein Klick auf **Angepinnt** löst die Suche und die Filter wieder. Die Ansicht, die du gerade siehst, behält sie
+als ihre eigenen; alle anderen zeigen wieder ihre eigenen Werte wie vor dem Anpinnen. Öffnest du die Liste mit
+einer eigenen Suche oder eigenen Filtern (Befehlspalette, Treffer einer Regel, eine Karte der Übersicht, ein
+Sprung zu einem Umsatz), löst sich der Pin ebenfalls. Ein Hinweis sagt es dir dann.
+
+Die angepinnten Filter merkt sich der Browser auch über das Neuladen hinaus, den angepinnten Suchtext nur bis
+zum Neuladen oder Abmelden.
+
 ## Verlauf
 
 **Verlauf** im Kopf blendet ein Diagramm für das gewählte Konto, die Gruppe oder die Kategorie ein. Es deckt den

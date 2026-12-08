@@ -1,5 +1,5 @@
 // Filters of the transaction view live in the URL: back/forward and bookmarks work. The search
-// text does not: it often holds bank data and stays in memory (`ui.searches`).
+// text does not: it often holds bank data and stays in memory (`ui.searches`, `ui.pinnedSearch`).
 
 import { z } from "zod";
 import { AccountScope, TxRange } from "@mbm/shared";
@@ -99,13 +99,15 @@ export type TxEntry =
 
 /**
  * The URL filters of an entry and the new search text of its view (undefined: its own stays).
- * `kept` are the filters this browser keeps per view; an entry never changes them.
+ * `kept` are the filters this browser keeps per view; an entry never changes them. With a `pin`
+ * a view entered without filters shows the pinned ones instead of its own.
  */
-export function txEntry(e: TxEntry, kept: TxFilters = {}): { search: Partial<TxSearch>; q?: string } {
-    // A view entered without filters shows the kept ones
+export function txEntry(e: TxEntry, kept: TxFilters = {}, pin: TxFilter | null = null): { search: Partial<TxSearch>; q?: string } {
+    // A view entered without filters shows the pinned or the kept ones
     const withKept = (s: Partial<TxSearch>) => {
         const full = parseTxSearch(s as Record<string, unknown>);
-        return compactTxSearch(filterOf(full) ? full : { ...full, ...kept[viewKeyOf(full)] });
+        if (filterOf(full)) return compactTxSearch(full);
+        return compactTxSearch({ ...full, ...(pin ? pinnedFilter(pin, isCategoryView(full)) : kept[viewKeyOf(full)]) });
     };
     switch (e.kind) {
         case "account":
@@ -148,14 +150,14 @@ export interface KnownNodes {
  * search), or the hint to pick one when there is none or it is gone. A view whose list is still
  * loading counts as there.
  */
-export function txHome(last: TxView | null, known: KnownNodes, kept: TxFilters = {}): Partial<TxSearch> {
+export function txHome(last: TxView | null, known: KnownNodes, kept: TxFilters = {}, pin: TxFilter | null = null): Partial<TxSearch> {
     const m = last ? /^(account|group|category):(\d+|none)$/.exec(last) : null;
     if (!m) return { view: "none" };
     const [, kind, id] = m as unknown as [string, "account" | "group" | "category", string];
     const set = kind === "account" ? known.accounts : kind === "group" ? known.groups : known.categories;
     const exists = id === "none" ? kind === "category" : !set || set.has(Number(id));
     if (!exists) return { view: "none" };
-    return txEntry(kind === "category" ? { kind, cat: id } : { kind: "account", scope: `${kind}:${id}` }, kept).search;
+    return txEntry(kind === "category" ? { kind, cat: id } : { kind: "account", scope: `${kind}:${id}` }, kept, pin).search;
 }
 
 // ---------- Filters kept per view ----------
@@ -193,7 +195,7 @@ export function filterOf(s: TxSearch): TxFilter | undefined {
     return Object.keys(f).length ? f : undefined;
 }
 
-const sameFilter = (a: TxFilter | undefined, b: TxFilter | undefined) =>
+export const sameFilter = (a: TxFilter | undefined, b: TxFilter | undefined) =>
     a?.cat === b?.cat && a?.scope === b?.scope && a?.dir === b?.dir && a?.stats === b?.stats && a?.range === b?.range;
 
 /** The entries with that of one view replaced (newest last) or removed; beyond the limit the oldest go. */
@@ -206,6 +208,44 @@ export function withView<T>(all: Record<TxViewKey, T>, view: TxViewKey, value: T
 /** The kept filters with those of one view replaced or removed; the same object when nothing changes. */
 export function withFilter(all: TxFilters, view: TxViewKey, f: TxFilter | undefined): TxFilters {
     return sameFilter(all[view], f) ? all : withView(all, view, f);
+}
+
+// ---------- Pinned search and filters ----------
+
+// Pinned, search and filters hold in every view (`txPin`; null: nothing pinned). The category
+// filter applies in the views of accounts, groups and "all", the account filter in those of
+// categories; the pin keeps both. Its search text lives in memory only (`ui.pinnedSearch`).
+
+/** The pinned filters a view shows: the category filter or the account filter, by its kind. */
+export function pinnedFilter(pin: TxFilter, catView: boolean): TxFilter | undefined {
+    const f: TxFilter = {};
+    if (catView) {
+        if (pin.scope !== undefined) f.scope = pin.scope;
+    } else if (pin.cat !== undefined) f.cat = pin.cat;
+    if (pin.dir !== undefined) f.dir = pin.dir;
+    if (pin.stats !== undefined) f.stats = pin.stats;
+    if (pin.range !== undefined) f.range = pin.range;
+    return Object.keys(f).length ? f : undefined;
+}
+
+/** The pin after the filters of a view changed: the filter of the other kind of view stays. */
+export function withPin(pin: TxFilter, s: TxSearch): TxFilter {
+    const f: TxFilter = { ...filterOf(s) };
+    if (isCategoryView(s)) {
+        if (pin.cat !== undefined) f.cat = pin.cat;
+    } else if (pin.scope !== undefined) f.scope = pin.scope;
+    return f;
+}
+
+/** What to put into the URL so that a view shows exactly these filters. */
+export function filterPatch(f: TxFilter | undefined, catView: boolean): Partial<TxSearch> {
+    const what: Partial<TxSearch> = catView ? { scope: f?.scope } : { cat: f?.cat, ctx: undefined };
+    return { ...what, dir: f?.dir, stats: f?.stats, range: f?.range };
+}
+
+/** Does an entry bring a search or filters of its own? Then it ends the pin. */
+export function liftsPin(e: TxEntry): boolean {
+    return e.kind === "query" || (e.kind === "show" && !!filterOf(parseTxSearch((e.search ?? {}) as Record<string, unknown>)));
 }
 
 // ---------- What no longer exists ----------

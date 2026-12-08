@@ -164,6 +164,10 @@ Nothing inside an HTML comment is published.
   `raw` enthält jetzt, was die Bank (PSD2, MT940, camt, Kreditkarte) oder die CSV-Datei zu der Buchung geliefert
   hat, unverändert. Bisher war es eine Auswahl von Werten, die auch in eigenen Spalten stehen. Ältere Buchungen
   bekommen es beim nächsten Abruf, solange die Bank sie noch liefert. Früher importierte Buchungen bleiben ohne.
+- **Suche und Filter anpinnen:** „Anpinnen“ rechts in der Filterleiste der Umsätze lässt Suche und Filter beim
+  Wechsel von Konto, Gruppe oder Kategorie stehen, bis du sie mit „Angepinnt“ wieder löst. Die eigenen Filter
+  der Ansichten bleiben solange unberührt. Die angepinnten Filter merkt sich der Browser, den Suchtext nur bis
+  zum Neuladen.
 
 ### Verbessert
 

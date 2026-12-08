@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { z } from "zod";
 import { AccountScope, Id } from "@mbm/shared";
-import { TxFilters, TxView } from "./search";
+import { TxFilter, TxFilters, TxView } from "./search";
 import { TxHeads } from "./txHead";
 
 export const COUNTER_DAYS = [3, 7, 15, 30, "all"] as const;
@@ -32,6 +32,8 @@ export const LOCAL_SETTINGS = {
     ordersScope: { schema: AccountScope, default: "all" },
     /** Filters of the transaction list per account, group, category or "all" (no search text). */
     txFilters: { schema: TxFilters, default: {} as TxFilters },
+    /** Filters pinned for every view of the transaction list; null: none (no search text, see `pinnedFilter`). */
+    txPin: { schema: TxFilter.nullable(), default: null as TxFilter | null },
     /** The last account, group or category shown in the transaction list (see `txHome`). */
     lastTxView: { schema: TxView.nullable(), default: null as TxView | null },
     /** Days around a booking in which "Mit Umsatz verknüpfen" looks for the other side. */

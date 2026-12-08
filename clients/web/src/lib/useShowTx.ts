@@ -1,6 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { parseTxSearch, viewKeyOf } from "./search";
 import { txJump, type TxTarget } from "./txJump";
+import { releasePin } from "./txPin";
 import { getUi, ui } from "./ui";
 
 /**
@@ -19,6 +20,8 @@ export function useShowTx() {
             ui.openTx(target.id);
             return;
         }
+        // The booking shows in its account's whole list; pinned search and filters would hide it
+        releasePin();
         ui.setSearch(viewKeyOf(parseTxSearch(search as Record<string, unknown>)), "");
         // On the list already the booking opens first: the new list then holds it and keeps it open.
         // From another page a new path closes the details, so it opens once the list is there.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catList, catParam, cleanFilter, compactTxSearch, filterOf, isCategoryView, MAX_KEPT_VIEWS, parseTxSearch, pruneFilters, pruneViews, txEntry, txHome, TxView, txViewOf, viewExists, viewKeyOf, withFilter, type TxFilters } from "./search";
+import { catList, catParam, cleanFilter, compactTxSearch, filterOf, filterPatch, isCategoryView, liftsPin, MAX_KEPT_VIEWS, parseTxSearch, pinnedFilter, pruneFilters, pruneViews, txEntry, txHome, TxView, txViewOf, viewExists, viewKeyOf, withFilter, withPin, type TxFilter, type TxFilters } from "./search";
 
 describe("transaction filters in the URL", () => {
     it("falls back to defaults for anything unknown", () => {
@@ -100,6 +100,45 @@ describe("ways into the list", () => {
 
     it("shows a search of its own over all accounts and dates, without kept filters", () => {
         expect(txEntry({ kind: "query", q: "  rewe >50 " }, kept)).toEqual({ search: { range: "all" }, q: "rewe >50" });
+    });
+});
+
+describe("pinned search and filters", () => {
+    const kept: TxFilters = { "account:1": { dir: "in", range: "30" }, "category:12": { scope: "account:1", dir: "out" } };
+    const pin: TxFilter = { cat: "5", scope: "account:2", stats: "reportable", range: "month" };
+
+    it("shows the pinned filters instead of the kept ones in every view", () => {
+        expect(txEntry({ kind: "account", scope: "account:1" }, kept, pin)).toEqual({ search: { scope: "account:1", cat: "5", stats: "reportable", range: "month" } });
+        expect(txEntry({ kind: "account", scope: "group:3" }, kept, pin)).toEqual({ search: { scope: "group:3", cat: "5", stats: "reportable", range: "month" } });
+        // A category view shows the account filter of the pin, not its category filter
+        expect(txEntry({ kind: "category", cat: "12" }, kept, pin)).toEqual({ search: { cat: "12", ctx: "cat", scope: "account:2", stats: "reportable", range: "month" } });
+        expect(txEntry({ kind: "show", search: { scope: "account:1" } }, kept, pin)).toEqual({ search: { scope: "account:1", cat: "5", stats: "reportable", range: "month" }, q: "" });
+        // An empty pin shows every view without filters
+        expect(txEntry({ kind: "account", scope: "account:1" }, kept, {})).toEqual({ search: { scope: "account:1" } });
+        expect(txHome("account:1", {}, kept, pin)).toEqual({ scope: "account:1", cat: "5", stats: "reportable", range: "month" });
+    });
+
+    it("keeps the filter of the other kind of view when one view changes the pin", () => {
+        const accountView = parseTxSearch({ scope: "account:1", dir: "in" });
+        expect(withPin(pin, accountView)).toEqual({ dir: "in", scope: "account:2" });
+        const categoryView = parseTxSearch({ cat: "12", ctx: "cat", range: "all" });
+        expect(withPin(pin, categoryView)).toEqual({ range: "all", cat: "5" });
+        expect(pinnedFilter({ cat: "5" }, true)).toBeUndefined();
+        expect(pinnedFilter({ scope: "account:2" }, false)).toBeUndefined();
+    });
+
+    it("puts exactly the pinned filters into the URL, clearing the others", () => {
+        expect(filterPatch({ cat: "5", dir: "out" }, false)).toEqual({ cat: "5", ctx: undefined, dir: "out", stats: undefined, range: undefined });
+        expect(filterPatch(undefined, true)).toEqual({ scope: undefined, dir: undefined, stats: undefined, range: undefined });
+    });
+
+    it("ends with an entry that brings a search or filters of its own", () => {
+        expect(liftsPin({ kind: "query", q: "rewe" })).toBe(true);
+        expect(liftsPin({ kind: "show", search: { scope: "account:1", range: "last" } })).toBe(true);
+        expect(liftsPin({ kind: "show", search: { scope: "account:1" } })).toBe(false);
+        expect(liftsPin({ kind: "show", search: { cat: "7", ctx: "cat" } })).toBe(false);
+        expect(liftsPin({ kind: "account", scope: "account:1" })).toBe(false);
+        expect(liftsPin({ kind: "category", cat: "7" })).toBe(false);
     });
 });
 
