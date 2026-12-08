@@ -1,3 +1,401 @@
+## [0.10.0](https://github.com/stefgo/my-banking-manager/compare/v0.9.0...v0.10.0) (2026-12-08)
+
+### Neu
+
+- **Termine:** Die Infos eines Kontos oder einer Kontogruppe haben neben Merkmalen und Notiz jetzt Termine:
+  eine Bezeichnung, ein Datum und auf Wunsch einen Betrag, etwa „Zinsbindung endet“ oder „Jahresgebühr“. Die
+  neue Karte „Termine“ in der Übersicht zeigt die kommenden, wählbar für alle Konten, eine Gruppe oder ein
+  Konto und standardmäßig für die nächsten 90 Tage. Ein Klick führt zu den Infos des Kontos bzw. der Gruppe.
+- **Prognose des Saldos:** Die gestrichelte Linie in „Saldo mit Verlauf“ zeigt jetzt den erwarteten Saldo der
+  nächsten 30 Tage (bisher nur die Dauer- und Terminaufträge, in der 90-Tage-Ansicht 90 Tage). Sie enthält
+  Aufträge, gebuchte Umsätze mit späterem Datum, gesendete Überweisungen, erkannte monatliche Zahlungen wie
+  Gehalt und Verträge und für alles andere einen Betrag je Tag aus den letzten zwölf Monaten und dem Vorjahr.
+  Zwei gestrichelte Linien zeigen die Fehlertoleranz, darunter steht der tiefste Stand. Verlauf und Prognose
+  zeichnen sich beim Öffnen und beim Wechsel des Zeitraums in einem Zug. Verlauf und Prognose sind zur
+  Nulllinie hin eingefärbt, auch bei negativem Saldo; liegt sie im Ausschnitt, ist sie eingezeichnet. „So entsteht die Prognose“ zeigt
+  jeden Posten. Für den Betrag je Tag und die Fehlertoleranz braucht MBM 13 Wochen Umsätze. Berechnet wird
+  alles auf deinem Server, gespeichert wird nichts davon.
+- **Maximale Breite:** Unter Einstellungen → Profil wählst du, wie breit die Seite auf einem breiten
+  Bildschirm höchstens wird: Standard (1460 Pixel), 1760, 2080, 2400 Pixel oder die volle Breite. Die
+  Wahl gilt in jedem Browser, in dem du dich anmeldest; `profileDefaults.web.maxWidth` in `config.yaml` setzt
+  den Startwert.
+- **Regeln für Kontogruppen:** „Gilt für“ einer Regel nimmt neben einzelnen Konten auch Kontogruppen an,
+  beliebig gemischt. Eine Gruppe steht immer für alle Konten, die gerade in ihr und ihren Untergruppen
+  liegen. Löst du sie auf, gilt die Regel weiter für dieselben Konten.
+- **Filter „Auswertung“:** Die Umsatzliste zeigt auf Wunsch nur die Umsätze, die in Auswertungen zählen
+  („Auswertbar“), oder nur die anderen („Intern“), etwa Umbuchungen und zurückgegebene Lastschriften.
+- **Umsätze verknüpfen:** Zwei vorhandene Umsätze lassen sich als Gegenbuchung verknüpfen, auf verschiedenen
+  eigenen Konten oder im selben Konto, auch zwischen zwei Bankkonten oder zwischen Bankkonto und PayPal. „Mit Umsatz verknüpfen“
+  in den Details schlägt Umsätze mit genau entgegengesetztem Betrag vor, wählbar 3, 7, 15 oder 30 Tage um das Datum
+  oder alle; die Wahl merkt sich der Browser, am Anfang sind es 7 Tage. Gezählt wird nach dem Tag der Bank, auch
+  wenn du einen Buchungstag geändert hast. Kategorien ändert das nicht. Sind in der
+  Liste genau zwei passende Umsätze ausgewählt, geht es auch über die Auswahlleiste. Umsätze mit Gegenbuchung
+  tragen in der Liste ein Symbol, `ist:verknüpft` in der Suche findet sie.
+- **Automatisch verknüpfen:** Der Abruf verknüpft Umsätze zwischen deinen Konten selbst, wenn einer die IBAN des
+  anderen Kontos nennt und die Zuordnung eindeutig ist. `ist:autoverknüpft` in der Suche findet sie.
+  Kategorien ändert das nicht, und im Zweifel bleibt ein Paar offen.
+- **Verknüpfen per Regel:** Regeln haben die neue Aktion „Mit Gegenbuchung verknüpfen“. „Wenn“ beschreibt den
+  Umsatz, die Aktion eine eigene Suche der Gegenseite mit `betrag:gegen`, `abstand:3` (Tage davor oder danach,
+  auch `abstand>=-2`), `konto:gleich` bzw. `konto:anders` und Ausschnitten der Regel wie `zweck:{bestellung}`.
+  Die Gegenseite hat immer genau den entgegengesetzten Betrag. MBM verknüpft nur eindeutige Paare: Findet die
+  Suche mehr als einen Umsatz oder findet ein anderer Umsatz denselben, bleibt das Paar offen. Der Abruf prüft
+  neue Umsätze nach dem automatischen Verknüpfen auch mit diesen Regeln; „Regeln ausführen“ zeigt die
+  Gegenbuchung als eigenes Feld, eindeutige Paare vorausgewählt, mehrdeutige im Filter „Mehrere Treffer“. Die
+  Probe im Formular zeigt die gefundene Gegenbuchung, die Details „verknüpft durch Regel …“.
+- **Gegenbuchung anlegen per Regel:** Regeln haben die neue Aktion „Gegenbuchung anlegen“. Sie bucht den
+  entgegengesetzten Betrag in einem gewählten Konto und verknüpft beide, etwa jede Abhebung am Geldautomaten in
+  dein Offline-Konto „Bargeld“. Die Kategorie der Regel bekommen beide Seiten. Der Abruf legt die Gegenbuchung an,
+  wenn ein Umsatz gebucht ankommt, noch vor dem Verknüpfen; für vorhandene Umsätze zeigt „Regeln ausführen“ sie im
+  Filter „Gegenbuchung anlegen“. Die Probe im Formular nennt je Umsatz das Konto oder den Grund, warum keine
+  entsteht. Eine Regel legt die Gegenbuchung entweder an oder verknüpft sie, nicht beides. Zielkonten sind
+  Offline-Konten und PayPal-Konten.
+- **Regeln für PayPal:** PayPal meldet nur die Zahlung an den Händler, nicht die Abbuchung vom Girokonto oder von
+  der Kreditkarte. Unter Einstellungen → Bankzugänge hat jedes PayPal-Konto jetzt „Regeln für PayPal …“ mit drei
+  Vorlagen: Lastschriften vom Girokonto (nach dem Mandat, das du nach `mandat:` wählst), Zahlungen über die
+  Kreditkarte (die Karte wählst du unter „Gilt für“) und Auszahlungen aufs Bankkonto. Die ersten beiden legen die
+  Gegenbuchung im PayPal-Konto an, die dritte verknüpft die Auszahlung mit der Gutschrift bei der Bank. Jede
+  Vorlage öffnet das Regelformular mit der ersten Kategorie, die nicht in Auswertungen zählt; gespeichert ist es
+  eine Regel wie jede andere. Nach dem Einrichten eines PayPal-Zugangs öffnen sich die Vorlagen von selbst.
+- **„Vor diese Regeln setzen“:** Trifft eine neue Regel Umsätze, die schon eine andere Regel bekommt, setzt ein
+  Schalter im Formular sie vor diese Regel. Bei den Vorlagen für PayPal ist er an.
+- **Abgelehnte Zahlungen und Erstattungen:** Wird eine Zahlung erstattet, ganz oder teilweise, meldet PayPal sie von
+  da an als abgelehnt. MBM übernimmt solche Zahlungen jetzt als gebuchte Umsätze („Als abgelehnt gemeldet“,
+  `ist:abgelehnt`), Erstattungen als „Als Erstattung gemeldet“. In Auswertungen zählen beide mit ihrer Kategorie. Was
+  MBM im Saldo dazu bucht, entscheidet die Herkunft der Zahlung (nächster Punkt), meist einen Ausgleich über den
+  umgekehrten Betrag im selben Konto. Hatte MBM die Zahlung schon als gebucht, wird aus ihr die abgelehnte, statt dass
+  sie doppelt dasteht: MBM erkennt PayPal-Umsätze jetzt an der Transaktionsnummer, auch zwei gleiche Zahlungen am
+  selben Tag; dafür ruft jeder Abruf PayPal ab dem ältesten abgerufenen Umsatz ab. Nach dem Update ruft MBM jedes
+  PSD2-Konto einmal ab seiner ältesten abgerufenen Buchung ab, damit die abgelehnten Zahlungen nachkommen (bei PayPal
+  höchstens zwei Jahre zurück); Zahlungen, die dabei doppelt gespeichert wurden, führt es zusammen. Der Buchungstext
+  „Erstattung zu abgelehnter Zahlung“ wird wieder PayPals „Erstattung“; eine Regel mit
+  `umsatzart:"erstattung zu abgelehnter"` trifft nichts mehr, vergebene Kategorien bleiben.
+- **Herkunft von Zahlungen, „Später bezahlen“:** PayPal meldet nicht, woher das Geld einer Zahlung kam. Nach jedem
+  Abruf entscheidet MBM das je Zahlung, in Konten mit Saldo von der Bank, ordnet Erstattungen ihrer Zahlung und
+  Rückzahlungen ihrem Kauf zu und bucht, was folgt. So stimmt der Saldoverlauf, der Kontostand bleibt der von PayPal.
+  - **Später bezahlen:** ein Kredit über den Betrag am Tag des Kaufs (Umsatzart „Kredit“), Erstattungen tilgen ihn.
+    Erkannt an der Rückzahlung, auch nach Teilerstattungen; Ratenzahlungen noch nicht.
+  - **Guthaben** oder **Abbuchung** (Girokonto, Karte): nichts dazu, die Abbuchung bucht die Regel für PayPal.
+  - **Andere Quelle:** Kam das Geld aus einer Quelle, die MBM nicht abruft (ein Gutschein, eine andere Karte, die
+    Zeit vor deinen ersten Umsätzen im Girokonto), legst du das in den Details mit „Herkunft festlegen …“ fest, für
+    mehrere Zahlungen über „Herkunft …“ in der Auswahlleiste. MBM gleicht die Zahlung und jede Erstattung im Saldo
+    aus. Fehlt im Saldo genau ihr Betrag und kam nach dem Suchfenster keine Rückzahlung, schlägt MBM sie vor; selbst
+    bucht es sie nie. Nur in Konten, in denen der Zuordner arbeitet, etwa PayPal.
+  - **Erstattet, Herkunft offen:** ein Ausgleich an der Zahlung und an jeder Erstattung (Umsatzart „Ausgleich“). Das
+    ist das Startwissen, solange kein Merkmal anderes zeigt.
+  - Kredit und Ausgleich haben keine Kategorie und zählen nie in Auswertungen, auch wenn du ihnen eine gibst. Das
+    Update nimmt ihnen eine Kategorie, die ohnehin nicht zählte, etwa „Umbuchung“.
+  - **Ohne Bestätigung:** Ab „wahrscheinlich“ (70 %) ordnet MBM selbst zu. Unsichere Fälle bleiben offen und buchen
+    wie beim Startwissen. Was du festgelegt hast, ändert MBM nie.
+  - **Korrigieren** in den Details unter **Herkunft**: „Herkunft ändern …“, „Rückzahlung …“ und „Falsch zugeordnet“
+    an der Zahlung, „Andere Zahlung …“ und „Keine“ an der Erstattung, „Anderer Kauf …“ und „Kein Kauf“ an der
+    Rückzahlung. Ein Kredit oder Ausgleich, den du löschst oder trennst, kommt nicht wieder. MBM lernt aus jeder
+    Korrektur, Zuordnungen ohne Korrektur zählen nach 30 Tagen mit einem Viertel. Bei einem offenen Fall heißt es
+    „Herkunft festlegen …“, MBMs Vorschlag ist als „Vorschlag“ vorausgewählt; lässt du die Wahl, wie MBM sie
+    getroffen hat, heißt die Schaltfläche „Bestätigen“.
+  - **Hinweis am Konto** wie „Herkunft: 1 neu, 2 offen“. Er öffnet „Herkunft von Zahlungen“, auch im Menü des Kontos:
+    die Reiter Offen, Zugeordnet und Beim Startwissen, je Fall „Warum?“ mit den Punkten je Merkmal, dazu
+    Einstellungen und „Was MBM gelernt hat“.
+  - **Nie auf Kredit:** In den Einstellungen nennt eine Suche wie `gegenseite:Steam` die Zahlungen, die nie mit
+    „Später bezahlen“ laufen. Sie bekommen keine Rückzahlung und keinen Kredit.
+  - **Zahlung suchen:** Die Aktion „Gegenbuchung anlegen“ einer Regel kann die Zahlung suchen, die die Abbuchung
+    bezahlt hat. Findet die Suche genau eine, rückt die Gegenbuchung auf den Tag der Zahlung, und die Zahlung gilt als
+    belegt durch die Abbuchung. Die Details zeigen „Bezahlt mit“ bzw. „Bezahlt“, in der Liste tragen beide das
+    Verknüpfungssymbol. „Lösen“ hebt die Zuordnung für
+    immer auf. Die PayPal-Vorlagen für Lastschriften und Kreditkarte bringen Händler-Ausschnitt und Suche mit;
+    vorhandene Regeln ändert MBM nicht von sich aus. In „Regeln für PayPal …“ öffnet „Zahlung suchen ergänzen …“
+    eine solche Regel mit Ausschnitt und Suche schon eingetragen; du prüfst die Probe und speicherst.
+  - **Abbuchung und Guthaben:** Reichte das Guthaben nicht und wurde nur der Rest abgebucht, wählst du in
+    „Herkunft ändern …“ bzw. „Herkunft festlegen …“ die Herkunft „Abbuchung und Guthaben“ und die Gegenbuchung der
+    Abbuchung. Sie bezahlt dann einen Teil der Zahlung und rückt auf deren Tag; die Details zeigen etwa „Abbuchung
+    70,00 € und Guthaben 30,00 €“. Unter „Abbuchung“ wählst du ebenso eine Gegenbuchung über den vollen Betrag, wenn
+    die Suche der Regel keine eindeutige Zahlung fand. Eine andere Herkunft als „Abbuchung“ oder dort „Keine
+    bestimmte“ löst die Zuordnung für immer; der Dialog weist darauf hin. „Herkunft …“ in der Auswahlleiste
+    überspringt Zahlungen, die eine Abbuchung belegt.
+  - **Kredit schon am Kauf:** Fehlt im Saldo der Bank genau der Betrag einer Zahlung, schlägt MBM „Später
+    bezahlen“ vor, auch vor der Rückzahlung. Mit der Einstellung „Kredit aus dem Saldo schließen“ bucht MBM den
+    Kredit selbst (Vorgabe: aus, der Fall bleibt offen). Ein Kredit ohne Rückzahlung nach dem Suchfenster steht unter
+    „Offen“ und im Hinweis am Konto („1 ohne Rückzahlung“); MBM nimmt ihn nicht selbst weg.
+  - **Suche:** `herkunft:kredit`, `herkunft:guthaben`, `herkunft:abbuchung`, `herkunft:erstattet`,
+    `ist:herkunft-offen` und `ist:bezahlt`. `herkunft:abbuchung` findet auch Zahlungen, die eine Gegenbuchung
+    bezahlt hat, `herkunft:guthaben` auch die teilweise bezahlten.
+  - Berechnet wird alles auf deinem Server, ohne Dienst und ohne Sprachmodell.
+  - Die bisherige Zeile „Herkunft“ in den Details (Abruf, Import, von Hand) heißt jetzt „Quelle“.
+- **Abgleich mit dem Saldo der Bank:** MBM vergleicht die Salden der Bank zwischen zwei Abrufen mit den Umsätzen.
+  Was nicht belegt ist, steht im Kopf des Kontos („34,80 € nicht belegt“); der Dialog zeigt je Abschnitt Saldo,
+  Umsätze, Differenz und Status. Differenzen, die sich binnen 13 Tagen aufheben, verrechnet MBM. Für alle Konten mit
+  Saldo von der Bank, im Menü unter „Abgleich mit dem Saldo der Bank …“.
+- **Rücklastschrift entfernt angelegte Gegenbuchung:** Gibt die Bank eine Lastschrift zurück, für die MBM eine
+  Gegenbuchung angelegt hat (von Hand oder per Regel), entfernt MBM diese, denn das Geld ist nie angekommen. Die
+  Details der Lastschrift nennen das. Hast du die Gegenbuchung geändert, bleibt sie, und die Details bieten
+  „Gegenbuchung entfernen“ an. Das gilt für Rücklastschriften ab dem Update.
+- **Suchfeld `mandat:`:** Die Suche findet Lastschriften nach ihrem Mandat, etwa `mandat:PP-1234*`, englisch
+  `mandate:`; Leerzeichen zählen nicht. Nach `mandat:` schlägt MBM die Mandate deiner Umsätze vor, jeweils mit
+  Gegenseite, Konto, Anzahl und Zeitraum. So trennt eine Regel zwei Mandate desselben Gläubigers.
+- **Suche nach vorgemerkten Umsätzen:** `ist:vorgemerkt` (englisch `is:pending`) findet die Umsätze, die die Bank
+  noch nicht gebucht hat, `-ist:vorgemerkt` nur die gebuchten. Auch zusammen mit anderen Begriffen, etwa
+  `ist:vorgemerkt konto:giro`.
+- **Kategorie ohne Unterkategorien suchen:** `kat:Haushalt` findet wie bisher die Kategorie samt
+  Unterkategorien, `kat=Haushalt` (auch `kategorie=`, englisch `category=`) nur die Umsätze direkt in ihr.
+  `-kat=Haushalt` lässt nur diese weg, die Unterkategorien bleiben. Nach `kat=` schlägt MBM die Kategorien vor.
+- **Vorhandene Umsätze verknüpfen:** Einstellungen → Verknüpfungen schlägt in Schritten Paare unter den schon
+  gespeicherten Umsätzen vor. Eindeutige sind vorausgewählt, bei mehrdeutigen wählst du; verknüpft wird erst nach
+  deiner Prüfung. „Erweitert“ zeigt dazu die Paare, die wie bei „Mit Umsatz verknüpfen“ nur im Betrag und im
+  Abstand passen (3, 7, 15 oder 30 Tage, wählbar im ersten Schritt); sie sind nie vorausgewählt. „Alle angezeigten“
+  wählt auch mehrdeutige Paare, sobald die Suche sie so eingrenzt, dass keins einen Umsatz mit einem anderen
+  angezeigten teilt; erweiterte nur im Filter „Erweitert“. Die Zeile zeigt neben der Gegenseite auch den Zweck. Aufgeklappt stehen beide Umsätze
+  nebeneinander, je Zeile Konto, Tag, Betrag, Gegenseite, Zweck, Buchungstext, IBAN der Gegenseite, Referenz und
+  Kategorie; ein Satz sagt, was für das Paar spricht. Passt einer der beiden auch zu anderen Umsätzen, stehen diese
+  unter „Andere Möglichkeiten“ in der Spalte des Umsatzes, den sie ersetzen würden, mit dem Abstand in Tagen, zum
+  Vergleichen und direkten Wählen.
+- **Technische Werte:** Unter Einstellungen → Profil schaltest du „Technische Werte zeigen“ ein. Dann haben die
+  Details eines Umsatzes den aufklappbaren Abschnitt „Technische Werte“: alles, was MBM zu der Buchung
+  gespeichert hat, mit den Namen der Datenbank, dazu `raw`, die Anteile an Kategorien und die Änderungen an
+  Gegenseite und Zweck. „Als JSON kopieren“ legt alles in die Zwischenablage. Der Schalter ist anfangs aus.
+  `raw` enthält jetzt, was die Bank (PSD2, MT940, camt, Kreditkarte) oder die CSV-Datei zu der Buchung geliefert
+  hat, unverändert. Bisher war es eine Auswahl von Werten, die auch in eigenen Spalten stehen. Ältere Buchungen
+  bekommen es beim nächsten Abruf, solange die Bank sie noch liefert. Früher importierte Buchungen bleiben ohne.
+- **Suche und Filter anpinnen:** Die Stecknadel rechts in der Filterleiste der Umsätze lässt Suche und Filter beim
+  Wechsel von Konto, Gruppe oder Kategorie stehen, bis du sie mit einem weiteren Klick darauf wieder löst. Die eigenen Filter
+  der Ansichten bleiben solange unberührt. Die angepinnten Filter merkt sich der Browser, den Suchtext nur bis
+  zum Neuladen.
+
+### Verbessert
+
+- **Gegenbuchung von Hand:** Die Schaltfläche in den Details heißt immer „Gegenbuchung anlegen …“ (bisher je nach
+  Zielkonten auch „Gegenbuchung in Offline-Konto …“). Sie gilt jetzt für dieselben Umsätze und Konten wie die
+  Regelaktion: nicht für vorgemerkte Umsätze, Umsätze über 0,00 € und zurückgegebene Lastschriften samt ihrer
+  Rückbuchung; ein aufgelöstes Konto bietet der Dialog nur für Umsätze vor dem Tag der Auflösung an. Bisher ließ
+  sich auch eine Gegenbuchung in ein aufgelöstes Konto anlegen.
+
+- **Zeitraum „Aktuelles Jahr“ und „Vorjahr“:** Der Zeitraum-Filter der Umsätze bietet jetzt auch das laufende
+  Kalenderjahr bis heute und das ganze Vorjahr. Beim Vorjahr zeigt der Kopf den Saldo zum 31. Dezember.
+
+- **PayPal-Regelvorlagen ohne vorgewählte Kategorie:** Die Vorlagen für Lastschriften, Kreditkarte und
+  Auszahlungen belegen die Kategorie nicht mehr mit der ersten Kategorie vor, die nicht in Auswertungen zählt.
+  Du wählst sie im Regelformular selbst, etwa „Umbuchung“.
+
+- **Saldo eines Bankkontos:** Er ist jetzt immer der neueste Saldo der Bank plus die vorgemerkten Umsätze. Löschst
+  du einen vorgemerkten Umsatz, zählt er sofort nicht mehr im Kontostand; bisher erst nach dem nächsten Abruf. Liefert
+  die Bank bei einem Abruf einmal keinen Saldo, bleibt der Kontostand der zuletzt gemeldete, und die neuen Umsätze
+  verschieben nur den Verlauf davor; bisher änderten sie den Kontostand. Dann steht im Kopf des Kontos „Saldo der
+  Bank vom … · seitdem … Umsätze“ mit dem ungefähren Kontostand, in der Kontenliste ein Warnzeichen am Konto, und
+  der Abruf meldet das Konto ohne Saldo. Der nächste Abruf mit Saldo gleicht es aus.
+- **Vorgemerkte Umsätze behalten beim Buchen ihre Kennung:** Bucht die Bank einen vorgemerkten Umsatz, bleibt
+  er derselbe, mit Verknüpfungen und der Entscheidung über die Herkunft der Zahlung; offene Details bleiben offen.
+  Bisher ersetzte jeder Abruf die vorgemerkten Umsätze durch neue, und nur Kategorie, Änderungen und Lesestand
+  gingen über. In den technischen Werten stehen Betrag und Tag der Bank im Datensatz (`transaction_records`),
+  getrennt von der Buchung (bisher `original_amount` und `original_booking_date`, nur nach einer Änderung
+  gesetzt); die Buchung nennt ihn mit `record_id`.
+- **Regeln als „Wenn … dann …“:** Das Formular einer Regel hat nur noch „Wenn“ und „Dann“. Unter „Dann“
+  stehen alle Aktionen nummeriert untereinander: Ausschnitte bilden, Gegenseite ändern, Zweck ändern und
+  Kategorie setzen. Jede Aktion, auch die Kategorie, fügst du über „Aktion hinzufügen“ hinzu; „Kategorie
+  setzen“ ohne gewählte Kategorie lässt sich nicht speichern. Hinweise nennen die Nummer der Aktion. Die Regelliste zeigt auch die Namen der Ausschnitte. Vorhandene Regeln bleiben unverändert.
+- **Suche beim Import und beim Verknüpfen:** Die Suchfelder im Import-Schritt „Prüfen“ und in „Umsätze
+  verknüpfen“ verstehen jetzt dieselbe Syntax wie die Umsatzliste: Felder wie `gegenseite:`, `iban:`,
+  `konto:` und `kategorie:`, Betrag und Datum mit `>` und `<`, `UND`, `ODER`, `NICHT` und Klammern. Dazu
+  gibt es die Hilfe am ⓘ, Vorschläge beim Tippen und einen Hinweis bei einer ungültigen Eingabe. Beim
+  Verknüpfen gilt jeder Begriff, wenn er auf einen der beiden Umsätze passt, etwa
+  `konto:giro konto:paypal`. Die Suche beim Verknüpfen achtet nicht mehr auf Akzente und ß.
+- **Kategorien nur noch über Regeln:** Der Abruf gibt Überweisungen zwischen eigenen Konten und Buchungen bei PayPal
+  keine Kategorie mehr von selbst; die Einstellung „Vorbelegung für Gegenbuchungen“ an den Kategorien entfällt. Regeln
+  gelten dafür jetzt auch für PayPals Rückzahlungen und Auszahlungen. Vergebene Kategorien bleiben. **Vor dem Update:**
+  Lege je eigenem Konto eine Regel mit seiner IBAN und der Kategorie „Umbuchung“ an, sonst zählen neue Überweisungen als
+  Einnahme und Ausgabe. Für PayPal deckt die Vorlage aus „Regeln für PayPal …“ die Auszahlungen ab. Prüfe, ob eine allgemeinere
+  Regel diese Buchungen nun trifft.
+- **PayPal nur noch über Regeln:** MBM ergänzt bei PayPal keine Abbuchungen von Girokonto oder Karte und keine
+  Buchungen „Später bezahlen“ mehr; der automatische Abgleich mit PayPal entfällt. Das Update entfernt die bisher
+  ergänzten Buchungen. Damit der Saldo stimmt, verrechnet MBM ihre Summe im Anfangssaldo des PayPal-Kontos.
+  Verknüpfungen mit ihnen löst das Update. **Nach dem Update:** Lege für jedes PayPal-Konto die Regeln aus
+  „Regeln für PayPal …“ an und wähle „Speichern & ausführen“, damit auch vorhandene Umsätze ihre Gegenbuchung
+  bekommen. Den Kredit eines Kaufs mit „Später bezahlen“ bucht MBM selbst (siehe „Herkunft von Zahlungen“).
+- **Gegenbuchung lösen:** „Lösen“ fragt jetzt immer, ob nur die Verbindung getrennt oder die Gegenbuchung gelöscht
+  werden soll; bisher löschte es sie sofort. Wer die API selbst nutzt: `DELETE /api/transactions/:id/counter`
+  braucht jetzt `mode=keep` oder `mode=delete`.
+- **Karte „Kontogruppen“:** Sie zeigt nur noch Gruppen und Untergruppen mit ihren Summen. Einzelne Konten
+  stehen nicht mehr darin. In den Einstellungen der Karte legst du fest, ob sie Gruppen ohne Konten und
+  Gruppen mit nur aufgelösten Konten anzeigt, ausblendet oder nur diese zeigt. Mit „Einzeln“ wählst du
+  stattdessen jede Gruppe und Untergruppe, die in der Karte stehen soll, selbst aus.
+- **„Zählt in Auswertungen“ je Kategorie:** Die Einstellung gilt nur noch für die Kategorie selbst und
+  nicht mehr für ihre Unterkategorien. Umsätze ohne Kategorie zählen immer. Unterkategorien einer
+  ausgenommenen Kategorie zählen nach dem Update wieder mit, auch in früheren Zeiträumen; schalte sie bei
+  Bedarf einzeln ab.
+- **Von der Übersicht zu den Umsätzen:** In der Karte „Eingänge und Ausgaben“ („Dieser Monat“) öffnet ein
+  Klick auf einen Betrag oder auf „Umsätze“ genau die Umsätze, die sie zählt. „Kategorie im Monat“ öffnet
+  ihre Kategorie jetzt mit dem Zeitraum und dem Konto der Karte.
+- **Dateirechte im Datenverzeichnis:** Der Server legt Datenbank, WAL-Dateien und BLZ-Verzeichnis jetzt nur
+  für seinen eigenen Benutzer an (`600`) und schränkt beim Start das Datenverzeichnis auf `700` ein, auch ein
+  schon vorhandenes. Bisher waren sie je nach System für andere Benutzer lesbar. Kann er die Rechte nicht
+  ändern, steht eine Warnung im Log. Siehe Technische Details → Dateirechte.
+- **Details auf breiten Bildschirmen:** Öffnest du die Details eines Umsatzes oder Auftrags, bleibt die
+  Seite stehen, solange rechts daneben Platz ist. Bisher rückte sie ganz nach rechts an die Details, auf
+  einem 4K-Bildschirm um mehr als 700 Pixel.
+- **Details nur zum ausgewählten Umsatz der Liste:** Die Details eines Umsatzes sind nur noch offen, solange
+  er in der Umsatzliste steht und dort ausgewählt ist. Fällt er heraus, etwa durch eine neue Kategorie in einer
+  Kategorieansicht, eine Bearbeitung, die die Suche nicht mehr trifft, oder einen Abruf, schließen sie sich.
+  „Gegenbuchung“, „Rückgabe von“, „Zurückgegeben durch“, „Abbuchung“ und „Für Zahlung“ wechseln zum Konto der
+  anderen Buchung, mit Zeitraum „Alle“ und ohne Suche und Filter, und wählen sie dort aus; steht sie schon in
+  der Liste, bleibt diese. In der Karte „Letzte Umsätze“ ist der geöffnete Umsatz markiert, und seine Details
+  schließen sich, sobald er nicht mehr in der Karte steht.
+- **Regeln beim Löschen einer Kategorie, eines Kontos oder einer Gruppe:** MBM löscht keine Regel mehr von
+  selbst. Bleibt einer Regel nach dem Löschen keine Aktion, schaltet MBM sie ab; du kannst sie ansehen und neu
+  einstellen. Bisher löschte MBM beim Löschen einer Kategorie jede Regel ohne Kategorie und ohne Textänderung,
+  auch eine, die nur verknüpft oder nur eine Gegenbuchung anlegt. Ebenso wird eine Regel abgeschaltet, deren
+  Konten und Gruppen alle gelöscht sind; bisher blieb sie an und traf still nichts mehr.
+- **Reihenfolge in der Seitenleiste:** „Suchen“ steht jetzt etwas abgesetzt unter der Navigation:
+  Übersicht, Umsätze, Überweisen, Aufträge, Suchen. Das gilt auch für die eingeklappte Symbolleiste.
+- **Sicherung vor einem Umbau der Datenbank:** Bringt ein Update Änderungen an der Datenbank mit, kopiert der
+  Server `mbm.db` vorher nach `mbm.db.before-<Migration>` im Datenverzeichnis. Die Kopie ist verschlüsselt wie die
+  Datenbank, es bleibt nur die jüngste. Klappt die Kopie nicht, baut der Server nichts um und meldet beim Entsperren
+  einen Fehler. Wie du im Notfall zur Kopie zurückkehrst, steht unter Technische Details › Backup.
+- **Neue Anwendung bei Enable Banking:** Trägst du für einen PSD2-Zugang eine neue Anwendung ein, zeigt MBM
+  bei den Konten keine Freigabe der alten Anwendung mehr an. Bisher stand dort weiter „Freigabe bis …“, obwohl
+  diese Freigabe mit der neuen Anwendung nicht mehr gilt.
+- **Wer ausgeglichen hat:** „Von MBM ausgeglichen“ steht nur noch an einem Ausgleich, den MBM selbst gebucht
+  hat. Hast du eine abgelehnte oder erstattete Zahlung von Hand ausgeglichen, steht dort jetzt „Von dir
+  ausgeglichen“, bisher fälschlich „Von MBM ausgeglichen“.
+- **Quelle eines Umsatzes:** Die Zeile „Quelle“ in den Details unterscheidet jetzt alles, was MBM selbst
+  bucht: „als Gegenbuchung angelegt“, „vom Zuordner gebucht“ und „Saldo-Abgleich“. Bisher stand bei
+  allen „von Hand erfasst“.
+- **Technische Werte nach Tabellen:** Die technischen Werte eines Umsatzes zeigen die Zeile aus
+  `transactions` und ihren Datensatz aus `transaction_records` getrennt, dazu die Verknüpfungen und die
+  Entscheidungen des Zuordners, zu denen er gehört. „Als JSON kopieren“ liefert dieselben Tabellen.
+- **Überweisung und ihr Auftrag:** Meldet die Bank einen Dauer- oder Terminauftrag nicht mehr, verweist die
+  Überweisung, die ihn angelegt oder geändert hat, nicht mehr auf ihn, und „Zum Auftrag“ entfällt. Bisher
+  führte der Knopf zu einem Auftrag, den es nicht mehr gab.
+- **Bereich auswählen ohne Textmarkierung:** Wählst du in der Umsatzliste mit gedrückter Umschalttaste einen
+  Bereich von Umsätzen aus, markiert der Browser den Text dazwischen nicht mehr mit.
+- **Summe der Auswahl:** Die Auswahlleiste der Umsatzliste zeigt neben der Anzahl die Summe der ausgewählten
+  Beträge, beides in einer Zeile.
+- **Auswahlleiste neben den Details:** Stehen die Details als Seitenleiste rechts neben der Liste, liegt die
+  Auswahlleiste mittig im Platz links davon und nicht mehr teils über den Details.
+- **Scrollbalken der Seitenleiste:** Der Scrollbalken neben Konten und Kategorien ist wieder ganz zu sehen
+  und liegt neben den Beträgen, nicht darüber. Bisher schnitt die Seitenleiste seinen rechten Rand ab. Der
+  Trenner zur Seite rückt näher an die Beträge, die Seite rückt bis 5 Pixel an ihn heran.
+
+### Änderungen an der API
+
+Nur wichtig, wenn du die API selbst nutzt; der Web-Client ist angepasst. Die Datei `contracts/server-api.yaml`
+beschreibt den neuen Stand.
+
+- **Umsätze (`Transaction`):**
+  - `source` unterscheidet jetzt `bank`, `import`, `manual`, `counter`, `matcher` und `adjustment`;
+    bisher stand bei allem, was MBM selbst bucht, `manual`.
+  - Die Felder der Gegenbuchung `counterTransactionId`, `counterRole`, `counterAccountId`, `counterAuto`,
+    `counterRule` und `counterEdited`, dazu `settlement` und `autoSettled`, sind ein Objekt `counter`
+    (`transactionId`, `accountId`, `made`, `origin`, `rule`, `edited`, `paidReleased`) oder null.
+  - `declined` und `refund` stehen in `marks`, zusammen mit `transfer`.
+  - `paidTxId` heißt `paidId`, `paidBy` heißt `paidById`, `createdAt` heißt `firstSeenAt`; `currency` entfällt.
+  - `funding.role` sagt `entry` statt `booking`.
+  - Die technischen Werte liefern `booking` und `record` statt `columns`, dazu `links` und `fundingMembers`.
+- **Bankzugänge (`BankConnection`):** ein Objekt je Art. Bei `kind: "fints"` stehen `blz`, `fintsUrl` und `bic`
+  in `fints`, bei `kind: "psd2"` stehen `aspsp` und `country` in `psd2`; leere Felder der anderen Art entfallen.
+  Ebenso die Anmeldung (`myLogin`, `login`): `tanMethod`, `tanMedium` und `savePin` in `fints`, `consentUntil`
+  und `accountConsents` in `psd2`.
+- **Konten (`Account`):** `currency` ist die Währung des Kontos statt immer `EUR`. `openingBalance` gibt es nur
+  noch bei Offline-Konten, bei Bankkonten ist es null.
+- **Regeln (`Rule`):** `create.matchQuery` ist immer da, null ohne Suche nach der Zahlung.
+- **Herkunft von Zahlungen:** In „Was MBM gelernt hat“ heißt `corrected[].rejects` jetzt `rejections`, je Eintrag
+  `{ part, transactionId }` statt eines Texts wie `refund:42`. Die Herkunft kennt `external` („Andere Quelle“), das
+  Modell hat die Version 3. Neu sind `Account.fundingActive` und `POST /api/funding/source` für mehrere Zahlungen;
+  dort überspringt MBM Zahlungen, die eine Gegenbuchung bezahlt (`reason: "paid"`). `POST
+  /api/transactions/:id/funding/source` mit `source: "debit"` ohne `counterId` löst eine solche Gegenbuchung.
+- **Gegenbuchung anlegen (`POST /api/transactions/:id/counter`):** lehnt ab wie die Regelaktion, mit den Fehlern
+  `pending`, `zero`, `returned`, `same_account` und, für ein am Tag des Umsatzes aufgelöstes Konto, `account_closed`.
+- **PayPal-Regelvorlagen (`PaypalTemplate`):** `categoryId` entfällt; die Vorlagen geben keine Kategorie vor.
+- **Überweisungen und Importe:** `Transfer.createdBy` und `ImportRecord.userName` heißen `createdByName`.
+
+### ⚠ BREAKING CHANGES
+
+* **kategorien:** Category und UpdateCategoryRequest haben kein counterDefault
+mehr. Fehlt categoryId beim Anlegen einer Gegenbuchung, bleibt sie ohne
+Kategorie.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* **umsätze:** DELETE /api/transactions/:id/counter verlangt mode=keep oder
+mode=delete.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+### Features
+
+* **datenbank:** Sicherung vor Migrationen und Prüfwerkzeug ([019de74](https://github.com/stefgo/my-banking-manager/commit/019de74918b4960cbc7ebfe4e84e5fe440e4a7d2))
+* **einstellungen:** vorhandene Umsätze in Schritten verknüpfen ([24936ec](https://github.com/stefgo/my-banking-manager/commit/24936ec7f178e3d90ab0e4d5ac30afc62675aa2b))
+* **herkunft:** „Andere Quelle“ statt „Mit unbekannter Buchung ausgleichen“ ([ac0a900](https://github.com/stefgo/my-banking-manager/commit/ac0a900d6fabf1db5ebd8d7ce8a8c05e9dde77aa))
+* **herkunft:** Abbuchung und Guthaben von Hand festlegen ([a77acc5](https://github.com/stefgo/my-banking-manager/commit/a77acc54403e45d035c2bbeedb8a84bd4657ac77))
+* **herkunft:** Dialog „Herkunft festlegen“ kompakter ([2fd4967](https://github.com/stefgo/my-banking-manager/commit/2fd4967d1d16132096718c90fa36c67945e81518))
+* **kategorien:** „Zählt in Auswertungen“ gilt nur für die Kategorie selbst ([f6f1a4d](https://github.com/stefgo/my-banking-manager/commit/f6f1a4d933c267e20ca3cb78fc884566886d08eb))
+* **kategorien:** Kategorien vergeben nur noch Regeln ([4bf95a3](https://github.com/stefgo/my-banking-manager/commit/4bf95a3ddcd3b15c7d1eff79d44b22b02f6c7f23))
+* **konten:** Abgleich mit dem Saldo der Bank, Kredit aus einer Lücke im Saldo ([2b553d5](https://github.com/stefgo/my-banking-manager/commit/2b553d5375d03d6f9d0e3827fa2edbbff7871846))
+* **konten:** Hinweis, wenn der Saldo der Bank nicht aktuell ist ([3b6de26](https://github.com/stefgo/my-banking-manager/commit/3b6de263e2d16411000e691aa2512ca19b32d2cb))
+* **konten:** Saldo der Bank als Stichtage, kein gespeicherter Anfangssaldo bei Bankkonten ([ecc1f84](https://github.com/stefgo/my-banking-manager/commit/ecc1f8474f4a861536559f23da2877623edc18ad))
+* **konten:** Termine in den Infos und Karte „Termine“ ([0385faa](https://github.com/stefgo/my-banking-manager/commit/0385faa602fc5cc3621d42373ffed7faca827d31))
+* **paypal:** Abgelehnte Zahlungen als Ausgabe übernehmen ([b66fb2f](https://github.com/stefgo/my-banking-manager/commit/b66fb2fc423fb3e853d2a7bb330049ee70cbbe44))
+* **paypal:** Abgelehnte Zahlungen und Erstattungen im Saldo ausgleichen ([7b3056d](https://github.com/stefgo/my-banking-manager/commit/7b3056d67e561a182d9923958843227377b150fa))
+* **paypal:** Abruf verknüpft Abbuchungen und Auszahlungen mit der Bank ([2725d92](https://github.com/stefgo/my-banking-manager/commit/2725d9204fc96f55d7c45487a3768d0cb1dc5b55))
+* **paypal:** Einstellung „Nie auf Kredit“ für den Zuordner ([dab1b7d](https://github.com/stefgo/my-banking-manager/commit/dab1b7df4f4f3bf6cbd9740bc0e0e5ed625eaaba))
+* **paypal:** Erstattung zu abgelehnter Zahlung nur als Hinweis ([eb7c70c](https://github.com/stefgo/my-banking-manager/commit/eb7c70c19a1eca2b2820987949d3a6c73bf0c8cf))
+* **paypal:** Herkunft von Zahlungen in Details, Dialog, Hinweis und Suche ([6667290](https://github.com/stefgo/my-banking-manager/commit/6667290c9e772e8ae095417f207130eb7b932920))
+* **paypal:** Kern des Zuordners für die Herkunft von Zahlungen, Messung in paypal-info ([3780b8a](https://github.com/stefgo/my-banking-manager/commit/3780b8ada38cf07fe9ef4d82ef88dfeed0bcef1d))
+* **paypal:** Vorlage-Regeln statt errechneter Abbuchungen ([739b04a](https://github.com/stefgo/my-banking-manager/commit/739b04a1f1c773c2c450964d9e1a290745b03ce4))
+* **paypal:** Zahlung suchen in bestehenden Regeln ergänzen ([374df92](https://github.com/stefgo/my-banking-manager/commit/374df925461efec2c00f9f8f1add04b27be2901b))
+* **paypal:** Zuordner bucht Kredit und Ausgleich, ersetzt den festen Ausgleich aus 0033 ([67b7bcd](https://github.com/stefgo/my-banking-manager/commit/67b7bcd40a81c2d1164e9d76be6c50e8a131d91a))
+* **profil:** maximale Breite der Seite wählbar ([01c47f6](https://github.com/stefgo/my-banking-manager/commit/01c47f6ad997f5fc5efa379cbcbdd92d2ed1ceff))
+* **regeln:** Aktion „Gegenbuchung anlegen“, Rücklastschrift und Suchfeld mandat: ([bdbc6b1](https://github.com/stefgo/my-banking-manager/commit/bdbc6b1cc0e17c844db009a315110887341c3675))
+* **regeln:** Aktion „Mit Gegenbuchung verknüpfen“ ([d2d7eac](https://github.com/stefgo/my-banking-manager/commit/d2d7eacc83f6f93e067be8cae11ffa1c34bf1bf7))
+* **regeln:** auf Kontogruppen beschränken ([531e30a](https://github.com/stefgo/my-banking-manager/commit/531e30a54cc394cca53dad2ff8ea9ae43891e6ab))
+* **regeln:** Formular als „Wenn … dann …“ mit Aktionen ([9367dac](https://github.com/stefgo/my-banking-manager/commit/9367dacd735369316f7469d4175b8b3ff96ccbe7))
+* **regeln:** Regel als Dokument, Verweise gesichert ([206edac](https://github.com/stefgo/my-banking-manager/commit/206edacdb68e33d3d6b0047314cad67fe940d970))
+* **regeln:** Zahlung suchen an „Gegenbuchung anlegen“, Zahlung belegt durch Abbuchung ([59f6c47](https://github.com/stefgo/my-banking-manager/commit/59f6c47da9486e76268cff30c3901261973b35f9))
+* **salden:** Saldo der Bank je Konto und Tag speichern ([2f63fc8](https://github.com/stefgo/my-banking-manager/commit/2f63fc8ab61d1ed6020e579f2c4f3b3df13e5ef9))
+* **seitenleiste:** „Suchen“ abgesetzt unter der Navigation ([56b15ec](https://github.com/stefgo/my-banking-manager/commit/56b15ec590992c9f2b69a2bc3fd0d9aa19c16210))
+* **server:** vorhandene Umsätze nach Prüfung verknüpfen ([6306d0a](https://github.com/stefgo/my-banking-manager/commit/6306d0a2ba4d8e7b74f55cfb15f95b39b1546746))
+* **server:** zusammengehörige Umsätze eigener Konten erkennen ([f585bc1](https://github.com/stefgo/my-banking-manager/commit/f585bc1e397d2c77f59cfe3a5f3ac462b4bae20e))
+* **suche:** Suchsyntax beim Import und beim Verknüpfen ([3687695](https://github.com/stefgo/my-banking-manager/commit/3687695292f554c014511bb5b7a9c0cee5ebbfd0))
+* **übersicht:** Gruppen der Karte „Kontogruppen“ einzeln auswählbar ([d2f0237](https://github.com/stefgo/my-banking-manager/commit/d2f0237c90eb2bec99e29bc6ed8d51aaf8907657))
+* **übersicht:** Karte „Kontogruppen“ nur mit Gruppen, leere und aufgelöste filterbar ([f44380a](https://github.com/stefgo/my-banking-manager/commit/f44380aaf16aff2180b376d5738f96c8564fb478))
+* **übersicht:** Prognose des Saldos für 30 Tage mit Fehlertoleranz ([5189a16](https://github.com/stefgo/my-banking-manager/commit/5189a16d302cc0e91e54f7a7911c48aed82d5d30))
+* **umsätze:** „Alle angezeigten“ wählt auch eingegrenzte mehrdeutige Paare ([f8d9b0a](https://github.com/stefgo/my-banking-manager/commit/f8d9b0af1dc6701c8f604abbbf5d74db4a51837f))
+* **umsätze:** Abruf verknüpft Umsätze zwischen eigenen Konten ([eb980c3](https://github.com/stefgo/my-banking-manager/commit/eb980c3e5efd73baff2d447eb91c43e420703b85))
+* **umsätze:** Anpinnen nur noch als Stecknadel ([90f8ce8](https://github.com/stefgo/my-banking-manager/commit/90f8ce831d7e47cb369cff3886ace12c709f8554))
+* **umsätze:** Buchung in der API mit Paar, Marken und echter Herkunft ([d697fdb](https://github.com/stefgo/my-banking-manager/commit/d697fdb6b7751086fc02adab75e5c5db9e31c8d9))
+* **umsätze:** Daten der Quelle als eigener Datensatz, vorgemerkte Umsätze behalten ihre Kennung ([e83fc48](https://github.com/stefgo/my-banking-manager/commit/e83fc4821030a9b87a24b2c693e283e88bf17298))
+* **umsätze:** erweiterte Suche und übersichtliche Details beim Verknüpfen ([f1418fe](https://github.com/stefgo/my-banking-manager/commit/f1418fe29a422f4f0a03bcc17a025ad3e66d5b34))
+* **umsätze:** Filter „Auswertung“, von der Übersicht direkt zu den gezählten Umsätzen ([20c394a](https://github.com/stefgo/my-banking-manager/commit/20c394a432a7ca7a4c851f5d1165fe821dd5225f))
+* **umsätze:** Kategorie ohne Unterkategorien mit kat= suchen ([5dbbcf9](https://github.com/stefgo/my-banking-manager/commit/5dbbcf9f50bd19242bbcf4a1cba864f35d9fd742))
+* **umsätze:** mehrdeutige Paare zeigen, wozu sie sonst passen ([3dfdc0b](https://github.com/stefgo/my-banking-manager/commit/3dfdc0b49c4b3166df5303ac654dd2baa17d6824))
+* **umsätze:** Mit unbekannter Buchung ausgleichen ([c1fb3ef](https://github.com/stefgo/my-banking-manager/commit/c1fb3efebf74b39e65af5fb61ff61e18cc23cd49))
+* **umsätze:** raw enthält, was Bank oder CSV-Datei geliefert hat ([f54d47d](https://github.com/stefgo/my-banking-manager/commit/f54d47d95b0c82520b902cf4a4f33841f2302aba))
+* **umsätze:** Suche und Filter anpinnen ([dc9d848](https://github.com/stefgo/my-banking-manager/commit/dc9d84899f564a11bd624cd840f55b4ba10bf16f))
+* **umsätze:** Summe der Auswahl, Auswahlleiste neben den Details ([0baff18](https://github.com/stefgo/my-banking-manager/commit/0baff186d1eb7b2f67140953224ec00e6792c23d))
+* **umsätze:** Symbol an verknüpften Umsätzen und Suche ist:verknüpft ([23ca7c6](https://github.com/stefgo/my-banking-manager/commit/23ca7c6535d3cc7ed5efe4332cf35b54f450add8))
+* **umsätze:** Technische Werte in den Details, im Profil einschaltbar ([e15c5d7](https://github.com/stefgo/my-banking-manager/commit/e15c5d73606e709ec839617db5fad76e3ccb0ae2))
+* **umsätze:** Verknüpfen ändert keine Kategorien ([d3be653](https://github.com/stefgo/my-banking-manager/commit/d3be653a2ba0f83b9619bba779c1682724f7f5d8))
+* **umsätze:** vorgemerkte Umsätze mit ist:vorgemerkt suchen ([8da31d2](https://github.com/stefgo/my-banking-manager/commit/8da31d2fb4ce947c7e4836b5238c50d61a504676))
+* **umsätze:** vorhandene Umsätze zweier Konten verknüpfen ([d4e5525](https://github.com/stefgo/my-banking-manager/commit/d4e55252d7d9ae0c7e7a75551d8449062be0e4f4))
+* **umsätze:** Vorschläge beim Verknüpfen nach Tagen eingrenzen ([1e49608](https://github.com/stefgo/my-banking-manager/commit/1e49608107de13ba62049df1419f6e7c5c8d018f))
+* **umsätze:** Zeitraum „Aktuelles Jahr“ und „Vorjahr“ ([f3cd9a7](https://github.com/stefgo/my-banking-manager/commit/f3cd9a796b7bcbcec9511079dc845d9a1c536f4f))
+* **werkzeuge:** Auswertung paypal-info ([9f3fe74](https://github.com/stefgo/my-banking-manager/commit/9f3fe749a84615af5ee4b1fb744a48b8c66e447b))
+* **werkzeuge:** eb-info prüft die Form von Käufen mit „Später bezahlen“ ([7368220](https://github.com/stefgo/my-banking-manager/commit/7368220034c09dd82454ec0803316e6fb82db89f))
+* **werkzeuge:** paypal-info teilt nach Herkunft auf ([be56d60](https://github.com/stefgo/my-banking-manager/commit/be56d6092a60c2618ae2a7e167a73808f6d340fb))
+* **werkzeuge:** paypal-info zählt Erstattungen zu abgelehnten Zahlungen ([7a1dc57](https://github.com/stefgo/my-banking-manager/commit/7a1dc5751e45393809eed1e855704f8d8a926cd5))
+
+### Bug Fixes
+
+* **aufträge:** Verweis der Überweisung auf ihren Auftrag mit Fremdschlüssel ([91733d8](https://github.com/stefgo/my-banking-manager/commit/91733d8fcb6161efe0acbcefcc182995d366b295))
+* **herkunft:** Dialog „Herkunft festlegen“ mit Scrollbereich statt Detailbereich ([175539c](https://github.com/stefgo/my-banking-manager/commit/175539ce208cdbfdb4ef973efe080c618f342476))
+* **herkunft:** Dialog „Herkunft festlegen“ springt nicht beim Wechsel ([8df64c6](https://github.com/stefgo/my-banking-manager/commit/8df64c692758aaa6207da64d38541116437bf3a0))
+* **konten:** Auflösung auch im Server nur bis heute ([df162f1](https://github.com/stefgo/my-banking-manager/commit/df162f1857d0739b184922d76ce372e0c25bc5ae))
+* **paypal:** Abgelehnte Zahlung ist meist erstattet, beide stehen lassen ([12f844a](https://github.com/stefgo/my-banking-manager/commit/12f844aed2f77332861cc0c807d720df7866ea8d))
+* **seitenleiste:** Scrollbalken der Bäume ganz sichtbar, Trenner näher an der Seite ([852a807](https://github.com/stefgo/my-banking-manager/commit/852a8074e27fefeb069fd84d4eba6b02d58294c0))
+* **server:** Datenverzeichnis nur für den eigenen Benutzer ([397a39b](https://github.com/stefgo/my-banking-manager/commit/397a39bca5199edb1a5878eb19fba74e311b0a90))
+* **übersicht:** Fehlertoleranz der Prognose als gestrichelte Linien ([a833561](https://github.com/stefgo/my-banking-manager/commit/a8335615550bd3c7d3ddeb46f07e58bca35cc390))
+* **übersicht:** Prognose im Saldoverlauf auf die Nulllinie beziehen ([934fd76](https://github.com/stefgo/my-banking-manager/commit/934fd7647ae5a5e92faea2de53da0eb34801eb8d))
+* **übersicht:** Verlauf und Prognose in einem Zug einblenden ([f6116fb](https://github.com/stefgo/my-banking-manager/commit/f6116fb4df70d5ff311a7d35530884434769a8b8))
+* **umsätze:** Bereichsauswahl mit Umschalttaste markiert keinen Text ([f2dc025](https://github.com/stefgo/my-banking-manager/commit/f2dc02525196e96d0b57bd20cd4a3363acc38c34))
+* **umsätze:** Details nur zum ausgewählten Umsatz der Liste ([df56ed7](https://github.com/stefgo/my-banking-manager/commit/df56ed7ca093ec6bae6240136fe70884f03ad9da))
+* **umsätze:** Herkunft, Gegenbuchung und Verknüpfen schlüssig angeboten ([30573ca](https://github.com/stefgo/my-banking-manager/commit/30573ca4cd1b35a1ad0443c223632cfaa013f33a))
+* **umsätze:** Ketten-Symbol auch für „Bezahlt mit“ und „Bezahlt“ ([de4864c](https://github.com/stefgo/my-banking-manager/commit/de4864ca4a1552a34e5ba81bddc6488d52a1b354))
+
 ## [0.9.0](https://github.com/stefgo/my-banking-manager/compare/v0.8.0...v0.9.0) (2026-11-30)
 
 ### Neu
