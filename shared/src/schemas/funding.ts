@@ -31,6 +31,7 @@ export const FundingCaseView = z.object({
     alternatives: z.array(z.object({ source: FundingSourceSchema, probability: z.number() })),
     neverCredit: z.boolean().describe("The payment never runs on credit (search in the settings)"),
     paidBy: Id.nullable().describe("The counter booking that paid the payment: the origin debit is proven"),
+    paidAmount: z.number().int().positive().nullable().describe("The counter booking paid only this part (cents); the rest came from the balance. null: the whole amount, or no counter booking"),
     overdue: z.boolean().describe("A credit without a repayment, older than the window of the repayment: a proof may be missing"),
 });
 export type FundingCaseView = z.infer<typeof FundingCaseView>;
@@ -55,6 +56,9 @@ export const FundingSummaryItem = z.object({
 });
 export const FundingSummary = z.array(FundingSummaryItem).describe("Accounts with decisions of the matcher; the hint shows where one of the counts is not 0");
 export const FundingCandidates = z.array(Transaction).describe("For a refund its payments, for a repayment its purchases, for a purchase its repayments; the likeliest first");
+export const FundingDebits = z
+    .array(Transaction)
+    .describe("Counter bookings of debits that may have paid the payment: in its account, not paying another payment, from a day before it to the waiting time after it, at most its amount; the nearest first");
 export type FundingSummary = z.infer<typeof FundingSummary>;
 
 export const FundingSettingsData = z.object({
@@ -80,7 +84,10 @@ export const FundingRejection = z.object({
 });
 export type FundingRejection = z.infer<typeof FundingRejection>;
 
-export const FundingSourceRequest = z.object({ source: FundingSourceSchema });
+export const FundingSourceRequest = z.object({
+    source: FundingSourceSchema,
+    counterId: Id.optional().describe("Only with debit: the counter booking of the debit that paid the payment (one of fundingDebits); smaller than the payment, the rest came from the balance"),
+});
 export const FundingSourcesRequest = z.object({
     ids: z.array(Id).min(1).max(5000).describe("Payments whose money came from `source`"),
     source: FundingSourceSchema,

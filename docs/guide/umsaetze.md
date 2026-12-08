@@ -315,12 +315,15 @@ Umsatz selbst stammt (Abruf von der Bank, CSV-Import, von Hand, als Gegenbuchung
 gebucht oder Saldo-Abgleich), steht in der Zeile **Quelle**.
 
 **Bezahlt mit** und **Bezahlt:** Hat die [Suche einer Regel](kategorien-regeln.md#gegenbuchungen-anlegen)
-die Zahlung zu einer Abbuchung gefunden, nennt die Zahlung in **Bezahlt mit** die Gegenbuchung der
-Abbuchung, die Gegenbuchung in **Bezahlt** die Zahlung, je als Link. Die Herkunft der Zahlung ist dann
-„Abbuchung, belegt“, ohne Korrekturen. **Lösen** in einer der beiden Zeilen hebt die Zuordnung auf: Die
-Gegenbuchung kehrt auf den Tag der Abbuchung zurück, MBM ordnet die Zahlung wieder selbst zu, und die
-Suche ordnet die beiden nie wieder einander zu. Von selbst geht die Zuordnung, wenn du die Zahlung
-löschst, ihr Betrag sich ändert oder du Tag oder Betrag der Gegenbuchung änderst.
+die Zahlung zu einer Abbuchung gefunden oder hast du die Gegenbuchung in „Herkunft ändern …“ gewählt
+([Abbuchung und Guthaben](konten.md#abbuchung-und-guthaben)), nennt die Zahlung in **Bezahlt mit** die
+Gegenbuchung der Abbuchung, die Gegenbuchung in **Bezahlt** die Zahlung, je als Link. Hat sie nur einen
+Teil bezahlt, steht dabei der Rest aus dem Guthaben. Die Herkunft der Zahlung ist dann „Abbuchung,
+belegt“ bzw. „Abbuchung … und Guthaben …“; „Herkunft ändern …“ wählt eine andere. **Lösen** in einer der
+beiden Zeilen hebt die Zuordnung auf: Die Gegenbuchung kehrt auf den Tag der Abbuchung zurück, MBM ordnet
+die Zahlung wieder selbst zu, und die Suche ordnet die beiden nie wieder einander zu. Von selbst geht die
+Zuordnung, wenn du die Zahlung löschst, ihr Betrag sich ändert oder du Tag oder Betrag der Gegenbuchung
+änderst.
 
 ## Filter
 
@@ -418,7 +421,7 @@ Das ⓘ daneben zeigt die ganze Syntax.
 | `ist:ausgeglichen` | nur ausgeglichene Umsätze und ihre Ausgleiche, etwa [abgelehnte Zahlungen und Erstattungen](#abgelehnte-zahlung-und-erstattung) oder Zahlungen aus einer [anderen Quelle](konten.md#andere-quelle) |
 | `ist:abgelehnt` | nur Zahlungen, die die Bank [als abgelehnt oder abgebrochen](#abgelehnte-zahlung-und-erstattung) gemeldet hat |
 | `ist:vorgemerkt` | nur vorgemerkte Umsätze, die die Bank noch nicht gebucht hat; `-ist:vorgemerkt` nur gebuchte |
-| `herkunft:kredit` · `guthaben` · `abbuchung` · `erstattet` | Zahlungen mit dieser [Herkunft](konten.md#herkunft-von-zahlungen), dazu ihre Erstattungen, Rückzahlung, Kredit und Ausgleiche |
+| `herkunft:kredit` · `guthaben` · `abbuchung` · `erstattet` | Zahlungen mit dieser [Herkunft](konten.md#herkunft-von-zahlungen), dazu ihre Erstattungen, Rückzahlung, Kredit und Ausgleiche; `abbuchung` auch Zahlungen, die eine Gegenbuchung bezahlt hat, `guthaben` auch die, bei denen sie nur einen Teil bezahlt hat |
 | `ist:bezahlt` | Zahlungen mit einer zugeordneten Abbuchung und deren Gegenbuchungen ([Bezahlt mit](#herkunft-in-den-details)) |
 | `ist:herkunft-offen` | Fälle, die MBM offen gelassen hat oder heute anders zuordnen würde |
 | `>50` · `<=12,99` · `<-100` | Betrag; negativ heißt Ausgabe |

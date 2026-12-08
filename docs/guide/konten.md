@@ -211,6 +211,7 @@ Zahlung und Rückzahlungen ihrem Kauf zu und bucht, was daraus folgt:
 | **Später bezahlen** | **Kredit** über den Betrag, am Tag des Kaufs | **Ausgleich**, die Erstattung tilgt den Kredit | nichts, das bucht die Vorlage für das Girokonto |
 | **Guthaben** | nichts | nichts | – |
 | **Abbuchung** (Girokonto oder Karte) | nichts, das bucht die Vorlage | nichts | – |
+| **[Abbuchung und Guthaben](#abbuchung-und-guthaben)** (nur der Rest abgebucht) | nichts, das bucht die Vorlage | nichts | – |
 | **[Andere Quelle](#andere-quelle)** (Gutschein, andere Karte …) | **Ausgleich** über den Betrag | **Ausgleich** | – |
 | **Erstattet, Herkunft offen** | **Ausgleich** über den Betrag | **Ausgleich** | – |
 
@@ -308,6 +309,8 @@ ohne Sprachmodell; bei gleichen Daten kommt immer dasselbe heraus.
 MBM entscheidet nur in Konten mit Saldo von der Bank. Ratenzahlungen (mehrere Rückzahlungen zu einem
 Kauf) erkennt es noch nicht. `herkunft:kredit`, `herkunft:guthaben`, `herkunft:abbuchung`,
 `herkunft:erstattet` und `ist:herkunft-offen` in der [Suche](umsaetze.md#suche) finden die Fälle.
+`herkunft:abbuchung` findet auch jede Zahlung, die eine Gegenbuchung bezahlt hat, `herkunft:guthaben`
+auch die, bei denen sie nur einen Teil bezahlt hat.
 
 #### Andere Quelle
 
@@ -336,6 +339,31 @@ Geld, das es auf dem Konto nie gab, und der Abgleich meldet „nicht belegt“.
 - Taucht später doch ein Beleg auf, etwa eine Lastschrift, ändere die Herkunft, etwa auf „Abbuchung“.
 
 ![Details einer Zahlung mit der Herkunft „Andere Quelle“ und ihrem Ausgleich](../assets/screenshots/umsatz-andere-quelle-dark.png)
+
+#### Abbuchung und Guthaben
+
+Reicht das Guthaben für einen Kauf nicht, nimmt PayPal das Guthaben und bucht nur den Rest vom
+Girokonto oder von der Karte ab: Kauf 100 €, Guthaben 30 €, Abbuchung 70 €. Die Vorlage bucht die
+70 € gegen, der Saldo stimmt also. Die [Suche der Regel](kategorien-regeln.md#gegenbuchungen-anlegen)
+findet aber nur Zahlungen über genau den Betrag der Abbuchung, deshalb bleibt die Gegenbuchung ohne
+Zahlung, und MBM hält den Kauf meist für „Guthaben“.
+
+- **Festlegen:** Wähle in den Details der Zahlung „Herkunft ändern …“ bzw. „Herkunft festlegen …“ und
+  dort **Abbuchung und Guthaben**. Darunter stehen die Gegenbuchungen, die passen, mit dem Anteil aus
+  dem Guthaben: im selben Konto, kleiner als die Zahlung, noch keiner anderen Zahlung zugeordnet,
+  von einem Tag vor der Zahlung bis zur Wartezeit auf eine Abbuchung danach. Wähle die richtige.
+- **Was dann passiert:** Die Gegenbuchung bezahlt die Zahlung und rückt auf ihren Tag, die
+  Wertstellung bleibt die der Bank. Die Herkunft ist „Abbuchung, belegt“, die Details zeigen
+  **Abbuchung 70,00 € und Guthaben 30,00 €**. MBM bucht nichts dazu, auch nicht an Erstattungen. Hattest
+  du für die Zahlung vorher etwas anderes festgelegt, gilt das nicht mehr. Lernen tut MBM daraus nicht:
+  Die Gegenbuchung ist ein Beleg, keine Korrektur.
+- **Keine passt:** Dann hat keine Regel die Abbuchung gegengebucht, etwa bei einem neuen Mandat. Ergänze
+  die Regel; bis dahin stimmt auch der Saldo nicht.
+- **Ganzer Betrag:** Unter **Abbuchung** kannst du ebenso eine Gegenbuchung über genau den Betrag
+  wählen, etwa wenn die Suche der Regel zwei Zahlungen fand und deshalb keine zugeordnet hat.
+- **Rückgängig:** **Lösen** in der Zeile „Bezahlt mit“ oder eine andere Herkunft als „Abbuchung“. Die
+  Gegenbuchung kehrt auf den Tag der Abbuchung zurück, und die Suche der Regel ordnet sie nie wieder zu.
+  Auswählen kannst du sie weiterhin.
 
 ### Was bei PayPal nicht zählen soll
 

@@ -532,3 +532,24 @@ describe("another source (plans/herkunft-andere-quelle.md)", () => {
         }
     });
 });
+
+describe("a debit that paid the payment (plans/herkunft-guthaben-und-abbuchung.md)", () => {
+    const paidCase = (debitAmount: number) => {
+        const p = payment(1, -10000, "Spielwerk", { declined: true });
+        const e = refund(9, 10000, "Spielwerk");
+        const counter = b("debitCounter", 3, debitAmount, "Girokonto", { paid: p.id });
+        p.paid = counter.id;
+        return { c: caseOf(run([p, e, counter]), p.id), counter };
+    };
+
+    it("proves the debit, books nothing, and names the part a smaller counter booking paid", () => {
+        const { c, counter } = paidCase(7000);
+        expect(c).toMatchObject({ source: "debit", probability: 1, assigned: true, paidBy: counter.id, paidAmount: 7000, entries: [] });
+    });
+
+    it("has no part where the counter booking paid the whole amount", () => {
+        const { c } = paidCase(10000);
+        expect(c.paidAmount).toBeUndefined();
+        expect(c.source).toBe("debit");
+    });
+});

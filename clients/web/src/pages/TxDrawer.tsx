@@ -8,7 +8,7 @@ import { useStartTransfer } from "../lib/transfer";
 import { canSetSource, deleteText, isLinkable, originText, removeSettlementText } from "../lib/counter";
 import { firstRuleFor } from "../lib/querytarget";
 import { categoryAncestors, categoryColor, categoryPath } from "../lib/tree";
-import { dateText, fmtSigned, partyName, shownParty, shownPurpose } from "../lib/format";
+import { dateText, fmt, fmtSigned, partyName, shownParty, shownPurpose } from "../lib/format";
 import { openRuleForm, openRunRules } from "../lib/rules";
 import { copyText } from "../lib/clipboard";
 import { markTxs } from "../lib/unread";
@@ -324,15 +324,15 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                         {!paidOther
                                             ? "Umsatz öffnen"
                                             : tx.paidById !== null
-                                              ? <>Abbuchung vom {dateText(paidOther.valueDate ?? paidOther.bookingDate)} · <span className="amt">{fmtSigned(paidOther.amount)}</span></>
-                                              : <>Zahlung vom {dateText(paidOther.bookingDate)} an {shownParty(paidOther) || "Unbekannt"} · <span className="amt">{fmtSigned(paidOther.amount)}</span></>}
+                                              ? <>Abbuchung vom {dateText(paidOther.valueDate ?? paidOther.bookingDate)} · <span className="amt">{fmtSigned(paidOther.amount)}</span>{paidOther.amount < -tx.amount && <>, Rest aus dem Guthaben <span className="amt">{fmt(-tx.amount - paidOther.amount)}</span></>}</>
+                                              : <>Zahlung vom {dateText(paidOther.bookingDate)} an {shownParty(paidOther) || "Unbekannt"} · <span className="amt">{fmtSigned(paidOther.amount)}</span>{tx.amount < -paidOther.amount && <>, davon diese Gegenbuchung, der Rest kam aus dem Guthaben</>}</>}
                                     </button>
                                     <button className="link" style={{ marginLeft: 10 }} disabled={action.pending} onClick={releasePaid}>
                                         <Ic icon={Unlink} size={13} />
                                         lösen
                                     </button>
                                     <span className="muted small" style={{ display: "block" }}>
-                                        {tx.paidById !== null ? "gefunden durch die Suche der Regel, die die Abbuchung gegenbucht" : "gefunden durch die Suche der Regel; die Gegenbuchung steht auf dem Tag der Zahlung"}
+                                        {tx.paidById !== null ? "gefunden durch die Suche der Regel, die die Abbuchung gegenbucht, oder von dir gewählt" : "gefunden durch die Suche der Regel oder von dir gewählt; die Gegenbuchung steht auf dem Tag der Zahlung"}
                                     </span>
                                 </>,
                             )}

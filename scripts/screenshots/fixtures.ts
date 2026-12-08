@@ -623,6 +623,7 @@ export function fundingOverview(accountId: number): FundingOverview {
         alternatives: d.alternatives,
         neverCredit: false,
         paidBy: null,
+        paidAmount: null,
         overdue: false,
     }));
     const bookings = own.flatMap((d) => [d.payment, ...d.refunds, d.repayment]).filter((t) => !!t);

@@ -2,7 +2,7 @@ import { routes, type Transaction, type TxFunding } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAction, useTxById } from "../lib/queries";
 import { dateText } from "../lib/format";
-import { decidedText, SOURCE_NAME, STALE_TEXT } from "../lib/funding";
+import { decidedText, mixedText, SOURCE_NAME, STALE_TEXT } from "../lib/funding";
 import { useShowTx } from "../lib/useShowTx";
 import { ui } from "../lib/ui";
 
@@ -15,7 +15,7 @@ const TOPICS = ["accounts", "transactions", "funding", "activity"] as const;
 export function TxFundingRow({ tx, f }: { tx: Transaction; f: TxFunding }) {
     const payment = useTxById(f.role !== "payment" ? f.paymentId : null);
     const repayment = useTxById(f.role === "payment" ? f.repaymentId : null);
-    // Proven by the payment search of a rule: only releasing the link changes it (row "Bezahlt mit")
+    // Proven by a counter booking (found by the search of a rule or picked by the user), whole or in part
     const paidBy = useTxById(f.role === "payment" ? tx.paidById : null);
     const action = useAction();
     const showTx = useShowTx();
@@ -44,11 +44,16 @@ export function TxFundingRow({ tx, f }: { tx: Transaction; f: TxFunding }) {
             if (tx.paidById !== null) {
                 what = (
                     <>
-                        {source}, belegt durch die Abbuchung vom{" "}
+                        {paidBy && paidBy.amount < -tx.amount ? mixedText(tx.amount, paidBy.amount) : source}, belegt durch die Abbuchung vom{" "}
                         <button className="link" onClick={() => showTx({ id: tx.paidById!, accountId: tx.accountId })}>
                             {paidBy ? dateText(paidBy.valueDate ?? paidBy.bookingDate) : "Umsatz"}
                         </button>
                     </>
+                );
+                tools = (
+                    <button className="link" onClick={() => ui.open({ kind: "fundingSource", txIds: [tx.id] })}>
+                        Herkunft ändern …
+                    </button>
                 );
                 break;
             }

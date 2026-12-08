@@ -61,7 +61,9 @@ export interface FundingBooking {
     settledByHand: boolean;
     /**
      * Evidence of a debit (plans/herkunft-schritt-4b-5-6.md, B): at a payment, the counter booking
-     * that paid it; at a debitCounter, the payment it paid. null or missing: none.
+     * that paid it; at a debitCounter, the payment it paid. null or missing: none. The counter booking
+     * may be smaller than the payment: then the rest came from the balance
+     * (plans/herkunft-guthaben-und-abbuchung.md).
      */
     paid?: number | null;
 }
@@ -567,6 +569,8 @@ export interface FundingCase {
     neverCredit?: boolean;
     /** A counter booking paid the payment: the origin "debit" is proven, nothing is weighed. */
     paidBy?: number;
+    /** The counter booking paid only this part (cents, positive); the rest came from the balance. */
+    paidAmount?: number;
 }
 
 export interface FundingResult {
@@ -804,6 +808,8 @@ export function runFunding(input: FundingInput): FundingResult {
             // Proven: the debit paid it; nothing to weigh, nothing to book
             const values = sourceValues(p, es, false);
             delete values.M3;
+            const counter = byId.get(p.paid);
+            const part = counter && counter.amount < -p.amount ? counter.amount : undefined;
             cases.push({
                 paymentId: p.id,
                 refundIds: es.map((e) => e.id),
@@ -819,6 +825,7 @@ export function runFunding(input: FundingInput): FundingResult {
                 entries: [],
                 before: startEntries(p, es),
                 paidBy: p.paid,
+                ...(part !== undefined ? { paidAmount: part } : {}),
             });
             continue;
         }

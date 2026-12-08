@@ -37,7 +37,7 @@ export function registerFundingRoutes(app: FastifyInstance, ctx: AppContext): vo
 
     handle(app, ctx, routes.setFundingSource, ({ db, actor, params, body }) => {
         db.transaction(() => {
-            funding.setFundingSource(db, params.id, body.source, actor.userId);
+            funding.setFundingSource(db, params.id, body.source, actor.userId, body.counterId);
             logActivity(db, actor, "funding_source", ...describe(db, params.id));
         })();
         changed();
@@ -73,6 +73,8 @@ export function registerFundingRoutes(app: FastifyInstance, ctx: AppContext): vo
     });
 
     handle(app, ctx, routes.fundingCandidates, ({ db, params }) => funding.fundingCandidates(db, params.id));
+
+    handle(app, ctx, routes.fundingDebits, ({ db, params }) => funding.fundingDebits(db, params.id));
 
     handle(app, ctx, routes.retryFunding, ({ db, actor, params }) => {
         db.transaction(() => {

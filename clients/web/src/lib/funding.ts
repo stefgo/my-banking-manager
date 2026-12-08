@@ -3,7 +3,7 @@
 // The matcher knows no bank; only these texts name what PayPal calls things.
 
 import type { FundingLevel, FundingSource, FundingSummary, FundingTask, TxFunding } from "@mbm/shared";
-import { plural } from "./format";
+import { fmt, plural } from "./format";
 
 export const SOURCE_NAME: Record<FundingSource, string> = {
     credit: "Später bezahlen",
@@ -22,6 +22,13 @@ export const SOURCE_TEXT: Record<FundingSource, string> = {
         "Bezahlt aus einer Quelle, die MBM nicht abruft: ein Gutschein, eine andere Karte, ein Konto außerhalb von MBM oder die Zeit vor deinen ersten Umsätzen. MBM gleicht die Zahlung und jede Erstattung im Saldo aus.",
     settled: "Das Geld kam zurück, woher es kam, ist offen. MBM gleicht die Zahlung und jede Erstattung im Saldo aus, wie bisher.",
 };
+
+/** The choice "Abbuchung und Guthaben" (plans/herkunft-guthaben-und-abbuchung.md): a debit for part of the payment, the rest from the balance. */
+export const MIXED_NAME = "Abbuchung und Guthaben";
+export const MIXED_TEXT = "Ein Teil kam aus dem Guthaben, der Rest wurde vom Girokonto oder von der Karte abgebucht. Wähle die Gegenbuchung der Abbuchung, MBM bucht nichts dazu.";
+
+/** "Abbuchung 70,00 € und Guthaben 30,00 €" for a payment of `amount` (negative) a counter booking of `paid` paid in part. */
+export const mixedText = (amount: number, paid: number): string => `Abbuchung ${fmt(paid)} und Guthaben ${fmt(-amount - paid)}`;
 
 export const LEVEL_NAME: Record<FundingLevel, string> = { sure: "sicher", likely: "wahrscheinlich", possible: "möglich", low: "unsicher" };
 

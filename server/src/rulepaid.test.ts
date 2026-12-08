@@ -181,3 +181,73 @@ describe("the matcher", () => {
         expect(overview.cases.find((c) => c.paymentId === paid!.id)).toMatchObject({ source: "debit", paidBy: (await counterIn()).id, level: "sure" });
     });
 });
+
+describe("by hand, a debit for part of a payment (plans/herkunft-guthaben-und-abbuchung.md)", () => {
+    // The payment of 100 €: 70 € debited, 30 € from the balance; refunded, so the matcher has a case
+    beforeEach(async () => {
+        await addRule();
+        fetched(wallet, [payment("2026-11-06", -10000, "Spielwerk", "P1", { declined: "rejected" }), bank({ bookingDate: "2026-11-20", amount: 10000, counterpartyName: "Spielwerk", bookingText: "Erstattung", refund: true, bankReference: "E1" })]);
+        fetched(giro, [debit("2026-11-08", -7000, "Spielwerk", "D1"), debit("2026-11-09", -12000, "Spielwerk", "D2")]);
+    });
+    const thePayment = async () => (await byName("Spielwerk")).find((x) => x.amount === -10000 && x.source === "bank")!;
+    const counterOf = async (amount: number) => (await all()).find((x) => x.accountId === wallet && x.source === "counter" && x.amount === amount)!;
+
+    it("offers the smaller counter booking, links it on the payment's day and proves the debit", async () => {
+        const p = await thePayment();
+        const small = await counterOf(7000);
+        // The search of the rule wants the same amount: no link
+        expect(small.paidId).toBeNull();
+        const debits = (await api<Transaction[]>("GET", `/api/transactions/${p.id}/funding/debits`)).body;
+        expect(debits.map((d) => d.id)).toEqual([small.id]);
+        expect((await api("POST", `/api/transactions/${p.id}/funding/source`, { source: "debit", counterId: small.id })).status).toBe(200);
+        expect(await counterOf(7000)).toMatchObject({ paidId: p.id, bookingDate: "2026-11-06", valueDate: "2026-11-08" });
+        expect((await thePayment()).paidById).toBe(small.id);
+        const overview = (await api<FundingOverview>("GET", `/api/accounts/${wallet}/funding`)).body;
+        expect(overview.cases.find((c) => c.paymentId === p.id)).toMatchObject({ source: "debit", paidBy: small.id, paidAmount: 7000, level: "sure" });
+        // Nothing booked for it, and a fetch keeps the link
+        expect((await all()).filter((x) => x.accountId === wallet && x.bookingText === "Ausgleich")).toEqual([]);
+        fetched(wallet, [payment("2026-11-06", -10000, "Spielwerk", "P1", { declined: "rejected" })]);
+        expect((await counterOf(7000)).paidId).toBe(p.id);
+        // Both origins find it
+        expect((await all("herkunft:guthaben")).map((x) => x.id)).toEqual([p.id]);
+        // A refund belongs to the case of its payment, as before
+        const refund = (await byName("Spielwerk")).find((x) => x.amount === 10000 && x.source === "bank")!;
+        expect((await all("herkunft:abbuchung")).map((x) => x.id).sort()).toEqual([p.id, refund.id].sort());
+    });
+
+    it("refuses a counter booking with another origin or one that does not fit", async () => {
+        const p = await thePayment();
+        const small = await counterOf(7000);
+        const big = await counterOf(12000);
+        const other = await api<{ error: string }>("POST", `/api/transactions/${p.id}/funding/source`, { source: "balance", counterId: small.id });
+        expect(other.status).toBe(400);
+        expect(other.body.error).toBe("counter_needs_debit");
+        const tooBig = await api<{ error: string }>("POST", `/api/transactions/${p.id}/funding/source`, { source: "debit", counterId: big.id });
+        expect(tooBig.status).toBe(400);
+        expect(tooBig.body.error).toBe("counter_mismatch");
+        expect((await counterOf(12000)).paidId).toBeNull();
+    });
+
+    it("ends the user's decision, and another origin lets the counter booking go for good", async () => {
+        const p = await thePayment();
+        const small = await counterOf(7000);
+        await api("POST", `/api/transactions/${p.id}/funding/source`, { source: "balance" });
+        await api("POST", `/api/transactions/${p.id}/funding/source`, { source: "debit", counterId: small.id });
+        let overview = (await api<FundingOverview>("GET", `/api/accounts/${wallet}/funding`)).body;
+        expect(overview.cases.filter((c) => c.paymentId === p.id)).toMatchObject([{ madeBy: "auto", source: "debit", paidBy: small.id }]);
+        await api("POST", `/api/transactions/${p.id}/funding/source`, { source: "balance" });
+        expect(await counterOf(7000)).toMatchObject({ paidId: null, bookingDate: "2026-11-08" });
+        overview = (await api<FundingOverview>("GET", `/api/accounts/${wallet}/funding`)).body;
+        expect(overview.cases.filter((c) => c.paymentId === p.id)).toMatchObject([{ madeBy: "user", source: "balance", paidBy: null }]);
+        // Released: still offered by hand, but the search of a rule never links it again
+        expect((await api<Transaction[]>("GET", `/api/transactions/${p.id}/funding/debits`)).body.map((d) => d.id)).toEqual([small.id]);
+    });
+
+    it("goes where the payment becomes smaller than the counter booking", async () => {
+        const p = await thePayment();
+        const small = await counterOf(7000);
+        await api("POST", `/api/transactions/${p.id}/funding/source`, { source: "debit", counterId: small.id });
+        expect((await api("PATCH", `/api/transactions/${p.id}`, { amount: -6000 })).status).toBe(200);
+        expect((await counterOf(7000)).paidId).toBeNull();
+    });
+});

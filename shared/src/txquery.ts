@@ -117,6 +117,8 @@ export interface TxQueryTarget {
     paid: boolean;
     /** The origin the matcher decided for the case of this booking; null without one. */
     origin: FundingSource | null;
+    /** A counter booking paid this payment: whole, or part (the rest came from the balance); null: none. */
+    paidShare: "whole" | "part" | null;
     fundingOpen: boolean;
     /** Further texts only a word without field searches (references of an import line). */
     extra: string[];
@@ -176,6 +178,8 @@ export interface TxQueryInput {
     paid?: boolean;
     /** Where the money of the case of this booking came from, as the matcher decided (for `herkunft:`); rules never see it. */
     origin?: FundingSource | null;
+    /** A counter booking paid this payment, whole or in part (for `herkunft:abbuchung` and `herkunft:guthaben`); rules never see it. */
+    paidShare?: "whole" | "part" | null;
     /** The matcher left the case open or would decide it differently today (for `ist:herkunft-offen`); rules never see it. */
     fundingOpen?: boolean;
     /** Further texts only a word without field searches (references of an import line). */
@@ -211,6 +215,7 @@ export function toTxQueryTarget(t: TxQueryInput): TxQueryTarget {
         pending: t.pending ?? false,
         paid: t.paid ?? false,
         origin: t.origin ?? null,
+        paidShare: t.paidShare ?? null,
         fundingOpen: t.fundingOpen ?? false,
         extra: (t.extra ?? []).filter(Boolean).map(foldText),
     };
@@ -280,7 +285,8 @@ function matchTerm(node: Exclude<TxQueryNode, { k: "and" | "or" | "not" }>, t: T
         case "paid":
             return t.paid;
         case "origin":
-            return t.origin === node.source;
+            // A payment a counter booking paid came from a debit, the rest of a part from the balance
+            return t.origin === node.source || (node.source === "debit" && t.paidShare !== null) || (node.source === "balance" && t.paidShare === "part");
         case "fundingOpen":
             return t.fundingOpen;
         case "amount": {
