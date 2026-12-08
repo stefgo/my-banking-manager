@@ -353,7 +353,7 @@ Löschst du ein Konto, eine Gruppe oder eine Kategorie, verschwindet sie auch au
 ## Suche und Filter anpinnen
 
 Willst du dieselbe Suche oder dieselben Filter in mehreren Konten sehen, etwa alle Umsätze bei einem Händler
-oder nur „Auswertbar“ im Vormonat, klicke rechts in der Filterleiste auf **Anpinnen**. Suche und Filter, die du
+oder nur „Auswertbar“ im Vormonat, klicke rechts in der Filterleiste auf die Stecknadel. Suche und Filter, die du
 gerade siehst, gelten dann in jeder Ansicht: Wechselst du Konto, Gruppe oder Kategorie, bleiben sie stehen.
 Was du jetzt änderst, ändert die angepinnten Werte; die eigenen Werte der Ansichten bleiben unberührt.
 
@@ -362,10 +362,10 @@ Was du jetzt änderst, ändert die angepinnten Werte; die eigenen Werte der Ansi
 Der Kategoriefilter gilt in den Ansichten von Konten und Gruppen, der Kontofilter in denen von Kategorien.
 Beide bleiben angepinnt, auch wenn du zwischen den Arten wechselst.
 
-Ein Klick auf **Angepinnt** löst die Suche und die Filter wieder. Die Ansicht, die du gerade siehst, behält sie
-als ihre eigenen; alle anderen zeigen wieder ihre eigenen Werte wie vor dem Anpinnen. Öffnest du die Liste mit
-einer eigenen Suche oder eigenen Filtern (Befehlspalette, Treffer einer Regel, eine Karte der Übersicht, ein
-Sprung zu einem Umsatz), löst sich der Pin ebenfalls. Ein Hinweis sagt es dir dann.
+Angepinnt steht die Stecknadel aufrecht, gefüllt und farbig. Ein weiterer Klick darauf löst Suche und Filter wieder. Die
+Ansicht, die du gerade siehst, behält sie als ihre eigenen; alle anderen zeigen wieder ihre eigenen Werte wie vor
+dem Anpinnen. Öffnest du die Liste mit einer eigenen Suche oder eigenen Filtern (Befehlspalette, Treffer einer
+Regel, eine Karte der Übersicht, ein Sprung zu einem Umsatz), löst sich der Pin ebenfalls. Ein Hinweis sagt es dir dann.
 
 Die angepinnten Filter merkt sich der Browser auch über das Neuladen hinaus, den angepinnten Suchtext nur bis
 zum Neuladen oder Abmelden.

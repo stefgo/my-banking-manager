@@ -106,9 +106,9 @@ const SHOTS: Shot[] = [
             await page.locator("#q").fill("Frischemarkt");
             await page.getByRole("button", { name: /^Richtung:/ }).click();
             await page.getByRole("menuitem", { name: "Ausgaben", exact: true }).click();
-            await page.getByRole("button", { name: "Anpinnen" }).click();
+            await page.getByRole("button", { name: "Suche und Filter anpinnen" }).click();
             await page.locator(".sidebar").getByText("Alltag", { exact: true }).click();
-            await page.getByRole("button", { name: "Angepinnt" }).waitFor();
+            await page.getByRole("button", { name: "Suche und Filter anpinnen", pressed: true }).waitFor();
         },
     },
     { name: "bargeld", route: `/transactions?scope=account:${fx.CASH}`, themes: ["dark"] },

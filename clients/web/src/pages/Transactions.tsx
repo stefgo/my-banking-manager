@@ -531,13 +531,13 @@ function TransactionList() {
                     </Removable>
                     <button
                         type="button"
-                        className="picker-btn pin-btn"
+                        className="pin-btn"
+                        aria-label="Suche und Filter anpinnen"
                         aria-pressed={pinned}
                         title={pinned ? "Angepinnt: Suche und Filter gelten in jeder Ansicht. Klicken zum Lösen" : "Suche und Filter anpinnen: Sie gelten dann in jeder Ansicht"}
                         onClick={togglePin}
                     >
-                        <Ic icon={Pin} size={15} />
-                        {pinned ? "Angepinnt" : "Anpinnen"}
+                        <Ic icon={Pin} size={16} />
                     </button>
                 </div>
                 {customRange && (
