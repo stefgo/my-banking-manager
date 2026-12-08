@@ -23,9 +23,19 @@ export const SOURCE_TEXT: Record<FundingSource, string> = {
     settled: "Das Geld kam zurück, woher es kam, ist offen. MBM gleicht die Zahlung und jede Erstattung im Saldo aus, wie bisher.",
 };
 
+/** One line each in "Herkunft festlegen": where the money came from, not what MBM books (the choice picked shows `SOURCE_TEXT`). */
+export const SOURCE_SHORT: Record<FundingSource, string> = {
+    credit: "Mit „Später bezahlen“ gekauft, die Rückzahlung folgt.",
+    balance: "Aus dem Guthaben bezahlt.",
+    debit: "Vom Girokonto oder von der Karte abgebucht.",
+    external: "Gutschein, andere Karte, Konto außerhalb von MBM oder vor deinen Umsätzen.",
+    settled: "Das Geld kam zurück, woher es kam, ist offen.",
+};
+
 /** The choice "Abbuchung und Guthaben" (plans/herkunft-guthaben-und-abbuchung.md): a debit for part of the payment, the rest from the balance. */
 export const MIXED_NAME = "Abbuchung und Guthaben";
 export const MIXED_TEXT = "Ein Teil kam aus dem Guthaben, der Rest wurde vom Girokonto oder von der Karte abgebucht. Wähle die Gegenbuchung der Abbuchung, MBM bucht nichts dazu.";
+export const MIXED_SHORT = "Teils aus dem Guthaben, der Rest abgebucht.";
 
 /** "Abbuchung 70,00 € und Guthaben 30,00 €" for a payment of `amount` (negative) a counter booking of `paid` paid in part. */
 export const mixedText = (amount: number, paid: number): string => `Abbuchung ${fmt(paid)} und Guthaben ${fmt(-amount - paid)}`;
