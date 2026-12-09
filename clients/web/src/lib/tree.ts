@@ -1,6 +1,6 @@
 // Pure helpers for the account tree (groups and accounts) and the category tree.
 
-import { isClosed, type Account, type AccountGroup, type AccountScope, type CardGroupFilter, type Category, type ColorKey, type UncategorizedSlot } from "@mbm/shared";
+import { isClosed, scopeParts, type Account, type AccountGroup, type AccountScope, type CardGroupFilter, type Category, type ColorKey, type UncategorizedSlot } from "@mbm/shared";
 
 export type TreeNode = { kind: "group"; group: AccountGroup; children: TreeNode[] } | { kind: "account"; account: Account };
 
@@ -32,14 +32,17 @@ export function groupSubtree(groups: AccountGroup[], id: number): number[] {
     return out;
 }
 
-/** Accounts a scope ("all", "group:3", "account:7") stands for. */
+/** Groups a scope stands for: the chosen ones with their subgroups. */
+function groupsInScope(scope: AccountScope, groups: AccountGroup[]): Set<number> {
+    return new Set(scopeParts(scope).flatMap((p) => (p.kind === "group" ? groupSubtree(groups, p.id) : [])));
+}
+
+/** Accounts a scope ("all", "group:3", "account:7", or several as "group:3,account:7") stands for. */
 export function accountsInScope(scope: AccountScope, groups: AccountGroup[], accounts: Account[]): Account[] {
     if (scope === "all") return accounts;
-    const [kind, raw] = scope.split(":") as ["group" | "account", string];
-    const id = Number(raw);
-    if (kind === "account") return accounts.filter((a) => a.id === id);
-    const ids = new Set(groupSubtree(groups, id));
-    return accounts.filter((a) => a.groupId !== null && ids.has(a.groupId));
+    const chosen = new Set(scopeParts(scope).flatMap((p) => (p.kind === "account" ? [p.id] : [])));
+    const ids = groupsInScope(scope, groups);
+    return accounts.filter((a) => chosen.has(a.id) || (a.groupId !== null && ids.has(a.groupId)));
 }
 
 /** Sum of the balances; closed accounts do not count. */
@@ -93,17 +96,22 @@ export function groupRows(groups: AccountGroup[], accounts: Account[], cfg: Grou
     return rows;
 }
 
+/** Name of a scope; of several, up to two names or the first and how many more. */
 export function scopeName(scope: AccountScope, groups: AccountGroup[], accounts: Account[]): string {
     if (scope === "all") return "Alle Konten";
-    const [kind, raw] = scope.split(":");
-    const id = Number(raw);
-    return (kind === "group" ? groups.find((g) => g.id === id)?.name : accounts.find((a) => a.id === id)?.name) ?? "Unbekannt";
+    const names = scopeParts(scope).flatMap((p) => (p.kind === "group" ? groups.find((g) => g.id === p.id) : accounts.find((a) => a.id === p.id))?.name ?? []);
+    if (names.length === 0) return "Unbekannt";
+    return names.length <= 2 ? names.join(", ") : `${names[0]} und ${names.length - 1} weitere`;
 }
 
-/** Is `scope` inside the selected scope (for the light marking of child nodes)? */
+/** Is the node one of the chosen accounts and groups? */
+export const isChosen = (node: AccountScope, selected: AccountScope): boolean => selected === node || selected.split(",").includes(node);
+
+/** Is `scope` inside a chosen group, without being chosen itself (for the light marking of child nodes)? */
 export function inScope(node: AccountScope, selected: AccountScope, groups: AccountGroup[], accounts: Account[]): boolean {
-    if (selected === "all" || selected === node || !selected.startsWith("group:")) return false;
-    const ids = new Set(groupSubtree(groups, Number(selected.slice(6))));
+    if (selected === "all" || isChosen(node, selected)) return false;
+    const ids = groupsInScope(selected, groups);
+    if (ids.size === 0) return false;
     const [kind, raw] = node.split(":");
     const id = Number(raw);
     if (kind === "group") return ids.has(id);

@@ -1,7 +1,7 @@
 # Umsätze und Suche
 
 Unter **Umsätze** stehen alle Buchungen. Links wählst du im **Kontenbaum** ein Konto oder eine
-Gruppe, im **Kategorienbaum** eine Kategorie. Oben stehen das [Suchfeld](#suche) und die
+Gruppe, auch [mehrere zusammen](#mehrere-konten-und-gruppen), im **Kategorienbaum** eine Kategorie. Oben stehen das [Suchfeld](#suche) und die
 [Filter](#filter), darunter der Kopf und die Liste. Der Kopf zeigt Kontostand, IBAN und die
 Aktionen dazu: Abrufen, Überweisen, Verlauf und Infos. Passt die IBAN oder Kontonummer nicht mehr in
 eine Zeile, entfällt das Symbol, und Kontodaten und Kontostand stehen untereinander.
@@ -26,13 +26,31 @@ gefundenen Umsätze, denn sie ergeben den Saldo nicht. Auch bei einer Kategorie 
 Unter dem Betrag eines Umsatzes steht sein Konto, etwa bei einer Gruppe, bei „Alle Konten“ oder einer
 Kategorie. Zeigt die Liste nur ein einzelnes Konto, entfällt der Name.
 
+## Mehrere Konten und Gruppen
+
+Klickst du im Kontenbaum mit gedrückter ++ctrl++-Taste (Mac: ++cmd++) auf ein Konto oder eine Gruppe, kommt es
+zur Auswahl dazu. Ein weiterer solcher Klick nimmt es wieder heraus. Ein Klick ohne Taste wählt wie gewohnt nur
+dieses eine. Was in einer gewählten Gruppe liegt, ist schon dabei.
+
+Der Kopf heißt dann **Auswahl** und zeigt den Saldo, das Vorgemerkte und den Verlauf aller gewählten Konten.
+**Abrufen** ruft ihre Bankkonten ab. Symbol, Farbe und **Infos** gehören zu einem Konto oder einer Gruppe und
+fehlen hier.
+
+![Die Umsätze von Girokonto und Tagesgeld zusammen, beide in der Seitenleiste markiert](../assets/screenshots/umsaetze-auswahl-dark.png)
+
+*Girokonto und Tagesgeld als Auswahl: ein Saldo für beide, unter jedem Betrag das Konto.*
+
+Eine Auswahl erreichst du auch über eine Karte der [Übersicht](uebersicht.md#konten-einer-karte) und in der
+Ansicht einer Kategorie über den Kontofilter, der ebenfalls mehrere Konten und Gruppen nimmt. Am Handy geht es
+nur auf diesen beiden Wegen.
+
 ## Betrag im Kopf
 
 Der Betrag im Kopf folgt der Suche und den Filtern:
 
 | Aktiv | Der Kopf zeigt |
 |---|---|
-| nichts | den **Kontostand**, bei einer Gruppe den **Saldo** |
+| nichts | den **Kontostand**, bei einer Gruppe oder Auswahl den **Saldo** |
 | nur ein Zeitraum | **Saldo zum …**: den Stand am Ende des Zeitraums |
 | Suche, Kategorie, Richtung oder Auswertung | die **Summe** und Anzahl der gefundenen Umsätze |
 | Suche, Kategorie, Richtung oder Auswertung mit Zeitraum | die **Summe** und Anzahl, klein darunter **Saldo zum …** |
@@ -343,7 +361,8 @@ Lastschriften samt Rückbuchung.
 
 Jedes Konto, jede Kontogruppe und jede Kategorie hat ihre eigene Anzeige: Suche, Filter, **Verlauf** mit
 Darstellung und Gruppierung und **Infos**. Was du in einer Ansicht änderst, ändert keine andere. „Alle
-Konten“ und „Ohne Kategorie“ sind eigene Ansichten.
+Konten“, „Ohne Kategorie“ und jede [Auswahl](#mehrere-konten-und-gruppen) mehrerer Konten und Gruppen sind
+eigene Ansichten.
 
 Kommst du zurück, steht alles wie zuletzt. Filter, Verlauf und Infos merkt sich der Browser auch über das
 Neuladen hinaus. Den Suchtext, auch einen Zeitraum über „Benutzerdefiniert …“, behält er nur bis zum

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Command } from "cmdk";
-import { isClosed, isOffline, parseTxQuery } from "@mbm/shared";
+import { isClosed, isOffline, parseTxQuery, singleAccount } from "@mbm/shared";
 import { Dialog as RDialog } from "radix-ui";
 import { CalendarDays, Eye, EyeOff, Home, Keyboard, List, Lock, LogOut, Menu, Plus, Search, Settings, Tag, Wand2, FolderOpen, Send, FileUp } from "lucide-react";
 import { useAccounts, useCategoryIndex, useGroups, useTransactions } from "../lib/queries";
@@ -143,7 +143,7 @@ function Palette() {
     const cats = useMemo(() => [...index.byId.values()], [index]);
     // The account shown in the transaction list is the default target of an import
     const scope = useRouterState({ select: (st) => (st.location.pathname === "/transactions" ? (st.location.search as { scope?: string }).scope : undefined) });
-    const currentAccount = scope?.startsWith("account:") ? Number(scope.slice(8)) : undefined;
+    const currentAccount = scope ? (singleAccount(scope) ?? undefined) : undefined;
 
     return (
         <RDialog.Root open onOpenChange={(o) => !o && ui.close()}>

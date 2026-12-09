@@ -109,4 +109,8 @@ describe("coming dates", () => {
         expect(comingDates("account:11", groups, accounts, "2026-12-04", 30, 10)).toEqual([{ key: "A11", date: "2026-12-04", amount: null, owner: { kind: "account", id: 11, name: "A11" } }]);
         expect(comingDates("account:12", groups, accounts, "2026-12-04", 30, 10)).toEqual([]);
     });
+
+    it("takes several groups and accounts", () => {
+        expect(keys(comingDates("group:2,account:11", groups, accounts, "2026-12-04", 30, 10))).toEqual(["A11", "G2", "A10"]);
+    });
 });

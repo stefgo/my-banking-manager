@@ -1,4 +1,4 @@
-import { reconcileTotals, todayIso, type Account, type AccountGroup, type AccountInfo, type AccountScope } from "@mbm/shared";
+import { reconcileTotals, scopeParts, todayIso, type Account, type AccountGroup, type AccountInfo, type AccountScope } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, conflict, HttpError, notFound } from "../http/errors.js";
@@ -340,14 +340,17 @@ export function deleteAccount(db: Db, id: number): AccountRow {
     return row;
 }
 
-/** Account ids a scope ("all", "group:<id>", "account:<id>") stands for. */
+/** Account ids a scope ("all", "group:<id>", "account:<id>" or several of them) stands for; what is gone drops out. */
 export function accountsInScope(db: Db, scope: AccountScope): number[] {
-    if (scope === "all") return (db.prepare("SELECT id FROM accounts").all() as { id: number }[]).map((r) => r.id);
-    const [kind, raw] = scope.split(":") as ["group" | "account", string];
-    const id = Number(raw);
-    if (kind === "account") return db.prepare("SELECT id FROM accounts WHERE id = ?").get(id) ? [id] : [];
-    const groups = groupSubtree(db, id);
-    return (db.prepare(`SELECT id FROM accounts WHERE group_id IN (${groups.map(() => "?").join(",")})`).all(...groups) as { id: number }[]).map((r) => r.id);
+    const all = db.prepare("SELECT id, group_id FROM accounts").all() as { id: number; group_id: number | null }[];
+    if (scope === "all") return all.map((r) => r.id);
+    const accounts = new Set<number>();
+    const groups = new Set<number>();
+    for (const p of scopeParts(scope)) {
+        if (p.kind === "account") accounts.add(p.id);
+        else for (const g of groupSubtree(db, p.id)) groups.add(g);
+    }
+    return all.filter((r) => accounts.has(r.id) || (r.group_id !== null && groups.has(r.group_id))).map((r) => r.id);
 }
 
 /** Balance of an account at the end of `date`. */

@@ -663,6 +663,17 @@ describe("fetching", () => {
         expect((await api("POST", "/api/sync", { groupId: 9999 })).status).toBe(404);
     });
 
+    it("fetches the bank accounts of a list of accounts", async () => {
+        const { ids } = await setUpAccess();
+        const cash = (await api<{ id: number }>("POST", "/api/accounts", { name: "Bargeld", icon: "banknote", color: "green", groupId: null, openingBalance: 0 })).body.id;
+        const started = await api<(Run & { accountIds: number[] })[]>("POST", "/api/sync", { accountIds: [ids.card, ids.savings, cash] });
+        expect(started.body.map((r) => r.accountIds)).toEqual([[ids.savings, ids.card].sort((a, b) => a! - b!)]);
+        await waitFor((r) => r[0]?.status === "done");
+        expect(txsOf(ids.giro!)).toEqual([]);
+        // Only offline accounts: nothing to fetch
+        expect((await api<Run[]>("POST", "/api/sync", { accountIds: [cash] })).body).toEqual([]);
+    });
+
     it("leaves closed accounts out of every fetch", async () => {
         const { id, ids } = await setUpAccess();
         const group = (await api<{ id: number }>("POST", "/api/account-groups", { name: "Sparen" })).body.id;

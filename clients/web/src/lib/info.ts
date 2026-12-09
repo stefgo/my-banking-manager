@@ -1,8 +1,8 @@
 // Own information (label/value pairs, a note and, for accounts and groups, dates) of accounts, groups
 // and categories: the rows of the edit dialog, what goes back to the server, and the coming dates.
 
-import { addDaysIso, centsToInput, isClosed, isValidIsoDate, parseAmount, type Account, type AccountGroup, type AccountScope, type Info, type InfoDate } from "@mbm/shared";
-import { groupSubtree } from "./tree";
+import { addDaysIso, centsToInput, isClosed, isValidIsoDate, parseAmount, scopeParts, type Account, type AccountGroup, type AccountScope, type Info, type InfoDate } from "@mbm/shared";
+import { accountsInScope, groupSubtree } from "./tree";
 
 export type InfoTarget = "account" | "group" | "category";
 
@@ -128,18 +128,16 @@ export interface ComingDate extends InfoDate {
 
 /**
  * Dates from `from` on, within `days` days, of the accounts and groups in `scope`: all of them;
- * a group with its subgroups and their accounts; one account. Closed accounts do not count.
+ * each chosen group with its subgroups and their accounts; each chosen account. Closed accounts do not count.
  * Sorted by date, groups before accounts on the same day; at most `count`.
  */
 export function comingDates(scope: AccountScope, groups: AccountGroup[], accounts: Account[], from: string, days: number, count: number): ComingDate[] {
     const to = addDaysIso(from, days);
-    const [kind, raw] = scope.split(":") as ["all" | "group" | "account", string | undefined];
-    const id = Number(raw);
-    const groupIds = kind === "all" ? null : kind === "group" ? new Set(groupSubtree(groups, id)) : new Set<number>();
+    const groupIds = scope === "all" ? null : new Set(scopeParts(scope).flatMap((p) => (p.kind === "group" ? groupSubtree(groups, p.id) : [])));
     const owners: { kind: "account" | "group"; id: number; name: string; dates: InfoDate[] }[] = [
         ...groups.filter((g) => groupIds === null || groupIds.has(g.id)).map((g) => ({ kind: "group" as const, id: g.id, name: g.name, dates: g.info.dates })),
-        ...accounts
-            .filter((a) => !isClosed(a) && (kind === "all" || (kind === "account" ? a.id === id : a.groupId !== null && groupIds!.has(a.groupId))))
+        ...accountsInScope(scope, groups, accounts)
+            .filter((a) => !isClosed(a))
             .map((a) => ({ kind: "account" as const, id: a.id, name: a.name, dates: a.info.dates })),
     ];
     const out: ComingDate[] = [];

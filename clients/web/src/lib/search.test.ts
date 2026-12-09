@@ -14,6 +14,9 @@ describe("transaction filters in the URL", () => {
         expect(compactTxSearch(s)).toEqual({ scope: "group:3", cat: "12", dir: "out", stats: "reportable", range: "month", ctx: "cat" });
         expect(compactTxSearch({ ...s, q: "DE89 3704" } as Parameters<typeof compactTxSearch>[0])).not.toHaveProperty("q");
         expect(compactTxSearch(parseTxSearch({}))).toEqual({});
+        // Several accounts and groups, always written one way
+        expect(parseTxSearch({ scope: "account:7,group:3,account:2" }).scope).toBe("group:3,account:2,account:7");
+        expect(parseTxSearch({ scope: "all,account:2" }).scope).toBe("all");
     });
 
     it("takes several categories", () => {
@@ -192,9 +195,9 @@ describe("what no longer exists", () => {
     const known = { accounts: new Set([1]), groups: new Set([2]), categories: new Set([3, 4]) };
 
     it("knows which views are still there", () => {
-        for (const there of ["all", "account:1", "group:2", "category:3", "category:none"]) expect(viewExists(there, known)).toBe(true);
-        // The id of one kind says nothing about another
-        for (const gone of ["account:2", "group:1", "category:1"]) expect(viewExists(gone, known)).toBe(false);
+        for (const there of ["all", "account:1", "group:2", "group:2,account:1", "category:3", "category:none"]) expect(viewExists(there, known)).toBe(true);
+        // The id of one kind says nothing about another; of several, each must be there
+        for (const gone of ["account:2", "group:1", "category:1", "group:2,account:2"]) expect(viewExists(gone, known)).toBe(false);
     });
 
     it("drops the views that are gone and touches nothing otherwise", () => {

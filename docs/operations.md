@@ -83,7 +83,7 @@ profileDefaults:
 `profileDefaults.web.theme` bestimmt auch die Darstellung des Anmeldebildschirms.
 
 Ansichtswerte speichert jeder Browser selbst in seinem `localStorage`: Breite und Klappzustände der
-Seitenleiste, „Verlauf“, „Infos“ und die Filter der Umsatzliste je Konto, Gruppe und Kategorie und die zuletzt
+Seitenleiste, „Verlauf“, „Infos“ und die Filter der Umsatzliste je Konto, Gruppe, Auswahl und Kategorie und die zuletzt
 gezeigte Ansicht der Umsätze (nur als ID). Gespeichert werden nur IDs und
 feste Auswahlwerte, keine Namen, Beträge oder Suchtexte. Wer die Website-Daten des Browsers löscht,
 setzt diese Werte zurück.

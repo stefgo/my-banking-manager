@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, ArrowDownUp, BarChart3, CalendarDays, ChartColumn, ChartLine, ChartNoAxesCombined, ChartPie, Check, CheckCheck, ChevronDown, CircleDot, Folder, Landmark, Link2, Pin, Plus, RefreshCw, Route, Scale, Search, Send, Tag, Wand2, X } from "lucide-react";
 import { isActive, startSync, useConnections, useSyncRuns } from "../lib/bank";
-import { addDaysIso, dateBounds, groupCardNumber, groupIban, isClosed, isOffline, isValidIsoDate, parseTxQuery, routes, todayIso, TxRange, type AccountScope, type Transaction, type TxDateBounds } from "@mbm/shared";
+import { addDaysIso, dateBounds, groupCardNumber, groupIban, isClosed, isOffline, isScopeList, isValidIsoDate, parseTxQuery, routes, singleAccount, singleGroup, todayIso, TxRange, type AccountScope, type Transaction, type TxDateBounds } from "@mbm/shared";
 import { transactionsRoute } from "../router";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useFundingSummary, useGroups, useRules, useSeries, useTransactions, useTransferAccounts } from "../lib/queries";
@@ -27,7 +27,8 @@ import { Amt, BalanceAmt, Button, Empty, Kbd, Modal, NoBankAccess } from "../com
 import { Field } from "../components/form";
 import { Ic, Sym } from "../components/icons";
 import { Choice, Picker, PickerButton, StylePicker } from "../components/pickers";
-import { useCategoryItems, useScopeItems } from "../components/pickItems";
+import { useCategoryItems } from "../components/pickItems";
+import { ScopePicker } from "../components/ScopePicker";
 import { BalanceChart, type ChartPeriod } from "../components/BalanceChart";
 import { CHART_STYLE_IDS, CHART_STYLES, SERIES_GROUP_IDS, SERIES_GROUPS, type ChartStyle } from "../lib/seriesGroups";
 import { InfoPanel, InfoToggle } from "../components/InfoPanel";
@@ -564,7 +565,7 @@ function TransactionList() {
                         balances={showsDayBalances(shownFigure) && hasBalance(accountsInScope(search.scope, groups, accounts)) ? balances : undefined}
                         accounts={accounts}
                         cat={index}
-                        showAccount={!search.scope.startsWith("account:")}
+                        showAccount={singleAccount(search.scope) === null}
                         virtual
                         focusId={focus}
                         selectedId={drawer}
@@ -676,23 +677,9 @@ function ReadToggle({ txs }: { txs: Transaction[] }) {
     );
 }
 
-/** In the view of a category the accounts are the filter; the view stays. */
+/** In the view of a category the accounts are the filter, several at once; the view stays. */
 function AccountFilter({ value, onPick }: { value: AccountScope; onPick: (v: AccountScope) => void }) {
-    const items = useScopeItems();
-    const label = items.find((x) => x.value === value)?.label ?? "Alle Konten";
-    return (
-        <Picker
-            items={items}
-            value={value}
-            onPick={(v) => onPick(v as AccountScope)}
-            placeholder="Konto suchen …"
-            trigger={
-                <PickerButton set={value !== "all"} icon={<Ic icon={Folder} size={15} />}>
-                    {label}
-                </PickerButton>
-            }
-        />
-    );
+    return <ScopePicker value={value} onChange={onPick} icon={<Ic icon={Folder} size={15} />} />;
 }
 
 /** Names of the picked categories, or their number when there are more than `max`. */
@@ -842,8 +829,10 @@ function ContextHeader({
 
     const scope = search.scope;
     const ids = accountsInScope(scope, groups, accounts);
-    const account = scope.startsWith("account:") ? accounts.find((a) => a.id === Number(scope.slice(8))) : undefined;
-    const group = scope.startsWith("group:") ? groups.find((g) => g.id === Number(scope.slice(6))) : undefined;
+    const account = accounts.find((a) => a.id === singleAccount(scope));
+    const group = groups.find((g) => g.id === singleGroup(scope));
+    // Several accounts and groups: like all accounts, but fetched like a group
+    const list = isScopeList(scope);
     // Closed accounts have no balance and are not fetched
     const openIds = ids.filter((a) => !isClosed(a));
     const pendingN = openIds.reduce((s, a) => s + a.pendingCount, 0);
@@ -853,8 +842,8 @@ function ContextHeader({
     const offline = !!account && isOffline(account);
     const connection = account?.connectionId != null ? connections?.find((c) => c.id === account.connectionId) : undefined;
     const bankName = connection?.bankName;
-    // A group is fetched when it holds at least one bank account, in it or in a subgroup
-    const bankIds = account ? (offline || isClosed(account) ? [] : [account.id]) : group ? openIds.filter((a) => !isOffline(a)).map((a) => a.id) : [];
+    // A group or a list is fetched when it holds at least one bank account, in it or in a subgroup
+    const bankIds = account ? (offline || isClosed(account) ? [] : [account.id]) : group || list ? openIds.filter((a) => !isOffline(a)).map((a) => a.id) : [];
     const syncing = (syncRuns ?? []).some((r) => isActive(r) && r.accountIds.some((id) => bankIds.includes(id)));
     // The origin of payments: shown where the matcher decided something new or left something open
     const funding = account ? fundingSummary?.find((s) => s.accountId === account.id) : undefined;
@@ -903,7 +892,7 @@ function ContextHeader({
                     </span>
                 )}
                 <div className="ctx-title">
-                    <span className="label">{account ? "Konto" : group ? "Kontogruppe" : "Alle Konten"}</span>
+                    <span className="label">{account ? "Konto" : group ? "Kontogruppe" : list ? "Auswahl" : "Alle Konten"}</span>
                     <h1>{scopeName(scope, groups, accounts)}</h1>
                     {account && !offline ? (
                         <>
@@ -962,7 +951,7 @@ function ContextHeader({
                     </button>
                 )}
                 {bankIds.length > 0 && (
-                    <button className="btn btn-sm" aria-busy={syncing || undefined} onClick={() => !syncing && void startSync(account ? { accountId: account.id } : { groupId: group!.id })}>
+                    <button className="btn btn-sm" aria-busy={syncing || undefined} onClick={() => !syncing && void startSync(account ? { accountId: account.id } : group ? { groupId: group.id } : { accountIds: bankIds })}>
                         <Ic icon={RefreshCw} size={14} className={syncing ? "spin" : undefined} />
                         Abrufen
                     </button>

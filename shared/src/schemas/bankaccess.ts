@@ -234,11 +234,12 @@ export const ConnectorStatus = z.object({ name: z.string(), embedded: z.boolean(
 export const SyncRequest = z.object({
     /**
      * One account; else one bank access; else the bank accounts of one account group (with its
-     * subgroups); else all accounts the user's logins reach.
+     * subgroups) or of a list of accounts; else all accounts the user's logins reach.
      */
     accountId: Id.optional(),
     connectionId: Id.optional(),
     groupId: Id.optional(),
+    accountIds: z.array(Id).max(500).optional(),
     /** PINs of logins that do not store theirs, by connection id; used for this run only. */
     pins: z.record(z.string(), z.string().min(1).max(64)).optional(),
 });

@@ -1316,6 +1316,24 @@ describe("transaction search", () => {
         expect(await series("all", "2026-03-14", "2026-03-19")).toEqual([["14", 8500], ["15", 1050], ["16", 1050]]);
     });
 
+    it("takes a list of groups and accounts as scope, without what is gone", async () => {
+        const { api } = await setUpSignedIn(t);
+        const group = (await api<{ id: number }>("POST", "/api/account-groups", { name: "Sparen" })).body.id;
+        const a = (await api<Account>("POST", "/api/accounts", { name: "A", openingBalance: 1000 })).body;
+        const b = (await api<Account>("POST", "/api/accounts", { name: "B", openingBalance: 2000 })).body;
+        const c = (await api<Account>("POST", "/api/accounts", { name: "C", openingBalance: 4000, groupId: group })).body;
+        for (const x of [a, b, c]) await api("POST", `/api/accounts/${x.id}/transactions`, { bookingDate: "2026-03-10", amount: -100, counterpartyName: x.name });
+        const scope = `group:${group},account:${a.id},account:9999`;
+
+        const list = (await api<TransactionList>("GET", `/api/transactions?scope=${scope}&range=all`)).body.items;
+        expect(list.map((x) => x.accountId).sort()).toEqual([a.id, c.id].sort());
+        const points = (await api<{ points: { date: string; balance: number }[] }>("GET", `/api/stats/series?scope=${scope}&from=2026-03-10&to=2026-03-10`)).body.points;
+        expect(points).toEqual([{ date: "2026-03-10", balance: 4800 }]);
+        const flow = (await api<{ expenses: number }>("GET", `/api/stats/cashflow?scope=${scope}&from=2026-03-01&to=2026-03-31`)).body;
+        expect(flow.expenses).toBe(-200);
+        expect((await api("GET", "/api/stats/series?scope=all,account:1")).status).toBe(400);
+    });
+
     it("sums income and expenses per day over the days of the balance series, without own transfers", async () => {
         const { api } = await setUpSignedIn(t);
         const transfer = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.name === "Umbuchung")!;

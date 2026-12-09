@@ -371,6 +371,8 @@ button.status:hover { color: var(--fg); }
 .picker-btn.set { background: var(--iris-soft); border-color: transparent; color: var(--iris); }
 .picker-btn .ic { color: var(--faint); }
 .picker-btn.set .ic { color: var(--iris); }
+.picker-btn { max-width: 100%; }
+.picker-btn > .picker-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- Avatars & categories ---------- */
 .av {

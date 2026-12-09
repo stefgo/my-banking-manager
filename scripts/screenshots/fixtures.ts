@@ -21,6 +21,7 @@ import {
     nextStandingOrderDate,
     parseTxQuery,
     forecast as workForecast,
+    scopeParts,
     FORECAST_DAYS,
     seriesKey,
     type ForecastKnown,
@@ -969,13 +970,12 @@ for (const t of transactions) {
 
 // ---------- Queries the client sends ----------
 
-/** Accounts of a scope: one account, a group with its subgroups, or all. */
+/** Accounts of a scope: accounts, groups with their subgroups, or all. */
 export function accountsInScope(scope: string): number[] {
     if (scope === "all") return accounts.map((a) => a.id);
-    const [kind, raw] = scope.split(":");
-    const id = Number(raw);
-    if (kind === "account") return accounts.some((a) => a.id === id) ? [id] : [];
-    const below = new Set([id]);
+    const parts = scopeParts(scope);
+    const chosen = new Set(parts.filter((p) => p.kind === "account").map((p) => p.id));
+    const below = new Set(parts.filter((p) => p.kind === "group").map((p) => p.id));
     for (let grew = true; grew; ) {
         grew = false;
         for (const g of groups) {
@@ -985,7 +985,7 @@ export function accountsInScope(scope: string): number[] {
             }
         }
     }
-    return accounts.filter((a) => a.groupId !== null && below.has(a.groupId)).map((a) => a.id);
+    return accounts.filter((a) => chosen.has(a.id) || (a.groupId !== null && below.has(a.groupId))).map((a) => a.id);
 }
 
 /** First and last day of a range, as the server reckons them (server/src/services/transactions.ts). */
