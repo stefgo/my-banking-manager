@@ -35,3 +35,8 @@ Nothing inside an HTML comment is published.
   der Empfängerüberprüfung erst auf Nachfrage, wie die Sparkasse, brach MBM nach der Nachfrage ab,
   statt die Überweisung zur Freigabe zu senden. Ausgeführt wurde dabei nichts. Jetzt geht es weiter:
   Weicht der Name ab, fragt MBM dich zuerst, dann kommt die Freigabe in der App.
+- **Button „Mit diesem Namen neu einreichen“:** Bei „Name passt fast“ nennt der Button den Namen der
+  Bank nicht mehr, er steht schon im Text darüber. Bei langen Namen wurde der Button sonst viel zu breit.
+- **Bestätigte Abweichung beim Freigeben ausgeblendet:** Hast du „Name passt fast“, „Name passt nicht“ oder
+  „Name konnte nicht geprüft werden“ bestätigt, zeigt der Schritt „Freigeben“ den Hinweis nicht noch einmal.
+  „Name passt“ bleibt neben der Freigabe stehen. In den Details der Überweisung steht das Ergebnis weiter.
