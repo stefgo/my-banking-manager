@@ -1,7 +1,8 @@
-// Where a rule applies: all accounts, or chosen accounts and groups. A group stands for everything
-// in it and below it, so what lies in a chosen group is not chosen on its own as well.
+// Where a rule applies, or what a card or the list of bookings shows: all accounts, or chosen accounts
+// and groups. A group stands for everything in it and below it, so what lies in a chosen group is not
+// chosen on its own as well.
 
-import type { Account, AccountGroup } from "@mbm/shared";
+import { joinScope, scopeParts, type Account, type AccountGroup, type AccountScope } from "@mbm/shared";
 import { groupSubtree } from "./tree";
 
 export interface RuleScope {
@@ -59,4 +60,27 @@ export function scopeText(s: RuleScope, groups: AccountGroup[], accounts: Accoun
         ...s.groupIds.map((id) => groups.find((g) => g.id === id)?.name ?? "Gruppe"),
         ...s.accountIds.map((id) => accounts.find((a) => a.id === id)?.name ?? "Konto"),
     ].join(", ");
+}
+
+// ---------- The same as text (cards, list of bookings) ----------
+
+/** A scope as text in the form of a rule's scope. */
+export function fromAccountScope(scope: AccountScope): RuleScope {
+    if (scope === "all") return ALL_ACCOUNTS;
+    const parts = scopeParts(scope);
+    return { groupIds: parts.filter((p) => p.kind === "group").map((p) => p.id), accountIds: parts.filter((p) => p.kind === "account").map((p) => p.id) };
+}
+
+/** A rule's scope as text. */
+export const toAccountScope = (s: RuleScope): AccountScope =>
+    s.accountIds === null ? "all" : joinScope([...s.groupIds.map((id) => ({ kind: "group" as const, id })), ...s.accountIds.map((id) => ({ kind: "account" as const, id }))]);
+
+/** The scope after a click on a value of the picker, see `toggleScope`. */
+export const toggleAccountScope = (scope: AccountScope, value: string, groups: AccountGroup[], accounts: Account[]): AccountScope =>
+    toAccountScope(toggleScope(fromAccountScope(scope), value, groups, accounts));
+
+/** Adds a group or an account to a scope, or takes it out again; the scope "all" starts over with it. */
+export function addToScope(scope: AccountScope, value: AccountScope, groups: AccountGroup[], accounts: Account[]): AccountScope {
+    if (scope === "all" || value === "all") return value;
+    return toggleAccountScope(scope, value, groups, accounts);
 }

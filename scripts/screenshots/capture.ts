@@ -111,6 +111,21 @@ const SHOTS: Shot[] = [
             await page.getByRole("button", { name: "Suche und Filter anpinnen", pressed: true }).waitFor();
         },
     },
+    // Girokonto and Tagesgeld together, as a card or Ctrl-click in the sidebar picks them
+    { name: "umsaetze-auswahl", route: `/transactions?scope=account:${fx.GIRO},account:${fx.SAVINGS}`, themes: ["dark"] },
+    {
+        // The accounts of the card "Saldo mit Verlauf": Girokonto and Tagesgeld
+        name: "karte-konten",
+        route: "/",
+        themes: ["dark"],
+        prepare: async (page) => {
+            await page.getByRole("button", { name: "Karte einstellen" }).first().click();
+            await page.getByRole("menuitem", { name: "Einstellen …" }).click();
+            await page.getByLabel("Konten", { exact: true }).click();
+            await page.getByRole("option", { name: "Girokonto", exact: true }).click();
+            await page.getByRole("option", { name: "Tagesgeld", exact: true }).click();
+        },
+    },
     { name: "bargeld", route: `/transactions?scope=account:${fx.CASH}`, themes: ["dark"] },
     { name: "paypal", route: `/transactions?scope=account:${fx.PAYPAL}`, themes: ["dark"] },
     {

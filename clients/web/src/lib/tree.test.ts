@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Account, AccountGroup, Category } from "@mbm/shared";
-import { accountTree, accountsInScope, accountsInTreeOrder, categoryColor, categoryPath, categorySubtree, childRows, dropPosition, groupRows, hasBalance, indexCategories, inScope, isInSubtree, scopeName, subtreeHasNone, sumBalance } from "./tree";
+import { accountTree, accountsInScope, accountsInTreeOrder, categoryColor, categoryPath, categorySubtree, childRows, dropPosition, groupRows, hasBalance, indexCategories, inScope, isChosen, isInSubtree, scopeName, subtreeHasNone, sumBalance } from "./tree";
 
 const NO_INFO = { attributes: [], notes: "", dates: [] };
 const group = (id: number, parentId: number | null, position: number, name = `G${id}`): AccountGroup => ({ id, parentId, name, icon: "folder", color: "neutral", position, info: NO_INFO });
@@ -36,11 +36,27 @@ describe("scopes", () => {
         expect(scopeName("group:2", groups, accounts)).toBe("Alltag");
     });
 
+    it("takes several groups and accounts, without what is gone", () => {
+        expect(accountsInScope("group:2,account:12,account:99", groups, accounts).map((a) => a.id).sort()).toEqual([10, 12]);
+        expect(scopeName("group:2,account:12", groups, accounts)).toBe("Alltag, A12");
+        expect(scopeName("group:2,group:3,account:12", groups, accounts)).toBe("Alltag und 2 weitere");
+        expect(scopeName("account:12,account:99", groups, accounts)).toBe("A12");
+        expect(scopeName("account:99", groups, accounts)).toBe("Unbekannt");
+    });
+
     it("marks nodes below the selected group", () => {
         expect(inScope("group:2", "group:1", groups, accounts)).toBe(true);
         expect(inScope("account:10", "group:1", groups, accounts)).toBe(true);
         expect(inScope("account:12", "group:1", groups, accounts)).toBe(false);
         expect(inScope("group:1", "group:1", groups, accounts)).toBe(false);
+    });
+
+    it("marks nodes below each chosen group, not the chosen ones", () => {
+        expect(inScope("account:10", "group:2,account:12", groups, accounts)).toBe(true);
+        expect(inScope("account:11", "group:2,account:12", groups, accounts)).toBe(false);
+        expect(inScope("account:12", "group:2,account:12", groups, accounts)).toBe(false);
+        expect(isChosen("account:12", "group:2,account:12")).toBe(true);
+        expect(isChosen("account:1", "account:12")).toBe(false);
     });
 });
 

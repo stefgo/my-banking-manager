@@ -5799,7 +5799,8 @@ paths:
           schema:
             default: all
             type: string
-            pattern: ^(all|group:\d+|account:\d+)$
+            maxLength: 1000
+            pattern: ^(all|(group|account):\d+(,(group|account):\d+){0,49})$
         - name: range
           in: query
           required: false
@@ -8129,7 +8130,8 @@ paths:
                 scope:
                   description: All bookings of these accounts; only for marking as read
                   type: string
-                  pattern: ^(all|group:\d+|account:\d+)$
+                  maxLength: 1000
+                  pattern: ^(all|(group|account):\d+(,(group|account):\d+){0,49})$
                 unread:
                   default: false
                   description: true marks as new again
@@ -13141,7 +13143,8 @@ paths:
           schema:
             default: all
             type: string
-            pattern: ^(all|group:\d+|account:\d+)$
+            maxLength: 1000
+            pattern: ^(all|(group|account):\d+(,(group|account):\d+){0,49})$
         - name: from
           in: query
           required: false
@@ -13339,7 +13342,8 @@ paths:
                 scope:
                   default: all
                   type: string
-                  pattern: ^(all|group:\d+|account:\d+)$
+                  maxLength: 1000
+                  pattern: ^(all|(group|account):\d+(,(group|account):\d+){0,49})$
                 from:
                   type: string
                 to:
@@ -13512,7 +13516,8 @@ paths:
           schema:
             default: all
             type: string
-            pattern: ^(all|group:\d+|account:\d+)$
+            maxLength: 1000
+            pattern: ^(all|(group|account):\d+(,(group|account):\d+){0,49})$
         - name: days
           in: query
           required: false
@@ -13595,7 +13600,8 @@ paths:
           schema:
             default: all
             type: string
-            pattern: ^(all|group:\d+|account:\d+)$
+            maxLength: 1000
+            pattern: ^(all|(group|account):\d+(,(group|account):\d+){0,49})$
       responses:
         "200":
           description: OK
@@ -13785,7 +13791,8 @@ paths:
           schema:
             default: all
             type: string
-            pattern: ^(all|group:\d+|account:\d+)$
+            maxLength: 1000
+            pattern: ^(all|(group|account):\d+(,(group|account):\d+){0,49})$
         - name: days
           in: query
           required: false
@@ -13893,7 +13900,8 @@ paths:
           schema:
             default: all
             type: string
-            pattern: ^(all|group:\d+|account:\d+)$
+            maxLength: 1000
+            pattern: ^(all|(group|account):\d+(,(group|account):\d+){0,49})$
         - name: from
           in: query
           required: true
@@ -13952,7 +13960,8 @@ paths:
           schema:
             default: all
             type: string
-            pattern: ^(all|group:\d+|account:\d+)$
+            maxLength: 1000
+            pattern: ^(all|(group|account):\d+(,(group|account):\d+){0,49})$
         - name: from
           in: query
           required: true
@@ -20509,6 +20518,13 @@ paths:
                   type: integer
                   exclusiveMinimum: 0
                   maximum: 9007199254740991
+                accountIds:
+                  maxItems: 500
+                  type: array
+                  items:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
                 pins:
                   type: object
                   propertyNames:
@@ -20999,7 +21015,8 @@ paths:
           schema:
             default: all
             type: string
-            pattern: ^(all|group:\d+|account:\d+)$
+            maxLength: 1000
+            pattern: ^(all|(group|account):\d+(,(group|account):\d+){0,49})$
       responses:
         "200":
           description: OK
@@ -21246,7 +21263,8 @@ paths:
           schema:
             default: all
             type: string
-            pattern: ^(all|group:\d+|account:\d+)$
+            maxLength: 1000
+            pattern: ^(all|(group|account):\d+(,(group|account):\d+){0,49})$
         - name: days
           in: query
           required: false
@@ -21352,6 +21370,13 @@ paths:
                   type: integer
                   exclusiveMinimum: 0
                   maximum: 9007199254740991
+                accountIds:
+                  maxItems: 500
+                  type: array
+                  items:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
                 pins:
                   type: object
                   propertyNames:

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Account, AccountGroup } from "@mbm/shared";
-import { ALL_ACCOUNTS, coveredValues, scopeText, scopeValues, toggleScope, type RuleScope } from "./ruleScope";
+import { addToScope, ALL_ACCOUNTS, coveredValues, fromAccountScope, scopeText, scopeValues, toAccountScope, toggleAccountScope, toggleScope, type RuleScope } from "./ruleScope";
 
 const group = (id: number, parentId: number | null, name: string) => ({ id, parentId, name }) as AccountGroup;
 const account = (id: number, groupId: number | null, name: string) => ({ id, groupId, name }) as Account;
@@ -43,5 +43,28 @@ describe("scope in words", () => {
 
     it("covers the accounts and groups below a chosen group, not the group itself", () => {
         expect([...coveredValues({ accountIds: [], groupIds: [1] }, groups, accounts)].sort()).toEqual(["account:1", "account:2", "group:2"]);
+    });
+});
+
+describe("scope as text", () => {
+    it("goes to the rule's form and back, in one way of writing", () => {
+        expect(fromAccountScope("all")).toEqual(ALL_ACCOUNTS);
+        expect(fromAccountScope("group:2,account:3")).toEqual({ accountIds: [3], groupIds: [2] });
+        expect(toAccountScope({ accountIds: [3, 1], groupIds: [2] })).toBe("group:2,account:1,account:3");
+        expect(toAccountScope({ accountIds: [], groupIds: [] })).toBe("all");
+    });
+
+    it("toggles like the rule's picker", () => {
+        expect(toggleAccountScope("all", "account:3", groups, accounts)).toBe("account:3");
+        expect(toggleAccountScope("account:3", "group:2", groups, accounts)).toBe("group:2,account:3");
+        expect(toggleAccountScope("group:2,account:3", "group:1", groups, accounts)).toBe("group:1,account:3");
+        expect(toggleAccountScope("account:3", "account:3", groups, accounts)).toBe("all");
+    });
+
+    it("adds to the scope of the sidebar; from all accounts it starts over", () => {
+        expect(addToScope("all", "account:3", groups, accounts)).toBe("account:3");
+        expect(addToScope("account:1", "account:3", groups, accounts)).toBe("account:1,account:3");
+        expect(addToScope("account:1,account:3", "account:1", groups, accounts)).toBe("account:3");
+        expect(addToScope("group:1", "account:2", groups, accounts)).toBe("group:1");
     });
 });

@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Check, ChevronRight, Folder, Tag } from "lucide-react";
-import { CARD_LABELS, CARD_TYPES, routes, type Card, type CardGroupFilter, type CardType } from "@mbm/shared";
+import { CARD_LABELS, CARD_TYPES, routes, type AccountScope, type Card, type CardGroupFilter, type CardType } from "@mbm/shared";
 import { call } from "../../lib/api";
 import { setCardsInCache, useAccounts, useAction, useGroups, useProfile } from "../../lib/queries";
 import { groupRows, type GroupCardConfig } from "../../lib/tree";
@@ -9,6 +9,7 @@ import { Modal, Button } from "../../components/common";
 import { Ic } from "../../components/icons";
 import { Field } from "../../components/form";
 import { Picker, PickerButton } from "../../components/pickers";
+import { ScopePicker } from "../../components/ScopePicker";
 import { useCategoryItems, useScopeItems, type PickItem } from "../../components/pickItems";
 import { PERIOD_LABELS, type Period } from "./period";
 
@@ -93,7 +94,7 @@ function CardForm({ card }: { card: Card }) {
                 </div>
                 {has("scope") && (
                     <Field id="cd-scope" label="Konten">
-                        <ItemPicker id="cd-scope" items={scopes} value={String(cfg.scope)} onPick={(v) => set("scope", v)} placeholder="Konto oder Gruppe suchen …" fallback={<Ic icon={Folder} size={14} />} />
+                        <ScopePicker id="cd-scope" value={cfg.scope as AccountScope} onChange={(v) => set("scope", v)} />
                     </Field>
                 )}
                 {card.type === "category" && (

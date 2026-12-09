@@ -58,8 +58,11 @@ export const ClientQuery = z.object({ client: ClientKind.default("web") });
 
 // ---------- Cards of the overview ----------
 
-/** "all", "group:<id>" or "account:<id>". */
-export const AccountScope = z.string().regex(/^(all|group:\d+|account:\d+)$/, "Konto, Gruppe oder alle");
+/** "all", "group:<id>", "account:<id>", or several groups and accounts joined by commas (see `scope.ts`). */
+export const AccountScope = z
+    .string()
+    .max(1000)
+    .regex(/^(all|(group|account):\d+(,(group|account):\d+){0,49})$/, "Konto, Gruppe, Auswahl oder alle");
 export type AccountScope = z.infer<typeof AccountScope>;
 
 export const CARD_TYPES = ["balance", "recent", "groups", "cashflow", "upcoming", "category", "dates"] as const;

@@ -83,7 +83,7 @@ export class SyncManager {
         db: Db,
         user: { id: number; name: string },
         userKey: Buffer,
-        req: { accountId?: number; connectionId?: number; groupId?: number; pins?: Record<string, string>; ordersOnly?: boolean; psu?: { ipAddress: string; userAgent: string } },
+        req: { accountId?: number; connectionId?: number; groupId?: number; accountIds?: number[]; pins?: Record<string, string>; ordersOnly?: boolean; psu?: { ipAddress: string; userAgent: string } },
     ): SyncRun[] {
         const targets = this.targets(db, user.id, req);
         return targets.map(({ login, accountIds }) => {
@@ -159,7 +159,7 @@ export class SyncManager {
     }
 
     /** Which logins and accounts a request covers, without closed accounts; refuses a closed account and one without an own login. */
-    private targets(db: Db, userId: number, req: { accountId?: number; connectionId?: number; groupId?: number }): { login: bank.LoginRow; accountIds: number[] }[] {
+    private targets(db: Db, userId: number, req: { accountId?: number; connectionId?: number; groupId?: number; accountIds?: number[] }): { login: bank.LoginRow; accountIds: number[] }[] {
         const linked = (loginId: number) =>
             (db.prepare("SELECT bla.account_id FROM bank_login_accounts bla JOIN accounts a ON a.id = bla.account_id WHERE bla.login_id = ? AND bla.missing_since IS NULL AND a.closed_on IS NULL ORDER BY bla.account_id").all(loginId) as { account_id: number }[]).map((r) => r.account_id);
         if (req.accountId !== undefined) {
@@ -185,11 +185,14 @@ export class SyncManager {
                            ORDER BY l.id`,
                       )
                       .all(userId) as bank.LoginRow[]);
-        // A group narrows each login to its accounts in the group; bank accounts without an own login stay out
+        // A group or a list narrows each login to its accounts in it; bank accounts without an own login stay out
         let inGroup: (id: number) => boolean = () => true;
         if (req.groupId !== undefined && req.connectionId === undefined) {
             requireGroup(db, req.groupId);
             const ids = new Set(accountsInScope(db, `group:${req.groupId}`));
+            inGroup = (id) => ids.has(id);
+        } else if (req.accountIds !== undefined && req.connectionId === undefined) {
+            const ids = new Set(req.accountIds);
             inGroup = (id) => ids.has(id);
         }
         return logins.map((login) => ({ login, accountIds: linked(login.id).filter(inGroup) })).filter((t) => t.accountIds.length > 0);

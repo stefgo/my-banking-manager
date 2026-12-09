@@ -80,7 +80,7 @@ export function receiveSyncRuns(runs: SyncRun[]): void {
  * eigene Anmeldung" offers to add one. `ordersOnly` fetches just the standing orders and
  * scheduled transfers.
  */
-export async function startSync(target: { accountId?: number; connectionId?: number; groupId?: number }, pins?: Record<string, string>, ordersOnly = false): Promise<void> {
+export async function startSync(target: { accountId?: number; connectionId?: number; groupId?: number; accountIds?: number[] }, pins?: Record<string, string>, ordersOnly = false): Promise<void> {
     try {
         const runs = await call(ordersOnly ? routes.fetchOrders : routes.startSync, { body: { ...target, pins } });
         const others = (queryClient.getQueryData<SyncRun[]>(["sync"]) ?? []).filter((r) => !runs.some((n) => n.id === r.id));

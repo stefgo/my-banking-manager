@@ -2,7 +2,7 @@
 // text does not: it often holds bank data and stays in memory (`ui.searches`, `ui.pinnedSearch`).
 
 import { z } from "zod";
-import { AccountScope, TxRange } from "@mbm/shared";
+import { AccountScope, joinScope, scopeParts, TxRange } from "@mbm/shared";
 
 export interface TxSearch {
     scope: AccountScope;
@@ -38,10 +38,10 @@ export function isCategoryView(s: TxSearch): boolean {
 
 /**
  * The view a search shows, as the key of everything that belongs to one view alone: "all", an
- * account, a group or a category ("category:none" is "Ohne Kategorie"). The filters, the search
+ * account, a group, several of them (see `joinScope`) or a category ("category:none" is "Ohne Kategorie"). The filters, the search
  * text and the head of one view never change another one.
  */
-export const TxViewKey = z.string().regex(/^(all|account:\d+|group:\d+|category:(\d+|none))$/);
+export const TxViewKey = z.string().regex(/^(all|(account|group):\d+(,(account|group):\d+){0,49}|category:(\d+|none))$/);
 export type TxViewKey = z.infer<typeof TxViewKey>;
 
 export function viewKeyOf(s: TxSearch): TxViewKey {
@@ -58,7 +58,8 @@ export function parseTxSearch(raw: Record<string, unknown>): TxSearch {
     const stats = s(raw.stats);
     const range = TxRange.safeParse(s(raw.range));
     return {
-        scope: /^(all|group:\d+|account:\d+)$/.test(scope) ? (scope as AccountScope) : "all",
+        // One way to write each choice, so that views and pinned filters match
+        scope: AccountScope.safeParse(scope).success ? joinScope(scopeParts(scope)) : "all",
         cat: CAT_LIST.test(cat) ? cat : "all",
         dir: dir === "in" || dir === "out" ? dir : "all",
         stats: stats === "reportable" || stats === "internal" ? stats : "all",
@@ -253,10 +254,7 @@ export function liftsPin(e: TxEntry): boolean {
 /** Every account, group and category there is; all three lists must be loaded. */
 export type AllNodes = Required<KnownNodes>;
 
-const scopeExists = (scope: AccountScope, known: AllNodes): boolean => {
-    const [kind, id] = scope.split(":");
-    return kind === "all" || (kind === "account" ? known.accounts : known.groups).has(Number(id));
-};
+const scopeExists = (scope: AccountScope, known: AllNodes): boolean => scopeParts(scope).every((p) => (p.kind === "account" ? known.accounts : known.groups).has(p.id));
 
 const categoryExists = (cat: string, known: AllNodes): boolean => cat === "none" || known.categories.has(Number(cat));
 

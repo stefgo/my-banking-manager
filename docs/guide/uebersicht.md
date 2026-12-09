@@ -11,7 +11,7 @@ zusammenstellt.
 
 | Karte | Zeigt |
 |---|---|
-| **Saldo mit Verlauf** | Saldo eines Kontos, einer Gruppe oder aller Konten, die Änderung seit Monatsbeginn und den Verlauf über 30 oder 90 Tage. Die gestrichelte Linie ist die Vorschau aus den Dauer- und Terminaufträgen. |
+| **Saldo mit Verlauf** | Saldo eines Kontos, einer Gruppe, einer [Auswahl](#konten-einer-karte) oder aller Konten, die Änderung seit Monatsbeginn und den Verlauf über 30 oder 90 Tage. Die gestrichelte Linie ist die Vorschau aus den Dauer- und Terminaufträgen. |
 | **Kontogruppen** | Die Kontogruppen mit ihren Summen, bis zu vier Ebenen tief, ohne die einzelnen Konten |
 | **Letzte Umsätze** | Die neuesten Umsätze, auf Wunsch nur eines Kontos, einer Kategorie oder nur vorgemerkte. Ein Klick öffnet die Details; sie schließen sich, sobald der Umsatz nicht mehr in der Karte steht. |
 | **Eingänge und Ausgaben** | Summen im Monat, Vormonat oder in 30 bzw. 90 Tagen, ohne Umbuchungen zwischen eigenen Konten und ohne [zurückgegebene Lastschriften](umsaetze.md#details-eines-umsatzes). Ein Klick auf einen Betrag oder auf **Umsätze** zeigt, was darin steckt. |
@@ -21,6 +21,20 @@ zusammenstellt.
 
 [Aufgelöste Konten](konten.md#konto-auflösen) zählen in keinem Saldo mit. Ohne ein offenes Konto
 zeigen „Saldo mit Verlauf“ und „Kontogruppen“ keinen Betrag.
+
+## Konten einer Karte
+
+Unter **Konten** in den Einstellungen einer Karte wählst du, welche Konten sie zeigt: alle oder beliebig viele
+Konten und Gruppen zusammen. Das gilt für alle Karten außer „Kontogruppen“. Jeder Klick in der Liste nimmt ein
+Konto oder eine Gruppe dazu oder wieder heraus, **Alle Konten** setzt die Auswahl zurück. Eine Gruppe steht für
+alles darin; was in einer gewählten Gruppe liegt, ist mit angehakt und als „über Gruppe“ markiert.
+
+Die Karte heißt dann nach der Auswahl, etwa „Girokonto, Tagesgeld“ oder „Girokonto und 3 weitere“. Führt ein
+Klick in der Karte zu den Umsätzen, zeigen sie [dieselbe Auswahl](umsaetze.md#mehrere-konten-und-gruppen).
+
+![Die Einstellungen der Karte „Saldo mit Verlauf“ mit Girokonto und Tagesgeld als Konten](../assets/screenshots/karte-konten-dark.png)
+
+*Girokonto und Tagesgeld zusammen in „Saldo mit Verlauf“.*
 
 Von „Eingänge und Ausgaben“ kommst du mit dem [Filter](umsaetze.md#filter) **Auswertbar** in die Umsätze,
 damit die Summe dort zur Karte passt. Abweichen kann sie nur durch Buchungen mit einem Datum in der Zukunft:

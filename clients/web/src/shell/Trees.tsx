@@ -18,6 +18,7 @@ import {
     categorySubtree,
     dropPosition,
     inScope,
+    isChosen,
     isInSubtree,
     MAX_INDENT,
     childRows,
@@ -25,6 +26,7 @@ import {
     type CategoryIndex,
     type TreeNode,
 } from "../lib/tree";
+import { addToScope } from "../lib/ruleScope";
 import { isCategoryView, type TxSearch } from "../lib/search";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
 import { ui, useUi } from "../lib/ui";
@@ -322,14 +324,14 @@ function GroupRow({ node, depth, index, count, parentId, groups, accounts, searc
     const order = useTreeOrder("group", g.id, parentId, index, count, () => setMoveOpen(true));
     const items = groupMenu(g, action, () => setStyleOpen(true), order);
     const picked = sidebarScope(search);
-    const current = picked === key;
+    const current = isChosen(key, picked);
     // A closed group stands in for the accounts it hides
     const syncing = useIsSyncing(collapsed ? accountsInScope(key, groups, accounts).map((x) => x.id) : []);
     return (
         <>
             <WithContextMenu items={items}>
                 <div
-                    {...treeRowProps({ key, tree: "acc", level: depth + 1, expanded: !collapsed, selected: current, pick: () => select.account(key) })}
+                    {...treeRowProps({ key, tree: "acc", level: depth + 1, expanded: !collapsed, selected: current, pick: (add) => select.account(add ? addToScope(picked, key, groups, accounts) : key) })}
                     className={`tr tr-g ${editing ? "edit" : ""} ${current ? "current" : inScope(key, picked, groups, accounts) ? "inscope" : ""} ${drop.cls}`}
                     style={{ "--d": Math.min(depth, MAX_INDENT) } as React.CSSProperties}
                     draggable={editing && !renaming}
@@ -405,8 +407,8 @@ function AccountRow({ account: a, depth, index, count, parentId, groups, account
     return (
         <WithContextMenu items={items}>
             <div
-                {...treeRowProps({ key, tree: "acc", level: depth + 1, selected: picked === key, pick: () => select.account(key) })}
-                className={`tr tr-a ${isClosed(a) ? "closed" : ""} ${editing ? "edit" : ""} ${picked === key ? "current" : inScope(key, picked, groups, accounts) ? "inscope" : ""} ${drop.cls}`}
+                {...treeRowProps({ key, tree: "acc", level: depth + 1, selected: isChosen(key, picked), pick: (add) => select.account(add ? addToScope(picked, key, groups, accounts) : key) })}
+                className={`tr tr-a ${isClosed(a) ? "closed" : ""} ${editing ? "edit" : ""} ${isChosen(key, picked) ? "current" : inScope(key, picked, groups, accounts) ? "inscope" : ""} ${drop.cls}`}
                 style={{ "--d": Math.min(depth, MAX_INDENT) } as React.CSSProperties}
                 draggable={editing && !renaming}
                 onDragStart={(e) => e.dataTransfer.setData("mbm/acc", JSON.stringify({ kind: "account", id: a.id, parentId, index } satisfies DragNode))}

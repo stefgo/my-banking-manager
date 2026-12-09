@@ -1,5 +1,5 @@
 import { CalendarDays, Plus, RefreshCw } from "lucide-react";
-import type { AccountScope, Order } from "@mbm/shared";
+import { singleAccount, type AccountScope, type Order } from "@mbm/shared";
 import { isActive, startSync, useConnections, useSyncRuns } from "../lib/bank";
 import { dateTime, plural } from "../lib/format";
 import { useLocalSetting, writeLocalSetting } from "../lib/localSettings";
@@ -43,7 +43,8 @@ export function OrdersPage() {
 
     const fetch = () => {
         if (fetching) return;
-        void startSync(scope.startsWith("account:") ? { accountId: Number(scope.slice(8)) } : {}, undefined, true);
+        const one = singleAccount(scope);
+        void startSync(one !== null ? { accountId: one } : {}, undefined, true);
     };
     const fetchButton = (primary = false) => (
         <Button icon={RefreshCw} iconSize={primary ? 15 : 14} className={primary ? "btn-primary" : "btn-sm"} busy={fetching} onClick={fetch}>

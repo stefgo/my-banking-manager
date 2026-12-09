@@ -110,7 +110,7 @@ const CONTROL = "button:not(.tr-name):not(.ph), [role=button], input, a:not(.tr-
  * picks it, except on its controls and in what opens from them (menus and pickers live in portals,
  * whose React events still bubble through the row).
  */
-export function treeRowProps({ key, tree, level, expanded, selected, pick }: { key: string; tree: "acc" | "cat"; level: number; expanded?: boolean; selected: boolean; pick: () => void }) {
+export function treeRowProps({ key, tree, level, expanded, selected, pick }: { key: string; tree: "acc" | "cat"; level: number; expanded?: boolean; selected: boolean; pick: (add: boolean) => void }) {
     return {
         role: "treeitem" as const,
         tabIndex: -1,
@@ -124,7 +124,8 @@ export function treeRowProps({ key, tree, level, expanded, selected, pick }: { k
             if (!e.currentTarget.contains(target)) return;
             const control = target.closest(CONTROL);
             if (control && e.currentTarget.contains(control)) return;
-            pick();
+            // Ctrl or Cmd: add the row to what is picked, or take it out
+            pick(e.ctrlKey || e.metaKey);
         },
     };
 }
