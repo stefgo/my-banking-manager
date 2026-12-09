@@ -19,7 +19,7 @@ export function ForecastDialog({ scope }: { scope: AccountScope }) {
     const close = () => ui.close();
     const last = forecast?.points.at(-1);
     if (!forecast || !last) return null;
-    const { items, rest, weekly } = forecast;
+    const { items, rest } = forecast;
     const flags = forecastFlags(forecast);
     const growth = growthLabel(forecast);
     const name = (id: number) => accounts.find((a) => a.id === id)?.name ?? "";
@@ -79,17 +79,6 @@ export function ForecastDialog({ scope }: { scope: AccountScope }) {
                     {rest.missing.length > 0 && <p className="muted">Ohne {rest.missing.map(name).join(", ")}: weniger als 13 Wochen Umsätze.</p>}
                 </section>
             )}
-
-            <section className="fc-sec">
-                <h3 className="label">Fehlertoleranz</h3>
-                {flags.tolerance && weekly !== null && last.high !== null ? (
-                    <p className="muted">
-                        Alles andere schwankt um etwa <span className="amt">{roughly(weekly)}</span> je Woche. Daraus folgen <span className="amt">±{roughly(last.high - last.balance)}</span> nach {FORECAST_DAYS} Tagen.
-                    </p>
-                ) : (
-                    <p className="muted">Dafür braucht MBM mindestens 13 Wochen Umsätze.</p>
-                )}
-            </section>
 
             <div className={`note ${flags.stale ? "warn" : ""}`}>
                 <Ic icon={Info} size={16} />

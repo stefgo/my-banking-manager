@@ -24,6 +24,8 @@ let now = 0;
 let store: OperationStore;
 /** Holds every answer of the bank back by this many milliseconds (a request stays under way). */
 let slowMs = 0;
+/** The connector's diagnostic lines. */
+let logged: string[] = [];
 
 afterEach(async () => {
     await app?.close();
@@ -31,6 +33,7 @@ afterEach(async () => {
     if (dir) rmSync(dir, { recursive: true, force: true });
     app = bank = dir = undefined;
     slowMs = 0;
+    logged = [];
 });
 
 async function start(opts: PersonalBankOptions = {}, productId: string | null = "TESTPRODUKT") {
@@ -54,6 +57,7 @@ async function start(opts: PersonalBankOptions = {}, productId: string | null = 
         },
         store,
         payments: { sleep: async () => undefined },
+        log: (line) => logged.push(line),
     });
     app = built.app;
     dir = mkdtempSync(path.join(tmpdir(), "mbm-fints-"));
@@ -387,6 +391,35 @@ describe("transfers", () => {
         expect(sentWith("HKCCS")).toHaveLength(1);
         expect(sentWith("HKVPA")).toHaveLength(0);
         expect(bank!.executed).toBe(0);
+        // The log says where and which codes, never their texts
+        expect(logged).toHaveLength(1);
+        expect(logged[0]).toMatch(/^\[fints\] payment outcome unknown: step=after_poll .*HKTAN=3076.* polls=1 vopId=yes$/);
+        expect(logged[0]).not.toMatch(/Authentifizierung/);
+    });
+
+    it("goes on with HKVPA when a poll answers like a Sparkasse: 3090/3094 for HKVPP, 3076 for its HKTAN", async () => {
+        const first = await submit({ vop: "polling_3090" });
+        expect(first.json).toMatchObject({ status: "approval", challenge: { decoupled: true }, vop: { result: "match" } });
+        expect(bank!.received.filter((m) => m.find("HKVPP") && !m.find("HKCCS"))).toHaveLength(1);
+        const [again] = sentWith("HKVPA");
+        expect(again!.segments.map((x) => x.id).filter((id) => /^HK/.test(id))).toEqual(["HKVPA", "HKCCS", "HKTAN"]);
+        expect(text(again!.find("HKVPA")!.elements[0])).toBe(SIM_VOP_ID);
+        expect(bank!.executed).toBe(0);
+        expect((await approveDecoupled(first.json.operationId)).json.status).toBe("done");
+        expect(bank!.executed).toBe(1);
+        expect(sentWith("HKCCS")).toHaveLength(2);
+        expect(logged).toEqual([]);
+    });
+
+    it("asks first when such a poll brings a close match", async () => {
+        const first = await submit({ vop: "polling_3090_close" });
+        expect(first.json).toMatchObject({ status: "confirm", vop: { result: "close_match" } });
+        expect(sentWith("HKVPA")).toHaveLength(0);
+        const approval = await callRoute("confirmOperation", undefined, first.json.operationId);
+        expect(approval.json).toMatchObject({ status: "approval" });
+        expect(sentWith("HKVPA")).toHaveLength(1);
+        expect((await approveDecoupled(approval.json.operationId)).json.status).toBe("done");
+        expect(bank!.executed).toBe(1);
     });
 
     it("is done at once when the bank needs no approval", async () => {
@@ -446,6 +479,7 @@ describe("transfers", () => {
         const first = await submit({ vop: "match", dropOnExecute: true });
         const res = await approveDecoupled(first.json.operationId);
         expect(res).toMatchObject({ status: 502, json: { error: "outcome_unknown" } });
+        expect(logged).toEqual([expect.stringMatching(/step=approval transport:/)]);
         expect(bank!.executed).toBe(1);
         expect(sentWith("HKCCS")).toHaveLength(1);
         expect((await callRoute("operation", undefined, first.json.operationId)).status).toBe(404);

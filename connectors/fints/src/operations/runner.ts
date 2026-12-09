@@ -11,7 +11,7 @@ import type { ConnectorVop } from "@mbm/shared";
 import type { BankMessage } from "../message/read.js";
 import type { Challenge, Dialog, DialogOptions, ScaResult } from "../dialog/dialog.js";
 import { openDialog } from "../dialog/session.js";
-import { FintsBankError, FintsOrderChangedError, FintsOutcomeUnknownError, FintsSetupError } from "../dialog/errors.js";
+import { FintsBankError, FintsOrderChangedError, FintsOutcomeUnknownError, FintsSetupError, errorKind } from "../dialog/errors.js";
 import { FintsNotSupportedError } from "../jobs/jobs.js";
 import type { SegmentInput } from "../syntax/types.js";
 import type { Operation, OperationStore } from "./store.js";
@@ -181,7 +181,7 @@ export class JobRunner {
             // A payment is with the bank: whatever is not the bank's own answer leaves the outcome open.
             // Checks before anything was sent (an order listed first, then compared) stay what they are.
             const known = e instanceof FintsBankError || e instanceof FintsOutcomeUnknownError || e instanceof FintsOrderChangedError || e instanceof FintsNotSupportedError;
-            throw op.payment && !known ? new FintsOutcomeUnknownError() : e;
+            throw op.payment && !known ? new FintsOutcomeUnknownError("approval", errorKind(e)) : e;
         } finally {
             op.busy--;
         }

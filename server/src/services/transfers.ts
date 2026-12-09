@@ -21,6 +21,7 @@
 // whose outcome was unknown (see resolveOrderTransfers).
 
 import { randomBytes } from "node:crypto";
+import type { FastifyBaseLogger as Logger } from "fastify";
 import {
     formatCents,
     recurrenceLabel,
@@ -117,6 +118,15 @@ export interface TransferOptions {
     pollMs?: number;
     /** How long a run waits for the user. */
     waitMs?: number;
+    /** Gets one warning per transfer whose outcome is unknown: its ID, step and the error's kind. */
+    log?: Logger;
+}
+
+/** What went wrong, for the log: a connector's error code or the error's class, never its message. */
+function causeOf(e: unknown): string {
+    if (e instanceof ConnectorCallError) return `connector:${e.code}${e.bankCodes.length ? `:${e.bankCodes.map((c) => c.code).join(",")}` : ""}`;
+    if (e instanceof HttpError) return `http:${e.status}:${e.code}`;
+    return e instanceof Error ? e.name : typeof e;
 }
 
 interface TransferRow {
@@ -258,6 +268,7 @@ export class TransferManager {
     private readonly starting = new Map<string, { userId: number; accountId: number; done: Promise<unknown> }>();
     private readonly pollMs: number;
     private readonly waitMs: number;
+    private readonly log: Logger | undefined;
 
     constructor(
         private readonly ctx: AppContext,
@@ -265,6 +276,7 @@ export class TransferManager {
     ) {
         this.pollMs = opts.pollMs ?? 2000;
         this.waitMs = opts.waitMs ?? WAIT_MS;
+        this.log = opts.log;
     }
 
     /** True while a transfer of this user (or of anybody) waits or runs. */
@@ -662,6 +674,9 @@ export class TransferManager {
             }
             orderChanged = e instanceof ConnectorCallError && e.code === "order_changed";
             final = this.failure(run, e);
+            if (final.status === "unknown") {
+                this.log?.warn({ transferId: run.transferId, execution: run.execution, step: run.status, cause: causeOf(e) }, "transfer outcome unknown");
+            }
         }
         run.waiter = null;
         run.challenge = null;

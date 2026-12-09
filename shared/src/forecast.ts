@@ -12,10 +12,6 @@ export const FORECAST_HISTORY_DAYS = 1125;
 const YEAR = 365;
 /** An account needs so many days of bookings before the rest is worked out (13 weeks). */
 const MIN_HISTORY = 91;
-const TOLERANCE_WEEKS = 52;
-const MIN_TOLERANCE_WEEKS = 13;
-/** Meant to hold four of five cases; 1.28 would do if mean, past year and dates were exact. 2 held 93–97 %. */
-const TOLERANCE_FACTOR = 1.5;
 /** How much of the rest comes from the same days of the past year; the mean gives the other part. */
 const PAST_YEAR_SHARE = 0.5;
 const LARGE_MONTHS = 1;
@@ -86,8 +82,6 @@ export interface ForecastItem {
 export interface ForecastPoint {
     date: string;
     balance: number;
-    low: number | null;
-    high: number | null;
 }
 
 /** The rest in cents per day, over the accounts that have enough bookings for it. */
@@ -110,8 +104,6 @@ export interface Forecast {
     points: ForecastPoint[];
     items: ForecastItem[];
     rest: ForecastRest;
-    /** Standard deviation of the rest per week; null with too few weeks. */
-    weekly: number | null;
     lowest: { date: string; balance: number };
 }
 
@@ -120,9 +112,6 @@ export interface ForecastOptions {
     pastYearShare?: number;
     /** A single booking above so many average months of the rest is left out of it. */
     largeMonths?: number;
-    /** Leave them out of the weekly deviation, too; default true. */
-    dropLargeWeekly?: boolean;
-    toleranceFactor?: number;
 }
 
 // ---------- Days ----------
@@ -412,29 +401,13 @@ function restOf(own: readonly RestBooking[], a: ForecastAccount, today: number, 
     return { perDay: (1 - share) * mean + share * pastYear, mean, pastYear, plain };
 }
 
-/** How much the rest of a week differs from others, over all accounts. */
-function weeklyDeviation(rest: readonly RestBooking[], accounts: readonly ForecastAccount[]): number | null {
-    if (accounts.length === 0) return null;
-    const end = Math.min(...accounts.map((a) => toDay(a.asOf)));
-    const first = Math.max(...accounts.map((a) => toDay(a.first!)));
-    const weeks = Math.min(TOLERANCE_WEEKS, Math.floor((end - first + 1) / 7));
-    if (weeks < MIN_TOLERANCE_WEEKS) return null;
-    const sums = new Array<number>(weeks).fill(0);
-    for (const b of rest) {
-        const week = Math.floor((end - b.day) / 7);
-        if (week >= 0 && week < weeks) sums[week]! += b.amount;
-    }
-    const mean = sum(sums) / weeks;
-    return Math.sqrt(sum(sums.map((s) => (s - mean) ** 2)) / weeks);
-}
-
 // ---------- The forecast ----------
 
 const samePayee = (a: { iban: string | null; name: string }, b: { iban: string | null; name: string }): boolean =>
     a.iban && b.iban ? a.iban === b.iban : plainName(a.name) !== "" && plainName(a.name) === plainName(b.name);
 
 export function forecast(input: ForecastInput, options: ForecastOptions = {}): Forecast {
-    const { pastYearShare = PAST_YEAR_SHARE, largeMonths = LARGE_MONTHS, dropLargeWeekly = true, toleranceFactor = TOLERANCE_FACTOR } = options;
+    const { pastYearShare = PAST_YEAR_SHARE, largeMonths = LARGE_MONTHS } = options;
     const today = toDay(input.today);
     const end = today + FORECAST_DAYS;
     const accounts = new Map(input.accounts.map((a) => [a.id, a]));
@@ -515,7 +488,6 @@ export function forecast(input: ForecastInput, options: ForecastOptions = {}): F
     }
 
     const ready = input.accounts.filter((a) => perDay.has(a.id));
-    const weekly = weeklyDeviation((dropLargeWeekly ? counted : rest).filter((b) => perDay.has(b.accountId)), ready);
 
     const onDay = new Map<number, number>();
     for (const i of items) onDay.set(toDay(i.date), (onDay.get(toDay(i.date)) ?? 0) + i.amount);
@@ -529,15 +501,9 @@ export function forecast(input: ForecastInput, options: ForecastOptions = {}): F
     let lowest = start;
     for (let t = 1; t <= FORECAST_DAYS && input.accounts.length > 0; t++) {
         balance += total.perDay + (onDay.get(today + t) ?? 0);
-        const tolerance = weekly === null ? null : toleranceFactor * weekly * Math.sqrt(t / 7);
-        const point = {
-            date: toIso(today + t),
-            balance: Math.round(balance),
-            low: tolerance === null ? null : Math.round(balance - tolerance),
-            high: tolerance === null ? null : Math.round(balance + tolerance),
-        };
+        const point = { date: toIso(today + t), balance: Math.round(balance) };
         points.push(point);
         if (point.balance < lowest.balance) lowest = { date: point.date, balance: point.balance };
     }
-    return { start, points, items, rest: total, weekly, lowest };
+    return { start, points, items, rest: total, lowest };
 }

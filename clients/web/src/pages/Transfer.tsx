@@ -1286,7 +1286,7 @@ function VopDecision({ t, onEdit }: { t: Transfer; onEdit: (d: TransferDraft) =>
                                     })
                                 }
                             >
-                                Mit „{vop.payeeName}“ neu einreichen
+                                Mit diesem Namen neu einreichen
                             </Button>
                         )}
                         <Button className={second ? "btn-danger" : ""} disabled={second && !ack} busy={action.pending} onClick={() => void act(() => call(routes.confirmTransfer, { params: { id: t.id } }))}>
@@ -1314,7 +1314,8 @@ function ApprovalWait({ t }: { t: Transfer }) {
     const cancel = () => void action.run(() => call(routes.cancelTransfer, { params: { id: t.id } }), { topics: ["transfers"] });
     return (
         <>
-            {t.vop && t.vop.result !== "none" && <VopCard t={t} />}
+            {/* A deviation was confirmed in the step before: only a match stays beside the approval */}
+            {t.vop?.result === "match" && <VopCard t={t} />}
             <div className="tan" role="status" aria-live="polite">
                 {decoupled && <Orb />}
                 <h2>{!t.mine ? `Wartet auf die Freigabe durch ${t.createdByName}` : decoupled ? "Bitte in der App freigeben" : "TAN eingeben"}</h2>

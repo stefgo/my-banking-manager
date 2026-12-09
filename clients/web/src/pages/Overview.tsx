@@ -424,7 +424,6 @@ function BalanceCard({ card, fixed }: { card: Card; fixed: boolean }) {
                 <div className="legend">
                     <span><i className="lg-line" />Verlauf</span>
                     {flags && <span><i className="lg-line dashed" />Prognose{flags.withoutRest && " ohne Alltag"}</span>}
-                    {flags?.tolerance && <span><i className="lg-area" />Fehlertoleranz</span>}
                 </div>
             )}
             {flags && forecast && (

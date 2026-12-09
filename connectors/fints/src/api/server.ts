@@ -1,5 +1,7 @@
 // The connector API (shared/src/connector-api.ts) over Fastify. Request bodies carry PINs: they
-// are never logged, and neither are answers with bank data.
+// are never logged, and neither are answers with bank data. Logged are only, as one line each, a
+// payment whose outcome is unknown (step and return code numbers) and an internal error (its class
+// and where in the code it happened).
 
 import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
 import { z } from "zod";
@@ -32,6 +34,8 @@ export interface ApiOptions {
     store?: OperationStore;
     /** For tests: clock and waiting of payments. */
     payments?: PaymentOptions;
+    /** Where the diagnostic lines go (default: stderr). */
+    log?: (line: string) => void;
 }
 
 class ApiError extends Error {
@@ -52,6 +56,7 @@ export function buildApi(o: ApiOptions): { app: FastifyInstance; store: Operatio
     const store = o.store ?? new OperationStore();
     const runner = new JobRunner(store);
     const transport = o.transport ?? ((url: string) => httpTransport(url));
+    const log = o.log ?? ((line: string) => console.error(line));
 
     const product = (): Product => {
         if (!o.productId) throw new ApiError(503, { error: "product_id_missing", message: "Für den Konnektor ist keine FinTS-Produkt-ID eingetragen." });
@@ -82,7 +87,7 @@ export function buildApi(o: ApiOptions): { app: FastifyInstance; store: Operatio
                     const result = await handler({ body, params } as { body: Body<K>; params: Params<K> });
                     return reply.send(result);
                 } catch (e) {
-                    return sendError(reply, e);
+                    return sendError(reply, e, log);
                 }
             },
         });
@@ -235,13 +240,22 @@ const SETUP_TEXT: Record<FintsSetupError["reason"], string> = {
     nothing_to_confirm: "Dieser Vorgang wartet auf die Freigabe, nicht auf eine Bestätigung.",
 };
 
-function sendError(reply: FastifyReply, e: unknown) {
+/** Where an internal error happened: its class and the first frames of its stack, never its message. */
+function internalLine(e: unknown): string {
+    if (!(e instanceof Error)) return `[fints] internal error: ${typeof e}`;
+    const frames = (e.stack ?? "").split("\n").filter((l) => /^\s+at /.test(l)).slice(0, 3).map((l) => l.trim());
+    return `[fints] internal error: ${e.name}${frames.length ? ` ${frames.join(" ")}` : ""}`;
+}
+
+function sendError(reply: FastifyReply, e: unknown, log: (line: string) => void) {
     const bankCodes = (codes: { code: string; text: string }[]) => codes.map((c) => ({ code: c.code, text: c.text }));
     let status = 500;
     let body: ConnectorError = { error: "internal", message: "Interner Fehler im Konnektor." };
     if (e instanceof ApiError) ({ status, body } = e);
-    else if (e instanceof FintsOutcomeUnknownError) [status, body] = [502, { error: "outcome_unknown", message: "Die Antwort der Bank ist nicht angekommen. Ob der Auftrag ausgeführt wurde, ist unbekannt." }];
-    else if (e instanceof FintsOrderChangedError) [status, body] = [409, { error: "order_changed", message: "Der Auftrag wurde inzwischen bei der Bank geändert oder gelöscht. Bitte die Aufträge neu abrufen. Es wurde nichts gesendet." }];
+    else if (e instanceof FintsOutcomeUnknownError) {
+        log(`[fints] payment outcome unknown: step=${e.step}${e.detail ? ` ${e.detail}` : ""}`);
+        [status, body] = [502, { error: "outcome_unknown", message: "Die Antwort der Bank ist nicht angekommen. Ob der Auftrag ausgeführt wurde, ist unbekannt." }];
+    } else if (e instanceof FintsOrderChangedError) [status, body] = [409, { error: "order_changed", message: "Der Auftrag wurde inzwischen bei der Bank geändert oder gelöscht. Bitte die Aufträge neu abrufen. Es wurde nichts gesendet." }];
     else if (e instanceof FintsPinError) [status, body] = [422, { error: "pin_wrong", message: "Die Bank hat die PIN abgelehnt oder den Zugang gesperrt.", bankCodes: bankCodes(e.codes) }];
     else if (e instanceof FintsBankError) [status, body] = [422, { error: "bank_error", message: e.message, bankCodes: bankCodes(e.codes) }];
     else if (e instanceof FintsNotSupportedError) [status, body] = [422, { error: "not_supported", message: e.message }];
@@ -251,5 +265,6 @@ function sendError(reply: FastifyReply, e: unknown) {
         else if (e.kind === "network") [status, body] = [502, { error: "unreachable", message: "Die Bank ist nicht erreichbar." }];
         else [status, body] = [502, { error: "bank_answer_invalid", message: e.message }];
     } else if (e instanceof FintsSyntaxError) [status, body] = [502, { error: "bank_answer_invalid", message: "Die Antwort der Bank ist nicht lesbar." }];
+    else log(internalLine(e));
     return reply.status(status).send(body);
 }

@@ -10,6 +10,7 @@ import { camtFormats } from "../segments/jobs.js";
 import { deleteNeedsData, orderRules } from "../segments/orders.js";
 import { vopParameters } from "../segments/payments.js";
 import { httpTransport } from "../transport/http.js";
+import { text } from "../syntax/formats.js";
 
 const [blz, url] = process.argv.slice(2);
 const productId = process.env.MBM_FINTS_PRODUCT_ID?.trim();
@@ -29,7 +30,7 @@ if (!bpd) {
 const versions = (id: string) => (bpd.jobs[id] ?? []).map((j) => j.version).join(",") || "–";
 console.log(`\n${bpd.bankName} (BLZ ${bpd.blz}), BPD version ${bpd.version}, HBCI ${bpd.hbciVersions.join(",")}, PIN/TAN ${bpd.pinTan ? "yes" : "no"}`);
 console.log("\nJobs we use (versions offered):");
-for (const id of ["HKTAN", "HKTAB", "HKSPA", "HKSAL", "HKKAZ", "HKCAZ", "HKKKU", "DKKKU", "HKCCS", "HKIPZ", "HKVPP", "HKCDB", "HKCDE", "HKCDN", "HKCDL", "HKCSE", "HKCSA", "HKCSB", "HKCSL"]) {
+for (const id of ["HKTAN", "HKTAB", "HKSPA", "HKSAL", "HKKAZ", "HKCAZ", "HKKKU", "DKKKU", "HKCCS", "HKIPZ", "HKVPP", "HKVPA", "HKCDB", "HKCDE", "HKCDN", "HKCDL", "HKCSE", "HKCSA", "HKCSB", "HKCSL"]) {
     console.log(`  ${id.padEnd(6)} ${versions(id).padEnd(8)} ${bpd.pinTan?.tanRequired[id] === undefined ? "" : bpd.pinTan.tanRequired[id] ? "TAN" : "no TAN"}`);
 }
 const caz = bpd.jobs.HKCAZ?.at(-1);
@@ -53,6 +54,14 @@ const rhythm = (r: { months: number[]; monthDays: number[]; weeks: number[]; wee
     `every ${r.months.join("/") || "–"} months on days ${r.monthDays.join(",") || "–"}; every ${r.weeks.join("/") || "–"} weeks on weekdays ${r.weekDays.join(",") || "–"}`;
 console.log("\nAs MBM reads them:");
 console.log("  Verification of payee for:", vopParameters(bpd)?.jobs.join(", ") || "–");
+// HIVPPS v1 field by field (Messages – VoP): above all whether the bank delivers the
+// result at once or piece by piece, then MBM asks again with the polling ID
+const vpp = bpd.jobs.HKVPP?.find((j) => j.version === 1)?.params[0];
+if (vpp) {
+    const fields = ["max. transactions", "explanation structured", "delivery of the result (Art der Lieferung)", "bulk payments in one job", "number of entries may be given"];
+    fields.forEach((name, i) => console.log(`    ${name}: ${text(vpp, i) || "–"}`));
+    console.log(`    other values (formats, jobs): ${vpp.slice(fields.length).map((_, i) => text(vpp, fields.length + i)).filter(Boolean).join(", ") || "–"}`);
+}
 if (rules?.scheduled) console.log(`  Scheduled transfer: ${rules.scheduled.minDays}–${rules.scheduled.maxDays} days ahead`);
 if (rules?.scheduledChange) console.log(`  Change of a scheduled transfer: ${rules.scheduledChange.minDays}–${rules.scheduledChange.maxDays} days ahead`);
 if (rules?.standing) console.log(`  Standing order: first run ${rules.standing.minDays}–${rules.standing.maxDays} days ahead, ${rhythm(rules.standing)}`);

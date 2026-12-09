@@ -43,19 +43,42 @@ export function throwIfErrors(errors: ReturnCode[]): void {
 }
 
 /**
- * A payment was sent, but its answer was lost (connection, timeout, unreadable answer): the bank
- * may or may not have executed it. Never retried; the user checks the bookings.
+ * Where a payment's outcome became unknown, for the log:
+ *   send            the answer to the message with the payment was lost
+ *   vop_poll        the answer to a VoP poll (HKVPP with polling ID) was lost
+ *   after_poll      the last poll answer looks like an accepted payment
+ *   confirm_send    the answer to HKVPA with the payment, after the user confirmed, was lost
+ *   after_confirm   that answer neither asks for an approval nor accepts the payment
+ *   no_vop          without VoP: the answer neither asks for an approval nor accepts the payment
+ *   deletion        the answer to a deletion neither asks for an approval nor accepts it
+ *   approval        an error while the approval ran (TAN, status query) or after it
+ */
+export type OutcomeUnknownStep = "send" | "vop_poll" | "after_poll" | "confirm_send" | "after_confirm" | "no_vop" | "deletion" | "approval";
+
+/**
+ * A payment was sent, but its answer was lost (connection, timeout, unreadable answer) or does not
+ * say what happened: the bank may or may not have executed it. Never retried; the user checks the
+ * bookings. `detail` is for the log only: return code numbers and error kinds, never bank data.
  */
 export class FintsOutcomeUnknownError extends Error {
-    constructor() {
+    constructor(
+        readonly step: OutcomeUnknownStep,
+        readonly detail = "",
+    ) {
         super("The bank's answer to a payment was lost");
         this.name = "FintsOutcomeUnknownError";
     }
 }
 
+/** What went wrong, for the log: the error's class and, for the transport, its kind. Never its message. */
+export function errorKind(e: unknown): string {
+    if (e instanceof FintsTransportError) return `transport:${e.kind}${e.status ? `:${e.status}` : ""}`;
+    return e instanceof Error ? e.name : typeof e;
+}
+
 /** For payments: a lost or unreadable answer becomes "outcome unknown"; anything else stays. */
-export function lostAnswer(e: unknown): unknown {
-    return e instanceof FintsTransportError || e instanceof FintsSyntaxError ? new FintsOutcomeUnknownError() : e;
+export function lostAnswer(e: unknown, step: OutcomeUnknownStep = "send"): unknown {
+    return e instanceof FintsTransportError || e instanceof FintsSyntaxError ? new FintsOutcomeUnknownError(step, errorKind(e)) : e;
 }
 
 /**

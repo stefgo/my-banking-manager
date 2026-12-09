@@ -50,7 +50,7 @@ describe("GET /api/stats/forecast", () => {
         expect(brief(f)).toEqual(["2026-11-24 -2500 Später booking"]);
         expect(f.points.map((p) => p.date)).toEqual(Array.from({ length: 30 }, (_, i) => addDaysIso(TODAY, i + 1)));
         expect(f.lowest).toEqual({ date: "2026-11-24", balance: 96500 });
-        expect(f).toMatchObject({ weekly: null, asOf: null, rest: { perDay: 0, total: 0, missing: [giro] } });
+        expect(f).toMatchObject({ asOf: null, rest: { perDay: 0, total: 0, missing: [giro] } });
     });
 
     it("leaves out settled bookings and their settling bookings", async () => {
@@ -145,15 +145,13 @@ describe("GET /api/stats/forecast", () => {
         expect(brief(await forecast())).toEqual(["2026-11-18 -1000 P1 transfer"]);
     });
 
-    it("works out the rest, the tolerance and how old the fetch is", async () => {
+    it("works out the rest and how old the fetch is", async () => {
         const giro = await account("Giro");
         for (let i = 0; i < 400; i += 2) book(giro, addDaysIso(TODAY, -i), i % 14 < 8 ? -3000 : -1000, `Markt ${i}`, { counterparty_name: "Markt" });
         const f = await forecast();
         expect(f.items).toEqual([]);
         expect(f.rest.perDay).toBeLessThan(-900);
         expect(f.rest.pastYear).not.toBeNull();
-        expect(f.weekly).toBeGreaterThan(0);
-        expect(f.points.every((p) => p.low! < p.balance && p.high! > p.balance)).toBe(true);
         expect(f.points.at(-1)!.balance).toBeCloseTo(f.start.balance + f.rest.total, -1);
 
         // As a bank account, fetched four days ago: these days are made up for

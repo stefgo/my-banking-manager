@@ -18,8 +18,25 @@ Nothing inside an HTML comment is published.
   oder eine Gruppe dazu oder wieder heraus, der Kontofilter in der Ansicht einer Kategorie nimmt mehrere.
   Der Kopf zeigt dann den Saldo aller gewählten Konten, „Abrufen“ ruft ihre Bankkonten ab.
 
-### Verbessert
+### Geändert
 
-- **Fehlertoleranz der Prognose:** Die beiden Linien um die Prognose liegen enger. Große Einzelumsätze wie
-  ein Autokauf machen sie nicht mehr ein Jahr lang breit, und der Bereich trifft wie gedacht etwa vier von
-  fünf Tagen statt fast alle.
+- **„Ausgang unbekannt“ nachvollziehbar:** Endet eine Überweisung oder ein Auftrag mit „Ausgang
+  unbekannt“, schreiben Konnektor und Server jetzt eine Zeile ins Log: an welcher Stelle (etwa bei der
+  Empfängerüberprüfung oder der Freigabe) und welche Rückmeldecodes die Bank geschickt hat, ohne
+  Namen, IBAN oder Beträge. `bank-info` zeigt die Parameter der Empfängerüberprüfung einzeln.
+
+- **Prognose ohne Fehlertoleranz:** Die beiden gestrichelten Linien um die Prognose und der Abschnitt
+  „Fehlertoleranz“ unter „So entsteht die Prognose“ entfallen. Die Prognose zeigt nur noch den erwarteten
+  Saldo.
+
+### Behoben
+
+- **Überweisungen bei der Sparkasse endeten mit „Ausgang unbekannt“:** Liefert die Bank das Ergebnis
+  der Empfängerüberprüfung erst auf Nachfrage, wie die Sparkasse, brach MBM nach der Nachfrage ab,
+  statt die Überweisung zur Freigabe zu senden. Ausgeführt wurde dabei nichts. Jetzt geht es weiter:
+  Weicht der Name ab, fragt MBM dich zuerst, dann kommt die Freigabe in der App.
+- **Button „Mit diesem Namen neu einreichen“:** Bei „Name passt fast“ nennt der Button den Namen der
+  Bank nicht mehr, er steht schon im Text darüber. Bei langen Namen wurde der Button sonst viel zu breit.
+- **Bestätigte Abweichung beim Freigeben ausgeblendet:** Hast du „Name passt fast“, „Name passt nicht“ oder
+  „Name konnte nicht geprüft werden“ bestätigt, zeigt der Schritt „Freigeben“ den Hinweis nicht noch einmal.
+  „Name passt“ bleibt neben der Freigabe stehen. In den Details der Überweisung steht das Ergebnis weiter.

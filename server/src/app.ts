@@ -49,7 +49,7 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
     } as AppContext;
     await ctx.connectors.start(logger);
     ctx.sync = new SyncManager(ctx, config.bankPollMs);
-    ctx.transfers = new TransferManager(ctx, { pollMs: config.bankPollMs });
+    ctx.transfers = new TransferManager(ctx, { pollMs: config.bankPollMs, log: logger });
     // Transfers that were waiting when the server stopped end as cancelled or unknown
     vault.onOpen((db) => ctx.transfers.recover(db));
     ctx.reauth = new Reauth(vault, events, (reply) => reply.clearCookie(SESSION_COOKIE, { path: "/" }));

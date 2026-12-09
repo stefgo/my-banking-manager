@@ -13635,25 +13635,11 @@ paths:
                           type: integer
                           minimum: -9007199254740991
                           maximum: 9007199254740991
-                        low:
-                          anyOf:
-                            - type: integer
-                              minimum: -9007199254740991
-                              maximum: 9007199254740991
-                            - type: "null"
-                        high:
-                          anyOf:
-                            - type: integer
-                              minimum: -9007199254740991
-                              maximum: 9007199254740991
-                            - type: "null"
                       required:
                         - date
                         - balance
-                        - low
-                        - high
                       additionalProperties: false
-                    description: One per day after today; low and high are the tolerance, null with less than 13 weeks of bookings. Empty without an open account
+                    description: One per day after today. Empty without an open account
                   items:
                     type: array
                     items:
@@ -13735,13 +13721,6 @@ paths:
                       - missing
                     additionalProperties: false
                     description: Everything else, as an amount per day
-                  weekly:
-                    anyOf:
-                      - type: integer
-                        minimum: -9007199254740991
-                        maximum: 9007199254740991
-                      - type: "null"
-                    description: How much the rest differs from week to week; the tolerance follows from it
                   lowest:
                     type: object
                     properties:
@@ -13765,7 +13744,6 @@ paths:
                   - points
                   - items
                   - rest
-                  - weekly
                   - lowest
                   - asOf
                 additionalProperties: false

@@ -185,6 +185,18 @@ describe("transfers", () => {
         expect((await api("POST", `/api/transfers/${body.id}/cancel`)).status).toBe(409);
     });
 
+    it("logs where an outcome became unknown, without bank data", async () => {
+        const warned: { obj: Record<string, unknown>; msg: string }[] = [];
+        const log = { warn: (obj: Record<string, unknown>, msg: string) => warned.push({ obj, msg }) };
+        t.ctx.transfers = new TransferManager(t.ctx, { pollMs: 20, log: log as never });
+        const { giro } = await setUpAccess();
+        fc.on("transfer", () => ({ status: "approval", operationId: "00000000-0000-4000-8000-000000000004", challenge: decoupled, vop: MATCH }));
+        fc.on("operation", () => ({ status: 502, json: { error: "outcome_unknown", message: "lost" } }));
+        const { body } = await api<T>("POST", "/api/transfers", request(giro));
+        await waitFor(body.id, (x) => x.status === "unknown");
+        expect(warned).toEqual([{ obj: { transferId: body.id, execution: "now", step: "awaiting_tan", cause: "connector:outcome_unknown" }, msg: "transfer outcome unknown" }]);
+    });
+
     it("ends as unknown when the answer is lost, and as executed once the booking arrives", async () => {
         const { giro } = await setUpAccess();
         fc.on("transfer", () => ({ status: "approval", operationId: "00000000-0000-4000-8000-000000000004", challenge: decoupled, vop: MATCH }));

@@ -6,8 +6,10 @@
 //     challenge (0030/3955)       name matches: approve; HKVPA goes along unless the bank sent 3091
 //     3076, payment accepted      the bank needs no approval: done
 //     HIVPP with polling ID       ask again with HKVPP alone until the result is complete, then
-//                                 as above; looks the last answer like an accepted payment
-//                                 (3076, 0020): outcome unknown, never sent again
+//                                 as above; the bank waits for HKVPA (3090/3945): as below, even
+//                                 with a 3076 for the poll's HKTAN (Sparkasse); otherwise, looks
+//                                 the last answer like an accepted payment (3076, 0020): outcome
+//                                 unknown, never sent again
 //     otherwise (3090/3945)       the user confirms, then HKVPA + payment + HKTAN → approve
 // Nothing is ever sent twice on its own. Once the payment is on its way, a lost answer means
 // "outcome unknown".
@@ -19,8 +21,9 @@ import {
     type ExpectedScheduledTransfer, type ExpectedStandingOrder, type OrderWriteData, type ScheduledTransferWrite, type StandingOrderWrite, type TransferData, type VopResult,
 } from "@mbm/shared";
 import type { BankMessage } from "../message/read.js";
-import { FintsBankError, FintsOrderChangedError, FintsOutcomeUnknownError, lostAnswer } from "../dialog/errors.js";
+import { FintsBankError, FintsOrderChangedError, FintsOutcomeUnknownError, lostAnswer, type OutcomeUnknownStep } from "../dialog/errors.js";
 import type { JobIo } from "../operations/runner.js";
+import { returnCodes } from "../segments/common.js";
 import { buildPain001, pickPainFormat, type PaymentOrder } from "../formats/pain001.js";
 import { parsePain002 } from "../formats/pain002.js";
 import {
@@ -73,12 +76,18 @@ function vopOf(h: Hivpp | null, structured: boolean, submittedName: string): Con
 const accepted = (m: BankMessage, ref: number | undefined): boolean =>
     !m.hasCode("3945") && (m.hasCode("3076") || (ref !== undefined && m.segmentCodes(ref).some((c) => c.code === "0010" || c.code === "0020")));
 
+/** The bank holds the payment until HKVPA comes with it (Messages – VoP: 3090, 3945). */
+const waitsForVopConfirmation = (m: BankMessage): boolean => m.hasCode("3090") || m.hasCode("3945");
+
 /**
  * The answer to a VoP poll (HKVPP, perhaps HKTAN) looks like an accepted payment: no SCA needed
- * (3076), or a success code for a segment other than HKVPP. `numbers[0]` is HKVPP.
+ * (3076), or a success code for a segment other than HKVPP. `numbers[0]` is HKVPP. Not if the bank
+ * says it waits for the confirmation of the result (3090 "check the result", 3945 "no approval
+ * without it"): then the payment is held, and a 3076 refers to the poll itself. The Sparkasse
+ * answers a poll like that: 3090 and 3094 for HKVPP, 3076 for HKTAN.
  */
 const acceptedAfterPoll = (m: BankMessage, numbers: number[]): boolean =>
-    m.hasCode("3076") || numbers.slice(1).some((n) => m.segmentCodes(n).some((c) => c.code === "0010" || c.code === "0020"));
+    !waitsForVopConfirmation(m) && (m.hasCode("3076") || numbers.slice(1).some((n) => m.segmentCodes(n).some((c) => c.code === "0010" || c.code === "0020")));
 
 /**
  * What the bank said about the payment, for the user; codes about the approval are left out, and
@@ -139,31 +148,52 @@ function newOrderFormat(state: FintsState, job: ReturnType<typeof requireJob>): 
 }
 
 /** From the first message with the payment on, a lost answer leaves the outcome open. */
-async function exchangeOrder(io: JobIo, jobId: string, segments: SegmentInput[]) {
+async function exchangeOrder(io: JobIo, jobId: string, segments: SegmentInput[], step: OutcomeUnknownStep = "send") {
     try {
         return await io.exchange(segments, { scaFor: jobId });
     } catch (e) {
-        throw lostAnswer(e);
+        throw lostAnswer(e, step);
     }
 }
+
+/**
+ * The return codes of an answer for the log: numbers only, by the segment they refer to, e.g.
+ * "HIRMG=0010 HKVPP=0020 HKTAN=3076". Never their texts or parameters. A segment number past
+ * `sent` is the HKTAN the dialog added.
+ */
+export function codesOf(m: BankMessage, sent: SegmentInput[], numbers: number[]): string {
+    const name = (ref: number | undefined) => {
+        const i = ref === undefined ? -1 : numbers.indexOf(ref);
+        return i < 0 ? `S${ref ?? "?"}` : (sent[i]?.id ?? "HKTAN");
+    };
+    const parts = [];
+    const global = m.globalCodes.map((c) => c.code);
+    if (global.length) parts.push(`HIRMG=${global.join(",")}`);
+    for (const s of m.findAll("HIRMS")) parts.push(`${name(s.ref)}=${returnCodes(s).map((c) => c.code).join(",")}`);
+    return parts.join(" ") || "no codes";
+}
+
+/** "Outcome unknown" at `step`, with the codes of the answer that left it open. */
+const unclearAt = (step: OutcomeUnknownStep, r: { message: BankMessage; numbers: number[] }, sent: SegmentInput[], extra = "") =>
+    new FintsOutcomeUnknownError(step, [codesOf(r.message, sent, r.numbers), extra].filter(Boolean).join(" "));
 
 /**
  * Sends a payment job – a transfer or an order that pays – with the verification of payee where
  * the bank asks for it, until the bank's final answer is there (see the flow at the top).
  */
 async function sendPayment(io: JobIo, state: FintsState, jobId: string, payment: SegmentInput, payeeName: string, o: PaymentOptions): Promise<{ message: BankMessage; vop: ConnectorVop }> {
-    const exchange = (segments: SegmentInput[]) => exchangeOrder(io, jobId, segments);
-    const unclear = () => new FintsOutcomeUnknownError();
+    const exchange = (segments: SegmentInput[], step?: OutcomeUnknownStep) => exchangeOrder(io, jobId, segments, step);
 
     const vopParams = vopParameters(state.bpd);
     if (!vopParams || !vopParams.jobs.includes(jobId)) {
         const r = await exchange([payment]);
         if (r.kind === "challenge") return { message: await io.approve(r, { vop: NO_VOP }), vop: NO_VOP };
         if (accepted(r.message, r.numbers[0])) return { message: r.message, vop: NO_VOP };
-        throw unclear();
+        throw unclearAt("no_vop", r, [payment]);
     }
 
-    let r = await exchange([hkvpp(vopParams.formats), payment]);
+    let sent = [hkvpp(vopParams.formats), payment];
+    let r = await exchange(sent);
     const paymentRef = r.numbers[1];
     const hivppOf = (m: BankMessage) => {
         const s = m.find("HIVPP");
@@ -175,15 +205,16 @@ async function sendPayment(io: JobIo, state: FintsState, jobId: string, payment:
     // The result comes later: ask again with the polling ID until the bank sends the VOP-ID
     const sleep = o.sleep ?? ((ms: number) => new Promise((res) => setTimeout(res, ms)));
     const until = Date.now() + VOP_POLL_BUDGET_MS;
-    let polled = false;
+    let polls = 0;
     while (r.kind === "done" && hivpp && !hivpp.vopId && hivpp.pollingId) {
         if (Date.now() >= until) {
             throw new FintsBankError([{ code: "9999", ref: "", text: "Die Bank hat das Ergebnis der Empfängerüberprüfung nicht rechtzeitig geliefert. Der Auftrag wurde nicht ausgeführt.", params: [] }]);
         }
         await sleep(Math.min(Math.max(hivpp.waitSeconds ?? 2, 1), 10) * 1000);
         const touchdown = r.message.segmentCodes().find((c) => c.code === "3040")?.params[0] ?? null;
-        r = await exchange([hkvpp(vopParams.formats, hivpp.pollingId, touchdown)]);
-        polled = true;
+        sent = [hkvpp(vopParams.formats, hivpp.pollingId, touchdown)];
+        r = await exchange(sent, "vop_poll");
+        polls++;
         const next = hivppOf(r.message);
         if (!next) break;
         hivpp = next;
@@ -196,20 +227,21 @@ async function sendPayment(io: JobIo, state: FintsState, jobId: string, payment:
         const followUp = r.message.hasCode("3091") ? [] : [hkvpa(vopId)];
         return { message: await io.approve(r, { vop, followUp }), vop };
     }
-    if (polled) {
+    if (polls) {
         // The poll did not carry the payment: whether a sign of acceptance there means the bank
         // executed the payment it holds is open. Sending it again could pay twice.
-        if (acceptedAfterPoll(r.message, r.numbers)) throw unclear();
+        if (acceptedAfterPoll(r.message, r.numbers)) throw unclearAt("after_poll", r, sent, `polls=${polls} vopId=${hivpp?.vopId ? "yes" : "no"}`);
     } else if (accepted(r.message, paymentRef)) {
         return { message: r.message, vop };
     }
 
     // Differing name (or the bank wants HKVPA anyway): the user decides; a match after polling goes on
     if (vop.result !== "match") await io.confirm(vop);
-    const again = await exchange([hkvpa(vopId), payment]);
+    const resend = [hkvpa(vopId), payment];
+    const again = await exchange(resend, "confirm_send");
     if (again.kind === "challenge") return { message: await io.approve(again, { vop }), vop };
     if (accepted(again.message, again.numbers[1])) return { message: again.message, vop };
-    throw unclear();
+    throw unclearAt("after_confirm", again, resend, `polls=${polls} vopId=${hivpp?.vopId ? "yes" : "no"}`);
 }
 
 export async function submitTransfer(io: JobIo, state: FintsState, blz: string, account: ConnectorAccountRef, t: ConnectorTransfer, o: PaymentOptions = {}): Promise<TransferData> {
@@ -270,7 +302,7 @@ function listedFormat(l: Listed<unknown>): string {
 async function sendDeletion(io: JobIo, jobId: string, segment: SegmentInput): Promise<OrderWriteData> {
     const r = await exchangeOrder(io, jobId, [segment]);
     const message = r.kind === "challenge" ? await io.approve(r, { vop: NO_VOP }) : accepted(r.message, r.numbers[0]) ? r.message : null;
-    if (!message) throw new FintsOutcomeUnknownError();
+    if (!message) throw unclearAt("deletion", r, [segment]);
     return orderResultOf(message, NO_VOP, null);
 }
 
