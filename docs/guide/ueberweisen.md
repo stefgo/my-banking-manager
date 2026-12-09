@@ -8,6 +8,11 @@ eigene Bank-Anmeldung das erlaubt.
 
 *Der Verlauf zeigt die Überweisungen aller Benutzer mit Status, Konto und wer sie gestartet hat. Auch angelegte, geänderte und gelöschte Aufträge stehen hier, mit ihrer Art.*
 
+Der Verlauf zeigt zuerst die 20 neuesten Einträge; **Mehr laden** holt jeweils 50 ältere dazu.
+Ein Klick auf einen Eintrag öffnet seine Details. Bei einem abgeschlossenen Eintrag entfernt
+**Aus Verlauf löschen** ihn aus dem Verlauf. Bei der Bank ändert sich dabei nichts. Laufende
+Überweisungen lassen sich nicht löschen.
+
 ## Eine Überweisung in drei Schritten
 
 ![Das Formular einer neuen Überweisung](../assets/screenshots/ueberweisung-formular-dark.png)
@@ -16,11 +21,9 @@ eigene Bank-Anmeldung das erlaubt.
 
 1. **Erfassen:** Konto wählen, Empfänger und IBAN eingeben oder einen der letzten Empfänger
    antippen, Betrag und Verwendungszweck. MBM prüft die IBAN sofort und nennt die Bank dazu.
-   **Echtzeitüberweisung** schaltest du ein, wenn das Geld in Sekunden ankommen soll und die Bank
-   das anbietet.
-   Unter **Ausführung** wählst du **Sofort**, **Am Datum** (Terminüberweisung) oder
-   **Regelmäßig** (Dauerauftrag), soweit deine Bank es für das Konto anbietet; mehr dazu unter
-   [Aufträge](auftraege.md).
+   Unter **Ausführung** wählst du **Sofort**, **Echtzeit** (das Geld kommt in Sekunden an, auch am
+   Wochenende), **Am Datum** (Terminüberweisung) oder **Regelmäßig** (Dauerauftrag), soweit deine
+   Bank es für das Konto anbietet; mehr dazu unter [Aufträge](auftraege.md).
 2. **Prüfen:** Die Bank gleicht den Namen des Empfängers mit dem Konto ab
    (**Empfängerüberprüfung**). Passt er, geht es weiter. Weicht er ab, zeigt MBM den Namen, den
    die Bank kennt, und du entscheidest, ob du trotzdem überweist.

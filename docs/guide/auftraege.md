@@ -35,7 +35,7 @@ Bank und ruft danach ihre Liste neu ab.
 - **Am Datum (Terminüberweisung):** ein Tag in der Zukunft, so weit voraus, wie deine Bank es
   zulässt (bei vielen Sparkassen bis zu 360 Tage). Fällt er auf ein Wochenende oder einen
   Feiertag, nennt MBM den Bankarbeitstag, an dem die Bank voraussichtlich ausführt.
-- **Echtzeitüberweisung** gibt es nur bei „Sofort“.
+- **Echtzeit** ist eine Überweisung, die in Sekunden ankommt; als Auftrag gibt es sie nicht.
 
 Dann geht es wie bei einer Überweisung weiter: **Prüfen** mit Empfängerüberprüfung, wo deine Bank
 sie verlangt, und **Freigeben** in der Banking-App.
