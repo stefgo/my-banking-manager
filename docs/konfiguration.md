@@ -109,5 +109,10 @@ profileDefaults:
 Container, `fints` bei zweien) lässt ihn den Aufbau jeder Nachricht an die Bank ins Log schreiben,
 ohne Inhalte. Das hilft, wenn eine Bank sich anders verhält als erwartet.
 
+Endet eine Überweisung als „Ausgang unbekannt“, steht auch ohne diese Einstellung je eine Zeile im
+Log, beim Konnektor mit `payment outcome unknown`, beim Server mit `transfer outcome unknown`. Sie
+nennt, an welcher Stelle der Ausgang offen blieb, und die Nummern der Rückmeldungen der Bank, nie
+Namen, IBAN oder Beträge. Diese Zeilen helfen bei einer Fehlermeldung.
+
 Alle Einzelheiten zu Verschlüsselung, Anmeldung, Netz und Konnektor stehen unter
 [Technische Details](operations.md).

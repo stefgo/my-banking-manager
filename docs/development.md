@@ -58,6 +58,22 @@ dann Konnektor neu starten) zu jeder Nachricht eine Zeile auf stderr: Segmente m
 Rückmeldecodes und die Form der UPD (Anzahl Konten, ob Kontonummer/IBAN vorhanden). Inhalte wie
 Namen, Nummern, Beträge oder Rückmeldetexte erscheinen nicht.
 
+Auch ohne Trace landet im Log je eine Zeile, wenn eine Zahlung als „Ausgang unbekannt“ endet:
+
+- Der **Konnektor** schreibt auf stderr den Schritt und die Rückmeldecodes der letzten Antwort, etwa
+  `[fints] payment outcome unknown: step=after_poll HIRMG=0010 HKVPP=3094 HKTAN=3076 polls=1 vopId=yes`.
+  Die Schritte (`OutcomeUnknownStep` in `dialog/errors.ts`) sind `send`, `vop_poll`, `after_poll`,
+  `confirm_send`, `after_confirm`, `no_vop`, `deletion` und `approval`. Bei einer verlorenen Antwort
+  steht statt der Codes die Art des Fehlers, etwa `transport:timeout`.
+- Ein **interner Fehler** des Konnektors kommt als `[fints] internal error:` mit Fehlerklasse und den
+  ersten Stellen im Code, nie mit der Fehlermeldung.
+- Der **Server** warnt mit `transfer outcome unknown`, der ID der Überweisung, ihrem letzten Zustand
+  (`step`) und der Ursache (`cause`, etwa `connector:outcome_unknown`).
+
+Namen, IBAN, Beträge und Rückmeldetexte stehen darin nie. `bank-info` zeigt die Parameter der
+Empfängerüberprüfung (HIVPPS) einzeln, darunter die Art der Lieferung, an der sich zeigt, ob die
+Bank das Ergebnis erst auf Nachfrage liefert.
+
 Was die Bank zu einem Umsatz geliefert hat, gibt jeder Konnektor in `raw` mit (`ConnectorRaw`:
 `format` und `data`; `fints`: `mt940`, `camt`, `kku`; `enablebanking`: der Umsatz der API). Der
 Server legt es unverändert in `transactions.raw` ab, beim CSV-Import die Zeile der Datei
@@ -481,8 +497,10 @@ endet sie als `unknown` („Ausgang unbekannt“).
   - `jobs/payments.ts` folgt den Rückmeldecodes (Messages – VoP, E.8.1): Challenge → Freigabe
     (HKVPA mit jedem HKTAN, außer die Bank meldet 3091); 3090/3945 → der Vorgang hält an
     (`status: "confirm"`), nach `POST /v1/operations/{id}/confirm` gehen HKVPA, derselbe Auftrag und
-    HKTAN an die Bank; Polling-ID → HKVPP allein, bis das Ergebnis vollständig ist. Sieht die
-    letzte Antwort darauf wie eine angenommene Zahlung aus (3076, 0010/0020), endet sie als
+    HKTAN an die Bank; Polling-ID → HKVPP allein, bis das Ergebnis vollständig ist. Meldet die
+    letzte Antwort darauf 3090 oder 3945, wartet die Bank auf HKVPA: Es geht weiter wie ohne
+    Nachfrage, auch wenn sie zum HKTAN der Nachfrage 3076 sagt (so antwortet die Sparkasse). Sieht
+    die letzte Antwort sonst wie eine angenommene Zahlung aus (3076, 0010/0020), endet sie als
     `outcome_unknown`: Ob die Bank den gehaltenen Auftrag ausgeführt hat, ist offen, und erneut
     senden könnte doppelt zahlen.
   - Ab der ersten Nachricht mit dem Auftrag wird eine verlorene oder unlesbare Antwort zum Fehler
@@ -503,7 +521,8 @@ endet sie als `unknown` („Ausgang unbekannt“).
   und das Löschen ihrer Bankverbindung ab.
   Hängende Vorgänge schließt `recover` beim Öffnen der Datenbank ab. Jede Überweisung bekommt eine
   eigene End-to-End-ID (`MBM-…`); daran ordnet der Abruf die Buchung zu (`linkBookedTransfers`), und
-  ein „Ausgang unbekannt“ wird dann zu „ausgeführt“ (mit Empfänger und Aktivitätseintrag).
+  ein „Ausgang unbekannt“ wird dann zu „ausgeführt“ (mit Empfänger und Aktivitätseintrag). Wo
+  der Ausgang offen blieb, steht im Log (siehe Diagnose oben).
   Ausgeführte Empfänger landen in `payees`.
 - **Web-Client:** Seite `pages/Transfer.tsx`: Kopf wie bei Aufträgen, darunter der Verlauf; eine
   neue Überweisung öffnet sich als Dialog (Erfassen → Prüfen → Freigeben, Empfänger). Ein Klick

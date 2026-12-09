@@ -117,10 +117,13 @@ const MONTH_DAYS = Array.from({ length: 30 }, (_, i) => String(i + 1).padStart(2
  * How the bank answers a payment. `vop`: the verification of payee – match (with 3091), match
  * that wants HKVPA with the approval, close/no match/not applicable (3090 + 3945), a close match as
  * pain.002, a result that needs polling (also one whose last answer says 3076 to the HKTAN of the
- * poll), a small amount without any approval, or no VoP at all.
+ * poll), a small amount without any approval, or no VoP at all. `polling_3090` and
+ * `polling_3090_close` answer like a Sparkasse (trace of 2026-12-09): 3093/3040 for HKVPP and 3945
+ * for HKTAN, then for the poll 3090/3094 with the result (match or close match) and 3076 for its
+ * HKTAN; the payment goes out with HKVPA + payment + HKTAN.
  */
 export interface PaymentScript {
-    vop?: "match" | "match_vpa" | "close" | "no_match" | "not_applicable" | "pain002_close" | "polling" | "polling_3076" | "bagatelle" | "off";
+    vop?: "match" | "match_vpa" | "close" | "no_match" | "not_applicable" | "pain002_close" | "polling" | "polling_3076" | "polling_3090" | "polling_3090_close" | "bagatelle" | "off";
     /** The bank refuses the payment with this code once it would execute it. */
     reject?: [string, string];
     /** The connection drops on the answer that executes the payment (the payment is executed). */
@@ -405,14 +408,25 @@ export async function startPersonalBank(o: PersonalBankOptions = {}): Promise<Pe
                 ref: vpp.number,
                 elements: [o2.id ? Buffer.from(SIM_VOP_ID) : "", "", o2.polling ? Buffer.from("POLL-1") : "", o2.report ? PAIN002_V10 : "", o2.report ? Buffer.from(o2.report) : "", o2.single ?? "", o2.single?.[4] === "RCVC" || o2.polling ? "" : "<p>Der Name weicht ab.</p><b>Bitte prüfen.</b>", o2.polling ? 0 : ""],
             });
+            const sparkasse = vopMode === "polling_3090" || vopMode === "polling_3090_close";
+            const noChallenge = (ref: number) => ({ id: "HITAN", version: 7, ref, elements: ["4", "", "noref", "nochallenge"] });
+            if (!payment && sparkasse) {
+                // Polling: the final result; the bank waits for HKVPA, the poll itself needs no SCA
+                const close = vopMode === "polling_3090_close";
+                out.push({ id: "HIRMS", version: 2, ref: vpp.number, elements: [["3090", "", "Ergebnis Namensabgleich prüfen."], ["3094", "", "Namensabgleich ist komplett."]] });
+                out.push(hivpp({ id: true, single: close ? single("RVMC", SIM_BANK_PAYEE_NAME) : single("RCVC") }));
+                if (t !== undefined) out.push(ok(t, "3076", "Keine starke Authentifizierung erforderlich."), noChallenge(t));
+                return out;
+            }
             if (!payment) {
                 // Polling: the final result, a match
                 out.push({ id: "HIRMS", version: 2, ref: vpp.number, elements: [["3094", "", "Namensabgleich ist komplett."]] }, hivpp({ id: true, single: single("RCVC") }));
                 if (vopMode === "polling_3076" && t !== undefined) out.push(ok(t, "3076", "Keine starke Authentifizierung erforderlich."));
                 return out;
             }
-            if (vopMode === "polling" || vopMode === "polling_3076") {
+            if (vopMode === "polling" || vopMode === "polling_3076" || sparkasse) {
                 out.push({ id: "HIRMS", version: 2, ref: vpp.number, elements: [["3093", "", "Namensabgleich ist noch in Bearbeitung."], ["3040", "", "Es liegen weitere Informationen vor.", "VOPTD"]] }, hivpp({ polling: true }));
+                if (sparkasse && t !== undefined) out.push({ id: "HIRMS", version: 2, ref: t, elements: [["3945", "", "Freigabe ohne VOP-Bestätigung nicht möglich."]] }, noChallenge(t));
                 return out;
             }
             if (vopMode === "bagatelle") {
