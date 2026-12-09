@@ -14,8 +14,8 @@ const YEAR = 365;
 const MIN_HISTORY = 91;
 const TOLERANCE_WEEKS = 52;
 const MIN_TOLERANCE_WEEKS = 13;
-/** Meant to hold four of five cases; 1.28 would do if mean, past year and dates were exact. */
-const TOLERANCE_FACTOR = 2;
+/** Meant to hold four of five cases; 1.28 would do if mean, past year and dates were exact. 2 held 93–97 %. */
+const TOLERANCE_FACTOR = 1.5;
 /** How much of the rest comes from the same days of the past year; the mean gives the other part. */
 const PAST_YEAR_SHARE = 0.5;
 const LARGE_MONTHS = 1;
@@ -120,7 +120,7 @@ export interface ForecastOptions {
     pastYearShare?: number;
     /** A single booking above so many average months of the rest is left out of it. */
     largeMonths?: number;
-    /** Leave them out of the weekly deviation, too. */
+    /** Leave them out of the weekly deviation, too; default true. */
     dropLargeWeekly?: boolean;
     toleranceFactor?: number;
 }
@@ -434,7 +434,7 @@ const samePayee = (a: { iban: string | null; name: string }, b: { iban: string |
     a.iban && b.iban ? a.iban === b.iban : plainName(a.name) !== "" && plainName(a.name) === plainName(b.name);
 
 export function forecast(input: ForecastInput, options: ForecastOptions = {}): Forecast {
-    const { pastYearShare = PAST_YEAR_SHARE, largeMonths = LARGE_MONTHS, dropLargeWeekly = false, toleranceFactor = TOLERANCE_FACTOR } = options;
+    const { pastYearShare = PAST_YEAR_SHARE, largeMonths = LARGE_MONTHS, dropLargeWeekly = true, toleranceFactor = TOLERANCE_FACTOR } = options;
     const today = toDay(input.today);
     const end = today + FORECAST_DAYS;
     const accounts = new Map(input.accounts.map((a) => [a.id, a]));

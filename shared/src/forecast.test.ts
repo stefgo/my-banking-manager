@@ -233,6 +233,12 @@ describe("the tolerance", () => {
         for (const p of f.points) expect(Math.abs(p.high! + p.low! - 2 * p.balance)).toBeLessThanOrEqual(1);
     });
 
+    it("leaves a single very large booking out, as the rest does", () => {
+        const accounts = [account({ first: addDaysIso(TODAY, -139) })];
+        const car = booking(addDaysIso(TODAY, -40), -1500000, "Autohaus");
+        expect(run([...weeks(20), car], { accounts }).weekly).toBeCloseTo(run(weeks(20), { accounts }).weekly!, 0);
+    });
+
     it("is missing when an account with a rest is too young for thirteen weeks", () => {
         const f = run(weeks(12), { accounts: [account({ first: addDaysIso(TODAY, -83) })] });
         expect(f.weekly).toBeNull();
@@ -286,5 +292,6 @@ describe("the forecast", () => {
             expect(mean(errors.forecast[m]!)).toBeLessThan(mean(errors.mean[m]!));
         }
         expect(inside / days).toBeGreaterThan(0.75);
+        expect(inside / days).toBeLessThan(0.9);
     });
 });
