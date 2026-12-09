@@ -147,6 +147,7 @@ export const OrderParam = z.object({ kind: OrderKind, id: z.coerce.number().int(
 export const TransfersQuery = z.object({
     accountId: z.coerce.number().int().positive().optional(),
     limit: z.coerce.number().int().min(1).max(500).default(100),
+    offset: z.coerce.number().int().min(0).default(0).describe("Entries to skip, for loading older ones"),
 });
 
 /** An account the signed-in user can send transfers from. */

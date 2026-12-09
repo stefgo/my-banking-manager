@@ -1,4 +1,4 @@
-import { QueryClient, useMutation, useQuery, keepPreviousData } from "@tanstack/react-query";
+import { QueryClient, useInfiniteQuery, useMutation, useQuery, keepPreviousData } from "@tanstack/react-query";
 import { useEffect, useMemo, useReducer } from "react";
 import {
     routes,
@@ -15,6 +15,7 @@ import {
 } from "@mbm/shared";
 import { ApiFailure, call, errorText } from "./api";
 import { indexCategories } from "./tree";
+import { FIRST_HISTORY_PAGE, historyItems, historyPage, historyQuery, nextHistoryPage, type HistoryPageParam } from "./transfer";
 import { findCachedTx } from "./txCache";
 import { ui } from "./ui";
 
@@ -91,7 +92,17 @@ export const usePaypalTemplates = (accountId: number) => useQuery({ queryKey: ["
 // ---------- Transfers ----------
 
 export const useTransferAccounts = () => useQuery({ queryKey: ["transfers", "accounts"], queryFn: () => call(routes.transferAccounts) });
-export const useTransfers = () => useQuery({ queryKey: ["transfers", "list"], queryFn: () => call(routes.listTransfers, { query: {} }) });
+/** The history of transfers, newest first: 20 at first, `loadMore` adds 50 older ones. */
+export function useTransfers() {
+    const q = useInfiniteQuery({
+        queryKey: ["transfers", "list"],
+        initialPageParam: FIRST_HISTORY_PAGE,
+        queryFn: async ({ pageParam }: { pageParam: HistoryPageParam }) => historyPage(await call(routes.listTransfers, { query: historyQuery(pageParam) }), pageParam),
+        getNextPageParam: nextHistoryPage,
+    });
+    const data = useMemo(() => (q.data ? historyItems(q.data.pages) : undefined), [q.data]);
+    return { data, hasMore: q.hasNextPage, loadingMore: q.isFetchingNextPage, loadMore: () => void q.fetchNextPage() };
+}
 export const useTransfer = (id: number | null) =>
     useQuery({
         queryKey: ["transfers", "one", id],

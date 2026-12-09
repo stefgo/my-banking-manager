@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog as RDialog } from "radix-ui";
-import { AlertTriangle, ArrowLeft, CalendarDays, Check, ChevronDown, CircleHelp, Pencil, RefreshCw, Repeat, Send, ShieldCheck, Smartphone, Trash2, X, Zap } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CalendarDays, Check, ChevronDown, CircleHelp, Pencil, RefreshCw, Repeat, Send, ShieldCheck, Smartphone, Trash2, X } from "lucide-react";
 import {
     centsToInput,
     completeAmountInput,
@@ -46,7 +46,9 @@ import {
     earliestFirstRun,
     emptyForm,
     EXEC_FIELD,
+    choiceOf,
     EXECUTION_LABEL,
+    executionChoicesOf,
     executedTitle,
     executionOf,
     executionsOf,
@@ -67,7 +69,7 @@ import {
     type TransferForm,
 } from "../lib/transfer";
 import { ui, useUi, type OrderRef, type TransferDraft } from "../lib/ui";
-import { Amt, Button, Empty, NoBankAccess, Switch } from "../components/common";
+import { Amt, Button, Empty, NoBankAccess } from "../components/common";
 import { Field } from "../components/form";
 import { StepList } from "../components/import/StepList";
 import { Ic, Tile } from "../components/icons";
@@ -152,7 +154,7 @@ export function TransferPage() {
                     )}
                 </section>
             ) : (
-                <History transfers={transfers} />
+                <History transfers={transfers} hasMore={history.hasMore} loadingMore={history.loadingMore} loadMore={history.loadMore} />
             )}
             {formOpen && list.length > 0 && <TransferDialog accounts={list} transfers={transfers} />}
         </>
@@ -251,7 +253,7 @@ const formOf = (d: TransferDraft | null, accounts: TransferAccount[]): TransferF
         payeeBic: src?.payeeBic ?? "",
         amount: src?.amount ? centsToInput(src.amount) : "",
         remittance: splitRemittance(src?.remittance ?? ""),
-        instant: execution === "now" && !!d?.instant && !!account?.instant,
+        instant: execution === "now" && !!account?.instant && (!!d?.instant || !account.transfer),
         execution,
         date: d?.executionDate ?? prev?.executionDate ?? "",
         ...(r ? { unit: r.unit, every: r.every, executionDay: r.executionDay, firstDate: r.firstDate, lastDate: r.lastDate ?? "" } : defaultRhythm(account)),
@@ -443,7 +445,7 @@ function Composer({ draft, accounts, onSent, onCancel }: { draft: TransferDraft 
             const execution = executionFor(a, f.execution);
             // Another bank may allow other rhythms: start from its first one
             const rhythm = a.orderRules?.standing === account?.orderRules?.standing ? {} : defaultRhythm(a);
-            return { ...f, ...rhythm, accountId: String(a.id), execution, instant: execution === "now" && f.instant && a.instant, pin: "" };
+            return { ...f, ...rhythm, accountId: String(a.id), execution, instant: execution === "now" && a.instant && (f.instant || !a.transfer), pin: "" };
         });
     return (
         <form className="panel tf-main tf-edit" aria-label={change ? "Auftrag ändern" : "Überweisung erfassen"} onSubmit={review} noValidate>
@@ -470,7 +472,7 @@ function Composer({ draft, accounts, onSent, onCancel }: { draft: TransferDraft 
                 </div>
             )}
             {can && !can.payeeName ? (
-                <Locked label="Empfänger" value={form.payeeName} />
+                <Locked label="Empfänger" value={form.payeeName} mono />
             ) : (
                 <PayeeField name={form.payeeName} error={errors["tr-name"]} onName={(v) => set("payeeName", v)} onPick={takePayee} />
             )}
@@ -490,11 +492,11 @@ function Composer({ draft, accounts, onSent, onCancel }: { draft: TransferDraft 
                 </Field>
             )}
             {can && !can.amount ? (
-                <Locked label="Betrag" value={fmt(parseAmount(form.amount) ?? 0)} />
+                <Locked label="Betrag" value={fmt(parseAmount(form.amount) ?? 0)} mono />
             ) : (
                 <Field id="tr-amount" label="Betrag" error={errors["tr-amount"]}>
                     <div className="amount-wrap tf-amount">
-                        <input ref={amountRef} className="inp" inputMode="decimal" placeholder="0,00" autoComplete="off" value={form.amount} onChange={(e) => set("amount", e.target.value)} onBlur={(e) => {
+                        <input ref={amountRef} className="inp mono" inputMode="decimal" placeholder="0,00" autoComplete="off" value={form.amount} onChange={(e) => set("amount", e.target.value)} onBlur={(e) => {
                                 const v = completeAmountInput(e.target.value);
                                 if (v !== form.amount) set("amount", v);
                             }} {...fieldProps("tr-amount", errors["tr-amount"])} />
@@ -503,22 +505,27 @@ function Composer({ draft, accounts, onSent, onCancel }: { draft: TransferDraft 
                 </Field>
             )}
             {can && !can.remittance ? (
-                <Locked label="Verwendungszweck" value={remittance || "ohne"} />
+                <Locked label="Verwendungszweck" value={remittance || "ohne"} mono />
             ) : (
                 <Field id="tr-purpose" label="Verwendungszweck" error={errors["tr-purpose"]} hint={remLeft < 30 ? `Noch ${Math.max(remLeft, 0)} Zeichen` : undefined}>
                     <RemittanceLines lines={form.remittance} error={errors["tr-purpose"]} hasHint={remLeft < 30} onChange={(v) => set("remittance", v)} />
                 </Field>
             )}
-            {(account?.instant || account?.pinRequired || executionsOf(account).length > 1 || change) && (
+            {(account?.pinRequired || executionChoicesOf(account).length > 1 || change) && (
                 <div className="exec">
-                    {!change && executionsOf(account).length > 1 && (
+                    {!change && executionChoicesOf(account).length > 1 && (
                         <div className="field">
                             <span className="flabel" id="tr-exec-label">
                                 Ausführung
                             </span>
                             <div className="seg tf-exec" role="group" aria-labelledby="tr-exec-label" id="tr-exec">
-                                {executionsOf(account).map((x) => (
-                                    <button key={x} type="button" aria-pressed={form.execution === x} onClick={() => setForm((f) => ({ ...f, execution: x, instant: x === "now" && f.instant }))}>
+                                {executionChoicesOf(account).map((x) => (
+                                    <button
+                                        key={x}
+                                        type="button"
+                                        aria-pressed={choiceOf(form) === x}
+                                        onClick={() => setForm((f) => ({ ...f, execution: x === "instant" ? "now" : x, instant: x === "instant" }))}
+                                    >
                                         {EXECUTION_LABEL[x]}
                                     </button>
                                 ))}
@@ -535,17 +542,6 @@ function Composer({ draft, accounts, onSent, onCancel }: { draft: TransferDraft 
                             change={change}
                             can={can}
                         />
-                    )}
-                    {form.execution === "now" && account?.instant && (
-                        <div className="switch-row">
-                            <span>
-                                <b>
-                                    <Ic icon={Zap} size={14} /> Echtzeitüberweisung
-                                </b>
-                                <small>In Sekunden beim Empfänger, auch am Wochenende.</small>
-                            </span>
-                            <Switch checked={form.instant} onChange={(v) => set("instant", v)} label="Echtzeitüberweisung" />
-                        </div>
                     )}
                     {account?.pinRequired && (
                         <Field id="tr-pin" label="PIN" error={errors["tr-pin"]} hint={`Die PIN ist nicht gespeichert und gilt nur für ${form.execution === "now" ? "diese Überweisung" : "diesen Auftrag"}.`}>
@@ -940,7 +936,7 @@ function RemittanceLines({ lines, error, hasHint, onChange }: { lines: string[];
                         ref={(el) => {
                             refs.current[i] = el;
                         }}
-                        className="rem-in"
+                        className="rem-in mono"
                         placeholder={i === 0 ? "optional" : undefined}
                         autoComplete="off"
                         aria-label={i === 0 ? undefined : `Verwendungszweck, Zeile ${i + 1}`}
@@ -1020,7 +1016,6 @@ function IbanField({ value, error, onChange }: { value: string; error?: string; 
         <Field id="tr-iban" label="IBAN" error={shown} hint={complete ? <BankName iban={clean} /> : undefined}>
             <input
                 className="inp mono tf-iban"
-                placeholder="DE00 0000 0000 0000 0000 00"
                 autoComplete="off"
                 spellCheck={false}
                 value={value}
@@ -1066,7 +1061,7 @@ function PayeeField({ name, error, onName, onPick }: { name: string; error?: str
         <Field id="tr-name" label="Empfänger" error={error} hint={left < 15 ? `Noch ${left} Zeichen` : undefined}>
             <div className="suggest-wrap">
                 <input
-                    className="inp"
+                    className="inp mono"
                     placeholder="Name oder Firma"
                     autoComplete="off"
                     maxLength={SEPA_NAME_MAX}
@@ -1465,7 +1460,7 @@ const localDate = (ts: string): string => toIsoDate(new Date(ts));
 const statusTone = (t: Transfer): Tone =>
     t.status === "executed" ? "ok" : t.status === "rejected" || t.status === "failed" ? "bad" : t.status === "unknown" || t.status === "awaiting_vop_confirm" ? "warn" : "neutral";
 
-function History({ transfers }: { transfers: Transfer[] }) {
+function History({ transfers, hasMore, loadingMore, loadMore }: { transfers: Transfer[]; hasMore: boolean; loadingMore: boolean; loadMore: () => void }) {
     const open = useUi((s) => s.drawerTransfer);
     const accounts = useAccounts().data ?? [];
     const several = new Set(transfers.map((t) => t.createdByName)).size > 1;
@@ -1473,7 +1468,7 @@ function History({ transfers }: { transfers: Transfer[] }) {
         <section className="panel list-panel" aria-label="Verlauf">
             <div className="day">
                 <span>Verlauf</span>
-                <span>{transfers.length}</span>
+                <span>{hasMore ? `${transfers.length}+` : transfers.length}</span>
             </div>
             <div className="up-list flat">
                 {transfers.map((t) => {
@@ -1498,6 +1493,13 @@ function History({ transfers }: { transfers: Transfer[] }) {
                     );
                 })}
             </div>
+            {hasMore && (
+                <div className="list-more">
+                    <Button className="btn-ghost" busy={loadingMore} onClick={loadMore}>
+                        Mehr laden
+                    </Button>
+                </div>
+            )}
         </section>
     );
 }

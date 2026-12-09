@@ -114,6 +114,24 @@ describe("what is known", () => {
         expect(f.lowest).toEqual({ date: "2026-11-20", balance: 99300 });
     });
 
+    it("starts after the bookings up to the start, which are in the balance", () => {
+        // A transfer of today the bank books tomorrow: the balance holds it, the forecast starts after it
+        const rent = monthly(1, AUG_NOV, -80000, "Vermieter", { iban: "DE5" });
+        const f = run([...rent, booking("2026-11-18", -700, "A"), booking("2026-11-20", -900, "B")], {
+            start: "2026-11-18",
+            accounts: [account({ balance: 99300 })],
+            known: [order(TODAY, -5000, { iban: "DE6", name: "Verein" })],
+        });
+        expect(f.start).toEqual({ date: "2026-11-18", balance: 99300 });
+        // An order not booked yet comes the day after the start
+        expect(brief(f)).toEqual(["2026-11-19 -5000 Verein", "2026-11-20 -900 B", "2026-12-01 -80000 Vermieter"]);
+        expect(f.points[0]!.date).toBe("2026-11-19");
+        expect(f.points.at(-1)).toEqual({ date: "2026-12-17", balance: 99300 - 5000 - 900 - 80000 });
+        expect(f.points).toHaveLength(29);
+        // A start before today is today
+        expect(run([], { start: "2026-11-10" }).start.date).toBe(TODAY);
+    });
+
     it("runs an order once: instead of the series, and not beside a later booking", () => {
         const rent = monthly(1, AUG_NOV, -80000, "Vermieter", { iban: "DE5" });
         expect(brief(run(rent, { known: [order("2026-12-01", -80000)] }))).toEqual(["2026-12-01 -80000 Vermieter"]);

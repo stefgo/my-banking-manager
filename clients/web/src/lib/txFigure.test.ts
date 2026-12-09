@@ -23,18 +23,20 @@ describe("txSelection", () => {
         expect(select("", { scope: "account:1" })).toEqual({ period: undefined, narrowed: false });
     });
 
-    it("ends a range today, the last month and the last year with their last day", () => {
-        expect(select("", {}, "month")).toEqual({ period: { end: TODAY }, narrowed: false });
-        expect(select("", {}, "365")).toEqual({ period: { end: TODAY }, narrowed: false });
-        expect(select("", {}, "year")).toEqual({ period: { end: TODAY }, narrowed: false });
+    it("ends a range now, the last month and the last year with their last day", () => {
+        expect(select("", {}, "month")).toEqual({ period: { end: TODAY, open: true }, narrowed: false });
+        expect(select("", {}, "365")).toEqual({ period: { end: TODAY, open: true }, narrowed: false });
+        expect(select("", {}, "year")).toEqual({ period: { end: TODAY, open: true }, narrowed: false });
         expect(select("", {}, "last")).toEqual({ period: { end: "2026-10-31" }, narrowed: false });
         expect(select("", {}, "lastYear")).toEqual({ period: { end: "2025-12-31" }, narrowed: false });
     });
 
     it("takes a period from a search of dates alone, until today at most", () => {
         expect(select("datum:3.2026")).toEqual({ period: { from: "2026-03-01", end: "2026-03-31" }, narrowed: false });
-        expect(select("datum>=1.3.2026")).toEqual({ period: { from: "2026-03-01", end: TODAY }, narrowed: false });
-        expect(select("datum:monat")).toEqual({ period: { from: "2026-11-01", end: TODAY }, narrowed: false });
+        expect(select("datum>=1.3.2026")).toEqual({ period: { from: "2026-03-01", end: TODAY, open: true }, narrowed: false });
+        expect(select("datum:monat")).toEqual({ period: { from: "2026-11-01", end: TODAY, open: true }, narrowed: false });
+        // Up to today and no further: without the bookings the bank dated later
+        expect(select("datum<=29.11.2026")).toEqual({ period: { end: TODAY }, narrowed: false });
         // It replaces the range of the filter
         expect(select("datum:3.2026", {}, "last").period?.end).toBe("2026-03-31");
     });
@@ -43,7 +45,7 @@ describe("txSelection", () => {
         expect(select("rewe")).toEqual({ period: undefined, narrowed: true });
         expect(select("", { cat: "3,4" }).narrowed).toBe(true);
         expect(select("", { dir: "in" }).narrowed).toBe(true);
-        expect(select("", { stats: "reportable" }, "month")).toEqual({ period: { end: TODAY }, narrowed: true });
+        expect(select("", { stats: "reportable" }, "month")).toEqual({ period: { end: TODAY, open: true }, narrowed: true });
         expect(select("", { cat: "3", ctx: "cat" }).narrowed).toBe(true);
         expect(select("rewe", {}, "last")).toEqual({ period: { end: "2026-10-31" }, narrowed: true });
         expect(select("rewe datum:3.2026")).toEqual({ period: { from: "2026-03-01", end: "2026-03-31" }, narrowed: true });
@@ -74,6 +76,17 @@ describe("txFigure", () => {
         expect(txFigure({ selection: { narrowed: false, period: october }, list, hasAccounts: true })).toEqual({ kind: "balanceOn", date: "2026-10-31", cents: undefined });
         expect(txFigure({ selection: { narrowed: false, period: { end: TODAY } }, list, points, hasAccounts: true })).toEqual({ kind: "balanceOn", date: TODAY, cents: undefined });
         expect(txFigure({ selection: { narrowed: false, period: { from: "2026-12-01", end: TODAY } }, list, points: [], hasAccounts: true })).toEqual({ kind: "none" });
+    });
+
+    it("shows the balance now at the end of a period that ends now", () => {
+        const now = { end: TODAY, open: true as const };
+        expect(txFigure({ selection: { narrowed: false, period: now }, list, points, hasAccounts: true })).toEqual({ kind: "balance" });
+        expect(txFigure({ selection: { narrowed: false, period: { from: "2026-12-01", ...now } }, list, points: [], hasAccounts: true })).toEqual({ kind: "none" });
+        // Beside the sum: the series may run past today, to a booking the bank dated later
+        const later = [...points, { date: TODAY, balance: 300 }, { date: "2026-11-30", balance: 280 }];
+        expect(txFigure({ selection: { narrowed: true, period: now }, list, points: later, hasAccounts: true })).toEqual({ kind: "sum", cents: -1234, count: 3, balance: { date: TODAY, cents: 280, open: true } });
+        // A series that ends before today belongs to closed accounts
+        expect(txFigure({ selection: { narrowed: true, period: now }, list, points, hasAccounts: true })).toEqual({ kind: "sum", cents: -1234, count: 3, balance: { date: TODAY, cents: undefined, open: true } });
     });
 
     it("shows the sum of the bookings found, with the balance of a period beside it", () => {

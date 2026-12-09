@@ -3,7 +3,8 @@
 Unter **Umsätze** stehen alle Buchungen. Links wählst du im **Kontenbaum** ein Konto oder eine
 Gruppe, auch [mehrere zusammen](#mehrere-konten-und-gruppen), im **Kategorienbaum** eine Kategorie. Oben stehen das [Suchfeld](#suche) und die
 [Filter](#filter), darunter der Kopf und die Liste. Der Kopf zeigt Kontostand, IBAN und die
-Aktionen dazu: Abrufen, Überweisen, Verlauf und Infos. Passt die IBAN oder Kontonummer nicht mehr in
+Aktionen dazu: Abrufen, Überweisen, Verlauf und Infos. Bei einem Bankkonto steht unter dem Kontostand,
+wann MBM die Umsätze zuletzt abgerufen hat, etwa „zuletzt abgerufen 09.12.2026, 07:45“. Passt die IBAN oder Kontonummer nicht mehr in
 eine Zeile, entfällt das Symbol, und Kontodaten und Kontostand stehen untereinander.
 
 Scrollst du die Liste nach unten, bleiben Suchfeld und Filter oben stehen. Vom Kopf bleibt darunter
@@ -51,14 +52,22 @@ Der Betrag im Kopf folgt der Suche und den Filtern:
 | Aktiv | Der Kopf zeigt |
 |---|---|
 | nichts | den **Kontostand**, bei einer Gruppe oder Auswahl den **Saldo** |
-| nur ein Zeitraum | **Saldo zum …**: den Stand am Ende des Zeitraums |
+| nur ein Zeitraum bis heute | wie ohne Zeitraum den **Kontostand** bzw. **Saldo** |
+| nur ein Zeitraum, der früher endet | **Saldo zum …**: den Stand am Ende des Zeitraums |
 | Suche, Kategorie, Richtung oder Auswertung | die **Summe** und Anzahl der gefundenen Umsätze |
-| Suche, Kategorie, Richtung oder Auswertung mit Zeitraum | die **Summe** und Anzahl, klein darunter **Saldo zum …** |
+| Suche, Kategorie, Richtung oder Auswertung mit Zeitraum | die **Summe** und Anzahl, klein darunter **Kontostand** bzw. **Saldo zum …** |
 
-Einen Zeitraum wählst du im Filter oder mit einem Datum in der Suche, etwa `datum:3.2026`. Er endet
-hier höchstens heute: „Dieser Monat“ zeigt den Saldo zum heutigen Tag, „Letzter Monat“ den zum
-Monatsletzten, „Vorjahr“ den zum 31. Dezember. Liegt er ganz in der Zukunft, zeigt der Kopf keinen
-Betrag. `NICHT datum:…` zählt als Suche, nicht als Zeitraum.
+Einen Zeitraum wählst du im Filter oder mit einem Datum in der Suche, etwa `datum:3.2026`. „Letzter
+Monat“ zeigt den Saldo zum Monatsletzten, „Vorjahr“ den zum 31. Dezember. Ein Zeitraum bis heute, etwa
+„Dieser Monat“ oder „12 Monate“, endet jetzt: Er zeigt den Kontostand wie die Bank. Liegt er ganz in der
+Zukunft, zeigt der Kopf keinen Betrag. `NICHT datum:…` zählt als Suche, nicht als Zeitraum.
+
+!!! note "Umsätze mit einem Datum nach heute"
+
+    Eine Überweisung von heute bucht die Bank oft erst mit dem Datum von morgen, ihr Kontostand enthält
+    sie aber schon. Ein Zeitraum bis heute zeigt solche Umsätze mit, in der Liste mit ihrem Tagessaldo, im
+    Verlauf und in „Eingänge und Ausgaben“. Ein Zeitraum, der ausdrücklich heute endet, etwa
+    `datum<=9.12.2026`, lässt sie weg und zeigt den Saldo zum Ende des Tages.
 
 Hat ein Abruf keinen Saldo der Bank gebracht, steht neben den Knöpfen im Kopf **„Saldo der Bank vom … ·
 seitdem … Umsätze“**: Der Kontostand beruht auf einem älteren Saldo (siehe [Abruf ohne

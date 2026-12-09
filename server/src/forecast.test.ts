@@ -39,18 +39,30 @@ const monthly = (accountId: number, day: string, amount: number, name: string, o
     months.map((m) => book(accountId, `${m}-${day}`, amount, name, over));
 
 describe("GET /api/stats/forecast", () => {
-    it("starts where the balance series ends, without bookings dated later", async () => {
+    it("starts where the balance series ends", async () => {
         const giro = await account("Giro");
         book(giro, "2026-11-16", -1000, "Markt", { status: "pending" });
-        book(giro, "2026-11-24", -2500, "Später");
         const f = await forecast();
         const { points } = (await api<{ points: { date: string; balance: number }[] }>("GET", "/api/stats/series?days=30")).body;
         expect(f.start).toEqual(points.at(-1));
         expect(f.start).toEqual({ date: TODAY, balance: 99000 });
-        expect(brief(f)).toEqual(["2026-11-24 -2500 Später booking"]);
         expect(f.points.map((p) => p.date)).toEqual(Array.from({ length: 30 }, (_, i) => addDaysIso(TODAY, i + 1)));
-        expect(f.lowest).toEqual({ date: "2026-11-24", balance: 96500 });
         expect(f).toMatchObject({ asOf: null, rest: { perDay: 0, total: 0, missing: [giro] } });
+    });
+
+    it("starts after a booking dated later, with it in the balance, as the series does", async () => {
+        const giro = await account("Giro");
+        // A transfer of today the bank books tomorrow
+        book(giro, "2026-11-18", -2500, "Miete");
+        const f = await forecast();
+        const { points } = (await api<{ points: { date: string; balance: number }[] }>("GET", "/api/stats/series?days=30")).body;
+        expect(points.at(-2)).toEqual({ date: TODAY, balance: 100000 });
+        expect(f.start).toEqual(points.at(-1));
+        expect(f.start).toEqual({ date: "2026-11-18", balance: 97500 });
+        expect(brief(f)).toEqual([]);
+        // The forecast still ends 30 days after today
+        expect(f.points.map((p) => p.date)).toEqual(Array.from({ length: 29 }, (_, i) => addDaysIso(TODAY, i + 2)));
+        expect(f.lowest).toEqual(f.start);
     });
 
     it("leaves out settled bookings and their settling bookings", async () => {

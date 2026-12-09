@@ -611,7 +611,9 @@ Vorbild ist DIM (Docker Instance Manager); Version und Release-Notizen kommen au
 Workflows in [stefgo/release-workflows](https://github.com/stefgo/release-workflows).
 
 **Branches:** `main` ist der freigegebene Stand, `dev` die Entwicklung. Nur diese beiden werden
-gepusht (`.githooks/pre-push`), Themen-Branches bleiben lokal. `dev` wird mit Historie nach `main`
+gepusht (`.githooks/pre-push`), Themen-Branches bleiben lokal. Doku-Seiten, Screenshots und
+Diagramme werden auf `dev` gesammelt nachgezogen: offene Punkte stehen in `.release/doku-offen.md`,
+und ein Push auf `main` bricht ab, solange die Liste nicht leer ist. `dev` wird mit Historie nach `main`
 gemergt (kein Squash, kein Rebase), nach einem Release `main` zurück nach `dev`.
 
 **Commit-Nachrichten:** Conventional Commits mit deutschem Betreff, z. B.

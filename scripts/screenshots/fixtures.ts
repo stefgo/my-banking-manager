@@ -779,6 +779,8 @@ export const accounts: Account[] = ACCOUNT_SEEDS.map((s) => {
         unproven: reconciliation(s.id).unproven,
         // The matcher works on PayPal: it decided there (and its balance has a gap)
         fundingActive: s.connectionId !== null && (s.id === PAYPAL || reconciliation(s.id).unproven > 0),
+        // Fetched this morning
+        fetchedAt: s.connectionId === null ? null : at(TODAY, "07:45:00"),
         // Every fetch brought a balance: nothing booked since
         bankBalance: s.connectionId === null ? null : { day: TODAY, fetchedAt: at(TODAY), laterCount: 0, laterSum: 0 },
     };

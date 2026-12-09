@@ -11,7 +11,7 @@ import { staleBalance, staleBalanceLabel, staleBalanceText } from "../lib/staleB
 import { useStartTransfer } from "../lib/transfer";
 import { readLocalSetting, useLocalSetting, writeLocalSetting } from "../lib/localSettings";
 import { accountsInScope, categoryColor, categoryPath, categorySubtree, hasBalance, scopeName } from "../lib/tree";
-import { dateText, fmt, fmtSigned, plural } from "../lib/format";
+import { dateText, dateTime, fmt, fmtSigned, plural } from "../lib/format";
 import { withDateRange, withoutDate } from "../lib/dateQuery";
 import { fieldProps, focusFirstError, type FieldErrors } from "../lib/fields";
 import { catList, catParam, cleanFilter, filterOf, filterPatch, isCategoryView, parseTxSearch, pinnedFilter, RANGE_LABELS, sameFilter, txViewOf, viewKeyOf, withFilter, withPin, type TxSearch } from "../lib/search";
@@ -921,7 +921,7 @@ function ContextHeader({
                 </div>
                 <div className="ctx-fig">
                     {figure.kind === "sum" ? (
-                        <SumFigure {...figure} />
+                        <SumFigure {...figure} nowLabel={account ? "Kontostand" : "Saldo"} />
                     ) : figure.kind === "balanceOn" && (figure.cents !== undefined || !closedNote) ? (
                         <>
                             <span className="label">Saldo zum {dateText(figure.date)}</span>
@@ -940,6 +940,7 @@ function ContextHeader({
                             </>
                         )
                     )}
+                    {account && !offline && account.fetchedAt && <small>zuletzt abgerufen {dateTime(account.fetchedAt)}</small>}
                 </div>
             </div>
             <div className="ctx-actions">
@@ -1016,7 +1017,8 @@ function HeadPeek({ icon, color, name, children }: { icon: React.ReactNode; colo
 }
 
 /** The sum of the bookings found with their number, below it the balance at the end of a period. */
-function SumFigure({ cents, count, balance }: Extract<TxFigure, { kind: "sum" }>) {
+/** The sum found; below it the balance at the end of the period, or the balance now (`nowLabel`) when the period ends now. */
+function SumFigure({ cents, count, balance, nowLabel = "Saldo" }: Extract<TxFigure, { kind: "sum" }> & { nowLabel?: string }) {
     return (
         <>
             <span className="label">Summe</span>
@@ -1024,7 +1026,7 @@ function SumFigure({ cents, count, balance }: Extract<TxFigure, { kind: "sum" }>
             <small>{plural(count, "Umsatz", "Umsätze")}</small>
             {balance?.cents !== undefined && (
                 <small>
-                    Saldo zum {dateText(balance.date)} <Amt cents={balance.cents} />
+                    {balance.open ? nowLabel : `Saldo zum ${dateText(balance.date)}`} <Amt cents={balance.cents} />
                 </small>
             )}
         </>

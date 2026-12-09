@@ -1,13 +1,17 @@
 // The figure in the head of the transaction list follows search and filters: the balance, the
-// balance at the end of a period, or the sum of the bookings found.
+// balance at the end of a period, or the sum of the bookings found. A period that ends today ends
+// now: like the list it holds the bookings the bank dated later, and its balance is that of the bank.
 
 import { addDaysIso, isDateOnly, type TxDateBounds, type TxQueryNode, type TxRange } from "@mbm/shared";
 import { isCategoryView, type TxSearch } from "./search";
 
 /** What search and filters pick: a period, and whether they narrow the list in any other way. */
 export interface TxSelection {
-    /** The first day, when one is known, and the last day with a balance: at most today. */
-    period?: { from?: string; end: string };
+    /**
+     * The first day, when one is known, and the last day with a balance: at most today. `open` when it ends
+     * today or later: it runs on to the newest booking, which the bank may date after today.
+     */
+    period?: { from?: string; end: string; open?: true };
     /** More than a period: a search, a category, a direction or statistics; always in the view of a category. */
     narrowed: boolean;
 }
@@ -22,17 +26,22 @@ export function txSelection(p: { search: TxSearch; query: TxQueryNode | null; da
     // A date without an end to either side ("NICHT datum:2026") is a search like any other
     const searched = query !== null && !(bounded && isDateOnly(query));
     const period = bounded
-        ? { from: span!.from, end: span!.to && span!.to < today ? span!.to : today }
+        ? { from: span!.from, end: span!.to && span!.to < today ? span!.to : today, ...((!span!.to || span!.to > today) && { open: true as const }) }
         : !dateInSearch && range !== "all"
-          ? { end: range === "last" ? addDaysIso(`${today.slice(0, 8)}01`, -1) : range === "lastYear" ? `${Number(today.slice(0, 4)) - 1}-12-31` : today }
+          ? range === "last"
+              ? { end: addDaysIso(`${today.slice(0, 8)}01`, -1) }
+              : range === "lastYear"
+                ? { end: `${Number(today.slice(0, 4)) - 1}-12-31` }
+                : { end: today, open: true as const }
           : undefined;
     return { period, narrowed: searched || search.cat !== "all" || search.dir !== "all" || search.stats !== "all" || isCategoryView(search) };
 }
 
-type BalanceOn = { date: string; cents: number | undefined };
+/** `open`: the balance now, at the end of the newest booking, instead of at the end of `date`. */
+type BalanceOn = { date: string; cents: number | undefined; open?: true };
 
 export type TxFigure =
-    /** Today's balance. */
+    /** Today's balance, also at the end of a period that ends now. */
     | { kind: "balance" }
     /** The balance at the end of a day; without `cents` while it loads or when there is none (closed accounts). */
     | ({ kind: "balanceOn" } & BalanceOn)
@@ -53,10 +62,12 @@ export function txFigure(p: {
     // A period that begins after today has no balance yet
     const future = !!period?.from && period.from > period.end;
     const last = points?.at(-1);
-    // A series that ends earlier belongs to closed accounts
-    const balance: BalanceOn | undefined = period && hasAccounts && !future ? { date: period.end, cents: last?.date === period.end ? last.balance : undefined } : undefined;
+    // A series that ends earlier belongs to closed accounts; one that ends now may run past today
+    const reached = !!last && (period?.open ? last.date >= period.end : last.date === period?.end);
+    const balance: BalanceOn | undefined =
+        period && hasAccounts && !future ? { date: period.end, cents: reached ? last.balance : undefined, ...(period.open && { open: true as const }) } : undefined;
     if (narrowed) return list ? { kind: "sum", cents: list.total, count: list.count, balance } : { kind: "none" };
-    if (!period) return { kind: "balance" };
+    if (!period || (period.open && !future)) return { kind: "balance" };
     return balance ? { kind: "balanceOn", ...balance } : { kind: "none" };
 }
 

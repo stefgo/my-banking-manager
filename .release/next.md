@@ -17,6 +17,11 @@ Nothing inside an HTML comment is published.
   alle. Auch die Umsätze zeigen eine solche Auswahl: Strg-Klick (Mac: ⌘-Klick) im Kontenbaum nimmt ein Konto
   oder eine Gruppe dazu oder wieder heraus, der Kontofilter in der Ansicht einer Kategorie nimmt mehrere.
   Der Kopf zeigt dann den Saldo aller gewählten Konten, „Abrufen“ ruft ihre Bankkonten ab.
+- **Letzter Abruf im Kopf:** Bei einem Bankkonto zeigt der Kopf der Umsätze unter dem Kontostand,
+  wann MBM die Umsätze zuletzt abgerufen hat, mit Datum und Uhrzeit.
+- **Einträge im Verlauf löschen:** In den Details einer Überweisung unter **Überweisen** entfernt
+  „Aus Verlauf löschen“ einen abgeschlossenen Eintrag aus dem Verlauf. Bei der Bank ändert sich dabei nichts.
+  Laufende Überweisungen lassen sich nicht löschen.
 
 ### Geändert
 
@@ -29,8 +34,22 @@ Nothing inside an HTML comment is published.
   „Fehlertoleranz“ unter „So entsteht die Prognose“ entfallen. Die Prognose zeigt nur noch den erwarteten
   Saldo.
 
+- **Verlauf beim Überweisen in Seiten:** Der Verlauf zeigt zuerst die 20 neuesten Einträge, „Mehr laden“
+  holt jeweils 50 ältere dazu. Bisher zeigte er bis zu 100 Einträge, ältere gar nicht.
+
+- **Echtzeit als Ausführung:** Unter **Überweisen** steht die Echtzeitüberweisung jetzt als eigene Wahl
+  „Echtzeit“ neben „Sofort“, „Am Datum“ und „Regelmäßig“, statt als Schalter darunter.
+- **Überweisungsformular:** Empfänger, IBAN, Betrag und Verwendungszweck stehen in Festbreitenschrift,
+  die Zeilen des Verwendungszwecks liegen enger beieinander.
+
 ### Behoben
 
+- **Saldo bei „12 Monate“ und anderen Zeiträumen bis heute:** Eine Überweisung von heute bucht die Bank
+  oft mit dem Datum von morgen, ihr Kontostand enthält sie aber schon. MBM beendete den Zeitraum heute und
+  zeigte deshalb einen Saldo ohne sie, obwohl die Liste sie zeigte. Jetzt reicht ein Zeitraum bis heute bis
+  zum letzten Umsatz: Der Kopf zeigt den Kontostand der Bank, der Tag des Umsatzes hat seinen Saldo, und
+  Verlauf, „Eingänge und Ausgaben“ und „Kategorie im Monat“ zählen ihn mit. Die Prognose beginnt, wo der
+  Verlauf endet.
 - **Überweisungen bei der Sparkasse endeten mit „Ausgang unbekannt“:** Liefert die Bank das Ergebnis
   der Empfängerüberprüfung erst auf Nachfrage, wie die Sparkasse, brach MBM nach der Nachfrage ab,
   statt die Überweisung zur Freigabe zu senden. Ausgeführt wurde dabei nichts. Jetzt geht es weiter:

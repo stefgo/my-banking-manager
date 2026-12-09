@@ -256,6 +256,9 @@ const draftOfRow = (r: TransferRow) => ({
     instant: r.instant === 1, execution: r.execution, action: r.action, executionDate: r.execution_date, recurrence: recurrenceOf(r), orderId: orderIdOf(r),
 });
 
+/** States in which a transfer still waits for the user or the bank. */
+const RUNNING: ReadonlySet<TransferStatus> = new Set<TransferStatus>(["submitting", "awaiting_vop_confirm", "awaiting_tan"]);
+
 const requireRow = (db: Db, id: number): TransferRow => {
     const row = db.prepare("SELECT * FROM transfers WHERE id = ?").get(id) as TransferRow | undefined;
     if (!row) throw notFound("Überweisung");
@@ -300,13 +303,24 @@ export class TransferManager {
         return toApi(requireRow(db, id), userId, this.runs.get(id)?.challenge ?? null);
     }
 
-    list(db: Db, userId: number, q: { accountId?: number; limit: number }): Transfer[] {
+    list(db: Db, userId: number, q: { accountId?: number; limit: number; offset?: number }): Transfer[] {
+        const offset = q.offset ?? 0;
         const rows = (
             q.accountId === undefined
-                ? db.prepare("SELECT * FROM transfers ORDER BY created_at DESC, id DESC LIMIT ?").all(q.limit)
-                : db.prepare("SELECT * FROM transfers WHERE account_id = ? ORDER BY created_at DESC, id DESC LIMIT ?").all(q.accountId, q.limit)
+                ? db.prepare("SELECT * FROM transfers ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?").all(q.limit, offset)
+                : db.prepare("SELECT * FROM transfers WHERE account_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?").all(q.accountId, q.limit, offset)
         ) as TransferRow[];
         return rows.map((r) => toApi(r, userId, this.runs.get(r.id)?.challenge ?? null));
+    }
+
+    // ---------- History ----------
+
+    /** Removes a finished transfer from the history; the bank is not asked. A running one stays. */
+    remove(db: Db, id: number): void {
+        const row = requireRow(db, id);
+        if (this.runs.has(id) || RUNNING.has(row.status)) throw new HttpError(409, "transfer_running", "Diese Überweisung läuft noch. Brich sie zuerst ab.");
+        db.prepare("DELETE FROM transfers WHERE id = ?").run(id);
+        this.ctx.events.changed("transfers");
     }
 
     /** Accounts the user reaches with an own login that allows transfers there. */

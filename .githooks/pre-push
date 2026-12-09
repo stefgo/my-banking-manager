@@ -6,10 +6,25 @@ current_branch=$(git symbolic-ref --short HEAD)
 
 case "$current_branch" in
     main|dev)
-        exit 0
         ;;
     *)
         echo "Push nur von 'main' oder 'dev' (aktueller Branch: '$current_branch')."
         exit 1
         ;;
 esac
+
+# main gets no commit whose documentation is still to catch up: .release/doku-offen.md must have no
+# open line ("- ...") in the commit pushed. Checked in that commit, not in the working tree.
+zero="0000000000000000000000000000000000000000"
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [ "$remote_ref" = "refs/heads/main" ] || continue
+    [ "$local_sha" = "$zero" ] && continue
+    open=$(git show "$local_sha:.release/doku-offen.md" 2>/dev/null | grep -c '^- ')
+    if [ "${open:-0}" -gt 0 ]; then
+        echo "Push nach 'main' abgebrochen: .release/doku-offen.md hat noch offene Doku-Punkte ($open)."
+        echo "Erst den Doku-Durchgang machen und die Liste leeren."
+        exit 1
+    fi
+done
+
+exit 0

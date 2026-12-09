@@ -57,6 +57,28 @@ export const isRunning = (s: TransferStatus): boolean => s === "submitting" || s
 /** Waits for something the user does. */
 export const needsUser = (s: TransferStatus): boolean => s === "awaiting_vop_confirm" || s === "awaiting_tan";
 
+// ---------- History in pages ----------
+
+/** Which entries of the history a page holds: the newest 20 first, then 50 more each time. */
+export type HistoryPageParam = { offset: number; size: number };
+export type HistoryPage<T> = HistoryPageParam & { items: T[]; more: boolean };
+
+export const FIRST_HISTORY_PAGE: HistoryPageParam = { offset: 0, size: 20 };
+export const HISTORY_MORE = 50;
+
+/** What to ask the server for: one entry more than shown says whether older ones follow. */
+export const historyQuery = (p: HistoryPageParam) => ({ offset: p.offset, limit: p.size + 1 });
+
+export const historyPage = <T>(rows: T[], p: HistoryPageParam): HistoryPage<T> => ({ ...p, items: rows.slice(0, p.size), more: rows.length > p.size });
+
+export const nextHistoryPage = <T>(last: HistoryPage<T>): HistoryPageParam | undefined => (last.more ? { offset: last.offset + last.size, size: HISTORY_MORE } : undefined);
+
+/** All loaded pages as one list; an entry that moved to the next page meanwhile shows once. */
+export function historyItems<T extends { id: number }>(pages: HistoryPage<T>[]): T[] {
+    const seen = new Set<number>();
+    return pages.flatMap((p) => p.items).filter((t) => !seen.has(t.id) && (seen.add(t.id), true));
+}
+
 export const VOP_VIEW: Record<VopResult, { tone: Tone; title: string } | null> = {
     match: { tone: "ok", title: "Name passt" },
     close_match: { tone: "warn", title: "Name passt fast" },
@@ -124,7 +146,13 @@ export interface ExecutionAccount {
     orderRules: ConnectorOrderRules | null;
 }
 
-export const EXECUTION_LABEL: Record<TransferExecution, string> = { now: "Sofort", date: "Am Datum", standing: "Regelmäßig" };
+/** A choice in the form: "now" split into a normal and an instant transfer. */
+export type ExecutionChoice = TransferExecution | "instant";
+
+export const EXECUTION_LABEL: Record<ExecutionChoice, string> = { now: "Sofort", instant: "Echtzeit", date: "Am Datum", standing: "Regelmäßig" };
+
+/** The form's current choice. */
+export const choiceOf = (f: { execution: TransferExecution; instant: boolean }): ExecutionChoice => (f.execution === "now" && f.instant ? "instant" : f.execution);
 
 /** The ways the account can pay: a new scheduled transfer or standing order needs the bank's rules. */
 export function executionsOf(a: ExecutionAccount | undefined): TransferExecution[] {
@@ -134,6 +162,12 @@ export function executionsOf(a: ExecutionAccount | undefined): TransferExecution
     if (a.scheduled && a.orderRules?.scheduled) out.push("date");
     if (a.standing && a.orderRules?.standing) out.push("standing");
     return out;
+}
+
+/** The choices the account offers, in the order of `EXECUTION_LABEL`. */
+export function executionChoicesOf(a: ExecutionAccount | undefined): ExecutionChoice[] {
+    if (!a) return ["now"];
+    return executionsOf(a).flatMap((x): ExecutionChoice[] => (x === "now" ? [...(a.transfer ? (["now"] as const) : []), ...(a.instant ? (["instant"] as const) : [])] : [x]));
 }
 
 const MONTH_RHYTHM: Record<number, string> = { 1: "monatlich", 3: "vierteljährlich", 6: "halbjährlich", 12: "jährlich" };
