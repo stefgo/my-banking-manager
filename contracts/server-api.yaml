@@ -4004,6 +4004,12 @@ paths:
                     fundingActive:
                       type: boolean
                       description: "The matcher works on the account (open, bank balance, switched on, with a decision or a gap in the reconciliation): the origin of its payments can be set"
+                    fetchedAt:
+                      anyOf:
+                        - type: string
+                          description: ISO 8601 date and time
+                        - type: "null"
+                      description: Last successful fetch of the bookings from the bank; null for an offline account and one not fetched since it was attached
                     bankBalance:
                       anyOf:
                         - type: object
@@ -4056,6 +4062,7 @@ paths:
                     - acceptsCounters
                     - unproven
                     - fundingActive
+                    - fetchedAt
                     - bankBalance
                   additionalProperties: false
         default:
@@ -4437,6 +4444,12 @@ paths:
                   fundingActive:
                     type: boolean
                     description: "The matcher works on the account (open, bank balance, switched on, with a decision or a gap in the reconciliation): the origin of its payments can be set"
+                  fetchedAt:
+                    anyOf:
+                      - type: string
+                        description: ISO 8601 date and time
+                      - type: "null"
+                    description: Last successful fetch of the bookings from the bank; null for an offline account and one not fetched since it was attached
                   bankBalance:
                     anyOf:
                       - type: object
@@ -4489,6 +4502,7 @@ paths:
                   - acceptsCounters
                   - unproven
                   - fundingActive
+                  - fetchedAt
                   - bankBalance
                 additionalProperties: false
         default:
@@ -4922,6 +4936,12 @@ paths:
                   fundingActive:
                     type: boolean
                     description: "The matcher works on the account (open, bank balance, switched on, with a decision or a gap in the reconciliation): the origin of its payments can be set"
+                  fetchedAt:
+                    anyOf:
+                      - type: string
+                        description: ISO 8601 date and time
+                      - type: "null"
+                    description: Last successful fetch of the bookings from the bank; null for an offline account and one not fetched since it was attached
                   bankBalance:
                     anyOf:
                       - type: object
@@ -4974,6 +4994,7 @@ paths:
                   - acceptsCounters
                   - unproven
                   - fundingActive
+                  - fetchedAt
                   - bankBalance
                 additionalProperties: false
         default:
@@ -5292,6 +5313,12 @@ paths:
                   fundingActive:
                     type: boolean
                     description: "The matcher works on the account (open, bank balance, switched on, with a decision or a gap in the reconciliation): the origin of its payments can be set"
+                  fetchedAt:
+                    anyOf:
+                      - type: string
+                        description: ISO 8601 date and time
+                      - type: "null"
+                    description: Last successful fetch of the bookings from the bank; null for an offline account and one not fetched since it was attached
                   bankBalance:
                     anyOf:
                       - type: object
@@ -5344,6 +5371,7 @@ paths:
                   - acceptsCounters
                   - unproven
                   - fundingActive
+                  - fetchedAt
                   - bankBalance
                 additionalProperties: false
         default:
@@ -5614,6 +5642,12 @@ paths:
                   fundingActive:
                     type: boolean
                     description: "The matcher works on the account (open, bank balance, switched on, with a decision or a gap in the reconciliation): the origin of its payments can be set"
+                  fetchedAt:
+                    anyOf:
+                      - type: string
+                        description: ISO 8601 date and time
+                      - type: "null"
+                    description: Last successful fetch of the bookings from the bank; null for an offline account and one not fetched since it was attached
                   bankBalance:
                     anyOf:
                       - type: object
@@ -5666,6 +5700,7 @@ paths:
                   - acceptsCounters
                   - unproven
                   - fundingActive
+                  - fetchedAt
                   - bankBalance
                 additionalProperties: false
         default:

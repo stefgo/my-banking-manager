@@ -28,6 +28,7 @@
       "acceptsCounters": false,
       "unproven": 0,
       "fundingActive": false,
+      "fetchedAt": null,
       "bankBalance": {
         "day": "2026-11-19",
         "fetchedAt": "2026-11-20T11:00:00.000Z",
@@ -63,6 +64,7 @@
       "acceptsCounters": false,
       "unproven": 0,
       "fundingActive": false,
+      "fetchedAt": null,
       "bankBalance": {
         "day": "2026-11-15",
         "fetchedAt": "2026-11-20T11:00:00.000Z",
@@ -98,6 +100,7 @@
       "acceptsCounters": true,
       "unproven": 0,
       "fundingActive": true,
+      "fetchedAt": null,
       "bankBalance": {
         "day": "2026-11-15",
         "fetchedAt": "2026-11-20T11:00:00.000Z",
@@ -133,6 +136,7 @@
       "acceptsCounters": true,
       "unproven": 0,
       "fundingActive": false,
+      "fetchedAt": null,
       "bankBalance": null
     }
   ],

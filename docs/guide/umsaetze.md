@@ -3,7 +3,8 @@
 Unter **Umsätze** stehen alle Buchungen. Links wählst du im **Kontenbaum** ein Konto oder eine
 Gruppe, auch [mehrere zusammen](#mehrere-konten-und-gruppen), im **Kategorienbaum** eine Kategorie. Oben stehen das [Suchfeld](#suche) und die
 [Filter](#filter), darunter der Kopf und die Liste. Der Kopf zeigt Kontostand, IBAN und die
-Aktionen dazu: Abrufen, Überweisen, Verlauf und Infos. Passt die IBAN oder Kontonummer nicht mehr in
+Aktionen dazu: Abrufen, Überweisen, Verlauf und Infos. Bei einem Bankkonto steht unter dem Kontostand,
+wann MBM die Umsätze zuletzt abgerufen hat, etwa „zuletzt abgerufen 09.12.2026, 07:45“. Passt die IBAN oder Kontonummer nicht mehr in
 eine Zeile, entfällt das Symbol, und Kontodaten und Kontostand stehen untereinander.
 
 Scrollst du die Liste nach unten, bleiben Suchfeld und Filter oben stehen. Vom Kopf bleibt darunter

@@ -211,6 +211,7 @@ const ACCOUNT_SELECT = `
         COALESCE((SELECT fs.enabled FROM funding_settings fs WHERE fs.account_id = a.id), 1) AS funding_enabled,
         EXISTS (SELECT 1 FROM funding_decisions d WHERE d.account_id = a.id) AS has_decisions,
         p.day AS bp_day, p.fetched_at AS bp_fetched_at,
+        CASE WHEN a.connection_id IS NULL THEN NULL ELSE (SELECT s.transactions_fetched_at FROM account_sync_state s WHERE s.account_id = a.id) END AS fetched_at,
         (SELECT COUNT(*) FROM transaction_records r WHERE r.account_id = a.id AND r.source = 'bank' AND r.status = 'booked' AND r.first_seen_at > p.fetched_at) AS later_count,
         (SELECT COALESCE(SUM(r.amount), 0) FROM transaction_records r WHERE r.account_id = a.id AND r.source = 'bank' AND r.status = 'booked' AND r.first_seen_at > p.fetched_at) AS later_sum
     FROM accounts a JOIN account_balances b ON b.account_id = a.id
@@ -227,6 +228,7 @@ type AccountSelectRow = AccountRow & {
     has_decisions: number;
     bp_day: string | null;
     bp_fetched_at: string | null;
+    fetched_at: string | null;
     later_count: number;
     later_sum: number;
 };
@@ -257,6 +259,7 @@ const toAccount = (r: AccountSelectRow, unproven = 0): Account => ({
     unproven: r.closed_on === null ? unproven : 0,
     // The matcher works here: open, with a bank balance, switched on, and it decided something or the balance has a gap
     fundingActive: r.closed_on === null && r.bank === 1 && r.funding_enabled === 1 && (r.has_decisions === 1 || unproven > 0),
+    fetchedAt: r.fetched_at,
     bankBalance: r.bp_day === null || r.bp_fetched_at === null ? null : { day: r.bp_day, fetchedAt: r.bp_fetched_at, laterCount: r.later_count, laterSum: r.later_sum },
 });
 

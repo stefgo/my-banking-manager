@@ -11,7 +11,7 @@ import { staleBalance, staleBalanceLabel, staleBalanceText } from "../lib/staleB
 import { useStartTransfer } from "../lib/transfer";
 import { readLocalSetting, useLocalSetting, writeLocalSetting } from "../lib/localSettings";
 import { accountsInScope, categoryColor, categoryPath, categorySubtree, hasBalance, scopeName } from "../lib/tree";
-import { dateText, fmt, fmtSigned, plural } from "../lib/format";
+import { dateText, dateTime, fmt, fmtSigned, plural } from "../lib/format";
 import { withDateRange, withoutDate } from "../lib/dateQuery";
 import { fieldProps, focusFirstError, type FieldErrors } from "../lib/fields";
 import { catList, catParam, cleanFilter, filterOf, filterPatch, isCategoryView, parseTxSearch, pinnedFilter, RANGE_LABELS, sameFilter, txViewOf, viewKeyOf, withFilter, withPin, type TxSearch } from "../lib/search";
@@ -940,6 +940,7 @@ function ContextHeader({
                             </>
                         )
                     )}
+                    {account && !offline && account.fetchedAt && <small>zuletzt abgerufen {dateTime(account.fetchedAt)}</small>}
                 </div>
             </div>
             <div className="ctx-actions">

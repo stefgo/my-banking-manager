@@ -425,6 +425,10 @@ describe("fetching", () => {
         // Only the fetched account has a time, the other no row
         expect(fetchedAt(ids.savings!)).toBeNull();
         expect(db.prepare("SELECT count(*) AS n FROM account_sync_state WHERE account_id = ?").get(ids.savings)).toEqual({ n: 0 });
+        // The account shows it as its last fetch
+        const shown = (await api<{ id: number; fetchedAt: string | null }[]>("GET", "/api/accounts")).body;
+        expect(shown.find((a) => a.id === ids.giro)!.fetchedAt).toBe(fetchedAt(ids.giro!));
+        expect(shown.find((a) => a.id === ids.savings)!.fetchedAt).toBeNull();
 
         // A fetch three days ago: two weeks before it, not two weeks before May
         setFetchedAt(ids.giro!, daysAgo(3));
