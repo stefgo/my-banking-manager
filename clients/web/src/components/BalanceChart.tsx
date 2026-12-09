@@ -6,7 +6,7 @@ import { useFlows, useForecast, useSeries } from "../lib/queries";
 import { dateText, dayLabel, fmt, monthYear, roughly, shortDate, shortEuro } from "../lib/format";
 import { axisLayout, groupFlows, groupPointLabel, groupSeries, groupSums, niceScale, periodLabel, periodOf, type ChartStyle, type FlowGroupPoint, type GroupPoint, type SeriesGroup } from "../lib/seriesGroups";
 
-type ChartPoint = { date: string; balance?: number; forecast?: number; range?: [low: number, high: number]; group?: GroupPoint; income?: number; expenses?: number; net?: number; flow?: FlowGroupPoint };
+type ChartPoint = { date: string; balance?: number; forecast?: number; group?: GroupPoint; income?: number; expenses?: number; net?: number; flow?: FlowGroupPoint };
 /** The days a picked value covers. */
 export type ChartPeriod = { from: string; to: string };
 type PickHandler = (period: ChartPeriod) => void;
@@ -27,7 +27,7 @@ const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").match
  * the cashflow does.
  * `flows` are the bookings of a list that search or filters narrow (or of a category): bars and line then show their
  * total per day, month, quarter or year, "flow" their income and expenses.
- * `forecast` continues the line without `group` with the expected balance of the next 30 days and its tolerance.
+ * `forecast` continues the line without `group` with the expected balance of the next 30 days.
  * `onPick` gets the days of the value clicked, anywhere in its column; a value of the forecast is not picked.
  */
 export function BalanceChart(props: {
@@ -130,12 +130,7 @@ function BalanceSeriesChart({
         // Only a forecast that starts where the line ends: after a fetch one of the two may be newer
         if (group || !forecast || !expected?.points.length || last?.date !== expected.start.date || last.balance !== expected.start.balance) return past;
         // It continues the line: its first point is the last day of the past
-        const tolerance = expected.points.some((p) => p.low !== null);
-        return [
-            ...past.slice(0, -1),
-            { ...last, forecast: last.balance, range: tolerance ? [last.balance, last.balance] : undefined },
-            ...expected.points.map((p): ChartPoint => ({ date: p.date, forecast: p.balance, range: p.low === null || p.high === null ? undefined : [p.low, p.high] })),
-        ];
+        return [...past.slice(0, -1), { ...last, forecast: last.balance }, ...expected.points.map((p): ChartPoint => ({ date: p.date, forecast: p.balance }))];
     }, [series.data, expected, forecast, group]);
     const hasForecast = points.some((p) => p.forecast !== undefined);
     const style = height === "fill" ? undefined : ({ "--ch": `${height}px` } as React.CSSProperties);
@@ -162,7 +157,6 @@ function BalanceSeriesChart({
                         <YAxis orientation="right" tickFormatter={shortEuro} tickLine={false} axisLine={false} width={AXIS_WIDTH} domain={["auto", "auto"]} tick={TICK} />
                         {chartTooltip("day", { stroke: "var(--faint)" })}
                         {balanceArea(id, "day", "z", animate, onDrawn)}
-                        {hasForecast && toleranceArea(id, animate)}
                         {hasForecast && forecastArea(id, animate)}
                         {/* Where the balance turns negative, if it does */}
                         <ReferenceLine y={0} ifOverflow="discard" stroke="var(--faint)" strokeOpacity={0.6} strokeWidth={1} />
@@ -316,9 +310,6 @@ function pickFrom(points: readonly ChartPoint[], group: SeriesGroup, onPick: Pic
 /** Strongest tint of the fill. */
 const TINT = 0.34;
 
-/** Tint of the tolerance, the same on every day: a band that follows the balance would vanish near zero. Off for now (was 0.1). */
-const TOLERANCE_TINT = 0;
-
 /** `z`: the fill between a line and zero, transparent at zero, shared by past and forecast so that they meet. */
 function ZeroGradient({ id }: { id: string }) {
     const plot = usePlotArea();
@@ -372,11 +363,6 @@ function chartTooltip(group: SeriesGroup, cursor: React.SVGProps<SVGElement>, me
                     <div className="chart-tip">
                         <span className="muted">{label}</span>
                         <b className="amt">{p.balance === undefined && p.forecast !== undefined ? `ca. ${roughly(p.forecast)}` : fmt(p.balance ?? 0)}</b>
-                        {p.balance === undefined && p.range && (
-                            <span className="muted amt">
-                                zwischen {roughly(p.range[0])} und {roughly(p.range[1])}
-                            </span>
-                        )}
                     </div>
                 );
             }}
@@ -432,24 +418,6 @@ function balanceArea(id: string, group: SeriesGroup, fill = "f", animate = !redu
 
 // Every area spans all days, the past ones of the forecast without a value. Revealed with the same timing (the default),
 // they are uncovered by one edge that moves from the first day to the last.
-
-/** The tolerance of the forecast: an even tint between two dim dashed lines. */
-function toleranceArea(id: string, animate: boolean) {
-    return (
-        <Area
-            type="monotone"
-            dataKey="range"
-            stroke={`url(#s${id})`}
-            strokeOpacity={0.55}
-            strokeWidth={1.25}
-            strokeDasharray="3 4"
-            fill="var(--iris)"
-            fillOpacity={TOLERANCE_TINT}
-            isAnimationActive={animate}
-            activeDot={false}
-        />
-    );
-}
 
 /** Continues the balance in its colors and its fill, through the balance of every day and without swinging beyond it. */
 function forecastArea(id: string, animate: boolean) {

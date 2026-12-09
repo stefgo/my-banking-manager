@@ -18,8 +18,8 @@ Nothing inside an HTML comment is published.
   oder eine Gruppe dazu oder wieder heraus, der Kontofilter in der Ansicht einer Kategorie nimmt mehrere.
   Der Kopf zeigt dann den Saldo aller gewählten Konten, „Abrufen“ ruft ihre Bankkonten ab.
 
-### Verbessert
+### Geändert
 
-- **Fehlertoleranz der Prognose:** Die beiden Linien um die Prognose liegen enger. Große Einzelumsätze wie
-  ein Autokauf machen sie nicht mehr ein Jahr lang breit, und der Bereich trifft wie gedacht etwa vier von
-  fünf Tagen statt fast alle.
+- **Prognose ohne Fehlertoleranz:** Die beiden gestrichelten Linien um die Prognose und der Abschnitt
+  „Fehlertoleranz“ unter „So entsteht die Prognose“ entfallen. Die Prognose zeigt nur noch den erwarteten
+  Saldo.

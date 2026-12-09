@@ -573,9 +573,7 @@ export const SeriesResponse = z.object({
 export const ForecastQuery = z.object({ scope: AccountScope.default("all") });
 export const ForecastResponse = z.object({
     start: SeriesPoint.describe("The balance today the forecast starts from, without bookings dated later"),
-    points: z
-        .array(SeriesPoint.extend({ low: Cents.nullable(), high: Cents.nullable() }))
-        .describe("One per day after today; low and high are the tolerance, null with less than 13 weeks of bookings. Empty without an open account"),
+    points: z.array(SeriesPoint).describe("One per day after today. Empty without an open account"),
     items: z
         .array(
             z.object({
@@ -597,7 +595,6 @@ export const ForecastResponse = z.object({
             missing: z.array(Id).describe("Accounts with less than 13 weeks of bookings, which have no rest"),
         })
         .describe("Everything else, as an amount per day"),
-    weekly: Cents.nullable().describe("How much the rest differs from week to week; the tolerance follows from it"),
     lowest: SeriesPoint,
     asOf: IsoDate.nullable().describe("Day of the oldest last fetch; null when all accounts are up to date"),
 });

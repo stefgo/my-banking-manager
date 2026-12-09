@@ -110,7 +110,7 @@ describe("what is known", () => {
         const f = run([booking("2026-11-20", -700, "A"), booking("2026-12-18", -800, "B")]);
         expect(brief(f)).toEqual(["2026-11-20 -700 A"]);
         expect(f.points).toHaveLength(30);
-        expect(f.points.at(-1)).toEqual({ date: "2026-12-17", balance: 99300, low: null, high: null });
+        expect(f.points.at(-1)).toEqual({ date: "2026-12-17", balance: 99300 });
         expect(f.lowest).toEqual({ date: "2026-11-20", balance: 99300 });
     });
 
@@ -156,8 +156,7 @@ describe("the rest", () => {
     it("has none with less than 13 weeks", () => {
         const f = run(daily(90, () => -1000), since(90));
         expect(f.rest).toEqual({ perDay: 0, mean: 0, pastYear: null, pastYearPlain: null, total: 0, missing: [1] });
-        expect(f.weekly).toBeNull();
-        expect(f.points.every((p) => p.balance === 100000 && p.low === null && p.high === null)).toBe(true);
+        expect(f.points.every((p) => p.balance === 100000)).toBe(true);
     });
 
     it("takes the mean up to a year", () => {
@@ -221,35 +220,10 @@ describe("the rest", () => {
     });
 });
 
-describe("the tolerance", () => {
-    const weeks = (n: number) => Array.from({ length: n * 7 }, (_, i) => booking(addDaysIso(TODAY, -i), Math.floor(i / 7) % 2 ? -1000 : -3000, "Markt"));
-
-    it("opens with the root of the days, from the balance today", () => {
-        const f = run(weeks(20), { accounts: [account({ first: addDaysIso(TODAY, -139) })] });
-        expect(f.weekly).toBeCloseTo(7000, 0);
-        const width = f.points.map((p) => p.high! - p.balance);
-        expect(width[6]! / width[27]!).toBeCloseTo(0.5, 2);
-        expect(width.every((w, i) => i === 0 || w >= width[i - 1]!)).toBe(true);
-        for (const p of f.points) expect(Math.abs(p.high! + p.low! - 2 * p.balance)).toBeLessThanOrEqual(1);
-    });
-
-    it("leaves a single very large booking out, as the rest does", () => {
-        const accounts = [account({ first: addDaysIso(TODAY, -139) })];
-        const car = booking(addDaysIso(TODAY, -40), -1500000, "Autohaus");
-        expect(run([...weeks(20), car], { accounts }).weekly).toBeCloseTo(run(weeks(20), { accounts }).weekly!, 0);
-    });
-
-    it("is missing when an account with a rest is too young for thirteen weeks", () => {
-        const f = run(weeks(12), { accounts: [account({ first: addDaysIso(TODAY, -83) })] });
-        expect(f.weekly).toBeNull();
-    });
-});
-
 describe("the forecast", () => {
     it("is empty without accounts", () => {
         const f = forecast({ today: TODAY, accounts: [], bookings: [], known: [] });
         expect(f.start.balance).toBe(0);
-        expect(f.weekly).toBeNull();
         expect(f.points).toEqual([]);
     });
 
@@ -262,8 +236,6 @@ describe("the forecast", () => {
     it("is closer to what comes than an unchanged balance and the mean of twelve months", () => {
         const mean = (v: number[]) => v.reduce((s, x) => s + x, 0) / v.length;
         const errors = { forecast: [[], [], []] as number[][], unchanged: [[], [], []] as number[][], mean: [[], [], []] as number[][] };
-        let inside = 0;
-        let days = 0;
         for (let seed = 1; seed <= 6; seed++) {
             const h = household(seed, PLAIN);
             for (let t = 1000; t < HOUSEHOLD_DAYS - 31; t += 61) {
@@ -281,17 +253,11 @@ describe("the forecast", () => {
                 add(errors.unchanged, real.map(() => 0));
                 const perDay = input.bookings.filter((b) => b.date > householdDay(t - 365)).reduce((s, b) => s + b.amount, 0) / 365;
                 add(errors.mean, real.map((_, i) => perDay * (i + 1)));
-                for (const [i, p] of f.points.entries()) {
-                    days++;
-                    if (real[i]! >= p.low! && real[i]! <= p.high!) inside++;
-                }
             }
         }
         for (const m of [0, 1, 2]) {
             expect(mean(errors.forecast[m]!)).toBeLessThan(mean(errors.unchanged[m]!));
             expect(mean(errors.forecast[m]!)).toBeLessThan(mean(errors.mean[m]!));
         }
-        expect(inside / days).toBeGreaterThan(0.75);
-        expect(inside / days).toBeLessThan(0.9);
     });
 });

@@ -9,7 +9,6 @@ const STALE_DAYS = 3;
 export interface ForecastFlags {
     /** Everyday spending is missing, since no account has enough bookings for it. */
     withoutRest: boolean;
-    tolerance: boolean;
     /** Day of the oldest fetch if it is too long ago. */
     stale: string | null;
 }
@@ -18,7 +17,6 @@ export function forecastFlags(f: ForecastResponse): ForecastFlags {
     return {
         // A rest that is zero is one, too: then no account is missing
         withoutRest: f.rest.missing.length > 0 && f.rest.mean === 0 && f.rest.perDay === 0,
-        tolerance: f.points.some((p) => p.low !== null),
         stale: f.asOf !== null && f.asOf < addDaysIso(f.start.date, -STALE_DAYS) ? f.asOf : null,
     };
 }
