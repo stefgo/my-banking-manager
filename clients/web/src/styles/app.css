@@ -620,8 +620,8 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 .tf-edit .amount-wrap .inp { height: 46px; font-size: 22px; }
 .tf-edit .amount-wrap .cur { font-size: 17px; }
 .tf-edit .from-opt { padding: 7px 12px; border-radius: 11px; }
-.tf-edit .rem-lines { border-radius: 10px; }
-.tf-edit .rem-in { height: 32px; font-size: 14.5px; }
+.tf-edit .rem-lines { padding: 3px 0; border-radius: 10px; }
+.tf-edit .rem-in { height: 24px; font-size: 14.5px; }
 .tf-edit .exec { gap: 10px; padding: 10px 12px; border-radius: 12px; }
 /* Only as wide as their content: the longest IBAN grouped (34 + 8 spaces), a large amount, a BIC */
 .tf-edit .tf-iban { max-width: calc(42ch + 40px); }

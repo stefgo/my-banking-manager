@@ -12,3 +12,5 @@ whether fixtures.ts or the diagrams need it. Example:
 
 - Überweisen: Verlauf mit „Mehr laden“ (zuerst 20, dann je 50), Zahl im Kopf mit „+“ (guide/ueberweisen.md, Bild ueberweisen)
 - Überweisen: Details mit „Aus Verlauf löschen“, nur bei abgeschlossenen Einträgen (guide/ueberweisen.md)
+- Überweisen: Echtzeit als vierte Wahl unter „Ausführung“ statt Schalter (guide/ueberweisen.md, Bild ueberweisen)
+- Überweisen: Festbreitenschrift für Empfänger, Betrag und Verwendungszweck, engere Zeilen im Verwendungszweck (Bild ueberweisen)

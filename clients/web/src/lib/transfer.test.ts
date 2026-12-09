@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseBankText } from "./bankText";
 import { CreateTransferRequest, groupIban } from "@mbm/shared";
 import { hasErrors } from "./fields";
-import { bicToSend, blzOfIban, checkTransfer, dayOptions, earliestFirstRun, emptyForm, EXEC_FIELD, executedTitle, executionOf, executionsOf, executionText, FIRST_HISTORY_PAGE, historyItems, historyPage, historyQuery, ibanAsTyped, kindLabel, newRequestId, nextHistoryPage, nextRuns, remittanceLeft, rhythmOptions } from "./transfer";
+import { bicToSend, blzOfIban, checkTransfer, dayOptions, earliestFirstRun, emptyForm, EXEC_FIELD, executedTitle, executionChoicesOf, executionOf, executionsOf, executionText, FIRST_HISTORY_PAGE, historyItems, historyPage, historyQuery, ibanAsTyped, kindLabel, newRequestId, nextHistoryPage, nextRuns, remittanceLeft, rhythmOptions } from "./transfer";
 
 describe("bank text", () => {
     it("builds a tree of the allowed markup and keeps everything else as text", () => {
@@ -110,6 +110,9 @@ describe("orders in the transfer form", () => {
         expect(executionsOf({ ...account, orderRules: null })).toEqual(["now"]);
         expect(executionsOf({ ...account, transfer: false, standing: false })).toEqual(["date"]);
         expect(executionsOf(undefined)).toEqual(["now"]);
+        expect(executionChoicesOf(account)).toEqual(["now", "date", "standing"]);
+        expect(executionChoicesOf({ ...account, instant: true })).toEqual(["now", "instant", "date", "standing"]);
+        expect(executionChoicesOf({ ...account, transfer: false, instant: true, orderRules: null })).toEqual(["instant"]);
     });
 
     it("names rhythms and days, and keeps an order's own ones on offer for a change", () => {

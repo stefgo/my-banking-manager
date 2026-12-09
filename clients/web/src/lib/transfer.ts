@@ -146,7 +146,13 @@ export interface ExecutionAccount {
     orderRules: ConnectorOrderRules | null;
 }
 
-export const EXECUTION_LABEL: Record<TransferExecution, string> = { now: "Sofort", date: "Am Datum", standing: "Regelmäßig" };
+/** A choice in the form: "now" split into a normal and an instant transfer. */
+export type ExecutionChoice = TransferExecution | "instant";
+
+export const EXECUTION_LABEL: Record<ExecutionChoice, string> = { now: "Sofort", instant: "Echtzeit", date: "Am Datum", standing: "Regelmäßig" };
+
+/** The form's current choice. */
+export const choiceOf = (f: { execution: TransferExecution; instant: boolean }): ExecutionChoice => (f.execution === "now" && f.instant ? "instant" : f.execution);
 
 /** The ways the account can pay: a new scheduled transfer or standing order needs the bank's rules. */
 export function executionsOf(a: ExecutionAccount | undefined): TransferExecution[] {
@@ -156,6 +162,12 @@ export function executionsOf(a: ExecutionAccount | undefined): TransferExecution
     if (a.scheduled && a.orderRules?.scheduled) out.push("date");
     if (a.standing && a.orderRules?.standing) out.push("standing");
     return out;
+}
+
+/** The choices the account offers, in the order of `EXECUTION_LABEL`. */
+export function executionChoicesOf(a: ExecutionAccount | undefined): ExecutionChoice[] {
+    if (!a) return ["now"];
+    return executionsOf(a).flatMap((x): ExecutionChoice[] => (x === "now" ? [...(a.transfer ? (["now"] as const) : []), ...(a.instant ? (["instant"] as const) : [])] : [x]));
 }
 
 const MONTH_RHYTHM: Record<number, string> = { 1: "monatlich", 3: "vierteljährlich", 6: "halbjährlich", 12: "jährlich" };

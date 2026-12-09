@@ -37,6 +37,11 @@ Nothing inside an HTML comment is published.
 - **Verlauf beim Überweisen in Seiten:** Der Verlauf zeigt zuerst die 20 neuesten Einträge, „Mehr laden“
   holt jeweils 50 ältere dazu. Bisher zeigte er bis zu 100 Einträge, ältere gar nicht.
 
+- **Echtzeit als Ausführung:** Unter **Überweisen** steht die Echtzeitüberweisung jetzt als eigene Wahl
+  „Echtzeit“ neben „Sofort“, „Am Datum“ und „Regelmäßig“, statt als Schalter darunter.
+- **Überweisungsformular:** Empfänger, IBAN, Betrag und Verwendungszweck stehen in Festbreitenschrift,
+  die Zeilen des Verwendungszwecks liegen enger beieinander.
+
 ### Behoben
 
 - **Saldo bei „12 Monate“ und anderen Zeiträumen bis heute:** Eine Überweisung von heute bucht die Bank
