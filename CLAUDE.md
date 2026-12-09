@@ -49,7 +49,8 @@ npm run screenshots              # Bilder in docs/assets/screenshots/ (scripts/s
   Client → `npm run contracts`.
 - Neue Migration: Tabellen und Spalten in `docs/datenbankmodell.md` nachtragen (prüft
   `server/src/db/schemaDocs.test.ts`); neue Tabelle oder Fremdschlüssel auch in
-  `scripts/diagrams/figures.ts`, dann `npm run diagrams`. Neue Tabelle mit eigener `id`:
+  `scripts/diagrams/figures.ts`, dann `npm run diagrams` (beides gesammelt im Doku-Durchgang, siehe
+  Dokumentation). Neue Tabelle mit eigener `id`:
   `INTEGER PRIMARY KEY AUTOINCREMENT` (IDs nie neu vergeben; Ausnahmen prüft `migrations.test.ts`).
 - Änderungen meldet der Server per `events.changed(<topics>)`; der Client lädt diese Themen neu.
 - Beträge in Cent, Daten als `JJJJ-MM-TT`. UI-Texte Deutsch, Code und Kommentare Englisch.
@@ -62,5 +63,11 @@ npm run screenshots              # Bilder in docs/assets/screenshots/ (scripts/s
   echte Bank. Browser-Prüfungen gegen eine eigene Instanz mit eigenem Datenverzeichnis (nie
   `server/data`).
 - Dokumentation: Seiten in `docs/` (MkDocs Material, `mkdocs build --strict`), Deutsch, in Du-Form.
-  Nach sichtbaren Änderungen Seite und Screenshots anpassen; ändert sich eine Antwort der API, die
-  eine aufgenommene Seite lädt, auch `scripts/screenshots/fixtures.ts`.
+  **Gesammelt, nicht je Schritt:** Doku-Seiten, Screenshots, `scripts/screenshots/fixtures.ts` und
+  Diagramme nicht bei jeder Änderung nachziehen. Stattdessen je sichtbarer Änderung (oder geänderter
+  API-Antwort, die eine aufgenommene Seite lädt; neuer Tabelle oder neuem Fremdschlüssel) eine Zeile
+  in `.release/doku-offen.md`, mit im Commit. Der Doku-Durchgang folgt erst auf Ansage („nach
+  main“, „Doku nachziehen“): Seiten, `fixtures.ts`, `npm run screenshots`, `figures.ts` und
+  `npm run diagrams`, dann die Liste leeren. Ein Push auf `main` bricht ab, solange dort Punkte
+  stehen (`.githooks/pre-push`). Je Commit bleiben: `npm run contracts`, `docs/datenbankmodell.md`
+  bei Migrationen, `.release/next.md`.
