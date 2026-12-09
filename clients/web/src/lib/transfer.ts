@@ -57,6 +57,28 @@ export const isRunning = (s: TransferStatus): boolean => s === "submitting" || s
 /** Waits for something the user does. */
 export const needsUser = (s: TransferStatus): boolean => s === "awaiting_vop_confirm" || s === "awaiting_tan";
 
+// ---------- History in pages ----------
+
+/** Which entries of the history a page holds: the newest 20 first, then 50 more each time. */
+export type HistoryPageParam = { offset: number; size: number };
+export type HistoryPage<T> = HistoryPageParam & { items: T[]; more: boolean };
+
+export const FIRST_HISTORY_PAGE: HistoryPageParam = { offset: 0, size: 20 };
+export const HISTORY_MORE = 50;
+
+/** What to ask the server for: one entry more than shown says whether older ones follow. */
+export const historyQuery = (p: HistoryPageParam) => ({ offset: p.offset, limit: p.size + 1 });
+
+export const historyPage = <T>(rows: T[], p: HistoryPageParam): HistoryPage<T> => ({ ...p, items: rows.slice(0, p.size), more: rows.length > p.size });
+
+export const nextHistoryPage = <T>(last: HistoryPage<T>): HistoryPageParam | undefined => (last.more ? { offset: last.offset + last.size, size: HISTORY_MORE } : undefined);
+
+/** All loaded pages as one list; an entry that moved to the next page meanwhile shows once. */
+export function historyItems<T extends { id: number }>(pages: HistoryPage<T>[]): T[] {
+    const seen = new Set<number>();
+    return pages.flatMap((p) => p.items).filter((t) => !seen.has(t.id) && (seen.add(t.id), true));
+}
+
 export const VOP_VIEW: Record<VopResult, { tone: Tone; title: string } | null> = {
     match: { tone: "ok", title: "Name passt" },
     close_match: { tone: "warn", title: "Name passt fast" },

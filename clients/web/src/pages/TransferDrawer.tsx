@@ -1,11 +1,12 @@
 import { Dialog as RDialog } from "radix-ui";
-import { Copy, List, Send, X } from "lucide-react";
-import { groupIban } from "@mbm/shared";
+import { Copy, List, Send, Trash2, X } from "lucide-react";
+import { groupIban, routes } from "@mbm/shared";
+import { call } from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import { dateTime, fmt } from "../lib/format";
 import { INSPECTOR_QUERY, useMedia } from "../lib/media";
-import { useAccounts, useTransfers } from "../lib/queries";
-import { executionText, kindLabel, rhythmText, STATUS_LABEL, useStartTransfer, VOP_VIEW } from "../lib/transfer";
+import { useAccounts, useAction, useTransfers } from "../lib/queries";
+import { executionText, isRunning, kindLabel, rhythmText, STATUS_LABEL, useStartTransfer, VOP_VIEW } from "../lib/transfer";
 import { ui, useUi } from "../lib/ui";
 import { useShowTx } from "../lib/useShowTx";
 import { Button } from "../components/common";
@@ -24,8 +25,21 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
     const accounts = useAccounts().data ?? [];
     const start = useStartTransfer();
     const showTx = useShowTx();
+    const action = useAction();
     const close = () => ui.openTransfer(null);
     if (!t) return null;
+    const remove = () =>
+        ui.confirm({
+            title: "Eintrag löschen?",
+            text: `Der Eintrag verschwindet nur aus dem Verlauf in MBM, bei der Bank ändert sich nichts.${t.status === "unknown" ? " Ob die Bank den Auftrag ausgeführt hat, ist ungeklärt." : ""}`,
+            confirm: "Löschen",
+            danger: true,
+            onConfirm: async () => {
+                const ok = await action.succeeds(() => call(routes.deleteTransfer, { params: { id: t.id } }), { topics: ["transfers"], ok: "Eintrag gelöscht" });
+                if (ok) close();
+                return ok;
+            },
+        });
     const account = accounts.find((a) => a.id === t.accountId);
     const vop = t.vop ? VOP_VIEW[t.vop.result] : null;
     const row = (k: string, v: React.ReactNode) => (
@@ -102,6 +116,11 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                 }}
                             >
                                 Buchung zeigen
+                            </Button>
+                        )}
+                        {!isRunning(t.status) && (
+                            <Button className="btn-danger" icon={Trash2} onClick={remove}>
+                                Aus Verlauf löschen
                             </Button>
                         )}
                     </div>

@@ -152,7 +152,7 @@ export function TransferPage() {
                     )}
                 </section>
             ) : (
-                <History transfers={transfers} />
+                <History transfers={transfers} hasMore={history.hasMore} loadingMore={history.loadingMore} loadMore={history.loadMore} />
             )}
             {formOpen && list.length > 0 && <TransferDialog accounts={list} transfers={transfers} />}
         </>
@@ -1465,7 +1465,7 @@ const localDate = (ts: string): string => toIsoDate(new Date(ts));
 const statusTone = (t: Transfer): Tone =>
     t.status === "executed" ? "ok" : t.status === "rejected" || t.status === "failed" ? "bad" : t.status === "unknown" || t.status === "awaiting_vop_confirm" ? "warn" : "neutral";
 
-function History({ transfers }: { transfers: Transfer[] }) {
+function History({ transfers, hasMore, loadingMore, loadMore }: { transfers: Transfer[]; hasMore: boolean; loadingMore: boolean; loadMore: () => void }) {
     const open = useUi((s) => s.drawerTransfer);
     const accounts = useAccounts().data ?? [];
     const several = new Set(transfers.map((t) => t.createdByName)).size > 1;
@@ -1473,7 +1473,7 @@ function History({ transfers }: { transfers: Transfer[] }) {
         <section className="panel list-panel" aria-label="Verlauf">
             <div className="day">
                 <span>Verlauf</span>
-                <span>{transfers.length}</span>
+                <span>{hasMore ? `${transfers.length}+` : transfers.length}</span>
             </div>
             <div className="up-list flat">
                 {transfers.map((t) => {
@@ -1498,6 +1498,13 @@ function History({ transfers }: { transfers: Transfer[] }) {
                     );
                 })}
             </div>
+            {hasMore && (
+                <div className="list-more">
+                    <Button className="btn-ghost" busy={loadingMore} onClick={loadMore}>
+                        Mehr laden
+                    </Button>
+                </div>
+            )}
         </section>
     );
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseBankText } from "./bankText";
 import { CreateTransferRequest, groupIban } from "@mbm/shared";
 import { hasErrors } from "./fields";
-import { bicToSend, blzOfIban, checkTransfer, dayOptions, earliestFirstRun, emptyForm, EXEC_FIELD, executedTitle, executionOf, executionsOf, executionText, ibanAsTyped, kindLabel, newRequestId, nextRuns, remittanceLeft, rhythmOptions } from "./transfer";
+import { bicToSend, blzOfIban, checkTransfer, dayOptions, earliestFirstRun, emptyForm, EXEC_FIELD, executedTitle, executionOf, executionsOf, executionText, FIRST_HISTORY_PAGE, historyItems, historyPage, historyQuery, ibanAsTyped, kindLabel, newRequestId, nextHistoryPage, nextRuns, remittanceLeft, rhythmOptions } from "./transfer";
 
 describe("bank text", () => {
     it("builds a tree of the allowed markup and keeps everything else as text", () => {
@@ -146,5 +146,32 @@ describe("orders in the transfer form", () => {
         expect(kindLabel({ execution: "standing", action: "delete", instant: false })).toBe("Löschung des Dauerauftrags");
         expect(executedTitle({ execution: "date", action: "change", instant: false, unconfirmed: false })).toBe("Terminüberweisung geändert");
         expect(executedTitle({ execution: "now", action: "create", instant: false, unconfirmed: false })).toBe("Überweisung ausgeführt");
+    });
+});
+
+describe("history in pages", () => {
+    const rows = (from: number, n: number) => Array.from({ length: n }, (_, i) => ({ id: from + i }));
+
+    it("shows 20 first, then 50 more each time, and asks for one more to know whether older ones follow", () => {
+        expect(historyQuery(FIRST_HISTORY_PAGE)).toEqual({ offset: 0, limit: 21 });
+        const first = historyPage(rows(1, 21), FIRST_HISTORY_PAGE);
+        expect(first.items).toHaveLength(20);
+        expect(nextHistoryPage(first)).toEqual({ offset: 20, size: 50 });
+        const second = historyPage(rows(21, 51), nextHistoryPage(first)!);
+        expect(second.items).toHaveLength(50);
+        expect(nextHistoryPage(second)).toEqual({ offset: 70, size: 50 });
+        expect(historyQuery(nextHistoryPage(second)!)).toEqual({ offset: 70, limit: 51 });
+    });
+
+    it("ends when a page is not full", () => {
+        expect(nextHistoryPage(historyPage(rows(1, 20), FIRST_HISTORY_PAGE))).toBeUndefined();
+        expect(nextHistoryPage(historyPage(rows(21, 3), { offset: 20, size: 50 }))).toBeUndefined();
+        expect(nextHistoryPage(historyPage([], FIRST_HISTORY_PAGE))).toBeUndefined();
+    });
+
+    it("joins the pages and shows an entry that moved to the next page once", () => {
+        const a = historyPage(rows(1, 3), { offset: 0, size: 2 });
+        const b = historyPage([{ id: 2 }, { id: 3 }], { offset: 2, size: 50 });
+        expect(historyItems([a, b]).map((t) => t.id)).toEqual([1, 2, 3]);
     });
 });

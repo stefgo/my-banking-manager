@@ -19,6 +19,9 @@ Nothing inside an HTML comment is published.
   Der Kopf zeigt dann den Saldo aller gewählten Konten, „Abrufen“ ruft ihre Bankkonten ab.
 - **Letzter Abruf im Kopf:** Bei einem Bankkonto zeigt der Kopf der Umsätze unter dem Kontostand,
   wann MBM die Umsätze zuletzt abgerufen hat, mit Datum und Uhrzeit.
+- **Einträge im Verlauf löschen:** In den Details einer Überweisung unter **Überweisen** entfernt
+  „Aus Verlauf löschen“ einen abgeschlossenen Eintrag aus dem Verlauf. Bei der Bank ändert sich dabei nichts.
+  Laufende Überweisungen lassen sich nicht löschen.
 
 ### Geändert
 
@@ -30,6 +33,9 @@ Nothing inside an HTML comment is published.
 - **Prognose ohne Fehlertoleranz:** Die beiden gestrichelten Linien um die Prognose und der Abschnitt
   „Fehlertoleranz“ unter „So entsteht die Prognose“ entfallen. Die Prognose zeigt nur noch den erwarteten
   Saldo.
+
+- **Verlauf beim Überweisen in Seiten:** Der Verlauf zeigt zuerst die 20 neuesten Einträge, „Mehr laden“
+  holt jeweils 50 ältere dazu. Bisher zeigte er bis zu 100 Einträge, ältere gar nicht.
 
 ### Behoben
 

@@ -23597,6 +23597,15 @@ paths:
             type: integer
             minimum: 1
             maximum: 500
+        - name: offset
+          in: query
+          required: false
+          schema:
+            default: 0
+            description: Entries to skip, for loading older ones
+            type: integer
+            minimum: 0
+            maximum: 9007199254740991
       responses:
         "200":
           description: OK
@@ -24183,6 +24192,42 @@ paths:
                   - transactionId
                   - createdAt
                   - finishedAt
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    delete:
+      operationId: deleteTransfer
+      summary: Remove a finished transfer from the history; nothing changes at the bank. 409 transfer_running while it still runs
+      tags:
+        - Transfers
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                required:
+                  - ok
                 additionalProperties: false
         default:
           description: Error

@@ -42,6 +42,10 @@ export function registerTransferRoutes(app: FastifyInstance, ctx: AppContext): v
 
     handle(app, ctx, routes.listTransfers, ({ db, session, query }) => transfers().list(db, session.userId, query));
     handle(app, ctx, routes.getTransfer, ({ db, session, params }) => transfers().view(db, params.id, session.userId));
+    handle(app, ctx, routes.deleteTransfer, ({ db, params }) => {
+        transfers().remove(db, params.id);
+        return { ok: true as const };
+    });
     handle(app, ctx, routes.confirmTransfer, ({ session, params }) => transfers().confirm(params.id, session.userId));
     handle(app, ctx, routes.transferTan, ({ session, params, body }) => transfers().tan(params.id, session.userId, body.tan));
     handle(app, ctx, routes.cancelTransfer, ({ session, params }) => transfers().cancel(params.id, session.userId));

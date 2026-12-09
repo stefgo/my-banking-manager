@@ -411,6 +411,43 @@ describe("transfers", () => {
         expect((db.prepare("SELECT status FROM transfers ORDER BY id").all() as { status: string }[]).map((r) => r.status)).toEqual(["unknown", "cancelled", "unknown", "executed"]);
     });
 
+    it("lists the history in pages, newest first", async () => {
+        const { giro } = await setUpAccess();
+        const insert = t.vault.database.prepare(
+            "INSERT INTO transfers (request_id, account_id, created_by, created_by_name, payee_name, payee_iban, amount, remittance, end_to_end_id, status, created_at, updated_at) VALUES (?, ?, 1, 'Anna', ?, ?, 1, '', ?, 'executed', ?, ?)",
+        );
+        for (let i = 1; i <= 5; i++) insert.run(randomUUID(), giro, `P${i}`, PAYEE_IBAN, `MBM-${i}`, `2026-11-0${i}`, `2026-11-0${i}`);
+        const page = async (q: string) => (await api<{ payeeName: string }[]>("GET", `/api/transfers?${q}`)).body.map((x) => x.payeeName);
+        expect(await page("limit=2")).toEqual(["P5", "P4"]);
+        expect(await page("limit=2&offset=2")).toEqual(["P3", "P2"]);
+        expect(await page("limit=2&offset=4")).toEqual(["P1"]);
+        expect(await page("limit=2&offset=5")).toEqual([]);
+    });
+
+    it("removes a finished transfer from the history, but not a running one", async () => {
+        const { giro } = await setUpAccess();
+        fc.on("transfer", () => DONE);
+        const { body: done } = await api<T>("POST", "/api/transfers", request(giro));
+        await waitFor(done.id, (x) => x.status === "executed");
+        fc.on("transfer", () => ({ status: "approval", operationId: OP, challenge: tanChallenge, vop: MATCH }));
+        fc.on("cancelOperation", () => ({ ok: true }));
+        const { body: running } = await api<T>("POST", "/api/transfers", request(giro));
+        await waitFor(running.id, (x) => x.status === "awaiting_tan");
+
+        expect(await api<{ error: string }>("DELETE", `/api/transfers/${running.id}`)).toMatchObject({ status: 409, body: { error: "transfer_running" } });
+        const changed = vi.spyOn(t.ctx.events, "changed");
+        expect(await api("DELETE", `/api/transfers/${done.id}`)).toMatchObject({ status: 200, body: { ok: true } });
+        expect(changed).toHaveBeenCalledWith("transfers");
+        expect((await api("GET", `/api/transfers/${done.id}`)).status).toBe(404);
+        expect((await api("DELETE", `/api/transfers/${done.id}`)).status).toBe(404);
+        expect((await api<T[]>("GET", "/api/transfers")).body.map((x) => x.id)).toEqual([running.id]);
+
+        await api("POST", `/api/transfers/${running.id}/cancel`);
+        await waitFor(running.id, (x) => x.status === "cancelled");
+        expect((await api("DELETE", `/api/transfers/${running.id}`)).status).toBe(200);
+        expect(calls("transfer")).toHaveLength(2);
+    });
+
     it("keeps a list of payees and suggests counterparties of debits", async () => {
         const { giro } = await setUpAccess();
         const db = t.vault.database;
