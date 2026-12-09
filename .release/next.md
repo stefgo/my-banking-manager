@@ -31,6 +31,12 @@ Nothing inside an HTML comment is published.
 
 ### Behoben
 
+- **Saldo bei „12 Monate“ und anderen Zeiträumen bis heute:** Eine Überweisung von heute bucht die Bank
+  oft mit dem Datum von morgen, ihr Kontostand enthält sie aber schon. MBM beendete den Zeitraum heute und
+  zeigte deshalb einen Saldo ohne sie, obwohl die Liste sie zeigte. Jetzt reicht ein Zeitraum bis heute bis
+  zum letzten Umsatz: Der Kopf zeigt den Kontostand der Bank, der Tag des Umsatzes hat seinen Saldo, und
+  Verlauf, „Eingänge und Ausgaben“ und „Kategorie im Monat“ zählen ihn mit. Die Prognose beginnt, wo der
+  Verlauf endet.
 - **Überweisungen bei der Sparkasse endeten mit „Ausgang unbekannt“:** Liefert die Bank das Ergebnis
   der Empfängerüberprüfung erst auf Nachfrage, wie die Sparkasse, brach MBM nach der Nachfrage ab,
   statt die Überweisung zur Freigabe zu senden. Ausgeführt wurde dabei nichts. Jetzt geht es weiter:

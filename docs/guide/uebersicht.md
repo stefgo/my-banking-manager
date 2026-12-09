@@ -11,7 +11,7 @@ zusammenstellt.
 
 | Karte | Zeigt |
 |---|---|
-| **Saldo mit Verlauf** | Saldo eines Kontos, einer Gruppe, einer [Auswahl](#konten-einer-karte) oder aller Konten, die Änderung seit Monatsbeginn und den Verlauf über 30 oder 90 Tage. Die gestrichelte Linie ist die Vorschau aus den Dauer- und Terminaufträgen. |
+| **Saldo mit Verlauf** | Saldo eines Kontos, einer Gruppe, einer [Auswahl](#konten-einer-karte) oder aller Konten, die Änderung seit Monatsbeginn und den Verlauf über 30 oder 90 Tage, bis zum letzten Umsatz, auch wenn die Bank ihn erst für morgen bucht. Die gestrichelte Linie ist die Vorschau aus den Dauer- und Terminaufträgen; sie beginnt, wo der Verlauf endet. |
 | **Kontogruppen** | Die Kontogruppen mit ihren Summen, bis zu vier Ebenen tief, ohne die einzelnen Konten |
 | **Letzte Umsätze** | Die neuesten Umsätze, auf Wunsch nur eines Kontos, einer Kategorie oder nur vorgemerkte. Ein Klick öffnet die Details; sie schließen sich, sobald der Umsatz nicht mehr in der Karte steht. |
 | **Eingänge und Ausgaben** | Summen im Monat, Vormonat oder in 30 bzw. 90 Tagen, ohne Umbuchungen zwischen eigenen Konten und ohne [zurückgegebene Lastschriften](umsaetze.md#details-eines-umsatzes). Ein Klick auf einen Betrag oder auf **Umsätze** zeigt, was darin steckt. |
@@ -37,8 +37,8 @@ Klick in der Karte zu den Umsätzen, zeigen sie [dieselbe Auswahl](umsaetze.md#m
 *Girokonto und Tagesgeld zusammen in „Saldo mit Verlauf“.*
 
 Von „Eingänge und Ausgaben“ kommst du mit dem [Filter](umsaetze.md#filter) **Auswertbar** in die Umsätze,
-damit die Summe dort zur Karte passt. Abweichen kann sie nur durch Buchungen mit einem Datum in der Zukunft:
-Die Karte zählt bis heute, die Liste zeigt sie mit.
+damit die Summe dort zur Karte passt. Umsätze, die die Bank mit einem Datum nach heute bucht, etwa eine
+Überweisung von heute, zählen beide mit.
 
 Bei „Kontogruppen“ bestimmst du unter **Auswahl**, welche Gruppen die Karte zeigt:
 

@@ -921,7 +921,7 @@ function ContextHeader({
                 </div>
                 <div className="ctx-fig">
                     {figure.kind === "sum" ? (
-                        <SumFigure {...figure} />
+                        <SumFigure {...figure} nowLabel={account ? "Kontostand" : "Saldo"} />
                     ) : figure.kind === "balanceOn" && (figure.cents !== undefined || !closedNote) ? (
                         <>
                             <span className="label">Saldo zum {dateText(figure.date)}</span>
@@ -1016,7 +1016,8 @@ function HeadPeek({ icon, color, name, children }: { icon: React.ReactNode; colo
 }
 
 /** The sum of the bookings found with their number, below it the balance at the end of a period. */
-function SumFigure({ cents, count, balance }: Extract<TxFigure, { kind: "sum" }>) {
+/** The sum found; below it the balance at the end of the period, or the balance now (`nowLabel`) when the period ends now. */
+function SumFigure({ cents, count, balance, nowLabel = "Saldo" }: Extract<TxFigure, { kind: "sum" }> & { nowLabel?: string }) {
     return (
         <>
             <span className="label">Summe</span>
@@ -1024,7 +1025,7 @@ function SumFigure({ cents, count, balance }: Extract<TxFigure, { kind: "sum" }>
             <small>{plural(count, "Umsatz", "Umsätze")}</small>
             {balance?.cents !== undefined && (
                 <small>
-                    Saldo zum {dateText(balance.date)} <Amt cents={balance.cents} />
+                    {balance.open ? nowLabel : `Saldo zum ${dateText(balance.date)}`} <Amt cents={balance.cents} />
                 </small>
             )}
         </>

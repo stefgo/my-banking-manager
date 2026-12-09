@@ -966,8 +966,27 @@ const SERIES_MAX_DAYS = 730;
 type SeriesSpan = { from?: string; to?: string };
 
 /**
+ * The last day of figures that end now: today, or the newest booking of `ids` when the bank dated it later. A transfer
+ * made today is often booked for tomorrow, yet the balance of the bank holds it already. A closed account counts only
+ * before the day it was closed.
+ */
+export function lastDay(db: Db, ids: number[], today = todayIso()): string {
+    if (!ids.length) return today;
+    const newest = (
+        db
+            .prepare(
+                `SELECT MAX(t.booking_date) AS d FROM transactions t JOIN accounts a ON a.id = t.account_id
+                 WHERE t.account_id IN (${ids.map(() => "?").join(",")}) AND t.${LIVE} AND (a.closed_on IS NULL OR t.booking_date < a.closed_on)`,
+            )
+            .get(...ids) as { d: string | null }
+    ).d;
+    return newest && newest > today ? newest : today;
+}
+
+/**
  * First and last day of a series: the last `days` days, the days of `range` ("all" from the first booking) or a span
- * from the search (open ends from the first booking to today, at most 730 days). Undefined when the span is empty.
+ * from the search (open start from the first booking, at most 730 days). What ends today runs on to the newest
+ * booking (`lastDay`), so that its last day has the balance of the bank. Undefined when the span is empty.
  */
 function seriesBounds(db: Db, ids: number[], days: number, range: TxRange | undefined, today: string, span?: SeriesSpan): { from: string; to: string } | undefined {
     const firstBooking = () => {
@@ -976,17 +995,18 @@ function seriesBounds(db: Db, ids: number[], days: number, range: TxRange | unde
             : null;
         return first && first < today ? first : addDaysIso(today, -29);
     };
+    const last = lastDay(db, ids, today);
     if (span && (span.from || span.to)) {
-        const to = span.to && span.to < today ? span.to : today;
+        const to = span.to && span.to < last ? span.to : last;
         let from = span.from ?? firstBooking();
         if (from < addDaysIso(to, -(SERIES_MAX_DAYS - 1))) from = addDaysIso(to, -(SERIES_MAX_DAYS - 1));
         return from > to ? undefined : { from, to };
     }
     if (range) {
         const b = rangeBounds(range, today);
-        return { from: b.from ?? firstBooking(), to: b.to ?? today };
+        return { from: b.from ?? firstBooking(), to: b.to ?? last };
     }
-    return { from: addDaysIso(today, -(days - 1)), to: today };
+    return { from: addDaysIso(today, -(days - 1)), to: last };
 }
 
 /**
@@ -1075,11 +1095,14 @@ export interface FlowFilter {
     dir?: "all" | "in" | "out";
 }
 
-export function cashflow(db: Db, scope: AccountScope, from: string, to: string): { income: number; expenses: number; count: number } {
+/** The last day of a period of the figures: one that ends today runs on to the newest booking, as the list does. */
+const statsEnd = (db: Db, ids: number[], to: string, today: string): string => (to === today ? lastDay(db, ids, today) : to);
+
+export function cashflow(db: Db, scope: AccountScope, from: string, to: string, today = todayIso()): { income: number; expenses: number; count: number } {
     const ids = accountsInScope(db, scope);
     if (!ids.length) return { income: 0, expenses: 0, count: 0 };
     const q = flowQuery(db, ids, "count(DISTINCT t.id) AS count");
-    return db.prepare(q.sql).get(...ids, from, to, ...q.args) as { income: number; expenses: number; count: number };
+    return db.prepare(q.sql).get(...ids, from, statsEnd(db, ids, to, today), ...q.args) as { income: number; expenses: number; count: number };
 }
 
 /** Income and expenses per day over the days of the balance series, as the cashflow counts them or narrowed by `filter`; every day has a point. */
@@ -1106,9 +1129,10 @@ export function flowSeries(
     return points;
 }
 
-export function categorySums(db: Db, scope: AccountScope, from: string, to: string): { categoryId: number | null; amount: number; count: number }[] {
+export function categorySums(db: Db, scope: AccountScope, from: string, to: string, today = todayIso()): { categoryId: number | null; amount: number; count: number }[] {
     const ids = accountsInScope(db, scope);
     if (!ids.length) return [];
+    const end = statsEnd(db, ids, to, today);
     return db
         .prepare(
             `SELECT tc.category_id AS categoryId, SUM(COALESCE(tc.amount, t.amount)) AS amount, count(*) AS count
@@ -1117,5 +1141,5 @@ export function categorySums(db: Db, scope: AccountScope, from: string, to: stri
                AND ${NOT_RETURNED} AND ${notEntry("t")}
              GROUP BY tc.category_id`,
         )
-        .all(...ids, from, to) as { categoryId: number | null; amount: number; count: number }[];
+        .all(...ids, from, end) as { categoryId: number | null; amount: number; count: number }[];
 }

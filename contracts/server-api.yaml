@@ -13890,6 +13890,7 @@ paths:
           required: true
           schema:
             type: string
+            description: Last day; today counts up to the newest booking, which the bank may date later
       responses:
         "200":
           description: OK
@@ -13950,6 +13951,7 @@ paths:
           required: true
           schema:
             type: string
+            description: Last day; today counts up to the newest booking, which the bank may date later
       responses:
         "200":
           description: OK

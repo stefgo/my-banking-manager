@@ -1271,6 +1271,34 @@ describe("transaction search", () => {
         expect((await api<Series>("GET", `/api/stats/series?scope=account:${cash.id}&from=2026-04-01&to=2026-03-31`)).body.points).toEqual([]);
     });
 
+    it("runs what ends today on to a booking the bank dated later, as the list does", async () => {
+        const { api } = await setUpSignedIn(t);
+        const cash = (await api<Account>("POST", "/api/accounts", { name: "Bargeld", openingBalance: 10000 })).body;
+        const today = todayIso();
+        const tomorrow = addDaysIso(today, 1);
+        // A transfer of today the bank books tomorrow; the balance holds it already
+        expect((await api("POST", `/api/accounts/${cash.id}/transactions`, { bookingDate: tomorrow, amount: -2500, counterpartyName: "Miete" })).status).toBe(200);
+        expect((await api<Account[]>("GET", "/api/accounts")).body.find((a) => a.id === cash.id)?.balance).toBe(7500);
+        type Series = { points: { date: string; balance: number }[] };
+        const series = async (q: string) => (await api<Series>("GET", `/api/stats/series?scope=account:${cash.id}&${q}`)).body.points.slice(-2);
+        const flows = async (q: string) => (await api<{ points: { date: string; expenses: number }[] }>("GET", `/api/stats/flows?scope=account:${cash.id}&${q}`)).body.points.at(-1);
+        const ends = [
+            { date: today, balance: 10000 },
+            { date: tomorrow, balance: 7500 },
+        ];
+        for (const q of ["range=365", "range=month", "range=all", "days=30", `from=${addDaysIso(today, -10)}`, `from=${addDaysIso(today, -10)}&to=${addDaysIso(today, 5)}`]) {
+            expect(await series(q)).toEqual(ends);
+            expect(await flows(q)).toEqual({ date: tomorrow, income: 0, expenses: -2500 });
+        }
+        // Up to today and no further: the balance at its end, without the booking
+        expect(await series(`from=${addDaysIso(today, -10)}&to=${today}`)).toEqual([{ date: addDaysIso(today, -1), balance: 10000 }, { date: today, balance: 10000 }]);
+        // Income and expenses of a period up to today count it too, those of one before do not
+        const stats = async (path: string, to: string) => (await api<unknown>("GET", `/api/stats/${path}?scope=account:${cash.id}&from=${addDaysIso(today, -10)}&to=${to}`)).body;
+        expect(await stats("cashflow", today)).toMatchObject({ expenses: -2500, count: 1 });
+        expect(await stats("cashflow", addDaysIso(today, -1))).toMatchObject({ expenses: 0, count: 0 });
+        expect(await stats("categories", today)).toEqual({ sums: [{ categoryId: null, amount: -2500, count: 1 }] });
+    });
+
     it("closes an offline account and opens it again", async () => {
         const { api } = await setUpSignedIn(t);
         const cash = (await api<Account>("POST", "/api/accounts", { name: "Bargeld", openingBalance: 10000 })).body;

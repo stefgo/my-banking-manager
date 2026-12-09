@@ -37,7 +37,7 @@ export interface ForecastBooking {
 
 export interface ForecastAccount {
     id: number;
-    /** Without bookings dated after today. */
+    /** At the end of the day the forecast starts: with the bookings up to `start`, without those dated later. */
     balance: number;
     /** Up to which day the bookings are known. */
     asOf: string;
@@ -61,6 +61,11 @@ export interface ForecastKnown {
 
 export interface ForecastInput {
     today: string;
+    /**
+     * The day the forecast starts, when the newest booking is dated after today: the bank books a transfer of today
+     * often for tomorrow, and its balance holds it already. The bookings up to it are in the balances of the accounts.
+     */
+    start?: string;
     accounts: readonly ForecastAccount[];
     /**
      * Bookings of these accounts, without deleted ones, returns with what they gave back and balance adjustments.
@@ -305,8 +310,8 @@ function amountOf(hits: readonly Hit[]): number {
     return close(a, b, 0.05) ? a : Math.round(median(last));
 }
 
-/** The dates of a series from today on; one that is late comes tomorrow. */
-function upcoming(s: Series, today: number, asOf: number, end: number): ForecastItem[] {
+/** The dates of a series from today on; one that is late comes on the day after the start (`next`). */
+function upcoming(s: Series, today: number, next: number, asOf: number, end: number): ForecastItem[] {
     const past = s.hits.filter((h) => h.day <= today);
     // Ended long ago: two payments in other amounts may stand for it, but no more
     if (past.length === 0 || past.at(-1)!.day < asOf - 5 * 31) return [];
@@ -328,7 +333,7 @@ function upcoming(s: Series, today: number, asOf: number, end: number): Forecast
             if (++missed >= 2) return [];
             continue;
         }
-        out.push({ accountId: s.accountId, date: toIso(Math.max(term, today + 1)), amount, name: last.booking.name, source: "series" });
+        out.push({ accountId: s.accountId, date: toIso(Math.max(term, next)), amount, name: last.booking.name, source: "series" });
     }
     return out;
 }
@@ -410,6 +415,9 @@ export function forecast(input: ForecastInput, options: ForecastOptions = {}): F
     const { pastYearShare = PAST_YEAR_SHARE, largeMonths = LARGE_MONTHS } = options;
     const today = toDay(input.today);
     const end = today + FORECAST_DAYS;
+    // The first day of the forecast comes after the start; bookings up to the start are in the balances
+    const first = Math.max(today, input.start ? toDay(input.start) : today);
+    const next = first + 1;
     const accounts = new Map(input.accounts.map((a) => [a.id, a]));
     const ids = new Set(accounts.keys());
     const inner = ownTransfers(input.bookings, ids);
@@ -425,7 +433,7 @@ export function forecast(input: ForecastInput, options: ForecastOptions = {}): F
         const day = toDay(b.date);
         if (day <= today) continue;
         taken.push({ ...b, day });
-        if (day <= end) items.push({ accountId: b.accountId, date: b.date, amount: b.amount, name: b.name, source: "booking" });
+        if (day > first && day <= end) items.push({ accountId: b.accountId, date: b.date, amount: b.amount, name: b.name, source: "booking" });
     }
     const recent = bookings.filter((b) => toDay(b.date) >= today - 30).map((b) => ({ b, day: toDay(b.date) }));
     const used = new Set<number>();
@@ -441,7 +449,7 @@ export function forecast(input: ForecastInput, options: ForecastOptions = {}): F
                 continue;
             }
             taken.push({ ...k, day });
-            items.push({ accountId: k.accountId, date: toIso(Math.max(day, today + 1)), amount: k.amount, name: k.name, source });
+            items.push({ accountId: k.accountId, date: toIso(Math.max(day, next)), amount: k.amount, name: k.name, source });
         }
     }
 
@@ -452,7 +460,7 @@ export function forecast(input: ForecastInput, options: ForecastOptions = {}): F
         const { booking } = s.hits.at(-1)!;
         // The order says when it runs next, or that it has ended
         if (ordered(booking)) continue;
-        for (const item of upcoming(s, today, toDay(accounts.get(s.accountId)!.asOf), end)) {
+        for (const item of upcoming(s, today, next, toDay(accounts.get(s.accountId)!.asOf), end)) {
             const day = toDay(item.date);
             const match = taken.findIndex((t) => same({ ...item, iban: booking.iban }, day, t, t.day));
             if (match >= 0) taken.splice(match, 1);
@@ -491,17 +499,17 @@ export function forecast(input: ForecastInput, options: ForecastOptions = {}): F
 
     const onDay = new Map<number, number>();
     for (const i of items) onDay.set(toDay(i.date), (onDay.get(toDay(i.date)) ?? 0) + i.amount);
-    const start = { date: input.today, balance: sum(input.accounts.map((a) => a.balance)) };
+    const start = { date: toIso(first), balance: sum(input.accounts.map((a) => a.balance)) };
     let balance = start.balance;
     // Days that have passed but are not fetched yet
     for (const a of ready) total.total += perDay.get(a.id)! * Math.min(MAX_GAP_DAYS, Math.max(0, today - toDay(a.asOf)));
     balance += total.total;
-    total.total += total.perDay * FORECAST_DAYS;
+    total.total += total.perDay * Math.max(0, end - first);
     const points: ForecastPoint[] = [];
     let lowest = start;
-    for (let t = 1; t <= FORECAST_DAYS && input.accounts.length > 0; t++) {
-        balance += total.perDay + (onDay.get(today + t) ?? 0);
-        const point = { date: toIso(today + t), balance: Math.round(balance) };
+    for (let day = next; day <= end && input.accounts.length > 0; day++) {
+        balance += total.perDay + (onDay.get(day) ?? 0);
+        const point = { date: toIso(day), balance: Math.round(balance) };
         points.push(point);
         if (point.balance < lowest.balance) lowest = { date: point.date, balance: point.balance };
     }

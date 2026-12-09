@@ -20,14 +20,14 @@ import type { Db } from "../db/database.js";
 import { accountsInScope, balanceAt } from "./accounts.js";
 import { knownRuns, normIban, ownIbans } from "./orders.js";
 import { readBookings } from "./bookingview.js";
-import { LIVE, NOT_RETURNED } from "./transactions.js";
+import { lastDay, LIVE, NOT_RETURNED } from "./transactions.js";
 
 /** Orders due in so many days before today may not have been fetched as bookings yet. */
 const LOOK_BACK_DAYS = 14;
 /** A transfer sent before so many days is booked, or will not be. */
 const TRANSFER_DAYS = 5;
 
-function loadAccounts(db: Db, ids: number[], today: string): ForecastAccount[] {
+function loadAccounts(db: Db, ids: number[], today: string, start: string): ForecastAccount[] {
     const rows = db
         .prepare(
             `SELECT a.id, a.connection_id, s.transactions_fetched_at AS fetched, (SELECT MIN(t.booking_date) FROM transactions t WHERE t.account_id = a.id AND t.${LIVE}) AS first
@@ -37,7 +37,7 @@ function loadAccounts(db: Db, ids: number[], today: string): ForecastAccount[] {
     return rows.map((r) => {
         // Offline accounts are kept by hand and count as up to date
         const fetched = r.connection_id === null || r.fetched === null ? today : toIsoDate(new Date(r.fetched));
-        return { id: r.id, balance: balanceAt(db, r.id, today), asOf: fetched < today ? fetched : today, first: r.first };
+        return { id: r.id, balance: balanceAt(db, r.id, start), asOf: fetched < today ? fetched : today, first: r.first };
     });
 }
 
@@ -96,11 +96,14 @@ function sentTransfers(db: Db, own: ReadonlyMap<string, number>, today: string):
 
 export function forecastInput(db: Db, scope: AccountScope, today = todayIso()): ForecastInput {
     const inScope = accountsInScope(db, scope);
-    const accounts = inScope.length ? loadAccounts(db, inScope, today) : [];
+    // Where the balance series ends: the forecast goes on from there
+    const start = lastDay(db, inScope, today);
+    const accounts = inScope.length ? loadAccounts(db, inScope, today, start) : [];
     if (accounts.length === 0) return { today, accounts: [], bookings: [], known: [] };
     const own = ownIbans(db);
     return {
         today,
+        ...(start > today && { start }),
         accounts,
         bookings: loadBookings(db, accounts.map((a) => a.id), own, addDaysIso(today, -FORECAST_HISTORY_DAYS)),
         known: [...sentTransfers(db, own, today), ...knownRuns(db, addDaysIso(today, -LOOK_BACK_DAYS), addDaysIso(today, FORECAST_DAYS))],

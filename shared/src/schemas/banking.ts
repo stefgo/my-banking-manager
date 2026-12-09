@@ -614,7 +614,7 @@ export const FlowsResponse = z.object({
 export const StatsQuery = z.object({
     scope: AccountScope.default("all"),
     from: IsoDate,
-    to: IsoDate,
+    to: IsoDate.describe("Last day; today counts up to the newest booking, which the bank may date later"),
 });
 export const CashflowResponse = z.object({
     income: Cents,
