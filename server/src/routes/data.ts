@@ -3,7 +3,7 @@
 
 import type { FastifyInstance } from "fastify";
 import { routes, todayIso } from "@mbm/shared";
-import { conflict } from "../http/errors.js";
+import { conflict } from "../errors.js";
 import { handle, type AppContext } from "../http/route.js";
 import * as accounts from "../services/accounts.js";
 import * as categories from "../services/categories.js";

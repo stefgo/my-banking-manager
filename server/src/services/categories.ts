@@ -1,6 +1,6 @@
 import { ROTATING_COLORS, type Category, type CategoryList, type Info, type UncategorizedSlot } from "@mbm/shared";
 import type { Db } from "../db/database.js";
-import { badRequest, notFound } from "../http/errors.js";
+import { badRequest, notFound } from "../errors.js";
 import { infoValues, readInfo, type InfoColumns } from "./info.js";
 import { releaseRuleRefs } from "./rulestore.js";
 

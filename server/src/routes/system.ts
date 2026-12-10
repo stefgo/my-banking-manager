@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { routes } from "@mbm/shared";
 import { WrongSecretError } from "../crypto/keystore.js";
 import { newToken, newTotpSecret, totpUri, verifyTotp } from "../crypto/secrets.js";
-import { conflict, HttpError } from "../http/errors.js";
+import { conflict, AppError } from "../errors.js";
 import { handle, SESSION_COOKIE, tokenOf, type AppContext } from "../http/route.js";
 import { Throttle } from "../http/throttle.js";
 import { ensureCards } from "../services/profile.js";
@@ -59,7 +59,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
             throttle.succeed(key);
             return result;
         } catch (err) {
-            if (err instanceof HttpError && (err.code === "wrong_secret" || err.code === "wrong_recovery_key")) throttle.fail(key);
+            if (err instanceof AppError && (err.code === "wrong_secret" || err.code === "wrong_recovery_key")) throttle.fail(key);
             throw err;
         } finally {
             release();
@@ -186,7 +186,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
     // Phone lost, password known: the bank logins stay, because the password still opens the user key
     handle(app, ctx, routes.recoverTotp, async ({ body, request }) => {
         // One answer for all three, so a try does not tell which of them was right
-        const wrong = () => new HttpError(401, "wrong_secret", "Name, Passwort oder Wiederherstellungsschlüssel stimmt nicht.");
+        const wrong = () => new AppError("unauthorized", "wrong_secret", "Name, Passwort oder Wiederherstellungsschlüssel stimmt nicht.");
         const user = await withRecoveryThrottle(request, async () => {
             if (!(await vault.checkRecoveryKey(body.recoveryKey))) throw wrong();
             try {
@@ -208,7 +208,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
 
     handle(app, ctx, routes.lock, ({ db, actor }) => {
         // A running transfer would lose its result; its approval runs out after a few minutes anyway
-        if (ctx.transfers.active()) throw new HttpError(409, "transfer_running", "Eine Überweisung läuft noch. Bitte erst abschließen oder abbrechen.");
+        if (ctx.transfers.active()) throw new AppError("conflict", "transfer_running", "Eine Überweisung läuft noch. Bitte erst abschließen oder abbrechen.");
         logActivity(db, actor, "lock");
         vault.lock();
         return { ok: true as const };
@@ -241,7 +241,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
             events.changed("activity");
             if (session && session.userId === user?.id) reauth.countFailure(db, session, reply);
         }
-        throw new HttpError(401, "wrong_login", "Name oder Passwort stimmt nicht.");
+        throw new AppError("unauthorized", "wrong_login", "Name oder Passwort stimmt nicht.");
     };
 
     type LoginOutcome =
@@ -270,7 +270,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
                 if (step === null) {
                     throttle.fail(key);
                     logActivity(db, { userId: user.id, userName: user.name, deviceId: null }, "login_failed", "Code");
-                    throw new HttpError(401, "wrong_code", "Der Code stimmt nicht. Bitte den aktuellen Code aus der App eingeben.");
+                    throw new AppError("unauthorized", "wrong_code", "Der Code stimmt nicht. Bitte den aktuellen Code aus der App eingeben.");
                 }
                 setTotpStep(db, user.id, step);
                 return { keep: true, value: { kind: "signed_in", user, wasLocked } };
@@ -310,9 +310,9 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
     handle(app, ctx, routes.confirmTotp, ({ db, fields, body, request, reply }) => {
         const pending = pendingTotp.get(body.setupToken);
         // A change started in a session is no way to sign in
-        if (!pending || pending.expires < Date.now() || pending.deviceId !== null) throw new HttpError(401, "setup_expired", "Die Einrichtung ist abgelaufen. Bitte noch einmal anmelden.");
+        if (!pending || pending.expires < Date.now() || pending.deviceId !== null) throw new AppError("unauthorized", "setup_expired", "Die Einrichtung ist abgelaufen. Bitte noch einmal anmelden.");
         const step = verifyTotp(pending.secret, body.code, null);
-        if (step === null) throw new HttpError(401, "wrong_code", "Der Code stimmt nicht. Stimmt die Uhrzeit auf dem Telefon?");
+        if (step === null) throw new AppError("unauthorized", "wrong_code", "Der Code stimmt nicht. Stimmt die Uhrzeit auf dem Telefon?");
         pendingTotp.delete(body.setupToken);
         setTotp(db, pending.userId, fields.seal(pending.secret), step);
         const user = requireUser(db, pending.userId);
@@ -341,10 +341,10 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
     handle(app, ctx, routes.confirmTotpChange, ({ db, fields, session, actor, body }) => {
         const pending = pendingTotp.get(body.setupToken);
         if (!pending || pending.expires < Date.now() || pending.deviceId !== session.deviceId) {
-            throw new HttpError(401, "setup_expired", "Die Einrichtung ist abgelaufen. Bitte noch einmal beginnen.");
+            throw new AppError("unauthorized", "setup_expired", "Die Einrichtung ist abgelaufen. Bitte noch einmal beginnen.");
         }
         const step = verifyTotp(pending.secret, body.code, null);
-        if (step === null) throw new HttpError(401, "wrong_code", "Der Code stimmt nicht. Stimmt die Uhrzeit auf dem Telefon?");
+        if (step === null) throw new AppError("unauthorized", "wrong_code", "Der Code stimmt nicht. Stimmt die Uhrzeit auf dem Telefon?");
         pendingTotp.delete(body.setupToken);
         setTotp(db, session.userId, fields.seal(pending.secret), step);
         // Other sessions end; this one stays

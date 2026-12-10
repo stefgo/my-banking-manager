@@ -16,7 +16,7 @@
 
 import { matchTxQuery, type RuleResult } from "@mbm/shared";
 import type { Db } from "../db/database.js";
-import { notFound, badRequest } from "../http/errors.js";
+import { notFound, badRequest } from "../errors.js";
 import { readBookings, requireBooking } from "./bookingview.js";
 import { queryTargets } from "./querytarget.js";
 import { notEntry } from "./fundingstore.js";

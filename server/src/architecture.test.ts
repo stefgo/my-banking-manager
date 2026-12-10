@@ -132,28 +132,10 @@ describe("architecture of the server", () => {
     });
 
     it("keeps the services free of the HTTP layer beyond the known imports", () => {
-        // Phase A of the plan empties this list (own error type, Notifier, narrow dependencies)
+                // Phase A of the plan empties this list (Notifier, narrow dependencies)
         const known = [
-            "services/accounts.ts",
-            "services/bankaccess.ts",
-            "services/bookingview.ts",
-            "services/categories.ts",
-            "services/counterlink.ts",
-            "services/counters.ts",
-            "services/funding.ts",
-            "services/fundingview.ts",
-            "services/importFormats.ts",
-            "services/imports.ts",
-            "services/linkstore.ts",
-            "services/payees.ts",
-            "services/paypal.ts",
-            "services/profile.ts",
-            "services/rulepaid.ts",
-            "services/rules.ts",
             "services/sync.ts",
-            "services/transactions.ts",
             "services/transfers.ts",
-            "services/users.ts",
         ];
         const found = files.filter((f) => f.startsWith("services/") && importsOf(f).some((i) => i.target.startsWith("http/")));
         expect(found).toEqual(known);

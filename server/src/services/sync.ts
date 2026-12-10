@@ -13,7 +13,7 @@ import { ConnectorTransaction, type ConnectorAccount, type ConnectorAccountRef, 
 import { ConnectorCallError, type ConnectorClient } from "../connectors/client.js";
 import { bankCodeText, Cancelled, Expired, pollDecoupled, sleep, UserWait, WAIT_MS } from "../connectors/operations.js";
 import type { Db } from "../db/database.js";
-import { HttpError } from "../http/errors.js";
+import { AppError } from "../errors.js";
 import type { AppContext } from "../http/route.js";
 import * as bank from "./bankaccess.js";
 import { accountClosed, accountsInScope, isOpen, requireGroup } from "./accounts.js";
@@ -131,7 +131,7 @@ export class SyncManager {
         const run = this.own(id, userId);
         const operationId = run.operationId;
         const w = operationId ? run.wait.take("tan") : null;
-        if (!w || !operationId) throw new HttpError(409, "no_tan_needed", "Dieser Abruf wartet auf keine TAN.");
+        if (!w || !operationId) throw new AppError("conflict", "no_tan_needed", "Dieser Abruf wartet auf keine TAN.");
         // The time limit is for the user; the bank's answer to the TAN may take longer
         w.stop();
         try {
@@ -168,7 +168,7 @@ export class SyncManager {
 
     private own(id: string, userId: number): Run {
         const run = this.runs.get(id);
-        if (!run || run.userId !== userId) throw new HttpError(404, "not_found", "Abruf nicht gefunden");
+        if (!run || run.userId !== userId) throw new AppError("not_found", "not_found", "Abruf nicht gefunden");
         return run;
     }
 
@@ -194,8 +194,8 @@ export class SyncManager {
             const row = bank.loginOfAccount(db, req.accountId, userId);
             if (!row) {
                 const name = bank.connectionNameOf(db, req.accountId);
-                if (name === undefined) throw new HttpError(422, "not_bank_account", "Offline-Konten haben keinen Abruf.");
-                throw new HttpError(409, "no_own_login", `Keine eigene Anmeldung bei ${name}.`);
+                if (name === undefined) throw new AppError("unprocessable", "not_bank_account", "Offline-Konten haben keinen Abruf.");
+                throw new AppError("conflict", "no_own_login", `Keine eigene Anmeldung bei ${name}.`);
             }
             if (!isOpen(db, req.accountId)) throw accountClosed("Aufgelöste Konten werden nicht abgerufen.");
             return [{ login: row, accountIds: [req.accountId] }];
@@ -251,13 +251,13 @@ export class SyncManager {
         if (psd2) {
             // An approval past its end: no need to ask Enable Banking
             const until = bank.loginById(db(), run.loginId).consent_until;
-            if (!until || Date.parse(until) <= Date.now()) throw new HttpError(409, "consent_expired", `Die Freigabe bei ${conn.name} ist abgelaufen. Bitte neu freigeben.`);
+            if (!until || Date.parse(until) <= Date.now()) throw new AppError("conflict", "consent_expired", `Die Freigabe bei ${conn.name} ist abgelaufen. Bitte neu freigeben.`);
         }
         const bankRef = psd2 ? bank.psd2Bank(conn) : bank.fintsBank(conn);
         const login = (): ConnectorLogin | ReturnType<typeof bank.psd2Login> => {
             const row = bank.loginById(db(), run.loginId);
             if (psd2) return bank.psd2Login(row, run.key);
-            if (row.save_pin === 0 && !run.pin) throw new HttpError(409, "pin_required", "Bitte die PIN eingeben.");
+            if (row.save_pin === 0 && !run.pin) throw new AppError("conflict", "pin_required", "Bitte die PIN eingeben.");
             return bank.connectorLogin(row, run.key, run.pin);
         };
         /** PSD2 has its own routes for the same data, and no card or order routes. */
@@ -266,7 +266,7 @@ export class SyncManager {
         /** One connector call; waits through approvals; stores the state it returns. */
         const call: Call = async <T>(route: Route, extra: object): Promise<T> => {
             if (run.cancelled) throw new Cancelled();
-            if (psd2 && !(route in PSD2_ROUTE)) throw new HttpError(502, "connector_error", "Über PSD2 gibt es diesen Abruf nicht.");
+            if (psd2 && !(route in PSD2_ROUTE)) throw new AppError("bank", "connector_error", "Über PSD2 gibt es diesen Abruf nicht.");
             const target = psd2 ? PSD2_ROUTE[route as keyof typeof PSD2_ROUTE] : route;
             const body = { bank: bankRef, login: login(), ...(psd2 && run.psu ? { psu: run.psu } : {}), ...extra };
             let out = (await client.call(target, { body: body as never })) as Outcome;
@@ -428,7 +428,7 @@ export class SyncManager {
 }
 
 function errorOf(e: unknown, psd2 = false): { code: string; message: string } {
-    if (e instanceof HttpError) return { code: e.code, message: e.message };
+    if (e instanceof AppError) return { code: e.code, message: e.message };
     if (e instanceof Expired) return { code: "expired", message: "Die Freigabe ist abgelaufen: Es kam keine TAN." };
     if (e instanceof ConnectorCallError) {
         const codes = bankCodeText(e);

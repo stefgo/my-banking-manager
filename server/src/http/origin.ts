@@ -4,7 +4,7 @@
 // upgrade and every request that changes something; it has to be MBM's own address.
 
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { HttpError } from "./errors.js";
+import { AppError } from "../errors.js";
 
 /** Methods that only read; a page of another origin cannot read their answers anyway. */
 const READING = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -40,6 +40,6 @@ export function registerOriginCheck(app: FastifyInstance, allowed: readonly stri
         const origin = request.headers.origin;
         if (originAllowed(origin, request.host, allowed)) return;
         request.log.warn({ origin, host: request.host, url: request.url.split("?")[0] }, "request from another origin refused");
-        throw new HttpError(403, "foreign_origin", "Diese Anfrage kam von einer anderen Seite und wurde abgelehnt.");
+        throw new AppError("forbidden", "foreign_origin", "Diese Anfrage kam von einer anderen Seite und wurde abgelehnt.");
     });
 }

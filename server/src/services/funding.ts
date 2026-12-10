@@ -35,7 +35,7 @@ import {
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
-import { badRequest, notFound } from "../http/errors.js";
+import { badRequest, notFound } from "../errors.js";
 import { getAccount } from "./accounts.js";
 import { clearCase, notEntry, readDecisions, setDecisionState, setEntry, writeCase, type FundingDecision } from "./fundingstore.js";
 import { readBookings, readBookingsById, type Booking } from "./bookingview.js";

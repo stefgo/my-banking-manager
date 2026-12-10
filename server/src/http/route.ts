@@ -15,7 +15,7 @@ import type { SyncManager } from "../services/sync.js";
 import type { TransferManager } from "../services/transfers.js";
 import type { Vault } from "../vault.js";
 import type { EventHub } from "./events.js";
-import { HttpError } from "./errors.js";
+import { AppError } from "../errors.js";
 import type { Reauth } from "./reauth.js";
 import type { WebClient } from "./webclient.js";
 
@@ -92,7 +92,7 @@ function parse<T extends z.ZodType>(schema: T | undefined, value: unknown, where
     if (!result.success) {
         const issue = result.error.issues[0];
         const field = issue?.path.length ? `${issue.path.join(".")}: ` : "";
-        throw new HttpError(400, "invalid", `${field}${issue?.message ?? "Ungültige Anfrage"}`);
+        throw new AppError("invalid", "invalid", `${field}${issue?.message ?? "Ungültige Anfrage"}`);
     }
     return result.data;
 }
@@ -114,14 +114,14 @@ export function handle<R extends RouteDef>(
         handler: async (request, reply) => {
             let session: Session | null = null;
             if (def.access !== "none") {
-                if (ctx.vault.state() === "setup") throw new HttpError(409, "not_set_up", "MBM ist noch nicht eingerichtet.");
+                if (ctx.vault.state() === "setup") throw new AppError("conflict", "not_set_up", "MBM ist noch nicht eingerichtet.");
                 void ctx.vault.database; // throws 423 while locked
                 if (def.access === "user" || def.access === "session") {
                     session = sessionOf(ctx, request);
-                    if (!session) throw new HttpError(401, "signed_out", "Bitte melde dich an.");
+                    if (!session) throw new AppError("unauthorized", "signed_out", "Bitte melde dich an.");
                     session = { ...session, idleLocked: ctx.autoLock.isSessionLocked(session) };
                     if (session.idleLocked && def.access === "user") {
-                        throw new HttpError(423, "session_locked", "Die Sitzung ist gesperrt. Bitte das Passwort eingeben.");
+                        throw new AppError("locked", "session_locked", "Die Sitzung ist gesperrt. Bitte das Passwort eingeben.");
                     }
                 }
             }
@@ -148,7 +148,7 @@ export function handle<R extends RouteDef>(
                 userKey() {
                     const token = tokenOf(request);
                     const key = session && token ? userKeyOfSession(ctx.vault.database, session.deviceId, token) : null;
-                    if (!key) throw new HttpError(403, "relogin_required", "Bitte einmal abmelden und neu anmelden, damit MBM deine Bank-Anmeldung schützen kann.");
+                    if (!key) throw new AppError("forbidden", "relogin_required", "Bitte einmal abmelden und neu anmelden, damit MBM deine Bank-Anmeldung schützen kann.");
                     return key;
                 },
             } as Req<R>;
@@ -157,7 +157,7 @@ export function handle<R extends RouteDef>(
                 const check = def.response.safeParse(result);
                 if (!check.success) {
                     request.log.error({ route: def.path, issues: check.error.issues.slice(0, 3) }, "response does not match the contract");
-                    throw new HttpError(500, "contract", "Die Antwort des Servers passt nicht zum Vertrag.");
+                    throw new AppError("internal", "contract", "Die Antwort des Servers passt nicht zum Vertrag.");
                 }
             }
             return result;

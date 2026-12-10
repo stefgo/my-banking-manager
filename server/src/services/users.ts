@@ -2,7 +2,7 @@ import type { ActivityEntry, Device, User } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { hashToken, newToken } from "../crypto/secrets.js";
-import { conflict, notFound } from "../http/errors.js";
+import { conflict, notFound } from "../errors.js";
 
 // ---------- Activity log ----------
 

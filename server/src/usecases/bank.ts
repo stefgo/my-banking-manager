@@ -2,7 +2,7 @@
 // itself runs before, in the route: a change is one synchronous transaction.
 
 import type { ConnectorAccount } from "@mbm/shared";
-import { HttpError } from "../http/errors.js";
+import { AppError } from "../errors.js";
 import * as bank from "../services/bankaccess.js";
 import type { Change } from "../services/change.js";
 
@@ -67,12 +67,12 @@ export function importAccounts(
     const linked: number[] = [];
     for (const choice of choices) {
         const acc = offered.find((a) => a.externalId === choice.externalId);
-        if (!acc) throw new HttpError(404, "not_found", "Dieses Konto hat die Bank nicht gemeldet.");
+        if (!acc) throw new AppError("not_found", "not_found", "Dieses Konto hat die Bank nicht gemeldet.");
         const r = bank.takeOverAccount(c.db, conn.id, loginId, acc, choice);
         (r.created ? created : linked).push(r.accountId);
     }
     for (const externalId of ignore) {
-        if (!offered.some((a) => a.externalId === externalId)) throw new HttpError(404, "not_found", "Dieses Konto hat die Bank nicht gemeldet.");
+        if (!offered.some((a) => a.externalId === externalId)) throw new AppError("not_found", "not_found", "Dieses Konto hat die Bank nicht gemeldet.");
         // An account in MBM is detached on its own, with the choice what happens to it
         if (bank.accountIdOf(c.db, conn.id, externalId) === null) bank.ignoreAccount(c.db, conn.id, externalId);
     }

@@ -299,6 +299,12 @@ Lesende Routen rufen die Dienste direkt auf. Ausnahme bei den schreibenden: Anme
 Wiederherstellung, zweiter Faktor und Schlüsselspeicher in `routes/system.ts` laufen mit dem Vault,
 oft in seinen Rückrufen, und schreiben dort selbst.
 
+Lehnt der Server etwas ab, wirft er einen `AppError` (`server/src/errors.ts`). Der Fehler hat eine
+Art (`invalid`, `not_found`, `conflict`, `unprocessable` …), einen Code für den Client und eine
+deutsche Meldung. Welcher HTTP-Status zu welcher Art gehört, steht nur in `server/src/http/errors.ts`.
+Den Status setzt der Fehlerhandler in `app.ts`. Kurzformen: `notFound`, `badRequest`, `conflict`,
+`unprocessable`.
+
 `server/src/architecture.test.ts` prüft diese Regeln, dazu: keine Import-Zyklen zur Laufzeit, Dienste
 ohne Importe aus `http/`. Für Ausnahmen von früher führt der Test Listen, die nur kürzer werden dürfen.
 

@@ -15,7 +15,7 @@ import {
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
-import { badRequest, notFound } from "../http/errors.js";
+import { badRequest, notFound } from "../errors.js";
 
 /**
  * Settings of a user as one device class sees them: its own per-class values, the shared ones,

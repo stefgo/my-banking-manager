@@ -7,7 +7,7 @@ import { routes, type ConnectorAccount, type ConnectorOutcome, type Psd2Credenti
 import { ConnectorCallError } from "../connectors/client.js";
 import type { Db } from "../db/database.js";
 import { connectorHttpError } from "../http/connectorErrors.js";
-import { HttpError } from "../http/errors.js";
+import { AppError } from "../errors.js";
 import { originAllowed } from "../http/origin.js";
 import { handle, type AppContext } from "../http/route.js";
 import * as bank from "../services/bankaccess.js";
@@ -92,7 +92,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
     handle(app, ctx, routes.bankDirectory, () => ctx.bankDirectory.status());
 
     handle(app, ctx, routes.checkBankDirectory, async () => {
-        if (!ctx.bankDirectory.status().autoUpdate) throw new HttpError(409, "disabled", "Der Abruf des BLZ-Verzeichnisses ist abgeschaltet (bankDirectoryUpdate).");
+        if (!ctx.bankDirectory.status().autoUpdate) throw new AppError("conflict", "disabled", "Der Abruf des BLZ-Verzeichnisses ist abgeschaltet (bankDirectoryUpdate).");
         await ctx.bankDirectory.check();
         events.changed("bankDirectory");
         return ctx.bankDirectory.status();
@@ -113,7 +113,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
             fromConnector(db, null, e);
             throw e;
         }
-        if (!checked.pinTan) throw new HttpError(422, "not_supported", "Diese Bank bietet über FinTS kein PIN/TAN-Verfahren an.");
+        if (!checked.pinTan) throw new AppError("unprocessable", "not_supported", "Diese Bank bietet über FinTS kein PIN/TAN-Verfahren an.");
         const id = change((c) => bankCases.createConnection(c, { ...body, bankName: checked.bankName }, ctx.bankDirectory.byBlz(body.blz)));
         return bank.getConnection(db, id, session.userId);
     });
@@ -121,8 +121,8 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
     handle(app, ctx, routes.deleteConnection, async ({ db, session, params, query, userKey, change }) => {
         const conn = bank.requireConnection(db, params.id);
         // As with detaching: a run holds the accounts it fetches, a transfer the account it pays from
-        if (ctx.sync.active()) throw new HttpError(409, "sync_running", "Während eines Abrufs geht das nicht. Bitte warte, bis er fertig ist.");
-        if (ctx.transfers.activeFor({ connectionId: params.id })) throw new HttpError(409, "transfer_running", "Während eine Überweisung läuft, geht das nicht. Bitte warte, bis sie fertig ist.");
+        if (ctx.sync.active()) throw new AppError("conflict", "sync_running", "Während eines Abrufs geht das nicht. Bitte warte, bis er fertig ist.");
+        if (ctx.transfers.activeFor({ connectionId: params.id })) throw new AppError("conflict", "transfer_running", "Während eine Überweisung läuft, geht das nicht. Bitte warte, bis sie fertig ist.");
         // Only the own login can be opened; the approvals of other users run out on their own
         const own = bank.isPsd2(conn) ? bank.findLogin(db, conn.id, session.userId) : undefined;
         if (own) await closePsd2Session(own, userKey());
@@ -144,7 +144,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         } catch (e) {
             return fromConnector(db, row.id, e);
         }
-        if (out.status === "approval") throw new HttpError(502, "connector_error", "Unerwartete Freigabe beim Abruf der TAN-Verfahren.");
+        if (out.status === "approval") throw new AppError("bank", "connector_error", "Unerwartete Freigabe beim Abruf der TAN-Verfahren.");
         const answer = out;
         const { methods } = change((c) => {
             bankCases.loginSet(c, conn.name);
@@ -220,14 +220,14 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         const conn = bank.requireConnection(db, params.id);
         const row = bank.requireLogin(db, conn.id, session.userId);
         const list = sessions.offered(row.id)?.accounts;
-        if (!list) throw new HttpError(409, "accounts_not_fetched", "Bitte zuerst die Konten bei der Bank abrufen.");
+        if (!list) throw new AppError("conflict", "accounts_not_fetched", "Bitte zuerst die Konten bei der Bank abrufen.");
         return change((c) => bankCases.importAccounts(c, conn, row.id, list, body.accounts, body.ignore));
     });
 
     handle(app, ctx, routes.detachAccount, ({ params, body, change }) => {
         // A run holds the accounts it fetches; detaching one under it would write into an offline account
-        if (ctx.sync.active()) throw new HttpError(409, "sync_running", "Während eines Abrufs geht das nicht. Bitte warte, bis er fertig ist.");
-        if (ctx.transfers.active()) throw new HttpError(409, "transfer_running", "Während eine Überweisung läuft, geht das nicht. Bitte warte, bis sie fertig ist.");
+        if (ctx.sync.active()) throw new AppError("conflict", "sync_running", "Während eines Abrufs geht das nicht. Bitte warte, bis er fertig ist.");
+        if (ctx.transfers.active()) throw new AppError("conflict", "transfer_running", "Während eine Überweisung läuft, geht das nicht. Bitte warte, bis sie fertig ist.");
         change((c) => bankCases.detachAccount(c, params.id, body.mode));
         return { ok: true as const };
     });
@@ -266,7 +266,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
             return fromConnector(db, null, e, true);
         }
         const { aspsp, country } = bank.psd2Bank(conn);
-        if (!banks.some((b) => b.name === aspsp)) throw new HttpError(422, "not_supported", `Enable Banking bietet „${aspsp}“ (${country}) nicht mehr an.`);
+        if (!banks.some((b) => b.name === aspsp)) throw new AppError("unprocessable", "not_supported", `Enable Banking bietet „${aspsp}“ (${country}) nicht mehr an.`);
         // A new application ends the approval of the old one
         const previous = bank.findLogin(db, conn.id, session.userId);
         if (previous) await closePsd2Session(previous, key);
@@ -285,7 +285,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         // Back only to MBM itself, or to localhost for the address pasted by hand
         const target = new URL(body.redirectUrl);
         if (target.pathname !== CALLBACK_PATH || target.search || target.hash || (target.origin !== LOCALHOST_CALLBACK && !originAllowed(target.origin, request.host, ctx.config.allowedOrigins))) {
-            throw new HttpError(422, "redirect_not_allowed", `Die Rückleitung muss auf ${CALLBACK_PATH} dieser MBM-Adresse oder von ${LOCALHOST_CALLBACK} zeigen.`);
+            throw new AppError("unprocessable", "redirect_not_allowed", `Die Rückleitung muss auf ${CALLBACK_PATH} dieser MBM-Adresse oder von ${LOCALHOST_CALLBACK} zeigen.`);
         }
         const state = randomBytes(24).toString("base64url");
         let url: string;
@@ -301,11 +301,11 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
     handle(app, ctx, routes.completeConsent, async ({ db, session, body, userKey, change }) => {
         // Once only, and only by the user who started it
         const pendingConsent = sessions.takeConsent(body.state, session.userId);
-        if (!pendingConsent) throw new HttpError(404, "consent_unknown", "Diese Freigabe ist unbekannt oder abgelaufen. Bitte noch einmal freigeben.");
+        if (!pendingConsent) throw new AppError("not_found", "consent_unknown", "Diese Freigabe ist unbekannt oder abgelaufen. Bitte noch einmal freigeben.");
         const key = userKey();
         const conn = bank.requireConnection(db, pendingConsent.connectionId);
         const row = bank.loginById(db, pendingConsent.loginId);
-        if (!row || row.user_id !== session.userId) throw new HttpError(404, "consent_unknown", "Diese Freigabe ist unbekannt oder abgelaufen. Bitte noch einmal freigeben.");
+        if (!row || row.user_id !== session.userId) throw new AppError("not_found", "consent_unknown", "Diese Freigabe ist unbekannt oder abgelaufen. Bitte noch einmal freigeben.");
         let out: { state: string; validUntil: string; accounts: ConnectorAccount[] };
         try {
             // With the approvals so far: the new one joins them (several PayPal accounts at one access)
@@ -358,7 +358,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     const operationOf = (id: string, userId: number): PendingOperation => {
         const op = sessions.operation(id, userId);
-        if (!op) throw new HttpError(404, "operation_unknown", "Der Vorgang ist unbekannt oder abgelaufen.");
+        if (!op) throw new AppError("not_found", "operation_unknown", "Der Vorgang ist unbekannt oder abgelaufen.");
         return op;
     };
 

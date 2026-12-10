@@ -11,7 +11,8 @@ import { SyncManager } from "./services/sync.js";
 import { TransferManager } from "./services/transfers.js";
 import type { Config } from "./config.js";
 import { CLOSE_LOCKED, CLOSE_SESSION_LOCKED, CLOSE_SIGNED_OUT, EventHub } from "./http/events.js";
-import { HttpError } from "./http/errors.js";
+import { AppError } from "./errors.js";
+import { httpStatus } from "./http/errors.js";
 import { registerOriginCheck } from "./http/origin.js";
 import { Reauth } from "./http/reauth.js";
 import { loadWebClient } from "./http/webclient.js";
@@ -98,8 +99,8 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
     });
 
     app.setErrorHandler((err, request, reply) => {
-        if (err instanceof HttpError) {
-            return reply.status(err.status).send({ error: err.code, message: err.message });
+        if (err instanceof AppError) {
+            return reply.status(httpStatus(err)).send({ error: err.code, message: err.message });
         }
         const status = (err as { statusCode?: number }).statusCode;
         if (status && status >= 400 && status < 500) {

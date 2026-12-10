@@ -48,7 +48,7 @@ import type { routes } from "@mbm/shared";
 import { ConnectorCallError, type ConnectorClient } from "../connectors/client.js";
 import { bankCodeText, Cancelled, Expired, pollDecoupled, sleep, UserWait, WAIT_MS } from "../connectors/operations.js";
 import type { Db } from "../db/database.js";
-import { HttpError, notFound } from "../http/errors.js";
+import { AppError, notFound } from "../errors.js";
 import type { AppContext } from "../http/route.js";
 import { accountClosed, isOpen } from "./accounts.js";
 import * as bank from "./bankaccess.js";
@@ -124,7 +124,7 @@ export interface TransferOptions {
 /** What went wrong, for the log: a connector's error code or the error's class, never its message. */
 function causeOf(e: unknown): string {
     if (e instanceof ConnectorCallError) return `connector:${e.code}${e.bankCodes.length ? `:${e.bankCodes.map((c) => c.code).join(",")}` : ""}`;
-    if (e instanceof HttpError) return `http:${e.status}:${e.code}`;
+    if (e instanceof AppError) return `app:${e.kind}:${e.code}`;
     return e instanceof Error ? e.name : typeof e;
 }
 
@@ -311,7 +311,7 @@ export class TransferManager {
     /** Removes a finished transfer from the history; the bank is not asked. A running one stays. */
     remove(db: Db, id: number): void {
         const row = requireRow(db, id);
-        if (this.runs.has(id) || RUNNING.has(row.status)) throw new HttpError(409, "transfer_running", "Diese Überweisung läuft noch. Brich sie zuerst ab.");
+        if (this.runs.has(id) || RUNNING.has(row.status)) throw new AppError("conflict", "transfer_running", "Diese Überweisung läuft noch. Brich sie zuerst ab.");
         db.prepare("DELETE FROM transfers WHERE id = ?").run(id);
         this.ctx.events.changed("transfers");
     }
@@ -365,7 +365,7 @@ export class TransferManager {
     changeOrder(db: Db, session: Session, userKey: Buffer, kind: OrderKind, id: number, req: ChangeRequest): Promise<Transfer> {
         const { row, previous } = this.orderToWrite(db, kind, id, "change");
         const x = req.execution;
-        if ((kind === "standing") !== (x.kind === "standing")) throw new HttpError(422, "wrong_kind", kind === "standing" ? "Ein Dauerauftrag bleibt ein Dauerauftrag." : "Eine Terminüberweisung bleibt eine Terminüberweisung.");
+        if ((kind === "standing") !== (x.kind === "standing")) throw new AppError("unprocessable", "wrong_kind", kind === "standing" ? "Ein Dauerauftrag bleibt ein Dauerauftrag." : "Eine Terminüberweisung bleibt eine Terminüberweisung.");
         return this.launch(db, session, userKey, {
             requestId: req.requestId,
             accountId: row.account_id,
@@ -412,9 +412,9 @@ export class TransferManager {
     private orderToWrite(db: Db, kind: OrderKind, id: number, action: "change" | "delete"): { row: StandingRow | ScheduledRow; previous: OrderSnapshot } {
         const row = orderRow(db, kind, id);
         if (!row) throw notFound("Auftrag");
-        if (!row.bank_order_id) throw new HttpError(422, "no_bank_order_id", "Die Bank hat für diesen Auftrag keine Auftragsnummer gemeldet. Ändern und Löschen gehen dann nur im Online-Banking.");
-        if (action === "change" && row.can_change === 0) throw new HttpError(422, "not_changeable", "Die Bank erlaubt nicht, diesen Auftrag zu ändern.");
-        if (action === "delete" && row.can_delete === 0) throw new HttpError(422, "not_deletable", "Die Bank erlaubt nicht, diesen Auftrag zu löschen.");
+        if (!row.bank_order_id) throw new AppError("unprocessable", "no_bank_order_id", "Die Bank hat für diesen Auftrag keine Auftragsnummer gemeldet. Ändern und Löschen gehen dann nur im Online-Banking.");
+        if (action === "change" && row.can_change === 0) throw new AppError("unprocessable", "not_changeable", "Die Bank erlaubt nicht, diesen Auftrag zu ändern.");
+        if (action === "delete" && row.can_delete === 0) throw new AppError("unprocessable", "not_deletable", "Die Bank erlaubt nicht, diesen Auftrag zu löschen.");
         return { row, previous: snapshotOf(kind, row) };
     }
 
@@ -434,7 +434,7 @@ export class TransferManager {
 
     /** Whether the bank allows this from the account, and the rules it sets; throws if not. */
     private checkAllowed(caps: Partial<ConnectorAccountCapabilities>, d: Draft): void {
-        const refuse = (text: string) => new HttpError(422, "not_allowed", text);
+        const refuse = (text: string) => new AppError("unprocessable", "not_allowed", text);
         if (d.execution === "now") {
             if (d.instant ? !caps.instantTransfer : !caps.transfer) throw refuse(d.instant ? "Die Bank erlaubt von diesem Konto keine Echtzeitüberweisung." : "Die Bank erlaubt von diesem Konto keine Überweisung.");
             return;
@@ -449,7 +449,7 @@ export class TransferManager {
         }
         if (d.action === "delete") return;
         const rules = caps.orderRules;
-        const missing = () => new HttpError(409, "rules_unknown", "Die Regeln der Bank für Aufträge sind noch nicht bekannt. Bitte das Konto einmal abrufen.");
+        const missing = () => new AppError("conflict", "rules_unknown", "Die Regeln der Bank für Aufträge sind noch nicht bekannt. Bitte das Konto einmal abrufen.");
         const today = todayIso();
         let problem: string | null;
         if (scheduled) {
@@ -464,15 +464,15 @@ export class TransferManager {
             const before = { ...d.previous!, ...d.previous!.recurrence! };
             problem = standingChangeProblem(rules.standingChange, before, { ...d, ...d.recurrence! }, today);
         }
-        if (problem) throw new HttpError(422, "order_rules", problem);
+        if (problem) throw new AppError("unprocessable", "order_rules", problem);
     }
 
     private async begin(db: Db, session: Session, userKey: Buffer, d: Draft): Promise<Transfer> {
         const same = db.prepare("SELECT * FROM transfers WHERE request_id = ?").get(d.requestId) as TransferRow | undefined;
         if (same) {
-            if (same.created_by !== session.userId) throw new HttpError(409, "request_id_taken", "Diese Anfrage gehört zu einer anderen Überweisung.");
+            if (same.created_by !== session.userId) throw new AppError("conflict", "request_id_taken", "Diese Anfrage gehört zu einer anderen Überweisung.");
             if (fingerprint(draftOfRow(same)) !== fingerprint(d)) {
-                throw new HttpError(409, "request_id_conflict", "Dieses Formular wurde schon einmal mit anderen Angaben an die Bank gesendet. Bitte zuerst im Verlauf nachsehen, bevor du erneut sendest.");
+                throw new AppError("conflict", "request_id_conflict", "Dieses Formular wurde schon einmal mit anderen Angaben an die Bank gesendet. Bitte zuerst im Verlauf nachsehen, bevor du erneut sendest.");
             }
             return toApi(same, session.userId, this.runs.get(same.id)?.challenge ?? null);
         }
@@ -488,16 +488,16 @@ export class TransferManager {
         if (!target) {
             const exists = db.prepare("SELECT connection_id FROM accounts WHERE id = ?").get(d.accountId) as { connection_id: number | null } | undefined;
             if (!exists) throw notFound("Konto");
-            if (exists.connection_id === null) throw new HttpError(422, "not_bank_account", "Von Offline-Konten gibt es keine Überweisungen.");
-            throw new HttpError(409, "no_own_login", "Für dieses Konto hast du keine eigene Bank-Anmeldung.");
+            if (exists.connection_id === null) throw new AppError("unprocessable", "not_bank_account", "Von Offline-Konten gibt es keine Überweisungen.");
+            throw new AppError("conflict", "no_own_login", "Für dieses Konto hast du keine eigene Bank-Anmeldung.");
         }
         if (!isOpen(db, d.accountId)) throw accountClosed("Dieses Konto ist aufgelöst. Öffne es wieder, um Aufträge zu senden.");
         this.checkAllowed(JSON.parse(target.allowed_operations) as Partial<ConnectorAccountCapabilities>, d);
-        if (d.action !== "delete" && target.account_iban && target.account_iban === d.payeeIban) throw new HttpError(422, "same_account", "Empfänger und Auftraggeber sind dasselbe Konto.");
-        if (target.tan_method === null) throw new HttpError(409, "no_tan_method", "Bitte zuerst ein TAN-Verfahren wählen.");
+        if (d.action !== "delete" && target.account_iban && target.account_iban === d.payeeIban) throw new AppError("unprocessable", "same_account", "Empfänger und Auftraggeber sind dasselbe Konto.");
+        if (target.tan_method === null) throw new AppError("conflict", "no_tan_method", "Bitte zuerst ein TAN-Verfahren wählen.");
         const running = (r: { userId: number; accountId: number }) => r.userId === session.userId && r.accountId === d.accountId;
         if ([...this.runs.values()].some(running) || [...this.starting.values()].some(running)) {
-            throw new HttpError(409, "transfer_running", "Von diesem Konto läuft schon eine Überweisung oder ein Auftrag. Bitte erst abschließen oder abbrechen.");
+            throw new AppError("conflict", "transfer_running", "Von diesem Konto läuft schon eine Überweisung oder ein Auftrag. Bitte erst abschließen oder abbrechen.");
         }
         // Checks credentials and PIN now, before anything is stored
         bank.connectorLogin(target, userKey, d.pin);
@@ -507,7 +507,7 @@ export class TransferManager {
         try {
             await client.call("info");
         } catch (e) {
-            throw new HttpError(503, "connector_unavailable", e instanceof Error ? e.message : "Der Konnektor ist nicht erreichbar.");
+            throw new AppError("unavailable", "connector_unavailable", e instanceof Error ? e.message : "Der Konnektor ist nicht erreichbar.");
         }
 
         const now = nowIso();
@@ -559,7 +559,7 @@ export class TransferManager {
         if (minutes === 0) return;
         const at = passwordEnteredAt(db, session.deviceId);
         if (!at || Date.now() - Date.parse(at) > minutes * 60_000) {
-            throw new HttpError(403, "confirm_required", "Bitte vor der Überweisung das Passwort noch einmal eingeben.");
+            throw new AppError("forbidden", "confirm_required", "Bitte vor der Überweisung das Passwort noch einmal eingeben.");
         }
     }
 
@@ -569,8 +569,8 @@ export class TransferManager {
         const run = this.runs.get(id);
         if (!run || run.userId !== userId) {
             const row = requireRow(this.ctx.vault.database, id);
-            if (row.created_by !== userId) throw new HttpError(403, "not_yours", "Diese Überweisung hat ein anderer Benutzer gestartet.");
-            throw new HttpError(409, "transfer_finished", "Diese Überweisung wartet auf nichts mehr.");
+            if (row.created_by !== userId) throw new AppError("forbidden", "not_yours", "Diese Überweisung hat ein anderer Benutzer gestartet.");
+            throw new AppError("conflict", "transfer_finished", "Diese Überweisung wartet auf nichts mehr.");
         }
         return run;
     }
@@ -578,7 +578,7 @@ export class TransferManager {
     async confirm(id: number, userId: number): Promise<Transfer> {
         const run = this.own(id, userId);
         const w = run.wait.take("confirm");
-        if (!w) throw new HttpError(409, "nothing_to_confirm", "Diese Überweisung wartet auf keine Bestätigung.");
+        if (!w) throw new AppError("conflict", "nothing_to_confirm", "Diese Überweisung wartet auf keine Bestätigung.");
         w.resolve(null);
         await sleep(0);
         return this.view(this.ctx.vault.database, id, userId);
@@ -588,7 +588,7 @@ export class TransferManager {
         const run = this.own(id, userId);
         const operationId = run.operationId;
         const w = operationId ? run.wait.take("tan") : null;
-        if (!w || !operationId) throw new HttpError(409, "no_tan_needed", "Diese Überweisung wartet auf keine TAN.");
+        if (!w || !operationId) throw new AppError("conflict", "no_tan_needed", "Diese Überweisung wartet auf keine TAN.");
         // The time limit is for the user; the bank's answer to the TAN may take longer
         w.stop();
         run.busy = true;
@@ -606,7 +606,7 @@ export class TransferManager {
     /** Asks the run to stop; the run ends the operation at the connector itself (see execute). */
     async cancel(id: number, userId: number): Promise<Transfer> {
         const run = this.own(id, userId);
-        if (run.busy) throw new HttpError(409, "tan_in_flight", "Die TAN ist schon unterwegs zur Bank. Bitte einen Moment warten.");
+        if (run.busy) throw new AppError("conflict", "tan_in_flight", "Die TAN ist schon unterwegs zur Bank. Bitte einen Moment warten.");
         run.cancelled = true;
         run.wait.take()?.reject(new Cancelled());
         await sleep(10);
@@ -744,7 +744,7 @@ export class TransferManager {
         const unknown = run.execution !== "now"
             ? "Die Antwort der Bank ist nicht angekommen. Ob der Auftrag ausgeführt wurde, ist unbekannt. MBM ruft die Aufträge neu ab; bitte dort oder im Online-Banking prüfen, bevor du ihn noch einmal sendest."
             : "Die Antwort der Bank ist nicht angekommen. Ob die Überweisung ausgeführt wurde, ist unbekannt. Bitte nach dem nächsten Abruf in den Umsätzen prüfen, bevor du neu überweist.";
-        if (e instanceof HttpError) return { status: run.status === "submitting" && !run.operationId ? "failed" : "unknown", message: e.message };
+        if (e instanceof AppError) return { status: run.status === "submitting" && !run.operationId ? "failed" : "unknown", message: e.message };
         if (!(e instanceof ConnectorCallError)) return { status: "unknown", message: unknown };
         const bankText = bankCodeText(e) || e.message;
         switch (e.code) {

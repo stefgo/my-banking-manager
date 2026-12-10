@@ -3,7 +3,7 @@
 import type { Mandate, TransferPayee } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
-import { notFound } from "../http/errors.js";
+import { notFound } from "../errors.js";
 import { live, recordDay } from "./bookingsql.js";
 
 // ---------- Counterparties used before ----------

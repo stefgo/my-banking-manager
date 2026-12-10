@@ -6,7 +6,7 @@
 
 import type { CounterOrigin } from "@mbm/shared";
 import type { Db } from "../db/database.js";
-import { conflict } from "../http/errors.js";
+import { conflict } from "../errors.js";
 
 export type { CounterOrigin };
 

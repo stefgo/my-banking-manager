@@ -20,7 +20,7 @@ import {
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
-import { badRequest, conflict, notFound } from "../http/errors.js";
+import { badRequest, conflict, notFound } from "../errors.js";
 import { notReturned } from "./bookingsql.js";
 import { accountClosed, accountsInScope, balanceAt, requireAccount, requireOffline } from "./accounts.js";
 import { readBookings, readBookingsById, requireBooking, type Booking, type BookingQuery } from "./bookingview.js";

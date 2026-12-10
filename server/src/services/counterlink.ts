@@ -10,7 +10,7 @@
 import { createHash } from "node:crypto";
 import { type AccountScope, type CounterLinkPair, type CounterLinkPreview, type CounterLinkSide, type CounterLinkSummary } from "@mbm/shared";
 import type { Db } from "../db/database.js";
-import { badRequest, conflict } from "../http/errors.js";
+import { badRequest, conflict } from "../errors.js";
 import { accountsInScope } from "./accounts.js";
 import { cleanIban } from "./returns.js";
 import { readBookings } from "./bookingview.js";

@@ -6,7 +6,7 @@
 
 import type { PaypalTemplate, PaypalTemplates } from "@mbm/shared";
 import type { Db } from "../db/database.js";
-import { HttpError, notFound } from "../http/errors.js";
+import { AppError, notFound } from "../errors.js";
 
 /** The booking text the connector gives a payout to the own bank account. */
 const PAYOUT_TEXT = "Auszahlung auf Bankkonto";
@@ -24,7 +24,7 @@ export function isPaypalAccount(db: Db, accountId: number): boolean {
 
 /** Refuses any account that is not PayPal's; each write of this module is limited to PayPal accounts as well. */
 export function requirePaypalAccount(db: Db, accountId: number): void {
-    if (!isPaypalAccount(db, accountId)) throw new HttpError(404, "not_paypal", "Kein PayPal-Konto");
+    if (!isPaypalAccount(db, accountId)) throw new AppError("not_found", "not_paypal", "Kein PayPal-Konto");
 }
 
 /**

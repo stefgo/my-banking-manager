@@ -16,7 +16,7 @@ import {
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
-import { badRequest } from "../http/errors.js";
+import { badRequest } from "../errors.js";
 import { assess, decisionsOf, fundable, fundingExamples, fundingSettings, parse } from "./funding.js";
 import type { FundingDecision } from "./fundingstore.js";
 import { getTransactions } from "./transactions.js";

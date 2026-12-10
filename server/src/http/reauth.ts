@@ -8,7 +8,7 @@ import { verifyTotp, type FieldCipher } from "../crypto/secrets.js";
 import { logActivity, requireUser, revokeDevice, setTotpLastStep, type Actor } from "../services/users.js";
 import type { Vault } from "../vault.js";
 import type { EventHub } from "./events.js";
-import { HttpError } from "./errors.js";
+import { AppError } from "../errors.js";
 
 /** Wrong codes or passwords of a session; the fifth signs it out. */
 export const MAX_SESSION_FAILURES = 5;
@@ -47,7 +47,7 @@ export class Reauth {
         this.clearSession(reply);
         this.events.signOutDevice(session.deviceId);
         this.events.changed("devices", "activity");
-        throw new HttpError(401, "signed_out", "Zu viele Fehlversuche. Bitte neu anmelden.");
+        throw new AppError("unauthorized", "signed_out", "Zu viele Fehlversuche. Bitte neu anmelden.");
     }
 
     /** The session entered a right code or password: its count starts again. */
@@ -66,7 +66,7 @@ export class Reauth {
         logActivity(db, req.actor, "reauth_failed", "Passwort");
         this.events.changed("activity");
         this.countFailure(db, req.session, req.reply);
-        throw new HttpError(401, "wrong_password", message);
+        throw new AppError("unauthorized", "wrong_password", message);
     }
 
     /** Checks the recovery key in place of a code; throws 401 `wrong_recovery_key` (or `signed_out`). */
@@ -80,7 +80,7 @@ export class Reauth {
         logActivity(db, req.actor, "reauth_failed", "Wiederherstellungsschlüssel");
         this.events.changed("activity");
         this.countFailure(db, req.session, req.reply);
-        throw new HttpError(401, "wrong_recovery_key", "Der Wiederherstellungsschlüssel stimmt nicht.");
+        throw new AppError("unauthorized", "wrong_recovery_key", "Der Wiederherstellungsschlüssel stimmt nicht.");
     }
 
     /**
@@ -90,7 +90,7 @@ export class Reauth {
     code(req: ReauthRequest, code: string): void {
         const { db, session } = req;
         const user = requireUser(db, session.userId);
-        if (!user.totp_secret) throw new HttpError(409, "totp_missing", "Bitte zuerst die Authenticator-App einrichten: abmelden und neu anmelden.");
+        if (!user.totp_secret) throw new AppError("conflict", "totp_missing", "Bitte zuerst die Authenticator-App einrichten: abmelden und neu anmelden.");
         const secret = req.fields.open(user.totp_secret);
         const step = verifyTotp(secret, code, user.totp_last_step);
         if (step !== null) {
@@ -99,11 +99,11 @@ export class Reauth {
             return;
         }
         if (user.totp_last_step !== null && verifyTotp(secret, code, null) !== null) {
-            throw new HttpError(401, "code_used", "Dieser Code wurde schon verwendet. Bitte den nächsten Code abwarten.");
+            throw new AppError("unauthorized", "code_used", "Dieser Code wurde schon verwendet. Bitte den nächsten Code abwarten.");
         }
         logActivity(db, req.actor, "reauth_failed", "Code");
         this.events.changed("activity");
         this.countFailure(db, session, req.reply);
-        throw new HttpError(401, "wrong_code", "Der Code stimmt nicht. Bitte den aktuellen Code aus der App eingeben.");
+        throw new AppError("unauthorized", "wrong_code", "Der Code stimmt nicht. Bitte den aktuellen Code aus der App eingeben.");
     }
 }

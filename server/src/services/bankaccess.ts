@@ -3,7 +3,7 @@
 
 import type { BankConnection, BankConnectionKind, BankLogin, ConnectorAccount, ConnectorAccountCapabilities, ConnectorAccountRef, ConnectorLogin, ConnectorOutcome, FintsBank, Psd2Bank, Psd2Credentials, Psd2Login } from "@mbm/shared";
 import type { Db } from "../db/database.js";
-import { HttpError, notFound } from "../http/errors.js";
+import { AppError, notFound } from "../errors.js";
 import { deleteAccount, isOpen, nextPosition, requireAccount, requireGroup } from "./accounts.js";
 import { openForUser, sealForUser } from "./userkey.js";
 import { clearOrders } from "./orders.js";
@@ -171,13 +171,13 @@ export const isPsd2 = (c: Connection): c is Extract<Connection, { kind: "psd2" }
 
 /** The bank of a PSD2 access as the connector needs it; refuses a FinTS access. */
 export function psd2Bank(c: Connection): Psd2Bank {
-    if (c.kind !== "psd2") throw new HttpError(409, "not_psd2", "Dieser Bankzugang läuft über FinTS, nicht über PSD2.");
+    if (c.kind !== "psd2") throw new AppError("conflict", "not_psd2", "Dieser Bankzugang läuft über FinTS, nicht über PSD2.");
     return c.psd2;
 }
 
 /** The bank of a FinTS access as the connector needs it; refuses a PSD2 access. */
 export function fintsBank(c: Connection): { blz: string; url: string } {
-    if (c.kind !== "fints") throw new HttpError(409, "not_fints", "Dieser Bankzugang läuft über PSD2 (Enable Banking), nicht über FinTS.");
+    if (c.kind !== "fints") throw new AppError("conflict", "not_fints", "Dieser Bankzugang läuft über PSD2 (Enable Banking), nicht über FinTS.");
     return { blz: c.fints.blz, url: c.fints.fintsUrl };
 }
 
@@ -201,7 +201,7 @@ const psd2Hint = (applicationId: string): string => `App ••••${applicati
  */
 export function setPsd2Login(db: Db, connectionId: number, userId: number, userKey: Buffer, creds: Psd2Credentials): LoginRow {
     const conn = requireConnection(db, connectionId);
-    if (!isPsd2(conn)) throw new HttpError(409, "not_psd2", "Dieser Bankzugang läuft über FinTS.");
+    if (!isPsd2(conn)) throw new AppError("conflict", "not_psd2", "Dieser Bankzugang läuft über FinTS.");
     let row = findLogin(db, connectionId, userId);
     if (!row) {
         db.prepare("INSERT INTO bank_logins (connection_id, user_id, login_hint, created_at) VALUES (?, ?, ?, ?)").run(connectionId, userId, psd2Hint(creds.applicationId), nowIso());
@@ -219,7 +219,7 @@ export function setPsd2Login(db: Db, connectionId: number, userId: number, userK
 }
 
 export function readPsd2Credentials(row: LoginRow, userKey: Buffer): Psd2Credentials {
-    const lost = () => new HttpError(409, "credentials_lost", "Bitte Application-ID und Schlüssel für diesen Bankzugang neu eingeben.");
+    const lost = () => new AppError("conflict", "credentials_lost", "Bitte Application-ID und Schlüssel für diesen Bankzugang neu eingeben.");
     if (!row.sealed_credentials) throw lost();
     try {
         const c = JSON.parse(openForUser(userKey, row.sealed_credentials, credAad(row.id))) as Partial<Psd2Credentials>;
@@ -311,7 +311,7 @@ function toOffline(db: Db, accountId: number): void {
  */
 export function detachAccount(db: Db, accountId: number, mode: "keep" | "delete"): { name: string; connectionName: string } {
     const row = requireAccount(db, accountId);
-    if (row.connection_id === null || row.external_id === null) throw new HttpError(409, "not_bank_account", "Das Konto gehört zu keinem Bankzugang.");
+    if (row.connection_id === null || row.external_id === null) throw new AppError("conflict", "not_bank_account", "Das Konto gehört zu keinem Bankzugang.");
     const conn = requireConnection(db, row.connection_id);
     ignoreAccount(db, conn.id, row.external_id);
     toOffline(db, accountId);
@@ -326,7 +326,7 @@ export function findLogin(db: Db, connectionId: number, userId: number): LoginRo
 export function requireLogin(db: Db, connectionId: number, userId: number): LoginRow {
     requireConnection(db, connectionId);
     const row = findLogin(db, connectionId, userId);
-    if (!row) throw new HttpError(404, "no_login", "Du hast für diesen Bankzugang noch keine eigene Anmeldung.");
+    if (!row) throw new AppError("not_found", "no_login", "Du hast für diesen Bankzugang noch keine eigene Anmeldung.");
     return row;
 }
 
@@ -351,11 +351,11 @@ export function setLogin(db: Db, connectionId: number, userId: number, userKey: 
 }
 
 export function readCredentials(row: LoginRow, userKey: Buffer): Credentials {
-    if (!row.sealed_credentials) throw new HttpError(409, "credentials_lost", "Bitte Anmeldename und PIN für diesen Bankzugang neu eingeben.");
+    if (!row.sealed_credentials) throw new AppError("conflict", "credentials_lost", "Bitte Anmeldename und PIN für diesen Bankzugang neu eingeben.");
     try {
         return JSON.parse(openForUser(userKey, row.sealed_credentials, credAad(row.id))) as Credentials;
     } catch {
-        throw new HttpError(409, "credentials_lost", "Bitte Anmeldename und PIN für diesen Bankzugang neu eingeben.");
+        throw new AppError("conflict", "credentials_lost", "Bitte Anmeldename und PIN für diesen Bankzugang neu eingeben.");
     }
 }
 
@@ -367,7 +367,7 @@ export function writeCredentials(db: Db, row: LoginRow, userKey: Buffer, creds: 
 export function connectorLogin(row: LoginRow, userKey: Buffer, pin?: string): ConnectorLogin {
     const creds = readCredentials(row, userKey);
     const usePin = pin ?? creds.pin;
-    if (!usePin) throw new HttpError(409, "pin_required", "Bitte die PIN eingeben.");
+    if (!usePin) throw new AppError("conflict", "pin_required", "Bitte die PIN eingeben.");
     return {
         userId: creds.loginName,
         customerId: creds.customerId || undefined,
@@ -401,7 +401,7 @@ export function setLoginStatus(db: Db, loginId: number, status: BankLogin["statu
  * data. A "confirm" where the step knows none is an error; an approval is the caller's to follow.
  */
 export function takeOutcome<T>(db: Db, loginId: number, userKey: Buffer, out: Exclude<ConnectorOutcome<T>, { status: "approval" }>): T {
-    if (out.status === "confirm") throw new HttpError(502, "connector_error", "Der Konnektor wartet unerwartet auf eine Bestätigung.");
+    if (out.status === "confirm") throw new AppError("bank", "connector_error", "Der Konnektor wartet unerwartet auf eine Bestätigung.");
     saveConnectorState(db, loginId, userKey, out.state);
     return out.data;
 }
@@ -463,7 +463,7 @@ export function takeOverAccount(
     let accountId = accountIdOf(db, connectionId, acc.externalId);
     const created = accountId === null;
     if (accountId === null) {
-        if (!isSupportedKind(acc.kind)) throw new HttpError(422, "not_supported", `„${acc.name}“ kann MBM noch nicht übernehmen.`);
+        if (!isSupportedKind(acc.kind)) throw new AppError("unprocessable", "not_supported", `„${acc.name}“ kann MBM noch nicht übernehmen.`);
         if (choice.groupId !== null) requireGroup(db, choice.groupId);
         const conn = requireConnection(db, connectionId);
         accountId = Number(
