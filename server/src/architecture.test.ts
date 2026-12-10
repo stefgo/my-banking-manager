@@ -127,10 +127,8 @@ function callsIn(file: string, names: ReadonlySet<string>): Record<string, numbe
 const files = sourceFiles();
 
 describe("architecture of the server", () => {
-    it("has no import cycles at run time beyond the known ones", () => {
-        // Phase C of the plan dissolves this one (services/bookingsql.ts)
-        const known = [["services/accounts.ts", "services/reconcile.ts", "services/rulecreate.ts", "services/transactions.ts"]];
-        expect(runtimeCycles(files)).toEqual(known);
+    it("has no import cycles at run time", () => {
+        expect(runtimeCycles(files)).toEqual([]);
     });
 
     it("keeps the services free of the HTTP layer beyond the known imports", () => {
@@ -141,10 +139,13 @@ describe("architecture of the server", () => {
             "services/bookingview.ts",
             "services/categories.ts",
             "services/counterlink.ts",
+            "services/counters.ts",
             "services/funding.ts",
+            "services/fundingview.ts",
             "services/importFormats.ts",
             "services/imports.ts",
             "services/linkstore.ts",
+            "services/payees.ts",
             "services/paypal.ts",
             "services/profile.ts",
             "services/rulepaid.ts",

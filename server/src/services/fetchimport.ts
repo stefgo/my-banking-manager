@@ -56,7 +56,7 @@ import { requireBooking } from "./bookingview.js";
 import { followAmount, releaseCounter, separateCounter } from "./transactions.js";
 import { deleteBookings, insertBooking, recordOf, replaceRecord, type RecordInput } from "./bookingstore.js";
 import { autoLinkCounters } from "./counterlink.js";
-import { linkBookedTransfers } from "./transfers.js";
+import { linkBookedTransfers } from "./transferlinks.js";
 import { markNew } from "./unread.js";
 import { declinedMark, rawText, transferMark } from "./rawdata.js";
 

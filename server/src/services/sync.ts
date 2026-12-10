@@ -19,11 +19,24 @@ import * as bank from "./bankaccess.js";
 import { accountClosed, accountsInScope, isOpen, requireGroup } from "./accounts.js";
 import { applyFetch } from "./fetchimport.js";
 import { markOrdersFetched, replaceScheduledTransfers, replaceStandingOrders } from "./orders.js";
-import { markTransactionsFetched, syncState } from "./syncstate.js";
-import { resolveOrderTransfers } from "./transfers.js";
+import { hasBalances, markTransactionsFetched, newestBankDay, oldestBankDay, syncState } from "./syncstate.js";
+import { resolveOrderTransfers } from "./transferlinks.js";
 import { logActivity } from "./users.js";
 
 type Outcome = ConnectorOutcome;
+
+type Route = "accounts" | "balances" | "transactions" | "cardTransactions" | "standingOrders" | "scheduledTransfers";
+
+/** One connector call of a run; waits through approvals. */
+type Call = <T>(route: Route, extra: object) => Promise<T>;
+
+/** An account a run fetches, with how to address it and what the bank allows there. */
+interface Target {
+    id: number;
+    kind: string;
+    ref: ConnectorAccountRef;
+    caps: ConnectorAccount["capabilities"];
+}
 
 interface Run {
     api: SyncRun;
@@ -177,31 +190,17 @@ export class SyncManager {
 
     /** Which logins and accounts a request covers, without closed accounts; refuses a closed account and one without an own login. */
     private targets(db: Db, userId: number, req: { accountId?: number; connectionId?: number; groupId?: number; accountIds?: number[] }): { login: bank.LoginRow; accountIds: number[] }[] {
-        const linked = (loginId: number) =>
-            (db.prepare("SELECT bla.account_id FROM bank_login_accounts bla JOIN accounts a ON a.id = bla.account_id WHERE bla.login_id = ? AND bla.missing_since IS NULL AND a.closed_on IS NULL ORDER BY bla.account_id").all(loginId) as { account_id: number }[]).map((r) => r.account_id);
         if (req.accountId !== undefined) {
-            const row = db
-                .prepare(`SELECT ${bank.LOGIN_COLUMNS} FROM bank_login_accounts bla JOIN bank_logins l ON l.id = bla.login_id WHERE bla.account_id = ? AND l.user_id = ?`)
-                .get(req.accountId, userId) as bank.LoginRow | undefined;
+            const row = bank.loginOfAccount(db, req.accountId, userId);
             if (!row) {
-                const conn = db.prepare("SELECT c.name FROM accounts a JOIN bank_connections c ON c.id = a.connection_id WHERE a.id = ?").get(req.accountId) as { name: string } | undefined;
-                if (!conn) throw new HttpError(422, "not_bank_account", "Offline-Konten haben keinen Abruf.");
-                throw new HttpError(409, "no_own_login", `Keine eigene Anmeldung bei ${conn.name}.`);
+                const name = bank.connectionNameOf(db, req.accountId);
+                if (name === undefined) throw new HttpError(422, "not_bank_account", "Offline-Konten haben keinen Abruf.");
+                throw new HttpError(409, "no_own_login", `Keine eigene Anmeldung bei ${name}.`);
             }
             if (!isOpen(db, req.accountId)) throw accountClosed("Aufgelöste Konten werden nicht abgerufen.");
             return [{ login: row, accountIds: [req.accountId] }];
         }
-        const logins =
-            req.connectionId !== undefined
-                ? [bank.requireLogin(db, req.connectionId, userId)]
-                : (db
-                      .prepare(
-                          `SELECT ${bank.LOGIN_COLUMNS} FROM bank_logins l JOIN bank_connections c ON c.id = l.connection_id
-                           WHERE l.user_id = ? AND l.status != 'credentials_lost'
-                             AND (l.tan_method IS NOT NULL OR (c.connector = 'psd2' AND EXISTS (SELECT 1 FROM bank_consents bc WHERE bc.login_id = l.id)))
-                           ORDER BY l.id`,
-                      )
-                      .all(userId) as bank.LoginRow[]);
+        const logins = req.connectionId !== undefined ? [bank.requireLogin(db, req.connectionId, userId)] : bank.fetchableLogins(db, userId);
         // A group or a list narrows each login to its accounts in it; bank accounts without an own login stay out
         let inGroup: (id: number) => boolean = () => true;
         if (req.groupId !== undefined && req.connectionId === undefined) {
@@ -212,7 +211,7 @@ export class SyncManager {
             const ids = new Set(req.accountIds);
             inGroup = (id) => ids.has(id);
         }
-        return logins.map((login) => ({ login, accountIds: linked(login.id).filter(inGroup) })).filter((t) => t.accountIds.length > 0);
+        return logins.map((login) => ({ login, accountIds: bank.fetchableAccountIds(db, login.id).filter(inGroup) })).filter((t) => t.accountIds.length > 0);
     }
 
     private async execute(run: Run): Promise<void> {
@@ -265,7 +264,7 @@ export class SyncManager {
         const PSD2_ROUTE = { accounts: "psd2Accounts", balances: "psd2Balances", transactions: "psd2Transactions" } as const;
 
         /** One connector call; waits through approvals; stores the state it returns. */
-        const call = async <T>(route: "accounts" | "balances" | "transactions" | "cardTransactions" | "standingOrders" | "scheduledTransfers", extra: object): Promise<T> => {
+        const call: Call = async <T>(route: Route, extra: object): Promise<T> => {
             if (run.cancelled) throw new Cancelled();
             if (psd2 && !(route in PSD2_ROUTE)) throw new HttpError(502, "connector_error", "Über PSD2 gibt es diesen Abruf nicht.");
             const target = psd2 ? PSD2_ROUTE[route as keyof typeof PSD2_ROUTE] : route;
@@ -275,19 +274,24 @@ export class SyncManager {
             return bank.takeOutcome(db(), run.loginId, run.key, out) as T;
         };
 
-        // Accounts: notice new and missing ones, refresh how to address them
+        const targets = await this.syncAccounts(run, conn, psd2, call);
+        if (!run.api.ordersOnly) await this.fetchBookings(run, targets, call);
+        await this.fetchOrders(run, targets, call);
+        bank.markLoginFetched(db(), run.loginId, run.api.ordersOnly, new Date().toISOString());
+    }
+
+    /** Accounts: notices new and missing ones, refreshes how to address them; returns the ones to fetch. */
+    private async syncAccounts(run: Run, conn: bank.Connection, psd2: boolean, call: Call): Promise<Target[]> {
+        const db = () => this.ctx.vault.database;
         const { accounts } = await call<{ accounts: ConnectorAccount[] }>("accounts", {});
         const now = new Date().toISOString();
-        const linkedRows = db()
-            .prepare("SELECT bla.account_id, a.external_id FROM bank_login_accounts bla JOIN accounts a ON a.id = bla.account_id WHERE bla.login_id = ?")
-            .all(run.loginId) as { account_id: number; external_id: string }[];
-        for (const r of linkedRows) {
-            const acc = accounts.find((a) => a.externalId === r.external_id);
+        for (const r of bank.linkedAccounts(db(), run.loginId)) {
+            const acc = accounts.find((a) => a.externalId === r.externalId);
             if (acc) bank.takeOverAccount(db(), conn.id, run.loginId, acc, { groupId: null });
             // That the bank no longer lists a closed account is no news
-            else if (isOpen(db(), r.account_id)) {
-                db().prepare("UPDATE bank_login_accounts SET missing_since = COALESCE(missing_since, ?) WHERE login_id = ? AND account_id = ?").run(now, run.loginId, r.account_id);
-                run.api.missingAccounts.push(r.account_id);
+            else if (isOpen(db(), r.accountId)) {
+                bank.markMissing(db(), run.loginId, r.accountId, now);
+                run.api.missingAccounts.push(r.accountId);
             }
         }
         run.api.newAccounts = accounts
@@ -298,30 +302,32 @@ export class SyncManager {
         const targets = run.api.accountIds
             .filter((id) => !run.api.missingAccounts.includes(id) && isOpen(db(), id))
             .map((id) => {
-                const row = db().prepare("SELECT a.kind, a.external_id, bla.account_ref, bla.allowed_operations, bc.valid_until AS consent_until FROM accounts a JOIN bank_login_accounts bla ON bla.account_id = a.id LEFT JOIN bank_consents bc ON bc.id = bla.consent_id WHERE a.id = ? AND bla.login_id = ?").get(id, run.loginId) as
-                    | { kind: string; external_id: string; account_ref: string; allowed_operations: string; consent_until: string | null }
-                    | undefined;
+                const row = bank.fetchTarget(db(), run.loginId, id);
                 if (!row) return null;
                 // PSD2: the approval of this account has ended, while another one of the access holds
-                if (psd2 && row.consent_until && Date.parse(row.consent_until) <= Date.now()) {
+                if (psd2 && row.consentUntil && Date.parse(row.consentUntil) <= Date.now()) {
                     run.api.consentEndedAccounts.push(id);
                     return null;
                 }
-                return { id, kind: row.kind, ref: JSON.parse(row.account_ref) as ConnectorAccountRef, caps: JSON.parse(row.allowed_operations) as ConnectorAccount["capabilities"] };
+                return { id, kind: row.kind, ref: row.ref, caps: row.caps };
             })
             .filter((t): t is NonNullable<typeof t> => t !== null);
         if (run.api.consentEndedAccounts.length) this.emit(run);
+        return targets;
+    }
 
+    /** Balances and bookings of the accounts. */
+    private async fetchBookings(run: Run, targets: readonly Target[], call: Call): Promise<void> {
+        const db = () => this.ctx.vault.database;
         // Balances of all accounts in one call
         // A credit card whose bookings come with their own balance (FinTS card transactions) needs no call here
-        const withBalance = run.api.ordersOnly ? [] : targets.filter((t) => t.caps.balance && !(t.kind === "credit_card" && t.caps.cardTransactions));
+        const withBalance = targets.filter((t) => t.caps.balance && !(t.kind === "credit_card" && t.caps.cardTransactions));
         const balances = withBalance.length ? (await call<{ balances: ConnectorBalance[] }>("balances", { accounts: withBalance.map((t) => t.ref) })).balances : [];
 
-        for (const t of run.api.ordersOnly ? [] : targets) {
+        for (const t of targets) {
             // Closed while the run went on
             if (!isOpen(db(), t.id)) continue;
-            // The day as the bank sent it, deleted bookings included: it is about what the bank delivered
-            const newest = (db().prepare("SELECT MAX(record_date) AS d FROM transactions_full WHERE account_id = ? AND source = 'bank' AND status = 'booked'").get(t.id) as { d: string | null }).d;
+            const newest = newestBankDay(db(), t.id);
             const { transactionsFetchedAt: fetchedAt, refetch } = syncState(db(), t.id);
             const refetchAll = refetch === "all";
             const refetchFrom = refetchAll ? null : refetch;
@@ -329,9 +335,7 @@ export class SyncManager {
             // once from a day, when the connector brings something new for a time fetched before (0031).
             // A bank that changes the status of booked bookings later (PayPal: rejected once refunded) is
             // fetched from the oldest booking it delivered, each time: never into a time only an import covered.
-            const oldest = t.caps.restatesBookings
-                ? (db().prepare("SELECT MIN(record_date) AS d FROM transactions_full WHERE account_id = ? AND source = 'bank' AND status = 'booked'").get(t.id) as { d: string | null }).d
-                : null;
+            const oldest = t.caps.restatesBookings ? oldestBankDay(db(), t.id) : null;
             const regular = oldest ?? fetchFrom(newest, fetchedAt);
             const from = refetchAll ? undefined : refetchFrom && (!regular || refetchFrom < regular) ? refetchFrom : regular;
             let txs: ConnectorTransaction[] = [];
@@ -357,11 +361,17 @@ export class SyncManager {
             // A balance was asked for and did not come: the account keeps its older one. Only worth a
             // note where the bank gave one before; an account it never gives one for has none to miss.
             const asked = withBalance.includes(t) || (t.kind === "credit_card" && !!t.caps.cardTransactions);
-            if (asked && balance === null && db().prepare("SELECT 1 FROM balance_points WHERE account_id = ? LIMIT 1").get(t.id)) run.api.noBalanceAccounts.push(t.id);
+            if (asked && balance === null && hasBalances(db(), t.id)) run.api.noBalanceAccounts.push(t.id);
             this.emit(run);
         }
-        // Orders: the bank's list replaces ours. Along with the bookings only where the bank
-        // wants no approval for it, and a failure here does not fail the run.
+    }
+
+    /**
+     * Orders: the bank's list replaces ours. Along with the bookings only where the bank wants no
+     * approval for it, and a failure here does not fail the run.
+     */
+    private async fetchOrders(run: Run, targets: readonly Target[], call: Call): Promise<void> {
+        const db = () => this.ctx.vault.database;
         const failures: string[] = [];
         for (const t of targets) {
             const lists = [
@@ -395,10 +405,6 @@ export class SyncManager {
             this.emit(run);
         }
         if (failures.length) run.api.ordersMessage = `Die Aufträge konnten nicht abgerufen werden: ${failures[0]}`;
-        const d = db();
-        // A run for the orders alone fetched no bookings: the time of the last fetch stays
-        if (run.api.ordersOnly) d.prepare("UPDATE bank_logins SET status = 'ready', last_error = NULL WHERE id = ?").run(run.loginId);
-        else d.prepare("UPDATE bank_logins SET last_sync_at = ?, status = 'ready', last_error = NULL WHERE id = ?").run(new Date().toISOString(), run.loginId);
     }
 
     /** Waits for an approval: queries a decoupled one, or waits for the user's TAN. */

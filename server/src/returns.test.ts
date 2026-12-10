@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 import { insertBankAccount } from "./testing/accounts.js";
 import { applyFetch } from "./services/fetchimport.js";
-import { linkBookedTransfers } from "./services/transfers.js";
+import { linkBookedTransfers } from "./services/transferlinks.js";
 
 const OWN = "DE02370502990001234567";
 const WERKE = "DE89370400440532013000";

@@ -20,7 +20,8 @@ import type { Db } from "../db/database.js";
 import { accountsInScope, balanceAt } from "./accounts.js";
 import { knownRuns, normIban, ownIbans } from "./orders.js";
 import { readBookings } from "./bookingview.js";
-import { lastDay, LIVE, NOT_RETURNED } from "./transactions.js";
+import { live, notReturned } from "./bookingsql.js";
+import { lastDay } from "./figures.js";
 
 /** Orders due in so many days before today may not have been fetched as bookings yet. */
 const LOOK_BACK_DAYS = 14;
@@ -30,7 +31,7 @@ const TRANSFER_DAYS = 5;
 function loadAccounts(db: Db, ids: number[], today: string, start: string): ForecastAccount[] {
     const rows = db
         .prepare(
-            `SELECT a.id, a.connection_id, s.transactions_fetched_at AS fetched, (SELECT MIN(t.booking_date) FROM transactions t WHERE t.account_id = a.id AND t.${LIVE}) AS first
+            `SELECT a.id, a.connection_id, s.transactions_fetched_at AS fetched, (SELECT MIN(t.booking_date) FROM transactions t WHERE t.account_id = a.id AND ${live("t")}) AS first
              FROM accounts a LEFT JOIN account_sync_state s ON s.account_id = a.id WHERE a.closed_on IS NULL AND a.id IN (${ids.map(() => "?").join(",")}) ORDER BY a.id`,
         )
         .all(...ids) as { id: number; connection_id: number | null; fetched: string | null; first: string | null }[];
@@ -47,7 +48,7 @@ function loadBookings(db: Db, ids: number[], own: ReadonlyMap<string, number>, f
         {
             columns: "e.value AS edited",
             joins: "LEFT JOIN transaction_edits e ON e.transaction_id = t.id AND e.field = 'counterparty'",
-            where: `t.account_id IN (${ids.map(() => "?").join(",")}) AND t.booking_date >= ? AND t.${LIVE} AND ${NOT_RETURNED} AND t.source <> 'adjustment'`,
+            where: `t.account_id IN (${ids.map(() => "?").join(",")}) AND t.booking_date >= ? AND ${live("t")} AND ${notReturned("t")} AND t.source <> 'adjustment'`,
             order: "t.booking_date, t.id",
         },
         ...ids,

@@ -6,16 +6,17 @@ import { routes } from "@mbm/shared";
 import { handle, type AppContext } from "../http/route.js";
 import * as accounts from "../services/accounts.js";
 import * as funding from "../services/funding.js";
+import * as fundingview from "../services/fundingview.js";
 import * as fundingCases from "../usecases/funding.js";
 
 const OK = { ok: true } as const;
 
 export function registerFundingRoutes(app: FastifyInstance, ctx: AppContext): void {
-    handle(app, ctx, routes.fundingSummary, ({ db, session }) => funding.fundingSummary(db, session.userId));
+    handle(app, ctx, routes.fundingSummary, ({ db, session }) => fundingview.fundingSummary(db, session.userId));
 
     handle(app, ctx, routes.funding, ({ db, session, params }) => {
         accounts.requireAccount(db, params.id);
-        return funding.fundingOverview(db, params.id, session.userId);
+        return fundingview.fundingOverview(db, params.id, session.userId);
     });
 
     handle(app, ctx, routes.fundingSeen, ({ change, session, params }) => {
@@ -51,14 +52,14 @@ export function registerFundingRoutes(app: FastifyInstance, ctx: AppContext): vo
 
     handle(app, ctx, routes.fundingSettings, ({ db, params }) => {
         accounts.requireAccount(db, params.id);
-        return funding.fundingSettingsData(db, params.id);
+        return fundingview.fundingSettingsData(db, params.id);
     });
 
     handle(app, ctx, routes.updateFundingSettings, ({ change, params, body }) => change((c) => fundingCases.updateSettings(c, params.id, body)));
 
     handle(app, ctx, routes.fundingModel, ({ db, params }) => {
         accounts.requireAccount(db, params.id);
-        return funding.fundingModel(db, params.id);
+        return fundingview.fundingModel(db, params.id);
     });
 
     handle(app, ctx, routes.resetFundingModel, ({ change, params }) => {

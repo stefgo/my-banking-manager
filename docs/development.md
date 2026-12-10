@@ -549,8 +549,9 @@ endet sie als `unknown` („Ausgang unbekannt“).
   Angaben ergibt `request_id_conflict`. Solange eine Überweisung läuft, lehnt der Server Sperren
   und das Löschen ihrer Bankverbindung ab.
   Hängende Vorgänge schließt `recover` beim Öffnen der Datenbank ab. Jede Überweisung bekommt eine
-  eigene End-to-End-ID (`MBM-…`); daran ordnet der Abruf die Buchung zu (`linkBookedTransfers`), und
-  ein „Ausgang unbekannt“ wird dann zu „ausgeführt“ (mit Empfänger und Aktivitätseintrag). Wo
+  eigene End-to-End-ID (`MBM-…`); daran ordnet der Abruf die Buchung zu (`linkBookedTransfers` in
+  `services/transferlinks.ts`), und ein „Ausgang unbekannt“ wird dann zu „ausgeführt“ (mit Empfänger
+  und Aktivitätseintrag). Wo
   der Ausgang offen blieb, steht im Log (siehe Diagnose oben).
   Ausgeführte Empfänger landen in `payees`.
 - **Web-Client:** Seite `pages/Transfer.tsx`: Kopf wie bei Aufträgen, darunter der Verlauf; eine

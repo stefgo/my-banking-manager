@@ -5,6 +5,7 @@ import { getAccount } from "../services/accounts.js";
 import type { Change } from "../services/change.js";
 import * as counterlink from "../services/counterlink.js";
 import { releasePaid as releasePaidCounter } from "../services/rulepaid.js";
+import * as counters from "../services/counters.js";
 import * as tx from "../services/transactions.js";
 import * as unread from "../services/unread.js";
 import { bookingLabel, bookingLabelOf } from "./labels.js";
@@ -65,14 +66,14 @@ export function clearTransactionEdit(c: Change, id: number, field: EditField) {
 }
 
 export function createCounterBooking(c: Change, id: number, accountId: number, categoryId: number | null) {
-    const t = tx.createCounter(c.db, id, accountId, c.actor.userId, categoryId);
+    const t = counters.createCounter(c.db, id, accountId, c.actor.userId, categoryId);
     c.log("counter_booking", getAccount(c.db, accountId).name, formatSignedCents(t.amount));
     c.touch("accounts", "transactions", "categories");
     return t;
 }
 
 export function linkCounterBooking(c: Change, id: number, otherId: number) {
-    const linked = tx.linkCounter(c.db, id, otherId);
+    const linked = counters.linkCounter(c.db, id, otherId);
     c.log("counter_linked", ...bookingLabel(c.db, linked));
     c.touch("transactions");
     return linked;
@@ -80,7 +81,7 @@ export function linkCounterBooking(c: Change, id: number, otherId: number) {
 
 export function deleteCounterBooking(c: Change, id: number, mode: "keep" | "delete"): void {
     const t = tx.getTransaction(c.db, id);
-    const deleted = tx.unlinkCounter(c.db, id, mode);
+    const deleted = counters.unlinkCounter(c.db, id, mode);
     c.assessFunding(t.accountId);
     c.log("counter_unlinked", ...bookingLabel(c.db, t));
     if (deleted) c.log("transaction_deleted", ...bookingLabel(c.db, deleted));

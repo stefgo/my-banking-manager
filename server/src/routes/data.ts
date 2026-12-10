@@ -15,6 +15,9 @@ import { paypalTemplates } from "../services/paypal.js";
 import { reconciliation } from "../services/reconcile.js";
 import * as profile from "../services/profile.js";
 import * as rules from "../services/rules.js";
+import * as counters from "../services/counters.js";
+import * as figures from "../services/figures.js";
+import * as payees from "../services/payees.js";
 import * as tx from "../services/transactions.js";
 import * as unread from "../services/unread.js";
 import * as accountCases from "../usecases/accounts.js";
@@ -140,7 +143,7 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     handle(app, ctx, routes.createCounterBooking, ({ change, params, body }) => change((c) => bookingCases.createCounterBooking(c, params.id, body.accountId, body.categoryId ?? null)));
 
-    handle(app, ctx, routes.counterCandidates, ({ db, session, params, query }) => tx.counterCandidates(db, params.id, session.userId, query.days));
+    handle(app, ctx, routes.counterCandidates, ({ db, session, params, query }) => counters.counterCandidates(db, params.id, session.userId, query.days));
 
     handle(app, ctx, routes.linkCounterBooking, ({ change, params, body }) => change((c) => bookingCases.linkCounterBooking(c, params.id, body.transactionId)));
 
@@ -160,22 +163,22 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     handle(app, ctx, routes.applyCounterLinks, ({ change, body }) => change((c) => bookingCases.applyCounterLinks(c, body)));
 
-    handle(app, ctx, routes.payees, ({ db, query }) => tx.payees(db, query.accountId));
-    handle(app, ctx, routes.mandates, ({ db }) => tx.mandates(db));
+    handle(app, ctx, routes.payees, ({ db, query }) => payees.payees(db, query.accountId));
+    handle(app, ctx, routes.mandates, ({ db }) => payees.mandates(db));
 
     handle(app, ctx, routes.series, ({ db, query }) => ({
-        points: tx.balanceSeries(db, query.scope, query.days, query.range, todayIso(), { from: query.from, to: query.to }),
+        points: figures.balanceSeries(db, query.scope, query.days, query.range, todayIso(), { from: query.from, to: query.to }),
     }));
 
     handle(app, ctx, routes.forecast, ({ db, query }) => forecast(db, query.scope));
 
     handle(app, ctx, routes.flows, ({ db, query }) => ({
-        points: tx.flowSeries(db, query.scope, query.days, query.range, todayIso(), { from: query.from, to: query.to }, { category: query.category, dir: query.dir }),
+        points: figures.flowSeries(db, query.scope, query.days, query.range, todayIso(), { from: query.from, to: query.to }, { category: query.category, dir: query.dir }),
     }));
 
-    handle(app, ctx, routes.cashflow, ({ db, query }) => tx.cashflow(db, query.scope, query.from, query.to));
+    handle(app, ctx, routes.cashflow, ({ db, query }) => figures.cashflow(db, query.scope, query.from, query.to));
 
-    handle(app, ctx, routes.categorySums, ({ db, query }) => ({ sums: tx.categorySums(db, query.scope, query.from, query.to) }));
+    handle(app, ctx, routes.categorySums, ({ db, query }) => ({ sums: figures.categorySums(db, query.scope, query.from, query.to) }));
 
     // ---------- Categories and rules ----------
 

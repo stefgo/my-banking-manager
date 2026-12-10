@@ -14,7 +14,8 @@ import { createOfflineAccount } from "./services/accounts.js";
 import { createConnection, createPsd2Connection, setConsent, setLogin, setPsd2Login, takeOverAccount } from "./services/bankaccess.js";
 import { applyFetch } from "./services/fetchimport.js";
 import { setFundingSource } from "./services/funding.js";
-import { assignCategory, createManual, deleteTransaction, linkCounter, reconcile, setCountingValues, setTransactionEdit } from "./services/transactions.js";
+import { linkCounter } from "./services/counters.js";
+import { assignCategory, createManual, deleteTransaction, reconcile, setCountingValues, setTransactionEdit } from "./services/transactions.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
 const NOW = new Date("2026-11-20T11:00:00Z");

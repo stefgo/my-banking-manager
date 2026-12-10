@@ -43,7 +43,7 @@ import { counterSide, findOthers, linkPool, ruleFinds, surePairs, type LinkPool,
 import { paidFinds } from "./rulepaid.js";
 import { paidOf } from "./linkstore.js";
 import { insertRule, readRules, removeRule, saveRule, searchesPayment, setRuleActive, setRulePositions } from "./rulestore.js";
-import { createCounterByRule, linkBookings, linkPaid } from "./transactions.js";
+import { createCounterByRule, linkBookings, linkPaid } from "./counters.js";
 
 /** A rule as stored: its document, with its id, place and state. */
 export type StoredRule = RuleDocument & { id: number; position: number; active: boolean };

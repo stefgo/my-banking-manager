@@ -5,6 +5,7 @@ import type { FundingSource } from "@mbm/shared";
 import * as accounts from "../services/accounts.js";
 import type { Change } from "../services/change.js";
 import * as funding from "../services/funding.js";
+import * as fundingview from "../services/fundingview.js";
 import { bookingLabelOf } from "./labels.js";
 
 /** What every correction changes for the clients. */
@@ -12,7 +13,7 @@ const touched = (c: Change) => c.touch("accounts", "transactions", "funding");
 
 export function markSeen(c: Change, accountId: number, userId: number): void {
     accounts.requireAccount(c.db, accountId);
-    funding.markFundingSeen(c.db, accountId, userId);
+    fundingview.markFundingSeen(c.db, accountId, userId);
     c.touch("funding");
 }
 
@@ -49,9 +50,9 @@ export function retry(c: Change, id: number): void {
     touched(c);
 }
 
-export function updateSettings(c: Change, accountId: number, settings: Parameters<typeof funding.setFundingSettings>[2]) {
+export function updateSettings(c: Change, accountId: number, settings: Parameters<typeof fundingview.setFundingSettings>[2]) {
     const account = accounts.requireAccount(c.db, accountId);
-    const saved = funding.setFundingSettings(c.db, accountId, settings);
+    const saved = fundingview.setFundingSettings(c.db, accountId, settings);
     c.assessFunding(accountId);
     c.log("funding_settings", account.name);
     return saved;
@@ -59,7 +60,7 @@ export function updateSettings(c: Change, accountId: number, settings: Parameter
 
 export function resetModel(c: Change, accountId: number): void {
     const account = accounts.requireAccount(c.db, accountId);
-    funding.resetFundingLearning(c.db, accountId);
+    fundingview.resetFundingLearning(c.db, accountId);
     c.assessFunding(accountId);
     c.log("funding_reset", account.name);
 }

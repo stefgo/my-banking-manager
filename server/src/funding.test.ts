@@ -5,7 +5,8 @@
 import { ConnectorTransaction, type FundingModelView, type FundingOverview, type FundingSettingsData, type FundingSummary, type Transaction } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
-import { fundingExamples, fundingModel, resetFundingLearning, retryFunding, runAccountFunding, setFundingRefund, setFundingRepayment, setFundingSource } from "./services/funding.js";
+import { fundingExamples, retryFunding, runAccountFunding, setFundingRefund, setFundingRepayment, setFundingSource } from "./services/funding.js";
+import { fundingModel, resetFundingLearning } from "./services/fundingview.js";
 import { createConnection } from "./services/bankaccess.js";
 import { entryOf, readDecisions, setDecisionState, setEntry, writeCase, type FundingDecision } from "./services/fundingstore.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";

@@ -1,7 +1,7 @@
 // Bank accesses: connections (shared), logins (per user, sealed with the user key), and taking
 // over accounts. The bank directory is in bankdirectory.ts.
 
-import type { BankConnection, BankConnectionKind, BankLogin, ConnectorAccount, ConnectorLogin, ConnectorOutcome, FintsBank, Psd2Bank, Psd2Credentials, Psd2Login } from "@mbm/shared";
+import type { BankConnection, BankConnectionKind, BankLogin, ConnectorAccount, ConnectorAccountCapabilities, ConnectorAccountRef, ConnectorLogin, ConnectorOutcome, FintsBank, Psd2Bank, Psd2Credentials, Psd2Login } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { HttpError, notFound } from "../http/errors.js";
 import { deleteAccount, isOpen, nextPosition, requireAccount, requireGroup } from "./accounts.js";
@@ -498,4 +498,112 @@ export function takeOverAccount(
          ON CONFLICT (login_id, account_id) DO UPDATE SET account_ref = excluded.account_ref, allowed_operations = excluded.allowed_operations, last_seen_at = excluded.last_seen_at, missing_since = NULL, consent_id = excluded.consent_id`,
     ).run(loginId, accountId, ref, JSON.stringify(acc.capabilities), nowIso(), consentId(db, loginId, acc.consentUntil));
     return { accountId, created };
+}
+
+// ---------- What a fetch and a transfer reach ----------
+
+/** The accounts the login has, with how the bank names them; missing and closed ones included. */
+export function linkedAccounts(db: Db, loginId: number): { accountId: number; externalId: string }[] {
+    return db
+        .prepare("SELECT bla.account_id AS accountId, a.external_id AS externalId FROM bank_login_accounts bla JOIN accounts a ON a.id = bla.account_id WHERE bla.login_id = ?")
+        .all(loginId) as { accountId: number; externalId: string }[];
+}
+
+/** The accounts of the login a fetch covers: listed by the bank and not closed. */
+export function fetchableAccountIds(db: Db, loginId: number): number[] {
+    return (db.prepare("SELECT bla.account_id FROM bank_login_accounts bla JOIN accounts a ON a.id = bla.account_id WHERE bla.login_id = ? AND bla.missing_since IS NULL AND a.closed_on IS NULL ORDER BY bla.account_id").all(loginId) as { account_id: number }[]).map(
+        (r) => r.account_id,
+    );
+}
+
+/** The own login of the user for the account, if there is one. */
+export function loginOfAccount(db: Db, accountId: number, userId: number): LoginRow | undefined {
+    return db.prepare(`SELECT ${LOGIN_COLUMNS} FROM bank_login_accounts bla JOIN bank_logins l ON l.id = bla.login_id WHERE bla.account_id = ? AND l.user_id = ?`).get(accountId, userId) as LoginRow | undefined;
+}
+
+/** The name of the bank access of the account; undefined for an offline account. */
+export function connectionNameOf(db: Db, accountId: number): string | undefined {
+    return (db.prepare("SELECT c.name FROM accounts a JOIN bank_connections c ON c.id = a.connection_id WHERE a.id = ?").get(accountId) as { name: string } | undefined)?.name;
+}
+
+/** The logins of the user a fetch of all can use: with a TAN method, or a PSD2 approval. */
+export function fetchableLogins(db: Db, userId: number): LoginRow[] {
+    return db
+        .prepare(
+            `SELECT ${LOGIN_COLUMNS} FROM bank_logins l JOIN bank_connections c ON c.id = l.connection_id
+             WHERE l.user_id = ? AND l.status != 'credentials_lost'
+               AND (l.tan_method IS NOT NULL OR (c.connector = 'psd2' AND EXISTS (SELECT 1 FROM bank_consents bc WHERE bc.login_id = l.id)))
+             ORDER BY l.id`,
+        )
+        .all(userId) as LoginRow[];
+}
+
+/** What a fetch needs of an account of the login; undefined when the login does not have it. */
+export interface FetchTarget {
+    kind: string;
+    ref: ConnectorAccountRef;
+    caps: ConnectorAccount["capabilities"];
+    /** PSD2: end of the approval of this account. */
+    consentUntil: string | null;
+}
+
+export function fetchTarget(db: Db, loginId: number, accountId: number): FetchTarget | undefined {
+    const row = db
+        .prepare(
+            "SELECT a.kind, bla.account_ref, bla.allowed_operations, bc.valid_until AS consent_until FROM accounts a JOIN bank_login_accounts bla ON bla.account_id = a.id LEFT JOIN bank_consents bc ON bc.id = bla.consent_id WHERE a.id = ? AND bla.login_id = ?",
+        )
+        .get(accountId, loginId) as { kind: string; account_ref: string; allowed_operations: string; consent_until: string | null } | undefined;
+    if (!row) return undefined;
+    return { kind: row.kind, ref: JSON.parse(row.account_ref) as ConnectorAccountRef, caps: JSON.parse(row.allowed_operations) as ConnectorAccount["capabilities"], consentUntil: row.consent_until };
+}
+
+/** The bank no longer lists the account: since when, kept from the first time. */
+export function markMissing(db: Db, loginId: number, accountId: number, now: string): void {
+    db.prepare("UPDATE bank_login_accounts SET missing_since = COALESCE(missing_since, ?) WHERE login_id = ? AND account_id = ?").run(now, loginId, accountId);
+}
+
+/** A fetch of the login went through. One for the orders alone fetched no bookings: the time of the last fetch stays. */
+export function markLoginFetched(db: Db, loginId: number, ordersOnly: boolean, now: string): void {
+    if (ordersOnly) db.prepare("UPDATE bank_logins SET status = 'ready', last_error = NULL WHERE id = ?").run(loginId);
+    else db.prepare("UPDATE bank_logins SET last_sync_at = ?, status = 'ready', last_error = NULL WHERE id = ?").run(now, loginId);
+}
+
+/** What the bank allows for the account through the login; empty when it does not have it. */
+export function accountCapabilities(db: Db, loginId: number, accountId: number): Partial<ConnectorAccountCapabilities> {
+    const row = db.prepare("SELECT allowed_operations FROM bank_login_accounts WHERE login_id = ? AND account_id = ?").get(loginId, accountId) as { allowed_operations: string } | undefined;
+    return row ? (JSON.parse(row.allowed_operations) as Partial<ConnectorAccountCapabilities>) : {};
+}
+
+/** An account the user reaches with an own login, with what the bank allows there. */
+export interface ReachableAccount {
+    id: number;
+    name: string;
+    iban: string | null;
+    connectionName: string;
+    caps: Partial<ConnectorAccountCapabilities>;
+    savePin: boolean;
+}
+
+/** The open accounts the user reaches with an own login that has a TAN method. */
+export function reachableAccounts(db: Db, userId: number): ReachableAccount[] {
+    const rows = db
+        .prepare(
+            `SELECT a.id, a.name, a.iban, c.name AS connection_name, bla.allowed_operations, l.save_pin
+             FROM bank_login_accounts bla
+             JOIN bank_logins l ON l.id = bla.login_id
+             JOIN accounts a ON a.id = bla.account_id
+             JOIN bank_connections c ON c.id = a.connection_id
+             WHERE l.user_id = ? AND bla.missing_since IS NULL AND l.tan_method IS NOT NULL AND l.status != 'credentials_lost'
+               AND a.closed_on IS NULL
+             ORDER BY a.hidden, a.name COLLATE NOCASE, a.id`,
+        )
+        .all(userId) as { id: number; name: string; iban: string | null; connection_name: string; allowed_operations: string; save_pin: number }[];
+    return rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        iban: r.iban,
+        connectionName: r.connection_name,
+        caps: JSON.parse(r.allowed_operations) as Partial<ConnectorAccountCapabilities>,
+        savePin: r.save_pin === 1,
+    }));
 }

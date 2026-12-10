@@ -1,7 +1,7 @@
 // The rule action "Mit Gegenbuchung verknüpfen": which bookings the search for the other side finds,
 // and which of them make a pair. Nothing here writes; the callers link.
 //
-// A booking takes part when it can be linked at all (LINK_CANDIDATE). Its rule is the first active
+// A booking takes part when it can be linked at all (linkCandidate). Its rule is the first active
 // rule that hits it, as for every other action. The other side always has the opposite amount; the
 // rule's search decides everything else. A pair is made only where nothing else competes: the search
 // finds exactly one booking, no other booking finds that one or this one, and the rule of the other
@@ -11,7 +11,7 @@ import { evaluateRules, matchTxQuery, type CompiledRule, type RuleBooking, type 
 import type { Db } from "../db/database.js";
 import { readBookings, type Booking } from "./bookingview.js";
 import type { RuleBookingInput } from "./rules.js";
-import { LINK_CANDIDATE } from "./transactions.js";
+import { linkCandidate } from "./bookingsql.js";
 
 /** The bookings that can be linked, prepared for the rules and the searches. */
 export interface LinkPool {
@@ -24,8 +24,8 @@ export interface LinkPool {
 /** The bookings that can be linked; with `amounts` only those of these amounts, either sign; never those in `exclude`. */
 export function linkPool(db: Db, book: (b: RuleBookingInput) => RuleBooking, amounts?: readonly number[], exclude: ReadonlySet<number> = new Set()): LinkPool {
     const rows = amounts
-        ? readBookings(db, { where: `${LINK_CANDIDATE} AND abs(t.amount) IN (SELECT value FROM json_each(?))` }, JSON.stringify(amounts))
-        : readBookings(db, { where: LINK_CANDIDATE });
+        ? readBookings(db, { where: `${linkCandidate("t")} AND abs(t.amount) IN (SELECT value FROM json_each(?))` }, JSON.stringify(amounts))
+        : readBookings(db, { where: linkCandidate("t") });
     const byId = new Map<number, Booking>();
     const bookings = new Map<number, RuleBooking>();
     const byAmount = new Map<number, Booking[]>();

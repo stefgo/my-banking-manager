@@ -18,7 +18,7 @@
 // Orders run the same way: a scheduled transfer (execution "date") or a standing order
 // ("standing") that is created, changed or deleted (`action`). Afterwards the orders of the
 // account are fetched again – the bank is the source –, and that fetch also settles an order
-// whose outcome was unknown (see resolveOrderTransfers).
+// whose outcome was unknown (see resolveOrderTransfers in transferlinks.ts).
 
 import { randomBytes } from "node:crypto";
 import type { FastifyBaseLogger as Logger } from "fastify";
@@ -39,7 +39,6 @@ import {
     type OrderWriteData,
     type TransferAction,
     type TransferExecution,
-    type TransferPayee,
     type Transfer,
     type TransferData,
     type TransferStatus,
@@ -54,13 +53,14 @@ import type { AppContext } from "../http/route.js";
 import { accountClosed, isOpen } from "./accounts.js";
 import * as bank from "./bankaccess.js";
 import { orderRow, type ScheduledRow, type StandingRow } from "./orders.js";
+import { upsertPayee } from "./payees.js";
 import { logActivity, passwordEnteredAt, type Session } from "./users.js";
 
 type Outcome = ConnectorOutcome;
 
 type CreateRequest = z.output<(typeof routes)["createTransfer"]["body"]>;
 type ChangeRequest = z.output<(typeof routes)["changeOrder"]["body"]>;
-type OrderKind = "standing" | "scheduled";
+export type OrderKind = "standing" | "scheduled";
 
 /** What goes to the bank, before it is stored: a transfer, or an order to create, change or delete. */
 interface Draft {
@@ -128,7 +128,7 @@ function causeOf(e: unknown): string {
     return e instanceof Error ? e.name : typeof e;
 }
 
-interface TransferRow {
+export interface TransferRow {
     id: number;
     request_id: string;
     account_id: number;
@@ -178,9 +178,9 @@ export function newEndToEndId(): string {
 }
 
 /** The order a transfer made, changed or deleted, while the bank reports it: a standing order or a scheduled transfer, by its kind. */
-const orderIdOf = (r: Pick<TransferRow, "standing_order_id" | "scheduled_transfer_id">): number | null => r.standing_order_id ?? r.scheduled_transfer_id;
+export const orderIdOf = (r: Pick<TransferRow, "standing_order_id" | "scheduled_transfer_id">): number | null => r.standing_order_id ?? r.scheduled_transfer_id;
 /** The column of transfers that names an order of this kind. */
-const orderColumn = { standing: "standing_order_id", scheduled: "scheduled_transfer_id" } as const;
+export const orderColumn = { standing: "standing_order_id", scheduled: "scheduled_transfer_id" } as const;
 
 const recurrenceOf = (r: TransferRow): ConnectorRecurrence | null =>
     r.execution === "standing" && r.first_date && r.unit && r.every && r.execution_day
@@ -230,7 +230,7 @@ export function describe(d: { execution: TransferExecution; action: TransferActi
     return what;
 }
 
-const describeRow = (r: TransferRow) => describe({ execution: r.execution, action: r.action, instant: r.instant === 1, executionDate: r.execution_date, recurrence: recurrenceOf(r) });
+export const describeRow = (r: TransferRow) => describe({ execution: r.execution, action: r.action, instant: r.instant === 1, executionDate: r.execution_date, recurrence: recurrenceOf(r) });
 
 /** The order a change or deletion refers to, as it was. */
 function snapshotOf(kind: OrderKind, row: StandingRow | ScheduledRow): OrderSnapshot {
@@ -318,29 +318,17 @@ export class TransferManager {
 
     /** Accounts the user reaches with an own login that allows transfers there. */
     accounts(db: Db, userId: number) {
-        const rows = db
-            .prepare(
-                `SELECT a.id, a.name, a.iban, c.name AS connection_name, bla.allowed_operations, l.save_pin
-                 FROM bank_login_accounts bla
-                 JOIN bank_logins l ON l.id = bla.login_id
-                 JOIN accounts a ON a.id = bla.account_id
-                 JOIN bank_connections c ON c.id = a.connection_id
-                 WHERE l.user_id = ? AND bla.missing_since IS NULL AND l.tan_method IS NOT NULL AND l.status != 'credentials_lost'
-                   AND a.closed_on IS NULL
-                 ORDER BY a.hidden, a.name COLLATE NOCASE, a.id`,
-            )
-            .all(userId) as { id: number; name: string; iban: string | null; connection_name: string; allowed_operations: string; save_pin: number }[];
-        return rows
-            .map((r) => ({ r, caps: JSON.parse(r.allowed_operations) as Partial<ConnectorAccountCapabilities> }))
+        return bank
+            .reachableAccounts(db, userId)
             .filter(({ caps }) => caps.transfer || caps.instantTransfer || caps.createScheduledTransfer || caps.createStandingOrder)
-            .map(({ r, caps }) => ({
-                id: r.id,
-                name: r.name,
-                iban: r.iban,
-                connectionName: r.connection_name,
+            .map(({ id, name, iban, connectionName, caps, savePin }) => ({
+                id,
+                name,
+                iban,
+                connectionName,
                 instant: caps.instantTransfer === true,
                 payeeVerification: caps.payeeVerification === true,
-                pinRequired: r.save_pin === 0,
+                pinRequired: !savePin,
                 transfer: caps.transfer === true,
                 scheduled: caps.createScheduledTransfer === true,
                 standing: caps.createStandingOrder === true,
@@ -685,8 +673,7 @@ export class TransferManager {
     private fetchOrdersAfter(run: Run, execution: TransferExecution): void {
         try {
             const db = this.ctx.vault.database;
-            const row = db.prepare("SELECT allowed_operations FROM bank_login_accounts WHERE login_id = ? AND account_id = ?").get(run.loginId, run.accountId) as { allowed_operations: string } | undefined;
-            const caps = row ? (JSON.parse(row.allowed_operations) as Partial<ConnectorAccountCapabilities>) : {};
+            const caps = bank.accountCapabilities(db, run.loginId, run.accountId);
             const listable = execution === "standing" ? caps.standingOrders && !caps.standingOrdersTan : caps.scheduledTransfers && !caps.scheduledTransfersTan;
             if (!listable) return;
             this.ctx.sync.start(db, { id: run.userId, name: run.userName }, run.key, { accountId: run.accountId, ordersOnly: true, ...(run.pin ? { pins: { [String(run.connectionId)]: run.pin } } : {}) });
@@ -820,125 +807,4 @@ export class TransferManager {
             db.prepare("UPDATE transfers SET status = ?, bank_message = ?, updated_at = ?, finished_at = ? WHERE id = ?").run(status, message, now, now, r.id);
         }
     }
-}
-
-// ---------- Bookings ----------
-
-/**
- * Links transfers of the account to the booking a fetch brought, by the end-to-end ID. A transfer
- * whose outcome was unknown is executed after all: its payee joins the list and the activity log
- * says so. Call after the account's bookings changed.
- */
-export function linkBookedTransfers(db: Db, accountId: number): number {
-    const rows = db
-        .prepare(
-            `SELECT tr.*, (SELECT t.id FROM transactions_full t WHERE t.account_id = tr.account_id AND t.end_to_end_id = tr.end_to_end_id AND t.is_return = 0 ORDER BY t.status = 'booked' DESC, t.id LIMIT 1) AS tx,
-                    (SELECT a.name FROM accounts a WHERE a.id = tr.account_id) AS account_name
-             FROM transfers tr WHERE tr.account_id = ? AND tr.transaction_id IS NULL AND tr.status IN ('executed', 'unknown') AND tr.execution IN ('now', 'date') AND tr.action = 'create'`,
-        )
-        .all(accountId) as (TransferRow & { tx: number | null; account_name: string | null })[];
-    let linked = 0;
-    for (const r of rows) {
-        if (r.tx === null) continue;
-        linked++;
-        if (r.status !== "unknown") {
-            db.prepare("UPDATE transfers SET transaction_id = ? WHERE id = ?").run(r.tx, r.id);
-            continue;
-        }
-        db.prepare("UPDATE transfers SET transaction_id = ?, status = 'executed', bank_message = 'Die Buchung ist angekommen: Die Überweisung wurde ausgeführt.', updated_at = ? WHERE id = ?").run(r.tx, nowIso(), r.id);
-        upsertPayee(db, r.payee_name, r.payee_iban, r.payee_bic);
-        logActivity(db, { userId: r.created_by, userName: r.created_by_name, deviceId: null }, "transfer_executed", r.account_name, `an ${r.payee_name}, ${formatCents(r.amount)}, durch die Buchung bestätigt`);
-    }
-    return linked;
-}
-
-// ---------- Orders after a fetch ----------
-
-/**
- * After a fetch replaced the orders of `kind` of the account: links the transfers that created or
- * changed an order to it, and settles those whose outcome was unknown. A new or changed order is
- * found by the own end-to-end ID or by the identification the bank gave; a change also by its new
- * data; a deletion counts as done once the order is gone. An order still listed after a deletion
- * may be marked for deletion only, so that stays unknown.
- */
-export function resolveOrderTransfers(db: Db, accountId: number, kind: OrderKind): number {
-    const table = kind === "standing" ? "standing_orders" : "scheduled_transfers";
-    const execution = kind === "standing" ? "standing" : "date";
-    const column = orderColumn[kind];
-    const rows = db
-        .prepare(
-            `SELECT tr.*, (SELECT a.name FROM accounts a WHERE a.id = tr.account_id) AS account_name FROM transfers tr
-             WHERE tr.account_id = ? AND tr.execution = ? AND (tr.status = 'unknown' OR (tr.status = 'executed' AND tr.action != 'delete' AND tr.finished_at >= ?))`,
-        )
-        .all(accountId, execution, new Date(Date.now() - 24 * 3600_000).toISOString()) as (TransferRow & { account_name: string | null })[];
-    const orders = db.prepare(`SELECT * FROM ${table} WHERE account_id = ?`).all(accountId) as (StandingRow & ScheduledRow)[];
-    let settled = 0;
-    for (const r of rows) {
-        const sameData = (o: StandingRow & ScheduledRow) =>
-            o.payee_iban === r.payee_iban && o.amount === r.amount && o.payee_name.trim() === r.payee_name.trim() && o.remittance.trim() === r.remittance.trim() &&
-            (kind === "scheduled" ? o.execution_date === r.execution_date : o.unit === r.unit && o.every === r.every && o.execution_day === r.execution_day && o.last_date === r.last_date);
-        let hit: (StandingRow & ScheduledRow) | undefined;
-        if (r.action === "delete") {
-            if (r.status !== "unknown" || orders.some((o) => o.bank_order_id === r.bank_order_id)) continue;
-        } else {
-            hit =
-                orders.find((o) => o.end_to_end_id === r.end_to_end_id) ??
-                (r.bank_order_id ? orders.find((o) => o.bank_order_id === r.bank_order_id && (r.action === "create" || sameData(o))) : undefined) ??
-                (r.action === "change" && orderIdOf(r) !== null ? orders.find((o) => o.id === orderIdOf(r) && sameData(o)) : undefined);
-            if (!hit) continue;
-            if (r.status === "executed") {
-                if (orderIdOf(r) !== hit.id) db.prepare(`UPDATE transfers SET ${column} = ?, bank_order_id = COALESCE(bank_order_id, ?) WHERE id = ?`).run(hit.id, hit.bank_order_id, r.id);
-                continue;
-            }
-        }
-        settled++;
-        const message = r.action === "delete" ? "Der Auftrag ist nicht mehr im Bestand der Bank: Er wurde gelöscht." : "Der Bestand der Bank zeigt den Auftrag: Er wurde ausgeführt.";
-        db.prepare(`UPDATE transfers SET status = 'executed', bank_message = ?, ${column} = COALESCE(?, ${column}), bank_order_id = COALESCE(bank_order_id, ?), updated_at = ? WHERE id = ?`).run(
-            message, hit?.id ?? null, hit?.bank_order_id ?? null, nowIso(), r.id,
-        );
-        if (r.action !== "delete") upsertPayee(db, r.payee_name, r.payee_iban, r.payee_bic);
-        logActivity(db, { userId: r.created_by, userName: r.created_by_name, deviceId: null }, "transfer_executed", r.account_name, `${describeRow(r)} an ${r.payee_name}, ${formatCents(r.amount)}, durch den Bestand der Bank bestätigt`);
-    }
-    return settled;
-}
-
-// ---------- Payees ----------
-
-interface PayeeRow {
-    id: number;
-    name: string;
-    iban: string;
-    bic: string | null;
-    last_used_at: string | null;
-}
-
-const payeeToApi = (r: PayeeRow): TransferPayee => ({ id: r.id, name: r.name, iban: r.iban, bic: r.bic, lastUsedAt: r.last_used_at });
-
-/** Adds the payee of an executed transfer, or brings it to the top with the name last used. */
-export function upsertPayee(db: Db, name: string, iban: string, bic: string | null): void {
-    const now = nowIso();
-    db.prepare(
-        `INSERT INTO payees (name, iban, bic, last_used_at, created_at) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT (iban) DO UPDATE SET name = excluded.name, bic = COALESCE(excluded.bic, payees.bic), last_used_at = excluded.last_used_at`,
-    ).run(name, iban, bic, now, now);
-}
-
-export function listPayees(db: Db) {
-    const payees = (db.prepare("SELECT * FROM payees ORDER BY last_used_at IS NULL, last_used_at DESC, name COLLATE NOCASE").all() as PayeeRow[]).map(payeeToApi);
-    // Counterparties of debits with an IBAN, with the name of their latest booking
-    const suggestions = db
-        .prepare(
-            `SELECT t.counterparty_name AS name, t.counterparty_iban AS iban, MAX(t.booking_date) AS lastDate
-             FROM transactions_full t
-             WHERE t.deleted_at IS NULL AND t.amount < 0 AND t.counterparty_iban IS NOT NULL AND t.counterparty_iban != '' AND t.counterparty_name != ''
-               AND t.counterparty_iban NOT IN (SELECT iban FROM payees)
-             GROUP BY t.counterparty_iban ORDER BY lastDate DESC LIMIT 200`,
-        )
-        .all() as { name: string; iban: string; lastDate: string }[];
-    return { payees, suggestions: suggestions.map((s) => ({ ...s, bic: null })) };
-}
-
-export function deletePayee(db: Db, id: number): void {
-    const r = db.prepare("DELETE FROM payees WHERE id = ?").run(id);
-    if (r.changes === 0) throw notFound("Empfänger");
 }
