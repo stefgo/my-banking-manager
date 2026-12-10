@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, RefreshCw } from "lucide-react";
-import { routes, type SyncRun } from "@mbm/shared";
+import { routes, type ClientErrorCode, type SyncRun } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { isActive, setSyncRuns, startSync, useSyncRuns } from "../lib/bank";
 import { queryClient, useAccounts } from "../lib/queries";
@@ -12,8 +12,10 @@ import { Approval } from "../components/Approval";
 
 /** A finished run with nothing to read beyond its toast. */
 const quietlyDone = (r: SyncRun): boolean => r.status === "done" && r.newAccounts.length === 0 && r.missingAccounts.length === 0 && r.consentEndedAccounts.length === 0 && r.foreignCurrency === 0 && r.noBalanceAccounts.length === 0;
+/** Whether a run failed with one of these codes. */
+const failedWith = (r: SyncRun, ...codes: ClientErrorCode[]): boolean => r.status === "error" && (codes as (string | null)[]).includes(r.error);
 /** The approval at the bank has ended (PSD2): fetching again does not help, approving again does. */
-const consentEnded = (r: SyncRun): boolean => r.status === "error" && (r.error === "consent_expired" || r.error === "consent_needed");
+const consentEnded = (r: SyncRun): boolean => failedWith(r, "consent_expired", "consent_needed");
 
 /**
  * The fetch runs of the signed-in user. Closing it does not stop them. It opens for an approval or
@@ -65,7 +67,7 @@ function RunRow({ run }: { run: SyncRun }) {
         run.status === "done" ? (
             <span className="sync-state ok"><Ic icon={Check} size={14} />{run.ordersOnly ? "Aufträge abgerufen" : run.newTransactions ? plural(run.newTransactions, "neuer Umsatz", "neue Umsätze") : "keine neuen Umsätze"}</span>
         ) : run.status === "error" ? (
-            <span className="sync-state bad"><Ic icon={AlertTriangle} size={14} />{run.error === "cancelled" ? "abgebrochen" : "fehlgeschlagen"}</span>
+            <span className="sync-state bad"><Ic icon={AlertTriangle} size={14} />{failedWith(run, "cancelled") ? "abgebrochen" : "fehlgeschlagen"}</span>
         ) : (
             <span className="sync-state"><Spinner size={14} />{run.status === "approval" ? "wartet auf Freigabe" : "läuft"}</span>
         );
@@ -89,7 +91,7 @@ function RunRow({ run }: { run: SyncRun }) {
                     onCancel={() => void call(routes.cancelSync, { params: { id: run.id } }).catch((err) => ui.toast(errorText(err), "error"))}
                 />
             )}
-            {run.status === "error" && run.error === "pin_required" && (
+            {failedWith(run, "pin_required") && (
                 <form
                     className="approval-tan"
                     onSubmit={(e) => {
@@ -102,11 +104,11 @@ function RunRow({ run }: { run: SyncRun }) {
                     <Button className="btn-primary" type="submit" disabled={!pin}>Abrufen</Button>
                 </form>
             )}
-            {run.status === "error" && run.error !== "pin_required" && run.error !== "cancelled" && run.message && <p className="muted small">{run.message}</p>}
+            {run.status === "error" && !failedWith(run, "pin_required", "cancelled") && run.message && <p className="muted small">{run.message}</p>}
             {consentEnded(run) ? (
                 <Button className="btn-sm btn-primary justify-self-start" onClick={() => ui.open({ kind: "psd2Setup", connectionId: run.connectionId, mode: "consent" })}>Freigabe erneuern</Button>
             ) : (
-                run.status === "error" && run.error !== "pin_required" && <Button className="btn-sm justify-self-start" icon={RefreshCw} onClick={() => retry()}>Erneut abrufen</Button>
+                run.status === "error" && !failedWith(run, "pin_required") && <Button className="btn-sm justify-self-start" icon={RefreshCw} onClick={() => retry()}>Erneut abrufen</Button>
             )}
             {run.status === "done" && run.ordersMessage && <p className="muted small">{run.ordersMessage}</p>}
             {run.foreignCurrency > 0 && <p className="muted small">{plural(run.foreignCurrency, "Umsatz", "Umsätze")} in einer anderen Währung als der des Kontos {run.foreignCurrency === 1 ? "hat" : "haben"} MBM nicht übernommen.</p>}

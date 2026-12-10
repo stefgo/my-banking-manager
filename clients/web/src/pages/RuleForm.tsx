@@ -18,6 +18,7 @@ import {
     type RuleSourceField,
     type RuleTestResult,
     type TxEditField,
+    TEXT_LIMITS,
 } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useCategoryIndex, useGroups, useRules } from "../lib/queries";
@@ -170,11 +171,11 @@ function ExtractFields({ step, n, earlier, onChange }: { step: RuleExtract; n: n
             </select>
             <span className="rf-grow">
                 {step.type === "pattern" && (
-                    <input className="inp inp-sm mono" aria-label="Muster" placeholder="VISA Debit {haendler}//{ort}/" spellCheck={false} maxLength={200} value={step.pattern} onChange={(e) => onChange({ ...step, pattern: e.target.value })} />
+                    <input className="inp inp-sm mono" aria-label="Muster" placeholder="VISA Debit {haendler}//{ort}/" spellCheck={false} maxLength={TEXT_LIMITS.pattern} value={step.pattern} onChange={(e) => onChange({ ...step, pattern: e.target.value })} />
                 )}
                 {step.type === "separator" && (
                     <>
-                        <input className="inp inp-sm rf-short mono" aria-label="Trennzeichen" maxLength={40} value={step.separator} onChange={(e) => onChange({ ...step, separator: e.target.value })} />
+                        <input className="inp inp-sm rf-short mono" aria-label="Trennzeichen" maxLength={TEXT_LIMITS.separator} value={step.separator} onChange={(e) => onChange({ ...step, separator: e.target.value })} />
                         <ListInput aria-label="Namen der Teile" placeholder="haendler, ort" spellCheck={false} value={step.parts} parse={splitList} show={(v) => v.join(", ")} onList={(parts) => onChange({ ...step, parts })} />
                     </>
                 )}
@@ -211,9 +212,9 @@ function EditFields({ edit, n, onChange }: { edit: RuleEdit; n: number; onChange
                 <option value="replace">Ersetzen</option>
             </select>
             <span className="rf-grow">
-                {edit.op === "set" && <input className="inp inp-sm" aria-label="Neuer Text" placeholder="{haendler:titel}" spellCheck={false} maxLength={400} value={edit.value} onChange={(e) => onChange({ ...edit, value: e.target.value })} />}
-                {edit.op !== "set" && <input className="inp inp-sm" aria-label="Gesuchter Text" placeholder="Kartenzahlung girocard" spellCheck={false} maxLength={200} value={edit.text} onChange={(e) => onChange({ ...edit, text: e.target.value })} />}
-                {edit.op === "replace" && <input className="inp inp-sm" aria-label="Ersetzen durch" placeholder="durch …" spellCheck={false} maxLength={400} value={edit.with} onChange={(e) => onChange({ ...edit, with: e.target.value })} />}
+                {edit.op === "set" && <input className="inp inp-sm" aria-label="Neuer Text" placeholder="{haendler:titel}" spellCheck={false} maxLength={TEXT_LIMITS.editValue} value={edit.value} onChange={(e) => onChange({ ...edit, value: e.target.value })} />}
+                {edit.op !== "set" && <input className="inp inp-sm" aria-label="Gesuchter Text" placeholder="Kartenzahlung girocard" spellCheck={false} maxLength={TEXT_LIMITS.editText} value={edit.text} onChange={(e) => onChange({ ...edit, text: e.target.value })} />}
+                {edit.op === "replace" && <input className="inp inp-sm" aria-label="Ersetzen durch" placeholder="durch …" spellCheck={false} maxLength={TEXT_LIMITS.editValue} value={edit.with} onChange={(e) => onChange({ ...edit, with: e.target.value })} />}
             </span>
         </>
     );
@@ -231,7 +232,7 @@ function LinkFields({ query, parts, onChange, label = "Suche der Gegenseite", pl
                 placeholder={placeholder}
                 spellCheck={false}
                 autoComplete="off"
-                maxLength={200}
+                maxLength={TEXT_LIMITS.query}
                 value={query}
                 {...hints.inputProps}
                 onChange={(e) => {
@@ -469,7 +470,7 @@ export function RuleForm({
             {note && <Hint>{note}</Hint>}
             <div className="rf-row">
                 <label htmlFor={`${ids}-name`}>Name</label>
-                <input id={`${ids}-name`} className="inp inp-sm" placeholder="optional" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
+                <input id={`${ids}-name`} className="inp inp-sm" placeholder="optional" maxLength={TEXT_LIMITS.name} value={name} onChange={(e) => setName(e.target.value)} />
             </div>
             <div className="rf-row">
                 <span>Gilt für</span>

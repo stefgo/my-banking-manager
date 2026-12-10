@@ -27,7 +27,7 @@ export function lockServer(): void {
             // Refused while a transfer runs: say why. Any other failure leaves nothing to show,
             // the server is locked or gone either way.
             await call(routes.lock).catch((err) => {
-                if (err instanceof ApiFailure && err.code === "transfer_running") ui.toast(errorText(err), "error");
+                if (err instanceof ApiFailure && err.is("transfer_running")) ui.toast(errorText(err), "error");
             });
         },
     });

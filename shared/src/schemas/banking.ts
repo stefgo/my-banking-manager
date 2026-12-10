@@ -6,6 +6,7 @@ import { FUNDING_SOURCES } from "../funding.js";
 import { FORMAT_FIELDS, FORMAT_MAX_STEPS, formatIssues, REFERENCE_KINDS } from "../importFormat.js";
 import { RULE_MAX_EDITS, RULE_MAX_EXTRACTS, ruleIssues } from "../ruleEngine.js";
 import { parseTxQuery } from "../txquery.js";
+import { PENDING_WORDS_MAX, TEXT_LIMITS } from "../limits.js";
 
 // ---------- Own information on accounts, groups and categories ----------
 
@@ -387,7 +388,7 @@ export const TransactionQuery = z.object({
     q: z
         .string()
         .trim()
-        .max(200)
+        .max(TEXT_LIMITS.query)
         .superRefine((v, ctx) => {
             const r = parseTxQuery(v);
             if (!r.ok) ctx.addIssue({ code: "custom", message: r.error });
@@ -687,7 +688,7 @@ export const DeleteCategoryQuery = z.object({
 const RuleQuery = z
     .string()
     .trim()
-    .max(200)
+    .max(TEXT_LIMITS.query)
     .superRefine((v, ctx) => {
         const r = parseTxQuery(v, { mode: "rule" });
         if (!r.ok) ctx.addIssue({ code: "custom", message: r.error });
@@ -704,15 +705,15 @@ const RuleExtractInput = z.union([z.strictObject({ field: RuleSourceField }), z.
 
 export const RuleExtract = z
     .discriminatedUnion("type", [
-        z.strictObject({ id: RuleStepId, input: RuleExtractInput, type: z.literal("pattern"), pattern: z.string().min(1).max(200) }),
-        z.strictObject({ id: RuleStepId, input: RuleExtractInput, type: z.literal("separator"), separator: z.string().min(1).max(40), parts: z.array(RulePartName).min(1).max(20) }),
+        z.strictObject({ id: RuleStepId, input: RuleExtractInput, type: z.literal("pattern"), pattern: z.string().min(1).max(TEXT_LIMITS.pattern) }),
+        z.strictObject({ id: RuleStepId, input: RuleExtractInput, type: z.literal("separator"), separator: z.string().min(1).max(TEXT_LIMITS.separator), parts: z.array(RulePartName).min(1).max(20) }),
         z.strictObject({
             id: RuleStepId,
             input: RuleExtractInput,
             type: z.literal("keywords"),
-            prefix: z.string().max(20),
-            suffix: z.string().max(20),
-            keywords: z.array(z.strictObject({ text: z.string().min(1).max(60), part: RulePartName })).min(1).max(30),
+            prefix: z.string().max(TEXT_LIMITS.keywordAffix),
+            suffix: z.string().max(TEXT_LIMITS.keywordAffix),
+            keywords: z.array(z.strictObject({ text: z.string().min(1).max(TEXT_LIMITS.keyword), part: RulePartName })).min(1).max(30),
         }),
     ])
     .meta({ id: "RuleExtract" });
@@ -720,9 +721,9 @@ export type RuleExtract = z.infer<typeof RuleExtract>;
 
 export const RuleEdit = z
     .discriminatedUnion("op", [
-        z.strictObject({ op: z.literal("set"), field: TxEditField, value: z.string().min(1).max(400).describe("Text with placeholders") }),
-        z.strictObject({ op: z.literal("remove"), field: TxEditField, text: z.string().min(1).max(200) }),
-        z.strictObject({ op: z.literal("replace"), field: TxEditField, text: z.string().min(1).max(200), with: z.string().max(400).describe("Text with placeholders") }),
+        z.strictObject({ op: z.literal("set"), field: TxEditField, value: z.string().min(1).max(TEXT_LIMITS.editValue).describe("Text with placeholders") }),
+        z.strictObject({ op: z.literal("remove"), field: TxEditField, text: z.string().min(1).max(TEXT_LIMITS.editText) }),
+        z.strictObject({ op: z.literal("replace"), field: TxEditField, text: z.string().min(1).max(TEXT_LIMITS.editText), with: z.string().max(TEXT_LIMITS.editValue).describe("Text with placeholders") }),
     ])
     .meta({ id: "RuleEdit" });
 export type RuleEdit = z.infer<typeof RuleEdit>;
@@ -732,7 +733,7 @@ export const RuleLink = z
         query: z
             .string()
             .trim()
-            .max(200)
+            .max(TEXT_LIMITS.query)
             .superRefine((v, ctx) => {
                 const r = parseTxQuery(v, { mode: "counter" });
                 if (!r.ok) ctx.addIssue({ code: "custom", message: r.error });
@@ -749,7 +750,7 @@ export const RuleCreate = z
         matchQuery: z
             .string()
             .trim()
-            .max(200)
+            .max(TEXT_LIMITS.query)
             .superRefine((v, ctx) => {
                 const r = parseTxQuery(v, { mode: "counter" });
                 if (!r.ok) ctx.addIssue({ code: "custom", message: r.error });
@@ -764,7 +765,7 @@ export const RuleCreate = z
     .describe("The action \"Gegenbuchung anlegen\": books the opposite amount of the booking the rule wins in this account and links the two");
 export type RuleCreate = z.infer<typeof RuleCreate>;
 
-const RuleName = z.string().trim().max(80, "Name: höchstens 80 Zeichen");
+const RuleName = z.string().trim().max(TEXT_LIMITS.name, `Name: höchstens ${TEXT_LIMITS.name} Zeichen`);
 const RuleAccounts = z.array(Id).max(500).nullable();
 const RuleGroups = z.array(Id).max(500);
 
@@ -1002,7 +1003,7 @@ const FormatSeparatorStep = z.strictObject({
     id: FormatId,
     input: FormatValueRef,
     type: z.literal("separator"),
-    separator: z.string().min(1).max(40).describe("Fixed text that splits the value"),
+    separator: z.string().min(1).max(TEXT_LIMITS.separator).describe("Fixed text that splits the value"),
     parts: z.array(FormatId).min(1).max(20).describe("Names of the pieces, in order"),
 });
 
@@ -1010,9 +1011,9 @@ const FormatKeywordsStep = z.strictObject({
     id: FormatId,
     input: FormatValueRef,
     type: z.literal("keywords"),
-    prefix: z.string().max(20).describe("Fixed text before a keyword; not needed at the start of the value"),
-    suffix: z.string().max(20).describe("Fixed text after a keyword"),
-    keywords: z.array(z.strictObject({ text: z.string().min(1).max(60), part: FormatId })).min(1).max(30),
+    prefix: z.string().max(TEXT_LIMITS.keywordAffix).describe("Fixed text before a keyword; not needed at the start of the value"),
+    suffix: z.string().max(TEXT_LIMITS.keywordAffix).describe("Fixed text after a keyword"),
+    keywords: z.array(z.strictObject({ text: z.string().min(1).max(TEXT_LIMITS.keyword), part: FormatId })).min(1).max(30),
 });
 
 const ReferenceKind = z.enum(REFERENCE_KINDS).meta({ id: "ReferenceKind" });
@@ -1027,7 +1028,7 @@ export const ImportFormatDefinition = z
         version: z.literal(1),
         file: z.strictObject({
             encoding: z.enum(["auto", "utf-8", "windows-1252"]),
-            delimiter: z.string().min(1).max(10).describe("Column delimiter, or \"auto\""),
+            delimiter: z.string().min(1).max(TEXT_LIMITS.delimiter).describe("Column delimiter, or \"auto\""),
             quote: z.enum(["\"", "'"]).nullable(),
             headerLine: z.union([z.literal("auto"), z.literal("none"), z.number().int().min(1).max(1000)]).describe("Number of the header among the lines with content"),
         }),
@@ -1038,8 +1039,8 @@ export const ImportFormatDefinition = z
         values: z.strictObject({
             dateOrder: z.enum(["auto", "dmy", "mdy", "ymd"]),
             decimalSeparator: z.enum(["auto", ",", "."]),
-            categorySeparator: z.string().min(1).max(10).describe("Separator of category paths, or \"auto\""),
-            pendingWords: z.array(z.string().min(1).max(40)).max(10).describe("Words in the status that mark a pending booking; empty for the usual ones"),
+            categorySeparator: z.string().min(1).max(TEXT_LIMITS.delimiter).describe("Separator of category paths, or \"auto\""),
+            pendingWords: z.array(z.string().min(1).max(TEXT_LIMITS.pendingWord)).max(PENDING_WORDS_MAX).describe("Words in the status that mark a pending booking; empty for the usual ones"),
             referenceMatch: z
                 .strictObject({ reference: ReferenceKinds.optional(), customerReference: ReferenceKinds.optional(), bankReference: ReferenceKinds.optional() })
                 .optional()
@@ -1061,7 +1062,7 @@ export const ImportFormat = z.object({
 });
 export type ImportFormat = z.infer<typeof ImportFormat>;
 
-const FormatName = z.string().trim().min(1, "Bitte einen Namen eingeben").max(80, "Name: höchstens 80 Zeichen");
+const FormatName = z.string().trim().min(1, "Bitte einen Namen eingeben").max(TEXT_LIMITS.name, `Name: höchstens ${TEXT_LIMITS.name} Zeichen`);
 export const CreateImportFormatRequest = z.object({ name: FormatName, definition: ImportFormatDefinition });
 export const UpdateImportFormatRequest = z.object({ name: FormatName.optional(), definition: ImportFormatDefinition.optional() });
 

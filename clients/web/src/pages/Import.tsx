@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, FileUp, ShieldCheck } from "lucide-react";
-import { routes, type ImportFormat, type ImportFormatDefinition, type ImportPreview } from "@mbm/shared";
+import { routes, type ImportFormat, type ImportFormatDefinition, type ImportPreview, TEXT_LIMITS } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { decodeCsv } from "../lib/decode";
 import { fieldProps, focusFirstError } from "../lib/fields";
@@ -80,7 +80,7 @@ function SaveFormat({ base, def, dirty, formats, onSaved }: { base: ImportFormat
                     void saveNew();
                 }}
             >
-                <input className="inp inp-sm" aria-label="Name des neuen Formats" placeholder="Name des Formats" maxLength={80} autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+                <input className="inp inp-sm" aria-label="Name des neuen Formats" placeholder="Name des Formats" maxLength={TEXT_LIMITS.name} autoFocus value={name} onChange={(e) => setName(e.target.value)} />
                 <Button className="btn-sm btn-primary" type="submit" busy={action.pending} disabled={blocked}>Speichern</Button>
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => setNaming(false)}>Abbrechen</button>
                 {error && <Hint tone="bad">{error}</Hint>}

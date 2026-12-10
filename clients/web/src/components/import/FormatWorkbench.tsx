@@ -14,6 +14,8 @@ import {
     type ImportFormatDefinition,
     type ImportRow,
     type ReferenceKind,
+    PENDING_WORDS_MAX,
+    TEXT_LIMITS,
 } from "@mbm/shared";
 import { dateText, fmtSigned } from "../../lib/format";
 import { FIELD_GROUPS, fieldsSummary, fileSummary, formatColumns, newStep, partName, pruneRefs, replaceStep, sourceKey, sourceLabel, sourceOptions, stepsSummary } from "../../lib/importFormat";
@@ -90,7 +92,7 @@ function ChipInput({ value, label, onChange, onRemove }: { value: string; label:
             <input
                 aria-label={label}
                 spellCheck={false}
-                maxLength={60}
+                maxLength={TEXT_LIMITS.keyword}
                 size={Math.max(shown.length, 3)}
                 value={shown}
                 onChange={(e) => {
@@ -121,7 +123,7 @@ function ChipAdd({ label, onAdd }: { label: string; onAdd: (text: string) => voi
                 aria-label={label}
                 placeholder={label}
                 spellCheck={false}
-                maxLength={60}
+                maxLength={TEXT_LIMITS.keyword}
                 size={Math.max(text.length, label.length)}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
@@ -178,11 +180,11 @@ function StepCard({ def, index, header, onChange, onRemove }: { def: ImportForma
                 </label>
                 {step.type === "keywords" ? (
                     <>
-                        <TextSetting label="Text davor" value={step.prefix} maxLength={20} onChange={(prefix) => onChange({ ...step, prefix })} />
-                        <TextSetting label="Text danach" value={step.suffix} maxLength={20} onChange={(suffix) => onChange({ ...step, suffix })} />
+                        <TextSetting label="Text davor" value={step.prefix} maxLength={TEXT_LIMITS.keywordAffix} onChange={(prefix) => onChange({ ...step, prefix })} />
+                        <TextSetting label="Text danach" value={step.suffix} maxLength={TEXT_LIMITS.keywordAffix} onChange={(suffix) => onChange({ ...step, suffix })} />
                     </>
                 ) : (
-                    <TextSetting label="Trennzeichen" value={step.separator} maxLength={40} onChange={(separator) => onChange({ ...step, separator })} />
+                    <TextSetting label="Trennzeichen" value={step.separator} maxLength={TEXT_LIMITS.separator} onChange={(separator) => onChange({ ...step, separator })} />
                 )}
             </div>
             {step.type === "keywords" ? (
@@ -400,7 +402,7 @@ export function FormatWorkbench({
                     <fieldset disabled={readOnly}>
                         <div className="wb-row">
                             <SelectSetting label="Spaltentrenner" value={delimiterChoice} options={[...DELIMITERS, { value: "custom", label: "Eigener Text" }]} onChange={(v) => setFile({ delimiter: v === "custom" ? "~" : v })} />
-                            {delimiterChoice === "custom" && <TextSetting label="Eigener Trenner" value={def.file.delimiter} maxLength={10} onChange={(delimiter) => setFile({ delimiter })} />}
+                            {delimiterChoice === "custom" && <TextSetting label="Eigener Trenner" value={def.file.delimiter} maxLength={TEXT_LIMITS.delimiter} onChange={(delimiter) => setFile({ delimiter })} />}
                             <SelectSetting
                                 label="Kopfzeile"
                                 value={headerChoice}
@@ -427,12 +429,12 @@ export function FormatWorkbench({
                                 />
                                 <SelectSetting label="Datum" value={def.values.dateOrder} options={[{ value: "auto", label: "Automatisch" }, { value: "dmy", label: "Tag.Monat.Jahr" }, { value: "mdy", label: "Monat/Tag/Jahr" }, { value: "ymd", label: "Jahr-Monat-Tag" }]} onChange={(dateOrder) => setValues({ dateOrder })} />
                                 <SelectSetting label="Dezimalzeichen" value={def.values.decimalSeparator} options={[{ value: "auto", label: "Automatisch" }, { value: ",", label: "Komma" }, { value: ".", label: "Punkt" }]} onChange={(decimalSeparator) => setValues({ decimalSeparator })} />
-                                <TextSetting label="Trenner der Kategorien" value={def.values.categorySeparator} maxLength={10} onChange={(categorySeparator) => setValues({ categorySeparator })} />
+                                <TextSetting label="Trenner der Kategorien" value={def.values.categorySeparator} maxLength={TEXT_LIMITS.delimiter} onChange={(categorySeparator) => setValues({ categorySeparator })} />
                                 <TextSetting
                                     label="Wörter für „vorgemerkt“"
                                     value={def.values.pendingWords.join(", ")}
-                                    maxLength={200}
-                                    onChange={(v) => setValues({ pendingWords: v.split(",").map((w) => w.trim()).filter(Boolean).slice(0, 10) })}
+                                    maxLength={(TEXT_LIMITS.pendingWord + 2) * PENDING_WORDS_MAX}
+                                    onChange={(v) => setValues({ pendingWords: v.split(",").map((w) => w.trim().slice(0, TEXT_LIMITS.pendingWord)).filter(Boolean).slice(0, PENDING_WORDS_MAX) })}
                                 />
                             </div>
                         </details>

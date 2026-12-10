@@ -344,7 +344,7 @@ export function LinkRunPage() {
         const r = await action.run(() => call(routes.applyCounterLinks, { body: { ...span, planHash: preview.planHash, deviations: deviationsOf(pairs, choice) } }), {
             topics: ["transactions", "activity"],
             onError: (err: unknown) => {
-                if (err instanceof ApiFailure && err.code === "link_plan_stale") stale = true;
+                if (err instanceof ApiFailure && err.is("link_plan_stale")) stale = true;
                 else setError(errorText(err));
                 return true;
             },

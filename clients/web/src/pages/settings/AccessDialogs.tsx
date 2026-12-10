@@ -148,7 +148,7 @@ function TotpScanForm({ setup, onExpired, onClose }: { setup: TotpSetup; onExpir
             ok: "Authenticator gewechselt, andere Sitzungen beendet",
             onError: (err) => {
                 // Too slow: the toast says so, and the first step starts again
-                if (err instanceof ApiFailure && err.code === "setup_expired") {
+                if (err instanceof ApiFailure && err.is("setup_expired")) {
                     onExpired();
                     return false;
                 }

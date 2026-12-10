@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, GraduationCap, RotateCcw, Settings2, Undo2 } from "lucide-react";
-import { parseNeverCredit, routes, type FundingCaseView, type FundingOverview, type FundingSettingsData, type FundingSource, type Transaction } from "@mbm/shared";
+import { parseNeverCredit, routes, TXQUERY_MAX_LENGTH, type FundingCaseView, type FundingOverview, type FundingSettingsData, type FundingSource, type Transaction } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { useAccounts, useAction, useFundingModel, useFundingOverview, useFundingSettings, useTransactions } from "../lib/queries";
 import { dateText, fmt, fmtSigned, plural, shownParty, shownPurpose } from "../lib/format";
@@ -418,7 +418,7 @@ function NeverCredit({ accountId, value, onChange }: { accountId: number; value:
                     placeholder="z. B. gegenseite:Steam ODER gegenseite:Spotify"
                     spellCheck={false}
                     autoComplete="off"
-                    maxLength={200}
+                    maxLength={TXQUERY_MAX_LENGTH}
                     value={value}
                     {...hints.inputProps}
                     onChange={(e) => {

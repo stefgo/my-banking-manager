@@ -223,7 +223,7 @@ export function RunRulesPage() {
         const r = await action.run(() => call(routes.applyRules, { body: { ruleId, mode, planHash: preview.planHash, deviations: deviationsOf(items, choice) } }), {
             topics: ["transactions", "categories", "rules", "activity"],
             onError: (err: unknown) => {
-                if (err instanceof ApiFailure && err.code === "rule_plan_stale") {
+                if (err instanceof ApiFailure && err.is("rule_plan_stale")) {
                     stale = true;
                     return true;
                 }

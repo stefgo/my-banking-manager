@@ -20,7 +20,7 @@ export function useSend(onSent: (id: number) => void) {
             invalidate("transfers");
             onSent(t.id);
         } catch (err) {
-            if (err instanceof ApiFailure && err.code === "confirm_required") {
+            if (err instanceof ApiFailure && err.is("confirm_required")) {
                 ui.confirmSecret({
                     secret: "password",
                     title: "Passwort bestätigen",
@@ -32,7 +32,7 @@ export function useSend(onSent: (id: number) => void) {
             } else {
                 // An earlier send of this form arrived with other data: it shows in the history; sending
                 // again is a new transfer, and only on purpose
-                if (err instanceof ApiFailure && err.code === "request_id_conflict") {
+                if (err instanceof ApiFailure && err.is("request_id_conflict")) {
                     setRequestId(newRequestId());
                     invalidate("transfers");
                 }

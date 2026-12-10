@@ -2,7 +2,7 @@
 // and in the request that carries them; nothing of it goes into browser storage.
 
 import { useQuery } from "@tanstack/react-query";
-import { routes, type BankConnection, type SyncRun } from "@mbm/shared";
+import { routes, type BankConnection, type ClientErrorCode, type SyncRun } from "@mbm/shared";
 import { ApiFailure, call, errorText } from "./api";
 import { invalidate, queryClient } from "./queries";
 import { plural } from "./format";
@@ -57,7 +57,7 @@ export function receiveSyncRuns(runs: SyncRun[]): void {
     if (!known) return;
     const before = new Map(known.map((r) => [r.id, r]));
     const changed = runs.filter((r) => before.get(r.id)?.status !== r.status);
-    const failed = changed.filter((r) => r.status === "error" && r.error !== "cancelled");
+    const failed = changed.filter((r) => r.status === "error" && r.error !== ("cancelled" satisfies ClientErrorCode));
     if (changed.some((r) => r.status === "approval") || failed.length > 0) {
         if (!currentDialog()) ui.open({ kind: "sync" });
         else for (const r of failed) ui.toast(`${r.connectionName}: Abruf fehlgeschlagen`, "error");
@@ -87,7 +87,7 @@ export async function startSync(target: { accountId?: number; connectionId?: num
         setSyncRuns([...runs, ...others]);
         if (runs.length === 0) ui.toast("Es gibt keine offenen Bankkonten mit eigener Anmeldung zum Abrufen.", "error");
     } catch (err) {
-        if (err instanceof ApiFailure && err.code === "no_own_login") {
+        if (err instanceof ApiFailure && err.is("no_own_login")) {
             const accountId = target.accountId;
             const connectionId = accountId !== undefined ? connectionOfAccount(accountId) : undefined;
             ui.confirm({

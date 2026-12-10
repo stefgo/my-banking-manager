@@ -13,6 +13,8 @@ export * from "./textExtract.js";
 export * from "./ruleEngine.js";
 export * from "./events.js";
 export * from "./activity.js";
+export * from "./limits.js";
+export * from "./errorCodes.js";
 export * from "./schemas/common.js";
 export * from "./schemas/system.js";
 export * from "./schemas/profile.js";
