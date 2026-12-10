@@ -23,6 +23,9 @@ export function fromIsoDate(s: string): Date {
     return new Date(y, m - 1, d);
 }
 
+/** A day `JJJJ-MM-TT` as Germans write it: `TT.MM.JJJJ`. */
+export const formatIsoDay = (iso: string): string => iso.split("-").reverse().join(".");
+
 export function addDaysIso(s: string, days: number): string {
     const d = fromIsoDate(s);
     d.setDate(d.getDate() + days);

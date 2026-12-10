@@ -18,7 +18,7 @@
 // Orders run the same way: a scheduled transfer (execution "date") or a standing order
 // ("standing") that is created, changed or deleted (`action`). Afterwards the orders of the
 // account are fetched again – the bank is the source –, and that fetch also settles an order
-// whose outcome was unknown (see resolveOrderTransfers).
+// whose outcome was unknown (see resolveOrderTransfers in transferlinks.ts).
 
 import { randomBytes } from "node:crypto";
 import type { FastifyBaseLogger as Logger } from "fastify";
@@ -32,36 +32,38 @@ import {
     type ConnectorAccountCapabilities,
     type ConnectorAccountRef,
     type ConnectorChallenge,
+    type ConnectorOutcome,
     type ConnectorRecurrence,
     type ConnectorVop,
     type OrderSnapshot,
     type OrderWriteData,
     type TransferAction,
     type TransferExecution,
-    type TransferPayee,
     type Transfer,
     type TransferData,
     type TransferStatus,
 } from "@mbm/shared";
 import type { z } from "zod";
 import type { routes } from "@mbm/shared";
-import { ConnectorCallError, type ConnectorClient } from "../connectors/client.js";
+import { ConnectorCallError, type ConnectorClient, type ConnectorRegistry } from "../connectors/client.js";
+import { bankCodeText, Cancelled, Expired, pollDecoupled, sleep, UserWait, WAIT_MS } from "../connectors/operations.js";
 import type { Db } from "../db/database.js";
-import { HttpError, notFound } from "../http/errors.js";
-import type { AppContext } from "../http/route.js";
+import { AppError, notFound } from "../errors.js";
+import type { Clock } from "../clock.js";
+import type { Notifier } from "../notify.js";
+import type { Vault } from "../vault.js";
 import { accountClosed, isOpen } from "./accounts.js";
 import * as bank from "./bankaccess.js";
 import { orderRow, type ScheduledRow, type StandingRow } from "./orders.js";
+import { upsertPayee } from "./payees.js";
 import { logActivity, passwordEnteredAt, type Session } from "./users.js";
+import type { SyncManager } from "./sync.js";
 
-type Outcome =
-    | { status: "done"; data: unknown; state: string }
-    | { status: "approval"; operationId: string; challenge: ConnectorChallenge; vop?: ConnectorVop }
-    | { status: "confirm"; operationId: string; vop: ConnectorVop };
+type Outcome = ConnectorOutcome;
 
 type CreateRequest = z.output<(typeof routes)["createTransfer"]["body"]>;
 type ChangeRequest = z.output<(typeof routes)["changeOrder"]["body"]>;
-type OrderKind = "standing" | "scheduled";
+export type OrderKind = "standing" | "scheduled";
 
 /** What goes to the bank, before it is stored: a transfer, or an order to create, change or delete. */
 interface Draft {
@@ -102,8 +104,8 @@ interface Run {
     status: TransferStatus;
     operationId: string | null;
     challenge: ConnectorChallenge | null;
-    /** Set while the run waits for the user: a TAN, or the confirmation of a differing name. */
-    waiter: { kind: "tan" | "confirm"; resolve: (o: Outcome | null) => void; reject: (e: unknown) => void; stop: () => void } | null;
+    /** The wait for the user, with a time limit: a TAN, or the confirmation of a differing name. */
+    wait: UserWait<Outcome | null, "tan" | "confirm">;
     /** A TAN is on its way to the bank. */
     busy: boolean;
     cancelled: boolean;
@@ -111,6 +113,18 @@ interface Run {
     approvalAsked: boolean;
     /** What was stored and reported last, so that repeated status queries stay quiet. */
     reported: string;
+}
+
+/** What a transfer needs of the server. */
+export interface TransferDeps {
+    vault: Vault;
+    notify: Notifier;
+    connectors: ConnectorRegistry;
+    /** Fetches the orders again after an order changed. */
+    sync: Pick<SyncManager, "start">;
+    /** Minutes the password stays fresh enough for a transfer; 0: no check. */
+    transferConfirmMinutes: number;
+    clock: Clock;
 }
 
 export interface TransferOptions {
@@ -125,11 +139,11 @@ export interface TransferOptions {
 /** What went wrong, for the log: a connector's error code or the error's class, never its message. */
 function causeOf(e: unknown): string {
     if (e instanceof ConnectorCallError) return `connector:${e.code}${e.bankCodes.length ? `:${e.bankCodes.map((c) => c.code).join(",")}` : ""}`;
-    if (e instanceof HttpError) return `http:${e.status}:${e.code}`;
+    if (e instanceof AppError) return `app:${e.kind}:${e.code}`;
     return e instanceof Error ? e.name : typeof e;
 }
 
-interface TransferRow {
+export interface TransferRow {
     id: number;
     request_id: string;
     account_id: number;
@@ -169,13 +183,7 @@ interface TransferRow {
     finished_at: string | null;
 }
 
-class Cancelled extends Error {}
-class Expired extends Error {}
-
 const ACTIVE: TransferStatus[] = ["submitting", "awaiting_vop_confirm", "awaiting_tan"];
-/** How long a run waits for the user; the connector drops the operation after five minutes. */
-const WAIT_MS = 5 * 60_000 + 10_000;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const nowIso = () => new Date().toISOString();
 
 /** "MBM-" and 31 letters and digits: 35 characters, the most an end-to-end ID may have. */
@@ -185,9 +193,9 @@ export function newEndToEndId(): string {
 }
 
 /** The order a transfer made, changed or deleted, while the bank reports it: a standing order or a scheduled transfer, by its kind. */
-const orderIdOf = (r: Pick<TransferRow, "standing_order_id" | "scheduled_transfer_id">): number | null => r.standing_order_id ?? r.scheduled_transfer_id;
+export const orderIdOf = (r: Pick<TransferRow, "standing_order_id" | "scheduled_transfer_id">): number | null => r.standing_order_id ?? r.scheduled_transfer_id;
 /** The column of transfers that names an order of this kind. */
-const orderColumn = { standing: "standing_order_id", scheduled: "scheduled_transfer_id" } as const;
+export const orderColumn = { standing: "standing_order_id", scheduled: "scheduled_transfer_id" } as const;
 
 const recurrenceOf = (r: TransferRow): ConnectorRecurrence | null =>
     r.execution === "standing" && r.first_date && r.unit && r.every && r.execution_day
@@ -237,7 +245,7 @@ export function describe(d: { execution: TransferExecution; action: TransferActi
     return what;
 }
 
-const describeRow = (r: TransferRow) => describe({ execution: r.execution, action: r.action, instant: r.instant === 1, executionDate: r.execution_date, recurrence: recurrenceOf(r) });
+export const describeRow = (r: TransferRow) => describe({ execution: r.execution, action: r.action, instant: r.instant === 1, executionDate: r.execution_date, recurrence: recurrenceOf(r) });
 
 /** The order a change or deletion refers to, as it was. */
 function snapshotOf(kind: OrderKind, row: StandingRow | ScheduledRow): OrderSnapshot {
@@ -274,7 +282,7 @@ export class TransferManager {
     private readonly log: Logger | undefined;
 
     constructor(
-        private readonly ctx: AppContext,
+        private readonly deps: TransferDeps,
         opts: TransferOptions = {},
     ) {
         this.pollMs = opts.pollMs ?? 2000;
@@ -318,36 +326,24 @@ export class TransferManager {
     /** Removes a finished transfer from the history; the bank is not asked. A running one stays. */
     remove(db: Db, id: number): void {
         const row = requireRow(db, id);
-        if (this.runs.has(id) || RUNNING.has(row.status)) throw new HttpError(409, "transfer_running", "Diese Überweisung läuft noch. Brich sie zuerst ab.");
+        if (this.runs.has(id) || RUNNING.has(row.status)) throw new AppError("conflict", "transfer_running", "Diese Überweisung läuft noch. Brich sie zuerst ab.");
         db.prepare("DELETE FROM transfers WHERE id = ?").run(id);
-        this.ctx.events.changed("transfers");
+        this.deps.notify.changed("transfers");
     }
 
     /** Accounts the user reaches with an own login that allows transfers there. */
     accounts(db: Db, userId: number) {
-        const rows = db
-            .prepare(
-                `SELECT a.id, a.name, a.iban, c.name AS connection_name, bla.allowed_operations, l.save_pin
-                 FROM bank_login_accounts bla
-                 JOIN bank_logins l ON l.id = bla.login_id
-                 JOIN accounts a ON a.id = bla.account_id
-                 JOIN bank_connections c ON c.id = a.connection_id
-                 WHERE l.user_id = ? AND bla.missing_since IS NULL AND l.tan_method IS NOT NULL AND l.status != 'credentials_lost'
-                   AND a.closed_on IS NULL
-                 ORDER BY a.hidden, a.name COLLATE NOCASE, a.id`,
-            )
-            .all(userId) as { id: number; name: string; iban: string | null; connection_name: string; allowed_operations: string; save_pin: number }[];
-        return rows
-            .map((r) => ({ r, caps: JSON.parse(r.allowed_operations) as Partial<ConnectorAccountCapabilities> }))
+        return bank
+            .reachableAccounts(db, userId)
             .filter(({ caps }) => caps.transfer || caps.instantTransfer || caps.createScheduledTransfer || caps.createStandingOrder)
-            .map(({ r, caps }) => ({
-                id: r.id,
-                name: r.name,
-                iban: r.iban,
-                connectionName: r.connection_name,
+            .map(({ id, name, iban, connectionName, caps, savePin }) => ({
+                id,
+                name,
+                iban,
+                connectionName,
                 instant: caps.instantTransfer === true,
                 payeeVerification: caps.payeeVerification === true,
-                pinRequired: r.save_pin === 0,
+                pinRequired: !savePin,
                 transfer: caps.transfer === true,
                 scheduled: caps.createScheduledTransfer === true,
                 standing: caps.createStandingOrder === true,
@@ -384,7 +380,7 @@ export class TransferManager {
     changeOrder(db: Db, session: Session, userKey: Buffer, kind: OrderKind, id: number, req: ChangeRequest): Promise<Transfer> {
         const { row, previous } = this.orderToWrite(db, kind, id, "change");
         const x = req.execution;
-        if ((kind === "standing") !== (x.kind === "standing")) throw new HttpError(422, "wrong_kind", kind === "standing" ? "Ein Dauerauftrag bleibt ein Dauerauftrag." : "Eine Terminüberweisung bleibt eine Terminüberweisung.");
+        if ((kind === "standing") !== (x.kind === "standing")) throw new AppError("unprocessable", "wrong_kind", kind === "standing" ? "Ein Dauerauftrag bleibt ein Dauerauftrag." : "Eine Terminüberweisung bleibt eine Terminüberweisung.");
         return this.launch(db, session, userKey, {
             requestId: req.requestId,
             accountId: row.account_id,
@@ -431,9 +427,9 @@ export class TransferManager {
     private orderToWrite(db: Db, kind: OrderKind, id: number, action: "change" | "delete"): { row: StandingRow | ScheduledRow; previous: OrderSnapshot } {
         const row = orderRow(db, kind, id);
         if (!row) throw notFound("Auftrag");
-        if (!row.bank_order_id) throw new HttpError(422, "no_bank_order_id", "Die Bank hat für diesen Auftrag keine Auftragsnummer gemeldet. Ändern und Löschen gehen dann nur im Online-Banking.");
-        if (action === "change" && row.can_change === 0) throw new HttpError(422, "not_changeable", "Die Bank erlaubt nicht, diesen Auftrag zu ändern.");
-        if (action === "delete" && row.can_delete === 0) throw new HttpError(422, "not_deletable", "Die Bank erlaubt nicht, diesen Auftrag zu löschen.");
+        if (!row.bank_order_id) throw new AppError("unprocessable", "no_bank_order_id", "Die Bank hat für diesen Auftrag keine Auftragsnummer gemeldet. Ändern und Löschen gehen dann nur im Online-Banking.");
+        if (action === "change" && row.can_change === 0) throw new AppError("unprocessable", "not_changeable", "Die Bank erlaubt nicht, diesen Auftrag zu ändern.");
+        if (action === "delete" && row.can_delete === 0) throw new AppError("unprocessable", "not_deletable", "Die Bank erlaubt nicht, diesen Auftrag zu löschen.");
         return { row, previous: snapshotOf(kind, row) };
     }
 
@@ -453,7 +449,7 @@ export class TransferManager {
 
     /** Whether the bank allows this from the account, and the rules it sets; throws if not. */
     private checkAllowed(caps: Partial<ConnectorAccountCapabilities>, d: Draft): void {
-        const refuse = (text: string) => new HttpError(422, "not_allowed", text);
+        const refuse = (text: string) => new AppError("unprocessable", "not_allowed", text);
         if (d.execution === "now") {
             if (d.instant ? !caps.instantTransfer : !caps.transfer) throw refuse(d.instant ? "Die Bank erlaubt von diesem Konto keine Echtzeitüberweisung." : "Die Bank erlaubt von diesem Konto keine Überweisung.");
             return;
@@ -468,7 +464,7 @@ export class TransferManager {
         }
         if (d.action === "delete") return;
         const rules = caps.orderRules;
-        const missing = () => new HttpError(409, "rules_unknown", "Die Regeln der Bank für Aufträge sind noch nicht bekannt. Bitte das Konto einmal abrufen.");
+        const missing = () => new AppError("conflict", "rules_unknown", "Die Regeln der Bank für Aufträge sind noch nicht bekannt. Bitte das Konto einmal abrufen.");
         const today = todayIso();
         let problem: string | null;
         if (scheduled) {
@@ -483,15 +479,15 @@ export class TransferManager {
             const before = { ...d.previous!, ...d.previous!.recurrence! };
             problem = standingChangeProblem(rules.standingChange, before, { ...d, ...d.recurrence! }, today);
         }
-        if (problem) throw new HttpError(422, "order_rules", problem);
+        if (problem) throw new AppError("unprocessable", "order_rules", problem);
     }
 
     private async begin(db: Db, session: Session, userKey: Buffer, d: Draft): Promise<Transfer> {
         const same = db.prepare("SELECT * FROM transfers WHERE request_id = ?").get(d.requestId) as TransferRow | undefined;
         if (same) {
-            if (same.created_by !== session.userId) throw new HttpError(409, "request_id_taken", "Diese Anfrage gehört zu einer anderen Überweisung.");
+            if (same.created_by !== session.userId) throw new AppError("conflict", "request_id_taken", "Diese Anfrage gehört zu einer anderen Überweisung.");
             if (fingerprint(draftOfRow(same)) !== fingerprint(d)) {
-                throw new HttpError(409, "request_id_conflict", "Dieses Formular wurde schon einmal mit anderen Angaben an die Bank gesendet. Bitte zuerst im Verlauf nachsehen, bevor du erneut sendest.");
+                throw new AppError("conflict", "request_id_conflict", "Dieses Formular wurde schon einmal mit anderen Angaben an die Bank gesendet. Bitte zuerst im Verlauf nachsehen, bevor du erneut sendest.");
             }
             return toApi(same, session.userId, this.runs.get(same.id)?.challenge ?? null);
         }
@@ -507,26 +503,26 @@ export class TransferManager {
         if (!target) {
             const exists = db.prepare("SELECT connection_id FROM accounts WHERE id = ?").get(d.accountId) as { connection_id: number | null } | undefined;
             if (!exists) throw notFound("Konto");
-            if (exists.connection_id === null) throw new HttpError(422, "not_bank_account", "Von Offline-Konten gibt es keine Überweisungen.");
-            throw new HttpError(409, "no_own_login", "Für dieses Konto hast du keine eigene Bank-Anmeldung.");
+            if (exists.connection_id === null) throw new AppError("unprocessable", "not_bank_account", "Von Offline-Konten gibt es keine Überweisungen.");
+            throw new AppError("conflict", "no_own_login", "Für dieses Konto hast du keine eigene Bank-Anmeldung.");
         }
         if (!isOpen(db, d.accountId)) throw accountClosed("Dieses Konto ist aufgelöst. Öffne es wieder, um Aufträge zu senden.");
         this.checkAllowed(JSON.parse(target.allowed_operations) as Partial<ConnectorAccountCapabilities>, d);
-        if (d.action !== "delete" && target.account_iban && target.account_iban === d.payeeIban) throw new HttpError(422, "same_account", "Empfänger und Auftraggeber sind dasselbe Konto.");
-        if (target.tan_method === null) throw new HttpError(409, "no_tan_method", "Bitte zuerst ein TAN-Verfahren wählen.");
+        if (d.action !== "delete" && target.account_iban && target.account_iban === d.payeeIban) throw new AppError("unprocessable", "same_account", "Empfänger und Auftraggeber sind dasselbe Konto.");
+        if (target.tan_method === null) throw new AppError("conflict", "no_tan_method", "Bitte zuerst ein TAN-Verfahren wählen.");
         const running = (r: { userId: number; accountId: number }) => r.userId === session.userId && r.accountId === d.accountId;
         if ([...this.runs.values()].some(running) || [...this.starting.values()].some(running)) {
-            throw new HttpError(409, "transfer_running", "Von diesem Konto läuft schon eine Überweisung oder ein Auftrag. Bitte erst abschließen oder abbrechen.");
+            throw new AppError("conflict", "transfer_running", "Von diesem Konto läuft schon eine Überweisung oder ein Auftrag. Bitte erst abschließen oder abbrechen.");
         }
         // Checks credentials and PIN now, before anything is stored
         bank.connectorLogin(target, userKey, d.pin);
         const conn = bank.requireConnection(db, target.connection_id);
-        const client = this.ctx.connectors.get(bank.connectorOf(conn));
+        const client = this.deps.connectors.get(bank.connectorOf(conn));
         // An unreachable connector now means: nothing was sent. Later it would leave the outcome open.
         try {
             await client.call("info");
         } catch (e) {
-            throw new HttpError(503, "connector_unavailable", e instanceof Error ? e.message : "Der Konnektor ist nicht erreichbar.");
+            throw new AppError("unavailable", "connector_unavailable", e instanceof Error ? e.message : "Der Konnektor ist nicht erreichbar.");
         }
 
         const now = nowIso();
@@ -561,7 +557,7 @@ export class TransferManager {
             status: "submitting",
             operationId: null,
             challenge: null,
-            waiter: null,
+            wait: new UserWait<Outcome | null, "tan" | "confirm">(),
             busy: false,
             cancelled: false,
             approvalAsked: false,
@@ -569,16 +565,16 @@ export class TransferManager {
         };
         this.runs.set(id, run);
         void this.execute(run, JSON.parse(target.account_ref) as ConnectorAccountRef);
-        this.ctx.events.changed("transfers", "activity");
+        this.deps.notify.changed("transfers", "activity");
         return this.view(db, id, session.userId);
     }
 
     private requireRecentPassword(db: Db, session: Session): void {
-        const minutes = this.ctx.config.transferConfirmMinutes;
+        const minutes = this.deps.transferConfirmMinutes;
         if (minutes === 0) return;
         const at = passwordEnteredAt(db, session.deviceId);
-        if (!at || Date.now() - Date.parse(at) > minutes * 60_000) {
-            throw new HttpError(403, "confirm_required", "Bitte vor der Überweisung das Passwort noch einmal eingeben.");
+        if (!at || this.deps.clock.now() - Date.parse(at) > minutes * 60_000) {
+            throw new AppError("forbidden", "confirm_required", "Bitte vor der Überweisung das Passwort noch einmal eingeben.");
         }
     }
 
@@ -587,74 +583,55 @@ export class TransferManager {
     private own(id: number, userId: number): Run {
         const run = this.runs.get(id);
         if (!run || run.userId !== userId) {
-            const row = requireRow(this.ctx.vault.database, id);
-            if (row.created_by !== userId) throw new HttpError(403, "not_yours", "Diese Überweisung hat ein anderer Benutzer gestartet.");
-            throw new HttpError(409, "transfer_finished", "Diese Überweisung wartet auf nichts mehr.");
+            const row = requireRow(this.deps.vault.database, id);
+            if (row.created_by !== userId) throw new AppError("forbidden", "not_yours", "Diese Überweisung hat ein anderer Benutzer gestartet.");
+            throw new AppError("conflict", "transfer_finished", "Diese Überweisung wartet auf nichts mehr.");
         }
         return run;
     }
 
     async confirm(id: number, userId: number): Promise<Transfer> {
         const run = this.own(id, userId);
-        const w = run.waiter;
-        if (!w || w.kind !== "confirm") throw new HttpError(409, "nothing_to_confirm", "Diese Überweisung wartet auf keine Bestätigung.");
-        run.waiter = null;
+        const w = run.wait.take("confirm");
+        if (!w) throw new AppError("conflict", "nothing_to_confirm", "Diese Überweisung wartet auf keine Bestätigung.");
         w.resolve(null);
         await sleep(0);
-        return this.view(this.ctx.vault.database, id, userId);
+        return this.view(this.deps.vault.database, id, userId);
     }
 
     async tan(id: number, userId: number, tan: string): Promise<Transfer> {
         const run = this.own(id, userId);
-        const w = run.waiter;
-        if (!w || w.kind !== "tan" || !run.operationId) throw new HttpError(409, "no_tan_needed", "Diese Überweisung wartet auf keine TAN.");
-        run.waiter = null;
+        const operationId = run.operationId;
+        const w = operationId ? run.wait.take("tan") : null;
+        if (!w || !operationId) throw new AppError("conflict", "no_tan_needed", "Diese Überweisung wartet auf keine TAN.");
         // The time limit is for the user; the bank's answer to the TAN may take longer
         w.stop();
         run.busy = true;
         try {
-            w.resolve((await this.client(run).call("operationTan", { id: run.operationId, body: { tan } })) as Outcome);
+            w.resolve((await this.client(run).call("operationTan", { id: operationId, body: { tan } })) as Outcome);
         } catch (e) {
             w.reject(e);
         } finally {
             run.busy = false;
         }
         await sleep(10);
-        return this.view(this.ctx.vault.database, id, userId);
+        return this.view(this.deps.vault.database, id, userId);
     }
 
     /** Asks the run to stop; the run ends the operation at the connector itself (see execute). */
     async cancel(id: number, userId: number): Promise<Transfer> {
         const run = this.own(id, userId);
-        if (run.busy) throw new HttpError(409, "tan_in_flight", "Die TAN ist schon unterwegs zur Bank. Bitte einen Moment warten.");
+        if (run.busy) throw new AppError("conflict", "tan_in_flight", "Die TAN ist schon unterwegs zur Bank. Bitte einen Moment warten.");
         run.cancelled = true;
-        const w = run.waiter;
-        run.waiter = null;
-        w?.reject(new Cancelled());
+        run.wait.take()?.reject(new Cancelled());
         await sleep(10);
-        return this.view(this.ctx.vault.database, id, userId);
+        return this.view(this.deps.vault.database, id, userId);
     }
 
     // ---------- Inside a run ----------
 
     private client(run: Run): ConnectorClient {
-        return this.ctx.connectors.get(run.connector);
-    }
-
-    /** Waits for the user; gives up after the connector's time limit. */
-    private waitFor(run: Run, kind: "tan" | "confirm"): Promise<Outcome | null> {
-        return new Promise<Outcome | null>((resolve, reject) => {
-            const timer = setTimeout(() => {
-                run.waiter = null;
-                reject(new Expired());
-            }, this.waitMs);
-            const stop = () => clearTimeout(timer);
-            const done = <T>(f: (v: T) => void) => (v: T) => {
-                stop();
-                f(v);
-            };
-            run.waiter = { kind, resolve: done(resolve), reject: done(reject), stop };
-        });
+        return this.deps.connectors.get(run.connector);
     }
 
     /** Stores and reports a new state; a status query that changed nothing stays quiet. */
@@ -664,7 +641,7 @@ export class TransferManager {
         if (reported === run.reported) return;
         run.reported = reported;
         try {
-            const db = this.ctx.vault.database;
+            const db = this.deps.vault.database;
             db.prepare("UPDATE transfers SET status = ?, updated_at = ? WHERE id = ?").run(status, nowIso(), run.transferId);
             if (vop) {
                 db.prepare("UPDATE transfers SET vop_result = ?, vop_name = ?, vop_reason = ?, vop_text = ?, vop_structured = ? WHERE id = ?").run(vop.result, vop.payeeName, vop.reason, vop.explanation || null, vop.structured ? 1 : 0, run.transferId);
@@ -672,7 +649,7 @@ export class TransferManager {
         } catch {
             // the database was locked meanwhile; the run goes on and reports at the end
         }
-        this.ctx.events.changed("transfers");
+        this.deps.notify.changed("transfers");
     }
 
     private async execute(run: Run, account: ConnectorAccountRef): Promise<void> {
@@ -692,7 +669,7 @@ export class TransferManager {
                 this.log?.warn({ transferId: run.transferId, execution: run.execution, step: run.status, cause: causeOf(e) }, "transfer outcome unknown");
             }
         }
-        run.waiter = null;
+        run.wait.take()?.stop();
         run.challenge = null;
         this.runs.delete(run.transferId);
         try {
@@ -704,18 +681,17 @@ export class TransferManager {
         if (run.execution !== "now" && (final.status === "executed" || final.status === "unknown" || orderChanged)) this.fetchOrdersAfter(run, run.execution);
         run.key.fill(0);
         run.pin = undefined;
-        this.ctx.events.changed("transfers", "payees", "activity", "orders");
+        this.deps.notify.changed("transfers", "payees", "activity", "orders");
     }
 
     /** Fetches the orders of the account again, unless the bank wants an approval for that. */
     private fetchOrdersAfter(run: Run, execution: TransferExecution): void {
         try {
-            const db = this.ctx.vault.database;
-            const row = db.prepare("SELECT allowed_operations FROM bank_login_accounts WHERE login_id = ? AND account_id = ?").get(run.loginId, run.accountId) as { allowed_operations: string } | undefined;
-            const caps = row ? (JSON.parse(row.allowed_operations) as Partial<ConnectorAccountCapabilities>) : {};
+            const db = this.deps.vault.database;
+            const caps = bank.accountCapabilities(db, run.loginId, run.accountId);
             const listable = execution === "standing" ? caps.standingOrders && !caps.standingOrdersTan : caps.scheduledTransfers && !caps.scheduledTransfersTan;
             if (!listable) return;
-            this.ctx.sync.start(db, { id: run.userId, name: run.userName }, run.key, { accountId: run.accountId, ordersOnly: true, ...(run.pin ? { pins: { [String(run.connectionId)]: run.pin } } : {}) });
+            this.deps.sync.start(db, { id: run.userId, name: run.userName }, run.key, { accountId: run.accountId, ordersOnly: true, ...(run.pin ? { pins: { [String(run.connectionId)]: run.pin } } : {}) });
         } catch {
             // the list shows the old state until the next fetch; the result says what the bank answered
         }
@@ -742,7 +718,7 @@ export class TransferManager {
     }
 
     private async submit(run: Run, account: ConnectorAccountRef): Promise<Result> {
-        const db = () => this.ctx.vault.database;
+        const db = () => this.deps.vault.database;
         const client = this.client(run);
         const conn = bank.requireConnection(db(), run.connectionId);
         const row = requireRow(db(), run.transferId);
@@ -757,24 +733,17 @@ export class TransferManager {
             if (out.status === "confirm") {
                 run.challenge = null;
                 this.update(run, "awaiting_vop_confirm", out.vop);
-                await this.waitFor(run, "confirm");
+                await run.wait.wait("confirm", this.waitMs);
                 if (run.cancelled) throw new Cancelled();
                 out = (await client.call("confirmOperation", { id: out.operationId })) as Outcome;
                 continue;
             }
             run.challenge = out.challenge;
             this.update(run, "awaiting_tan", out.vop);
-            if (out.challenge.decoupled) {
-                await sleep(this.pollMs);
-                if (run.cancelled) throw new Cancelled();
-                out = (await client.call("operation", { id: out.operationId })) as Outcome;
-            } else {
-                out = (await this.waitFor(run, "tan"))!;
-            }
+            out = out.challenge.decoupled ? await pollDecoupled(client, out.operationId, this.pollMs, () => run.cancelled) : (await run.wait.wait("tan", this.waitMs))!;
         }
         run.operationId = null;
-        bank.saveConnectorState(db(), run.loginId, run.key, out.state);
-        return out.data as TransferData | OrderWriteData;
+        return bank.takeOutcome(db(), run.loginId, run.key, out) as TransferData | OrderWriteData;
     }
 
     /** What an error means for the transfer. In doubt: unknown. */
@@ -790,9 +759,9 @@ export class TransferManager {
         const unknown = run.execution !== "now"
             ? "Die Antwort der Bank ist nicht angekommen. Ob der Auftrag ausgeführt wurde, ist unbekannt. MBM ruft die Aufträge neu ab; bitte dort oder im Online-Banking prüfen, bevor du ihn noch einmal sendest."
             : "Die Antwort der Bank ist nicht angekommen. Ob die Überweisung ausgeführt wurde, ist unbekannt. Bitte nach dem nächsten Abruf in den Umsätzen prüfen, bevor du neu überweist.";
-        if (e instanceof HttpError) return { status: run.status === "submitting" && !run.operationId ? "failed" : "unknown", message: e.message };
+        if (e instanceof AppError) return { status: run.status === "submitting" && !run.operationId ? "failed" : "unknown", message: e.message };
         if (!(e instanceof ConnectorCallError)) return { status: "unknown", message: unknown };
-        const bankText = e.bankCodes.length ? e.bankCodes.map((c) => `${c.code} ${c.text}`).join("; ") : e.message;
+        const bankText = bankCodeText(e) || e.message;
         switch (e.code) {
             case "outcome_unknown":
                 return { status: "unknown", message: unknown };
@@ -804,8 +773,8 @@ export class TransferManager {
                 return { status: "rejected", message: `Die Bank hat abgelehnt: ${bankText}` };
             case "pin_wrong":
                 try {
-                    bank.setLoginStatus(this.ctx.vault.database, run.loginId, "pin_wrong", "PIN abgelehnt");
-                    this.ctx.events.changed("connections");
+                    bank.markLoginAfterError(this.deps.vault.database, run.loginId, e, false);
+                    this.deps.notify.changed("connections");
                 } catch {
                     // locked meanwhile
                 }
@@ -825,7 +794,7 @@ export class TransferManager {
     }
 
     private finish(run: Run, f: { status: TransferStatus; message: string; data?: Result }): void {
-        const db = this.ctx.vault.database;
+        const db = this.deps.vault.database;
         const d = f.data;
         db.prepare("UPDATE transfers SET status = ?, bank_message = ?, bank_reference = ?, unconfirmed = ?, updated_at = ?, finished_at = ? WHERE id = ?").run(
             f.status, f.message, d?.reference ?? null, d?.unconfirmed ? 1 : 0, nowIso(), nowIso(), run.transferId,
@@ -853,125 +822,4 @@ export class TransferManager {
             db.prepare("UPDATE transfers SET status = ?, bank_message = ?, updated_at = ?, finished_at = ? WHERE id = ?").run(status, message, now, now, r.id);
         }
     }
-}
-
-// ---------- Bookings ----------
-
-/**
- * Links transfers of the account to the booking a fetch brought, by the end-to-end ID. A transfer
- * whose outcome was unknown is executed after all: its payee joins the list and the activity log
- * says so. Call after the account's bookings changed.
- */
-export function linkBookedTransfers(db: Db, accountId: number): number {
-    const rows = db
-        .prepare(
-            `SELECT tr.*, (SELECT t.id FROM transactions_full t WHERE t.account_id = tr.account_id AND t.end_to_end_id = tr.end_to_end_id AND t.is_return = 0 ORDER BY t.status = 'booked' DESC, t.id LIMIT 1) AS tx,
-                    (SELECT a.name FROM accounts a WHERE a.id = tr.account_id) AS account_name
-             FROM transfers tr WHERE tr.account_id = ? AND tr.transaction_id IS NULL AND tr.status IN ('executed', 'unknown') AND tr.execution IN ('now', 'date') AND tr.action = 'create'`,
-        )
-        .all(accountId) as (TransferRow & { tx: number | null; account_name: string | null })[];
-    let linked = 0;
-    for (const r of rows) {
-        if (r.tx === null) continue;
-        linked++;
-        if (r.status !== "unknown") {
-            db.prepare("UPDATE transfers SET transaction_id = ? WHERE id = ?").run(r.tx, r.id);
-            continue;
-        }
-        db.prepare("UPDATE transfers SET transaction_id = ?, status = 'executed', bank_message = 'Die Buchung ist angekommen: Die Überweisung wurde ausgeführt.', updated_at = ? WHERE id = ?").run(r.tx, nowIso(), r.id);
-        upsertPayee(db, r.payee_name, r.payee_iban, r.payee_bic);
-        logActivity(db, { userId: r.created_by, userName: r.created_by_name, deviceId: null }, "transfer_executed", r.account_name, `an ${r.payee_name}, ${formatCents(r.amount)}, durch die Buchung bestätigt`);
-    }
-    return linked;
-}
-
-// ---------- Orders after a fetch ----------
-
-/**
- * After a fetch replaced the orders of `kind` of the account: links the transfers that created or
- * changed an order to it, and settles those whose outcome was unknown. A new or changed order is
- * found by the own end-to-end ID or by the identification the bank gave; a change also by its new
- * data; a deletion counts as done once the order is gone. An order still listed after a deletion
- * may be marked for deletion only, so that stays unknown.
- */
-export function resolveOrderTransfers(db: Db, accountId: number, kind: OrderKind): number {
-    const table = kind === "standing" ? "standing_orders" : "scheduled_transfers";
-    const execution = kind === "standing" ? "standing" : "date";
-    const column = orderColumn[kind];
-    const rows = db
-        .prepare(
-            `SELECT tr.*, (SELECT a.name FROM accounts a WHERE a.id = tr.account_id) AS account_name FROM transfers tr
-             WHERE tr.account_id = ? AND tr.execution = ? AND (tr.status = 'unknown' OR (tr.status = 'executed' AND tr.action != 'delete' AND tr.finished_at >= ?))`,
-        )
-        .all(accountId, execution, new Date(Date.now() - 24 * 3600_000).toISOString()) as (TransferRow & { account_name: string | null })[];
-    const orders = db.prepare(`SELECT * FROM ${table} WHERE account_id = ?`).all(accountId) as (StandingRow & ScheduledRow)[];
-    let settled = 0;
-    for (const r of rows) {
-        const sameData = (o: StandingRow & ScheduledRow) =>
-            o.payee_iban === r.payee_iban && o.amount === r.amount && o.payee_name.trim() === r.payee_name.trim() && o.remittance.trim() === r.remittance.trim() &&
-            (kind === "scheduled" ? o.execution_date === r.execution_date : o.unit === r.unit && o.every === r.every && o.execution_day === r.execution_day && o.last_date === r.last_date);
-        let hit: (StandingRow & ScheduledRow) | undefined;
-        if (r.action === "delete") {
-            if (r.status !== "unknown" || orders.some((o) => o.bank_order_id === r.bank_order_id)) continue;
-        } else {
-            hit =
-                orders.find((o) => o.end_to_end_id === r.end_to_end_id) ??
-                (r.bank_order_id ? orders.find((o) => o.bank_order_id === r.bank_order_id && (r.action === "create" || sameData(o))) : undefined) ??
-                (r.action === "change" && orderIdOf(r) !== null ? orders.find((o) => o.id === orderIdOf(r) && sameData(o)) : undefined);
-            if (!hit) continue;
-            if (r.status === "executed") {
-                if (orderIdOf(r) !== hit.id) db.prepare(`UPDATE transfers SET ${column} = ?, bank_order_id = COALESCE(bank_order_id, ?) WHERE id = ?`).run(hit.id, hit.bank_order_id, r.id);
-                continue;
-            }
-        }
-        settled++;
-        const message = r.action === "delete" ? "Der Auftrag ist nicht mehr im Bestand der Bank: Er wurde gelöscht." : "Der Bestand der Bank zeigt den Auftrag: Er wurde ausgeführt.";
-        db.prepare(`UPDATE transfers SET status = 'executed', bank_message = ?, ${column} = COALESCE(?, ${column}), bank_order_id = COALESCE(bank_order_id, ?), updated_at = ? WHERE id = ?`).run(
-            message, hit?.id ?? null, hit?.bank_order_id ?? null, nowIso(), r.id,
-        );
-        if (r.action !== "delete") upsertPayee(db, r.payee_name, r.payee_iban, r.payee_bic);
-        logActivity(db, { userId: r.created_by, userName: r.created_by_name, deviceId: null }, "transfer_executed", r.account_name, `${describeRow(r)} an ${r.payee_name}, ${formatCents(r.amount)}, durch den Bestand der Bank bestätigt`);
-    }
-    return settled;
-}
-
-// ---------- Payees ----------
-
-interface PayeeRow {
-    id: number;
-    name: string;
-    iban: string;
-    bic: string | null;
-    last_used_at: string | null;
-}
-
-const payeeToApi = (r: PayeeRow): TransferPayee => ({ id: r.id, name: r.name, iban: r.iban, bic: r.bic, lastUsedAt: r.last_used_at });
-
-/** Adds the payee of an executed transfer, or brings it to the top with the name last used. */
-export function upsertPayee(db: Db, name: string, iban: string, bic: string | null): void {
-    const now = nowIso();
-    db.prepare(
-        `INSERT INTO payees (name, iban, bic, last_used_at, created_at) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT (iban) DO UPDATE SET name = excluded.name, bic = COALESCE(excluded.bic, payees.bic), last_used_at = excluded.last_used_at`,
-    ).run(name, iban, bic, now, now);
-}
-
-export function listPayees(db: Db) {
-    const payees = (db.prepare("SELECT * FROM payees ORDER BY last_used_at IS NULL, last_used_at DESC, name COLLATE NOCASE").all() as PayeeRow[]).map(payeeToApi);
-    // Counterparties of debits with an IBAN, with the name of their latest booking
-    const suggestions = db
-        .prepare(
-            `SELECT t.counterparty_name AS name, t.counterparty_iban AS iban, MAX(t.booking_date) AS lastDate
-             FROM transactions_full t
-             WHERE t.deleted_at IS NULL AND t.amount < 0 AND t.counterparty_iban IS NOT NULL AND t.counterparty_iban != '' AND t.counterparty_name != ''
-               AND t.counterparty_iban NOT IN (SELECT iban FROM payees)
-             GROUP BY t.counterparty_iban ORDER BY lastDate DESC LIMIT 200`,
-        )
-        .all() as { name: string; iban: string; lastDate: string }[];
-    return { payees, suggestions: suggestions.map((s) => ({ ...s, bic: null })) };
-}
-
-export function deletePayee(db: Db, id: number): void {
-    const r = db.prepare("DELETE FROM payees WHERE id = ?").run(id);
-    if (r.changes === 0) throw notFound("Empfänger");
 }

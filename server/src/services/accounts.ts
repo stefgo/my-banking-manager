@@ -1,7 +1,7 @@
 import { reconcileTotals, scopeParts, todayIso, type Account, type AccountGroup, type AccountInfo, type AccountScope } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
-import { badRequest, conflict, HttpError, notFound } from "../http/errors.js";
+import { badRequest, conflict, AppError, notFound } from "../errors.js";
 import { accountInfoValues, readAccountInfo, type AccountInfoColumns } from "./info.js";
 import { accountSections, unprovenByAccount } from "./reconcile.js";
 import { releaseRuleRefs } from "./rulestore.js";
@@ -310,7 +310,7 @@ export function updateAccount(
     return getAccount(db, id);
 }
 
-export const accountClosed = (message: string): HttpError => new HttpError(422, "account_closed", message);
+export const accountClosed = (message: string): AppError => new AppError("unprocessable", "account_closed", message);
 
 export const isOpen = (db: Db, id: number): boolean => db.prepare("SELECT 1 FROM accounts WHERE id = ? AND closed_on IS NULL").get(id) !== undefined;
 

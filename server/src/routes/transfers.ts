@@ -3,7 +3,7 @@
 import type { FastifyInstance } from "fastify";
 import { routes } from "@mbm/shared";
 import { handle, type AppContext } from "../http/route.js";
-import { deletePayee, listPayees } from "../services/transfers.js";
+import { deletePayee, listPayees } from "../services/payees.js";
 import { markPasswordEntered } from "../services/users.js";
 
 export function registerTransferRoutes(app: FastifyInstance, ctx: AppContext): void {

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { AppError } from "../errors.js";
+import { httpStatus } from "./errors.js";
 import { MAX_FAILURES, Throttle } from "./throttle.js";
 
 const fakeClock = () => {
@@ -11,7 +13,8 @@ const status = (fn: () => unknown): number | "ok" => {
         fn();
         return "ok";
     } catch (err) {
-        return (err as { status: number }).status;
+        if (!(err instanceof AppError)) throw err;
+        return httpStatus(err);
     }
 };
 

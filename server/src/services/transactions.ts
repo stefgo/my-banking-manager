@@ -4,11 +4,9 @@ import {
     cleanValue,
     formatCents,
     madeInMbm,
-    type Mandate,
     matchTxQuery,
     parseTxQuery,
     RULE_FIELD_LIMITS,
-    type RuleCreateSkip,
     todayIso,
     toIsoDate,
     type Transaction,
@@ -22,26 +20,16 @@ import {
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
-import { badRequest, conflict, notFound } from "../http/errors.js";
-import { accountClosed, accountsInScope, balanceAt, getAccount, requireAccount, requireCounterTarget, requireOffline } from "./accounts.js";
+import { badRequest, conflict, notFound } from "../errors.js";
+import { notReturned } from "./bookingsql.js";
+import { accountClosed, accountsInScope, balanceAt, requireAccount, requireOffline } from "./accounts.js";
 import { readBookings, readBookingsById, requireBooking, type Booking, type BookingQuery } from "./bookingview.js";
-import { createSkip } from "./rulecreate.js";
 import { descendantIds, getSlot } from "./categories.js";
 import { queryTargets, type QueryState } from "./querytarget.js";
-import { clearEntry, entryOf, notEntry, REFUND_IDS, setDecisionState, setEntry } from "./fundingstore.js";
-import {
-    HAS_COUNTER,
-    insertCounterLink,
-    insertPaidLink,
-    markCounterEdited,
-    noCounter,
-    removeCounterLink,
-    removePaidLink,
-    returnedBy,
-    type CounterOrigin,
-} from "./linkstore.js";
+import { clearEntry, notEntry, REFUND_IDS, setDecisionState } from "./fundingstore.js";
+import { markCounterEdited, removeCounterLink, removePaidLink } from "./linkstore.js";
 import { ruleNames } from "./rulestore.js";
-import { deleteBookings, insertBooking, setBookingValues, setRecordSource, type RecordSource } from "./bookingstore.js";
+import { deleteBookings, insertBooking, setBookingValues, setRecordSource } from "./bookingstore.js";
 
 /** What the API shows of a booking besides the booking itself (`API_COLUMNS`). */
 interface ApiExtras {
@@ -92,23 +80,13 @@ const UNREAD = "(t.deleted_at IS NULL AND EXISTS (SELECT 1 FROM transaction_unre
  * Bookings with what the API shows of them. With `userId` also whether each is new for that user.
  * `args` are those of `query.joins`, `query.where` and `query.order`.
  */
-function readApiBookings(db: Db, query: BookingQuery, userId: number | null, ...args: unknown[]): ApiBooking[] {
+export function readApiBookings(db: Db, query: BookingQuery, userId: number | null, ...args: unknown[]): ApiBooking[] {
     const columns = [API_COLUMNS, userId !== null ? UNREAD : null, query.columns ?? null].filter((c) => c !== null).join(", ");
     return readBookings<ApiExtras>(db, { ...query, columns, joins: `${API_JOINS} ${query.joins ?? ""}` }, ...(userId !== null ? [userId] : []), ...args);
 }
 
 /** Counterparty of the bookings that set the balance of an offline account. */
 export const BALANCE_ADJUSTMENT = "Saldo-Abgleich";
-
-/** Bookings left out of lists and figures: those the user deleted. */
-export const LIVE = "deleted_at IS NULL";
-
-/**
- * Bookings that count in figures: neither a linked return nor the booking it gave back. A pair
- * whose other half was deleted counts again.
- */
-export const NOT_RETURNED = `NOT EXISTS (SELECT 1 FROM transaction_links nr JOIN transactions ro ON ro.id = nr.to_id WHERE nr.kind = 'return' AND nr.from_id = t.id AND ro.deleted_at IS NULL)
-    AND ${returnedBy("t")} IS NULL`;
 
 interface FundingFacts {
     id: number;
@@ -217,7 +195,7 @@ function toTransaction(b: ApiBooking, names: ReadonlyMap<number, string>): Trans
 }
 
 /** Bookings as the API shows them; the names of the rules are read once. */
-function toTransactions(db: Db, list: readonly ApiBooking[]): Transaction[] {
+export function toTransactions(db: Db, list: readonly ApiBooking[]): Transaction[] {
     const names = list.some((b) => b.counter?.ruleId != null) ? ruleNames(db) : new Map<number, string>();
     return list.map((b) => toTransaction(b, names));
 }
@@ -293,16 +271,16 @@ export const categorySubtree = descendantIds;
 const EXCLUDED_CATEGORIES = "SELECT id FROM categories WHERE excluded_from_stats = 1";
 
 /** A share (`tc`) that counts in figures. Bookings without a category always count, wherever "Ohne Kategorie" sits in the tree. */
-const REPORTABLE_SHARE = `(tc.category_id IS NULL OR tc.category_id NOT IN (${EXCLUDED_CATEGORIES}))`;
+export const REPORTABLE_SHARE = `(tc.category_id IS NULL OR tc.category_id NOT IN (${EXCLUDED_CATEGORIES}))`;
 
 /** A booking (`t`) that counts in figures with at least one share; a booking of the matcher never does. */
-const REPORTABLE = `(${NOT_RETURNED} AND ${notEntry("t")} AND t.id IN (SELECT x.id FROM transactions x LEFT JOIN transaction_categories tc ON tc.transaction_id = x.id WHERE ${REPORTABLE_SHARE}))`;
+const REPORTABLE = `(${notReturned("t")} AND ${notEntry("t")} AND t.id IN (SELECT x.id FROM transactions x LEFT JOIN transaction_categories tc ON tc.transaction_id = x.id WHERE ${REPORTABLE_SHARE}))`;
 
 /**
  * The categories a category filter ("none" or ids, comma-separated, not "all") picks: each with its subcategories,
  * and whether bookings without a category belong to it.
  */
-function pickedCategories(db: Db, category: string): { ids: number[]; none: boolean } {
+export function pickedCategories(db: Db, category: string): { ids: number[]; none: boolean } {
     const picked = new Set(category.split(","));
     const ids = [...new Set([...picked].filter((x) => x !== "none").flatMap((x) => categorySubtree(db, Number(x))))];
     // "Ohne Kategorie" below a picked category belongs to it like a subcategory
@@ -394,14 +372,14 @@ export interface ManualInput {
     categoryId?: number | null;
 }
 
-function setCategory(db: Db, txId: number, categoryId: number | null, source: "manual" | "auto"): void {
+export function setCategory(db: Db, txId: number, categoryId: number | null, source: "manual" | "auto"): void {
     db.prepare("DELETE FROM transaction_categories WHERE transaction_id = ?").run(txId);
     if (categoryId === null) return;
     const amount = (db.prepare("SELECT amount FROM transactions WHERE id = ?").get(txId) as { amount: number }).amount;
     db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source) VALUES (?, ?, ?, ?)").run(txId, categoryId, amount, source);
 }
 
-function requireCategory(db: Db, id: number): void {
+export function requireCategory(db: Db, id: number): void {
     if (!db.prepare("SELECT id FROM categories WHERE id = ?").get(id)) throw badRequest("Diese Kategorie gibt es nicht.");
 }
 
@@ -434,7 +412,7 @@ export function createManual(db: Db, accountId: number, input: ManualInput, user
     return getTransaction(db, id);
 }
 
-function requireLive(b: Pick<Booking, "deletedAt">): void {
+export function requireLive(b: Pick<Booking, "deletedAt">): void {
     if (b.deletedAt) throw conflict("Dieser Umsatz ist gelöscht. Stelle ihn zuerst wieder her.", "deleted");
 }
 
@@ -616,102 +594,7 @@ export function assignCategory(db: Db, ids: number[], categoryId: number | null)
     return changed;
 }
 
-// ---------- Counter bookings ----------
-
-/**
- * Books the opposite amount of `b` in `target` and links the two: on the day of `b`, with the
- * name of its account as counterparty and its purpose (the bank's) as purpose. On an account with a
- * bank balance, the balance stays the bank's. Returns the id of the counter booking.
- */
-function insertCounter(
-    db: Db,
-    b: Booking,
-    targetId: number,
-    userId: number | null,
-    origin: CounterOrigin,
-    ruleId: number | null,
-    texts?: { counterparty: string; bookingText: string },
-): number {
-    const account = requireAccount(db, b.accountId);
-    const recordSource: RecordSource = origin === "matcher" ? "matcher" : "counter";
-    return db.transaction(() => {
-        const id = insertBooking(
-            db,
-            targetId,
-            {
-                source: recordSource,
-                status: "booked",
-                booking_date: b.bookingDate,
-                value_date: b.bookingDate,
-                amount: -b.amount,
-                counterparty_name: texts?.counterparty ?? account.name,
-                remittance: b.remittance || b.counterpartyName,
-                booking_text: texts?.bookingText ?? "",
-                first_seen_at: nowIso(),
-            },
-            { createdBy: userId },
-        );
-        insertCounterLink(db, { fromId: id, toId: b.id, created: true, origin, ruleId });
-        db.prepare("UPDATE transactions SET counter_dropped_at = NULL, counter_dropped_account_id = NULL WHERE id = ?").run(b.id);
-        return id;
-    })();
-}
-
-/** Why a counter booking by hand is refused: the same reasons as for the rule action (`createSkip`). */
-const CREATE_REFUSALS: Record<RuleCreateSkip, () => Error> = {
-    has_counter: () => conflict(HAS_COUNTER, "has_counter"),
-    pending: () => conflict("Vorgemerkte Umsätze bekommen erst eine Gegenbuchung, wenn sie gebucht sind.", "pending"),
-    zero: () => badRequest("Ein Umsatz über 0,00 € bekommt keine Gegenbuchung.", "zero"),
-    returned: () => conflict("Dieser Umsatz gehört zu einer Rückbuchung: Das Geld ist nie angekommen.", "returned"),
-    same_account: () => badRequest("Die Gegenbuchung muss in einem anderen Konto liegen.", "same_account"),
-    closed: () => accountClosed("Dieses Konto ist an diesem Tag schon aufgelöst."),
-    not_allowed: () => badRequest("In diesem Konto lassen sich keine Gegenbuchungen anlegen.", "no_counters"),
-};
-
-/**
- * Books the opposite amount of `txId` in `targetId`, an account that accepts counter bookings
- * (e.g. a cash withdrawal from the current account → cash). Both get `categoryId`; without one the
- * booking keeps its own and the counter booking has none. Refused for the same bookings and accounts
- * as the rule action "Gegenbuchung anlegen".
- */
-export function createCounter(db: Db, txId: number, targetId: number, userId: number | null, categoryId: number | null): Transaction {
-    const b = requireBooking(db, txId);
-    requireLive(b);
-    const target = requireCounterTarget(db, targetId);
-    const skip = createSkip(b, target);
-    if (skip) throw CREATE_REFUSALS[skip]();
-    if (categoryId) requireCategory(db, categoryId);
-    const id = insertCounter(db, b, target.id, userId, "user", null);
-    if (categoryId !== null) {
-        setCategory(db, id, categoryId, "auto");
-        setCategory(db, b.id, categoryId, "auto");
-    }
-    return getTransaction(db, id);
-}
-
-/**
- * The action "Gegenbuchung anlegen" of rule `ruleId`: books the counter booking of `txId` in
- * `targetId` with the rule's category, which the booking has from the same rule already. The caller
- * has checked that the booking and the account fit (`rulecreate.ts`).
- */
-export function createCounterByRule(db: Db, txId: number, targetId: number, ruleId: number, categoryId: number | null): number {
-    const id = insertCounter(db, requireBooking(db, txId), targetId, null, "rule", ruleId);
-    if (categoryId !== null)
-        db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) SELECT id, ?, amount, 'rule', ? FROM transactions WHERE id = ?").run(categoryId, ruleId, id);
-    return id;
-}
-
-// ---------- Counter bookings that paid a payment ----------
-
-/**
- * Counter booking `counterId` paid payment `paymentId` (plans/herkunft-schritt-4b-5-6.md, B): it moves to the
- * payment's day, within its account; the balance stays as it is.
- */
-export function linkPaid(db: Db, counterId: number, paymentId: number): void {
-    insertPaidLink(db, counterId, paymentId);
-    const { day } = db.prepare("SELECT booking_date AS day FROM transactions WHERE id = ?").get(paymentId) as { day: string };
-    setBookingValues(db, counterId, { booking_date: day });
-}
+// ---------- Pairs and entries a booking leaves when it goes ----------
 
 /**
  * Takes the payment of counter booking `counterId` away. It goes back to the day of the booking it
@@ -724,130 +607,6 @@ export function unlinkPaid(db: Db, counterId: number, released: boolean): void {
         .prepare("SELECT o.booking_date AS day FROM transaction_links l JOIN transactions o ON o.id = l.to_id WHERE l.kind = 'counter' AND l.from_id = ? AND l.edited = 0")
         .get(counterId) as { day: string } | undefined;
     if (origin) setBookingValues(db, counterId, { booking_date: origin.day });
-}
-
-// ---------- Bookings of the matcher ----------
-
-/** Kind of booking of a settlement the matcher books. */
-export const SETTLE_TEXT = "Ausgleich";
-
-/**
- * Whether booking `b` can get a booking of the matcher: live, booked, not 0, without a counter
- * booking and not part of a return, in an open account with a bank balance (which stays the bank's).
- */
-function canGetEntry(db: Db, b: Booking): boolean {
-    if (b.deletedAt || b.status === "pending" || b.amount === 0 || b.counter || b.returned) return false;
-    const account = db.prepare("SELECT a.closed_on, b.has_bank_balance AS bank FROM accounts a JOIN account_balances b ON b.account_id = a.id WHERE a.id = ?").get(b.accountId) as
-        | { closed_on: string | null; bank: number }
-        | undefined;
-    return !!account?.bank && account.closed_on === null;
-}
-
-/** Kind of booking of a credit the matcher books (plans/herkunft-zuordner.md, F1 a). */
-export const CREDIT_TEXT = "Kredit";
-
-/**
- * Books what the matcher decided for booking `txId`: the opposite amount in the same account, on its
- * day, linked, with its counterparty, the kind "Kredit" or "Ausgleich" and decision `decisionId`,
- * without a category: it never counts in figures (plans/herkunft-andere-quelle.md, F4, F7). Returns
- * its id; null where the booking cannot get one (pending, linked already …).
- */
-export function insertFundingEntry(db: Db, txId: number, kind: "credit" | "settle", decisionId: number): number | null {
-    const b = readBookingsById(db, [txId])[0];
-    if (!b || !canGetEntry(db, b)) return null;
-    const entry = insertCounter(db, b, b.accountId, null, "matcher", null, { counterparty: b.counterpartyName, bookingText: kind === "credit" ? CREDIT_TEXT : SETTLE_TEXT });
-    setEntry(db, entry, decisionId);
-    return entry;
-}
-
-/** Takes away a booking of the matcher that no longer follows from its decisions; the balance stays the bank's. */
-export function removeFundingEntry(db: Db, entryId: number): void {
-    if (!db.prepare(`SELECT 1 FROM transactions t WHERE t.id = ? AND ${entryOf("t")} IS NOT NULL`).get(entryId)) return;
-    separateCounter(db, entryId);
-    deleteBookings(db, [entryId]);
-}
-
-/**
- * The user deletes or separates a booking of the matcher: its decision counts as thrown out, and the
- * booking it was for gets nothing from the matcher any more (it does not come back).
- */
-function userDropsFundingEntry(db: Db, entryId: number): void {
-    const entry = readBookingsById(db, [entryId])[0];
-    // Without the link it goes along with its booking (deleted by the user): nothing to learn
-    if (!entry || entry.entryOf === null || !entry.counter) return;
-    clearEntry(db, entryId);
-    setDecisionState(db, entry.entryOf, "rejected", [{ part: "entry", transactionId: entry.counter.transactionId }]);
-}
-
-const cleanIbanSql = (column: string) => `UPPER(REPLACE(${column}, ' ', ''))`;
-
-/** The source's day of booking `t`: the one its record came with, also once the user changed it. */
-export const RECORD_DAY = "t.record_date";
-
-/**
- * Bookings `t` that "Mit Umsatz verknüpfen" offers as the other side, and the extended search of a
- * link run takes: booked, live, without a counter booking, not 0 and not part of a linked return.
- */
-export const LINK_CANDIDATE = `t.status = 'booked' AND t.${LIVE} AND ${noCounter("t")} AND t.amount <> 0 AND ${NOT_RETURNED}`;
-
-/**
- * Bookings `txId` can be linked to, on any account including its own: opposite amount, booked,
- * without a counter booking, with `days` at most that many days before or after it by the bank's
- * day. First those where one side names the IBAN of the other's account, then by distance in days.
- */
-export function counterCandidates(db: Db, txId: number, userId: number, days?: number): Transaction[] {
-    const b = requireBooking(db, txId);
-    requireLinkable(b);
-    const day = b.recordDate;
-    const rows = readApiBookings(
-        db,
-        {
-            joins: "JOIN accounts other ON other.id = t.account_id JOIN accounts own ON own.id = ?",
-            where: `t.id <> ? AND t.amount = ? AND ${LINK_CANDIDATE} AND (? IS NULL OR abs(julianday(${RECORD_DAY}) - julianday(?)) <= ?)`,
-            order: `COALESCE(${cleanIbanSql("t.counterparty_iban")} = ${cleanIbanSql("own.iban")}, 0) OR COALESCE(${cleanIbanSql("?")} = ${cleanIbanSql("other.iban")}, 0) DESC,
-                    abs(julianday(${RECORD_DAY}) - julianday(?)), t.booking_date DESC, t.id DESC`,
-            limit: 50,
-        },
-        userId,
-        b.accountId,
-        b.id,
-        -b.amount,
-        days ?? null,
-        day,
-        days ?? null,
-        b.counterpartyIban,
-        day,
-    );
-    return toTransactions(db, rows);
-}
-
-/** Refuses a booking that cannot be linked to any other. */
-function requireLinkable(b: Booking): void {
-    requireLive(b);
-    if (b.counter) throw conflict(HAS_COUNTER, "has_counter");
-    if (b.status === "pending") throw conflict("Vorgemerkte Umsätze lassen sich erst verknüpfen, wenn sie gebucht sind.", "pending");
-    if (b.amount === 0) throw badRequest("Ein Umsatz über 0,00 € lässt sich nicht verknüpfen.");
-    if (b.returned) throw conflict("Dieser Umsatz gehört zu einer Rückbuchung.", "returned");
-}
-
-/**
- * Links two existing bookings with opposite amounts, on two accounts or on the same one. Their
- * categories stay: those are a matter of the rules. `origin`: by hand, found by MBM itself, or by
- * the action of rule `ruleId`.
- */
-export function linkBookings(db: Db, txId: number, otherId: number, origin: Exclude<CounterOrigin, "matcher">, ruleId: number | null = null): void {
-    if (txId === otherId) throw badRequest("Ein Umsatz lässt sich nicht mit sich selbst verknüpfen.");
-    const [b, other] = [requireBooking(db, txId), requireBooking(db, otherId)];
-    requireLinkable(b);
-    requireLinkable(other);
-    if (b.amount !== -other.amount) throw badRequest("Verknüpfen lassen sich nur Umsätze mit genau entgegengesetztem Betrag.");
-    insertCounterLink(db, { fromId: Math.min(b.id, other.id), toId: Math.max(b.id, other.id), created: false, origin, ruleId });
-}
-
-/** Links two bookings by hand (`linkBookings`) and answers with the first. */
-export function linkCounter(db: Db, txId: number, otherId: number): Transaction {
-    linkBookings(db, txId, otherId, "user");
-    return getTransaction(db, txId);
 }
 
 /**
@@ -887,21 +646,15 @@ export function releaseCounter(db: Db, b: Booking): void {
 }
 
 /**
- * Separates a booking from its other side. `keep` leaves both as they are, also a counter booking
- * MBM made: it is an ordinary one by hand from then on. `delete` also deletes one of the two, as
- * `deleteTransaction` does, and returns it: the counter booking MBM made, whichever side is asked,
- * or the other side of bookings linked by hand.
+ * The user deletes or separates a booking of the matcher: its decision counts as thrown out, and the
+ * booking it was for gets nothing from the matcher any more (it does not come back).
  */
-export function unlinkCounter(db: Db, txId: number, mode: "keep" | "delete"): Transaction | null {
-    const b = requireBooking(db, txId);
-    if (!b.counter) throw conflict("Dieser Umsatz hat keine Gegenbuchung.", "no_counter");
-    const side = b.counter.made === "self" ? b.id : b.counter.transactionId;
-    if (mode === "keep") {
-        userDropsFundingEntry(db, side);
-        separateCounter(db, b.id);
-        return null;
-    }
-    return deleteTransaction(db, side);
+export function userDropsFundingEntry(db: Db, entryId: number): void {
+    const entry = readBookingsById(db, [entryId])[0];
+    // Without the link it goes along with its booking (deleted by the user): nothing to learn
+    if (!entry || entry.entryOf === null || !entry.counter) return;
+    clearEntry(db, entryId);
+    setDecisionState(db, entry.entryOf, "rejected", [{ part: "entry", transactionId: entry.counter.transactionId }]);
 }
 
 // ---------- Reconcile ----------
@@ -926,220 +679,4 @@ export function reconcile(db: Db, accountId: number, date: string, counted: numb
         "adjustment",
     );
     return { difference, transactionId: tx.id };
-}
-
-// ---------- Counterparties used before ----------
-
-export function payees(db: Db, accountId?: number): { name: string; iban: string | null; uses: number }[] {
-    const rows = db
-        .prepare(
-            `SELECT counterparty_name AS name, MAX(counterparty_iban) AS iban, count(*) AS uses, MAX(booking_date) AS last
-             FROM transactions_full WHERE ${LIVE} AND counterparty_name <> '' AND source <> 'adjustment' ${accountId ? "AND account_id = ?" : ""}
-             GROUP BY counterparty_name COLLATE NOCASE ORDER BY uses DESC, last DESC LIMIT 200`,
-        )
-        .all(...(accountId ? [accountId] : [])) as { name: string; iban: string | null; uses: number }[];
-    return rows.map(({ name, iban, uses }) => ({ name, iban, uses }));
-}
-
-/**
- * The SEPA mandates of the stored bookings, one per mandate, creditor and account, most used first:
- * the counterparty their debits name most often and the days of the first and last one.
- */
-export function mandates(db: Db): Mandate[] {
-    return db
-        .prepare(
-            `SELECT t.mandate_id AS mandateId, t.creditor_id AS creditorId, t.account_id AS accountId, count(*) AS count,
-                    MIN(${RECORD_DAY}) AS first, MAX(${RECORD_DAY}) AS last,
-                    (SELECT COALESCE(NULLIF(x.ultimate_party, ''), x.counterparty_name) AS name FROM transactions_full x
-                     WHERE x.mandate_id = t.mandate_id AND x.creditor_id = t.creditor_id AND x.account_id = t.account_id AND x.${LIVE}
-                     GROUP BY name ORDER BY count(*) DESC, name LIMIT 1) AS counterparty
-             FROM transactions_full t WHERE t.mandate_id <> '' AND t.${LIVE}
-             GROUP BY t.mandate_id, t.creditor_id, t.account_id ORDER BY count DESC, last DESC LIMIT 500`,
-        )
-        .all() as Mandate[];
-}
-
-// ---------- Figures ----------
-
-const SERIES_MAX_DAYS = 730;
-
-type SeriesSpan = { from?: string; to?: string };
-
-/**
- * The last day of figures that end now: today, or the newest booking of `ids` when the bank dated it later. A transfer
- * made today is often booked for tomorrow, yet the balance of the bank holds it already. A closed account counts only
- * before the day it was closed.
- */
-export function lastDay(db: Db, ids: number[], today = todayIso()): string {
-    if (!ids.length) return today;
-    const newest = (
-        db
-            .prepare(
-                `SELECT MAX(t.booking_date) AS d FROM transactions t JOIN accounts a ON a.id = t.account_id
-                 WHERE t.account_id IN (${ids.map(() => "?").join(",")}) AND t.${LIVE} AND (a.closed_on IS NULL OR t.booking_date < a.closed_on)`,
-            )
-            .get(...ids) as { d: string | null }
-    ).d;
-    return newest && newest > today ? newest : today;
-}
-
-/**
- * First and last day of a series: the last `days` days, the days of `range` ("all" from the first booking) or a span
- * from the search (open start from the first booking, at most 730 days). What ends today runs on to the newest
- * booking (`lastDay`), so that its last day has the balance of the bank. Undefined when the span is empty.
- */
-function seriesBounds(db: Db, ids: number[], days: number, range: TxRange | undefined, today: string, span?: SeriesSpan): { from: string; to: string } | undefined {
-    const firstBooking = () => {
-        const first = ids.length
-            ? (db.prepare(`SELECT MIN(booking_date) AS d FROM transactions WHERE account_id IN (${ids.map(() => "?").join(",")}) AND ${LIVE}`).get(...ids) as { d: string | null }).d
-            : null;
-        return first && first < today ? first : addDaysIso(today, -29);
-    };
-    const last = lastDay(db, ids, today);
-    if (span && (span.from || span.to)) {
-        const to = span.to && span.to < last ? span.to : last;
-        let from = span.from ?? firstBooking();
-        if (from < addDaysIso(to, -(SERIES_MAX_DAYS - 1))) from = addDaysIso(to, -(SERIES_MAX_DAYS - 1));
-        return from > to ? undefined : { from, to };
-    }
-    if (range) {
-        const b = rangeBounds(range, today);
-        return { from: b.from ?? firstBooking(), to: b.to ?? last };
-    }
-    return { from: addDaysIso(today, -(days - 1)), to: last };
-}
-
-/**
- * Daily end-of-day balance over the last `days` days, or over `range` when given. A closed account
- * counts until the day before it was closed; with closed accounts alone the series ends there.
- */
-export function balanceSeries(db: Db, scope: AccountScope, days: number, range?: TxRange, today = todayIso(), span?: SeriesSpan): { date: string; balance: number }[] {
-    const ids = accountsInScope(db, scope);
-    const bounds = seriesBounds(db, ids, days, range, today, span);
-    if (!bounds) return [];
-    const accounts = ids.map((id) => getAccount(db, id));
-    const closed = accounts.filter((a) => a.closedOn !== null);
-    const { from } = bounds;
-    let { to } = bounds;
-    if (closed.length && closed.length === accounts.length) {
-        const last = addDaysIso(closed.map((a) => a.closedOn!).sort().at(-1)!, -1);
-        if (last < to) to = last;
-    }
-    const current = accounts.reduce((s, a) => s + (a.closedOn === null ? a.balance : 0), 0);
-    // Bookings after a day lower the balance of that day when going backwards
-    const deltas = new Map<string, number>();
-    if (ids.length) {
-        const rows = db
-            .prepare(
-                `SELECT t.booking_date AS d, SUM(t.amount) AS s FROM transactions t JOIN accounts a ON a.id = t.account_id
-                 WHERE t.account_id IN (${ids.map(() => "?").join(",")}) AND t.${LIVE} AND t.booking_date > ? AND (a.closed_on IS NULL OR t.booking_date < a.closed_on) GROUP BY t.booking_date`,
-            )
-            .all(...ids, from) as { d: string; s: number }[];
-        for (const r of rows) deltas.set(r.d, r.s);
-    }
-    // On the day it was closed, a closed account leaves with the balance of the day before
-    for (const a of closed) {
-        if (a.closedOn! <= from) continue;
-        deltas.set(a.closedOn!, (deltas.get(a.closedOn!) ?? 0) - balanceAt(db, a.id, addDaysIso(a.closedOn!, -1)));
-    }
-    let later = 0;
-    for (const [d, s] of deltas) if (d > to) later += s;
-    const points: { date: string; balance: number }[] = [];
-    let balance = current - later;
-    for (let date = to; date >= from; date = addDaysIso(date, -1)) {
-        points.push({ date, balance });
-        balance -= deltas.get(date) ?? 0;
-    }
-    return points.reverse();
-}
-
-/**
- * Income and expenses of the bookings of `ids` between `from` and `to` as they count in figures: per share (a split
- * booking counts with each share in its category), without returns, bookings of the matcher and excluded categories
- * such as own transfers.
- * `filter` narrows them like the list: only the shares in the picked categories (which then count even if excluded),
- * or only bookings in or out. Its arguments follow those of `ids`, `from` and `to`.
- */
-function flowQuery(db: Db, ids: number[], select: string, tail = "", filter: FlowFilter = {}): { sql: string; args: number[] } {
-    const where: string[] = [];
-    const args: number[] = [];
-    if (filter.category && filter.category !== "all") {
-        const picked = pickedCategories(db, filter.category);
-        const parts: string[] = [];
-        if (picked.ids.length) parts.push(`tc.category_id IN (${picked.ids.map(() => "?").join(",")})`);
-        if (picked.none) parts.push("tc.category_id IS NULL");
-        where.push(parts.length ? `(${parts.join(" OR ")})` : "0");
-        args.push(...picked.ids);
-    } else {
-        where.push(REPORTABLE_SHARE);
-    }
-    if (filter.dir === "in") where.push("t.amount > 0");
-    if (filter.dir === "out") where.push("t.amount < 0");
-    const sql = `SELECT ${select},
-                COALESCE(SUM(CASE WHEN COALESCE(tc.amount, t.amount) > 0 THEN COALESCE(tc.amount, t.amount) END), 0) AS income,
-                COALESCE(SUM(CASE WHEN COALESCE(tc.amount, t.amount) < 0 THEN COALESCE(tc.amount, t.amount) END), 0) AS expenses
-            FROM transactions t
-            LEFT JOIN transaction_categories tc ON tc.transaction_id = t.id
-            WHERE t.account_id IN (${ids.map(() => "?").join(",")}) AND t.booking_date BETWEEN ? AND ?
-              AND t.${LIVE}
-              AND ${NOT_RETURNED}
-              AND ${notEntry("t")}
-              AND ${where.join(" AND ")}
-            ${tail}`;
-    return { sql, args };
-}
-
-/** What narrows the income and expenses of a flow series, as the filters of the list do. */
-export interface FlowFilter {
-    category?: string;
-    dir?: "all" | "in" | "out";
-}
-
-/** The last day of a period of the figures: one that ends today runs on to the newest booking, as the list does. */
-const statsEnd = (db: Db, ids: number[], to: string, today: string): string => (to === today ? lastDay(db, ids, today) : to);
-
-export function cashflow(db: Db, scope: AccountScope, from: string, to: string, today = todayIso()): { income: number; expenses: number; count: number } {
-    const ids = accountsInScope(db, scope);
-    if (!ids.length) return { income: 0, expenses: 0, count: 0 };
-    const q = flowQuery(db, ids, "count(DISTINCT t.id) AS count");
-    return db.prepare(q.sql).get(...ids, from, statsEnd(db, ids, to, today), ...q.args) as { income: number; expenses: number; count: number };
-}
-
-/** Income and expenses per day over the days of the balance series, as the cashflow counts them or narrowed by `filter`; every day has a point. */
-export function flowSeries(
-    db: Db,
-    scope: AccountScope,
-    days: number,
-    range?: TxRange,
-    today = todayIso(),
-    span?: SeriesSpan,
-    filter?: FlowFilter,
-): { date: string; income: number; expenses: number }[] {
-    const ids = accountsInScope(db, scope);
-    const bounds = seriesBounds(db, ids, days, range, today, span);
-    if (!bounds) return [];
-    const byDay = new Map<string, { income: number; expenses: number }>();
-    if (ids.length) {
-        const q = flowQuery(db, ids, "t.booking_date AS d", "GROUP BY t.booking_date", filter);
-        const rows = db.prepare(q.sql).all(...ids, bounds.from, bounds.to, ...q.args) as { d: string; income: number; expenses: number }[];
-        for (const r of rows) byDay.set(r.d, { income: r.income, expenses: r.expenses });
-    }
-    const points: { date: string; income: number; expenses: number }[] = [];
-    for (let date = bounds.from; date <= bounds.to; date = addDaysIso(date, 1)) points.push({ date, ...(byDay.get(date) ?? { income: 0, expenses: 0 }) });
-    return points;
-}
-
-export function categorySums(db: Db, scope: AccountScope, from: string, to: string, today = todayIso()): { categoryId: number | null; amount: number; count: number }[] {
-    const ids = accountsInScope(db, scope);
-    if (!ids.length) return [];
-    const end = statsEnd(db, ids, to, today);
-    return db
-        .prepare(
-            `SELECT tc.category_id AS categoryId, SUM(COALESCE(tc.amount, t.amount)) AS amount, count(*) AS count
-             FROM transactions t LEFT JOIN transaction_categories tc ON tc.transaction_id = t.id
-             WHERE t.account_id IN (${ids.map(() => "?").join(",")}) AND t.booking_date BETWEEN ? AND ? AND t.${LIVE}
-               AND ${NOT_RETURNED} AND ${notEntry("t")}
-             GROUP BY tc.category_id`,
-        )
-        .all(...ids, from, end) as { categoryId: number | null; amount: number; count: number }[];
 }

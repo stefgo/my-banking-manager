@@ -1,13 +1,19 @@
-export class HttpError extends Error {
-    constructor(
-        readonly status: number,
-        readonly code: string,
-        message: string,
-    ) {
-        super(message);
-    }
-}
+import type { AppError, ErrorKind } from "../errors.js";
 
-export const notFound = (what = "Eintrag"): HttpError => new HttpError(404, "not_found", `${what} nicht gefunden`);
-export const badRequest = (message: string, code = "invalid"): HttpError => new HttpError(400, code, message);
-export const conflict = (message: string, code = "conflict"): HttpError => new HttpError(409, code, message);
+/** The HTTP status of each kind of refusal; the only place that maps them. */
+const STATUS: Record<ErrorKind, number> = {
+    invalid: 400,
+    unauthorized: 401,
+    forbidden: 403,
+    not_found: 404,
+    conflict: 409,
+    unprocessable: 422,
+    locked: 423,
+    too_many: 429,
+    internal: 500,
+    bank: 502,
+    unavailable: 503,
+    timeout: 504,
+};
+
+export const httpStatus = (e: AppError): number => STATUS[e.kind];

@@ -1,5 +1,6 @@
 import type { WebSocket } from "ws";
 import { ClientEvent, type ServerEvent, type Topic } from "@mbm/shared";
+import type { Notifier } from "../notify.js";
 
 interface Client {
     socket: WebSocket;
@@ -25,7 +26,7 @@ export const CLOSE_LOCKED = 4423;
 const MAX_MISSED_PINGS = 2;
 
 /** The open WebSocket connections and who they belong to. */
-export class EventHub {
+export class EventHub implements Notifier {
     private readonly clients = new Set<Client>();
     private readonly changeListeners = new Set<() => void>();
     private readonly activeListeners = new Set<(deviceId: number) => void>();

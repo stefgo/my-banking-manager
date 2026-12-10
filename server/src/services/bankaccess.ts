@@ -1,9 +1,9 @@
 // Bank accesses: connections (shared), logins (per user, sealed with the user key), and taking
 // over accounts. The bank directory is in bankdirectory.ts.
 
-import type { BankConnection, BankConnectionKind, BankLogin, ConnectorAccount, ConnectorLogin, FintsBank, Psd2Bank, Psd2Credentials, Psd2Login } from "@mbm/shared";
+import type { BankConnection, BankConnectionKind, BankLogin, ConnectorAccount, ConnectorAccountCapabilities, ConnectorAccountRef, ConnectorLogin, ConnectorOutcome, FintsBank, Psd2Bank, Psd2Credentials, Psd2Login } from "@mbm/shared";
 import type { Db } from "../db/database.js";
-import { HttpError, notFound } from "../http/errors.js";
+import { AppError, notFound } from "../errors.js";
 import { deleteAccount, isOpen, nextPosition, requireAccount, requireGroup } from "./accounts.js";
 import { openForUser, sealForUser } from "./userkey.js";
 import { clearOrders } from "./orders.js";
@@ -171,13 +171,13 @@ export const isPsd2 = (c: Connection): c is Extract<Connection, { kind: "psd2" }
 
 /** The bank of a PSD2 access as the connector needs it; refuses a FinTS access. */
 export function psd2Bank(c: Connection): Psd2Bank {
-    if (c.kind !== "psd2") throw new HttpError(409, "not_psd2", "Dieser Bankzugang läuft über FinTS, nicht über PSD2.");
+    if (c.kind !== "psd2") throw new AppError("conflict", "not_psd2", "Dieser Bankzugang läuft über FinTS, nicht über PSD2.");
     return c.psd2;
 }
 
 /** The bank of a FinTS access as the connector needs it; refuses a PSD2 access. */
 export function fintsBank(c: Connection): { blz: string; url: string } {
-    if (c.kind !== "fints") throw new HttpError(409, "not_fints", "Dieser Bankzugang läuft über PSD2 (Enable Banking), nicht über FinTS.");
+    if (c.kind !== "fints") throw new AppError("conflict", "not_fints", "Dieser Bankzugang läuft über PSD2 (Enable Banking), nicht über FinTS.");
     return { blz: c.fints.blz, url: c.fints.fintsUrl };
 }
 
@@ -201,7 +201,7 @@ const psd2Hint = (applicationId: string): string => `App ••••${applicati
  */
 export function setPsd2Login(db: Db, connectionId: number, userId: number, userKey: Buffer, creds: Psd2Credentials): LoginRow {
     const conn = requireConnection(db, connectionId);
-    if (!isPsd2(conn)) throw new HttpError(409, "not_psd2", "Dieser Bankzugang läuft über FinTS.");
+    if (!isPsd2(conn)) throw new AppError("conflict", "not_psd2", "Dieser Bankzugang läuft über FinTS.");
     let row = findLogin(db, connectionId, userId);
     if (!row) {
         db.prepare("INSERT INTO bank_logins (connection_id, user_id, login_hint, created_at) VALUES (?, ?, ?, ?)").run(connectionId, userId, psd2Hint(creds.applicationId), nowIso());
@@ -219,7 +219,7 @@ export function setPsd2Login(db: Db, connectionId: number, userId: number, userK
 }
 
 export function readPsd2Credentials(row: LoginRow, userKey: Buffer): Psd2Credentials {
-    const lost = () => new HttpError(409, "credentials_lost", "Bitte Application-ID und Schlüssel für diesen Bankzugang neu eingeben.");
+    const lost = () => new AppError("conflict", "credentials_lost", "Bitte Application-ID und Schlüssel für diesen Bankzugang neu eingeben.");
     if (!row.sealed_credentials) throw lost();
     try {
         const c = JSON.parse(openForUser(userKey, row.sealed_credentials, credAad(row.id))) as Partial<Psd2Credentials>;
@@ -311,7 +311,7 @@ function toOffline(db: Db, accountId: number): void {
  */
 export function detachAccount(db: Db, accountId: number, mode: "keep" | "delete"): { name: string; connectionName: string } {
     const row = requireAccount(db, accountId);
-    if (row.connection_id === null || row.external_id === null) throw new HttpError(409, "not_bank_account", "Das Konto gehört zu keinem Bankzugang.");
+    if (row.connection_id === null || row.external_id === null) throw new AppError("conflict", "not_bank_account", "Das Konto gehört zu keinem Bankzugang.");
     const conn = requireConnection(db, row.connection_id);
     ignoreAccount(db, conn.id, row.external_id);
     toOffline(db, accountId);
@@ -326,7 +326,7 @@ export function findLogin(db: Db, connectionId: number, userId: number): LoginRo
 export function requireLogin(db: Db, connectionId: number, userId: number): LoginRow {
     requireConnection(db, connectionId);
     const row = findLogin(db, connectionId, userId);
-    if (!row) throw new HttpError(404, "no_login", "Du hast für diesen Bankzugang noch keine eigene Anmeldung.");
+    if (!row) throw new AppError("not_found", "no_login", "Du hast für diesen Bankzugang noch keine eigene Anmeldung.");
     return row;
 }
 
@@ -351,11 +351,11 @@ export function setLogin(db: Db, connectionId: number, userId: number, userKey: 
 }
 
 export function readCredentials(row: LoginRow, userKey: Buffer): Credentials {
-    if (!row.sealed_credentials) throw new HttpError(409, "credentials_lost", "Bitte Anmeldename und PIN für diesen Bankzugang neu eingeben.");
+    if (!row.sealed_credentials) throw new AppError("conflict", "credentials_lost", "Bitte Anmeldename und PIN für diesen Bankzugang neu eingeben.");
     try {
         return JSON.parse(openForUser(userKey, row.sealed_credentials, credAad(row.id))) as Credentials;
     } catch {
-        throw new HttpError(409, "credentials_lost", "Bitte Anmeldename und PIN für diesen Bankzugang neu eingeben.");
+        throw new AppError("conflict", "credentials_lost", "Bitte Anmeldename und PIN für diesen Bankzugang neu eingeben.");
     }
 }
 
@@ -367,7 +367,7 @@ export function writeCredentials(db: Db, row: LoginRow, userKey: Buffer, creds: 
 export function connectorLogin(row: LoginRow, userKey: Buffer, pin?: string): ConnectorLogin {
     const creds = readCredentials(row, userKey);
     const usePin = pin ?? creds.pin;
-    if (!usePin) throw new HttpError(409, "pin_required", "Bitte die PIN eingeben.");
+    if (!usePin) throw new AppError("conflict", "pin_required", "Bitte die PIN eingeben.");
     return {
         userId: creds.loginName,
         customerId: creds.customerId || undefined,
@@ -394,6 +394,36 @@ export function saveConnectorState(db: Db, loginId: number, userKey: Buffer, sta
 
 export function setLoginStatus(db: Db, loginId: number, status: BankLogin["status"], error: string | null = null): void {
     db.prepare("UPDATE bank_logins SET status = ?, last_error = ? WHERE id = ?").run(status, error, loginId);
+}
+
+/**
+ * A finished call to the connector: stores the state it returned for the login and gives its
+ * data. A "confirm" where the step knows none is an error; an approval is the caller's to follow.
+ */
+export function takeOutcome<T>(db: Db, loginId: number, userKey: Buffer, out: Exclude<ConnectorOutcome<T>, { status: "approval" }>): T {
+    if (out.status === "confirm") throw new AppError("bank", "connector_error", "Der Konnektor wartet unerwartet auf eine Bestätigung.");
+    saveConnectorState(db, loginId, userKey, out.state);
+    return out.data;
+}
+
+/**
+ * What a connector error tells about the login of a setup step: a wrong PIN (or, for PSD2, a
+ * refused application or key), an ended approval, a refusal of the bank. True when its status changed.
+ */
+export function markLoginAfterError(db: Db, loginId: number, e: { code: string; message: string }, psd2: boolean): boolean {
+    switch (e.code) {
+        case "pin_wrong":
+            setLoginStatus(db, loginId, "pin_wrong", psd2 ? "Application-ID oder Schlüssel abgelehnt" : "PIN abgelehnt");
+            return true;
+        case "consent_expired":
+            setLoginStatus(db, loginId, "consent_needed", e.message.slice(0, 300));
+            return true;
+        case "bank_error":
+            setLoginStatus(db, loginId, "error", e.message.slice(0, 300));
+            return true;
+        default:
+            return false;
+    }
 }
 
 // ---------- Taking over accounts ----------
@@ -433,7 +463,7 @@ export function takeOverAccount(
     let accountId = accountIdOf(db, connectionId, acc.externalId);
     const created = accountId === null;
     if (accountId === null) {
-        if (!isSupportedKind(acc.kind)) throw new HttpError(422, "not_supported", `„${acc.name}“ kann MBM noch nicht übernehmen.`);
+        if (!isSupportedKind(acc.kind)) throw new AppError("unprocessable", "not_supported", `„${acc.name}“ kann MBM noch nicht übernehmen.`);
         if (choice.groupId !== null) requireGroup(db, choice.groupId);
         const conn = requireConnection(db, connectionId);
         accountId = Number(
@@ -468,4 +498,112 @@ export function takeOverAccount(
          ON CONFLICT (login_id, account_id) DO UPDATE SET account_ref = excluded.account_ref, allowed_operations = excluded.allowed_operations, last_seen_at = excluded.last_seen_at, missing_since = NULL, consent_id = excluded.consent_id`,
     ).run(loginId, accountId, ref, JSON.stringify(acc.capabilities), nowIso(), consentId(db, loginId, acc.consentUntil));
     return { accountId, created };
+}
+
+// ---------- What a fetch and a transfer reach ----------
+
+/** The accounts the login has, with how the bank names them; missing and closed ones included. */
+export function linkedAccounts(db: Db, loginId: number): { accountId: number; externalId: string }[] {
+    return db
+        .prepare("SELECT bla.account_id AS accountId, a.external_id AS externalId FROM bank_login_accounts bla JOIN accounts a ON a.id = bla.account_id WHERE bla.login_id = ?")
+        .all(loginId) as { accountId: number; externalId: string }[];
+}
+
+/** The accounts of the login a fetch covers: listed by the bank and not closed. */
+export function fetchableAccountIds(db: Db, loginId: number): number[] {
+    return (db.prepare("SELECT bla.account_id FROM bank_login_accounts bla JOIN accounts a ON a.id = bla.account_id WHERE bla.login_id = ? AND bla.missing_since IS NULL AND a.closed_on IS NULL ORDER BY bla.account_id").all(loginId) as { account_id: number }[]).map(
+        (r) => r.account_id,
+    );
+}
+
+/** The own login of the user for the account, if there is one. */
+export function loginOfAccount(db: Db, accountId: number, userId: number): LoginRow | undefined {
+    return db.prepare(`SELECT ${LOGIN_COLUMNS} FROM bank_login_accounts bla JOIN bank_logins l ON l.id = bla.login_id WHERE bla.account_id = ? AND l.user_id = ?`).get(accountId, userId) as LoginRow | undefined;
+}
+
+/** The name of the bank access of the account; undefined for an offline account. */
+export function connectionNameOf(db: Db, accountId: number): string | undefined {
+    return (db.prepare("SELECT c.name FROM accounts a JOIN bank_connections c ON c.id = a.connection_id WHERE a.id = ?").get(accountId) as { name: string } | undefined)?.name;
+}
+
+/** The logins of the user a fetch of all can use: with a TAN method, or a PSD2 approval. */
+export function fetchableLogins(db: Db, userId: number): LoginRow[] {
+    return db
+        .prepare(
+            `SELECT ${LOGIN_COLUMNS} FROM bank_logins l JOIN bank_connections c ON c.id = l.connection_id
+             WHERE l.user_id = ? AND l.status != 'credentials_lost'
+               AND (l.tan_method IS NOT NULL OR (c.connector = 'psd2' AND EXISTS (SELECT 1 FROM bank_consents bc WHERE bc.login_id = l.id)))
+             ORDER BY l.id`,
+        )
+        .all(userId) as LoginRow[];
+}
+
+/** What a fetch needs of an account of the login; undefined when the login does not have it. */
+export interface FetchTarget {
+    kind: string;
+    ref: ConnectorAccountRef;
+    caps: ConnectorAccount["capabilities"];
+    /** PSD2: end of the approval of this account. */
+    consentUntil: string | null;
+}
+
+export function fetchTarget(db: Db, loginId: number, accountId: number): FetchTarget | undefined {
+    const row = db
+        .prepare(
+            "SELECT a.kind, bla.account_ref, bla.allowed_operations, bc.valid_until AS consent_until FROM accounts a JOIN bank_login_accounts bla ON bla.account_id = a.id LEFT JOIN bank_consents bc ON bc.id = bla.consent_id WHERE a.id = ? AND bla.login_id = ?",
+        )
+        .get(accountId, loginId) as { kind: string; account_ref: string; allowed_operations: string; consent_until: string | null } | undefined;
+    if (!row) return undefined;
+    return { kind: row.kind, ref: JSON.parse(row.account_ref) as ConnectorAccountRef, caps: JSON.parse(row.allowed_operations) as ConnectorAccount["capabilities"], consentUntil: row.consent_until };
+}
+
+/** The bank no longer lists the account: since when, kept from the first time. */
+export function markMissing(db: Db, loginId: number, accountId: number, now: string): void {
+    db.prepare("UPDATE bank_login_accounts SET missing_since = COALESCE(missing_since, ?) WHERE login_id = ? AND account_id = ?").run(now, loginId, accountId);
+}
+
+/** A fetch of the login went through. One for the orders alone fetched no bookings: the time of the last fetch stays. */
+export function markLoginFetched(db: Db, loginId: number, ordersOnly: boolean, now: string): void {
+    if (ordersOnly) db.prepare("UPDATE bank_logins SET status = 'ready', last_error = NULL WHERE id = ?").run(loginId);
+    else db.prepare("UPDATE bank_logins SET last_sync_at = ?, status = 'ready', last_error = NULL WHERE id = ?").run(now, loginId);
+}
+
+/** What the bank allows for the account through the login; empty when it does not have it. */
+export function accountCapabilities(db: Db, loginId: number, accountId: number): Partial<ConnectorAccountCapabilities> {
+    const row = db.prepare("SELECT allowed_operations FROM bank_login_accounts WHERE login_id = ? AND account_id = ?").get(loginId, accountId) as { allowed_operations: string } | undefined;
+    return row ? (JSON.parse(row.allowed_operations) as Partial<ConnectorAccountCapabilities>) : {};
+}
+
+/** An account the user reaches with an own login, with what the bank allows there. */
+export interface ReachableAccount {
+    id: number;
+    name: string;
+    iban: string | null;
+    connectionName: string;
+    caps: Partial<ConnectorAccountCapabilities>;
+    savePin: boolean;
+}
+
+/** The open accounts the user reaches with an own login that has a TAN method. */
+export function reachableAccounts(db: Db, userId: number): ReachableAccount[] {
+    const rows = db
+        .prepare(
+            `SELECT a.id, a.name, a.iban, c.name AS connection_name, bla.allowed_operations, l.save_pin
+             FROM bank_login_accounts bla
+             JOIN bank_logins l ON l.id = bla.login_id
+             JOIN accounts a ON a.id = bla.account_id
+             JOIN bank_connections c ON c.id = a.connection_id
+             WHERE l.user_id = ? AND bla.missing_since IS NULL AND l.tan_method IS NOT NULL AND l.status != 'credentials_lost'
+               AND a.closed_on IS NULL
+             ORDER BY a.hidden, a.name COLLATE NOCASE, a.id`,
+        )
+        .all(userId) as { id: number; name: string; iban: string | null; connection_name: string; allowed_operations: string; save_pin: number }[];
+    return rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        iban: r.iban,
+        connectionName: r.connection_name,
+        caps: JSON.parse(r.allowed_operations) as Partial<ConnectorAccountCapabilities>,
+        savePin: r.save_pin === 1,
+    }));
 }

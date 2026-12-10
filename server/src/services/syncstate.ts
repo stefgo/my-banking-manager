@@ -42,3 +42,20 @@ export function markOrdersFetched(db: Db, accountId: number, at: string): void {
 export function forgetOrdersFetched(db: Db, accountId: number): void {
     db.prepare("UPDATE account_sync_state SET orders_fetched_at = NULL WHERE account_id = ?").run(accountId);
 }
+
+// ---------- What the bank delivered ----------
+
+/** The newest day the bank booked, as it sent it; deleted bookings included: it is about what the bank delivered. */
+export function newestBankDay(db: Db, accountId: number): string | null {
+    return (db.prepare("SELECT MAX(record_date) AS d FROM transactions_full WHERE account_id = ? AND source = 'bank' AND status = 'booked'").get(accountId) as { d: string | null }).d;
+}
+
+/** The oldest day the bank booked, as it sent it. */
+export function oldestBankDay(db: Db, accountId: number): string | null {
+    return (db.prepare("SELECT MIN(record_date) AS d FROM transactions_full WHERE account_id = ? AND source = 'bank' AND status = 'booked'").get(accountId) as { d: string | null }).d;
+}
+
+/** Whether the account ever had a balance of the bank. */
+export function hasBalances(db: Db, accountId: number): boolean {
+    return !!db.prepare("SELECT 1 FROM balance_points WHERE account_id = ? LIMIT 1").get(accountId);
+}

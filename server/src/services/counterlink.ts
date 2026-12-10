@@ -10,12 +10,13 @@
 import { createHash } from "node:crypto";
 import { type AccountScope, type CounterLinkPair, type CounterLinkPreview, type CounterLinkSide, type CounterLinkSummary } from "@mbm/shared";
 import type { Db } from "../db/database.js";
-import { badRequest, conflict } from "../http/errors.js";
+import { badRequest, conflict } from "../errors.js";
 import { accountsInScope } from "./accounts.js";
 import { cleanIban } from "./returns.js";
 import { readBookings } from "./bookingview.js";
 import { noCounter } from "./linkstore.js";
-import { RECORD_DAY, LINK_CANDIDATE, linkBookings, LIVE, NOT_RETURNED } from "./transactions.js";
+import { linkCandidate, live, notReturned, recordDay } from "./bookingsql.js";
+import { linkBookings } from "./counters.js";
 
 export type LinkFeature = "reference" | "iban" | "amount";
 
@@ -209,7 +210,7 @@ export function findPairs(bookings: readonly LinkBooking[]): LinkResult {
  * bank's day, as "Mit Umsatz verknüpfen" offers them; none with a booking of `taken`.
  */
 export function extendedPairs(db: Db, days: number, taken: ReadonlySet<number>): LinkPair[] {
-    const rows = db.prepare(`SELECT t.id, t.account_id, t.amount, ${RECORD_DAY} AS date FROM transactions_full t WHERE ${LINK_CANDIDATE} ORDER BY t.id`).all() as {
+    const rows = db.prepare(`SELECT t.id, t.account_id, t.amount, ${recordDay("t")} AS date FROM transactions_full t WHERE ${linkCandidate("t")} ORDER BY t.id`).all() as {
         id: number;
         account_id: number;
         amount: number;
@@ -253,8 +254,8 @@ export function linkableBookings(db: Db, amounts?: readonly number[]): LinkBooki
         {
             columns: "a.iban AS accountIban",
             joins: "JOIN accounts a ON a.id = t.account_id",
-            where: `${noCounter("t")} AND t.status = 'booked' AND t.amount <> 0 AND t.${LIVE} AND t.is_return = 0
-                AND t.source <> 'adjustment' AND ${NOT_RETURNED}
+            where: `${noCounter("t")} AND t.status = 'booked' AND t.amount <> 0 AND ${live("t")} AND t.is_return = 0
+                AND t.source <> 'adjustment' AND ${notReturned("t")}
                 ${amounts ? "AND abs(t.amount) IN (SELECT value FROM json_each(?))" : ""}`,
         },
         ...(amounts ? [JSON.stringify(amounts)] : []),
@@ -294,7 +295,7 @@ export function counterLinkSummary(db: Db): CounterLinkSummary {
                     COALESCE(SUM(l.created AND t.account_id = o.account_id), 0) AS settled,
                     COALESCE(SUM(l.origin IN ('auto', 'rule') AND NOT l.created), 0) AS auto, count(*) AS total
              FROM transaction_links l JOIN transactions t ON t.id = min(l.from_id, l.to_id) JOIN transactions o ON o.id = max(l.from_id, l.to_id)
-             WHERE l.kind = 'counter' AND t.${LIVE}`,
+             WHERE l.kind = 'counter' AND ${live("t")}`,
         )
         .get() as { created: number; settled: number; auto: number; total: number };
     return { auto: row.auto, created: row.created, settled: row.settled, manual: row.total - row.auto - row.created - row.settled };

@@ -4,7 +4,7 @@
 // matcher takes such a payment as paid by the debit.
 
 import { ConnectorTransaction, type FundingOverview, type FundingSourcesResponse, type Rule, type RulePreview, type RuleTestResult, type Transaction, type TransactionList } from "@mbm/shared";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
 import { createConnection } from "./services/bankaccess.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
@@ -57,6 +57,10 @@ const counterIn = async () => (await all()).find((x) => x.accountId === wallet &
 const byName = async (name: string, accountId = wallet) => (await all()).filter((x) => x.accountId === accountId && x.counterpartyName === name);
 
 beforeEach(async () => {
+    // Only the clock is faked: a fetch links counter bookings of the last PAID_CATCH_UP_DAYS only,
+    // so "today" stays shortly after the bookings of November 2026
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 25, 12));
     t = await createTestApp();
     ({ api } = await setUpSignedIn(t));
     giro = bankAccount("Giro", false);
@@ -65,6 +69,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
     await t.close();
+    vi.useRealTimers();
 });
 
 describe("a fetch gives the counter booking its payment", () => {

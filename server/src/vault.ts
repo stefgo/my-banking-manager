@@ -10,7 +10,7 @@ import { KeyStore, NameTakenError, STRONG_KDF, WrongSecretError, type KdfParams,
 import { FieldCipher } from "./crypto/secrets.js";
 import { migrate, openDatabase, type Db } from "./db/database.js";
 import { seedDefaults, type SeedOptions } from "./db/seed.js";
-import { conflict, HttpError } from "./http/errors.js";
+import { conflict, AppError } from "./errors.js";
 
 /** The first user of a fresh database; the key store is written before the database exists. */
 const FIRST_USER_ID = 1;
@@ -67,7 +67,7 @@ export class Vault {
     }
 
     private get unlocked(): Opened {
-        if (!this.opened) throw new HttpError(423, "locked", "Der Server ist gesperrt.");
+        if (!this.opened) throw new AppError("locked", "locked", "Der Server ist gesperrt.");
         return this.opened;
     }
 
@@ -166,8 +166,8 @@ export class Vault {
      */
     setup(name: string, password: string, seed: SeedOptions, createFirstUser: (db: Db) => number): Promise<string> {
         return this.exclusive(async () => {
-            if (this.keystore.exists()) throw new HttpError(409, "already_set_up", "MBM ist bereits eingerichtet.");
-            if (existsSync(this.dbFile)) throw new HttpError(409, "database_exists", "Im Datenverzeichnis liegt schon eine Datenbank ohne Schlüssel.");
+            if (this.keystore.exists()) throw new AppError("conflict", "already_set_up", "MBM ist bereits eingerichtet.");
+            if (existsSync(this.dbFile)) throw new AppError("conflict", "database_exists", "Im Datenverzeichnis liegt schon eine Datenbank ohne Schlüssel.");
             const { dataKey, recoveryKey } = await this.keystore.create({ userId: FIRST_USER_ID, name, password });
             let opened: Opened | null = null;
             try {
@@ -193,7 +193,7 @@ export class Vault {
      */
     attempt<T>(who: UserRef, password: string, fn: (a: Attempt) => { keep: boolean; value: T }): Promise<T> {
         return this.exclusive(async () => {
-            if (!this.keystore.exists()) throw new HttpError(409, "not_set_up", "MBM ist noch nicht eingerichtet.");
+            if (!this.keystore.exists()) throw new AppError("conflict", "not_set_up", "MBM ist noch nicht eingerichtet.");
             const { dataKey, userId } = await this.keystore.unlockWithPassword(who, password);
             if (this.opened) {
                 dataKey.fill(0);
@@ -233,7 +233,7 @@ export class Vault {
     /** True when this is the current recovery key. Opens nothing. */
     checkRecoveryKey(recoveryKey: string): Promise<boolean> {
         return this.exclusive(async () => {
-            if (!this.keystore.exists()) throw new HttpError(409, "not_set_up", "MBM ist noch nicht eingerichtet.");
+            if (!this.keystore.exists()) throw new AppError("conflict", "not_set_up", "MBM ist noch nicht eingerichtet.");
             try {
                 (await this.keystore.unlockWithRecoveryKey(recoveryKey)).fill(0);
                 return true;
@@ -256,12 +256,12 @@ export class Vault {
         then?: (db: Db, user: U) => void,
     ): Promise<U> {
         return this.exclusive(async () => {
-            if (!this.keystore.exists()) throw new HttpError(409, "not_set_up", "MBM ist noch nicht eingerichtet.");
+            if (!this.keystore.exists()) throw new AppError("conflict", "not_set_up", "MBM ist noch nicht eingerichtet.");
             let dataKey: Buffer;
             try {
                 dataKey = await this.keystore.unlockWithRecoveryKey(recoveryKey);
             } catch (err) {
-                if (err instanceof WrongSecretError) throw new HttpError(401, "wrong_secret", "Der Wiederherstellungsschlüssel stimmt nicht.");
+                if (err instanceof WrongSecretError) throw new AppError("unauthorized", "wrong_secret", "Der Wiederherstellungsschlüssel stimmt nicht.");
                 throw err;
             }
             const fresh = this.opened ? null : await this.open(dataKey);
@@ -273,7 +273,7 @@ export class Vault {
             }
             try {
                 const user = findUser(opened.db);
-                if (!user) throw new HttpError(404, "not_found", "Diesen Benutzer gibt es nicht.");
+                if (!user) throw new AppError("not_found", "not_found", "Diesen Benutzer gibt es nicht.");
                 await Vault.withKeyCopy(opened.dataKey, (key) => this.keystore.setUser(key, user.id, user.name, password));
                 then?.(opened.db, user);
                 if (fresh) {

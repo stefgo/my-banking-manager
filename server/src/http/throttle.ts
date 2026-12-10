@@ -1,6 +1,6 @@
 // Throttling of failed sign-ins per key (client address and name). Lives in memory only.
 
-import { HttpError } from "./errors.js";
+import { AppError } from "../errors.js";
 
 /** Failures before waiting starts. */
 export const MAX_FAILURES = 5;
@@ -43,10 +43,10 @@ export class Throttle {
         let e = this.entries.get(key);
         if (e && e.until > now) {
             const seconds = Math.ceil((e.until - now) / 1000);
-            throw new HttpError(429, "throttled", `Zu viele Fehlversuche. Bitte in ${seconds} Sekunden noch einmal.`);
+            throw new AppError("too_many", "throttled", `Zu viele Fehlversuche. Bitte in ${seconds} Sekunden noch einmal.`);
         }
         const allowed = e && e.count >= MAX_FAILURES ? 1 : MAX_FAILURES - (e?.count ?? 0);
-        if (e && e.pending >= allowed) throw new HttpError(429, "throttled", "Zu viele Anmeldeversuche auf einmal. Bitte gleich noch einmal.");
+        if (e && e.pending >= allowed) throw new AppError("too_many", "throttled", "Zu viele Anmeldeversuche auf einmal. Bitte gleich noch einmal.");
         if (!e) {
             e = { count: 0, pending: 0, until: 0, last: now };
             this.entries.set(key, e);

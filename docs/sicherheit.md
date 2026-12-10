@@ -37,6 +37,9 @@ Wichtigste in Kürze; alle Einzelheiten stehen unter [Technische Details](operat
   deine eigene Anmeldung öffnet. Mit „PIN nicht speichern“ liegt die PIN nirgends.
 - Der Browser speichert **keine Bankdaten**, nur Ansichtswerte wie die Breite der Seitenleiste.
 - Unverschlüsselt liegt nur das öffentliche BLZ-Verzeichnis (`/data/blz.json`).
+- **Beim Sperren** verwirft MBM auch, was es nur im Arbeitsspeicher hält: die zuletzt bei der Bank
+  abgerufene Kontoliste, wartende Freigaben beim Einrichten eines Zugangs und die Liste der Abrufe.
+  Nach dem Entsperren rufst du die Konten bei Bedarf neu ab.
 
 !!! warning "Jedes Passwort öffnet die ganze Datenbank"
     Das schwächste Passwort aller Benutzer bestimmt, wie gut ein gestohlenes Backup geschützt
@@ -66,7 +69,8 @@ Wichtigste in Kürze; alle Einzelheiten stehen unter [Technische Details](operat
 | **Sperren** von Hand (++l++ oder *Einstellungen → System*) | MBM ist für alle gesperrt | Passwort |
 
 Die Zeiten stellst du unter [Konfiguration](konfiguration.md) ein. Solange ein Abruf oder eine
-Überweisung auf eine Freigabe wartet, warten die Sperren.
+Überweisung auf eine Freigabe wartet, warten die automatischen Sperren. Sperrst du von Hand, bricht ein
+Abruf ab, der auf die TAN wartet; während eine Überweisung läuft, lehnt MBM das Sperren ab.
 
 ## Zugang wiederherstellen
 

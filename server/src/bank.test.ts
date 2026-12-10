@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { confirmCode, createTestApp, setUpSignedIn, signInCreatedUser, type TestApp } from "./testing/testApp.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { confirmCode, createTestApp, lockAndUnlock, setUpSignedIn, signInCreatedUser, type TestApp } from "./testing/testApp.js";
 import { startFakeConnector, type FakeConnector } from "./testing/fakeConnector.js";
 import { hashToken } from "./crypto/secrets.js";
 import { userKeyOfSession } from "./services/userkey.js";
@@ -72,6 +72,17 @@ describe("bank directory and connections", () => {
 });
 
 describe("own login", () => {
+    it("changes the PIN, clears a refused one and announces it", async () => {
+        const id = await connectionWithLogin();
+        const db = t.vault.database;
+        db.prepare("UPDATE bank_logins SET status = 'pin_wrong'").run();
+        const changed = vi.spyOn(t.ctx.events, "changed");
+        const res = await api<{ status: string; savePin: boolean }>("PATCH", `/api/bank-connections/${id}/login`, { pin: "neu4567", savePin: false });
+        expect(res.status).toBe(200);
+        expect(changed).toHaveBeenLastCalledWith("connections");
+        expect(db.prepare("SELECT status, save_pin FROM bank_logins").get()).toEqual({ status: "ready", save_pin: 0 });
+    });
+
     it("seals the credentials and keeps the connector state", async () => {
         const id = await connectionWithLogin();
         const row = t.vault.database.prepare("SELECT * FROM bank_logins").get() as Record<string, string>;
@@ -138,6 +149,22 @@ describe("own login", () => {
 });
 
 describe("taking over accounts", () => {
+    it("forgets the account list and a waiting operation when the server locks", async () => {
+        const id = await connectionWithLogin();
+        fc.on("accounts", () => ({ status: "done", data: { accounts: [giro] }, state: "S" }));
+        await api("POST", `/api/bank-connections/${id}/login/accounts`);
+        expect((await api<unknown>("GET", `/api/bank-connections/${id}/login/accounts`)).body).not.toBeNull();
+        const opId = "22222222-2222-4222-8222-222222222222";
+        fc.on("tanMedia", () => ({ status: "approval", operationId: opId, challenge }));
+        expect((await api<{ status: string }>("POST", `/api/bank-connections/${id}/login/tan-media`, {})).body.status).toBe("approval");
+
+        const again = await lockAndUnlock(t, secret);
+        expect(t.ctx.bankSessions.size).toBe(0);
+        expect((await again<unknown>("GET", `/api/bank-connections/${id}/login/accounts`)).body).toBeNull();
+        expect((await again("GET", `/api/bank-operations/${opId}`)).status).toBe(404);
+        expect((await again("POST", `/api/bank-connections/${id}/accounts`, { accounts: [{ externalId: giro.externalId }] })).status).toBe(409);
+    });
+
     it("follows an approval and takes over supported accounts", async () => {
         const id = await connectionWithLogin();
         const opId = "11111111-1111-4111-8111-111111111111";

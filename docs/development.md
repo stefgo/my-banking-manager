@@ -273,6 +273,49 @@ Der Server meldet Änderungen über den WebSocket `/api/events` (`shared/src/eve
 `changed` mit Themen (`accounts`, `transactions`, …), `profile`, `locked`, `signed_out`. Der Web-Client
 lädt die betroffenen Abfragen neu (`clients/web/src/lib/socket.ts`).
 
+## Schichten des Servers
+
+```text
+routes/ → usecases/ → services/ → db/
+```
+
+- **`routes/`** registriert die Handler. Eine Route prüft, was nur sie weiß (Sitzung, laufender Abruf,
+  Aufruf des Konnektors), und übergibt den Rest. Sie öffnet keine Transaktion, schreibt nichts ins
+  Protokoll und meldet keine Themen.
+- **`usecases/`** enthält die schreibenden Abläufe. Ein Anwendungsfall bekommt ein `Change`
+  (`server/src/services/change.ts`) und meldet darüber, was er tut:
+    - `c.touch(...)`: Themen für alle Clients; `c.touchOwn(...)` nur für die anderen Geräte des Benutzers;
+      `c.touchProfile()` für das Profil.
+    - `c.log(...)`: ein Eintrag im Protokoll, in derselben Transaktion; meldet `activity`.
+    - `c.assessFunding(accountId)`: Der Zuordner der Herkunft läuft am Ende einmal für dieses Konto.
+    - `c.signOutDevice(id)`: Die Verbindungen des Geräts enden nach dem Commit.
+- **`services/`** liest und schreibt die Daten. Ein Dienst kennt weder Anwendungsfälle noch Routen.
+
+Eine schreibende Route ruft `change((c) => …)` auf (`server/src/http/route.ts`). Das ist eine
+Transaktion; die Themen gehen erst nach dem Commit an die Clients, bei einem Fehler gar nicht.
+`change` ist synchron: Ein Aufruf des Konnektors läuft vorher in der Route.
+
+Lesende Routen rufen die Dienste direkt auf. Ausnahme bei den schreibenden: Anmeldung, Einrichtung,
+Wiederherstellung, zweiter Faktor und Schlüsselspeicher in `routes/system.ts` laufen mit dem Vault,
+oft in seinen Rückrufen, und schreiben dort selbst.
+
+Lehnt der Server etwas ab, wirft er einen `AppError` (`server/src/errors.ts`). Der Fehler hat eine
+Art (`invalid`, `not_found`, `conflict`, `unprocessable` …), einen Code für den Client und eine
+deutsche Meldung. Welcher HTTP-Status zu welcher Art gehört, steht nur in `server/src/http/errors.ts`.
+Den Status setzt der Fehlerhandler in `app.ts`. Kurzformen: `notFound`, `badRequest`, `conflict`,
+`unprocessable`.
+
+Abruf, Überweisungen und automatische Sperre (`SyncManager`, `TransferManager`, `AutoLock`) bekommen
+in `buildApp` nur, was sie brauchen (`SyncDeps`, `TransferDeps`, `AutoLockDeps`), nicht den Kontext
+der Routen (`AppContext`). Meldungen an die Clients gehen über die Schnittstelle `Notifier`
+(`server/src/notify.ts`); der WebSocket-Hub in `http/events.ts` setzt sie um.
+Entscheidungen, die von der Zeit abhängen (Ablauf von Freigaben, gehaltenen Listen und Sitzungen), lesen
+die Uhr `Clock` (`server/src/clock.ts`). Tests geben eine eigene mit: `createTestApp(config, { clock })`.
+Reine Zeitstempel bleiben bei `nowIso()`.
+
+`server/src/architecture.test.ts` prüft diese Regeln, dazu: keine Import-Zyklen zur Laufzeit, Dienste
+ohne Importe aus `http/`. Für Ausnahmen von früher führt der Test Listen, die nur kürzer werden dürfen.
+
 ## Datenbank
 
 Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
@@ -426,8 +469,9 @@ Abfrage höchstens passen kann.
   - Ergebnisse liegen in `transaction_edits` und `transaction_categories`, die Spalten von
     `transactions` ändert keine Regel. Sie sind fachliche Schlüssel für Duplikate, Vormerkungen,
     Rücklastschriften und Überweisungen.
-  - `services/rules.ts`: `planRuleRun` rechnet einen Lauf samt Prüfsumme, `commitRuleRun` rechnet neu
-    und schreibt nur bei gleicher Prüfsumme. Neue Umsätze gehen über `evaluateNew`.
+  - `services/rulerun.ts`: `planRuleRun` rechnet einen Lauf samt Prüfsumme, `commitRuleRun` rechnet neu
+    und schreibt nur bei gleicher Prüfsumme. Neue Umsätze gehen über `evaluateNew` in
+    `services/rules.ts`.
 - **Web-Client:**
   - Er prüft Eingaben selbst und sendet nur gültige Suchen.
   - Enthält die Suche eine Datumsbedingung, sendet er `range=all`, und der Verlauf nutzt `dateBounds`
@@ -520,8 +564,9 @@ endet sie als `unknown` („Ausgang unbekannt“).
   Angaben ergibt `request_id_conflict`. Solange eine Überweisung läuft, lehnt der Server Sperren
   und das Löschen ihrer Bankverbindung ab.
   Hängende Vorgänge schließt `recover` beim Öffnen der Datenbank ab. Jede Überweisung bekommt eine
-  eigene End-to-End-ID (`MBM-…`); daran ordnet der Abruf die Buchung zu (`linkBookedTransfers`), und
-  ein „Ausgang unbekannt“ wird dann zu „ausgeführt“ (mit Empfänger und Aktivitätseintrag). Wo
+  eigene End-to-End-ID (`MBM-…`); daran ordnet der Abruf die Buchung zu (`linkBookedTransfers` in
+  `services/transferlinks.ts`), und ein „Ausgang unbekannt“ wird dann zu „ausgeführt“ (mit Empfänger
+  und Aktivitätseintrag). Wo
   der Ausgang offen blieb, steht im Log (siehe Diagnose oben).
   Ausgeführte Empfänger landen in `payees`.
 - **Web-Client:** Seite `pages/Transfer.tsx`: Kopf wie bei Aufträgen, darunter der Verlauf; eine
@@ -577,6 +622,10 @@ Neue Oberflächen folgen diesen Bausteinen, damit sich alles gleich bedient (Pla
 `createTestApp()` auf einem frischen temporären Datenverzeichnis und einer schnellen
 Schlüsselableitung; **kein Test öffnet die Daten einer laufenden Installation.** Tests sprechen nie
 mit einer Bank.
+
+Mit `MBM_RECORD_TOPICS=<Verzeichnis>` schreibt jede Test-App beim Schließen auf, welche Themen jede
+schreibende Route gemeldet hat (`server/src/testing/topicRecorder.ts`). Zwei solche Läufe vor und nach
+einem Umbau zeigen, ob eine Route ein Thema verloren hat.
 
 ## Dokumentation und Screenshots
 

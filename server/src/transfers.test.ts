@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { confirmCode, createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { systemClock } from "./clock.js";
 import { startFakeConnector, type FakeConnector } from "./testing/fakeConnector.js";
 import { ConnectorClient } from "./connectors/client.js";
 import { TransferManager } from "./services/transfers.js";
@@ -93,7 +94,8 @@ function slowRoute(route: string, ms: number): string[] {
 }
 
 /** A manager with short time limits in place of the server's. */
-const shortLimits = (waitMs: number) => (t.ctx.transfers = new TransferManager(t.ctx, { pollMs: 20, waitMs }));
+const transferDeps = () => ({ vault: t.ctx.vault, notify: t.ctx.events, connectors: t.ctx.connectors, sync: t.ctx.sync, transferConfirmMinutes: t.ctx.config.transferConfirmMinutes, clock: systemClock });
+const shortLimits = (waitMs: number) => (t.ctx.transfers = new TransferManager(transferDeps(), { pollMs: 20, waitMs }));
 
 describe("transfers", () => {
     it("lists only accounts with an own login that allows transfers", async () => {
@@ -188,7 +190,7 @@ describe("transfers", () => {
     it("logs where an outcome became unknown, without bank data", async () => {
         const warned: { obj: Record<string, unknown>; msg: string }[] = [];
         const log = { warn: (obj: Record<string, unknown>, msg: string) => warned.push({ obj, msg }) };
-        t.ctx.transfers = new TransferManager(t.ctx, { pollMs: 20, log: log as never });
+        t.ctx.transfers = new TransferManager(transferDeps(), { pollMs: 20, log: log as never });
         const { giro } = await setUpAccess();
         fc.on("transfer", () => ({ status: "approval", operationId: "00000000-0000-4000-8000-000000000004", challenge: decoupled, vop: MATCH }));
         fc.on("operation", () => ({ status: 502, json: { error: "outcome_unknown", message: "lost" } }));

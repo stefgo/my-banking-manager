@@ -4,13 +4,16 @@ import fastifyStatic from "@fastify/static";
 import websocket from "@fastify/websocket";
 import type { FastifyBaseLogger as Logger } from "fastify";
 import { AutoLock } from "./autolock.js";
+import { systemClock, type Clock } from "./clock.js";
 import { BankDirectory } from "./services/bankdirectory.js";
+import { BankSessions } from "./services/banksessions.js";
 import { ConnectorRegistry, type EmbeddableConnector, type EmbeddedLoader } from "./connectors/client.js";
 import { SyncManager } from "./services/sync.js";
 import { TransferManager } from "./services/transfers.js";
 import type { Config } from "./config.js";
 import { CLOSE_LOCKED, CLOSE_SESSION_LOCKED, CLOSE_SIGNED_OUT, EventHub } from "./http/events.js";
-import { HttpError } from "./http/errors.js";
+import { AppError } from "./errors.js";
+import { httpStatus } from "./http/errors.js";
 import { registerOriginCheck } from "./http/origin.js";
 import { Reauth } from "./http/reauth.js";
 import { loadWebClient } from "./http/webclient.js";
@@ -30,6 +33,8 @@ export interface BuiltApp {
 export interface AppOptions {
     /** For tests: how an embedded connector is made, by name (default: its package's /embedded). */
     loadEmbeddedConnectors?: Partial<Record<EmbeddableConnector, EmbeddedLoader>>;
+    /** For tests: the time of decisions (default: the system's). */
+    clock?: Clock;
 }
 
 export async function buildApp(config: Config, vault: Vault, logger: Logger, opts: AppOptions = {}): Promise<BuiltApp> {
@@ -39,32 +44,34 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
         bodyLimit: 25 * 1024 * 1024,
         logController: new LogController({ disableRequestLogging: true }),
     });
+    const clock = opts.clock ?? systemClock;
     const events = new EventHub();
-    const ctx = {
-        config,
-        vault,
-        events,
-        connectors: new ConnectorRegistry(config, opts.loadEmbeddedConnectors ? { loadEmbedded: opts.loadEmbeddedConnectors } : {}),
-        webClient: loadWebClient(config.webRoot),
-    } as AppContext;
-    await ctx.connectors.start(logger);
-    ctx.sync = new SyncManager(ctx, config.bankPollMs);
-    ctx.transfers = new TransferManager(ctx, { pollMs: config.bankPollMs, log: logger });
+    const connectors = new ConnectorRegistry(config, opts.loadEmbeddedConnectors ? { loadEmbedded: opts.loadEmbeddedConnectors } : {});
+    await connectors.start(logger);
+    const bankSessions = new BankSessions(clock);
+    const sync = new SyncManager({ vault, notify: events, connectors, clock }, config.bankPollMs);
+    const transfers = new TransferManager({ vault, notify: events, connectors, sync, transferConfirmMinutes: config.transferConfirmMinutes, clock }, { pollMs: config.bankPollMs, log: logger });
     // Transfers that were waiting when the server stopped end as cancelled or unknown
-    vault.onOpen((db) => ctx.transfers.recover(db));
-    ctx.reauth = new Reauth(vault, events, (reply) => reply.clearCookie(SESSION_COOKIE, { path: "/" }));
-    ctx.autoLock = new AutoLock(ctx, logger);
+    vault.onOpen((db) => transfers.recover(db));
+    const reauth = new Reauth(vault, events, (reply) => reply.clearCookie(SESSION_COOKIE, { path: "/" }));
+    const autoLock = new AutoLock({ vault, events, config, sync, transfers, clock }, logger);
     vault.onLock(() => events.locked());
-    ctx.autoLock.start();
+    // Nothing of the bank stays in memory while the server is locked
+    vault.onLock(() => {
+        bankSessions.clear();
+        sync.clearOnLock();
+    });
+    autoLock.start();
     // Public data from bundesbank.de, checked once a day; works also while the server is locked
-    ctx.bankDirectory = new BankDirectory({
+    const bankDirectory = new BankDirectory({
         dataDir: config.dataDir,
         pageUrl: config.bankDirectoryUrl,
         autoUpdate: config.bankDirectoryUpdate,
         log: logger,
         onChange: () => events.changed("bankDirectory"),
     });
-    ctx.bankDirectory.start();
+    bankDirectory.start();
+    const ctx: AppContext = { config, vault, events, autoLock, connectors, sync, transfers, bankDirectory, bankSessions, reauth, webClient: loadWebClient(config.webRoot) };
     app.addHook("onClose", async () => {
         ctx.autoLock.stop();
         ctx.bankDirectory.stop();
@@ -91,8 +98,8 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
     });
 
     app.setErrorHandler((err, request, reply) => {
-        if (err instanceof HttpError) {
-            return reply.status(err.status).send({ error: err.code, message: err.message });
+        if (err instanceof AppError) {
+            return reply.status(httpStatus(err)).send({ error: err.code, message: err.message });
         }
         const status = (err as { statusCode?: number }).statusCode;
         if (status && status >= 400 && status < 500) {
@@ -115,7 +122,7 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
                 socket.close(CLOSE_SIGNED_OUT, "signed out");
                 return;
             }
-            if (ctx.autoLock.isSessionLocked(session)) {
+            if (ctx.autoLock.lockIfIdle(session)) {
                 socket.close(CLOSE_SESSION_LOCKED, "session locked");
                 return;
             }

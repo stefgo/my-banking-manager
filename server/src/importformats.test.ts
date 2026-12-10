@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BUILTIN_IMPORT_FORMATS, type Account, type ImportFormat, type ImportFormatDefinition, type ImportPreview, type TransactionList } from "@mbm/shared";
-import { linkBookedTransfers } from "./services/transfers.js";
+import { linkBookedTransfers } from "./services/transferlinks.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 import { RECORD_OF } from "./testing/bookings.js";
 

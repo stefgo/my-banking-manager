@@ -8,7 +8,7 @@
 
 import type { CounterOrigin, Declined, TransferMark } from "@mbm/shared";
 import type { Db } from "../db/database.js";
-import { notFound } from "../http/errors.js";
+import { notFound } from "../errors.js";
 import type { RecordSource } from "./bookingstore.js";
 
 /** The pair a booking is in (transaction_links, kind 'counter'), seen from the booking. */

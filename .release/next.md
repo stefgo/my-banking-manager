@@ -41,9 +41,16 @@ Nothing inside an HTML comment is published.
   „Echtzeit“ neben „Sofort“, „Am Datum“ und „Regelmäßig“, statt als Schalter darunter.
 - **Überweisungsformular:** Empfänger, IBAN, Betrag und Verwendungszweck stehen in Festbreitenschrift,
   die Zeilen des Verwendungszwecks liegen enger beieinander.
+- **Sperren räumt den Speicher auf:** Sperrt sich MBM, verwirft es jetzt auch die zuletzt bei der Bank
+  abgerufene Kontoliste, wartende Freigaben beim Einrichten eines Zugangs und die Liste der Abrufe.
+  Ein Abruf, der gerade auf eine TAN wartet, wird abgebrochen. Nach dem Entsperren rufst du die Konten
+  bei Bedarf neu ab.
 
 ### Behoben
 
+- **Abruf wartete ohne Ende auf die TAN:** Gab niemand die TAN ein, etwa weil das Fenster geschlossen
+  wurde, wartete der Abruf unbegrenzt. Solange sperrte sich MBM nicht von selbst. Jetzt bricht der Abruf
+  nach gut fünf Minuten mit „Die Freigabe ist abgelaufen“ ab, wie es Überweisungen schon taten.
 - **Saldo bei „12 Monate“ und anderen Zeiträumen bis heute:** Eine Überweisung von heute bucht die Bank
   oft mit dem Datum von morgen, ihr Kontostand enthält sie aber schon. MBM beendete den Zeitraum heute und
   zeigte deshalb einen Saldo ohne sie, obwohl die Liste sie zeigte. Jetzt reicht ein Zeitraum bis heute bis

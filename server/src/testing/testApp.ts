@@ -6,6 +6,7 @@ import { buildApp, type AppOptions } from "../app.js";
 import { testConfig, type Config } from "../config.js";
 import { FAST_KDF } from "../crypto/keystore.js";
 import { totpCode, totpStep } from "../crypto/secrets.js";
+import { recordTopics } from "./topicRecorder.js";
 import { Vault } from "../vault.js";
 
 /** A server on a fresh temporary data directory, never the files of a running installation. */
@@ -15,6 +16,7 @@ export async function createTestApp(overrides: Partial<Config> = {}, appOptions:
     const logger = pino({ level: "silent" });
     const vault = new Vault(config, logger, FAST_KDF);
     const { app, ctx } = await buildApp(config, vault, logger, appOptions);
+    const writeTopics = recordTopics(app, ctx.events);
     await app.ready();
     return {
         app,
@@ -22,6 +24,7 @@ export async function createTestApp(overrides: Partial<Config> = {}, appOptions:
         vault,
         dataDir,
         async close() {
+            writeTopics?.();
             await app.close();
             vault.close();
             rmSync(dataDir, { recursive: true, force: true });
@@ -51,6 +54,20 @@ export function nextCode(secret: string, offset = 0): string {
 export function confirmCode(t: TestApp, secret: string, userId = 1): string {
     t.vault.database.prepare("UPDATE users SET totp_last_step = NULL WHERE id = ?").run(userId);
     return nextCode(secret);
+}
+
+/**
+ * Locks the server and opens it again by signing in with password and code; returns a request
+ * helper with the new session.
+ */
+export async function lockAndUnlock(t: TestApp, secret: string, name = "Anna", password = "sehr-geheimes-passwort") {
+    // The code of the sign-in must not count as used twice
+    t.vault.database.prepare("UPDATE users SET totp_last_step = NULL").run();
+    t.vault.lock();
+    const res = await t.app.inject({ method: "POST", url: "/api/auth/login", payload: { name, password, code: totpCode(secret, totpStep()) } });
+    if ((res.json() as { status: string }).status !== "ok") throw new Error(`unlock failed: ${res.body}`);
+    const session = (res.headers["set-cookie"] as string).split(";")[0]!;
+    return apiFor(t, session);
 }
 
 /** Sets the installation up with one signed-in user and returns a request helper with the cookie. */

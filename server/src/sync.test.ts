@@ -1,9 +1,10 @@
 import { ConnectorTransaction } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { confirmCode, createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { confirmCode, createTestApp, lockAndUnlock, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { systemClock } from "./clock.js";
 import { startFakeConnector, type FakeConnector } from "./testing/fakeConnector.js";
 import { applyFetch } from "./services/fetchimport.js";
-import { fetchFrom } from "./services/sync.js";
+import { fetchFrom, SyncManager } from "./services/sync.js";
 import { insertTestBooking } from "./testing/bookings.js";
 import { insertCounterLink } from "./services/linkstore.js";
 
@@ -748,5 +749,44 @@ describe("fetchFrom", () => {
         // A booking after the last fetch (stored before the update, or by an import taken over)
         expect(fetchFrom("2026-11-22", "2026-11-21T09:15:00.000Z")).toBe("2026-11-08");
         expect(fetchFrom(null, "2026-01-10T23:30:00.000Z")).toBe("2025-12-27");
+    });
+});
+
+describe("waiting for a TAN", () => {
+    it("gives up when nobody enters it, ends the operation and holds the server open no longer", async () => {
+        const { ids } = await setUpAccess();
+        t.ctx.sync = new SyncManager({ vault: t.ctx.vault, notify: t.ctx.events, connectors: t.ctx.connectors, clock: systemClock }, 20, 100);
+        const opId = "44444444-4444-4444-8444-444444444444";
+        fc.on("accounts", () => ({ status: "approval", operationId: opId, challenge: challenge(false) }));
+        fc.on("cancelOperation", () => ({ ok: true }));
+        await api("POST", "/api/sync", { accountId: ids.giro });
+        await waitFor((r) => r[0]?.status === "approval");
+        expect(t.ctx.sync.active()).toBe(true);
+        const [run] = await waitFor((r) => r[0]?.status === "error");
+        expect(run).toMatchObject({ error: "expired", challenge: null });
+        expect(t.ctx.sync.active()).toBe(false);
+        expect(fc.received.filter((r) => r.route === "cancelOperation").map((r) => r.id)).toEqual([opId]);
+        // Too late now: nothing waits for it any more
+        expect((await api("POST", `/api/sync/${run!.id}/tan`, { tan: "123456" })).status).toBe(409);
+    });
+});
+
+describe("when the server locks", () => {
+    it("stops a fetch waiting for a TAN and forgets the runs", async () => {
+        const { ids } = await setUpAccess();
+        await api("POST", "/api/sync", { accountId: ids.giro });
+        await waitFor((r) => r[0]?.status === "done");
+        const opId = "33333333-3333-4333-8333-333333333333";
+        fc.on("accounts", () => ({ status: "approval", operationId: opId, challenge: challenge(false) }));
+        fc.on("cancelOperation", () => ({ ok: true }));
+        await api("POST", "/api/sync", { accountId: ids.giro });
+        await waitFor((r) => r.some((x) => x.status === "approval"));
+        expect(t.ctx.sync.active()).toBe(true);
+
+        const again = await lockAndUnlock(t, secret);
+        expect(t.ctx.sync.active()).toBe(false);
+        expect((await again<Run[]>("GET", "/api/sync")).body).toEqual([]);
+        for (let i = 0; i < 50 && !fc.received.some((r) => r.route === "cancelOperation"); i++) await new Promise((r) => setTimeout(r, 10));
+        expect(fc.received.filter((r) => r.route === "cancelOperation").map((r) => r.id)).toEqual([opId]);
     });
 });
