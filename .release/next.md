@@ -66,3 +66,12 @@ Nothing inside an HTML comment is published.
 - **Bestätigte Abweichung beim Freigeben ausgeblendet:** Hast du „Name passt fast“, „Name passt nicht“ oder
   „Name konnte nicht geprüft werden“ bestätigt, zeigt der Schritt „Freigeben“ den Hinweis nicht noch einmal.
   „Name passt“ bleibt neben der Freigabe stehen. In den Details der Überweisung steht das Ergebnis weiter.
+- **Veraltete Anzeige nach unterbrochener Verbindung:** War die Verbindung zum Server weg, etwa im
+  Ruhezustand, beim Wechsel des WLANs oder während eines Neustarts des Servers, zeigte MBM danach weiter den
+  alten Stand. Änderungen anderer Geräte und neue Umsätze aus einem Abruf erschienen erst beim nächsten
+  Wechsel der Seite. Jetzt lädt MBM alles Gezeigte neu, sobald die Verbindung wieder steht.
+- **Fehler legten die ganze App lahm:** Ging beim Anzeigen eines Fensters etwas schief, blieb nur noch
+  „Something went wrong!“ stehen. Jetzt schließt sich das Fenster mit einer Meldung, und eine Seite zeigt
+  „Hier ist etwas schiefgegangen“ mit „Erneut versuchen“, während Navigation und Seitenleiste bedienbar
+  bleiben. Antwortet statt des Servers ein vorgeschalteter Proxy mit einer Fehlerseite, heißt es jetzt
+  „Der Server ist nicht erreichbar“ statt einer unverständlichen Meldung.

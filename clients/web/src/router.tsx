@@ -1,5 +1,6 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
 import { Gate } from "./shell/Gate";
+import { AppError, PageError } from "./components/ErrorBoundary";
 import { OverviewPage } from "./pages/Overview";
 import { TransactionsPage } from "./pages/Transactions";
 import { SettingsPage } from "./pages/Settings";
@@ -16,7 +17,8 @@ import { registerImportNavigation } from "./lib/importNav";
 import { registerRuleNavigation } from "./lib/rules";
 import { compactTxSearch, parseTxSearch } from "./lib/search";
 
-const root = createRootRoute({ component: Gate });
+// An error in the frame of the app takes the window; one of a page only that page (see ErrorBoundary)
+const root = createRootRoute({ component: Gate, errorComponent: AppError });
 
 const overview = createRoute({ getParentRoute: () => root, path: "/", component: OverviewPage });
 
@@ -73,6 +75,7 @@ const bankCallback = createRoute({ getParentRoute: () => root, path: "/bank-call
 export const router = createRouter({
     routeTree: root.addChildren([overview, transactionsRoute, accountsPage, transfer, orders, settingsRoute, importRoute, importFormatRoute, runRulesRoute, linkRunRoute, bankCallback]),
     defaultPreload: false,
+    defaultErrorComponent: PageError,
     scrollRestoration: true,
 });
 

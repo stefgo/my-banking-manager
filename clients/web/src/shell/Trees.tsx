@@ -40,6 +40,7 @@ import { dateText, plural } from "../lib/format";
 import { createCategoryAndRename } from "../lib/treeCreate";
 import { accountMenu, groupMenu, orderEntries, type MenuEntry, type TreeOrder } from "../lib/menus";
 import { treeRowProps } from "../lib/treeKeys";
+import { readDragNode, type DragNode } from "../lib/treeDrag";
 import { staleBalance, staleBalanceText } from "../lib/staleBalance";
 
 // ---------- Menus ----------
@@ -147,9 +148,6 @@ export function RenameInput({ value, onSave, onDone = () => ui.setRenaming(null)
 
 // ---------- Drag & drop ----------
 
-/** `none` is the row "Ohne Kategorie" (id 0). */
-type DragNode = { kind: "group" | "account" | "category" | "none"; id: number; parentId: number | null; index: number; hasChildren?: boolean };
-
 // Browsers hide the drag data during dragover; rows that know what is dragged mark it here
 let dragging: DragNode | null = null;
 
@@ -196,8 +194,8 @@ function useDrop(
                 const raw = e.dataTransfer.getData(`mbm/${type}`);
                 if (!raw || !p) return;
                 e.preventDefault();
-                const n = JSON.parse(raw) as DragNode;
-                if (p === "into" ? !canInto(n) : !canBeside(n)) return;
+                const n = readDragNode(raw);
+                if (!n || (p === "into" ? !canInto(n) : !canBeside(n))) return;
                 onDrop(n, p);
             },
         },
