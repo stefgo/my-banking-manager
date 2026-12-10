@@ -1,5 +1,5 @@
 import { Fragment, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, Search, Wand2, X } from "lucide-react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { routes, type Account, type Rule, type RuleChangeField, type RuleChangeKind, type RuleFieldChange, type RulePreview, type RuleRunItem, type RuleRunMode } from "@mbm/shared";
@@ -13,7 +13,8 @@ import { Button, Hint } from "../components/common";
 import { Ic } from "../components/icons";
 import { StepList } from "../components/import/StepList";
 import { RuleSummary } from "../components/RuleSummary";
-import { runRulesRoute } from "../router";
+
+const route = getRouteApi("/rules/run");
 
 const STEPS = ["Auswahl", "Änderungen prüfen"] as const;
 const NO_CHOICE: RunChoice = new Map();
@@ -166,7 +167,7 @@ const matches = (item: RuleRunItem, needle: string, index: CategoryIndex, accoun
 
 /** Checks what the rules would change and writes only what was chosen. */
 export function RunRulesPage() {
-    const { rule: ruleParam } = runRulesRoute.useSearch();
+    const { rule: ruleParam } = route.useSearch();
     const navigate = useNavigate();
     const rules = useRules({ fresh: true }).data ?? [];
     const accountList = useAccounts().data;

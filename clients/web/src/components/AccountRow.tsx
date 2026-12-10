@@ -6,7 +6,7 @@ import { accountMenu } from "../lib/menus";
 import { useAction } from "../lib/queries";
 import { useUnreadByAccount } from "../lib/unread";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
-import { MenuButton, RenameInput, WithContextMenu } from "../shell/Trees";
+import { MenuButton, RenameInput, WithContextMenu } from "./menu";
 import { Amt } from "./common";
 import { Tile } from "./icons";
 import { StylePicker } from "./pickers";

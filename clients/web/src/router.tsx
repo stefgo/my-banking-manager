@@ -22,7 +22,7 @@ const root = createRootRoute({ component: Gate, errorComponent: AppError });
 
 const overview = createRoute({ getParentRoute: () => root, path: "/", component: OverviewPage });
 
-export const transactionsRoute = createRoute({
+const transactionsRoute = createRoute({
     getParentRoute: () => root,
     path: "/transactions",
     validateSearch: (raw: Record<string, unknown>) => compactTxSearch(parseTxSearch(raw)),
@@ -33,7 +33,7 @@ const accountsPage = createRoute({ getParentRoute: () => root, path: "/accounts"
 const transfer = createRoute({ getParentRoute: () => root, path: "/transfer", component: TransferPage });
 const orders = createRoute({ getParentRoute: () => root, path: "/orders", component: OrdersPage });
 
-export const settingsRoute = createRoute({
+const settingsRoute = createRoute({
     getParentRoute: () => root,
     path: "/settings",
     // `new`: the form for a new rule is open
@@ -45,14 +45,14 @@ export const settingsRoute = createRoute({
     component: SettingsPage,
 });
 
-export const importRoute = createRoute({
+const importRoute = createRoute({
     getParentRoute: () => root,
     path: "/import",
     validateSearch: (raw: Record<string, unknown>): { account?: number } => (Number.isSafeInteger(raw.account) && (raw.account as number) > 0 ? { account: raw.account as number } : {}),
     component: ImportPage,
 });
 
-export const importFormatRoute = createRoute({
+const importFormatRoute = createRoute({
     getParentRoute: () => root,
     path: "/import-format",
     // "new", or the key of a format ("builtin:…", "custom:<id>")
@@ -60,14 +60,14 @@ export const importFormatRoute = createRoute({
     component: ImportFormatPage,
 });
 
-export const runRulesRoute = createRoute({
+const runRulesRoute = createRoute({
     getParentRoute: () => root,
     path: "/rules/run",
     validateSearch: (raw: Record<string, unknown>): { rule?: number } => (Number.isSafeInteger(raw.rule) && (raw.rule as number) > 0 ? { rule: raw.rule as number } : {}),
     component: RunRulesPage,
 });
 
-export const linkRunRoute = createRoute({ getParentRoute: () => root, path: "/links/run", component: LinkRunPage });
+const linkRunRoute = createRoute({ getParentRoute: () => root, path: "/links/run", component: LinkRunPage });
 
 // The bank sends the browser back here after a PSD2 approval (code and state in the address)
 const bankCallback = createRoute({ getParentRoute: () => root, path: "/bank-callback", component: BankCallbackPage });
@@ -91,17 +91,3 @@ declare module "@tanstack/react-router" {
         router: typeof router;
     }
 }
-
-export const ROUTE_TITLES: Record<string, string> = {
-    "/": "Übersicht",
-    "/transactions": "Umsätze",
-    "/accounts": "Konten",
-    "/transfer": "Überweisen",
-    "/orders": "Aufträge",
-    "/settings": "Einstellungen",
-    "/import": "Importieren",
-    "/import-format": "Importformat",
-    "/rules/run": "Regeln ausführen",
-    "/links/run": "Umsätze verknüpfen",
-    "/bank-callback": "Freigabe",
-};

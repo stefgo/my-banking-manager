@@ -21,7 +21,7 @@ import { readLocalSetting, writeLocalSetting } from "../lib/localSettings";
 import { withHead } from "../lib/txHead";
 import { TxList } from "../components/TxList";
 import { SkeletonCard, SkeletonRows } from "../components/Skeleton";
-import { MenuButton } from "../shell/Trees";
+import { MenuButton } from "../components/menu";
 import type { MenuEntry } from "../lib/menus";
 import { PERIOD_LABELS, PERIOD_RANGES, periodBounds, type Period } from "./overview/period";
 import { dragSize, FULL_GRID_QUERY, pxToRows, rowsToPx, sizeLabel, spanOfSix, unitSpan } from "./overview/grid";

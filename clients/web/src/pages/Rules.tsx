@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, GripVertical, Pencil, Search, Trash2, Wand2 } from "lucide-react";
 import { routes, type Rule } from "@mbm/shared";
 import { call } from "../lib/api";
@@ -12,9 +12,10 @@ import { Empty, Switch } from "../components/common";
 import { Ic } from "../components/icons";
 import { RuleSummary } from "../components/RuleSummary";
 import type { MenuEntry } from "../lib/menus";
-import { MenuButton } from "../shell/Trees";
-import { settingsRoute } from "../router";
+import { MenuButton } from "../components/menu";
 import { RuleForm, type RuleValues } from "./RuleForm";
+
+const route = getRouteApi("/settings");
 
 export function RulesTab() {
     const rules = useRules({ fresh: true }).data ?? [];
@@ -29,7 +30,7 @@ export function RulesTab() {
         setEditing(null);
         setPatch(undefined);
     };
-    const { new: adding } = settingsRoute.useSearch();
+    const { new: adding } = route.useSearch();
     const navigate = useNavigate();
     const formOpen = adding === true || draft !== undefined;
     const closeForm = () => {

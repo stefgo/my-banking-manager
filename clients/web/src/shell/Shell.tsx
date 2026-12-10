@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, Outlet, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { CalendarDays, Eye, EyeOff, Home, Landmark, List, Search, Send, Settings } from "lucide-react";
 import type { MaxWidth, Me } from "@mbm/shared";
-import { ROUTE_TITLES } from "../router";
+import { ROUTE_TITLES } from "../lib/routeTitles";
 import { useProfile } from "../lib/queries";
 import { useTxHome } from "../lib/useTxHome";
 import { badgeText, unreadLabel, useUnreadTotal } from "../lib/unread";

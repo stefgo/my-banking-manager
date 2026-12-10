@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, ArrowDownUp, BarChart3, CalendarDays, ChartColumn, ChartLine, ChartNoAxesCombined, ChartPie, Check, CheckCheck, ChevronDown, CircleDot, Folder, Landmark, Link2, Pin, Plus, RefreshCw, Route, Scale, Search, Send, Tag, Wand2, X } from "lucide-react";
 import { isActive, startSync, useConnections, useSyncRuns } from "../lib/bank";
 import { addDaysIso, dateBounds, groupCardNumber, groupIban, isClosed, isOffline, isScopeList, isValidIsoDate, parseTxQuery, routes, singleAccount, singleGroup, todayIso, TX_LIMIT_MAX, TxRange, type AccountScope, type Transaction, type TxDateBounds } from "@mbm/shared";
-import { transactionsRoute } from "../router";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useFundingSummary, useGroups, useRules, useSeries, useTransactions, useTransferAccounts } from "../lib/queries";
 import { fundingHint } from "../lib/funding";
@@ -45,7 +44,9 @@ import { isTyping, openBooking, overlayOpen } from "../shell/shortcuts";
 import { INSPECTOR_QUERY, NARROW_QUERY, useMedia } from "../lib/media";
 import { accountMenu, groupMenu } from "../lib/menus";
 import { markTxs, useUnreadByAccount } from "../lib/unread";
-import { MenuButton } from "../shell/Trees";
+import { MenuButton } from "../components/menu";
+
+const route = getRouteApi("/transactions");
 
 const DIR_OPTIONS: { value: TxSearch["dir"]; label: string }[] = [
     { value: "all", label: "Eingänge und Ausgaben" },
@@ -67,7 +68,7 @@ const RANGE_CHOICES: { value: TxRange | "custom"; label: string }[] = [
 ];
 
 export function TransactionsPage() {
-    const raw = transactionsRoute.useSearch();
+    const raw = route.useSearch();
     return parseTxSearch(raw as Record<string, unknown>).view === "none" ? <NoView /> : <TransactionList />;
 }
 
@@ -100,7 +101,7 @@ function NoView() {
 }
 
 function TransactionList() {
-    const raw = transactionsRoute.useSearch();
+    const raw = route.useSearch();
     const search = parseTxSearch(raw as Record<string, unknown>);
     const navigate = useNavigate();
     const range: TxRange = search.range ?? DEFAULT_RANGE;

@@ -2,9 +2,8 @@
 // menu (button in edit mode, right click or Shift+F10 always) with the same entries for moving.
 // The keyboard follows the tree pattern (lib/treeKeys.ts): the rows are the stops, not their buttons.
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
-import { ContextMenu, DropdownMenu } from "radix-ui";
-import { AlertTriangle, Check, ChevronDown, GripVertical, MoreHorizontal, NotebookPen, Palette, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { AlertTriangle, ChevronDown, GripVertical, NotebookPen, Palette, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { isClosed, isOffline, routes, type Account, type AccountGroup, type AccountScope, type Category } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useIsSyncing } from "../lib/bank";
@@ -42,109 +41,7 @@ import { accountMenu, groupMenu, orderEntries, type MenuEntry, type TreeOrder } 
 import { treeRowProps } from "../lib/treeKeys";
 import { readDragNode, type DragNode } from "../lib/treeDrag";
 import { staleBalance, staleBalanceText } from "../lib/staleBalance";
-
-// ---------- Menus ----------
-
-/**
- * After an entry ran, the menu must not hand the focus back to its trigger: Radix does that
- * asynchronously on close and would steal it from what the entry opened (e.g. the rename input,
- * which then blurs and closes at once).
- */
-function useKeepFocusAfterSelect() {
-    const selected = useRef(false);
-    return {
-        onSelected: () => {
-            selected.current = true;
-        },
-        onCloseAutoFocus: (e: Event) => {
-            if (selected.current) e.preventDefault();
-            selected.current = false;
-        },
-    };
-}
-
-function Items({ M, items, onSelected }: { M: typeof ContextMenu | typeof DropdownMenu; items: MenuEntry[]; onSelected: () => void }) {
-    return (
-        <>
-            {items.map((it, i) =>
-                it.separator ? (
-                    <M.Separator key={i} />
-                ) : (
-                    <M.Item
-                        key={i}
-                        className={it.danger ? "danger" : ""}
-                        disabled={it.disabled}
-                        onSelect={() => {
-                            onSelected();
-                            setTimeout(() => it.run?.(), 0);
-                        }}
-                    >
-                        {it.checked !== undefined ? <Ic icon={Check} size={15} style={it.checked ? undefined : { visibility: "hidden" }} /> : it.icon && <Ic icon={it.icon} size={15} />}
-                        {it.label}
-                    </M.Item>
-                ),
-            )}
-        </>
-    );
-}
-
-/** Wraps a row: right click opens the menu. */
-export function WithContextMenu({ items, children }: { items: MenuEntry[]; children: ReactNode }) {
-    const focus = useKeepFocusAfterSelect();
-    return (
-        <ContextMenu.Root modal={false}>
-            <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
-            <ContextMenu.Portal>
-                <ContextMenu.Content className="menu-content" onCloseAutoFocus={focus.onCloseAutoFocus}>
-                    <Items M={ContextMenu} items={items} onSelected={focus.onSelected} />
-                </ContextMenu.Content>
-            </ContextMenu.Portal>
-        </ContextMenu.Root>
-    );
-}
-
-/** A menu behind "…"; `children` replace the dots with a visible label, which then names the button. */
-export function MenuButton({ items, label = "Aktionen", className = "mini", tabIndex, children }: { items: MenuEntry[]; label?: string; className?: string; tabIndex?: number; children?: ReactNode }) {
-    const focus = useKeepFocusAfterSelect();
-    return (
-        <DropdownMenu.Root modal={false}>
-            <DropdownMenu.Trigger className={className} aria-label={children ? undefined : label} title={children ? undefined : label} tabIndex={tabIndex}>
-                {children ?? <Ic icon={MoreHorizontal} size={16} />}
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-                <DropdownMenu.Content className="menu-content" align={children ? "start" : "end"} sideOffset={4} onCloseAutoFocus={focus.onCloseAutoFocus}>
-                    <Items M={DropdownMenu} items={items} onSelected={focus.onSelected} />
-                </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-        </DropdownMenu.Root>
-    );
-}
-
-// ---------- Inline rename ----------
-
-/** `onDone` ends the renaming; by default the one of the trees. */
-export function RenameInput({ value, onSave, onDone = () => ui.setRenaming(null) }: { value: string; onSave: (name: string) => void; onDone?: () => void }) {
-    const [v, setV] = useState(value);
-    const done = (save: boolean) => {
-        onDone();
-        if (save && v.trim() && v.trim() !== value) onSave(v.trim());
-    };
-    return (
-        <input
-            className="rename"
-            value={v}
-            aria-label="Name"
-            autoFocus
-            onFocus={(e) => e.target.select()}
-            onChange={(e) => setV(e.target.value)}
-            onBlur={() => done(true)}
-            onKeyDown={(e) => {
-                if (e.key === "Enter") done(true);
-                if (e.key === "Escape") done(false);
-            }}
-        />
-    );
-}
+import { MenuButton, RenameInput, WithContextMenu } from "../components/menu";
 
 // ---------- Drag & drop ----------
 

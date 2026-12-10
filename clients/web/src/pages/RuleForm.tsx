@@ -31,7 +31,7 @@ import { Picker, PickerButton } from "../components/pickers";
 import { accountPickItems, useCategoryItems, useScopeItems } from "../components/pickItems";
 import { QueryHelp } from "../components/QueryHelp";
 import { SuggestList } from "../components/SuggestList";
-import { MenuButton } from "../shell/Trees";
+import { MenuButton } from "../components/menu";
 
 export interface RuleValues extends RuleScope {
     name: string;
