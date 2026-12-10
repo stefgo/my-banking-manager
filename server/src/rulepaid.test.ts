@@ -274,5 +274,8 @@ describe("by hand, a debit for part of a payment (plans/herkunft-guthaben-und-ab
         await api("POST", `/api/transactions/${p.id}/funding/source`, { source: "debit", counterId: small.id });
         expect((await api("PATCH", `/api/transactions/${p.id}`, { amount: -6000 })).status).toBe(200);
         expect((await counterOf(7000)).paidId).toBeNull();
+        // The matcher looks at once: no debit any more, the rejected payment is settled
+        const overview = (await api<FundingOverview>("GET", `/api/accounts/${wallet}/funding`)).body;
+        expect(overview.cases.filter((c) => c.paymentId === p.id)).toMatchObject([{ source: "settled", paidBy: null }]);
     });
 });

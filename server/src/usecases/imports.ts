@@ -31,6 +31,8 @@ export function commitImport(
         result.detailsFilled ? `${result.detailsFilled} Details ergänzt` : null,
         result.excluded ? `${result.excluded} abgewählt` : null,
     ].filter((d) => d !== null);
+    // New bookings change the history before the bank's balance: the matcher looks again
+    c.assessFunding(accountId);
     c.log("import", getAccount(c.db, accountId).name, `${input.fileName}: ${details.join(", ")}`);
     c.touch("accounts", "transactions", "categories", "imports", "unread");
     return result;
@@ -38,6 +40,7 @@ export function commitImport(
 
 export function undoImport(c: Change, id: number): void {
     const r = imports.undoImport(c.db, id);
+    for (const accountId of r.accountIds) c.assessFunding(accountId);
     if (r.removed > 0) c.log("import_undone", r.fileName, `${r.removed} Buchungen entfernt`);
     else c.log("import_removed", r.fileName);
     c.touch("accounts", "transactions", "categories", "imports");

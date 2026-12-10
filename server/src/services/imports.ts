@@ -524,14 +524,22 @@ export function listImports(db: Db): ImportRecord[] {
         .all() as ImportRecord[];
 }
 
-/** Deletes an import: the bookings it brought in that still exist, then its record. */
-export function undoImport(db: Db, id: number): { accountId: number; fileName: string; removed: number } {
+/** Deletes an import: the bookings it brought in that still exist, then its record. `accountIds`: the accounts these bookings were in or linked to. */
+export function undoImport(db: Db, id: number): { accountId: number; fileName: string; removed: number; accountIds: number[] } {
     const row = db.prepare("SELECT account_id, file_name FROM imports WHERE id = ?").get(id) as { account_id: number; file_name: string } | undefined;
     if (!row) throw notFound("Import");
+    // The import's account and those of everything linked to its bookings, before the links go
+    const linked = db
+        .prepare(
+            `SELECT DISTINCT o.account_id AS id FROM transactions_full t JOIN transaction_links l ON t.id IN (l.from_id, l.to_id)
+             JOIN transactions o ON o.id IN (l.from_id, l.to_id) WHERE t.import_id = ?`,
+        )
+        .all(id) as { id: number }[];
+    const accountIds = [...new Set([row.account_id, ...linked.map((r) => r.id)])];
     // Counter bookings MBM made from imported bookings go too; those linked by hand stay
     const ids = (sql: string) => (db.prepare(sql).all(id) as { id: number }[]).map((r) => r.id);
     deleteBookings(db, ids("SELECT l.from_id AS id FROM transaction_links l JOIN transactions_full o ON o.id = l.to_id WHERE l.kind = 'counter' AND l.created = 1 AND o.import_id = ?"));
     const removed = deleteBookings(db, ids("SELECT id FROM transactions_full WHERE import_id = ?"));
     db.prepare("DELETE FROM imports WHERE id = ?").run(id);
-    return { accountId: row.account_id, fileName: row.file_name, removed };
+    return { accountId: row.account_id, fileName: row.file_name, removed, accountIds };
 }

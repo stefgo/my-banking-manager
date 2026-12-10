@@ -48,6 +48,11 @@ Nothing inside an HTML comment is published.
 
 ### Behoben
 
+- **Herkunft von Zahlungen nach Ändern oder Verknüpfen gleich aktuell:** Hast du den Betrag oder das Datum
+  eines Umsatzes geändert oder zwei Umsätze von Hand verknüpft, zeigte „Herkunft von Zahlungen“ bis zum
+  nächsten Abruf noch die alte Einschätzung, etwa „Abbuchung“ für eine Zahlung, die die Abbuchung nicht mehr
+  bezahlt. Jetzt schätzt MBM die Herkunft sofort neu ein. Das gilt auch für Umsätze von Hand, eigene Texte,
+  Gegenbuchungen, „Umsätze verknüpfen“ sowie einen CSV-Import und seine Rücknahme.
 - **Abruf wartete ohne Ende auf die TAN:** Gab niemand die TAN ein, etwa weil das Fenster geschlossen
   wurde, wartete der Abruf unbegrenzt. Solange sperrte sich MBM nicht von selbst. Jetzt bricht der Abruf
   nach gut fünf Minuten mit „Die Freigabe ist abgelaufen“ ab, wie es Überweisungen schon taten.

@@ -9,6 +9,7 @@ import { fundingExamples, retryFunding, runAccountFunding, setFundingRefund, set
 import { fundingModel, resetFundingLearning } from "./services/fundingview.js";
 import { createConnection } from "./services/bankaccess.js";
 import { entryOf, readDecisions, setDecisionState, setEntry, writeCase, type FundingDecision } from "./services/fundingstore.js";
+import { outdatedFunding } from "./testing/fundingCheck.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 import { setBankBalance } from "./testing/accounts.js";
 import { counterOf } from "./services/linkstore.js";
@@ -201,8 +202,9 @@ describe("corrections of the user", () => {
         setBankBalance(db(), account, BALANCE, NOW.slice(0, 10), NOW);
         const pay = bankId("Gartenwelt", -2750);
         expect((await api("POST", `/api/transactions/${pay}/counter/link`, { transactionId: bankId("Zurück", 2750) })).status).toBe(200);
-        run();
         expect(entries()).toEqual([]);
+        // The link ran the matcher itself: nothing left for another run
+        expect(outdatedFunding(db())).toEqual([]);
     });
 
     it("never changes what the user decided: a payment from the balance gets no settlement", () => {
@@ -217,6 +219,44 @@ describe("corrections of the user", () => {
         expect(entries()).toEqual([]);
         expect(active()).toEqual([expect.objectContaining({ payment: pay, source: "balance", by: "user" })]);
         expect(balanceByMbm()).toBe(BALANCE);
+    });
+});
+
+// Changing an amount or a link changes the matcher's result (see the tests of corrections and
+// rulepaid.test.ts); a booking by hand or an import changes what it reads (the gap in the balance)
+describe("each change of bookings brings the matcher up to date (plans/vertikale-analyse.md, V1)", () => {
+    /** One more run of the matcher would change nothing. */
+    const upToDate = () => expect(outdatedFunding(db())).toEqual([]);
+    // The balance is 100 € on 1 October and on 1 November; the payment of 30 € between came from elsewhere
+    beforeEach(() => {
+        applyFetch(db(), account, [], { ...balance(), date: "2026-10-01" }, null, { byReference: true });
+        fetched([tx("2026-10-15", -3000, "Gartenwelt", { bankReference: "G1" }), tx("2026-10-12", -2750, "Gartenwelt", { declined: "rejected", bankReference: "A1" })]);
+        upToDate();
+    });
+
+    it("after a booking by hand, a change, and a text of its own", async () => {
+        // A deposit by hand closes the gap
+        const made = await api<Transaction>("POST", `/api/accounts/${account}/transactions`, { bookingDate: "2026-10-14", amount: 3000, counterpartyName: "Einzahlung", remittance: "", status: "booked" });
+        expect(made.status).toBe(200);
+        upToDate();
+        expect((await api("PATCH", `/api/transactions/${made.body.id}`, { amount: 1000 })).status).toBe(200);
+        upToDate();
+        const k = bankId("Gartenwelt", -3000);
+        expect((await api("PATCH", `/api/transactions/${k}`, { bookingDate: "2026-09-03" })).status).toBe(200);
+        upToDate();
+        expect((await api("PUT", `/api/transactions/${k}/edits/counterparty`, { value: "Gartencenter" })).status).toBe(200);
+        upToDate();
+        expect((await api("DELETE", `/api/transactions/${k}/edits/counterparty`)).status).toBe(200);
+        upToDate();
+    });
+
+    it("after a CSV import and taking it back", async () => {
+        const csv = "Buchungstag;Betrag;Beguenstigter/Zahlungspflichtiger;Verwendungszweck\n14.10.2026;30,00;Einzahlung;";
+        const r = await api<{ importId: number; imported: number }>("POST", `/api/accounts/${account}/import`, { fileName: "x.csv", content: csv });
+        expect(r.body).toMatchObject({ imported: 1 });
+        upToDate();
+        expect((await api("DELETE", `/api/imports/${r.body.importId}`)).status).toBe(200);
+        upToDate();
     });
 });
 

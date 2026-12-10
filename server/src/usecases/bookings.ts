@@ -17,14 +17,28 @@ export function markRead(c: Change, userId: number, input: { scope?: AccountScop
     return { changed };
 }
 
+/**
+ * Bookings `ids` changed (amount, day, links, texts): the matcher looks again at their accounts and at
+ * those of everything linked to them. `before`: accounts linked before the change, which it may have ended.
+ */
+function bookingsChanged(c: Change, ids: readonly number[], before: readonly number[] = []): void {
+    for (const accountId of new Set([...before, ...tx.accountsAround(c.db, ids)])) c.assessFunding(accountId);
+}
+
 export function createTransaction(c: Change, accountId: number, input: tx.ManualInput) {
     c.touch("accounts", "transactions", "categories");
-    return tx.createManual(c.db, accountId, input, c.actor.userId);
+    const created = tx.createManual(c.db, accountId, input, c.actor.userId);
+    bookingsChanged(c, [created.id]);
+    return created;
 }
 
 export function updateTransaction(c: Change, id: number, input: Partial<tx.ManualInput>) {
     c.touch("accounts", "transactions", "categories");
-    return tx.updateTransaction(c.db, id, input);
+    const before = tx.accountsAround(c.db, [id]);
+    tx.updateTransaction(c.db, id, input);
+    bookingsChanged(c, [id], before);
+    // Read after the matcher: it may have booked or taken away a settlement of this booking
+    return tx.getTransaction(c.db, id);
 }
 
 export function deleteTransaction(c: Change, id: number): void {
@@ -57,26 +71,32 @@ type EditField = Parameters<typeof tx.setTransactionEdit>[2];
 
 export function setTransactionEdit(c: Change, id: number, field: EditField, value: string | null) {
     c.touch("transactions");
-    return tx.setTransactionEdit(c.db, id, field, value);
+    tx.setTransactionEdit(c.db, id, field, value);
+    bookingsChanged(c, [id]);
+    return tx.getTransaction(c.db, id);
 }
 
 export function clearTransactionEdit(c: Change, id: number, field: EditField) {
     c.touch("transactions");
-    return tx.clearTransactionEdit(c.db, id, field);
+    tx.clearTransactionEdit(c.db, id, field);
+    bookingsChanged(c, [id]);
+    return tx.getTransaction(c.db, id);
 }
 
 export function createCounterBooking(c: Change, id: number, accountId: number, categoryId: number | null) {
     const t = counters.createCounter(c.db, id, accountId, c.actor.userId, categoryId);
     c.log("counter_booking", getAccount(c.db, accountId).name, formatSignedCents(t.amount));
     c.touch("accounts", "transactions", "categories");
-    return t;
+    bookingsChanged(c, [t.id]);
+    return tx.getTransaction(c.db, t.id);
 }
 
 export function linkCounterBooking(c: Change, id: number, otherId: number) {
     const linked = counters.linkCounter(c.db, id, otherId);
     c.log("counter_linked", ...bookingLabel(c.db, linked));
     c.touch("transactions");
-    return linked;
+    bookingsChanged(c, [id, otherId]);
+    return tx.getTransaction(c.db, id);
 }
 
 export function deleteCounterBooking(c: Change, id: number, mode: "keep" | "delete"): void {
@@ -95,7 +115,8 @@ export function releasePaid(c: Change, id: number): void {
 }
 
 export function applyCounterLinks(c: Change, input: Parameters<typeof counterlink.commitCounterLinks>[1]) {
-    const linked = counterlink.commitCounterLinks(c.db, input);
+    const { linked, ids } = counterlink.commitCounterLinks(c.db, input);
+    bookingsChanged(c, ids);
     if (linked) {
         c.log("counter_links", null, `${linked} ${linked === 1 ? "Paar" : "Paare"}`);
         c.touch("transactions");
