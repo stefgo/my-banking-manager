@@ -32,6 +32,7 @@ import {
     type ConnectorAccountCapabilities,
     type ConnectorAccountRef,
     type ConnectorChallenge,
+    type ConnectorOutcome,
     type ConnectorRecurrence,
     type ConnectorVop,
     type OrderSnapshot,
@@ -46,6 +47,7 @@ import {
 import type { z } from "zod";
 import type { routes } from "@mbm/shared";
 import { ConnectorCallError, type ConnectorClient } from "../connectors/client.js";
+import { bankCodeText, Cancelled, Expired, pollDecoupled, sleep, UserWait, WAIT_MS } from "../connectors/operations.js";
 import type { Db } from "../db/database.js";
 import { HttpError, notFound } from "../http/errors.js";
 import type { AppContext } from "../http/route.js";
@@ -54,10 +56,7 @@ import * as bank from "./bankaccess.js";
 import { orderRow, type ScheduledRow, type StandingRow } from "./orders.js";
 import { logActivity, passwordEnteredAt, type Session } from "./users.js";
 
-type Outcome =
-    | { status: "done"; data: unknown; state: string }
-    | { status: "approval"; operationId: string; challenge: ConnectorChallenge; vop?: ConnectorVop }
-    | { status: "confirm"; operationId: string; vop: ConnectorVop };
+type Outcome = ConnectorOutcome;
 
 type CreateRequest = z.output<(typeof routes)["createTransfer"]["body"]>;
 type ChangeRequest = z.output<(typeof routes)["changeOrder"]["body"]>;
@@ -102,8 +101,8 @@ interface Run {
     status: TransferStatus;
     operationId: string | null;
     challenge: ConnectorChallenge | null;
-    /** Set while the run waits for the user: a TAN, or the confirmation of a differing name. */
-    waiter: { kind: "tan" | "confirm"; resolve: (o: Outcome | null) => void; reject: (e: unknown) => void; stop: () => void } | null;
+    /** The wait for the user, with a time limit: a TAN, or the confirmation of a differing name. */
+    wait: UserWait<Outcome | null, "tan" | "confirm">;
     /** A TAN is on its way to the bank. */
     busy: boolean;
     cancelled: boolean;
@@ -169,13 +168,7 @@ interface TransferRow {
     finished_at: string | null;
 }
 
-class Cancelled extends Error {}
-class Expired extends Error {}
-
 const ACTIVE: TransferStatus[] = ["submitting", "awaiting_vop_confirm", "awaiting_tan"];
-/** How long a run waits for the user; the connector drops the operation after five minutes. */
-const WAIT_MS = 5 * 60_000 + 10_000;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const nowIso = () => new Date().toISOString();
 
 /** "MBM-" and 31 letters and digits: 35 characters, the most an end-to-end ID may have. */
@@ -561,7 +554,7 @@ export class TransferManager {
             status: "submitting",
             operationId: null,
             challenge: null,
-            waiter: null,
+            wait: new UserWait<Outcome | null, "tan" | "confirm">(),
             busy: false,
             cancelled: false,
             approvalAsked: false,
@@ -596,9 +589,8 @@ export class TransferManager {
 
     async confirm(id: number, userId: number): Promise<Transfer> {
         const run = this.own(id, userId);
-        const w = run.waiter;
-        if (!w || w.kind !== "confirm") throw new HttpError(409, "nothing_to_confirm", "Diese Überweisung wartet auf keine Bestätigung.");
-        run.waiter = null;
+        const w = run.wait.take("confirm");
+        if (!w) throw new HttpError(409, "nothing_to_confirm", "Diese Überweisung wartet auf keine Bestätigung.");
         w.resolve(null);
         await sleep(0);
         return this.view(this.ctx.vault.database, id, userId);
@@ -606,14 +598,14 @@ export class TransferManager {
 
     async tan(id: number, userId: number, tan: string): Promise<Transfer> {
         const run = this.own(id, userId);
-        const w = run.waiter;
-        if (!w || w.kind !== "tan" || !run.operationId) throw new HttpError(409, "no_tan_needed", "Diese Überweisung wartet auf keine TAN.");
-        run.waiter = null;
+        const operationId = run.operationId;
+        const w = operationId ? run.wait.take("tan") : null;
+        if (!w || !operationId) throw new HttpError(409, "no_tan_needed", "Diese Überweisung wartet auf keine TAN.");
         // The time limit is for the user; the bank's answer to the TAN may take longer
         w.stop();
         run.busy = true;
         try {
-            w.resolve((await this.client(run).call("operationTan", { id: run.operationId, body: { tan } })) as Outcome);
+            w.resolve((await this.client(run).call("operationTan", { id: operationId, body: { tan } })) as Outcome);
         } catch (e) {
             w.reject(e);
         } finally {
@@ -628,9 +620,7 @@ export class TransferManager {
         const run = this.own(id, userId);
         if (run.busy) throw new HttpError(409, "tan_in_flight", "Die TAN ist schon unterwegs zur Bank. Bitte einen Moment warten.");
         run.cancelled = true;
-        const w = run.waiter;
-        run.waiter = null;
-        w?.reject(new Cancelled());
+        run.wait.take()?.reject(new Cancelled());
         await sleep(10);
         return this.view(this.ctx.vault.database, id, userId);
     }
@@ -639,22 +629,6 @@ export class TransferManager {
 
     private client(run: Run): ConnectorClient {
         return this.ctx.connectors.get(run.connector);
-    }
-
-    /** Waits for the user; gives up after the connector's time limit. */
-    private waitFor(run: Run, kind: "tan" | "confirm"): Promise<Outcome | null> {
-        return new Promise<Outcome | null>((resolve, reject) => {
-            const timer = setTimeout(() => {
-                run.waiter = null;
-                reject(new Expired());
-            }, this.waitMs);
-            const stop = () => clearTimeout(timer);
-            const done = <T>(f: (v: T) => void) => (v: T) => {
-                stop();
-                f(v);
-            };
-            run.waiter = { kind, resolve: done(resolve), reject: done(reject), stop };
-        });
     }
 
     /** Stores and reports a new state; a status query that changed nothing stays quiet. */
@@ -692,7 +666,7 @@ export class TransferManager {
                 this.log?.warn({ transferId: run.transferId, execution: run.execution, step: run.status, cause: causeOf(e) }, "transfer outcome unknown");
             }
         }
-        run.waiter = null;
+        run.wait.take()?.stop();
         run.challenge = null;
         this.runs.delete(run.transferId);
         try {
@@ -757,24 +731,17 @@ export class TransferManager {
             if (out.status === "confirm") {
                 run.challenge = null;
                 this.update(run, "awaiting_vop_confirm", out.vop);
-                await this.waitFor(run, "confirm");
+                await run.wait.wait("confirm", this.waitMs);
                 if (run.cancelled) throw new Cancelled();
                 out = (await client.call("confirmOperation", { id: out.operationId })) as Outcome;
                 continue;
             }
             run.challenge = out.challenge;
             this.update(run, "awaiting_tan", out.vop);
-            if (out.challenge.decoupled) {
-                await sleep(this.pollMs);
-                if (run.cancelled) throw new Cancelled();
-                out = (await client.call("operation", { id: out.operationId })) as Outcome;
-            } else {
-                out = (await this.waitFor(run, "tan"))!;
-            }
+            out = out.challenge.decoupled ? await pollDecoupled(client, out.operationId, this.pollMs, () => run.cancelled) : (await run.wait.wait("tan", this.waitMs))!;
         }
         run.operationId = null;
-        bank.saveConnectorState(db(), run.loginId, run.key, out.state);
-        return out.data as TransferData | OrderWriteData;
+        return bank.takeOutcome(db(), run.loginId, run.key, out) as TransferData | OrderWriteData;
     }
 
     /** What an error means for the transfer. In doubt: unknown. */
@@ -792,7 +759,7 @@ export class TransferManager {
             : "Die Antwort der Bank ist nicht angekommen. Ob die Überweisung ausgeführt wurde, ist unbekannt. Bitte nach dem nächsten Abruf in den Umsätzen prüfen, bevor du neu überweist.";
         if (e instanceof HttpError) return { status: run.status === "submitting" && !run.operationId ? "failed" : "unknown", message: e.message };
         if (!(e instanceof ConnectorCallError)) return { status: "unknown", message: unknown };
-        const bankText = e.bankCodes.length ? e.bankCodes.map((c) => `${c.code} ${c.text}`).join("; ") : e.message;
+        const bankText = bankCodeText(e) || e.message;
         switch (e.code) {
             case "outcome_unknown":
                 return { status: "unknown", message: unknown };
@@ -804,7 +771,7 @@ export class TransferManager {
                 return { status: "rejected", message: `Die Bank hat abgelehnt: ${bankText}` };
             case "pin_wrong":
                 try {
-                    bank.setLoginStatus(this.ctx.vault.database, run.loginId, "pin_wrong", "PIN abgelehnt");
+                    bank.markLoginAfterError(this.ctx.vault.database, run.loginId, e, false);
                     this.ctx.events.changed("connections");
                 } catch {
                     // locked meanwhile

@@ -3,9 +3,10 @@
 
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { routes, type ConnectorAccount, type ConnectorChallenge, type Psd2Credentials } from "@mbm/shared";
+import { routes, type ConnectorAccount, type ConnectorOutcome, type Psd2Credentials } from "@mbm/shared";
 import { ConnectorCallError } from "../connectors/client.js";
 import type { Db } from "../db/database.js";
+import { connectorHttpError } from "../http/connectorErrors.js";
 import { HttpError } from "../http/errors.js";
 import { originAllowed } from "../http/origin.js";
 import { handle, type AppContext } from "../http/route.js";
@@ -19,51 +20,16 @@ const CALLBACK_PATH = "/bank-callback";
 /** Always allowed as redirect: nothing listens there, the user pastes the address by hand. */
 const LOCALHOST_CALLBACK = "https://localhost";
 
-type ConnectorOutcome = { status: "done"; data: unknown; state: string } | { status: "approval"; operationId: string; challenge: ConnectorChallenge } | { status: "confirm"; operationId: string };
-
 export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void {
     const { events } = ctx;
     // Operations, account lists, TAN method names and approvals between two requests (memory only)
     const sessions = ctx.bankSessions;
 
-    /** Maps a connector error to an answer for the client; a wrong PIN (or key) and an ended approval mark the login. */
+    /** Maps a connector error to an answer for the client; a wrong PIN (or key), an ended approval and a refusal mark the login. */
     const fromConnector = (db: Db, loginId: number | null, e: unknown, psd2 = false): never => {
         if (!(e instanceof ConnectorCallError)) throw e;
-        const bankText = e.bankCodes.length ? ` (${e.bankCodes.map((c) => `${c.code} ${c.text}`).join("; ")})` : "";
-        switch (e.code) {
-            case "pin_wrong":
-                if (psd2) {
-                    if (loginId) bank.setLoginStatus(db, loginId, "pin_wrong", "Application-ID oder Schlüssel abgelehnt");
-                    events.changed("connections");
-                    throw new HttpError(422, "pin_wrong", `${e.message} Bitte Application-ID und Schlüssel prüfen.`);
-                }
-                if (loginId) bank.setLoginStatus(db, loginId, "pin_wrong", "PIN abgelehnt");
-                events.changed("connections");
-                throw new HttpError(422, "pin_wrong", `Die Bank hat die PIN abgelehnt oder den Zugang gesperrt${bankText}. Bitte die PIN prüfen, bevor du es noch einmal versuchst.`);
-            case "consent_expired":
-                if (loginId) bank.setLoginStatus(db, loginId, "consent_needed", e.message.slice(0, 300));
-                events.changed("connections");
-                throw new HttpError(409, "consent_needed", e.message);
-            case "connector_unavailable":
-            case "product_id_missing":
-                throw new HttpError(503, e.code, e.message);
-            case "timeout":
-                throw new HttpError(504, "bank_timeout", e.message);
-            case "unreachable":
-            case "bank_answer_invalid":
-                throw new HttpError(502, "bank_unreachable", e.message);
-            case "operation_unknown":
-                throw new HttpError(404, "operation_unknown", "Der Vorgang ist abgelaufen. Bitte noch einmal starten.");
-            case "no_tan_method":
-                throw new HttpError(409, "no_tan_method", e.message);
-            case "not_supported":
-                throw new HttpError(422, "not_supported", e.message);
-            case "bank_error":
-                if (loginId) bank.setLoginStatus(db, loginId, "error", e.message.slice(0, 300));
-                throw new HttpError(502, "bank_error", `Die Bank hat abgelehnt: ${e.message}`);
-            default:
-                throw new HttpError(502, "connector_error", e.message);
-        }
+        if (loginId && bank.markLoginAfterError(db, loginId, e, psd2)) events.changed("connections");
+        throw connectorHttpError(e, psd2);
     };
 
     /** Stores the state of a finished call, or registers the paused operation. */
@@ -72,9 +38,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
             sessions.addOperation(out.operationId, { userId, loginId, connector, finish });
             return { status: "approval" as const, operationId: out.operationId, challenge: out.challenge };
         }
-        if (out.status === "confirm") throw new HttpError(502, "connector_error", "Der Konnektor wartet unerwartet auf eine Bestätigung.");
-        bank.saveConnectorState(db, loginId, userKey, out.state);
-        return { status: "done" as const, data: finish(db, out.data) };
+        return { status: "done" as const, data: finish(db, bank.takeOutcome(db, loginId, userKey, out)) };
     };
 
     const toOffered = (db: Db, connectionId: number, loginId: number, { accounts, fetchedAt }: OfferedList) => ({
@@ -185,9 +149,8 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         } catch (e) {
             return fromConnector(db, row.id, e);
         }
-        if (out.status !== "done") throw new HttpError(502, "connector_error", "Unerwartete Freigabe beim Abruf der TAN-Verfahren.");
-        bank.saveConnectorState(db, row.id, key, out.state);
-        const methods = (out.data as { methods: { id: string; name: string; decoupled: boolean; needsMedium: boolean }[] }).methods;
+        if (out.status === "approval") throw new HttpError(502, "connector_error", "Unerwartete Freigabe beim Abruf der TAN-Verfahren.");
+        const { methods } = bank.takeOutcome(db, row.id, key, out) as { methods: { id: string; name: string; decoupled: boolean; needsMedium: boolean }[] };
         sessions.setMethodNames(row.id, session.userId, new Map(methods.map((m) => [m.id, m.name])));
         logActivity(db, actor, "bank_login_set", conn.name);
         events.changed("connections", "activity");
@@ -443,9 +406,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         }
         if (out.status === "approval") return { status: "approval" as const, operationId: id, challenge: out.challenge };
         sessions.dropOperation(id);
-        if (out.status === "confirm") throw new HttpError(502, "connector_error", "Der Konnektor wartet unerwartet auf eine Bestätigung.");
-        bank.saveConnectorState(db, op.loginId, userKey, out.state);
-        return { status: "done" as const, data: op.finish(db, out.data) };
+        return { status: "done" as const, data: op.finish(db, bank.takeOutcome(db, op.loginId, userKey, out)) };
     };
 
     handle(app, ctx, routes.bankOperation, ({ db, session, params, userKey }) => {
