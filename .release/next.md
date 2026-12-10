@@ -45,6 +45,9 @@ Nothing inside an HTML comment is published.
   abgerufene Kontoliste, wartende Freigaben beim Einrichten eines Zugangs und die Liste der Abrufe.
   Ein Abruf, der gerade auf eine TAN wartet, wird abgebrochen. Nach dem Entsperren rufst du die Konten
   bei Bedarf neu ab.
+- **Schlüssel kürzer im Speicher:** Den Schlüssel für deine Bank-Anmeldungen überschreibt der Server jetzt
+  nach jeder Anfrage, die ihn braucht, mit Nullen, etwa beim Einrichten eines Zugangs oder beim Ändern der
+  PIN. Bisher tat er das nur bei Abruf und Überweisung.
 
 ### Behoben
 

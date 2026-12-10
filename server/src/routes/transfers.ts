@@ -14,30 +14,15 @@ export function registerTransferRoutes(app: FastifyInstance, ctx: AppContext): v
     handle(app, ctx, routes.transferAccounts, ({ db, session }) => transfers().accounts(db, session.userId));
 
     handle(app, ctx, routes.createTransfer, async ({ db, session, body, userKey }) => {
-        const key = userKey();
-        try {
-            return await transfers().start(db, session, key, body);
-        } finally {
-            key.fill(0);
-        }
+        return transfers().start(db, session, userKey(), body);
     });
 
     // Standing orders and scheduled transfers: changed and deleted at the bank like a transfer
     handle(app, ctx, routes.changeOrder, async ({ db, session, params, body, userKey }) => {
-        const key = userKey();
-        try {
-            return await transfers().changeOrder(db, session, key, params.kind, params.id, body);
-        } finally {
-            key.fill(0);
-        }
+        return transfers().changeOrder(db, session, userKey(), params.kind, params.id, body);
     });
     handle(app, ctx, routes.deleteOrder, async ({ db, session, params, body, userKey }) => {
-        const key = userKey();
-        try {
-            return await transfers().deleteOrder(db, session, key, params.kind, params.id, body);
-        } finally {
-            key.fill(0);
-        }
+        return transfers().deleteOrder(db, session, userKey(), params.kind, params.id, body);
     });
 
     handle(app, ctx, routes.listTransfers, ({ db, session, query }) => transfers().list(db, session.userId, query));

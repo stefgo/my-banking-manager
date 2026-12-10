@@ -327,21 +327,11 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
     };
 
     handle(app, ctx, routes.startSync, ({ db, session, body, userKey, request }) => {
-        const key = userKey();
-        try {
-            return ctx.sync.start(db, { id: session.userId, name: session.userName }, key, { ...body, psu: psuOf(request) });
-        } finally {
-            key.fill(0);
-        }
+        return ctx.sync.start(db, { id: session.userId, name: session.userName }, userKey(), { ...body, psu: psuOf(request) });
     });
 
     handle(app, ctx, routes.fetchOrders, ({ db, session, body, userKey, request }) => {
-        const key = userKey();
-        try {
-            return ctx.sync.start(db, { id: session.userId, name: session.userName }, key, { ...body, ordersOnly: true, psu: psuOf(request) });
-        } finally {
-            key.fill(0);
-        }
+        return ctx.sync.start(db, { id: session.userId, name: session.userName }, userKey(), { ...body, ordersOnly: true, psu: psuOf(request) });
     });
 
     handle(app, ctx, routes.listOrders, ({ db, session, query }) => orders.listOrders(db, session.userId, query.scope));
