@@ -1,6 +1,7 @@
 // Use cases of rules.
 
 import type { Change } from "../services/change.js";
+import * as rulerun from "../services/rulerun.js";
 import * as rules from "../services/rules.js";
 
 export function createRule(c: Change, input: Parameters<typeof rules.createRule>[1]) {
@@ -28,8 +29,8 @@ export function orderRules(c: Change, ids: number[]): void {
 }
 
 /** Applies the run the user checked. */
-export function applyRules(c: Change, input: rules.ApplyInput) {
-    const changed = rules.commitRuleRun(c.db, input);
+export function applyRules(c: Change, input: rulerun.ApplyInput) {
+    const changed = rulerun.commitRuleRun(c.db, input);
     // Counter bookings of the rules find their payment, older ones too (plans/herkunft-schritt-4b-5-6.md, B)
     for (const accountId of rules.linkPaidCounters(c.db, null)) c.assessFunding(accountId);
     if (changed) {

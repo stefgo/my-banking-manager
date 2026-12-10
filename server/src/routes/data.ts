@@ -14,6 +14,7 @@ import * as imports from "../services/imports.js";
 import { paypalTemplates } from "../services/paypal.js";
 import { reconciliation } from "../services/reconcile.js";
 import * as profile from "../services/profile.js";
+import * as rulerun from "../services/rulerun.js";
 import * as rules from "../services/rules.js";
 import * as counters from "../services/counters.js";
 import * as figures from "../services/figures.js";
@@ -219,9 +220,9 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
         return OK;
     });
 
-    handle(app, ctx, routes.testRule, ({ db, body }) => rules.testRule(db, body));
+    handle(app, ctx, routes.testRule, ({ db, body }) => rulerun.testRule(db, body));
 
-    handle(app, ctx, routes.previewRules, ({ db, query }) => rules.previewRules(db, query.ruleId, query.mode));
+    handle(app, ctx, routes.previewRules, ({ db, query }) => rulerun.previewRules(db, query.ruleId, query.mode));
 
     handle(app, ctx, routes.applyRules, ({ change, body }) => change((c) => ruleCases.applyRules(c, body)));
 

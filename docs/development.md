@@ -469,8 +469,9 @@ Abfrage höchstens passen kann.
   - Ergebnisse liegen in `transaction_edits` und `transaction_categories`, die Spalten von
     `transactions` ändert keine Regel. Sie sind fachliche Schlüssel für Duplikate, Vormerkungen,
     Rücklastschriften und Überweisungen.
-  - `services/rules.ts`: `planRuleRun` rechnet einen Lauf samt Prüfsumme, `commitRuleRun` rechnet neu
-    und schreibt nur bei gleicher Prüfsumme. Neue Umsätze gehen über `evaluateNew`.
+  - `services/rulerun.ts`: `planRuleRun` rechnet einen Lauf samt Prüfsumme, `commitRuleRun` rechnet neu
+    und schreibt nur bei gleicher Prüfsumme. Neue Umsätze gehen über `evaluateNew` in
+    `services/rules.ts`.
 - **Web-Client:**
   - Er prüft Eingaben selbst und sendet nur gültige Suchen.
   - Enthält die Suche eine Datumsbedingung, sendet er `range=all`, und der Verlauf nutzt `dateBounds`
