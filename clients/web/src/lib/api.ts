@@ -49,10 +49,17 @@ export async function call<R extends RouteDef>(def: R, ...rest: keyof Args<R> ex
         throw new ApiFailure(0, "offline", "Der Server ist nicht erreichbar.");
     }
     const text = await res.text();
-    const data = text ? JSON.parse(text) : undefined;
+    let data: unknown;
+    try {
+        data = text ? JSON.parse(text) : undefined;
+    } catch {
+        // Not the server's answer: e.g. the error page of a proxy in front of it
+        throw new ApiFailure(res.status, "bad_response", res.ok ? "Der Server hat unerwartet geantwortet." : `Der Server ist nicht erreichbar (Fehler ${res.status}).`);
+    }
     if (!res.ok) {
-        const code = (data?.error as string) ?? "error";
-        const failure = new ApiFailure(res.status, code, (data?.message as string) ?? `Fehler ${res.status}`);
+        const body = data as { error?: unknown; message?: unknown } | undefined;
+        const code = typeof body?.error === "string" ? body.error : "error";
+        const failure = new ApiFailure(res.status, code, typeof body?.message === "string" ? body.message : `Fehler ${res.status}`);
         if (res.status === 401 && code === "signed_out") listeners.forEach((l) => l("signed_out"));
         if (res.status === 423) listeners.forEach((l) => l(code === "session_locked" ? "session_locked" : "locked"));
         if (res.status === 409 && code === "not_set_up") listeners.forEach((l) => l("not_set_up"));

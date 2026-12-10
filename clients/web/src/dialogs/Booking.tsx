@@ -129,7 +129,7 @@ function ManualDialog({ accountId, txId }: { accountId?: number; txId?: number }
 
     return (
         <Modal title={editing ? "Buchung ändern" : "Buchung erfassen"} onClose={() => ui.close()} narrow>
-            <form className="form-grid" style={{ gap: 16 }} onSubmit={submit} noValidate>
+            <form className="form-grid roomy" onSubmit={submit} noValidate>
                 <Field id="bk-acc" label="Konto" error={err.accountId?.message}>
                     <Picker
                         items={accountItems}
@@ -146,7 +146,7 @@ function ManualDialog({ accountId, txId }: { accountId?: number; txId?: number }
                 {account && !isOffline(account) && !editing && (
                     <p className="muted small">Der Kontostand der Bank bleibt; die Buchung ändert nur den Verlauf davor. Liefert die Bank dieselbe Buchung, übernimmt sie diese.</p>
                 )}
-                <div className="seg" role="group" aria-label="Richtung" style={{ justifySelf: "start" }}>
+                <div className="seg justify-self-start" role="group" aria-label="Richtung">
                     <button type="button" aria-pressed={dir === "out"} onClick={() => setValue("dir", "out")}>Ausgabe</button>
                     <button type="button" aria-pressed={dir === "in"} onClick={() => setValue("dir", "in")}>Eingang</button>
                 </div>
@@ -264,12 +264,12 @@ function TxDialog({ tx }: { tx: Transaction }) {
 
     return (
         <Modal title="Umsatz ändern" onClose={() => ui.close()} narrow>
-            <form className="form-grid" style={{ gap: 16 }} onSubmit={submit} noValidate>
+            <form className="form-grid roomy" onSubmit={submit} noValidate>
                 <p className="muted">
                     <b>{title}</b>
                     {account ? ` · ${account.name}` : ""}
                 </p>
-                <div className="seg" role="group" aria-label="Richtung" style={{ justifySelf: "start" }}>
+                <div className="seg justify-self-start" role="group" aria-label="Richtung">
                     <button type="button" aria-pressed={dir === "out"} disabled={pending} onClick={() => setValue("dir", "out")}>Ausgabe</button>
                     <button type="button" aria-pressed={dir === "in"} disabled={pending} onClick={() => setValue("dir", "in")}>Eingang</button>
                 </div>
@@ -341,7 +341,7 @@ export function ReconcileDialog({ accountId }: { accountId: number }) {
     };
     return (
         <Modal title="Saldo abgleichen" onClose={() => ui.close()} narrow>
-            <form className="form-grid" style={{ gap: 16 }} onSubmit={submit} noValidate>
+            <form className="form-grid roomy" onSubmit={submit} noValidate>
                 <p className="muted">
                     Laut MBM liegen in „{account.name}“ <b className="amt">{fmt(account.balance)}</b>. Gib ein, was tatsächlich da ist. Die Differenz wird als Buchung „Saldo-Abgleich“ angelegt.
                 </p>

@@ -34,7 +34,7 @@ export function ConfirmSecretDialog({ secret, title, text, confirm, danger, run,
     };
     return (
         <Modal title={title} onClose={() => ui.close()} narrow>
-            <form className="form-grid" style={{ gap: 16 }} onSubmit={submit} noValidate>
+            <form className="form-grid roomy" onSubmit={submit} noValidate>
                 <p className="muted">{text}</p>
                 {secret === "code" ? (
                     <CodeInput id="secret-confirm" label="Dein Code aus der Authenticator-App" value={value} onChange={setValue} error={error} />

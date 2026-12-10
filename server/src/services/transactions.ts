@@ -200,8 +200,9 @@ export function toTransactions(db: Db, list: readonly ApiBooking[]): Transaction
     return list.map((b) => toTransaction(b, names));
 }
 
-export function getTransaction(db: Db, id: number): Transaction {
-    const booking = readApiBookings(db, { where: "t.id = ?" }, null, id)[0];
+/** One booking as the API shows it; with `userId` also whether it is new for that user. */
+export function getTransaction(db: Db, id: number, userId: number | null = null): Transaction {
+    const booking = readApiBookings(db, { where: "t.id = ?" }, userId, id)[0];
     if (!booking) throw notFound("Umsatz");
     return toTransactions(db, [booking])[0]!;
 }

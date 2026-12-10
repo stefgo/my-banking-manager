@@ -24,6 +24,18 @@ export default defineConfig({
                 ssr: { resolve: { conditions: ["development"] } },
                 test: { name: "web", root: "clients/web", include: ["src/**/*.test.ts"] },
             },
+            {
+                // Components in a browser-like DOM (plans/web-client-architektur.md, Phase D)
+                resolve: { conditions: ["development"] },
+                ssr: { resolve: { conditions: ["development"] } },
+                test: {
+                    name: "web-ui",
+                    root: "clients/web",
+                    include: ["src/**/*.test.tsx"],
+                    environment: "jsdom",
+                    setupFiles: ["src/testing/setup.ts"],
+                },
+            },
         ],
     },
 });

@@ -92,6 +92,9 @@ Löschens und Betrag. Ein Klick auf einen Umsatz öffnet seine Details, **Wieder
 in Liste und Auswertungen zurück. Eine Buchung, die du selbst erfasst hast, ist nach dem Löschen
 weg und steht hier nicht.
 
+Sind es mehr als 20.000 gelöschte Umsätze, zeigt die Seite die neuesten 20.000 und sagt das in einem
+Hinweis darüber.
+
 ### Endgültig löschen
 
 Ein gelöschter Umsatz bleibt mit allen Angaben gespeichert, damit ein erneuter Import ihn als

@@ -82,7 +82,7 @@ export function Picker({
                             />
                         </label>
                         <div className="pop-list" role="listbox">
-                            {shown.length === 0 && <div className="muted small" style={{ padding: "10px" }}>Nichts gefunden</div>}
+                            {shown.length === 0 && <div className="muted small p-2.5">Nichts gefunden</div>}
                             {shown.map((x, n) => (
                                 <button
                                     key={x.value}

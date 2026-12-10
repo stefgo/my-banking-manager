@@ -51,7 +51,7 @@ export function CounterBookingDialog({ txId }: { txId: number }) {
 
     return (
         <Modal title="Gegenbuchung anlegen" onClose={() => ui.close()} narrow>
-            <form className="form-grid" style={{ gap: 16 }} onSubmit={submit} noValidate>
+            <form className="form-grid roomy" onSubmit={submit} noValidate>
                 <p className="muted">
                     Der Betrag wird umgekehrt als <b className="amt">{fmtSigned(-tx.amount)}</b> in {targets.every(isOffline) ? "einem Offline-Konto" : "einem anderen Konto"} gebucht und mit diesem Umsatz verknüpft.
                 </p>

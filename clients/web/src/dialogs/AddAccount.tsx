@@ -89,7 +89,7 @@ export function AddAccountDialog({ offline = false }: { offline?: boolean }) {
 
     return (
         <Modal title="Offline-Konto anlegen" onClose={() => ui.close()}>
-            <form className="form-grid" style={{ maxWidth: "none", gap: 16 }} onSubmit={submit} noValidate>
+            <form className="form-grid wide roomy" onSubmit={submit} noValidate>
                 <Field id="wz-name" label="Name" error={errors["wz-name"]}>
                     <input className="inp" placeholder="z. B. Bargeld, Sparbuch, Depot" autoComplete="off" autoFocus value={name} onChange={(e) => setName(e.target.value)} {...fieldProps("wz-name", errors["wz-name"])} />
                 </Field>
@@ -149,7 +149,7 @@ export function OpeningBalanceDialog({ accountId }: { accountId: number }) {
     };
     return (
         <Modal title="Anfangssaldo ändern" onClose={() => ui.close()} narrow>
-            <form className="form-grid" style={{ gap: 16 }} onSubmit={submit} noValidate>
+            <form className="form-grid roomy" onSubmit={submit} noValidate>
                 <p className="muted">Kontostand von „{account.name}“ vor der ersten Buchung. Alle Buchungen werden darauf gerechnet.</p>
                 <Field id="ob-amount" label="Anfangssaldo" error={error}>
                     <div className="amount-wrap">

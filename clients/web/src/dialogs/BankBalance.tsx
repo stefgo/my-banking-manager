@@ -40,7 +40,7 @@ export function BankBalanceDialog({ accountId }: { accountId: number }) {
 
     return (
         <Modal title={`Abgleich mit dem Saldo der Bank · ${account.name}`} onClose={() => ui.close()} wide>
-            <div className="form-grid" style={{ maxWidth: "none", gap: 16 }}>
+            <div className="form-grid wide roomy">
                 <p className="muted">
                     Zwischen zwei Tagen mit einem Saldo der Bank sollten die Umsätze erklären, wie sich der Saldo geändert hat. Was übrig bleibt, ist eine Differenz. Differenzen mit
                     entgegengesetztem Vorzeichen, höchstens 13 Tage auseinander, heben sich auf: Das ist nur ein anderer Tag bei der Bank. Abschnitte der letzten 13 Tage sind vorläufig.

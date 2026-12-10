@@ -81,14 +81,14 @@ function MyDevicesPanel() {
             </div>
             {devicesQuery.isPending && <SkeletonRows rows={2} plain />}
             <DeviceRows devices={devices} />
-            <div className="panel-head" style={{ marginTop: 18 }}>
+            <div className="panel-head mt-[18px]">
                 <h3>Geräte-Token für den macOS-Client</h3>
             </div>
             {token ? (
                 <div className="form-grid">
                     <div className="recovery">{token}</div>
                     <p className="hint"><Ic icon={ShieldCheck} size={14} />Nur jetzt sichtbar. Trage es im macOS-Client ein; dort liegt es im Schlüsselbund.</p>
-                    <button className="btn btn-sm" style={{ justifySelf: "start" }} onClick={() => setToken(null)}>Fertig</button>
+                    <button className="btn btn-sm justify-self-start" onClick={() => setToken(null)}>Fertig</button>
                 </div>
             ) : (
                 <form
@@ -117,7 +117,7 @@ function MyDevicesPanel() {
                         <input className="inp inp-sm" placeholder="z. B. MacBook Pro" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} {...fieldProps("dev-name", errors["dev-name"])} />
                     </Field>
                     <CodeInput id="dev-code" label="Dein Code aus der Authenticator-App" value={code} onChange={setCode} error={errors["dev-code"]} autoFocus={false} />
-                    <Button className="btn-sm" style={{ justifySelf: "start" }} type="submit" busy={action.pending}>Token erzeugen</Button>
+                    <Button className="btn-sm justify-self-start" type="submit" busy={action.pending}>Token erzeugen</Button>
                 </form>
             )}
         </section>
@@ -157,7 +157,7 @@ function AppearancePanels() {
                     </span>
                 </div>
                 {s ? (
-                    <div className="form-grid" style={{ maxWidth: "none", gap: 18 }}>
+                    <div className="form-grid wide" style={{ gap: 18 }}>
                         <div className="switch-row">
                             <span>
                                 <b>Darstellung</b>
@@ -207,7 +207,7 @@ function AppearancePanels() {
                         </div>
                     </div>
                 ) : (
-                    <div aria-busy="true" style={{ minHeight: 80 }} />
+                    <div aria-busy="true" className="min-h-20" />
                 )}
             </section>
         </>

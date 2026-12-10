@@ -274,7 +274,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                         {settlement === "settled" ? (isAutoSettled(tx) ? "im Saldo" : "im Saldo, von Hand") : partner ? shownParty(partner) || shownPurpose(partner) || "Umsatz" : "Umsatz"}
                                         {partner && <> · <span className="amt">{fmtSigned(partner.amount)}</span></>}
                                     </button>
-                                    <button className="link" style={{ marginLeft: 10 }} onClick={removeSettlement}>
+                                    <button className="link ml-2.5" onClick={removeSettlement}>
                                         <Ic icon={Trash2} size={13} />
                                         entfernen
                                     </button>
@@ -290,15 +290,14 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                         {partner && <> · <span className="amt">{fmtSigned(partner.amount)}</span></>}
                                     </button>
                                     <button
-                                        className="link"
-                                        style={{ marginLeft: 10 }}
+                                        className="link ml-2.5"
                                         onClick={() => ui.open({ kind: "unlinkCounter", txId: tx.id })}
                                     >
                                         <Ic icon={Unlink} size={13} />
                                         lösen
                                     </button>
                                     {counter.rule ? (
-                                        <span className="muted small" style={{ display: "block" }}>
+                                        <span className="muted small block">
                                             {counter.made === null ? "verknüpft" : "angelegt"} durch Regel{" "}
                                             <button
                                                 className="link"
@@ -311,9 +310,9 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                             </button>
                                         </span>
                                     ) : (
-                                        isAutoLinked(counter) && <span className="muted small" style={{ display: "block" }}>automatisch verknüpft</span>
+                                        isAutoLinked(counter) && <span className="muted small block">automatisch verknüpft</span>
                                     )}
-                                    {counter.made === "self" && counter.edited && <span className="muted small" style={{ display: "block" }}>von Hand geändert</span>}
+                                    {counter.made === "self" && counter.edited && <span className="muted small block">von Hand geändert</span>}
                                 </>,
                             )}
                         {(tx.paidById !== null || tx.paidId !== null) &&
@@ -327,11 +326,11 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                               ? <>Abbuchung vom {dateText(paidOther.valueDate ?? paidOther.bookingDate)} · <span className="amt">{fmtSigned(paidOther.amount)}</span>{paidOther.amount < -tx.amount && <>, Rest aus dem Guthaben <span className="amt">{fmt(-tx.amount - paidOther.amount)}</span></>}</>
                                               : <>Zahlung vom {dateText(paidOther.bookingDate)} an {shownParty(paidOther) || "Unbekannt"} · <span className="amt">{fmtSigned(paidOther.amount)}</span>{tx.amount < -paidOther.amount && <>, davon diese Gegenbuchung, der Rest kam aus dem Guthaben</>}</>}
                                     </button>
-                                    <button className="link" style={{ marginLeft: 10 }} disabled={action.pending} onClick={releasePaid}>
+                                    <button className="link ml-2.5" disabled={action.pending} onClick={releasePaid}>
                                         <Ic icon={Unlink} size={13} />
                                         lösen
                                     </button>
-                                    <span className="muted small" style={{ display: "block" }}>
+                                    <span className="muted small block">
                                         {tx.paidById !== null ? "gefunden durch die Suche der Regel, die die Abbuchung gegenbucht, oder von dir gewählt" : "gefunden durch die Suche der Regel oder von dir gewählt; die Gegenbuchung steht auf dem Tag der Zahlung"}
                                     </span>
                                 </>,

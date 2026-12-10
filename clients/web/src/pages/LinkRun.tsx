@@ -437,7 +437,7 @@ export function LinkRunPage() {
                                 <span className="flabel" id="lr-days-label">
                                     Erweitert: Abstand bis
                                 </span>
-                                <div className="seg" role="group" aria-labelledby="lr-days-label" aria-describedby="lr-days-hint" style={{ justifySelf: "start" }}>
+                                <div className="seg justify-self-start" role="group" aria-labelledby="lr-days-label" aria-describedby="lr-days-hint">
                                     {LINK_RUN_DAYS.map((d) => (
                                         <button key={d} type="button" aria-pressed={setting === d} onClick={() => writeLocalSetting("linkRunDays", d)}>
                                             {d} Tage

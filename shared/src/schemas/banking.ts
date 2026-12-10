@@ -376,6 +376,9 @@ const TxStatsFilter = z
     .describe("reportable: only bookings that count in figures, as the cashflow counts them (no returns, no categories left out of figures); internal: only the others");
 const TxDeletedFilter = z.enum(["true", "false"]).transform((v) => v === "true").optional().describe("true: only deleted bookings, which are left out otherwise");
 
+/** Most bookings one list request returns; `truncated` says when more match. */
+export const TX_LIMIT_MAX = 20000;
+
 export const TransactionQuery = z.object({
     scope: AccountScope.default("all"),
     range: TxRange.optional(),
@@ -400,7 +403,7 @@ export const TransactionQuery = z.object({
     stats: TxStatsFilter,
     pending: z.enum(["true", "false"]).transform((v) => v === "true").optional(),
     deleted: TxDeletedFilter,
-    limit: z.coerce.number().int().min(1).max(20000).default(5000),
+    limit: z.coerce.number().int().min(1).max(TX_LIMIT_MAX).default(5000),
 });
 export type TransactionQuery = z.input<typeof TransactionQuery>;
 

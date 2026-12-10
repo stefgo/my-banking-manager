@@ -54,6 +54,12 @@ export function splitAmount(cents: number): [string, string] {
 
 export const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
+/** A list cut short by the server: it shows the newest `shown` of `count` (`what` in the dative plural). */
+export const truncatedText = (shown: number, count: number, what = "Umsätzen"): string => {
+    const n = new Intl.NumberFormat("de-DE");
+    return `Gezeigt werden die neuesten ${n.format(shown)} von ${n.format(count)} ${what}.`;
+};
+
 /**
  * Who a booking is with, as lists and titles show it: the ultimate party (e.g. the shop of a card
  * payment whose counterparty is the processing bank), else the counterparty.

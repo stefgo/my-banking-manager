@@ -1,12 +1,12 @@
 import { useMemo } from "react";
 import { RotateCcw, Trash2 } from "lucide-react";
-import type { Account, Transaction } from "@mbm/shared";
+import { TX_LIMIT_MAX, type Account, type Transaction } from "@mbm/shared";
 import { useAccounts, useAction, useGroups, useTransactions } from "../../lib/queries";
-import { dateText, dateTime, plural, shownParty, shownPurpose } from "../../lib/format";
+import { dateText, dateTime, plural, shownParty, shownPurpose, truncatedText } from "../../lib/format";
 import { canPurge, confirmPurge, restoreTx } from "../../lib/purge";
 import { accountsInTreeOrder } from "../../lib/tree";
 import { ui, useUi } from "../../lib/ui";
-import { Amt, Empty } from "../../components/common";
+import { Amt, Empty, Hint } from "../../components/common";
 import { SkeletonRows } from "../../components/Skeleton";
 import { Ic, Tile } from "../../components/icons";
 
@@ -15,7 +15,7 @@ import { Ic, Tile } from "../../components/icons";
  * list and all figures; here they can be looked at and brought back.
  */
 export function DeletedTab() {
-    const list = useTransactions({ range: "all", deleted: "true", limit: 20000 });
+    const list = useTransactions({ range: "all", deleted: "true", limit: TX_LIMIT_MAX });
     const accounts = accountsInTreeOrder(useGroups().data ?? [], useAccounts().data ?? []);
     const byAccount = useMemo(() => groupByAccount(list.data?.items ?? [], accounts), [list.data, accounts]);
 
@@ -35,6 +35,7 @@ export function DeletedTab() {
     }
     return (
         <>
+            {list.data?.truncated && <Hint>{truncatedText(list.data.items.length, list.data.count, "gelöschten Umsätzen")}</Hint>}
             {byAccount.map(({ account, items }) => (
                 <DeletedPanel key={account?.id ?? items[0]!.accountId} account={account} items={items} />
             ))}

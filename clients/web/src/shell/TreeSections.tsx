@@ -38,11 +38,11 @@ export function AccountsSection({ search, title = "Konten" }: { search: TxSearch
             </div>
             {editing && (
                 <>
-                    <button className="btn btn-sm btn-ghost" style={{ justifySelf: "start" }} onClick={() => ui.open({ kind: "addAccount" })}>
+                    <button className="btn btn-sm btn-ghost justify-self-start" onClick={() => ui.open({ kind: "addAccount" })}>
                         <Ic icon={Plus} size={14} />
                         Neues Konto
                     </button>
-                    <button className="btn btn-sm btn-ghost" style={{ justifySelf: "start" }} onClick={() => void createGroupAndRename(action, null)}>
+                    <button className="btn btn-sm btn-ghost justify-self-start" onClick={() => void createGroupAndRename(action, null)}>
                         <Ic icon={Plus} size={14} />
                         Neue Gruppe
                     </button>
@@ -68,7 +68,7 @@ export function CategoriesSection({ search, title = "Kategorien" }: { search: Tx
                 <CategoryTreeRows index={index} search={search} onChange={() => force((n) => n + 1)} />
             </div>
             {editing && (
-                <button className="btn btn-sm btn-ghost" style={{ justifySelf: "start" }} onClick={() => void createCategoryAndRename(action, null)}>
+                <button className="btn btn-sm btn-ghost justify-self-start" onClick={() => void createCategoryAndRename(action, null)}>
                     <Ic icon={Plus} size={14} />
                     Neue Kategorie
                 </button>

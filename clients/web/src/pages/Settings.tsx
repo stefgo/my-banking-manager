@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { Copy, Eye, FileUp, Link2, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { isClosed, isOffline, routes } from "@mbm/shared";
-import { settingsRoute } from "../router";
 import { SETTINGS_TABS } from "../lib/settingsTabs";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useActivity, useGroups, useImportFormats, useImports } from "../lib/queries";
@@ -26,8 +25,10 @@ import { LinksTab } from "./settings/LinksTab";
 import { VersionsTab } from "./settings/VersionsTab";
 import { NewUserDialog, UsersTab } from "./settings/UsersTab";
 
+const route = getRouteApi("/settings");
+
 export function SettingsPage() {
-    const { tab = "accounts" } = settingsRoute.useSearch();
+    const { tab = "accounts" } = route.useSearch();
     const navigate = useNavigate();
     const [addingUser, setAddingUser] = useState(false);
     return (
@@ -148,7 +149,7 @@ function AccountsTab() {
                     <section className="panel conn-card">
                         <div className="cc-head">
                             <span className="acc-ic"><Sym name="banknote" size={20} /></span>
-                            <div style={{ minWidth: 0 }}>
+                            <div className="min-w-0">
                                 <h3>Offline-Konten</h3>
                                 <p className="muted small">Ohne Bankzugang · Buchungen erfasst du selbst oder importierst sie</p>
                             </div>

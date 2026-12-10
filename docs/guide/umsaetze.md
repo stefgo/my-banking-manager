@@ -27,6 +27,11 @@ gefundenen Umsätze, denn sie ergeben den Saldo nicht. Auch bei einer Kategorie 
 Unter dem Betrag eines Umsatzes steht sein Konto, etwa bei einer Gruppe, bei „Alle Konten“ oder einer
 Kategorie. Zeigt die Liste nur ein einzelnes Konto, entfällt der Name.
 
+Die Liste zeigt höchstens die neuesten 20.000 Umsätze. Passen mehr zur Ansicht, etwa bei „Alle Konten“
+über viele Jahre, steht darüber ein Hinweis wie „Gezeigt werden die neuesten 20.000 von 23.412
+Umsätzen.“ Grenzt du Zeitraum, Filter oder Suche ein, siehst du die älteren. Summe und Saldo im Kopf
+zählen immer alle.
+
 ## Mehrere Konten und Gruppen
 
 Klickst du im Kontenbaum mit gedrückter ++ctrl++-Taste (Mac: ++cmd++) auf ein Konto oder eine Gruppe, kommt es

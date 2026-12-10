@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Copy, Save } from "lucide-react";
 import { routes, type ImportFormat, type ImportFormatDefinition } from "@mbm/shared";
-import { importFormatRoute } from "../router";
 import { call, errorText } from "../lib/api";
 import { copyName, emptyFormat, formatProblem, useFormatTable } from "../lib/importFormat";
 import { useAction, useImportFormats } from "../lib/queries";
@@ -11,6 +10,8 @@ import { Button, Empty, Hint } from "../components/common";
 import { SkeletonRows } from "../components/Skeleton";
 import { FormatWorkbench } from "../components/import/FormatWorkbench";
 import { Ic } from "../components/icons";
+
+const route = getRouteApi("/import-format");
 
 function FormatEditor({ format, formats }: { format: ImportFormat | null; formats: ImportFormat[] }) {
     const navigate = useNavigate();
@@ -119,7 +120,7 @@ function FormatEditor({ format, formats }: { format: ImportFormat | null; format
 
 /** Creates, edits or (for a format of the app) shows an import format, with or without a file. */
 export function ImportFormatPage() {
-    const { key } = importFormatRoute.useSearch();
+    const { key } = route.useSearch();
     const navigate = useNavigate();
     const query = useImportFormats();
     if (query.isPending) return <section className="panel"><SkeletonRows rows={4} plain /></section>;

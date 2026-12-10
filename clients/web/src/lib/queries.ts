@@ -9,6 +9,7 @@ import {
     type SettingKey,
     type Settings,
     type Topic,
+    type Transaction,
     type TransactionQuery,
     type TxRange,
     type TxDateBounds,
@@ -259,6 +260,12 @@ export function useAction() {
         }
     };
     return {
+        /**
+         * True while any action of this hook runs. On purpose one flag for all of them: a component
+         * locks all its buttons while one of its changes is on its way, so no two contradicting
+         * changes (e.g. confirm and cancel) go out at once. Actions that may run side by side need a
+         * hook each.
+         */
         pending: m.isPending,
         run,
         /** Like `run`, but only says whether it worked (for confirmations that stay open on failure). */
@@ -266,26 +273,37 @@ export function useAction() {
     };
 }
 
-/** A booking from any loaded list; only when none has it, all bookings are fetched once. */
-export function useTxById(id: number | null | undefined) {
-    const cached = id == null
-        ? undefined
-        : findCachedTx<{ id: number }>(
-              queryClient
-                  .getQueryCache()
-                  .findAll({ queryKey: ["transactions"] })
-                  .map((q) => ({ data: q.state.data, updatedAt: q.state.dataUpdatedAt, invalidated: q.state.isInvalidated })),
-              id,
-          );
-    const all = useTransactions({ range: "all", limit: 20000 }, id != null && !cached);
-    // Re-read the cache on every list change so edits show at once
-    useTransactionsVersion();
-    return (cached ?? all.data?.items.find((t) => t.id === id)) as import("@mbm/shared").Transaction | undefined;
+/** A booking from any loaded list; only when none has it, it is fetched on its own. */
+export function useTxById(id: number | null | undefined): Transaction | undefined {
+    // Read the cache again on every list change so edits show at once
+    const version = useTransactionsVersion();
+    const cached = useMemo(
+        () =>
+            id == null
+                ? undefined
+                : findCachedTx<Transaction>(
+                      queryClient
+                          .getQueryCache()
+                          .findAll({ queryKey: ["transactions"] })
+                          .map((q) => ({ data: q.state.data, updatedAt: q.state.dataUpdatedAt, invalidated: q.state.isInvalidated })),
+                      id,
+                  ),
+        // `version` stands for the cache, which the hook cannot name
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [id, version],
+    );
+    // Under "transactions": changes of the bookings fetch it again. Gone for good: no booking.
+    const one = useQuery({
+        queryKey: ["transactions", "one", id],
+        queryFn: () => call(routes.getTransaction, { params: { id: id! } }),
+        enabled: id != null && !cached,
+    });
+    return cached ?? one.data;
 }
 
-/** Renders again whenever a list of bookings got new data, which the cache lookup above cannot see. */
-function useTransactionsVersion(): void {
-    const [, bump] = useReducer((n: number) => n + 1, 0);
+/** Counts up whenever a list of bookings got new data, which the cache lookup above cannot see. */
+function useTransactionsVersion(): number {
+    const [version, bump] = useReducer((n: number) => n + 1, 0);
     useEffect(
         () =>
             queryClient.getQueryCache().subscribe((e) => {
@@ -293,4 +311,5 @@ function useTransactionsVersion(): void {
             }),
         [],
     );
+    return version;
 }

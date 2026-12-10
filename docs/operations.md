@@ -202,6 +202,26 @@ Die Konnektoren haben keinen Port. Mit `mbm-server-full` laufen sie im Prozess d
 `mbm-server`, `mbm-fints` und `mbm-enablebanking` als eigene Container hinter je einem Unix-Socket
 (siehe unten).
 
+## Verbindung und Fehler im Web-Client
+
+Über den WebSocket unter `/api/events` erfährt der Web-Client, was sich geändert hat. Bricht die
+Verbindung ab, etwa im Ruhezustand, beim Wechsel des WLANs oder bei einem Neustart des Servers,
+verbindet er sich von selbst neu: nach einer Sekunde, dann in doppelt so langen Abständen, höchstens
+alle 30 Sekunden. Steht die Verbindung wieder, lädt er alles Gezeigte neu, denn was sich in der
+Zwischenzeit geändert hat, hat er nicht mitbekommen.
+
+Antwortet statt des Servers der Reverse Proxy mit einer eigenen Fehlerseite, etwa mit 502 während
+eines Neustarts, meldet MBM „Der Server ist nicht erreichbar (Fehler 502).“
+
+Geht beim Anzeigen etwas schief, bleibt der Rest bedienbar:
+
+- Ein Fenster wie die Details eines Umsatzes oder ein Dialog schließt sich mit der Meldung „Das Fenster
+  konnte nicht angezeigt werden.“
+- Eine Seite zeigt „Hier ist etwas schiefgegangen“ mit **Erneut versuchen** und **Neu laden**.
+  Navigation und Seitenleiste bleiben bedienbar.
+- Nur wenn auch der Rahmen der App nicht angezeigt werden kann, steht dort „MBM konnte nicht angezeigt
+  werden“ mit **Neu laden**.
+
 ## Bankzugänge und FinTS-Konnektor
 
 - **Aufbau:** Zwei Betriebsarten, beide mit demselben Konnektor (`connectors/fints`):

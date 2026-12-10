@@ -117,8 +117,7 @@ function TotpProofForm({ onStarted, onClose }: { onStarted: (setup: TotpSetup) =
             )}
             <button
                 type="button"
-                className="link"
-                style={{ justifySelf: "start" }}
+                className="link justify-self-start"
                 onClick={() => {
                     setWithKey(!withKey);
                     setErrors({});
@@ -161,7 +160,7 @@ function TotpScanForm({ setup, onExpired, onClose }: { setup: TotpSetup; onExpir
     return (
         <form className="form-grid" onSubmit={submit} noValidate>
             <p className="muted">Scanne den Code mit der neuen Authenticator-App und gib den angezeigten Code ein.</p>
-            <div style={{ display: "grid", justifyItems: "center", gap: 8 }}>
+            <div className="grid justify-items-center gap-2">
                 <QrCode uri={setup.uri} />
                 <p className="secret">{setup.secret.replace(/(.{4})/g, "$1 ").trim()}</p>
             </div>

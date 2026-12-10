@@ -46,16 +46,16 @@ export function BankCallbackPage() {
                     <h1>Freigabe bei der Bank</h1>
                 </div>
             </div>
-            <section className="panel" style={{ display: "grid", gap: 16 }}>
+            <section className="panel grid gap-4">
                 {error ? (
                     <>
                         <Hint tone="bad">{error}</Hint>
-                        <div className="actions" style={{ justifyContent: "flex-start" }}>
+                        <div className="actions leading">
                             <Button className="btn-primary" onClick={() => void navigate({ to: "/settings", search: { tab: "accounts" }, replace: true })}>Zu den Bankzugängen</Button>
                         </div>
                     </>
                 ) : (
-                    <p className="muted" style={{ display: "flex", gap: 10, alignItems: "center" }}><Spinner size={16} />Die Freigabe wird abgeschlossen …</p>
+                    <p className="muted flex items-center gap-2.5"><Spinner size={16} />Die Freigabe wird abgeschlossen …</p>
                 )}
             </section>
         </>

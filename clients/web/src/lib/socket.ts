@@ -24,63 +24,72 @@ export function markSessionLocked(): void {
 
 /** Listens to the server's events while signed in; reconnects with growing pauses. */
 export function useServerEvents(enabled: boolean): void {
-    useEffect(() => {
-        if (!enabled) return;
-        let ws: WebSocket | null = null;
-        let stopped = false;
-        let delay = 1000;
-        let timer: ReturnType<typeof setTimeout> | undefined;
-        let wasOpen = false;
+    useEffect(() => (enabled ? connectEvents() : undefined), [enabled]);
+}
 
-        const signedOutOrLocked = () => {
-            void queryClient.invalidateQueries({ queryKey: ["status"] });
-            void queryClient.invalidateQueries({ queryKey: ["me"] });
-        };
+/**
+ * Connects to the server's events and reconnects with growing pauses until the returned function
+ * stops it, or the server ends or locks the session.
+ */
+export function connectEvents(): () => void {
+    let ws: WebSocket | null = null;
+    let stopped = false;
+    let delay = 1000;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let wasOpen = false;
 
-        const connect = () => {
-            const proto = location.protocol === "https:" ? "wss:" : "ws:";
-            ws = new WebSocket(`${proto}//${location.host}/api/events`);
-            current = ws;
-            ws.onopen = () => {
-                delay = 1000;
-                // A run may have ended while the connection was gone; its "sync" event is lost. The
-                // server may also have restarted with a new web client (see Gate).
-                if (wasOpen) {
-                    void queryClient.invalidateQueries({ queryKey: ["sync"] });
-                    void queryClient.invalidateQueries({ queryKey: ["status"] });
-                }
-                wasOpen = true;
-            };
-            ws.onmessage = (e) => {
-                const parsed = ServerEvent.safeParse(JSON.parse(String(e.data)));
-                if (!parsed.success) return;
-                const ev = parsed.data;
-                if (ev.type === "changed") invalidate(...ev.topics);
-                else if (ev.type === "sync") receiveSyncRuns(ev.runs);
-                else if (ev.type === "profile") void queryClient.invalidateQueries({ queryKey: ["profile"] });
-                else if (ev.type === "session_locked") {
-                    stopped = true;
-                    markSessionLocked();
-                } else if (ev.type === "locked" || ev.type === "signed_out") {
-                    stopped = true;
-                    signedOutOrLocked();
-                }
-            };
-            ws.onclose = (e) => {
-                if (current === ws) current = null;
-                if (stopped) return;
-                if (e.code === CLOSE_SESSION_LOCKED) return markSessionLocked();
-                if (e.code === CLOSE_SIGNED_OUT || e.code === CLOSE_LOCKED) return signedOutOrLocked();
-                timer = setTimeout(connect, delay);
-                delay = Math.min(delay * 2, 30_000);
-            };
+    const signedOutOrLocked = () => {
+        void queryClient.invalidateQueries({ queryKey: ["status"] });
+        void queryClient.invalidateQueries({ queryKey: ["me"] });
+    };
+
+    const connect = () => {
+        const proto = location.protocol === "https:" ? "wss:" : "ws:";
+        ws = new WebSocket(`${proto}//${location.host}/api/events`);
+        current = ws;
+        ws.onopen = () => {
+            delay = 1000;
+            // Events sent while the connection was gone are lost: changes of other devices, the end
+            // of a fetch run, a new web client on a restarted server (see Gate). Everything shown
+            // loads again; what is not shown is marked outdated.
+            if (wasOpen) void queryClient.invalidateQueries();
+            wasOpen = true;
         };
-        connect();
-        return () => {
-            stopped = true;
-            clearTimeout(timer);
+        ws.onmessage = (e) => {
+            let data: unknown;
+            try {
+                data = JSON.parse(String(e.data));
+            } catch {
+                return;
+            }
+            const parsed = ServerEvent.safeParse(data);
+            if (!parsed.success) return;
+            const ev = parsed.data;
+            if (ev.type === "changed") invalidate(...ev.topics);
+            else if (ev.type === "sync") receiveSyncRuns(ev.runs);
+            else if (ev.type === "profile") void queryClient.invalidateQueries({ queryKey: ["profile"] });
+            else if (ev.type === "session_locked") {
+                stopped = true;
+                markSessionLocked();
+            } else if (ev.type === "locked" || ev.type === "signed_out") {
+                stopped = true;
+                signedOutOrLocked();
+            }
+        };
+        ws.onclose = (e) => {
             if (current === ws) current = null;
-            ws?.close();
+            if (stopped) return;
+            if (e.code === CLOSE_SESSION_LOCKED) return markSessionLocked();
+            if (e.code === CLOSE_SIGNED_OUT || e.code === CLOSE_LOCKED) return signedOutOrLocked();
+            timer = setTimeout(connect, delay);
+            delay = Math.min(delay * 2, 30_000);
         };
-    }, [enabled]);
+    };
+    connect();
+    return () => {
+        stopped = true;
+        clearTimeout(timer);
+        if (current === ws) current = null;
+        ws?.close();
+    };
 }

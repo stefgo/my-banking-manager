@@ -87,7 +87,7 @@ function CardForm({ card }: { card: Card }) {
 
     return (
         <Modal title={`Karte einstellen · ${CARD_LABELS[card.type]}`} onClose={() => ui.close()} narrow>
-            <form className="form-grid" style={{ gap: 14 }} onSubmit={save} noValidate>
+            <form className="form-grid" onSubmit={save} noValidate>
                 <div className="field">
                     <label className="flabel" htmlFor="cd-title">Titel</label>
                     <input className="inp inp-sm" id="cd-title" placeholder={CARD_LABELS[card.type]} value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -136,7 +136,7 @@ function CardForm({ card }: { card: Card }) {
                     <>
                         <div className="field">
                             <span className="flabel">Zeitraum</span>
-                            <div className="seg" role="group" aria-label="Zeitraum" style={{ justifySelf: "start" }}>
+                            <div className="seg justify-self-start" role="group" aria-label="Zeitraum">
                                 <button type="button" aria-pressed={cfg.days === 30} onClick={() => set("days", 30)}>30 Tage</button>
                                 <button type="button" aria-pressed={cfg.days === 90} onClick={() => set("days", 90)}>90 Tage</button>
                             </div>
@@ -171,7 +171,7 @@ function CardForm({ card }: { card: Card }) {
                                 {GROUP_FILTERS.map(({ key, label }) => (
                                     <div className="field" key={key}>
                                         <span className="flabel">{label}</span>
-                                        <div className="seg" role="group" aria-label={label} style={{ justifySelf: "start" }}>
+                                        <div className="seg justify-self-start" role="group" aria-label={label}>
                                             {(Object.keys(GROUP_FILTER_LABELS) as CardGroupFilter[]).map((f) => (
                                                 <button key={f} type="button" aria-pressed={cfg[key] === f} onClick={() => set(key, f)}>{GROUP_FILTER_LABELS[f]}</button>
                                             ))}
@@ -246,7 +246,7 @@ function GroupSelection({ items, cfg, onChange }: { items: PickItem[]; cfg: Grou
         <>
             <div className="field">
                 <span className="flabel">Auswahl</span>
-                <div className="seg" role="group" aria-label="Auswahl" style={{ justifySelf: "start" }}>
+                <div className="seg justify-self-start" role="group" aria-label="Auswahl">
                     <button type="button" aria-pressed={ids === null} onClick={() => onChange(null)}>Nach Ebenen</button>
                     <button
                         type="button"

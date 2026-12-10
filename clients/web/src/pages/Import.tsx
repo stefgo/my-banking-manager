@@ -1,8 +1,7 @@
 import { useMemo, useRef, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, FileUp, ShieldCheck } from "lucide-react";
 import { routes, type ImportFormat, type ImportFormatDefinition, type ImportPreview } from "@mbm/shared";
-import { importRoute } from "../router";
 import { call, errorText } from "../lib/api";
 import { decodeCsv } from "../lib/decode";
 import { fieldProps, focusFirstError } from "../lib/fields";
@@ -21,6 +20,8 @@ import { ImportReview } from "../components/import/ImportReview";
 import { StepList } from "../components/import/StepList";
 import { Picker, PickerButton } from "../components/pickers";
 import { accountPickItems } from "../components/pickItems";
+
+const route = getRouteApi("/import");
 
 type Step = "file" | "format" | "account" | "review" | "done";
 type LoadedFile = { name: string; buffer: ArrayBuffer };
@@ -97,7 +98,7 @@ function SaveFormat({ base, def, dirty, formats, onSaved }: { base: ImportFormat
 
 /** Imports a CSV file in four steps, none of them skipped: file, format, account and review. */
 export function ImportPage() {
-    const { account } = importRoute.useSearch();
+    const { account } = route.useSearch();
     const navigate = useNavigate();
     const openTransactions = useOpenTransactions();
     const accountsData = useAccounts().data;

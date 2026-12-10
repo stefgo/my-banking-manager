@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, Outlet, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { CalendarDays, Eye, EyeOff, Home, Landmark, List, Search, Send, Settings } from "lucide-react";
 import type { MaxWidth, Me } from "@mbm/shared";
-import { ROUTE_TITLES } from "../router";
+import { ROUTE_TITLES } from "../lib/routeTitles";
 import { useProfile } from "../lib/queries";
 import { useTxHome } from "../lib/useTxHome";
 import { badgeText, unreadLabel, useUnreadTotal } from "../lib/unread";
@@ -10,13 +10,14 @@ import { useLocalSetting, writeLocalSetting } from "../lib/localSettings";
 import { usePruneViews } from "../lib/usePruneViews";
 import { useServerEvents } from "../lib/socket";
 import { useIdleLock } from "./idle";
-import { ui, useUi } from "../lib/ui";
+import { getUi, ui, useUi } from "../lib/ui";
 import { Ic, Mark } from "../components/icons";
 import { applyTheme } from "../lib/theme";
 import { INSPECTOR_QUERY, useMedia } from "../lib/media";
 import { Sidebar } from "./Sidebar";
 import { DialogHost } from "./DialogHost";
 import { KeepRowInPlace } from "./KeepRowInPlace";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { useShortcuts } from "./shortcuts";
 import { TxDrawer } from "../pages/TxDrawer";
 import { OrderDrawer } from "../pages/OrderDrawer";
@@ -99,11 +100,38 @@ export function Shell({ me }: { me: Me }) {
             </div>
             <KeepRowInPlace inspector={panelOpen && wide} />
             <Tabbar path={path} />
-            <TxDrawer />
-            <OrderDrawer />
-            <TransferDrawer />
-            <DialogHost />
+            <Guarded shown={(s) => s.drawerTx} close={() => ui.openTx(null)}>
+                <TxDrawer />
+            </Guarded>
+            <Guarded shown={(s) => s.drawerOrder} close={() => ui.openOrder(null)}>
+                <OrderDrawer />
+            </Guarded>
+            <Guarded shown={(s) => s.drawerTransfer} close={() => ui.openTransfer(null)}>
+                <TransferDrawer />
+            </Guarded>
+            <Guarded shown={(s) => s.dialog} close={() => ui.close()}>
+                <DialogHost />
+            </Guarded>
         </>
+    );
+}
+
+/**
+ * A dialog or details panel that fails to render closes with a message; the next one it shows
+ * starts afresh. Watches what is shown itself, so a new booking in the panel renders not the shell.
+ */
+function Guarded({ shown, close, children }: { shown: (s: ReturnType<typeof getUi>) => unknown; close: () => void; children: React.ReactNode }) {
+    const key = useUi(shown);
+    return (
+        <ErrorBoundary
+            resetKey={key}
+            onError={() => {
+                close();
+                ui.toast("Das Fenster konnte nicht angezeigt werden.", "error");
+            }}
+        >
+            {children}
+        </ErrorBoundary>
     );
 }
 

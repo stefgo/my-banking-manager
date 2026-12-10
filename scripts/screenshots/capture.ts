@@ -238,7 +238,7 @@ const SHOTS: Shot[] = [
         prepare: async (page) => {
             await page.getByRole("button", { name: "Neuer Auftrag" }).click();
             await page.getByPlaceholder("Name oder Firma").fill("Mia Muster");
-            await page.getByPlaceholder("DE00 0000 0000 0000 0000 00").fill("DE44500105179438371294");
+            await page.locator("#tr-iban").fill("DE44500105179438371294");
             await page.getByPlaceholder("0,00").fill("50,00");
             await page.locator("#tr-purpose").fill("Taschengeld");
             await page.locator("#tr-name").blur();
