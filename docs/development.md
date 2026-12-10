@@ -297,7 +297,12 @@ Transaktion; die Themen gehen erst nach dem Commit an die Clients, bei einem Feh
 
 Lesende Routen rufen die Dienste direkt auf. Ausnahme bei den schreibenden: Anmeldung, Einrichtung,
 Wiederherstellung, zweiter Faktor und Schlüsselspeicher in `routes/system.ts` laufen mit dem Vault,
-oft in seinen Rückrufen, und schreiben dort selbst.
+oft in seinen Rückrufen, und schreiben dort selbst. Nur diese Datei ruft `events.changed` direkt auf.
+Alle anderen Themen kommen aus einem Anwendungsfall oder aus einem Dienst, der außerhalb einer
+Anfrage arbeitet: Abruf und Überweisung über ihren `Notifier`, das BLZ-Verzeichnis über seinen
+Rückruf `onChange` nach jeder Prüfung. Schlägt die Anmeldung beim Konnektor fehl, hält die Route das
+über `change` und `usecases/bank.ts` (`loginFailed`) fest. Eine Überweisung aus dem Verlauf löschen
+und einen Empfänger löschen laufen über `usecases/transfers.ts`.
 
 Lehnt der Server etwas ab, wirft er einen `AppError` (`server/src/errors.ts`). Der Fehler hat eine
 Art (`invalid`, `not_found`, `conflict`, `unprocessable` …), einen Code für den Client und eine
@@ -314,7 +319,8 @@ die Uhr `Clock` (`server/src/clock.ts`). Tests geben eine eigene mit: `createTes
 Reine Zeitstempel bleiben bei `nowIso()`.
 
 `server/src/architecture.test.ts` prüft diese Regeln, dazu: keine Import-Zyklen zur Laufzeit, Dienste
-ohne Importe aus `http/`. Für Ausnahmen von früher führt der Test Listen, die nur kürzer werden dürfen.
+ohne Importe aus `http/`, Aufrufe von `events.changed` nur in `routes/system.ts` (der Test zählt
+sie). Für Ausnahmen von früher führt der Test Listen, die nur kürzer werden dürfen.
 
 ## Datenbank
 
@@ -627,6 +633,11 @@ mit einer Bank.
 Mit `MBM_RECORD_TOPICS=<Verzeichnis>` schreibt jede Test-App beim Schließen auf, welche Themen jede
 schreibende Route gemeldet hat (`server/src/testing/topicRecorder.ts`). Zwei solche Läufe vor und nach
 einem Umbau zeigen, ob eine Route ein Thema verloren hat.
+
+Nach jeder erfolgreichen schreibenden Anfrage prüft jede Test-App, ob die Herkunft der Zahlungen
+aktuell ist (`server/src/testing/fundingCheck.ts`): Sie lässt den Zuordner für jedes Konto in einer
+Transaktion laufen, die sie zurückrollt, und vergleicht. Ändert er etwas, hat ein Anwendungsfall
+`c.assessFunding(...)` vergessen; der Test schlägt beim Schließen der App fehl.
 
 ### Web-Client
 

@@ -202,6 +202,10 @@ Alles andere bleibt, wie die Bank es geliefert hat.
 Den Betrag darfst du unvollständig eingeben: Aus „1“ wird beim Verlassen des Felds „1,00“, aus „1,1“
 „1,10“. Eine neue Buchung braucht einen Betrag über 0, eine bestehende kannst du auf 0,00 setzen.
 
+Das [Protokoll](einstellungen.md#protokoll) hält Erfassen und Ändern fest, eigene Texte mit dem Feld
+(Gegenseite oder Verwendungszweck), aber ohne den Text selbst. Gehört der Umsatz zu einer Zahlung
+mit [Herkunft](#herkunft-in-den-details), schätzt MBM die Herkunft nach jeder Änderung sofort neu ein.
+
 **Löschen** geht bei jedem Umsatz. Eine Buchung, die du selbst erfasst hast, ist danach weg. Alle
 anderen blendet MBM nur aus: Sie verschwinden aus Liste und Auswertungen, kommen aber auch beim
 nächsten Abruf oder Import nicht wieder. Das gilt auch für einen vorgemerkten Umsatz, sobald die
@@ -253,7 +257,8 @@ ist.
   danach weg, alle anderen stehen unter [Einstellungen → Gelöschte](einstellungen.md#gelöschte).
   Wiederherstellen verknüpft nicht wieder.
 
-Verknüpfen und Lösen von Hand hält das [Protokoll](einstellungen.md#protokoll) fest.
+Verknüpfen und Lösen von Hand hält das [Protokoll](einstellungen.md#protokoll) fest. Danach
+schätzt MBM die [Herkunft](#herkunft-in-den-details) der beteiligten Zahlungen sofort neu ein.
 
 ### Automatisch beim Abruf
 

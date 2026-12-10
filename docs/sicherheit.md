@@ -35,6 +35,9 @@ Wichtigste in Kürze; alle Einzelheiten stehen unter [Technische Details](operat
   er nur verpackt: einmal je Benutzerpasswort und einmal mit dem Wiederherstellungsschlüssel.
 - **Anmeldename und PIN deiner Bank** sind zusätzlich mit einem Schlüssel verschlüsselt, den nur
   deine eigene Anmeldung öffnet. Mit „PIN nicht speichern“ liegt die PIN nirgends.
+- Diesen **Schlüssel deiner Anmeldung** holt MBM für jede Anfrage neu und überschreibt ihn danach
+  mit Nullen. Ein Abruf oder eine Überweisung, die länger läuft als die Anfrage, hält eine eigene
+  Kopie und löscht sie, sobald sie fertig ist.
 - Der Browser speichert **keine Bankdaten**, nur Ansichtswerte wie die Breite der Seitenleiste.
 - Unverschlüsselt liegt nur das öffentliche BLZ-Verzeichnis (`/data/blz.json`).
 - **Beim Sperren** verwirft MBM auch, was es nur im Arbeitsspeicher hält: die zuletzt bei der Bank
