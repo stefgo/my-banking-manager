@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { confirmCode, createTestApp, lockAndUnlock, setUpSignedIn, signInCreatedUser, type TestApp } from "./testing/testApp.js";
 import { startFakeConnector, type FakeConnector } from "./testing/fakeConnector.js";
 import { hashToken } from "./crypto/secrets.js";
@@ -72,6 +72,17 @@ describe("bank directory and connections", () => {
 });
 
 describe("own login", () => {
+    it("changes the PIN, clears a refused one and announces it", async () => {
+        const id = await connectionWithLogin();
+        const db = t.vault.database;
+        db.prepare("UPDATE bank_logins SET status = 'pin_wrong'").run();
+        const changed = vi.spyOn(t.ctx.events, "changed");
+        const res = await api<{ status: string; savePin: boolean }>("PATCH", `/api/bank-connections/${id}/login`, { pin: "neu4567", savePin: false });
+        expect(res.status).toBe(200);
+        expect(changed).toHaveBeenLastCalledWith("connections");
+        expect(db.prepare("SELECT status, save_pin FROM bank_logins").get()).toEqual({ status: "ready", save_pin: 0 });
+    });
+
     it("seals the credentials and keeps the connector state", async () => {
         const id = await connectionWithLogin();
         const row = t.vault.database.prepare("SELECT * FROM bank_logins").get() as Record<string, string>;

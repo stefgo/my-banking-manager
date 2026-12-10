@@ -9,6 +9,7 @@ import { userKeyOfSession } from "../services/userkey.js";
 import type { AutoLock } from "../autolock.js";
 import type { BankDirectory } from "../services/bankdirectory.js";
 import type { BankSessions } from "../services/banksessions.js";
+import { runChange, type Change, type Changes } from "../services/change.js";
 import type { ConnectorRegistry } from "../connectors/client.js";
 import type { SyncManager } from "../services/sync.js";
 import type { TransferManager } from "../services/transfers.js";
@@ -55,6 +56,19 @@ export interface Req<R extends RouteDef> {
      * Throws 403 `relogin_required` for sessions from before the user key existed.
      */
     userKey(): Buffer;
+    /**
+     * Runs a use case as one change: one transaction with its activity log entries and the matcher;
+     * the topics it touched go to the clients after the commit.
+     */
+    change<T>(fn: (c: Change) => T): T;
+}
+
+/** Tells the clients what a committed change touched. */
+export function announce(events: EventHub, session: Session | null, changes: Changes): void {
+    for (const deviceId of changes.signedOut) events.signOutDevice(deviceId);
+    if (changes.topics.length) events.changed(...changes.topics);
+    if (session && changes.own.length) events.changedForUser(session.userId, session.deviceId, ...changes.own);
+    if (session && changes.profile) events.profileChanged(session.userId, session.deviceId);
 }
 
 /** Reads the session token from the cookie (web) or the Authorization header (devices). */
@@ -111,12 +125,13 @@ export function handle<R extends RouteDef>(
                     }
                 }
             }
+            const actor: Actor = session ? { userId: session.userId, userName: session.userName, deviceId: session.deviceId } : { userId: null, userName: null, deviceId: null };
             const req = {
                 params: parse(def.params, request.params, "params"),
                 query: parse(def.query, request.query, "query"),
                 body: parse(def.body, request.body, "body"),
                 session: session as Session,
-                actor: session ? { userId: session.userId, userName: session.userName, deviceId: session.deviceId } : { userId: null, userName: null, deviceId: null },
+                actor,
                 get db() {
                     return ctx.vault.database;
                 },
@@ -125,6 +140,11 @@ export function handle<R extends RouteDef>(
                 },
                 request,
                 reply,
+                change<T>(fn: (c: Change) => T): T {
+                    const { value, changes } = runChange(ctx.vault.database, actor, fn);
+                    announce(ctx.events, session, changes);
+                    return value;
+                },
                 userKey() {
                     const token = tokenOf(request);
                     const key = session && token ? userKeyOfSession(ctx.vault.database, session.deviceId, token) : null;

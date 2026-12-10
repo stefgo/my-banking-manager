@@ -13,7 +13,7 @@ import { handle, type AppContext } from "../http/route.js";
 import * as bank from "../services/bankaccess.js";
 import type { OfferedList, PendingOperation } from "../services/banksessions.js";
 import * as orders from "../services/orders.js";
-import { logActivity } from "../services/users.js";
+import * as bankCases from "../usecases/bank.js";
 
 /** Path of the client page the bank sends the browser back to. */
 const CALLBACK_PATH = "/bank-callback";
@@ -105,7 +105,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     handle(app, ctx, routes.listConnections, ({ db, session }) => bank.listConnections(db, session.userId));
 
-    handle(app, ctx, routes.createConnection, async ({ db, session, actor, body }) => {
+    handle(app, ctx, routes.createConnection, async ({ db, session, body, change }) => {
         let checked: { bankName: string; pinTan: boolean };
         try {
             checked = await ctx.connectors.get("fints").call("checkBank", { body: { bank: { blz: body.blz, url: body.fintsUrl } } });
@@ -114,30 +114,25 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
             throw e;
         }
         if (!checked.pinTan) throw new HttpError(422, "not_supported", "Diese Bank bietet über FinTS kein PIN/TAN-Verfahren an.");
-        const { id, created } = bank.createConnection(db, { ...body, bankName: checked.bankName }, ctx.bankDirectory.byBlz(body.blz));
-        if (created) logActivity(db, actor, "bank_connection_created", checked.bankName);
-        events.changed("connections", "activity");
+        const id = change((c) => bankCases.createConnection(c, { ...body, bankName: checked.bankName }, ctx.bankDirectory.byBlz(body.blz)));
         return bank.getConnection(db, id, session.userId);
     });
 
-    handle(app, ctx, routes.deleteConnection, async ({ db, session, actor, params, query, userKey }) => {
+    handle(app, ctx, routes.deleteConnection, async ({ db, session, params, query, userKey, change }) => {
         const conn = bank.requireConnection(db, params.id);
-        const name = conn.name;
         // As with detaching: a run holds the accounts it fetches, a transfer the account it pays from
         if (ctx.sync.active()) throw new HttpError(409, "sync_running", "Während eines Abrufs geht das nicht. Bitte warte, bis er fertig ist.");
         if (ctx.transfers.activeFor({ connectionId: params.id })) throw new HttpError(409, "transfer_running", "Während eine Überweisung läuft, geht das nicht. Bitte warte, bis sie fertig ist.");
         // Only the own login can be opened; the approvals of other users run out on their own
         const own = bank.isPsd2(conn) ? bank.findLogin(db, conn.id, session.userId) : undefined;
         if (own) await closePsd2Session(own, userKey());
-        bank.deleteConnection(db, params.id, query.accounts);
-        logActivity(db, actor, "bank_connection_deleted", name, query.accounts === "keep" ? "Konten als Offline-Konten behalten" : "Konten gelöscht");
-        events.changed("connections", "accounts", "transactions", "rules", "activity");
+        change((c) => bankCases.deleteConnection(c, params.id, query.accounts));
         return { ok: true as const };
     });
 
     // ---------- The own login ----------
 
-    handle(app, ctx, routes.setLogin, async ({ db, session, actor, params, body, userKey }) => {
+    handle(app, ctx, routes.setLogin, async ({ db, session, params, body, userKey, change }) => {
         const key = userKey();
         const conn = bank.requireConnection(db, params.id);
         requireFints(conn);
@@ -150,42 +145,36 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
             return fromConnector(db, row.id, e);
         }
         if (out.status === "approval") throw new HttpError(502, "connector_error", "Unerwartete Freigabe beim Abruf der TAN-Verfahren.");
-        const { methods } = bank.takeOutcome(db, row.id, key, out) as { methods: { id: string; name: string; decoupled: boolean; needsMedium: boolean }[] };
+        const answer = out;
+        const { methods } = change((c) => {
+            bankCases.loginSet(c, conn.name);
+            return bank.takeOutcome(c.db, row.id, key, answer) as { methods: { id: string; name: string; decoupled: boolean; needsMedium: boolean }[] };
+        });
         sessions.setMethodNames(row.id, session.userId, new Map(methods.map((m) => [m.id, m.name])));
-        logActivity(db, actor, "bank_login_set", conn.name);
-        events.changed("connections", "activity");
         return { login: bank.loginToApi(db, row.id), tanMethods: methods };
     });
 
-    handle(app, ctx, routes.changePin, ({ db, session, params, body, userKey }) => {
+    handle(app, ctx, routes.changePin, ({ db, session, params, body, userKey, change }) => {
         const key = userKey();
         requireFints(bank.requireConnection(db, params.id));
         const row = bank.requireLogin(db, params.id, session.userId);
-        const creds = bank.readCredentials(row, key);
-        const savePin = body.savePin ?? row.save_pin === 1;
-        bank.writeCredentials(db, row, key, { ...creds, pin: savePin ? body.pin : null });
-        db.prepare("UPDATE bank_logins SET save_pin = ? WHERE id = ?").run(savePin ? 1 : 0, row.id);
-        if (row.status === "pin_wrong") bank.setLoginStatus(db, row.id, row.tan_method ? "ready" : "setup");
-        events.changed("connections");
+        change((c) => bankCases.changePin(c, row, key, body.pin, body.savePin ?? row.save_pin === 1));
         return bank.loginToApi(db, row.id);
     });
 
-    handle(app, ctx, routes.deleteLogin, async ({ db, session, actor, params, userKey }) => {
+    handle(app, ctx, routes.deleteLogin, async ({ db, session, params, userKey, change }) => {
         const row = bank.requireLogin(db, params.id, session.userId);
         if (bank.isPsd2(bank.requireConnection(db, params.id))) await closePsd2Session(row, userKey());
-        db.prepare("DELETE FROM bank_logins WHERE id = ?").run(row.id);
+        change((c) => bankCases.deleteLogin(c, row, bank.requireConnection(c.db, params.id).name));
         sessions.dropOffered(row.id);
-        logActivity(db, actor, "bank_login_deleted", bank.requireConnection(db, params.id).name);
-        events.changed("connections", "activity");
         return { ok: true as const };
     });
 
-    handle(app, ctx, routes.chooseTanMethod, ({ db, session, params, body }) => {
+    handle(app, ctx, routes.chooseTanMethod, ({ db, session, params, body, change }) => {
         requireFints(bank.requireConnection(db, params.id));
         const row = bank.requireLogin(db, params.id, session.userId);
         const name = sessions.methodName(row.id, body.tanMethod) ?? row.tan_method_name ?? body.tanMethod;
-        db.prepare("UPDATE bank_logins SET tan_method = ?, tan_method_name = ?, tan_medium = ? WHERE id = ?").run(body.tanMethod, name, body.tanMedium ?? null, row.id);
-        events.changed("connections");
+        change((c) => bankCases.chooseTanMethod(c, row.id, { id: body.tanMethod, name, medium: body.tanMedium ?? null }));
         return bank.loginToApi(db, row.id);
     });
 
@@ -227,39 +216,19 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         }
     });
 
-    handle(app, ctx, routes.importAccounts, ({ db, session, actor, params, body }) => {
+    handle(app, ctx, routes.importAccounts, ({ db, session, params, body, change }) => {
         const conn = bank.requireConnection(db, params.id);
         const row = bank.requireLogin(db, conn.id, session.userId);
         const list = sessions.offered(row.id)?.accounts;
         if (!list) throw new HttpError(409, "accounts_not_fetched", "Bitte zuerst die Konten bei der Bank abrufen.");
-        const created: number[] = [];
-        const linked: number[] = [];
-        db.transaction(() => {
-            for (const choice of body.accounts) {
-                const acc = list.find((a) => a.externalId === choice.externalId);
-                if (!acc) throw new HttpError(404, "not_found", "Dieses Konto hat die Bank nicht gemeldet.");
-                const r = bank.takeOverAccount(db, conn.id, row.id, acc, choice);
-                (r.created ? created : linked).push(r.accountId);
-            }
-            for (const externalId of body.ignore) {
-                if (!list.some((a) => a.externalId === externalId)) throw new HttpError(404, "not_found", "Dieses Konto hat die Bank nicht gemeldet.");
-                // An account in MBM is detached on its own, with the choice what happens to it
-                if (bank.accountIdOf(db, conn.id, externalId) === null) bank.ignoreAccount(db, conn.id, externalId);
-            }
-            bank.setLoginStatus(db, row.id, "ready");
-        })();
-        if (created.length) logActivity(db, actor, "accounts_taken_over", conn.name, `${created.length} Konto/Konten`);
-        events.changed("accounts", "connections", "activity");
-        return { created, linked };
+        return change((c) => bankCases.importAccounts(c, conn, row.id, list, body.accounts, body.ignore));
     });
 
-    handle(app, ctx, routes.detachAccount, ({ db, actor, params, body }) => {
+    handle(app, ctx, routes.detachAccount, ({ params, body, change }) => {
         // A run holds the accounts it fetches; detaching one under it would write into an offline account
         if (ctx.sync.active()) throw new HttpError(409, "sync_running", "Während eines Abrufs geht das nicht. Bitte warte, bis er fertig ist.");
         if (ctx.transfers.active()) throw new HttpError(409, "transfer_running", "Während eine Überweisung läuft, geht das nicht. Bitte warte, bis sie fertig ist.");
-        const r = db.transaction(() => bank.detachAccount(db, params.id, body.mode))();
-        logActivity(db, actor, body.mode === "keep" ? "account_detached" : "account_deleted", r.name, body.mode === "keep" ? `von ${r.connectionName} gelöst, als Offline-Konto behalten` : `von ${r.connectionName} gelöst und gelöscht`);
-        events.changed("accounts", "connections", "transactions", "categories", "rules", "activity");
+        change((c) => bankCases.detachAccount(c, params.id, body.mode));
         return { ok: true as const };
     });
 
@@ -273,20 +242,18 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         }
     });
 
-    handle(app, ctx, routes.createPsd2Connection, ({ db, session, actor, body }) => {
+    handle(app, ctx, routes.createPsd2Connection, ({ db, session, body, change }) => {
         // Only with the connector at hand: otherwise the access could never fetch
         try {
             psd2();
         } catch (e) {
             fromConnector(db, null, e, true);
         }
-        const { id, created } = bank.createPsd2Connection(db, body);
-        if (created) logActivity(db, actor, "bank_connection_created", body.aspsp, "PSD2 über Enable Banking");
-        events.changed("connections", "activity");
+        const id = change((c) => bankCases.createPsd2Connection(c, body));
         return bank.getConnection(db, id, session.userId);
     });
 
-    handle(app, ctx, routes.setPsd2Login, async ({ db, session, actor, params, body, userKey }) => {
+    handle(app, ctx, routes.setPsd2Login, async ({ db, session, params, body, userKey, change }) => {
         const key = userKey();
         const conn = bank.requireConnection(db, params.id);
         requirePsd2(conn);
@@ -303,10 +270,11 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         // A new application ends the approval of the old one
         const previous = bank.findLogin(db, conn.id, session.userId);
         if (previous) await closePsd2Session(previous, key);
-        const row = bank.setPsd2Login(db, conn.id, session.userId, key, creds);
+        const row = change((c) => {
+            bankCases.loginSet(c, conn.name);
+            return bank.setPsd2Login(c.db, conn.id, session.userId, key, creds);
+        });
         sessions.dropOffered(row.id);
-        logActivity(db, actor, "bank_login_set", conn.name);
-        events.changed("connections", "activity");
         return bank.loginToApi(db, row.id);
     });
 
@@ -330,7 +298,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         return { url };
     });
 
-    handle(app, ctx, routes.completeConsent, async ({ db, session, actor, body, userKey }) => {
+    handle(app, ctx, routes.completeConsent, async ({ db, session, body, userKey, change }) => {
         // Once only, and only by the user who started it
         const pendingConsent = sessions.takeConsent(body.state, session.userId);
         if (!pendingConsent) throw new HttpError(404, "consent_unknown", "Diese Freigabe ist unbekannt oder abgelaufen. Bitte noch einmal freigeben.");
@@ -345,10 +313,8 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         } catch (e) {
             return fromConnector(db, row.id, e, true);
         }
-        bank.setConsent(db, row.id, key, out);
-        const until = out.accounts.map((a) => a.consentUntil).find(Boolean) ?? out.validUntil;
-        logActivity(db, actor, "bank_consent_given", conn.name, `gültig bis ${until.slice(0, 10)}`);
-        events.changed("connections", "accounts", "activity");
+        const answer = out;
+        change((c) => bankCases.consentGiven(c, row.id, key, conn.name, answer));
         return { ...bank.getConnection(db, conn.id, session.userId), newAccounts: bank.newAccountCount(db, row.id, out.accounts) };
     });
 

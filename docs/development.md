@@ -273,6 +273,35 @@ Der Server meldet Änderungen über den WebSocket `/api/events` (`shared/src/eve
 `changed` mit Themen (`accounts`, `transactions`, …), `profile`, `locked`, `signed_out`. Der Web-Client
 lädt die betroffenen Abfragen neu (`clients/web/src/lib/socket.ts`).
 
+## Schichten des Servers
+
+```text
+routes/ → usecases/ → services/ → db/
+```
+
+- **`routes/`** registriert die Handler. Eine Route prüft, was nur sie weiß (Sitzung, laufender Abruf,
+  Aufruf des Konnektors), und übergibt den Rest. Sie öffnet keine Transaktion, schreibt nichts ins
+  Protokoll und meldet keine Themen.
+- **`usecases/`** enthält die schreibenden Abläufe. Ein Anwendungsfall bekommt ein `Change`
+  (`server/src/services/change.ts`) und meldet darüber, was er tut:
+    - `c.touch(...)`: Themen für alle Clients; `c.touchOwn(...)` nur für die anderen Geräte des Benutzers;
+      `c.touchProfile()` für das Profil.
+    - `c.log(...)`: ein Eintrag im Protokoll, in derselben Transaktion; meldet `activity`.
+    - `c.assessFunding(accountId)`: Der Zuordner der Herkunft läuft am Ende einmal für dieses Konto.
+    - `c.signOutDevice(id)`: Die Verbindungen des Geräts enden nach dem Commit.
+- **`services/`** liest und schreibt die Daten. Ein Dienst kennt weder Anwendungsfälle noch Routen.
+
+Eine schreibende Route ruft `change((c) => …)` auf (`server/src/http/route.ts`). Das ist eine
+Transaktion; die Themen gehen erst nach dem Commit an die Clients, bei einem Fehler gar nicht.
+`change` ist synchron: Ein Aufruf des Konnektors läuft vorher in der Route.
+
+Lesende Routen rufen die Dienste direkt auf. Ausnahme bei den schreibenden: Anmeldung, Einrichtung,
+Wiederherstellung, zweiter Faktor und Schlüsselspeicher in `routes/system.ts` laufen mit dem Vault,
+oft in seinen Rückrufen, und schreiben dort selbst.
+
+`server/src/architecture.test.ts` prüft diese Regeln, dazu: keine Import-Zyklen zur Laufzeit, Dienste
+ohne Importe aus `http/`. Für Ausnahmen von früher führt der Test Listen, die nur kürzer werden dürfen.
+
 ## Datenbank
 
 Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
@@ -577,6 +606,10 @@ Neue Oberflächen folgen diesen Bausteinen, damit sich alles gleich bedient (Pla
 `createTestApp()` auf einem frischen temporären Datenverzeichnis und einer schnellen
 Schlüsselableitung; **kein Test öffnet die Daten einer laufenden Installation.** Tests sprechen nie
 mit einer Bank.
+
+Mit `MBM_RECORD_TOPICS=<Verzeichnis>` schreibt jede Test-App beim Schließen auf, welche Themen jede
+schreibende Route gemeldet hat (`server/src/testing/topicRecorder.ts`). Zwei solche Läufe vor und nach
+einem Umbau zeigen, ob eine Route ein Thema verloren hat.
 
 ## Dokumentation und Screenshots
 

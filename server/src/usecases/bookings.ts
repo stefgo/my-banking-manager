@@ -1,0 +1,103 @@
+// Use cases of bookings: by hand, read state, categories, texts, counter bookings and links.
+
+import { formatSignedCents, type AccountScope } from "@mbm/shared";
+import { getAccount } from "../services/accounts.js";
+import type { Change } from "../services/change.js";
+import * as counterlink from "../services/counterlink.js";
+import { releasePaid as releasePaidCounter } from "../services/rulepaid.js";
+import * as tx from "../services/transactions.js";
+import * as unread from "../services/unread.js";
+import { bookingLabel, bookingLabelOf } from "./labels.js";
+
+/** Sets the read state of this user; only their other devices need to hear of it. */
+export function markRead(c: Change, userId: number, input: { scope?: AccountScope | undefined; ids?: number[] | undefined; unread: boolean }) {
+    const changed = input.scope ? unread.markScopeRead(c.db, userId, input.scope) : unread.setUnread(c.db, userId, input.ids ?? [], input.unread);
+    if (changed) c.touchOwn("unread");
+    return { changed };
+}
+
+export function createTransaction(c: Change, accountId: number, input: tx.ManualInput) {
+    c.touch("accounts", "transactions", "categories");
+    return tx.createManual(c.db, accountId, input, c.actor.userId);
+}
+
+export function updateTransaction(c: Change, id: number, input: Partial<tx.ManualInput>) {
+    c.touch("accounts", "transactions", "categories");
+    return tx.updateTransaction(c.db, id, input);
+}
+
+export function deleteTransaction(c: Change, id: number): void {
+    const t = tx.deleteTransaction(c.db, id);
+    c.assessFunding(t.accountId);
+    c.log("transaction_deleted", ...bookingLabel(c.db, t));
+    c.touch("unread");
+}
+
+export function purgeTransaction(c: Change, id: number): void {
+    const t = tx.purgeTransaction(c.db, id);
+    c.log("transaction_purged", ...bookingLabel(c.db, t));
+    c.touch("transactions", "imports");
+}
+
+export function restoreTransaction(c: Change, id: number) {
+    const restored = tx.restoreTransaction(c.db, id);
+    c.assessFunding(restored.accountId);
+    c.log("transaction_restored", ...bookingLabel(c.db, restored));
+    return restored;
+}
+
+export function assignCategory(c: Change, ids: number[], categoryId: number | null) {
+    const changed = tx.assignCategory(c.db, ids, categoryId);
+    c.touch("transactions", "categories");
+    return { changed };
+}
+
+type EditField = Parameters<typeof tx.setTransactionEdit>[2];
+
+export function setTransactionEdit(c: Change, id: number, field: EditField, value: string | null) {
+    c.touch("transactions");
+    return tx.setTransactionEdit(c.db, id, field, value);
+}
+
+export function clearTransactionEdit(c: Change, id: number, field: EditField) {
+    c.touch("transactions");
+    return tx.clearTransactionEdit(c.db, id, field);
+}
+
+export function createCounterBooking(c: Change, id: number, accountId: number, categoryId: number | null) {
+    const t = tx.createCounter(c.db, id, accountId, c.actor.userId, categoryId);
+    c.log("counter_booking", getAccount(c.db, accountId).name, formatSignedCents(t.amount));
+    c.touch("accounts", "transactions", "categories");
+    return t;
+}
+
+export function linkCounterBooking(c: Change, id: number, otherId: number) {
+    const linked = tx.linkCounter(c.db, id, otherId);
+    c.log("counter_linked", ...bookingLabel(c.db, linked));
+    c.touch("transactions");
+    return linked;
+}
+
+export function deleteCounterBooking(c: Change, id: number, mode: "keep" | "delete"): void {
+    const t = tx.getTransaction(c.db, id);
+    const deleted = tx.unlinkCounter(c.db, id, mode);
+    c.assessFunding(t.accountId);
+    c.log("counter_unlinked", ...bookingLabel(c.db, t));
+    if (deleted) c.log("transaction_deleted", ...bookingLabel(c.db, deleted));
+    c.touch("unread");
+}
+
+/** A counter booking no longer pays its payment. */
+export function releasePaid(c: Change, id: number): void {
+    c.assessFunding(releasePaidCounter(c.db, id));
+    c.log("paid_released", ...bookingLabelOf(c.db, id));
+}
+
+export function applyCounterLinks(c: Change, input: Parameters<typeof counterlink.commitCounterLinks>[1]) {
+    const linked = counterlink.commitCounterLinks(c.db, input);
+    if (linked) {
+        c.log("counter_links", null, `${linked} ${linked === 1 ? "Paar" : "Paare"}`);
+        c.touch("transactions");
+    }
+    return { linked };
+}

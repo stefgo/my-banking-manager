@@ -46,7 +46,8 @@ npm run screenshots              # Bilder in docs/assets/screenshots/ (scripts/s
 ## Muster
 
 - Neue Route: Schema + Eintrag in `shared/src/api.ts` → `handle(...)` im Server → `call(routes.x)` im
-  Client → `npm run contracts`.
+  Client → `npm run contracts`. Schreibend: Anwendungsfall in `server/src/usecases/` mit `change()`
+  (Transaktion, Protokoll, Themen; `docs/development.md`, Schichten des Servers).
 - Neue Migration: Tabellen und Spalten in `docs/datenbankmodell.md` nachtragen (prüft
   `server/src/db/schemaDocs.test.ts`); neue Tabelle oder Fremdschlüssel auch in
   `scripts/diagrams/figures.ts`, dann `npm run diagrams` (beides gesammelt im Doku-Durchgang, siehe

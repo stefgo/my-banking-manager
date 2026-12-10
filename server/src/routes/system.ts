@@ -1,12 +1,13 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { routes } from "@mbm/shared";
 import { WrongSecretError } from "../crypto/keystore.js";
-import { hashToken, newToken, newTotpSecret, totpUri, verifyTotp } from "../crypto/secrets.js";
+import { newToken, newTotpSecret, totpUri, verifyTotp } from "../crypto/secrets.js";
 import { conflict, HttpError } from "../http/errors.js";
 import { handle, SESSION_COOKIE, tokenOf, type AppContext } from "../http/route.js";
 import { Throttle } from "../http/throttle.js";
 import { ensureCards } from "../services/profile.js";
 import { serverVersion } from "../version.js";
+import * as userCases from "../usecases/users.js";
 import { attachUserKey, forgetUserKey, rewrapForPassword, storeRewrappedKey, userKeyAtLogin, userKeyOfSession } from "../services/userkey.js";
 import {
     createDevice,
@@ -23,7 +24,6 @@ import {
     requireDeletableUser,
     requireUser,
     resolveToken,
-    revokeDevice,
     revokeUserDevices,
     setTotp,
     setTotpStep,
@@ -354,13 +354,9 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         return { ok: true as const };
     });
 
-    handle(app, ctx, routes.logout, ({ db, session, actor, request, reply }) => {
-        const token = tokenOf(request);
-        if (token) db.prepare("UPDATE devices SET revoked_at = ? WHERE token_hash = ?").run(new Date().toISOString(), hashToken(token));
-        logActivity(db, actor, "logout");
+    handle(app, ctx, routes.logout, ({ change, session, request, reply }) => {
+        change((c) => userCases.logout(c, session.deviceId, tokenOf(request)));
         reply.clearCookie(SESSION_COOKIE, { path: "/" });
-        events.signOutDevice(session.deviceId);
-        events.changed("devices");
         return { ok: true as const };
     });
 
@@ -448,42 +444,29 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
     });
 
     handle(app, ctx, routes.resetUserTotp, async (req) => {
-        const { session, actor, params, body } = req;
+        const { session, params, body } = req;
         if (params.id === session.userId) throw conflict("Deinen eigenen Authenticator wechselst du im Profil.", "self");
         requireUser(req.db, params.id);
         await reauth.password(req, body.password);
-        // The database may have been locked while the password was checked
-        const db = vault.database;
-        const user = requireUser(db, params.id);
-        setTotp(db, user.id, null, null);
-        for (const id of revokeUserDevices(db, user.id)) events.signOutDevice(id);
-        logActivity(db, actor, "totp_reset", user.name);
-        events.changed("users", "devices", "activity");
+        // A change opens the database anew: it may have been locked while the password was checked
+        req.change((c) => userCases.resetTotp(c, params.id));
         return { ok: true as const };
     });
 
     handle(app, ctx, routes.listDevices, ({ db, session }) => listDevices(db, session.deviceId));
 
     handle(app, ctx, routes.createDevice, (req) => {
-        const { db, session, actor, body, request } = req;
+        const { db, session, body, request } = req;
         reauth.code(req, body.code);
-        // The password was not entered for this token: its first transfer asks for it
-        const { device, token } = createDevice(db, session.userId, body.name, "device", false);
         // The device token gets the user key of the session that created it
         const current = tokenOf(request);
         const userKey = current ? userKeyOfSession(db, session.deviceId, current) : null;
-        if (userKey) attachUserKey(db, device.id, token, userKey);
-        logActivity(db, actor, "device_created", body.name);
-        events.changed("devices", "activity");
-        return { device: deviceToApi(db, device.id, session.deviceId), token };
+        const { deviceId, token } = req.change((c) => userCases.createDevice(c, session.userId, body.name, userKey));
+        return { device: deviceToApi(db, deviceId, session.deviceId), token };
     });
 
-    handle(app, ctx, routes.revokeDevice, ({ db, actor, params }) => {
-        const name = (db.prepare("SELECT name FROM devices WHERE id = ?").get(params.id) as { name: string } | undefined)?.name ?? null;
-        revokeDevice(db, params.id);
-        logActivity(db, actor, "device_revoked", name);
-        events.signOutDevice(params.id);
-        events.changed("devices", "activity");
+    handle(app, ctx, routes.revokeDevice, ({ change, params }) => {
+        change((c) => userCases.revokeDevice(c, params.id));
         return { ok: true as const };
     });
 }

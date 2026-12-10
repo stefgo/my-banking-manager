@@ -158,14 +158,22 @@ describe("architecture of the server", () => {
         expect(found).toEqual(known);
     });
 
+    it("keeps the layers apart: routes → usecases → services → db", () => {
+        const wrong = files.flatMap((f) => {
+            const targets = importsOf(f).map((i) => i.target);
+            if (f.startsWith("services/")) return targets.filter((t) => t.startsWith("usecases/") || t.startsWith("routes/")).map((t) => `${f} → ${t}`);
+            if (f.startsWith("usecases/")) return targets.filter((t) => t.startsWith("routes/") || t === "http/route.ts").map((t) => `${f} → ${t}`);
+            return [];
+        });
+        expect(wrong).toEqual([]);
+    });
+
     it("leaves transactions, the activity log and the matcher out of the routes beyond the known calls", () => {
-        // Phase B of the plan empties this list: use cases with change() take these steps. Sign-in,
-        // set-up and recovery in routes/system.ts run inside the vault's callbacks and keep theirs.
+        // Use cases with change() take these steps (usecases/). Left: sign-in, set-up, recovery, the
+        // second factor, the key store and locking in routes/system.ts, which run with the vault
+        // (often inside its callbacks, while the database may be opened or locked by the step itself).
         const known: Record<string, Record<string, number>> = {
-            "routes/bank.ts": { logActivity: 9, transaction: 2 },
-            "routes/data.ts": { logActivity: 19, runAccountFunding: 5, transaction: 28 },
-            "routes/funding.ts": { logActivity: 7, runAccountFunding: 2, transaction: 7 },
-            "routes/system.ts": { logActivity: 22 },
+            "routes/system.ts": { logActivity: 18 },
         };
         const names = new Set(["transaction", "logActivity", "runAccountFunding"]);
         const found: Record<string, Record<string, number>> = {};
