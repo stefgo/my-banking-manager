@@ -45,16 +45,18 @@ import {
 } from "@mbm/shared";
 import type { z } from "zod";
 import type { routes } from "@mbm/shared";
-import { ConnectorCallError, type ConnectorClient } from "../connectors/client.js";
+import { ConnectorCallError, type ConnectorClient, type ConnectorRegistry } from "../connectors/client.js";
 import { bankCodeText, Cancelled, Expired, pollDecoupled, sleep, UserWait, WAIT_MS } from "../connectors/operations.js";
 import type { Db } from "../db/database.js";
 import { AppError, notFound } from "../errors.js";
-import type { AppContext } from "../http/route.js";
+import type { Notifier } from "../notify.js";
+import type { Vault } from "../vault.js";
 import { accountClosed, isOpen } from "./accounts.js";
 import * as bank from "./bankaccess.js";
 import { orderRow, type ScheduledRow, type StandingRow } from "./orders.js";
 import { upsertPayee } from "./payees.js";
 import { logActivity, passwordEnteredAt, type Session } from "./users.js";
+import type { SyncManager } from "./sync.js";
 
 type Outcome = ConnectorOutcome;
 
@@ -110,6 +112,17 @@ interface Run {
     approvalAsked: boolean;
     /** What was stored and reported last, so that repeated status queries stay quiet. */
     reported: string;
+}
+
+/** What a transfer needs of the server. */
+export interface TransferDeps {
+    vault: Vault;
+    notify: Notifier;
+    connectors: ConnectorRegistry;
+    /** Fetches the orders again after an order changed. */
+    sync: Pick<SyncManager, "start">;
+    /** Minutes the password stays fresh enough for a transfer; 0: no check. */
+    transferConfirmMinutes: number;
 }
 
 export interface TransferOptions {
@@ -267,7 +280,7 @@ export class TransferManager {
     private readonly log: Logger | undefined;
 
     constructor(
-        private readonly ctx: AppContext,
+        private readonly deps: TransferDeps,
         opts: TransferOptions = {},
     ) {
         this.pollMs = opts.pollMs ?? 2000;
@@ -313,7 +326,7 @@ export class TransferManager {
         const row = requireRow(db, id);
         if (this.runs.has(id) || RUNNING.has(row.status)) throw new AppError("conflict", "transfer_running", "Diese Überweisung läuft noch. Brich sie zuerst ab.");
         db.prepare("DELETE FROM transfers WHERE id = ?").run(id);
-        this.ctx.events.changed("transfers");
+        this.deps.notify.changed("transfers");
     }
 
     /** Accounts the user reaches with an own login that allows transfers there. */
@@ -502,7 +515,7 @@ export class TransferManager {
         // Checks credentials and PIN now, before anything is stored
         bank.connectorLogin(target, userKey, d.pin);
         const conn = bank.requireConnection(db, target.connection_id);
-        const client = this.ctx.connectors.get(bank.connectorOf(conn));
+        const client = this.deps.connectors.get(bank.connectorOf(conn));
         // An unreachable connector now means: nothing was sent. Later it would leave the outcome open.
         try {
             await client.call("info");
@@ -550,12 +563,12 @@ export class TransferManager {
         };
         this.runs.set(id, run);
         void this.execute(run, JSON.parse(target.account_ref) as ConnectorAccountRef);
-        this.ctx.events.changed("transfers", "activity");
+        this.deps.notify.changed("transfers", "activity");
         return this.view(db, id, session.userId);
     }
 
     private requireRecentPassword(db: Db, session: Session): void {
-        const minutes = this.ctx.config.transferConfirmMinutes;
+        const minutes = this.deps.transferConfirmMinutes;
         if (minutes === 0) return;
         const at = passwordEnteredAt(db, session.deviceId);
         if (!at || Date.now() - Date.parse(at) > minutes * 60_000) {
@@ -568,7 +581,7 @@ export class TransferManager {
     private own(id: number, userId: number): Run {
         const run = this.runs.get(id);
         if (!run || run.userId !== userId) {
-            const row = requireRow(this.ctx.vault.database, id);
+            const row = requireRow(this.deps.vault.database, id);
             if (row.created_by !== userId) throw new AppError("forbidden", "not_yours", "Diese Überweisung hat ein anderer Benutzer gestartet.");
             throw new AppError("conflict", "transfer_finished", "Diese Überweisung wartet auf nichts mehr.");
         }
@@ -581,7 +594,7 @@ export class TransferManager {
         if (!w) throw new AppError("conflict", "nothing_to_confirm", "Diese Überweisung wartet auf keine Bestätigung.");
         w.resolve(null);
         await sleep(0);
-        return this.view(this.ctx.vault.database, id, userId);
+        return this.view(this.deps.vault.database, id, userId);
     }
 
     async tan(id: number, userId: number, tan: string): Promise<Transfer> {
@@ -600,7 +613,7 @@ export class TransferManager {
             run.busy = false;
         }
         await sleep(10);
-        return this.view(this.ctx.vault.database, id, userId);
+        return this.view(this.deps.vault.database, id, userId);
     }
 
     /** Asks the run to stop; the run ends the operation at the connector itself (see execute). */
@@ -610,13 +623,13 @@ export class TransferManager {
         run.cancelled = true;
         run.wait.take()?.reject(new Cancelled());
         await sleep(10);
-        return this.view(this.ctx.vault.database, id, userId);
+        return this.view(this.deps.vault.database, id, userId);
     }
 
     // ---------- Inside a run ----------
 
     private client(run: Run): ConnectorClient {
-        return this.ctx.connectors.get(run.connector);
+        return this.deps.connectors.get(run.connector);
     }
 
     /** Stores and reports a new state; a status query that changed nothing stays quiet. */
@@ -626,7 +639,7 @@ export class TransferManager {
         if (reported === run.reported) return;
         run.reported = reported;
         try {
-            const db = this.ctx.vault.database;
+            const db = this.deps.vault.database;
             db.prepare("UPDATE transfers SET status = ?, updated_at = ? WHERE id = ?").run(status, nowIso(), run.transferId);
             if (vop) {
                 db.prepare("UPDATE transfers SET vop_result = ?, vop_name = ?, vop_reason = ?, vop_text = ?, vop_structured = ? WHERE id = ?").run(vop.result, vop.payeeName, vop.reason, vop.explanation || null, vop.structured ? 1 : 0, run.transferId);
@@ -634,7 +647,7 @@ export class TransferManager {
         } catch {
             // the database was locked meanwhile; the run goes on and reports at the end
         }
-        this.ctx.events.changed("transfers");
+        this.deps.notify.changed("transfers");
     }
 
     private async execute(run: Run, account: ConnectorAccountRef): Promise<void> {
@@ -666,17 +679,17 @@ export class TransferManager {
         if (run.execution !== "now" && (final.status === "executed" || final.status === "unknown" || orderChanged)) this.fetchOrdersAfter(run, run.execution);
         run.key.fill(0);
         run.pin = undefined;
-        this.ctx.events.changed("transfers", "payees", "activity", "orders");
+        this.deps.notify.changed("transfers", "payees", "activity", "orders");
     }
 
     /** Fetches the orders of the account again, unless the bank wants an approval for that. */
     private fetchOrdersAfter(run: Run, execution: TransferExecution): void {
         try {
-            const db = this.ctx.vault.database;
+            const db = this.deps.vault.database;
             const caps = bank.accountCapabilities(db, run.loginId, run.accountId);
             const listable = execution === "standing" ? caps.standingOrders && !caps.standingOrdersTan : caps.scheduledTransfers && !caps.scheduledTransfersTan;
             if (!listable) return;
-            this.ctx.sync.start(db, { id: run.userId, name: run.userName }, run.key, { accountId: run.accountId, ordersOnly: true, ...(run.pin ? { pins: { [String(run.connectionId)]: run.pin } } : {}) });
+            this.deps.sync.start(db, { id: run.userId, name: run.userName }, run.key, { accountId: run.accountId, ordersOnly: true, ...(run.pin ? { pins: { [String(run.connectionId)]: run.pin } } : {}) });
         } catch {
             // the list shows the old state until the next fetch; the result says what the bank answered
         }
@@ -703,7 +716,7 @@ export class TransferManager {
     }
 
     private async submit(run: Run, account: ConnectorAccountRef): Promise<Result> {
-        const db = () => this.ctx.vault.database;
+        const db = () => this.deps.vault.database;
         const client = this.client(run);
         const conn = bank.requireConnection(db(), run.connectionId);
         const row = requireRow(db(), run.transferId);
@@ -758,8 +771,8 @@ export class TransferManager {
                 return { status: "rejected", message: `Die Bank hat abgelehnt: ${bankText}` };
             case "pin_wrong":
                 try {
-                    bank.markLoginAfterError(this.ctx.vault.database, run.loginId, e, false);
-                    this.ctx.events.changed("connections");
+                    bank.markLoginAfterError(this.deps.vault.database, run.loginId, e, false);
+                    this.deps.notify.changed("connections");
                 } catch {
                     // locked meanwhile
                 }
@@ -779,7 +792,7 @@ export class TransferManager {
     }
 
     private finish(run: Run, f: { status: TransferStatus; message: string; data?: Result }): void {
-        const db = this.ctx.vault.database;
+        const db = this.deps.vault.database;
         const d = f.data;
         db.prepare("UPDATE transfers SET status = ?, bank_message = ?, bank_reference = ?, unconfirmed = ?, updated_at = ?, finished_at = ? WHERE id = ?").run(
             f.status, f.message, d?.reference ?? null, d?.unconfirmed ? 1 : 0, nowIso(), nowIso(), run.transferId,

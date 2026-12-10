@@ -131,14 +131,9 @@ describe("architecture of the server", () => {
         expect(runtimeCycles(files)).toEqual([]);
     });
 
-    it("keeps the services free of the HTTP layer beyond the known imports", () => {
-                // Phase A of the plan empties this list (Notifier, narrow dependencies)
-        const known = [
-            "services/sync.ts",
-            "services/transfers.ts",
-        ];
+    it("keeps the services free of the HTTP layer", () => {
         const found = files.filter((f) => f.startsWith("services/") && importsOf(f).some((i) => i.target.startsWith("http/")));
-        expect(found).toEqual(known);
+        expect(found).toEqual([]);
     });
 
     it("keeps the layers apart: routes → usecases → services → db", () => {

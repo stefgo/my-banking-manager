@@ -42,37 +42,32 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
         logController: new LogController({ disableRequestLogging: true }),
     });
     const events = new EventHub();
-    const ctx = {
-        config,
-        vault,
-        events,
-        connectors: new ConnectorRegistry(config, opts.loadEmbeddedConnectors ? { loadEmbedded: opts.loadEmbeddedConnectors } : {}),
-        webClient: loadWebClient(config.webRoot),
-        bankSessions: new BankSessions(),
-    } as AppContext;
-    await ctx.connectors.start(logger);
-    ctx.sync = new SyncManager(ctx, config.bankPollMs);
-    ctx.transfers = new TransferManager(ctx, { pollMs: config.bankPollMs, log: logger });
+    const connectors = new ConnectorRegistry(config, opts.loadEmbeddedConnectors ? { loadEmbedded: opts.loadEmbeddedConnectors } : {});
+    await connectors.start(logger);
+    const bankSessions = new BankSessions();
+    const sync = new SyncManager({ vault, notify: events, connectors }, config.bankPollMs);
+    const transfers = new TransferManager({ vault, notify: events, connectors, sync, transferConfirmMinutes: config.transferConfirmMinutes }, { pollMs: config.bankPollMs, log: logger });
     // Transfers that were waiting when the server stopped end as cancelled or unknown
-    vault.onOpen((db) => ctx.transfers.recover(db));
-    ctx.reauth = new Reauth(vault, events, (reply) => reply.clearCookie(SESSION_COOKIE, { path: "/" }));
-    ctx.autoLock = new AutoLock(ctx, logger);
+    vault.onOpen((db) => transfers.recover(db));
+    const reauth = new Reauth(vault, events, (reply) => reply.clearCookie(SESSION_COOKIE, { path: "/" }));
+    const autoLock = new AutoLock({ vault, events, config, sync, transfers }, logger);
     vault.onLock(() => events.locked());
     // Nothing of the bank stays in memory while the server is locked
     vault.onLock(() => {
-        ctx.bankSessions.clear();
-        ctx.sync.clearOnLock();
+        bankSessions.clear();
+        sync.clearOnLock();
     });
-    ctx.autoLock.start();
+    autoLock.start();
     // Public data from bundesbank.de, checked once a day; works also while the server is locked
-    ctx.bankDirectory = new BankDirectory({
+    const bankDirectory = new BankDirectory({
         dataDir: config.dataDir,
         pageUrl: config.bankDirectoryUrl,
         autoUpdate: config.bankDirectoryUpdate,
         log: logger,
         onChange: () => events.changed("bankDirectory"),
     });
-    ctx.bankDirectory.start();
+    bankDirectory.start();
+    const ctx: AppContext = { config, vault, events, autoLock, connectors, sync, transfers, bankDirectory, bankSessions, reauth, webClient: loadWebClient(config.webRoot) };
     app.addHook("onClose", async () => {
         ctx.autoLock.stop();
         ctx.bankDirectory.stop();

@@ -10,11 +10,12 @@
 
 import { randomUUID } from "node:crypto";
 import { ConnectorTransaction, type ConnectorAccount, type ConnectorAccountRef, type ConnectorBalance, type ConnectorLogin, type ConnectorOutcome, type ConnectorScheduledTransfer, type ConnectorStandingOrder, type SyncRun } from "@mbm/shared";
-import { ConnectorCallError, type ConnectorClient } from "../connectors/client.js";
+import { ConnectorCallError, type ConnectorClient, type ConnectorRegistry } from "../connectors/client.js";
 import { bankCodeText, Cancelled, Expired, pollDecoupled, sleep, UserWait, WAIT_MS } from "../connectors/operations.js";
 import type { Db } from "../db/database.js";
 import { AppError } from "../errors.js";
-import type { AppContext } from "../http/route.js";
+import type { Notifier } from "../notify.js";
+import type { Vault } from "../vault.js";
 import * as bank from "./bankaccess.js";
 import { accountClosed, accountsInScope, isOpen, requireGroup } from "./accounts.js";
 import { applyFetch } from "./fetchimport.js";
@@ -73,11 +74,18 @@ export function fetchFrom(newestBooking: string | null, fetchedAt: string | null
 
 const KEEP_FINISHED_MS = 60 * 60_000;
 
+/** What a fetch needs of the server. */
+export interface SyncDeps {
+    vault: Vault;
+    notify: Notifier;
+    connectors: ConnectorRegistry;
+}
+
 export class SyncManager {
     private readonly runs = new Map<string, Run>();
 
     constructor(
-        private readonly ctx: AppContext,
+        private readonly deps: SyncDeps,
         private readonly pollMs = 2000,
         /** How long a run waits for the user's TAN. */
         private readonly waitMs = WAIT_MS,
@@ -173,19 +181,19 @@ export class SyncManager {
     }
 
     private client(run: Run): ConnectorClient {
-        return this.ctx.connectors.get(run.connector);
+        return this.deps.connectors.get(run.connector);
     }
 
     private isPsd2(run: Run): boolean {
         try {
-            return bank.isPsd2(bank.requireConnection(this.ctx.vault.database, run.api.connectionId));
+            return bank.isPsd2(bank.requireConnection(this.deps.vault.database, run.api.connectionId));
         } catch {
             return false;
         }
     }
 
     private emit(run: Run): void {
-        this.ctx.events.toUser(run.userId, { type: "sync", runs: this.list(run.userId) });
+        this.deps.notify.toUser(run.userId, { type: "sync", runs: this.list(run.userId) });
     }
 
     /** Which logins and accounts a request covers, without closed accounts; refuses a closed account and one without an own login. */
@@ -230,13 +238,13 @@ export class SyncManager {
         run.operationId = null;
         Object.assign(run.api, { status: failed ? "error" : "done", challenge: null, error: failed?.code ?? null, message: failed?.message ?? null, finishedAt: new Date().toISOString() });
         try {
-            const db = this.ctx.vault.database;
+            const db = this.deps.vault.database;
             if (failed && failed.code !== "cancelled") {
                 const status = failed.code === "pin_wrong" ? "pin_wrong" : failed.code === "consent_expired" ? "consent_needed" : failed.code === "pin_required" ? bank.loginById(db, run.loginId).status : "error";
                 bank.setLoginStatus(db, run.loginId, status, failed.message.slice(0, 300));
             }
             logActivity(db, { userId: run.userId, userName: run.userName, deviceId: null }, failed ? "sync_failed" : "sync", run.api.connectionName, failed ? failed.message.slice(0, 200) : run.api.ordersOnly ? "Aufträge abgerufen" : `${run.api.newTransactions} neue Umsätze`);
-            this.ctx.events.changed("accounts", "transactions", "connections", "activity", "orders", "unread");
+            this.deps.notify.changed("accounts", "transactions", "connections", "activity", "orders", "unread");
         } catch {
             // the database was locked meanwhile; the run's state is still reported
         }
@@ -244,9 +252,9 @@ export class SyncManager {
     }
 
     private async fetch(run: Run): Promise<void> {
-        const db = () => this.ctx.vault.database;
+        const db = () => this.deps.vault.database;
         const conn = bank.requireConnection(db(), run.api.connectionId);
-        const client = this.ctx.connectors.get(bank.connectorOf(conn));
+        const client = this.deps.connectors.get(bank.connectorOf(conn));
         const psd2 = bank.isPsd2(conn);
         if (psd2) {
             // An approval past its end: no need to ask Enable Banking
@@ -282,7 +290,7 @@ export class SyncManager {
 
     /** Accounts: notices new and missing ones, refreshes how to address them; returns the ones to fetch. */
     private async syncAccounts(run: Run, conn: bank.Connection, psd2: boolean, call: Call): Promise<Target[]> {
-        const db = () => this.ctx.vault.database;
+        const db = () => this.deps.vault.database;
         const { accounts } = await call<{ accounts: ConnectorAccount[] }>("accounts", {});
         const now = new Date().toISOString();
         for (const r of bank.linkedAccounts(db(), run.loginId)) {
@@ -318,7 +326,7 @@ export class SyncManager {
 
     /** Balances and bookings of the accounts. */
     private async fetchBookings(run: Run, targets: readonly Target[], call: Call): Promise<void> {
-        const db = () => this.ctx.vault.database;
+        const db = () => this.deps.vault.database;
         // Balances of all accounts in one call
         // A credit card whose bookings come with their own balance (FinTS card transactions) needs no call here
         const withBalance = targets.filter((t) => t.caps.balance && !(t.kind === "credit_card" && t.caps.cardTransactions));
@@ -371,7 +379,7 @@ export class SyncManager {
      * approval for it, and a failure here does not fail the run.
      */
     private async fetchOrders(run: Run, targets: readonly Target[], call: Call): Promise<void> {
-        const db = () => this.ctx.vault.database;
+        const db = () => this.deps.vault.database;
         const failures: string[] = [];
         for (const t of targets) {
             const lists = [

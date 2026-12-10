@@ -305,6 +305,11 @@ deutsche Meldung. Welcher HTTP-Status zu welcher Art gehört, steht nur in `serv
 Den Status setzt der Fehlerhandler in `app.ts`. Kurzformen: `notFound`, `badRequest`, `conflict`,
 `unprocessable`.
 
+Abruf, Überweisungen und automatische Sperre (`SyncManager`, `TransferManager`, `AutoLock`) bekommen
+in `buildApp` nur, was sie brauchen (`SyncDeps`, `TransferDeps`, `AutoLockDeps`), nicht den Kontext
+der Routen (`AppContext`). Meldungen an die Clients gehen über die Schnittstelle `Notifier`
+(`server/src/notify.ts`); der WebSocket-Hub in `http/events.ts` setzt sie um.
+
 `server/src/architecture.test.ts` prüft diese Regeln, dazu: keine Import-Zyklen zur Laufzeit, Dienste
 ohne Importe aus `http/`. Für Ausnahmen von früher führt der Test Listen, die nur kürzer werden dürfen.
 

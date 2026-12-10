@@ -6,13 +6,27 @@
 // later and the data key leaves the memory.
 
 import type { FastifyBaseLogger as Logger } from "fastify";
-import type { AppContext } from "./http/route.js";
+import type { Config } from "./config.js";
+import type { EventHub } from "./http/events.js";
+import type { SyncManager } from "./services/sync.js";
+import type { TransferManager } from "./services/transfers.js";
 import { actorOfDevice, connectedSessionState, logActivity, setIdleLocked, type Session } from "./services/users.js";
+import type { Vault } from "./vault.js";
 
 /** The client reports input at most once a minute; the server waits that much longer. */
 const REPORT_INTERVAL_MS = 60_000;
 /** How often connections are pinged and the time limits checked. */
 export const TICK_MS = 30_000;
+
+/** What the auto lock needs of the server. */
+export interface AutoLockDeps {
+    vault: Vault;
+    events: EventHub;
+    config: Pick<Config, "sessionIdleMinutes" | "autoLockMinutes">;
+    /** A running fetch or transfer keeps sessions and the server open. */
+    sync: Pick<SyncManager, "active">;
+    transfers: Pick<TransferManager, "active">;
+}
 
 export class AutoLock {
     /** Current time; tests replace it. */
@@ -22,12 +36,12 @@ export class AutoLock {
     private timer: ReturnType<typeof setInterval> | null = null;
 
     constructor(
-        private readonly ctx: AppContext,
+        private readonly deps: AutoLockDeps,
         private readonly log: Logger,
     ) {
-        ctx.events.onChange(() => this.watchServer());
-        ctx.events.onActive((deviceId) => this.lastActive.set(deviceId, this.clock()));
-        ctx.vault.onLock(() => {
+        deps.events.onChange(() => this.watchServer());
+        deps.events.onActive((deviceId) => this.lastActive.set(deviceId, this.clock()));
+        deps.vault.onLock(() => {
             this.lastActive.clear();
             this.emptySince = null;
         });
@@ -44,7 +58,7 @@ export class AutoLock {
     }
 
     private get idleMs(): number {
-        return this.ctx.config.sessionIdleMinutes * 60_000;
+        return this.deps.config.sessionIdleMinutes * 60_000;
     }
 
     /** True when the session is locked or its idle time just ran out (it is locked then). */
@@ -63,22 +77,22 @@ export class AutoLock {
     }
 
     lockSession(deviceId: number): void {
-        const db = this.ctx.vault.database;
+        const db = this.deps.vault.database;
         setIdleLocked(db, deviceId, true);
         this.lastActive.delete(deviceId);
         logActivity(db, actorOfDevice(db, deviceId), "session_locked", null, "nach Inaktivität");
-        this.ctx.events.sessionLocked(deviceId);
-        this.ctx.events.changed("activity");
+        this.deps.events.sessionLocked(deviceId);
+        this.deps.events.changed("activity");
     }
 
     unlockSession(deviceId: number): void {
-        setIdleLocked(this.ctx.vault.database, deviceId, false);
+        setIdleLocked(this.deps.vault.database, deviceId, false);
         this.lastActive.set(deviceId, this.clock());
     }
 
     /** Pings the connections, checks sessions and time limits. Runs every TICK_MS. */
     tick(): void {
-        const { vault, events, config } = this.ctx;
+        const { vault, events, config } = this.deps;
         if (vault.state() !== "ready") return;
         events.heartbeat();
         const db = vault.database;
@@ -88,7 +102,7 @@ export class AutoLock {
             if (state === "gone") events.signOutDevice(c.deviceId);
             else if (state === "idle_locked") events.sessionLocked(c.deviceId);
             // A session whose user waits for a fetch or a transfer (or its approval) does not lock meanwhile
-            else if (c.kind === "web" && this.idleMs > 0 && !this.ctx.sync?.active(c.userId) && !this.ctx.transfers?.active(c.userId)) {
+            else if (c.kind === "web" && this.idleMs > 0 && !this.deps.sync.active(c.userId) && !this.deps.transfers.active(c.userId)) {
                 const last = this.lastActive.get(c.deviceId);
                 if (last === undefined) this.lastActive.set(c.deviceId, now);
                 else if (now - last > this.idleMs + REPORT_INTERVAL_MS) this.lockSession(c.deviceId);
@@ -96,7 +110,7 @@ export class AutoLock {
         }
         this.watchServer();
         // The server waits for running fetches and transfers; their approval runs out after a few minutes anyway
-        if (this.emptySince !== null && config.autoLockMinutes > 0 && now - this.emptySince >= config.autoLockMinutes * 60_000 && !this.ctx.sync?.active() && !this.ctx.transfers?.active()) {
+        if (this.emptySince !== null && config.autoLockMinutes > 0 && now - this.emptySince >= config.autoLockMinutes * 60_000 && !this.deps.sync.active() && !this.deps.transfers.active()) {
             logActivity(db, { userId: null, userName: null, deviceId: null }, "lock", null, "automatisch, keine aktive Sitzung");
             this.log.info("locked automatically: no active session");
             vault.lock();
@@ -105,7 +119,7 @@ export class AutoLock {
 
     /** Starts the server's time limit when the last connection is gone, stops it on a new one. */
     private watchServer(): void {
-        if (this.ctx.vault.state() !== "ready" || this.ctx.events.size > 0) this.emptySince = null;
+        if (this.deps.vault.state() !== "ready" || this.deps.events.size > 0) this.emptySince = null;
         else this.emptySince ??= this.clock();
     }
 }
