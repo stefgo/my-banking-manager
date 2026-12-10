@@ -5,9 +5,9 @@
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-/** Source files of the running client, without tests, as paths relative to src ("lib/api.ts"). */
+/** Source files of the running client, without tests and their helpers, as paths relative to src ("lib/api.ts"). */
 const sources: Record<string, string> = Object.fromEntries(
-    Object.entries(import.meta.glob<string>(["./**/*.{ts,tsx}", "!./**/*.test.{ts,tsx}"], { query: "?raw", import: "default", eager: true })).map(([p, text]) => [p.slice(2), text]),
+    Object.entries(import.meta.glob<string>(["./**/*.{ts,tsx}", "!./**/*.test.{ts,tsx}", "!./testing/**"], { query: "?raw", import: "default", eager: true })).map(([p, text]) => [p.slice(2), text]),
 );
 const files = Object.keys(sources).sort();
 
