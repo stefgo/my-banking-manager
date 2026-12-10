@@ -1,5 +1,5 @@
-import { ConnectorTransaction } from "@mbm/shared";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ConnectorTransaction, type CategoryList } from "@mbm/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { confirmCode, createTestApp, lockAndUnlock, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 import { systemClock } from "./clock.js";
 import { startFakeConnector, type FakeConnector } from "./testing/fakeConnector.js";
@@ -307,11 +307,15 @@ describe("fetching", () => {
         const energy = (await api<{ id: number }>("POST", "/api/categories", { name: "Energie", parentId: null, icon: "zap", color: "amber" })).body.id;
         await api("POST", "/api/rules", { query: "Stadtwerke", categoryId: energy });
 
+        const changed = vi.spyOn(t.ctx.events, "changed");
         const started = await api<Run[]>("POST", "/api/sync", {});
         expect(started.status).toBe(200);
         expect(started.body).toHaveLength(1);
         const [run] = await waitFor((r) => r[0]?.status === "done");
         expect(run).toMatchObject({ newTransactions: 5, newAccounts: ["Zweitkonto"], missingAccounts: [], error: null });
+        // The rules gave categories: their counts change (plans/vertikale-analyse.md, V2)
+        expect(changed.mock.calls.flat()).toContain("categories");
+        expect((await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.id === energy)?.count).toBe(1);
 
         expect(txsOf(ids.giro!)).toEqual([
             { amount: 250000, status: "booked", name: "Muster GmbH", category: null },

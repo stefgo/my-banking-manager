@@ -48,6 +48,9 @@ Nothing inside an HTML comment is published.
 
 ### Behoben
 
+- **Zahl der Umsätze einer Kategorie nach dem Abruf:** Nach einem Abruf nannte die Rückfrage beim Löschen
+  einer Kategorie („12 Umsätze wandern in …“) noch die Zahl von vorher, wenn Regeln neuen Umsätzen
+  Kategorien gegeben hatten. Jetzt lädt MBM die Kategorien nach jedem Abruf neu.
 - **Herkunft von Zahlungen nach Ändern oder Verknüpfen gleich aktuell:** Hast du den Betrag oder das Datum
   eines Umsatzes geändert oder zwei Umsätze von Hand verknüpft, zeigte „Herkunft von Zahlungen“ bis zum
   nächsten Abruf noch die alte Einschätzung, etwa „Abbuchung“ für eine Zahlung, die die Abbuchung nicht mehr
