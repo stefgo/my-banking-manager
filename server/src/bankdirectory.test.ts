@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
 import pino from "pino";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 import { BankDirectory, findSourceUrl, formatDirectory, parseBlzText, type DirectoryFile } from "./services/bankdirectory.js";
 
@@ -144,8 +144,11 @@ describe("updating the bank directory", () => {
     it("loads the file only when the link changed", async () => {
         await start();
         await api("POST", "/api/bank-directory/check");
+        const changed = vi.spyOn(t!.ctx.events, "changed");
         await api("POST", "/api/bank-directory/check");
         expect(fileRequests).toBe(1);
+        // The same file: the time of the check changed all the same
+        expect(changed).toHaveBeenCalledWith("bankDirectory");
         link = "/resource/blob/602632/ccc/ddd/blz-aktuell-txt-data.txt";
         body = bankFile(3100);
         const r = await api<Status>("POST", "/api/bank-directory/check");

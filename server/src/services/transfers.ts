@@ -323,12 +323,14 @@ export class TransferManager {
 
     // ---------- History ----------
 
-    /** Removes a finished transfer from the history; the bank is not asked. A running one stays. */
+    /**
+     * Removes a finished transfer from the history; the bank is not asked. A running one stays. Called
+     * by the use case, which logs it and announces it (`usecases/transfers.ts`).
+     */
     remove(db: Db, id: number): void {
         const row = requireRow(db, id);
         if (this.runs.has(id) || RUNNING.has(row.status)) throw new AppError("conflict", "transfer_running", "Diese Überweisung läuft noch. Brich sie zuerst ab.");
         db.prepare("DELETE FROM transfers WHERE id = ?").run(id);
-        this.deps.notify.changed("transfers");
     }
 
     /** Accounts the user reaches with an own login that allows transfers there. */

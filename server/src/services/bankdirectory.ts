@@ -126,7 +126,7 @@ export interface BankDirectoryOptions {
     pageUrl: string;
     autoUpdate: boolean;
     log: Logger;
-    /** Called after the directory was replaced. */
+    /** Called after each check: the directory, or at least its status (time, error), changed. */
     onChange: () => void;
 }
 
@@ -223,7 +223,6 @@ export class BankDirectory {
                 this.file = file;
                 this.origin = "download";
                 log.info({ banks: rows.length }, "bank directory updated");
-                this.opts.onChange();
             }
             this.lastError = null;
         } catch (e) {
@@ -231,6 +230,7 @@ export class BankDirectory {
             log.warn({ reason: e instanceof Error ? e.message : String(e) }, "bank directory check failed");
         } finally {
             this.checkedAt = new Date().toISOString();
+            this.opts.onChange();
         }
     }
 }

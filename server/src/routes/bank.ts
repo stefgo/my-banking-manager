@@ -14,6 +14,10 @@ import * as bank from "../services/bankaccess.js";
 import type { OfferedList, PendingOperation } from "../services/banksessions.js";
 import * as orders from "../services/orders.js";
 import * as bankCases from "../usecases/bank.js";
+import type { Change } from "../services/change.js";
+
+/** `change` of a request (`Req`): one use case as one transaction. */
+type ChangeFn = <T>(fn: (c: Change) => T) => T;
 
 /** Path of the client page the bank sends the browser back to. */
 const CALLBACK_PATH = "/bank-callback";
@@ -21,14 +25,13 @@ const CALLBACK_PATH = "/bank-callback";
 const LOCALHOST_CALLBACK = "https://localhost";
 
 export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void {
-    const { events } = ctx;
     // Operations, account lists, TAN method names and approvals between two requests (memory only)
     const sessions = ctx.bankSessions;
 
     /** Maps a connector error to an answer for the client; a wrong PIN (or key), an ended approval and a refusal mark the login. */
-    const fromConnector = (db: Db, loginId: number | null, e: unknown, psd2 = false): never => {
+    const fromConnector = (change: ChangeFn, loginId: number | null, e: unknown, psd2 = false): never => {
         if (!(e instanceof ConnectorCallError)) throw e;
-        if (loginId && bank.markLoginAfterError(db, loginId, e, psd2)) events.changed("connections");
+        if (loginId) change((c) => bankCases.loginFailed(c, loginId, e, psd2));
         throw connectorHttpError(e, psd2);
     };
 
@@ -94,7 +97,6 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
     handle(app, ctx, routes.checkBankDirectory, async () => {
         if (!ctx.bankDirectory.status().autoUpdate) throw new AppError("conflict", "disabled", "Der Abruf des BLZ-Verzeichnisses ist abgeschaltet (bankDirectoryUpdate).");
         await ctx.bankDirectory.check();
-        events.changed("bankDirectory");
         return ctx.bankDirectory.status();
     });
 
@@ -110,7 +112,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         try {
             checked = await ctx.connectors.get("fints").call("checkBank", { body: { bank: { blz: body.blz, url: body.fintsUrl } } });
         } catch (e) {
-            fromConnector(db, null, e);
+            fromConnector(change, null, e);
             throw e;
         }
         if (!checked.pinTan) throw new AppError("unprocessable", "not_supported", "Diese Bank bietet über FinTS kein PIN/TAN-Verfahren an.");
@@ -142,7 +144,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         try {
             out = await ctx.connectors.get(bank.connectorOf(conn)).call("tanMethods", { body: { bank: bank.fintsBank(conn), login: bank.connectorLogin(row, key, body.pin) } });
         } catch (e) {
-            return fromConnector(db, row.id, e);
+            return fromConnector(change, row.id, e);
         }
         if (out.status === "approval") throw new AppError("bank", "connector_error", "Unerwartete Freigabe beim Abruf der TAN-Verfahren.");
         const answer = out;
@@ -178,7 +180,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         return bank.loginToApi(db, row.id);
     });
 
-    handle(app, ctx, routes.tanMedia, async ({ db, session, params, body, userKey }) => {
+    handle(app, ctx, routes.tanMedia, async ({ db, session, params, body, userKey, change }) => {
         const key = userKey();
         const conn = bank.requireConnection(db, params.id);
         requireFints(conn);
@@ -187,7 +189,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
             const out = await ctx.connectors.get(bank.connectorOf(conn)).call("tanMedia", { body: { bank: bank.fintsBank(conn), login: bank.connectorLogin(row, key, body.pin) } });
             return settle(db, key, session.userId, row.id, bank.connectorOf(conn), out, (_db, data) => data as { media: { name: string; active: boolean }[] });
         } catch (e) {
-            return fromConnector(db, row.id, e);
+            return fromConnector(change, row.id, e);
         }
     });
 
@@ -197,7 +199,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         return list ? toOffered(db, params.id, row.id, list) : null;
     });
 
-    handle(app, ctx, routes.offeredAccounts, async ({ db, session, params, body, userKey }) => {
+    handle(app, ctx, routes.offeredAccounts, async ({ db, session, params, body, userKey, change }) => {
         const key = userKey();
         const conn = bank.requireConnection(db, params.id);
         const row = bank.requireLogin(db, conn.id, session.userId);
@@ -212,7 +214,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
                 : await ctx.connectors.get(bank.connectorOf(conn)).call("accounts", { body: { bank: bank.fintsBank(conn), login: bank.connectorLogin(row, key, body.pin) } });
             return settle(db, key, session.userId, row.id, bank.connectorOf(conn), out, finish);
         } catch (e) {
-            return fromConnector(db, row.id, e, bank.isPsd2(conn));
+            return fromConnector(change, row.id, e, bank.isPsd2(conn));
         }
     });
 
@@ -234,11 +236,11 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     // ---------- PSD2 through Enable Banking ----------
 
-    handle(app, ctx, routes.psd2Banks, async ({ db, session, body, userKey }) => {
+    handle(app, ctx, routes.psd2Banks, async ({ db, session, body, userKey, change }) => {
         try {
             return await psd2().call("psd2Banks", { body: { credentials: psd2Credentials(db, session.userId, userKey, body), country: body.country } });
         } catch (e) {
-            return fromConnector(db, null, e, true);
+            return fromConnector(change, null, e, true);
         }
     });
 
@@ -247,7 +249,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         try {
             psd2();
         } catch (e) {
-            fromConnector(db, null, e, true);
+            fromConnector(change, null, e, true);
         }
         const id = change((c) => bankCases.createPsd2Connection(c, body));
         return bank.getConnection(db, id, session.userId);
@@ -263,7 +265,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         try {
             banks = (await psd2().call("psd2Banks", { body: { credentials: creds, country: bank.psd2Bank(conn).country } })).banks;
         } catch (e) {
-            return fromConnector(db, null, e, true);
+            return fromConnector(change, null, e, true);
         }
         const { aspsp, country } = bank.psd2Bank(conn);
         if (!banks.some((b) => b.name === aspsp)) throw new AppError("unprocessable", "not_supported", `Enable Banking bietet „${aspsp}“ (${country}) nicht mehr an.`);
@@ -278,7 +280,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         return bank.loginToApi(db, row.id);
     });
 
-    handle(app, ctx, routes.startConsent, async ({ db, session, params, body, userKey, request }) => {
+    handle(app, ctx, routes.startConsent, async ({ db, session, params, body, userKey, request, change }) => {
         const conn = bank.requireConnection(db, params.id);
         requirePsd2(conn);
         const row = bank.requireLogin(db, conn.id, session.userId);
@@ -292,7 +294,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         try {
             url = (await psd2().call("psd2Consent", { body: { bank: bank.psd2Bank(conn), login: bank.readPsd2Credentials(row, userKey()), redirectUrl: target.href, state } })).url;
         } catch (e) {
-            return fromConnector(db, row.id, e, true);
+            return fromConnector(change, row.id, e, true);
         }
         sessions.addConsent(state, { userId: session.userId, loginId: row.id, connectionId: conn.id });
         return { url };
@@ -311,7 +313,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
             // With the approvals so far: the new one joins them (several PayPal accounts at one access)
             out = await psd2().call("psd2Session", { body: { bank: bank.psd2Bank(conn), login: bank.psd2Login(row, key), code: body.code } });
         } catch (e) {
-            return fromConnector(db, row.id, e, true);
+            return fromConnector(change, row.id, e, true);
         }
         const answer = out;
         change((c) => bankCases.consentGiven(c, row.id, key, conn.name, answer));
@@ -352,27 +354,27 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         return op;
     };
 
-    const advance = async (db: Db, userKey: Buffer, id: string, op: PendingOperation, call: () => Promise<ConnectorOutcome>) => {
+    const advance = async (db: Db, change: ChangeFn, userKey: Buffer, id: string, op: PendingOperation, call: () => Promise<ConnectorOutcome>) => {
         let out: ConnectorOutcome;
         try {
             out = await call();
         } catch (e) {
             sessions.dropOperation(id);
-            return fromConnector(db, op.loginId, e);
+            return fromConnector(change, op.loginId, e);
         }
         if (out.status === "approval") return { status: "approval" as const, operationId: id, challenge: out.challenge };
         sessions.dropOperation(id);
         return { status: "done" as const, data: op.finish(db, bank.takeOutcome(db, op.loginId, userKey, out)) };
     };
 
-    handle(app, ctx, routes.bankOperation, ({ db, session, params, userKey }) => {
+    handle(app, ctx, routes.bankOperation, ({ db, session, params, userKey, change }) => {
         const op = operationOf(params.id, session.userId);
-        return advance(db, userKey(), params.id, op, () => ctx.connectors.get(op.connector).call("operation", { id: params.id }));
+        return advance(db, change, userKey(), params.id, op, () => ctx.connectors.get(op.connector).call("operation", { id: params.id }));
     });
 
-    handle(app, ctx, routes.bankOperationTan, ({ db, session, params, body, userKey }) => {
+    handle(app, ctx, routes.bankOperationTan, ({ db, session, params, body, userKey, change }) => {
         const op = operationOf(params.id, session.userId);
-        return advance(db, userKey(), params.id, op, () => ctx.connectors.get(op.connector).call("operationTan", { id: params.id, body: { tan: body.tan } }));
+        return advance(db, change, userKey(), params.id, op, () => ctx.connectors.get(op.connector).call("operationTan", { id: params.id, body: { tan: body.tan } }));
     });
 
     handle(app, ctx, routes.cancelBankOperation, async ({ session, params }) => {

@@ -11,3 +11,4 @@ whether fixtures.ts or the diagrams need it. Example:
 -->
 - Tests: jede Test-App prüft nach jeder schreibenden Anfrage, dass der Zuordner aktuell ist (`testing/fundingCheck.ts`); Abschnitt Tests in development.md
 - Sicherheit: Benutzerschlüssel wird nach jeder Anfrage genullt, Abruf und Überweisung halten eine eigene Kopie (sicherheit.md, Abschnitt „Verschlüsselt gespeichert“)
+- Architektur: Routen melden keine Themen mehr selbst (Architekturtest zählt changed), BLZ-Verzeichnis meldet nach jeder Prüfung, usecases/transfers.ts (development.md, Schichten des Servers)
