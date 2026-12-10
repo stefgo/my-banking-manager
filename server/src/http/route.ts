@@ -8,6 +8,7 @@ import { resolveToken, type Actor, type Session } from "../services/users.js";
 import { userKeyOfSession } from "../services/userkey.js";
 import type { AutoLock } from "../autolock.js";
 import type { BankDirectory } from "../services/bankdirectory.js";
+import type { BankSessions } from "../services/banksessions.js";
 import type { ConnectorRegistry } from "../connectors/client.js";
 import type { SyncManager } from "../services/sync.js";
 import type { TransferManager } from "../services/transfers.js";
@@ -28,6 +29,8 @@ export interface AppContext {
     sync: SyncManager;
     transfers: TransferManager;
     bankDirectory: BankDirectory;
+    /** What setting up a bank access keeps between two requests; emptied when the server locks. */
+    bankSessions: BankSessions;
     /** Confirmation of sensitive steps with code or password; counts wrong ones per session. */
     reauth: Reauth;
     /** The built web client, if this server delivers one. */

@@ -41,6 +41,10 @@ Nothing inside an HTML comment is published.
   „Echtzeit“ neben „Sofort“, „Am Datum“ und „Regelmäßig“, statt als Schalter darunter.
 - **Überweisungsformular:** Empfänger, IBAN, Betrag und Verwendungszweck stehen in Festbreitenschrift,
   die Zeilen des Verwendungszwecks liegen enger beieinander.
+- **Sperren räumt den Speicher auf:** Sperrt sich MBM, verwirft es jetzt auch die zuletzt bei der Bank
+  abgerufene Kontoliste, wartende Freigaben beim Einrichten eines Zugangs und die Liste der Abrufe.
+  Ein Abruf, der gerade auf eine TAN wartet, wird abgebrochen. Nach dem Entsperren rufst du die Konten
+  bei Bedarf neu ab.
 
 ### Behoben
 

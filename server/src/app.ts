@@ -5,6 +5,7 @@ import websocket from "@fastify/websocket";
 import type { FastifyBaseLogger as Logger } from "fastify";
 import { AutoLock } from "./autolock.js";
 import { BankDirectory } from "./services/bankdirectory.js";
+import { BankSessions } from "./services/banksessions.js";
 import { ConnectorRegistry, type EmbeddableConnector, type EmbeddedLoader } from "./connectors/client.js";
 import { SyncManager } from "./services/sync.js";
 import { TransferManager } from "./services/transfers.js";
@@ -46,6 +47,7 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
         events,
         connectors: new ConnectorRegistry(config, opts.loadEmbeddedConnectors ? { loadEmbedded: opts.loadEmbeddedConnectors } : {}),
         webClient: loadWebClient(config.webRoot),
+        bankSessions: new BankSessions(),
     } as AppContext;
     await ctx.connectors.start(logger);
     ctx.sync = new SyncManager(ctx, config.bankPollMs);
@@ -55,6 +57,11 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
     ctx.reauth = new Reauth(vault, events, (reply) => reply.clearCookie(SESSION_COOKIE, { path: "/" }));
     ctx.autoLock = new AutoLock(ctx, logger);
     vault.onLock(() => events.locked());
+    // Nothing of the bank stays in memory while the server is locked
+    vault.onLock(() => {
+        ctx.bankSessions.clear();
+        ctx.sync.clearOnLock();
+    });
     ctx.autoLock.start();
     // Public data from bundesbank.de, checked once a day; works also while the server is locked
     ctx.bankDirectory = new BankDirectory({

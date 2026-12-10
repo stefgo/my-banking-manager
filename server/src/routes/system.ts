@@ -423,6 +423,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
             logActivity(open, actor, "user_deleted", user.name);
         });
         events.signOutUser(params.id);
+        ctx.bankSessions.dropUser(params.id);
         events.changed("users", "devices", "activity");
         return { ok: true as const };
     });

@@ -10,28 +10,10 @@ import { HttpError } from "../http/errors.js";
 import { originAllowed } from "../http/origin.js";
 import { handle, type AppContext } from "../http/route.js";
 import * as bank from "../services/bankaccess.js";
+import type { OfferedList, PendingOperation } from "../services/banksessions.js";
 import * as orders from "../services/orders.js";
 import { logActivity } from "../services/users.js";
 
-/** An operation the connector paused for an approval; only its user may follow it. */
-interface PendingOperation {
-    userId: number;
-    loginId: number;
-    connector: string;
-    /** Turns the connector's result into the answer for the client. */
-    finish: (db: Db, data: unknown) => unknown;
-}
-
-/** An approval at the bank the user started; the redirect brings its state back. Memory only. */
-interface PendingConsent {
-    userId: number;
-    loginId: number;
-    connectionId: number;
-    expires: number;
-}
-
-/** How long the user has for the approval at the bank. */
-const CONSENT_MS = 15 * 60_000;
 /** Path of the client page the bank sends the browser back to. */
 const CALLBACK_PATH = "/bank-callback";
 /** Always allowed as redirect: nothing listens there, the user pastes the address by hand. */
@@ -41,13 +23,8 @@ type ConnectorOutcome = { status: "done"; data: unknown; state: string } | { sta
 
 export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void {
     const { events } = ctx;
-    const pending = new Map<string, PendingOperation>();
-    /** Last account list per login, for taking over accounts; memory only. */
-    // The last account list per login, in memory only: taking over picks from it
-    const offered = new Map<number, { accounts: ConnectorAccount[]; fetchedAt: string }>();
-    /** TAN methods per login from the last login set-up, for their names. */
-    const methodNames = new Map<number, Map<string, string>>();
-    const consents = new Map<string, PendingConsent>();
+    // Operations, account lists, TAN method names and approvals between two requests (memory only)
+    const sessions = ctx.bankSessions;
 
     /** Maps a connector error to an answer for the client; a wrong PIN (or key) and an ended approval mark the login. */
     const fromConnector = (db: Db, loginId: number | null, e: unknown, psd2 = false): never => {
@@ -92,7 +69,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
     /** Stores the state of a finished call, or registers the paused operation. */
     const settle = <T>(db: Db, userKey: Buffer, userId: number, loginId: number, connector: string, out: ConnectorOutcome, finish: (db: Db, data: unknown) => T) => {
         if (out.status === "approval") {
-            pending.set(out.operationId, { userId, loginId, connector, finish });
+            sessions.addOperation(out.operationId, { userId, loginId, connector, finish });
             return { status: "approval" as const, operationId: out.operationId, challenge: out.challenge };
         }
         if (out.status === "confirm") throw new HttpError(502, "connector_error", "Der Konnektor wartet unerwartet auf eine Bestätigung.");
@@ -100,7 +77,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         return { status: "done" as const, data: finish(db, out.data) };
     };
 
-    const toOffered = (db: Db, connectionId: number, loginId: number, { accounts, fetchedAt }: { accounts: ConnectorAccount[]; fetchedAt: string }) => ({
+    const toOffered = (db: Db, connectionId: number, loginId: number, { accounts, fetchedAt }: OfferedList) => ({
         fetchedAt,
         accounts: accounts.map((a) => {
             const accountId = bank.accountIdOf(db, connectionId, a.externalId);
@@ -211,7 +188,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         if (out.status !== "done") throw new HttpError(502, "connector_error", "Unerwartete Freigabe beim Abruf der TAN-Verfahren.");
         bank.saveConnectorState(db, row.id, key, out.state);
         const methods = (out.data as { methods: { id: string; name: string; decoupled: boolean; needsMedium: boolean }[] }).methods;
-        methodNames.set(row.id, new Map(methods.map((m) => [m.id, m.name])));
+        sessions.setMethodNames(row.id, session.userId, new Map(methods.map((m) => [m.id, m.name])));
         logActivity(db, actor, "bank_login_set", conn.name);
         events.changed("connections", "activity");
         return { login: bank.loginToApi(db, row.id), tanMethods: methods };
@@ -234,7 +211,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         const row = bank.requireLogin(db, params.id, session.userId);
         if (bank.isPsd2(bank.requireConnection(db, params.id))) await closePsd2Session(row, userKey());
         db.prepare("DELETE FROM bank_logins WHERE id = ?").run(row.id);
-        offered.delete(row.id);
+        sessions.dropOffered(row.id);
         logActivity(db, actor, "bank_login_deleted", bank.requireConnection(db, params.id).name);
         events.changed("connections", "activity");
         return { ok: true as const };
@@ -243,7 +220,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
     handle(app, ctx, routes.chooseTanMethod, ({ db, session, params, body }) => {
         requireFints(bank.requireConnection(db, params.id));
         const row = bank.requireLogin(db, params.id, session.userId);
-        const name = methodNames.get(row.id)?.get(body.tanMethod) ?? row.tan_method_name ?? body.tanMethod;
+        const name = sessions.methodName(row.id, body.tanMethod) ?? row.tan_method_name ?? body.tanMethod;
         db.prepare("UPDATE bank_logins SET tan_method = ?, tan_method_name = ?, tan_medium = ? WHERE id = ?").run(body.tanMethod, name, body.tanMedium ?? null, row.id);
         events.changed("connections");
         return bank.loginToApi(db, row.id);
@@ -264,7 +241,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     handle(app, ctx, routes.lastOfferedAccounts, ({ db, session, params }) => {
         const row = bank.findLogin(db, bank.requireConnection(db, params.id).id, session.userId);
-        const list = row && offered.get(row.id);
+        const list = row && sessions.offered(row.id);
         return list ? toOffered(db, params.id, row.id, list) : null;
     });
 
@@ -274,7 +251,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         const row = bank.requireLogin(db, conn.id, session.userId);
         const finish = (d: Db, data: unknown) => {
             const list = { accounts: (data as { accounts: ConnectorAccount[] }).accounts, fetchedAt: new Date().toISOString() };
-            offered.set(row.id, list);
+            sessions.setOffered(row.id, session.userId, list);
             return toOffered(d, conn.id, row.id, list);
         };
         try {
@@ -290,7 +267,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
     handle(app, ctx, routes.importAccounts, ({ db, session, actor, params, body }) => {
         const conn = bank.requireConnection(db, params.id);
         const row = bank.requireLogin(db, conn.id, session.userId);
-        const list = offered.get(row.id)?.accounts;
+        const list = sessions.offered(row.id)?.accounts;
         if (!list) throw new HttpError(409, "accounts_not_fetched", "Bitte zuerst die Konten bei der Bank abrufen.");
         const created: number[] = [];
         const linked: number[] = [];
@@ -364,7 +341,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         const previous = bank.findLogin(db, conn.id, session.userId);
         if (previous) await closePsd2Session(previous, key);
         const row = bank.setPsd2Login(db, conn.id, session.userId, key, creds);
-        offered.delete(row.id);
+        sessions.dropOffered(row.id);
         logActivity(db, actor, "bank_login_set", conn.name);
         events.changed("connections", "activity");
         return bank.loginToApi(db, row.id);
@@ -379,8 +356,6 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         if (target.pathname !== CALLBACK_PATH || target.search || target.hash || (target.origin !== LOCALHOST_CALLBACK && !originAllowed(target.origin, request.host, ctx.config.allowedOrigins))) {
             throw new HttpError(422, "redirect_not_allowed", `Die Rückleitung muss auf ${CALLBACK_PATH} dieser MBM-Adresse oder von ${LOCALHOST_CALLBACK} zeigen.`);
         }
-        const now = Date.now();
-        for (const [k, c] of consents) if (c.expires < now || (c.userId === session.userId && c.loginId === row.id)) consents.delete(k);
         const state = randomBytes(24).toString("base64url");
         let url: string;
         try {
@@ -388,17 +363,14 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         } catch (e) {
             return fromConnector(db, row.id, e, true);
         }
-        consents.set(state, { userId: session.userId, loginId: row.id, connectionId: conn.id, expires: now + CONSENT_MS });
+        sessions.addConsent(state, { userId: session.userId, loginId: row.id, connectionId: conn.id });
         return { url };
     });
 
     handle(app, ctx, routes.completeConsent, async ({ db, session, actor, body, userKey }) => {
-        const pendingConsent = consents.get(body.state);
         // Once only, and only by the user who started it
-        if (!pendingConsent || pendingConsent.expires < Date.now() || pendingConsent.userId !== session.userId) {
-            throw new HttpError(404, "consent_unknown", "Diese Freigabe ist unbekannt oder abgelaufen. Bitte noch einmal freigeben.");
-        }
-        consents.delete(body.state);
+        const pendingConsent = sessions.takeConsent(body.state, session.userId);
+        if (!pendingConsent) throw new HttpError(404, "consent_unknown", "Diese Freigabe ist unbekannt oder abgelaufen. Bitte noch einmal freigeben.");
         const key = userKey();
         const conn = bank.requireConnection(db, pendingConsent.connectionId);
         const row = bank.loginById(db, pendingConsent.loginId);
@@ -456,8 +428,8 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
     // ---------- Operations waiting for an approval ----------
 
     const operationOf = (id: string, userId: number): PendingOperation => {
-        const op = pending.get(id);
-        if (!op || op.userId !== userId) throw new HttpError(404, "operation_unknown", "Der Vorgang ist unbekannt oder abgelaufen.");
+        const op = sessions.operation(id, userId);
+        if (!op) throw new HttpError(404, "operation_unknown", "Der Vorgang ist unbekannt oder abgelaufen.");
         return op;
     };
 
@@ -466,11 +438,11 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         try {
             out = await call();
         } catch (e) {
-            pending.delete(id);
+            sessions.dropOperation(id);
             return fromConnector(db, op.loginId, e);
         }
         if (out.status === "approval") return { status: "approval" as const, operationId: id, challenge: out.challenge };
-        pending.delete(id);
+        sessions.dropOperation(id);
         if (out.status === "confirm") throw new HttpError(502, "connector_error", "Der Konnektor wartet unerwartet auf eine Bestätigung.");
         bank.saveConnectorState(db, op.loginId, userKey, out.state);
         return { status: "done" as const, data: op.finish(db, out.data) };
@@ -488,7 +460,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     handle(app, ctx, routes.cancelBankOperation, async ({ session, params }) => {
         const op = operationOf(params.id, session.userId);
-        pending.delete(params.id);
+        sessions.dropOperation(params.id);
         try {
             await ctx.connectors.get(op.connector).call("cancelOperation", { id: params.id });
         } catch {

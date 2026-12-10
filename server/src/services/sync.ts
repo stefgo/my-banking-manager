@@ -29,6 +29,8 @@ interface Run {
     userId: number;
     userName: string;
     loginId: number;
+    /** The connector of the run's access, so that it can be reached without the database. */
+    connector: string;
     key: Buffer;
     pin: string | undefined;
     cancelled: boolean;
@@ -98,6 +100,7 @@ export class SyncManager {
                 userId: user.id,
                 userName: user.name,
                 loginId: login.id,
+                connector: bank.connectorOf(conn),
                 key: Buffer.from(userKey),
                 pin: req.pins?.[String(conn.id)],
                 cancelled: false,
@@ -133,6 +136,21 @@ export class SyncManager {
         if (run.operationId) await this.client(run).call("cancelOperation", { id: run.operationId }).catch(() => undefined);
     }
 
+    /**
+     * The server locked: running fetches stop as if cancelled (their operation at the connector
+     * ends too), and the runs, finished ones included, are forgotten.
+     */
+    clearOnLock(): void {
+        for (const run of this.runs.values()) {
+            if (run.api.status !== "running" && run.api.status !== "approval") continue;
+            run.cancelled = true;
+            run.tanWaiter?.reject(new Cancelled());
+            run.tanWaiter = null;
+            if (run.operationId) void this.client(run).call("cancelOperation", { id: run.operationId }).catch(() => undefined);
+        }
+        this.runs.clear();
+    }
+
     // ---------- Inside a run ----------
 
     private own(id: string, userId: number): Run {
@@ -142,8 +160,7 @@ export class SyncManager {
     }
 
     private client(run: Run): ConnectorClient {
-        const db = this.ctx.vault.database;
-        return this.ctx.connectors.get(bank.connectorOf(bank.requireConnection(db, run.api.connectionId)));
+        return this.ctx.connectors.get(run.connector);
     }
 
     private isPsd2(run: Run): boolean {
