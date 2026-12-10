@@ -618,7 +618,8 @@ Neue Oberflächen folgen diesen Bausteinen, damit sich alles gleich bedient (Pla
 
 ## Tests
 
-`npm test` führt Vitest für `shared`, `server` und `web` aus. Server-Tests starten die App mit
+`npm test` führt Vitest für `shared`, `server`, die Konnektoren (`fints`, `enablebanking`) und den
+Web-Client aus. Server-Tests starten die App mit
 `createTestApp()` auf einem frischen temporären Datenverzeichnis und einer schnellen
 Schlüsselableitung; **kein Test öffnet die Daten einer laufenden Installation.** Tests sprechen nie
 mit einer Bank.
@@ -626,6 +627,34 @@ mit einer Bank.
 Mit `MBM_RECORD_TOPICS=<Verzeichnis>` schreibt jede Test-App beim Schließen auf, welche Themen jede
 schreibende Route gemeldet hat (`server/src/testing/topicRecorder.ts`). Zwei solche Läufe vor und nach
 einem Umbau zeigen, ob eine Route ein Thema verloren hat.
+
+### Web-Client
+
+Der Web-Client hat zwei Projekte: `web` für reine Logik (`*.test.ts` in Node) und `web-ui` für
+Komponenten (`*.test.tsx` in jsdom mit Testing Library). Die Hilfen dafür liegen in
+`clients/web/src/testing/`:
+
+- `setup.ts` ergänzt, was jsdom fehlt (`matchMedia`, `ResizeObserver`, `scrollIntoView` und andere),
+  und setzt einen stillen WebSocket ein. Nach jedem Test leert es Abfragen, UI-Zustand und
+  `localStorage`.
+- `fakeApi(handlers)` beantwortet die Anfragen des Clients. Es ordnet sie über die Routenliste in
+  `shared/src/api.ts` zu, antwortet aus Startdaten (`startData()`) und den Antworten des Tests und
+  **prüft jede Antwort gegen das Schema der Route.** Eine ungültige Antwort oder eine Anfrage ohne
+  Antwort lässt den Test scheitern. `failure(status, code, message)` antwortet mit einem Fehler.
+- `fixtures.ts` baut erfundene Konten, Umsätze und Überweisungen, ohne echte Namen, Kontonummern
+  oder BLZ.
+- `renderApp(path)` zeigt die ganze App mit Router auf einer Route.
+
+`clients/web/src/architecture.test.ts` prüft den Aufbau des Web-Clients:
+
+- Es gibt keine Importzyklen.
+- `lib/` importiert nichts aus der Oberfläche: nicht aus `components/`, `dialogs/`, `pages/`,
+  `screens/`, `shell/`, `router.tsx` oder `main.tsx`.
+- `components/` importiert nichts aus `dialogs/`, `pages/`, `screens/`, `shell/`, `router.tsx` oder
+  `main.tsx`.
+
+Alle drei Regeln zählen nur Importe zur Laufzeit; `import type` ist überall erlaubt. Seiten lesen ihre Suchparameter deshalb über `getRouteApi("/pfad")`, statt die Route aus
+`router.tsx` zu importieren.
 
 ## Dokumentation und Screenshots
 
@@ -653,6 +682,23 @@ npm run screenshots                   # alle Bilder in docs/assets/screenshots/ 
 die Oberfläche auf Deutsch. ESLint (`eslint.config.js`) mit typescript-eslint sowie react-hooks und
 react-refresh für den Web-Client: Eine Datei mit Komponenten exportiert nur Komponenten; Hilfsfunktionen
 liegen in eigenen Dateien (`lib/`, `components/rows.ts`, `components/pickItems.tsx`).
+
+Große Seiten haben einen Ordner neben sich (`pages/transactions/`, `pages/transfer/`,
+`pages/overview/`, `pages/settings/`) mit ihren Teilkomponenten und Hooks. Hooks, die Tastenkürzel
+der Shell brauchen, bleiben dort, denn `lib/` darf die Oberfläche nicht importieren. Reine Funktionen
+liegen in `lib/` und haben Tests (etwa `lib/transferForm.ts`).
+
+**Styles:** Das Design steht in `clients/web/src/styles/app.css`, Tailwind liefert nur Utilities. Inline
+stehen nur berechnete Werte: CSS-Variablen wie `--d` und `--w`, `transform` und `height` der langen
+Listen, berechnete Breiten. Die Utilities liegen in `@layer utilities`, `app.css` in keiner Ebene.
+**Setzt eine Regel aus `app.css` dieselbe Eigenschaft, gewinnt sie immer**, gleich wie spezifisch
+die Utility ist. Das gilt etwa für `p { margin: 0 }`, `.form-grid` (Abstand, Breite), `.actions`
+(Ausrichtung) und `.limit`. Dort hilft ein Modifikator in `app.css`:
+
+- `.form-grid.wide`: ohne Höchstbreite
+- `.form-grid.roomy`: 16 px Abstand
+- `.actions.centered` und `.actions.leading`: mittig bzw. links ausgerichtet
+- `.limit.full`: ganze Breite, ohne Abstand oben
 
 ## Veröffentlichung (Images)
 
