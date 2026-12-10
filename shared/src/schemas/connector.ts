@@ -322,6 +322,12 @@ export const outcome = <T extends z.ZodType>(data: T) => z.discriminatedUnion("s
 export const paymentOutcome = <T extends z.ZodType>(data: T) =>
     z.discriminatedUnion("status", [doneOutcome(data), approvalOutcome, z.object({ status: z.literal("confirm"), operationId: z.string(), vop: ConnectorVop })]);
 
+/** Any answer of a call that talks to the bank, as the server handles it; `data` as the route gives it. */
+export type ConnectorOutcome<T = unknown> =
+    | { status: "done"; data: T; state: string }
+    | z.infer<typeof approvalOutcome>
+    | { status: "confirm"; operationId: string; vop: ConnectorVop };
+
 export const AnyOutcomeData = z.unknown();
 
 // ---------- Requests and data ----------

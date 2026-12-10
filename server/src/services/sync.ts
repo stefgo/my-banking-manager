@@ -9,8 +9,9 @@
 // connector routes, with the user's browser named to the bank (PSU), and without approvals.
 
 import { randomUUID } from "node:crypto";
-import { ConnectorTransaction, type ConnectorAccount, type ConnectorAccountRef, type ConnectorBalance, type ConnectorChallenge, type ConnectorLogin, type ConnectorScheduledTransfer, type ConnectorStandingOrder, type SyncRun } from "@mbm/shared";
+import { ConnectorTransaction, type ConnectorAccount, type ConnectorAccountRef, type ConnectorBalance, type ConnectorLogin, type ConnectorOutcome, type ConnectorScheduledTransfer, type ConnectorStandingOrder, type SyncRun } from "@mbm/shared";
 import { ConnectorCallError, type ConnectorClient } from "../connectors/client.js";
+import { bankCodeText, Cancelled, Expired, pollDecoupled, sleep, UserWait, WAIT_MS } from "../connectors/operations.js";
 import type { Db } from "../db/database.js";
 import { HttpError } from "../http/errors.js";
 import type { AppContext } from "../http/route.js";
@@ -22,7 +23,7 @@ import { markTransactionsFetched, syncState } from "./syncstate.js";
 import { resolveOrderTransfers } from "./transfers.js";
 import { logActivity } from "./users.js";
 
-type Outcome = { status: "done"; data: unknown; state: string } | { status: "approval"; operationId: string; challenge: ConnectorChallenge } | { status: "confirm"; operationId: string };
+type Outcome = ConnectorOutcome;
 
 interface Run {
     api: SyncRun;
@@ -34,15 +35,13 @@ interface Run {
     key: Buffer;
     pin: string | undefined;
     cancelled: boolean;
-    /** Set while waiting for a TAN. */
-    tanWaiter: { operationId: string; resolve: (o: Outcome) => void; reject: (e: unknown) => void } | null;
+    /** The wait for the user's TAN, with a time limit. */
+    wait: UserWait<Outcome, "tan">;
     /** Operation the connector holds while the run waits, to cancel it. */
     operationId: string | null;
     /** PSD2: the browser of the user who started the run, so the bank counts the fetch as attended. */
     psu: { ipAddress: string; userAgent: string } | undefined;
 }
-
-class Cancelled extends Error {}
 
 /** Days a fetch reaches back before its starting point: banks book some payments late. */
 const OVERLAP_DAYS = 14;
@@ -60,7 +59,6 @@ export function fetchFrom(newestBooking: string | null, fetchedAt: string | null
 }
 
 const KEEP_FINISHED_MS = 60 * 60_000;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class SyncManager {
     private readonly runs = new Map<string, Run>();
@@ -68,6 +66,8 @@ export class SyncManager {
     constructor(
         private readonly ctx: AppContext,
         private readonly pollMs = 2000,
+        /** How long a run waits for the user's TAN. */
+        private readonly waitMs = WAIT_MS,
     ) {}
 
     /** True while a run of this user (or of anybody) is going on. */
@@ -104,7 +104,7 @@ export class SyncManager {
                 key: Buffer.from(userKey),
                 pin: req.pins?.[String(conn.id)],
                 cancelled: false,
-                tanWaiter: null,
+                wait: new UserWait<Outcome, "tan">(),
                 operationId: null,
                 psu: req.psu,
             };
@@ -116,11 +116,13 @@ export class SyncManager {
 
     async tan(id: string, userId: number, tan: string): Promise<SyncRun> {
         const run = this.own(id, userId);
-        const w = run.tanWaiter;
-        if (!w) throw new HttpError(409, "no_tan_needed", "Dieser Abruf wartet auf keine TAN.");
-        run.tanWaiter = null;
+        const operationId = run.operationId;
+        const w = operationId ? run.wait.take("tan") : null;
+        if (!w || !operationId) throw new HttpError(409, "no_tan_needed", "Dieser Abruf wartet auf keine TAN.");
+        // The time limit is for the user; the bank's answer to the TAN may take longer
+        w.stop();
         try {
-            w.resolve(await this.client(run).call("operationTan", { id: w.operationId, body: { tan } }));
+            w.resolve((await this.client(run).call("operationTan", { id: operationId, body: { tan } })) as Outcome);
         } catch (e) {
             w.reject(e);
         }
@@ -131,8 +133,7 @@ export class SyncManager {
     async cancel(id: string, userId: number): Promise<void> {
         const run = this.own(id, userId);
         run.cancelled = true;
-        run.tanWaiter?.reject(new Cancelled());
-        run.tanWaiter = null;
+        run.wait.take()?.reject(new Cancelled());
         if (run.operationId) await this.client(run).call("cancelOperation", { id: run.operationId }).catch(() => undefined);
     }
 
@@ -144,8 +145,7 @@ export class SyncManager {
         for (const run of this.runs.values()) {
             if (run.api.status !== "running" && run.api.status !== "approval") continue;
             run.cancelled = true;
-            run.tanWaiter?.reject(new Cancelled());
-            run.tanWaiter = null;
+            run.wait.take()?.reject(new Cancelled());
             if (run.operationId) void this.client(run).call("cancelOperation", { id: run.operationId }).catch(() => undefined);
         }
         this.runs.clear();
@@ -221,11 +221,13 @@ export class SyncManager {
             await this.fetch(run);
         } catch (e) {
             failed = e instanceof Cancelled || run.cancelled ? { code: "cancelled", message: "Abgebrochen." } : errorOf(e, this.isPsd2(run));
+            // Nobody gave the TAN in time: end the operation (and its dialog) at the connector
+            if (e instanceof Expired && run.operationId) await this.client(run).call("cancelOperation", { id: run.operationId }).catch(() => undefined);
         }
         run.key.fill(0);
         run.pin = undefined;
         run.psu = undefined;
-        run.tanWaiter = null;
+        run.wait.take()?.stop();
         run.operationId = null;
         Object.assign(run.api, { status: failed ? "error" : "done", challenge: null, error: failed?.code ?? null, message: failed?.message ?? null, finishedAt: new Date().toISOString() });
         try {
@@ -270,9 +272,7 @@ export class SyncManager {
             const body = { bank: bankRef, login: login(), ...(psd2 && run.psu ? { psu: run.psu } : {}), ...extra };
             let out = (await client.call(target, { body: body as never })) as Outcome;
             while (out.status === "approval") out = await this.approval(run, client, out);
-            if (out.status === "confirm") throw new HttpError(502, "connector_error", "Der Konnektor wartet unerwartet auf eine Bestätigung.");
-            bank.saveConnectorState(db(), run.loginId, run.key, out.state);
-            return out.data as T;
+            return bank.takeOutcome(db(), run.loginId, run.key, out) as T;
         };
 
         // Accounts: notice new and missing ones, refresh how to address them
@@ -406,14 +406,7 @@ export class SyncManager {
         run.operationId = out.operationId;
         Object.assign(run.api, { status: "approval", challenge: out.challenge });
         this.emit(run);
-        let next: Outcome;
-        if (out.challenge.decoupled) {
-            await sleep(this.pollMs);
-            if (run.cancelled) throw new Cancelled();
-            next = (await client.call("operation", { id: out.operationId })) as Outcome;
-        } else {
-            next = await new Promise<Outcome>((resolve, reject) => (run.tanWaiter = { operationId: out.operationId, resolve, reject }));
-        }
+        const next = out.challenge.decoupled ? await pollDecoupled(client, out.operationId, this.pollMs, () => run.cancelled) : await run.wait.wait("tan", this.waitMs);
         if (next.status === "done") {
             run.operationId = null;
             Object.assign(run.api, { status: "running", challenge: null });
@@ -430,8 +423,10 @@ export class SyncManager {
 
 function errorOf(e: unknown, psd2 = false): { code: string; message: string } {
     if (e instanceof HttpError) return { code: e.code, message: e.message };
+    if (e instanceof Expired) return { code: "expired", message: "Die Freigabe ist abgelaufen: Es kam keine TAN." };
     if (e instanceof ConnectorCallError) {
-        const bankText = e.bankCodes.length ? ` (${e.bankCodes.map((c) => `${c.code} ${c.text}`).join("; ")})` : "";
+        const codes = bankCodeText(e);
+        const bankText = codes ? ` (${codes})` : "";
         if (e.code === "pin_wrong") return { code: "pin_wrong", message: psd2 ? e.message : `Die Bank hat die PIN abgelehnt oder den Zugang gesperrt${bankText}.` };
         if (e.code === "operation_unknown") return { code: "expired", message: "Die Freigabe ist abgelaufen." };
         return { code: e.code, message: e.message };

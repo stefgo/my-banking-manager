@@ -1,7 +1,7 @@
 // Bank accesses: connections (shared), logins (per user, sealed with the user key), and taking
 // over accounts. The bank directory is in bankdirectory.ts.
 
-import type { BankConnection, BankConnectionKind, BankLogin, ConnectorAccount, ConnectorLogin, FintsBank, Psd2Bank, Psd2Credentials, Psd2Login } from "@mbm/shared";
+import type { BankConnection, BankConnectionKind, BankLogin, ConnectorAccount, ConnectorLogin, ConnectorOutcome, FintsBank, Psd2Bank, Psd2Credentials, Psd2Login } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { HttpError, notFound } from "../http/errors.js";
 import { deleteAccount, isOpen, nextPosition, requireAccount, requireGroup } from "./accounts.js";
@@ -394,6 +394,36 @@ export function saveConnectorState(db: Db, loginId: number, userKey: Buffer, sta
 
 export function setLoginStatus(db: Db, loginId: number, status: BankLogin["status"], error: string | null = null): void {
     db.prepare("UPDATE bank_logins SET status = ?, last_error = ? WHERE id = ?").run(status, error, loginId);
+}
+
+/**
+ * A finished call to the connector: stores the state it returned for the login and gives its
+ * data. A "confirm" where the step knows none is an error; an approval is the caller's to follow.
+ */
+export function takeOutcome<T>(db: Db, loginId: number, userKey: Buffer, out: Exclude<ConnectorOutcome<T>, { status: "approval" }>): T {
+    if (out.status === "confirm") throw new HttpError(502, "connector_error", "Der Konnektor wartet unerwartet auf eine Bestätigung.");
+    saveConnectorState(db, loginId, userKey, out.state);
+    return out.data;
+}
+
+/**
+ * What a connector error tells about the login of a setup step: a wrong PIN (or, for PSD2, a
+ * refused application or key), an ended approval, a refusal of the bank. True when its status changed.
+ */
+export function markLoginAfterError(db: Db, loginId: number, e: { code: string; message: string }, psd2: boolean): boolean {
+    switch (e.code) {
+        case "pin_wrong":
+            setLoginStatus(db, loginId, "pin_wrong", psd2 ? "Application-ID oder Schlüssel abgelehnt" : "PIN abgelehnt");
+            return true;
+        case "consent_expired":
+            setLoginStatus(db, loginId, "consent_needed", e.message.slice(0, 300));
+            return true;
+        case "bank_error":
+            setLoginStatus(db, loginId, "error", e.message.slice(0, 300));
+            return true;
+        default:
+            return false;
+    }
 }
 
 // ---------- Taking over accounts ----------
