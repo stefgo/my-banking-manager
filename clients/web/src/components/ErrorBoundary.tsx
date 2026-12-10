@@ -53,7 +53,7 @@ export function PageError({ reset }: ErrorComponentProps) {
                 title="Hier ist etwas schiefgegangen"
                 text="Diese Seite konnte nicht angezeigt werden. Versuche es noch einmal oder lade MBM neu."
                 action={
-                    <div className="actions" style={{ justifyContent: "center" }}>
+                    <div className="actions centered">
                         <Button onClick={() => location.reload()}>Neu laden</Button>
                         <Button className="btn-primary" onClick={reset}>
                             Erneut versuchen

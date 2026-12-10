@@ -68,7 +68,7 @@ export function PaypalRulesDialog({ accountId }: { accountId: number }) {
     };
     return (
         <Modal title={`Regeln für „${account.name}“`} onClose={() => ui.close()}>
-            <div className="form-grid" style={{ maxWidth: "none", gap: 16 }}>
+            <div className="form-grid wide roomy">
                 <p className="muted">
                     PayPal meldet nur die Zahlung an den Händler, nicht die Abbuchung von Girokonto oder Kreditkarte. Diese Regeln buchen sie aus den Umsätzen deiner Bank als
                     Gegenbuchung in „{account.name}“. So zählt keine Ausgabe doppelt.
@@ -91,7 +91,7 @@ export function PaypalRulesDialog({ accountId }: { accountId: number }) {
                     </div>
                 )}
                 {missing.length > 0 && (
-                    <div className="form-grid" style={{ maxWidth: "none", gap: 8 }}>
+                    <div className="form-grid wide" style={{ gap: 8 }}>
                         <p className="muted small">
                             {missing.length === 1 ? "Diese Regel sucht" : "Diese Regeln suchen"} noch nicht die Zahlung, die eine Abbuchung bezahlt hat. Mit der Suche steht die Gegenbuchung am Tag
                             der Zahlung, und die Zahlung gilt als belegt.

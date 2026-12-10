@@ -260,6 +260,12 @@ export function useAction() {
         }
     };
     return {
+        /**
+         * True while any action of this hook runs. On purpose one flag for all of them: a component
+         * locks all its buttons while one of its changes is on its way, so no two contradicting
+         * changes (e.g. confirm and cancel) go out at once. Actions that may run side by side need a
+         * hook each.
+         */
         pending: m.isPending,
         run,
         /** Like `run`, but only says whether it worked (for confirmations that stay open on failure). */

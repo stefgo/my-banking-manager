@@ -43,7 +43,7 @@ export function FundingDialog({ accountId }: { accountId: number }) {
 
     return (
         <Modal title={view === "settings" ? "Einstellungen des Zuordners" : view === "model" ? "Was MBM gelernt hat" : `Herkunft von Zahlungen · ${account.name}`} onClose={() => ui.close()} wide>
-            <div className="form-grid" style={{ maxWidth: "none", gap: 16 }}>
+            <div className="form-grid wide roomy">
                 {view === "cases" &&
                     (overview.isPending ? (
                         <SkeletonRows rows={4} />
@@ -340,7 +340,7 @@ function SettingsForm({ accountId, initial, onDone }: { accountId: number; initi
         if (ok) onDone();
     };
     return (
-        <form className="form-grid" style={{ maxWidth: "none", gap: 14 }} onSubmit={submit} noValidate>
+        <form className="form-grid wide" onSubmit={submit} noValidate>
             <div className="switch-row">
                 <span>
                     <b>Zuordner für dieses Konto</b>
@@ -362,7 +362,7 @@ function SettingsForm({ accountId, initial, onDone }: { accountId: number; initi
                 <span className="flabel" id="fs-assign">
                     Zuordnen ab
                 </span>
-                <div className="seg" role="group" aria-labelledby="fs-assign" style={{ justifySelf: "start" }}>
+                <div className="seg justify-self-start" role="group" aria-labelledby="fs-assign">
                     {(["likely", "sure"] as const).map((l) => (
                         <button key={l} type="button" aria-pressed={s.assignLevel === l} onClick={() => set({ assignLevel: l })}>
                             {LEVEL_NAME[l]}
@@ -478,7 +478,7 @@ function ModelView({ accountId }: { accountId: number }) {
             <p className="muted small">
                 Je Merkmal: wie oft ein Wert bei einer Herkunft oder Zuordnung vorkommt, im Startwissen und heute. Mit wenigen Beispielen bestimmt das Startwissen, mit vielen bestimmen es deine Daten.
             </p>
-            <label className="row small" style={{ gap: 8 }}>
+            <label className="row small gap-2">
                 <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
                 Auch Werte zeigen, die sich nicht verschoben haben
             </label>

@@ -323,7 +323,7 @@ function CardHead({ card, title, extra }: { card: Card; title: string; extra?: R
     const editing = useUi((s) => s.cardsEditing);
     return (
         <div className="panel-head">
-            <h3 style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <h3 className="flex items-center gap-1.5">
                 {editing && <Ic icon={GripVertical} size={14} />}
                 {card.title || title}
             </h3>
@@ -464,7 +464,7 @@ function RecentCard({ card }: { card: Card }) {
     };
     return (
         <section className="panel list-panel" aria-label="Letzte Umsätze">
-            <div style={{ padding: "6px 12px 0" }}>
+            <div className="px-3 pt-1.5">
                 <CardHead
                     card={card}
                     title={CARD_LABELS.recent}
@@ -600,7 +600,7 @@ function UpcomingCard({ card }: { card: Card }) {
                 ) : upcoming.isPending ? (
                     <SkeletonRows rows={Math.min(cfg.count, 4)} />
                 ) : (
-                    <p className="muted small" style={{ padding: "4px 0" }}>
+                    <p className="muted small py-1">
                         In den nächsten {cfg.days} Tagen steht kein Dauer- oder Terminauftrag an. Aufträge kommen mit dem Abruf von der Bank.
                     </p>
                 )}
@@ -622,7 +622,7 @@ function CategoryCard({ card }: { card: Card }) {
                 <CardHead card={card} title={CARD_LABELS.category} />
                 <div className="card-ph card-body">
                     Noch keine Kategorie gewählt.
-                    <button className="btn btn-sm" style={{ justifySelf: "start" }} onClick={() => ui.open({ kind: "cardSettings", cardId: card.id })}>
+                    <button className="btn btn-sm justify-self-start" onClick={() => ui.open({ kind: "cardSettings", cardId: card.id })}>
                         Kategorie wählen
                     </button>
                 </div>
@@ -652,12 +652,12 @@ function CategoryCard({ card }: { card: Card }) {
                     <Amt cents={total} signed />
                 </button>
                 {kids.map(({ key, name, v }) => (
-                    <div key={key} style={{ display: "grid", gap: 4, marginTop: 8 }}>
-                        <div className="small" style={{ display: "flex", justifyContent: "space-between" }}>
+                    <div key={key} className="grid gap-1 mt-2">
+                        <div className="small flex justify-between">
                             <span className="muted">{name}</span>
                             <Amt cents={v} signed />
                         </div>
-                        <div className="limit" style={{ maxWidth: "none", marginTop: 0 }}>
+                        <div className="limit full">
                             <span style={{ width: `${(Math.abs(v) / max) * 100}%` }} />
                         </div>
                     </div>
@@ -707,7 +707,7 @@ function DatesCard({ card }: { card: Card }) {
                         })}
                     </div>
                 ) : (
-                    <p className="muted small" style={{ padding: "4px 0" }}>
+                    <p className="muted small py-1">
                         In den nächsten {cfg.days} Tagen steht kein Termin an. Termine legst du in den Infos eines Kontos oder einer Kontogruppe an.
                     </p>
                 )}

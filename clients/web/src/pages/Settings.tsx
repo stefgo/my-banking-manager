@@ -149,7 +149,7 @@ function AccountsTab() {
                     <section className="panel conn-card">
                         <div className="cc-head">
                             <span className="acc-ic"><Sym name="banknote" size={20} /></span>
-                            <div style={{ minWidth: 0 }}>
+                            <div className="min-w-0">
                                 <h3>Offline-Konten</h3>
                                 <p className="muted small">Ohne Bankzugang · Buchungen erfasst du selbst oder importierst sie</p>
                             </div>

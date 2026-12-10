@@ -242,7 +242,7 @@ function GroupRow({ node, depth, index, count, parentId, groups, accounts, searc
                             side="right"
                             open={styleOpen}
                             onOpenChange={setStyleOpen}
-                            trigger={<span role="button" tabIndex={-1} style={{ display: "grid" }}><Tile icon={g.icon} color={g.color} /></span>}
+                            trigger={<span role="button" tabIndex={-1} className="grid"><Tile icon={g.icon} color={g.color} /></span>}
                             name={g.name}
                             kindName="Kontogruppe"
                             icon={g.icon}
@@ -317,7 +317,7 @@ function AccountRow({ account: a, depth, index, count, parentId, groups, account
                         side="right"
                         open={styleOpen}
                         onOpenChange={setStyleOpen}
-                        trigger={<span role="button" tabIndex={-1} title={isClosed(a) ? `Aufgelöst am ${dateText(a.closedOn!)}` : isOffline(a) ? "Offline-Konto, ohne Abruf" : undefined} style={{ display: "grid" }}><Tile icon={a.icon} color={a.color} /></span>}
+                        trigger={<span role="button" tabIndex={-1} title={isClosed(a) ? `Aufgelöst am ${dateText(a.closedOn!)}` : isOffline(a) ? "Offline-Konto, ohne Abruf" : undefined} className="grid"><Tile icon={a.icon} color={a.color} /></span>}
                         name={a.name}
                         kindName={isOffline(a) ? "Offline-Konto" : "Konto"}
                         icon={a.icon}
@@ -520,7 +520,7 @@ function CategoryRow({ c, idx, depth, position, count, search }: { c: Category; 
                             side="right"
                             open={styleOpen}
                             onOpenChange={setStyleOpen}
-                            trigger={<span role="button" tabIndex={-1} style={{ display: "grid" }}><CatTile idx={idx} id={c.id} /></span>}
+                            trigger={<span role="button" tabIndex={-1} className="grid"><CatTile idx={idx} id={c.id} /></span>}
                             name={c.name}
                             kindName={kindName}
                             icon={c.icon}

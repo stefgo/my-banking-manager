@@ -22,9 +22,9 @@ export function SkeletonRows({ rows = 6, plain = false }: { rows?: number; plain
 export function SkeletonCard({ tall = false }: { tall?: boolean }) {
     return (
         <section className={`panel skel-card ${tall ? "tall" : ""}`} aria-busy="true" aria-label="Wird geladen">
-            <span className="skel" style={{ width: "34%" }} />
-            <span className="skel skel-big" style={{ width: "52%" }} />
-            <span className="skel skel-sm" style={{ width: "70%" }} />
+            <span className="skel w-[34%]" />
+            <span className="skel skel-big w-[52%]" />
+            <span className="skel skel-sm w-[70%]" />
         </section>
     );
 }

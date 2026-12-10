@@ -155,7 +155,7 @@ export function Psd2SetupDialog({ connectionId, mode }: { connectionId?: number;
 
     return (
         <Modal title={title} onClose={() => ui.close()}>
-            <div className="form-grid" style={{ maxWidth: "none", gap: 16 }}>
+            <div className="form-grid wide roomy">
                 {error && <Hint tone="bad">{error}</Hint>}
 
                 {step === "intro" && (
@@ -178,7 +178,7 @@ export function Psd2SetupDialog({ connectionId, mode }: { connectionId?: number;
                 )}
 
                 {step === "credentials" && (
-                    <form className="form-grid" style={{ maxWidth: "none", gap: 16 }} onSubmit={(e) => (e.preventDefault(), void confirmCredentials())}>
+                    <form className="form-grid wide roomy" onSubmit={(e) => (e.preventDefault(), void confirmCredentials())}>
                         {ownApps.length > 0 && (
                             <div className="kind-list" role="radiogroup" aria-label="Zugangsdaten">
                                 {ownApps.map((a) => (
@@ -290,7 +290,7 @@ export function Psd2SetupDialog({ connectionId, mode }: { connectionId?: number;
                 )}
 
                 {step === "paste" && (
-                    <form className="form-grid" style={{ maxWidth: "none", gap: 16 }} onSubmit={(e) => (e.preventDefault(), void finishPasted())}>
+                    <form className="form-grid wide roomy" onSubmit={(e) => (e.preventDefault(), void finishPasted())}>
                         <Hint>Die Freigabeseite hat sich in einem neuen Tab geöffnet. Wenn du fertig bist, zeigt der Browser dort eine Seite, die nicht lädt. Kopier ihre Adresse aus der Adresszeile und füge sie hier ein. Die Freigabe gilt 15 Minuten.</Hint>
                         <Field id="ps-back" label="Adresse nach der Freigabe">
                             <textarea id="ps-back" className="inp" rows={3} autoFocus spellCheck={false} autoComplete="off" value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder={`${LOCALHOST_CALLBACK}?state=…&code=…`} />

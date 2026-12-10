@@ -28,7 +28,7 @@ export function SystemTab() {
                     <div className="form-grid">
                         <div className="recovery">{recovery}</div>
                         <p className="hint"><Ic icon={ShieldCheck} size={14} />Der alte Schlüssel gilt nicht mehr. Bewahre den neuen getrennt vom Server auf und gib ihn allen, die ihn brauchen.</p>
-                        <button className="btn btn-sm" style={{ justifySelf: "start" }} onClick={() => setRecovery(null)}>Aufbewahrt</button>
+                        <button className="btn btn-sm justify-self-start" onClick={() => setRecovery(null)}>Aufbewahrt</button>
                     </div>
                 ) : (
                     <form
@@ -58,7 +58,7 @@ export function SystemTab() {
                             <input className="inp inp-sm" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} {...fieldProps("rk-pw", errors["rk-pw"])} />
                         </Field>
                         <CodeInput id="rk-code" label="Dein Code aus der Authenticator-App" value={code} onChange={setCode} error={errors["rk-code"]} autoFocus={false} />
-                        <Button className="btn-sm" style={{ justifySelf: "start" }} type="submit" busy={action.pending}>Neuen Schlüssel erzeugen</Button>
+                        <Button className="btn-sm justify-self-start" type="submit" busy={action.pending}>Neuen Schlüssel erzeugen</Button>
                     </form>
                 )}
             </section>

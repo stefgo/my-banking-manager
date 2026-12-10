@@ -104,9 +104,9 @@ function RunRow({ run }: { run: SyncRun }) {
             )}
             {run.status === "error" && run.error !== "pin_required" && run.error !== "cancelled" && run.message && <p className="muted small">{run.message}</p>}
             {consentEnded(run) ? (
-                <Button className="btn-sm btn-primary" style={{ justifySelf: "start" }} onClick={() => ui.open({ kind: "psd2Setup", connectionId: run.connectionId, mode: "consent" })}>Freigabe erneuern</Button>
+                <Button className="btn-sm btn-primary justify-self-start" onClick={() => ui.open({ kind: "psd2Setup", connectionId: run.connectionId, mode: "consent" })}>Freigabe erneuern</Button>
             ) : (
-                run.status === "error" && run.error !== "pin_required" && <Button className="btn-sm" icon={RefreshCw} style={{ justifySelf: "start" }} onClick={() => retry()}>Erneut abrufen</Button>
+                run.status === "error" && run.error !== "pin_required" && <Button className="btn-sm justify-self-start" icon={RefreshCw} onClick={() => retry()}>Erneut abrufen</Button>
             )}
             {run.status === "done" && run.ordersMessage && <p className="muted small">{run.ordersMessage}</p>}
             {run.foreignCurrency > 0 && <p className="muted small">{plural(run.foreignCurrency, "Umsatz", "Umsätze")} in einer anderen Währung als der des Kontos {run.foreignCurrency === 1 ? "hat" : "haben"} MBM nicht übernommen.</p>}
@@ -121,7 +121,7 @@ function RunRow({ run }: { run: SyncRun }) {
                     <p className="muted small">
                         Die Freigabe für {ended.map((n) => `„${n}“`).join(", ")} ist abgelaufen; {ended.length === 1 ? "dieses Konto hat" : "diese Konten haben"} MBM übersprungen. Erneuere sie und melde dich dabei bei der Bank mit {ended.length === 1 ? "diesem Konto" : "jedem dieser Konten"} an.
                     </p>
-                    {!consentEnded(run) && <Button className="btn-sm" style={{ justifySelf: "start" }} onClick={() => ui.open({ kind: "psd2Setup", connectionId: run.connectionId, mode: "consent" })}>Freigabe erneuern</Button>}
+                    {!consentEnded(run) && <Button className="btn-sm justify-self-start" onClick={() => ui.open({ kind: "psd2Setup", connectionId: run.connectionId, mode: "consent" })}>Freigabe erneuern</Button>}
                 </>
             )}
             {run.missingAccounts.length > 0 && <p className="muted small">{plural(run.missingAccounts.length, "Konto meldet", "Konten melden")} die Bank nicht mehr. Gelöscht wird nichts.</p>}

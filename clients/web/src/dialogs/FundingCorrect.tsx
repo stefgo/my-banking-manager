@@ -114,7 +114,7 @@ export function FundingSourceDialog({ txIds, skipped = 0 }: { txIds: number[]; s
     );
     return (
         <Modal title={now && !proposal ? "Herkunft ändern" : "Herkunft festlegen"} onClose={() => ui.close()}>
-            <form className="form-grid" style={{ maxWidth: "none", gap: 12 }} onSubmit={submit} noValidate>
+            <form className="form-grid wide" style={{ gap: 12 }} onSubmit={submit} noValidate>
                 {tx ? (
                     <p className="muted">
                         {nameOf(tx)} · {dateText(tx.bookingDate)} · <b className="amt">{fmtSigned(tx.amount)}</b>
@@ -223,7 +223,7 @@ export function FundingPickDialog({ txId, as }: { txId: number; as: FundingPickA
     );
     return (
         <Modal title={t.title} onClose={() => ui.close()}>
-            <form className="form-grid" style={{ maxWidth: "none", gap: 16 }} onSubmit={submit} noValidate>
+            <form className="form-grid wide roomy" onSubmit={submit} noValidate>
                 <p className="muted">
                     {nameOf(tx)} · {dateText(tx.bookingDate)} · <b className="amt">{fmtSigned(tx.amount)}</b>. {t.what}
                 </p>

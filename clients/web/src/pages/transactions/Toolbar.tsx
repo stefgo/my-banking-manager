@@ -263,7 +263,7 @@ function CustomRangeDialog({ initial, onApply, onClose }: { initial?: { from: st
     };
     return (
         <Modal title="Zeitraum wählen" onClose={onClose} narrow>
-            <form className="form-grid" style={{ gap: 16 }} onSubmit={submit} noValidate>
+            <form className="form-grid roomy" onSubmit={submit} noValidate>
                 <div className="bk-row">
                     <Field id="cr-from" label="Von" error={errors["cr-from"]}>
                         <input className="inp" type="date" autoFocus value={from} onChange={(e) => setFrom(e.target.value)} {...fieldProps("cr-from", errors["cr-from"])} />

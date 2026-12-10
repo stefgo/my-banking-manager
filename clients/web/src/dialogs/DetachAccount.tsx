@@ -29,7 +29,7 @@ export function DetachAccountDialog({ accountId }: { accountId: number }) {
     };
     return (
         <Modal title={`„${account.name}“ vom Bankzugang lösen`} onClose={() => ui.close()} narrow>
-            <div className="form-grid" style={{ maxWidth: "none", gap: 16 }}>
+            <div className="form-grid wide roomy">
                 <p className="muted">
                     MBM ruft das Konto danach nicht mehr ab. Die Bank meldet es weiter; unter „Konten verwalten“ kannst du es später wieder übernehmen, dann als neues
                     Konto.

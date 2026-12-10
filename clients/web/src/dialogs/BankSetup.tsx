@@ -170,7 +170,7 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
 
     return (
         <Modal title={title} onClose={() => ui.close()}>
-            <div className="form-grid" style={{ maxWidth: "none", gap: 16 }}>
+            <div className="form-grid wide roomy">
                 {error && <Hint tone="bad">{error}</Hint>}
 
                 {approval && <Approval {...approval} />}
@@ -217,7 +217,7 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
                 )}
 
                 {step === "login" && (
-                    <form className="form-grid" style={{ maxWidth: "none", gap: 16 }} onSubmit={(e) => (e.preventDefault(), void setLogin())}>
+                    <form className="form-grid wide roomy" onSubmit={(e) => (e.preventDefault(), void setLogin())}>
                         <Field id="bs-login" label="Anmeldename" hint="Wie im Online-Banking: Anmeldename, Legitimations-ID oder Kontonummer">
                             <input id="bs-login" className="inp" autoFocus autoComplete="off" value={loginName} onChange={(e) => setLoginName(e.target.value)} />
                         </Field>

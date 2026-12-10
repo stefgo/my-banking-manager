@@ -39,14 +39,14 @@ export function UnlinkCounterDialog({ txId }: { txId: number }) {
 
     return (
         <Modal title="Gegenbuchung lösen" onClose={() => ui.close()} narrow>
-            <div className="form-grid" style={{ maxWidth: "none", gap: 16 }}>
+            <div className="form-grid wide roomy">
                 <div className="kind-list" role="radiogroup" aria-label="Was mit der Gegenbuchung geschieht">
                     {choices.map((c) => (
                         <button key={c.value} type="button" role="radio" aria-checked={mode === c.value} className={`bank-item ${mode === c.value ? "on" : ""}`} onClick={() => setMode(c.value)}>
                             <span className="acc-ic">{mode === c.value ? <Ic icon={Check} size={16} /> : null}</span>
                             <span>
                                 <b>{c.title}</b>
-                                {c.value === "delete" && <small className="amt" style={{ display: "block" }}>{goneText}</small>}
+                                {c.value === "delete" && <small className="amt block">{goneText}</small>}
                                 <small>{c.text}</small>
                             </span>
                         </button>

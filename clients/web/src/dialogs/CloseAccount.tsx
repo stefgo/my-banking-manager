@@ -28,7 +28,7 @@ export function CloseAccountDialog({ accountId }: { accountId: number }) {
     };
     return (
         <Modal title={`„${account.name}“ auflösen`} onClose={() => ui.close()} narrow>
-            <form className="form-grid" style={{ maxWidth: "none", gap: 16 }} onSubmit={submit} noValidate>
+            <form className="form-grid wide roomy" onSubmit={submit} noValidate>
                 <p className="muted">
                     Das Konto bleibt mit allen Umsätzen in MBM, hat aber keinen Saldo mehr und zählt in keiner Summe mit.
                     {!isOffline(account) && " MBM ruft es nicht mehr ab, und Überweisungen gehen von ihm nicht mehr. Seine Dauer- und Terminaufträge verschwinden aus MBM; bei der Bank ändert sich nichts."}

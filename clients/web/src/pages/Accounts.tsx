@@ -34,7 +34,7 @@ export function AccountsPage() {
                     </button>
                 </div>
             </div>
-            <div className="seg" role="group" aria-label="Ansicht" style={{ justifySelf: "start" }}>
+            <div className="seg justify-self-start" role="group" aria-label="Ansicht">
                 <button aria-pressed={view === "acc"} onClick={() => setView("acc")}>Konten</button>
                 <button aria-pressed={view === "cat"} onClick={() => setView("cat")}>Kategorien</button>
             </div>

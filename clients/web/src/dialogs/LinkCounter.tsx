@@ -43,12 +43,12 @@ export function LinkCounterDialog({ txId, otherId }: { txId: number; otherId?: n
 
     return (
         <Modal title="Mit Umsatz verknüpfen" onClose={() => ui.close()}>
-            <form className="form-grid" style={{ maxWidth: "none", gap: 16 }} onSubmit={submit} noValidate>
+            <form className="form-grid wide roomy" onSubmit={submit} noValidate>
                 <p className="muted">
                     {name(tx)} · {accountName(tx)} · {dateText(tx.bookingDate)} · <b className="amt">{fmtSigned(tx.amount)}</b>
                 </p>
                 {otherId === undefined && (
-                    <div className="seg" role="group" aria-label="Zeitraum um das Datum" style={{ justifySelf: "start" }}>
+                    <div className="seg justify-self-start" role="group" aria-label="Zeitraum um das Datum">
                         {COUNTER_DAYS.map((d) => (
                             <button key={d} type="button" aria-pressed={days === d} onClick={() => setDays(d)}>
                                 {daysLabel(d)}
@@ -61,7 +61,7 @@ export function LinkCounterDialog({ txId, otherId }: { txId: number; otherId?: n
                 ) : candidates.isError ? (
                     <Hint tone="bad">{errorText(candidates.error)}</Hint>
                 ) : list.length === 0 ? (
-                    <div style={{ display: "grid", gap: 10, justifyItems: "start" }}>
+                    <div className="grid gap-2.5 justify-items-start">
                         <p className="muted">
                             Kein passender Umsatz gefunden. Gesucht wird auf allen deinen Konten ein gebuchter Umsatz über genau <b className="amt">{fmtSigned(-tx.amount)}</b>
                             {otherId === undefined && days !== "all" && <> bis {days} Tage vor oder nach dem {dateText(tx.original?.bookingDate ?? tx.bookingDate)}{tx.original && tx.original.bookingDate !== tx.bookingDate && " (Tag der Bank)"}</>}, der noch keine Gegenbuchung hat und zu keiner
