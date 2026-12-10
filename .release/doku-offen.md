@@ -10,3 +10,4 @@ whether fixtures.ts or the diagrams need it. Example:
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
 - Fehleranzeige: Seite zeigt „Hier ist etwas schiefgegangen“, ein fehlerhaftes Fenster schließt sich mit Meldung (docs/operations.md oder Einstellungen, kein Screenshot)
+- Umsätze: Hinweis über der Liste, wenn mehr als 20.000 Umsätze passen; ebenso bei den gelöschten Umsätzen (guide/umsaetze.md, guide/einstellungen.md, kein Screenshot)

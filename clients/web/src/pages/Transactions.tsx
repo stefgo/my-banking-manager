@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, ArrowDownUp, BarChart3, CalendarDays, ChartColumn, ChartLine, ChartNoAxesCombined, ChartPie, Check, CheckCheck, ChevronDown, CircleDot, Folder, Landmark, Link2, Pin, Plus, RefreshCw, Route, Scale, Search, Send, Tag, Wand2, X } from "lucide-react";
 import { isActive, startSync, useConnections, useSyncRuns } from "../lib/bank";
-import { addDaysIso, dateBounds, groupCardNumber, groupIban, isClosed, isOffline, isScopeList, isValidIsoDate, parseTxQuery, routes, singleAccount, singleGroup, todayIso, TxRange, type AccountScope, type Transaction, type TxDateBounds } from "@mbm/shared";
+import { addDaysIso, dateBounds, groupCardNumber, groupIban, isClosed, isOffline, isScopeList, isValidIsoDate, parseTxQuery, routes, singleAccount, singleGroup, todayIso, TX_LIMIT_MAX, TxRange, type AccountScope, type Transaction, type TxDateBounds } from "@mbm/shared";
 import { transactionsRoute } from "../router";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useFundingSummary, useGroups, useRules, useSeries, useTransactions, useTransferAccounts } from "../lib/queries";
@@ -11,7 +11,7 @@ import { staleBalance, staleBalanceLabel, staleBalanceText } from "../lib/staleB
 import { useStartTransfer } from "../lib/transfer";
 import { readLocalSetting, useLocalSetting, writeLocalSetting } from "../lib/localSettings";
 import { accountsInScope, categoryColor, categoryPath, categorySubtree, hasBalance, scopeName } from "../lib/tree";
-import { dateText, dateTime, fmt, fmtSigned, plural } from "../lib/format";
+import { dateText, dateTime, fmt, fmtSigned, plural, truncatedText } from "../lib/format";
 import { withDateRange, withoutDate } from "../lib/dateQuery";
 import { fieldProps, focusFirstError, type FieldErrors } from "../lib/fields";
 import { catList, catParam, cleanFilter, filterOf, filterPatch, isCategoryView, parseTxSearch, pinnedFilter, RANGE_LABELS, sameFilter, txViewOf, viewKeyOf, withFilter, withPin, type TxSearch } from "../lib/search";
@@ -23,7 +23,7 @@ import { listFlows } from "../lib/listFlows";
 import { canLinkPair, sourceChoice } from "../lib/counter";
 import { listHolds } from "../lib/txJump";
 import { getUi, ui, useUi } from "../lib/ui";
-import { Amt, BalanceAmt, Button, Empty, Kbd, Modal, NoBankAccess } from "../components/common";
+import { Amt, BalanceAmt, Button, Empty, Hint, Kbd, Modal, NoBankAccess } from "../components/common";
 import { Field } from "../components/form";
 import { Ic, Sym } from "../components/icons";
 import { Choice, Picker, PickerButton, StylePicker } from "../components/pickers";
@@ -201,7 +201,7 @@ function TransactionList() {
         category: search.cat,
         dir: search.dir,
         stats: search.stats,
-        limit: 20000,
+        limit: TX_LIMIT_MAX,
     });
     const items = useMemo(() => list.data?.items ?? [], [list.data]);
     // Balance at the end of each day for the headers of the days; same request as the daily balance chart
@@ -558,6 +558,11 @@ function TransactionList() {
                 listed={listed}
                 onPickPeriod={jumpToPeriod}
             />
+            {list.data?.truncated && (
+                <Hint>
+                    {truncatedText(items.length, list.data.count)} Grenze Zeitraum, Filter oder Suche ein, um ältere zu sehen. Summe und Saldo im Kopf zählen alle.
+                </Hint>
+            )}
             <section className="panel list-panel" aria-label="Umsatzliste" aria-busy={list.isFetching}>
                 {items.length ? (
                     <TxList

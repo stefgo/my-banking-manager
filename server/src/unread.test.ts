@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Account, TransactionList, UnreadCounts } from "@mbm/shared";
+import type { Account, Transaction, TransactionList, UnreadCounts } from "@mbm/shared";
 import { confirmCode, createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 import { unreadCounts } from "./services/unread.js";
 
@@ -96,5 +96,34 @@ describe("new bookings", () => {
         expect(rows()).toBe(2);
         db.prepare("DELETE FROM users WHERE id = ?").run(ben.id);
         expect(rows()).toBe(0);
+    });
+});
+
+describe("one booking", () => {
+    it("shows as in the list, new for the signed-in user", async () => {
+        const { api, cash, list } = await setUp();
+        const db = t.vault.database;
+        const anna = (await api<{ id: number }>("GET", "/api/auth/me")).body.id;
+        const rent = (await list(`&scope=account:${cash.id}`)).items.find((x) => x.counterpartyName === "Hausverwaltung")!;
+        expect((await api<Transaction>("GET", `/api/transactions/${rent.id}`)).body).toEqual(rent);
+        db.prepare("INSERT INTO transaction_unread (user_id, transaction_id) VALUES (?, ?)").run(anna, rent.id);
+        expect((await api<Transaction>("GET", `/api/transactions/${rent.id}`)).body.unread).toBe(true);
+    });
+
+    it("shows a deleted booking, never as new", async () => {
+        const { api, cash, list } = await setUp();
+        const db = t.vault.database;
+        const anna = (await api<{ id: number }>("GET", "/api/auth/me")).body.id;
+        const rent = (await list(`&scope=account:${cash.id}`)).items.find((x) => x.counterpartyName === "Hausverwaltung")!;
+        db.prepare("INSERT INTO transaction_unread (user_id, transaction_id) VALUES (?, ?)").run(anna, rent.id);
+        await api("DELETE", `/api/transactions/${rent.id}`);
+        const deleted = (await api<Transaction>("GET", `/api/transactions/${rent.id}`)).body;
+        expect(deleted.deletedAt).not.toBeNull();
+        expect(deleted.unread).toBe(false);
+    });
+
+    it("says when there is none", async () => {
+        const { api } = await setUp();
+        expect((await api("GET", "/api/transactions/999999")).status).toBe(404);
     });
 });

@@ -113,6 +113,8 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     handle(app, ctx, routes.listTransactions, ({ db, session, query }) => tx.listTransactions(db, query, session.userId));
 
+    handle(app, ctx, routes.getTransaction, ({ db, session, params }) => tx.getTransaction(db, params.id, session.userId));
+
     handle(app, ctx, routes.unreadCounts, ({ db, session }) => unread.unreadCounts(db, session.userId));
 
     // Only this user's other devices hear of it: the asking one updates itself
