@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest";
 import { BankSessions, CONSENT_MS, OFFERED_MS, OPERATION_MS } from "./banksessions.js";
 
 function sessions() {
-    const s = new BankSessions();
     let now = 1_000_000;
-    s.clock = () => now;
+    const s = new BankSessions({ now: () => now });
     return { s, later: (ms: number) => (now += ms) };
 }
 

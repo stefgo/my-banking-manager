@@ -309,6 +309,9 @@ Abruf, Überweisungen und automatische Sperre (`SyncManager`, `TransferManager`,
 in `buildApp` nur, was sie brauchen (`SyncDeps`, `TransferDeps`, `AutoLockDeps`), nicht den Kontext
 der Routen (`AppContext`). Meldungen an die Clients gehen über die Schnittstelle `Notifier`
 (`server/src/notify.ts`); der WebSocket-Hub in `http/events.ts` setzt sie um.
+Entscheidungen, die von der Zeit abhängen (Ablauf von Freigaben, gehaltenen Listen und Sitzungen), lesen
+die Uhr `Clock` (`server/src/clock.ts`). Tests geben eine eigene mit: `createTestApp(config, { clock })`.
+Reine Zeitstempel bleiben bei `nowIso()`.
 
 `server/src/architecture.test.ts` prüft diese Regeln, dazu: keine Import-Zyklen zur Laufzeit, Dienste
 ohne Importe aus `http/`. Für Ausnahmen von früher führt der Test Listen, die nur kürzer werden dürfen.

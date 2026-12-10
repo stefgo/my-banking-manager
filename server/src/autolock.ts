@@ -6,6 +6,7 @@
 // later and the data key leaves the memory.
 
 import type { FastifyBaseLogger as Logger } from "fastify";
+import type { Clock } from "./clock.js";
 import type { Config } from "./config.js";
 import type { EventHub } from "./http/events.js";
 import type { SyncManager } from "./services/sync.js";
@@ -26,11 +27,10 @@ export interface AutoLockDeps {
     /** A running fetch or transfer keeps sessions and the server open. */
     sync: Pick<SyncManager, "active">;
     transfers: Pick<TransferManager, "active">;
+    clock: Clock;
 }
 
 export class AutoLock {
-    /** Current time; tests replace it. */
-    clock: () => number = Date.now;
     private readonly lastActive = new Map<number, number>();
     private emptySince: number | null = null;
     private timer: ReturnType<typeof setInterval> | null = null;
@@ -40,7 +40,7 @@ export class AutoLock {
         private readonly log: Logger,
     ) {
         deps.events.onChange(() => this.watchServer());
-        deps.events.onActive((deviceId) => this.lastActive.set(deviceId, this.clock()));
+        deps.events.onActive((deviceId) => this.lastActive.set(deviceId, this.deps.clock.now()));
         deps.vault.onLock(() => {
             this.lastActive.clear();
             this.emptySince = null;
@@ -68,10 +68,10 @@ export class AutoLock {
         const last = this.lastActive.get(session.deviceId);
         if (last === undefined) {
             // First request since start or unlock: the time counts from now
-            this.lastActive.set(session.deviceId, this.clock());
+            this.lastActive.set(session.deviceId, this.deps.clock.now());
             return false;
         }
-        if (this.clock() - last <= this.idleMs + REPORT_INTERVAL_MS) return false;
+        if (this.deps.clock.now() - last <= this.idleMs + REPORT_INTERVAL_MS) return false;
         this.lockSession(session.deviceId);
         return true;
     }
@@ -87,7 +87,7 @@ export class AutoLock {
 
     unlockSession(deviceId: number): void {
         setIdleLocked(this.deps.vault.database, deviceId, false);
-        this.lastActive.set(deviceId, this.clock());
+        this.lastActive.set(deviceId, this.deps.clock.now());
     }
 
     /** Pings the connections, checks sessions and time limits. Runs every TICK_MS. */
@@ -96,7 +96,7 @@ export class AutoLock {
         if (vault.state() !== "ready") return;
         events.heartbeat();
         const db = vault.database;
-        const now = this.clock();
+        const now = this.deps.clock.now();
         for (const c of events.connections()) {
             const state = connectedSessionState(db, c.deviceId);
             if (state === "gone") events.signOutDevice(c.deviceId);
@@ -120,6 +120,6 @@ export class AutoLock {
     /** Starts the server's time limit when the last connection is gone, stops it on a new one. */
     private watchServer(): void {
         if (this.deps.vault.state() !== "ready" || this.deps.events.size > 0) this.emptySince = null;
-        else this.emptySince ??= this.clock();
+        else this.emptySince ??= this.deps.clock.now();
     }
 }

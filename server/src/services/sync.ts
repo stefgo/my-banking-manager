@@ -14,6 +14,7 @@ import { ConnectorCallError, type ConnectorClient, type ConnectorRegistry } from
 import { bankCodeText, Cancelled, Expired, pollDecoupled, sleep, UserWait, WAIT_MS } from "../connectors/operations.js";
 import type { Db } from "../db/database.js";
 import { AppError } from "../errors.js";
+import type { Clock } from "../clock.js";
 import type { Notifier } from "../notify.js";
 import type { Vault } from "../vault.js";
 import * as bank from "./bankaccess.js";
@@ -79,6 +80,7 @@ export interface SyncDeps {
     vault: Vault;
     notify: Notifier;
     connectors: ConnectorRegistry;
+    clock: Clock;
 }
 
 export class SyncManager {
@@ -259,7 +261,7 @@ export class SyncManager {
         if (psd2) {
             // An approval past its end: no need to ask Enable Banking
             const until = bank.loginById(db(), run.loginId).consent_until;
-            if (!until || Date.parse(until) <= Date.now()) throw new AppError("conflict", "consent_expired", `Die Freigabe bei ${conn.name} ist abgelaufen. Bitte neu freigeben.`);
+            if (!until || Date.parse(until) <= this.deps.clock.now()) throw new AppError("conflict", "consent_expired", `Die Freigabe bei ${conn.name} ist abgelaufen. Bitte neu freigeben.`);
         }
         const bankRef = psd2 ? bank.psd2Bank(conn) : bank.fintsBank(conn);
         const login = (): ConnectorLogin | ReturnType<typeof bank.psd2Login> => {
@@ -313,7 +315,7 @@ export class SyncManager {
                 const row = bank.fetchTarget(db(), run.loginId, id);
                 if (!row) return null;
                 // PSD2: the approval of this account has ended, while another one of the access holds
-                if (psd2 && row.consentUntil && Date.parse(row.consentUntil) <= Date.now()) {
+                if (psd2 && row.consentUntil && Date.parse(row.consentUntil) <= this.deps.clock.now()) {
                     run.api.consentEndedAccounts.push(id);
                     return null;
                 }
@@ -389,7 +391,7 @@ export class SyncManager {
                         const { orders } = await call<{ orders: ConnectorStandingOrder[] }>("standingOrders", { account: t.ref });
                         if (!isOpen(db(), t.id)) return;
                         replaceStandingOrders(db(), t.id, orders);
-                        resolveOrderTransfers(db(), t.id, "standing");
+                        resolveOrderTransfers(db(), t.id, "standing", this.deps.clock.now());
                     },
                 },
                 {
@@ -398,7 +400,7 @@ export class SyncManager {
                         const { orders } = await call<{ orders: ConnectorScheduledTransfer[] }>("scheduledTransfers", { account: t.ref });
                         if (!isOpen(db(), t.id)) return;
                         replaceScheduledTransfers(db(), t.id, orders);
-                        resolveOrderTransfers(db(), t.id, "scheduled");
+                        resolveOrderTransfers(db(), t.id, "scheduled", this.deps.clock.now());
                     },
                 },
             ].filter((l) => l.on);
@@ -430,7 +432,7 @@ export class SyncManager {
     }
 
     private prune(): void {
-        const limit = Date.now() - KEEP_FINISHED_MS;
+        const limit = this.deps.clock.now() - KEEP_FINISHED_MS;
         for (const [id, r] of this.runs) if (r.api.finishedAt && Date.parse(r.api.finishedAt) < limit) this.runs.delete(id);
     }
 }

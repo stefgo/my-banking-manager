@@ -4,6 +4,7 @@ import fastifyStatic from "@fastify/static";
 import websocket from "@fastify/websocket";
 import type { FastifyBaseLogger as Logger } from "fastify";
 import { AutoLock } from "./autolock.js";
+import { systemClock, type Clock } from "./clock.js";
 import { BankDirectory } from "./services/bankdirectory.js";
 import { BankSessions } from "./services/banksessions.js";
 import { ConnectorRegistry, type EmbeddableConnector, type EmbeddedLoader } from "./connectors/client.js";
@@ -32,6 +33,8 @@ export interface BuiltApp {
 export interface AppOptions {
     /** For tests: how an embedded connector is made, by name (default: its package's /embedded). */
     loadEmbeddedConnectors?: Partial<Record<EmbeddableConnector, EmbeddedLoader>>;
+    /** For tests: the time of decisions (default: the system's). */
+    clock?: Clock;
 }
 
 export async function buildApp(config: Config, vault: Vault, logger: Logger, opts: AppOptions = {}): Promise<BuiltApp> {
@@ -41,16 +44,17 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
         bodyLimit: 25 * 1024 * 1024,
         logController: new LogController({ disableRequestLogging: true }),
     });
+    const clock = opts.clock ?? systemClock;
     const events = new EventHub();
     const connectors = new ConnectorRegistry(config, opts.loadEmbeddedConnectors ? { loadEmbedded: opts.loadEmbeddedConnectors } : {});
     await connectors.start(logger);
-    const bankSessions = new BankSessions();
-    const sync = new SyncManager({ vault, notify: events, connectors }, config.bankPollMs);
-    const transfers = new TransferManager({ vault, notify: events, connectors, sync, transferConfirmMinutes: config.transferConfirmMinutes }, { pollMs: config.bankPollMs, log: logger });
+    const bankSessions = new BankSessions(clock);
+    const sync = new SyncManager({ vault, notify: events, connectors, clock }, config.bankPollMs);
+    const transfers = new TransferManager({ vault, notify: events, connectors, sync, transferConfirmMinutes: config.transferConfirmMinutes, clock }, { pollMs: config.bankPollMs, log: logger });
     // Transfers that were waiting when the server stopped end as cancelled or unknown
     vault.onOpen((db) => transfers.recover(db));
     const reauth = new Reauth(vault, events, (reply) => reply.clearCookie(SESSION_COOKIE, { path: "/" }));
-    const autoLock = new AutoLock({ vault, events, config, sync, transfers }, logger);
+    const autoLock = new AutoLock({ vault, events, config, sync, transfers, clock }, logger);
     vault.onLock(() => events.locked());
     // Nothing of the bank stays in memory while the server is locked
     vault.onLock(() => {

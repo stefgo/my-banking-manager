@@ -7,11 +7,11 @@ const PASSWORD = "sehr-geheimes-passwort";
 
 let t: TestApp;
 let now: number;
+const clock = { now: () => now };
 
 beforeEach(async () => {
-    t = await createTestApp({ sessionIdleMinutes: 10, autoLockMinutes: 10 });
     now = Date.now();
-    t.ctx.autoLock.clock = () => now;
+    t = await createTestApp({ sessionIdleMinutes: 10, autoLockMinutes: 10 }, { clock });
 });
 afterEach(async () => {
     await t.close();
@@ -84,8 +84,7 @@ describe("session lock after inactivity", () => {
 
     it("does not lock sessions when the time is 0", async () => {
         await t.close();
-        t = await createTestApp({ sessionIdleMinutes: 0 });
-        t.ctx.autoLock.clock = () => now;
+        t = await createTestApp({ sessionIdleMinutes: 0 }, { clock });
         const { api } = await setUpSignedIn(t);
         expect((await api("GET", "/api/accounts")).status).toBe(200);
         now += 600 * MINUTE;

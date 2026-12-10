@@ -49,6 +49,7 @@ import { ConnectorCallError, type ConnectorClient, type ConnectorRegistry } from
 import { bankCodeText, Cancelled, Expired, pollDecoupled, sleep, UserWait, WAIT_MS } from "../connectors/operations.js";
 import type { Db } from "../db/database.js";
 import { AppError, notFound } from "../errors.js";
+import type { Clock } from "../clock.js";
 import type { Notifier } from "../notify.js";
 import type { Vault } from "../vault.js";
 import { accountClosed, isOpen } from "./accounts.js";
@@ -123,6 +124,7 @@ export interface TransferDeps {
     sync: Pick<SyncManager, "start">;
     /** Minutes the password stays fresh enough for a transfer; 0: no check. */
     transferConfirmMinutes: number;
+    clock: Clock;
 }
 
 export interface TransferOptions {
@@ -571,7 +573,7 @@ export class TransferManager {
         const minutes = this.deps.transferConfirmMinutes;
         if (minutes === 0) return;
         const at = passwordEnteredAt(db, session.deviceId);
-        if (!at || Date.now() - Date.parse(at) > minutes * 60_000) {
+        if (!at || this.deps.clock.now() - Date.parse(at) > minutes * 60_000) {
             throw new AppError("forbidden", "confirm_required", "Bitte vor der Überweisung das Passwort noch einmal eingeben.");
         }
     }

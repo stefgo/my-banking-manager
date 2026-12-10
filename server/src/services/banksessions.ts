@@ -4,6 +4,7 @@
 
 import type { ConnectorAccount } from "@mbm/shared";
 import type { Db } from "../db/database.js";
+import { systemClock, type Clock } from "../clock.js";
 
 /** An operation the connector paused for an approval; only its user may follow it. */
 export interface PendingOperation {
@@ -40,18 +41,18 @@ interface Held<T> {
 }
 
 export class BankSessions {
-    /** Current time; tests replace it. */
-    clock: () => number = Date.now;
     private readonly operations = new Map<string, Held<PendingOperation>>();
     private readonly offeredLists = new Map<number, Held<OfferedList>>();
     private readonly methodNames = new Map<number, Held<Map<string, string>>>();
     private readonly consents = new Map<string, Held<PendingConsent>>();
 
+    constructor(private readonly clock: Clock = systemClock) {}
+
     // ---------- Operations waiting for an approval ----------
 
     addOperation(id: string, op: PendingOperation): void {
         this.prune();
-        this.operations.set(id, { value: op, userId: op.userId, expires: this.clock() + OPERATION_MS });
+        this.operations.set(id, { value: op, userId: op.userId, expires: this.clock.now() + OPERATION_MS });
     }
 
     /** The operation of this user; null when it is unknown, ran out or belongs to somebody else. */
@@ -69,7 +70,7 @@ export class BankSessions {
 
     setOffered(loginId: number, userId: number, list: OfferedList): void {
         this.prune();
-        this.offeredLists.set(loginId, { value: list, userId, expires: this.clock() + OFFERED_MS });
+        this.offeredLists.set(loginId, { value: list, userId, expires: this.clock.now() + OFFERED_MS });
     }
 
     offered(loginId: number): OfferedList | null {
@@ -85,7 +86,7 @@ export class BankSessions {
 
     setMethodNames(loginId: number, userId: number, names: Map<string, string>): void {
         this.prune();
-        this.methodNames.set(loginId, { value: names, userId, expires: this.clock() + OFFERED_MS });
+        this.methodNames.set(loginId, { value: names, userId, expires: this.clock.now() + OFFERED_MS });
     }
 
     methodName(loginId: number, methodId: string): string | undefined {
@@ -99,7 +100,7 @@ export class BankSessions {
     addConsent(state: string, consent: PendingConsent): void {
         this.prune();
         for (const [k, c] of this.consents) if (c.userId === consent.userId && c.value.loginId === consent.loginId) this.consents.delete(k);
-        this.consents.set(state, { value: consent, userId: consent.userId, expires: this.clock() + CONSENT_MS });
+        this.consents.set(state, { value: consent, userId: consent.userId, expires: this.clock.now() + CONSENT_MS });
     }
 
     /** Takes the approval once, only for the user who started it; null when unknown or ran out. */
@@ -129,7 +130,7 @@ export class BankSessions {
     }
 
     private prune(): void {
-        const now = this.clock();
+        const now = this.clock.now();
         for (const map of this.maps()) for (const [k, held] of map) if (held.expires <= now) map.delete(k);
     }
 

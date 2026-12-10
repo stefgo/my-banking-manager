@@ -1,6 +1,7 @@
 import { ConnectorTransaction } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { confirmCode, createTestApp, lockAndUnlock, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { systemClock } from "./clock.js";
 import { startFakeConnector, type FakeConnector } from "./testing/fakeConnector.js";
 import { applyFetch } from "./services/fetchimport.js";
 import { fetchFrom, SyncManager } from "./services/sync.js";
@@ -754,7 +755,7 @@ describe("fetchFrom", () => {
 describe("waiting for a TAN", () => {
     it("gives up when nobody enters it, ends the operation and holds the server open no longer", async () => {
         const { ids } = await setUpAccess();
-        t.ctx.sync = new SyncManager({ vault: t.ctx.vault, notify: t.ctx.events, connectors: t.ctx.connectors }, 20, 100);
+        t.ctx.sync = new SyncManager({ vault: t.ctx.vault, notify: t.ctx.events, connectors: t.ctx.connectors, clock: systemClock }, 20, 100);
         const opId = "44444444-4444-4444-8444-444444444444";
         fc.on("accounts", () => ({ status: "approval", operationId: opId, challenge: challenge(false) }));
         fc.on("cancelOperation", () => ({ ok: true }));

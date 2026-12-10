@@ -48,7 +48,7 @@ export function linkBookedTransfers(db: Db, accountId: number): number {
  * data; a deletion counts as done once the order is gone. An order still listed after a deletion
  * may be marked for deletion only, so that stays unknown.
  */
-export function resolveOrderTransfers(db: Db, accountId: number, kind: OrderKind): number {
+export function resolveOrderTransfers(db: Db, accountId: number, kind: OrderKind, now: number): number {
     const table = kind === "standing" ? "standing_orders" : "scheduled_transfers";
     const execution = kind === "standing" ? "standing" : "date";
     const column = orderColumn[kind];
@@ -57,7 +57,7 @@ export function resolveOrderTransfers(db: Db, accountId: number, kind: OrderKind
             `SELECT tr.*, (SELECT a.name FROM accounts a WHERE a.id = tr.account_id) AS account_name FROM transfers tr
              WHERE tr.account_id = ? AND tr.execution = ? AND (tr.status = 'unknown' OR (tr.status = 'executed' AND tr.action != 'delete' AND tr.finished_at >= ?))`,
         )
-        .all(accountId, execution, new Date(Date.now() - 24 * 3600_000).toISOString()) as (TransferRow & { account_name: string | null })[];
+        .all(accountId, execution, new Date(now - 24 * 3600_000).toISOString()) as (TransferRow & { account_name: string | null })[];
     const orders = db.prepare(`SELECT * FROM ${table} WHERE account_id = ?`).all(accountId) as (StandingRow & ScheduledRow)[];
     let settled = 0;
     for (const r of rows) {
