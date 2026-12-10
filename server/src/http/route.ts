@@ -119,7 +119,7 @@ export function handle<R extends RouteDef>(
                 if (def.access === "user" || def.access === "session") {
                     session = sessionOf(ctx, request);
                     if (!session) throw new AppError("unauthorized", "signed_out", "Bitte melde dich an.");
-                    session = { ...session, idleLocked: ctx.autoLock.isSessionLocked(session) };
+                    session = { ...session, idleLocked: ctx.autoLock.lockIfIdle(session) };
                     if (session.idleLocked && def.access === "user") {
                         throw new AppError("locked", "session_locked", "Die Sitzung ist gesperrt. Bitte das Passwort eingeben.");
                     }

@@ -61,17 +61,24 @@ export class AutoLock {
         return this.deps.config.sessionIdleMinutes * 60_000;
     }
 
-    /** True when the session is locked or its idle time just ran out (it is locked then). */
-    isSessionLocked(session: Session): boolean {
-        if (session.idleLocked) return true;
+    /**
+     * Whether the idle time of the session ran out; locks nothing. The caller locks it with
+     * lockSession. Only notes the first request since start or unlock: the time counts from then.
+     */
+    idleExpired(session: Session): boolean {
         if (session.kind !== "web" || this.idleMs === 0) return false;
         const last = this.lastActive.get(session.deviceId);
         if (last === undefined) {
-            // First request since start or unlock: the time counts from now
             this.lastActive.set(session.deviceId, this.deps.clock.now());
             return false;
         }
-        if (this.deps.clock.now() - last <= this.idleMs + REPORT_INTERVAL_MS) return false;
+        return this.deps.clock.now() - last > this.idleMs + REPORT_INTERVAL_MS;
+    }
+
+    /** Locks the session when its idle time ran out; true when it is locked (before or now). */
+    lockIfIdle(session: Session): boolean {
+        if (session.idleLocked) return true;
+        if (!this.idleExpired(session)) return false;
         this.lockSession(session.deviceId);
         return true;
     }

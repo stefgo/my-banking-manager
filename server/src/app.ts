@@ -122,7 +122,7 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
                 socket.close(CLOSE_SIGNED_OUT, "signed out");
                 return;
             }
-            if (ctx.autoLock.isSessionLocked(session)) {
+            if (ctx.autoLock.lockIfIdle(session)) {
                 socket.close(CLOSE_SESSION_LOCKED, "session locked");
                 return;
             }
