@@ -75,6 +75,9 @@ Nothing inside an HTML comment is published.
   „Hier ist etwas schiefgegangen“ mit „Erneut versuchen“, während Navigation und Seitenleiste bedienbar
   bleiben. Antwortet statt des Servers ein vorgeschalteter Proxy mit einer Fehlerseite, heißt es jetzt
   „Der Server ist nicht erreichbar“ statt einer unverständlichen Meldung.
+- **Sicherheitslücke im WebSocket geschlossen:** Der Server nutzt jetzt `ws` 8.23.2. Ältere Versionen
+  ließen sich mit sehr vielen Pings dazu bringen, immer mehr Speicher zu belegen, bis der Server ausfiel
+  ([GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)).
 - **Sehr lange Umsatzlisten still gekürzt:** Passen mehr als 20.000 Umsätze zur Ansicht, etwa bei „Alle
   Konten“ über viele Jahre, zeigte die Liste nur die neuesten, ohne es zu sagen. Jetzt steht darüber, wie
   viele von wie vielen zu sehen sind und dass Zeitraum, Filter oder Suche die älteren zeigen. Summe und
