@@ -57,6 +57,10 @@ export function updateImportFormat(db: Db, id: number, input: { name?: string | 
     return getImportFormat(db, id);
 }
 
-export function deleteImportFormat(db: Db, id: number): void {
-    if (!db.prepare("DELETE FROM import_formats WHERE id = ?").run(id).changes) throw notFound("Importformat");
+/** Deletes an import format; returns its name for the log. */
+export function deleteImportFormat(db: Db, id: number): string {
+    const row = db.prepare("SELECT name FROM import_formats WHERE id = ?").get(id) as { name: string } | undefined;
+    if (!row) throw notFound("Importformat");
+    db.prepare("DELETE FROM import_formats WHERE id = ?").run(id);
+    return row.name;
 }

@@ -25,6 +25,12 @@ Nothing inside an HTML comment is published.
 
 ### Geändert
 
+- **Mehr im Protokoll:** Unter **Einstellungen → Protokoll** steht jetzt jedes Löschen, auch von Regeln,
+  Kontogruppen, Importformaten, gespeicherten Empfängern und Einträgen im Verlauf der Überweisungen. Dazu
+  kommen Umsätze, die du von Hand anlegst oder änderst, eigene Texte am Umsatz und von Hand zugewiesene
+  Kategorien, jeweils mit Konto, Tag und Betrag, ohne die Texte selbst. Einträge wie „Bankzugang angelegt“,
+  „Anmeldung beim Bankzugang hinterlegt“ und „Regeln angewendet“ erscheinen jetzt mit Namen statt als
+  interner Code.
 - **„Ausgang unbekannt“ nachvollziehbar:** Endet eine Überweisung oder ein Auftrag mit „Ausgang
   unbekannt“, schreiben Konnektor und Server jetzt eine Zeile ins Log: an welcher Stelle (etwa bei der
   Empfängerüberprüfung oder der Freigabe) und welche Rückmeldecodes die Bank geschickt hat, ohne

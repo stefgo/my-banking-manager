@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { Copy, Eye, FileUp, Link2, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
-import { isClosed, isOffline, routes } from "@mbm/shared";
+import { activityLabel, isClosed, isOffline, routes } from "@mbm/shared";
 import { SETTINGS_TABS } from "../lib/settingsTabs";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useActivity, useGroups, useImportFormats, useImports } from "../lib/queries";
@@ -319,68 +319,6 @@ function ImportFormatsPanel() {
     );
 }
 
-const ACTION_LABELS: Record<string, string> = {
-    setup: "Eingerichtet",
-    unlock: "Entsperrt",
-    lock: "Gesperrt",
-    login: "Angemeldet",
-    login_failed: "Anmeldung fehlgeschlagen",
-    reauth_failed: "Bestätigung fehlgeschlagen",
-    password_confirm_failed: "Passwortbestätigung fehlgeschlagen",
-    logout: "Abgemeldet",
-    totp_set_up: "Authenticator eingerichtet",
-    totp_changed: "Authenticator gewechselt",
-    totp_reset: "Authenticator zurückgesetzt",
-    user_created: "Benutzer angelegt",
-    user_renamed: "Benutzer umbenannt",
-    user_deleted: "Benutzer entfernt",
-    password_changed: "Passwort geändert",
-    password_set: "Passwort gesetzt",
-    password_recovered: "Passwort mit Wiederherstellungsschlüssel gesetzt",
-    recovery_key_replaced: "Wiederherstellungsschlüssel ersetzt",
-    session_locked: "Sitzung gesperrt",
-    session_unlocked: "Sitzung entsperrt",
-    device_created: "Geräte-Token erzeugt",
-    device_revoked: "Gerät abgemeldet",
-    account_created: "Konto angelegt",
-    account_deleted: "Konto gelöscht",
-    account_closed: "Konto aufgelöst",
-    account_reopened: "Konto wieder geöffnet",
-    account_detached: "Konto vom Bankzugang gelöst",
-    reconcile: "Saldo abgeglichen",
-    counter_booking: "Gegenbuchung angelegt",
-    counter_linked: "Umsätze verknüpft",
-    counter_unlinked: "Verknüpfung gelöst",
-    paid_released: "Zuordnung zur Zahlung gelöst",
-    // Settlements by hand, before "Andere Quelle" (plans/herkunft-andere-quelle.md): older entries only
-    settled: "Von Hand im Saldo ausgeglichen",
-    settled_many: "Mehrere Umsätze im Saldo ausgeglichen",
-    counter_links: "Vorhandene Umsätze verknüpft",
-    funding_source: "Herkunft einer Zahlung festgelegt",
-    funding_sources: "Herkunft mehrerer Zahlungen festgelegt",
-    funding_repayment: "Rückzahlung zugeordnet",
-    funding_refund: "Erstattung zugeordnet",
-    funding_retry: "Zuordnung verworfen",
-    funding_settings: "Einstellungen des Zuordners geändert",
-    funding_reset: "Gelerntes des Zuordners zurückgesetzt",
-    transaction_deleted: "Umsatz gelöscht",
-    transaction_restored: "Umsatz wiederhergestellt",
-    transaction_purged: "Umsatz endgültig gelöscht",
-    category_deleted: "Kategorie gelöscht",
-    import: "CSV importiert",
-    import_undone: "Import rückgängig",
-    import_removed: "Import aus Liste entfernt",
-    bank_consent_given: "Freigabe bei der Bank erteilt",
-    sync: "Abgerufen",
-    sync_failed: "Abruf fehlgeschlagen",
-    transfer_submitted: "An die Bank gesendet",
-    transfer_executed: "Von der Bank angenommen",
-    transfer_rejected: "Von der Bank abgelehnt",
-    transfer_failed: "Nicht gesendet",
-    transfer_cancelled: "Abgebrochen",
-    transfer_unknown: "Ausgang unbekannt",
-};
-
 function ActivityTab() {
     const activity = useActivity();
     const entries = activity.data ?? [];
@@ -392,7 +330,7 @@ function ActivityTab() {
                 {entries.map((e) => (
                     <div className="row-item" key={e.id}>
                         <span>
-                            <b>{ACTION_LABELS[e.action] ?? e.action}{e.target ? ` · ${e.target}` : ""}</b>
+                            <b>{activityLabel(e.action)}{e.target ? ` · ${e.target}` : ""}</b>
                             <small>{dateTime(e.createdAt)} · {e.userName ?? (e.action === "login_failed" ? "Unbekannt" : "System")}{e.details ? ` · ${e.details}` : ""}</small>
                         </span>
                         <span />

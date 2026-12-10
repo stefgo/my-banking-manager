@@ -325,12 +325,15 @@ export class TransferManager {
 
     /**
      * Removes a finished transfer from the history; the bank is not asked. A running one stays. Called
-     * by the use case, which logs it and announces it (`usecases/transfers.ts`).
+     * by the use case, which logs it and announces it (`usecases/transfers.ts`). Returns account and
+     * description for the log, as the log names a transfer when it ends.
      */
-    remove(db: Db, id: number): void {
+    remove(db: Db, id: number): { account: string | null; details: string } {
         const row = requireRow(db, id);
         if (this.runs.has(id) || RUNNING.has(row.status)) throw new AppError("conflict", "transfer_running", "Diese Überweisung läuft noch. Brich sie zuerst ab.");
+        const account = (db.prepare("SELECT name FROM accounts WHERE id = ?").get(row.account_id) as { name: string } | undefined)?.name ?? null;
         db.prepare("DELETE FROM transfers WHERE id = ?").run(id);
+        return { account, details: `${describeRow(row)} an ${row.payee_name}, ${formatCents(row.amount)}` };
     }
 
     /** Accounts the user reaches with an own login that allows transfers there. */
@@ -807,7 +810,7 @@ export class TransferManager {
         const row = requireRow(db, run.transferId);
         if (f.status === "executed" && row.action !== "delete") upsertPayee(db, row.payee_name, row.payee_iban, row.payee_bic);
         const account = (db.prepare("SELECT name FROM accounts WHERE id = ?").get(row.account_id) as { name: string } | undefined)?.name ?? null;
-        const action = { executed: "transfer_executed", rejected: "transfer_rejected", failed: "transfer_failed", cancelled: "transfer_cancelled", unknown: "transfer_unknown" }[f.status as "executed"] ?? "transfer_failed";
+        const action = ({ executed: "transfer_executed", rejected: "transfer_rejected", failed: "transfer_failed", cancelled: "transfer_cancelled", unknown: "transfer_unknown" } as const)[f.status as "executed"] ?? "transfer_failed";
         logActivity(db, { userId: run.userId, userName: run.userName, deviceId: run.deviceId }, action, account, `${describeRow(row)} an ${row.payee_name}, ${formatCents(row.amount)}`);
     }
 

@@ -12,6 +12,7 @@ export * from "./txquery.js";
 export * from "./textExtract.js";
 export * from "./ruleEngine.js";
 export * from "./events.js";
+export * from "./activity.js";
 export * from "./schemas/common.js";
 export * from "./schemas/system.js";
 export * from "./schemas/profile.js";

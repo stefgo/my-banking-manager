@@ -7,11 +7,12 @@ import type { TransferManager } from "../services/transfers.js";
 
 /** Removes a finished transfer from the history; the manager refuses a running one. */
 export function removeTransfer(c: Change, manager: Pick<TransferManager, "remove">, id: number): void {
-    manager.remove(c.db, id);
+    const { account, details } = manager.remove(c.db, id);
+    c.log("transfer_removed", account, details);
     c.touch("transfers");
 }
 
 export function deletePayee(c: Change, id: number): void {
-    payees.deletePayee(c.db, id);
+    c.log("payee_deleted", payees.deletePayee(c.db, id));
     c.touch("payees");
 }

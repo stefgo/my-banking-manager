@@ -57,6 +57,6 @@ export function updateImportFormat(c: Change, id: number, input: Parameters<type
 }
 
 export function deleteImportFormat(c: Change, id: number): void {
-    importFormats.deleteImportFormat(c.db, id);
+    c.log("import_format_deleted", importFormats.deleteImportFormat(c.db, id));
     c.touch("importFormats");
 }

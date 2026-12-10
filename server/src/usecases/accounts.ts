@@ -17,7 +17,9 @@ export function updateGroup(c: Change, id: number, input: Parameters<typeof acco
 }
 
 export function deleteGroup(c: Change, id: number): void {
+    const { name } = accounts.requireGroup(c.db, id);
     accounts.deleteGroup(c.db, id);
+    c.log("group_deleted", name);
     // What it held took its place in the rules
     c.touch("groups", "accounts", "rules");
 }

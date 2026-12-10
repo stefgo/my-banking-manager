@@ -439,7 +439,8 @@ describe("transfers", () => {
         expect(await api<{ error: string }>("DELETE", `/api/transfers/${running.id}`)).toMatchObject({ status: 409, body: { error: "transfer_running" } });
         const changed = vi.spyOn(t.ctx.events, "changed");
         expect(await api("DELETE", `/api/transfers/${done.id}`)).toMatchObject({ status: 200, body: { ok: true } });
-        expect(changed).toHaveBeenCalledWith("transfers");
+        expect(changed.mock.calls.flat()).toEqual(expect.arrayContaining(["transfers", "activity"]));
+        expect(t.vault.database.prepare("SELECT action, target FROM activity_log WHERE action = 'transfer_removed'").all()).toEqual([{ action: "transfer_removed", target: expect.any(String) }]);
         expect((await api("GET", `/api/transfers/${done.id}`)).status).toBe(404);
         expect((await api("DELETE", `/api/transfers/${done.id}`)).status).toBe(404);
         expect((await api<T[]>("GET", "/api/transfers")).body.map((x) => x.id)).toEqual([running.id]);

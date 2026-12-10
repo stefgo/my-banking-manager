@@ -73,7 +73,10 @@ export function listPayees(db: Db) {
     return { payees, suggestions: suggestions.map((s) => ({ ...s, bic: null })) };
 }
 
-export function deletePayee(db: Db, id: number): void {
-    const r = db.prepare("DELETE FROM payees WHERE id = ?").run(id);
-    if (r.changes === 0) throw notFound("Empfänger");
+/** Deletes a stored payee; returns its name for the log. */
+export function deletePayee(db: Db, id: number): string {
+    const row = db.prepare("SELECT name FROM payees WHERE id = ?").get(id) as { name: string } | undefined;
+    if (!row) throw notFound("Empfänger");
+    db.prepare("DELETE FROM payees WHERE id = ?").run(id);
+    return row.name;
 }

@@ -2,6 +2,7 @@
 
 import { formatSignedCents, type AccountScope } from "@mbm/shared";
 import { getAccount } from "../services/accounts.js";
+import { getCategory } from "../services/categories.js";
 import type { Change } from "../services/change.js";
 import * as counterlink from "../services/counterlink.js";
 import { releasePaid as releasePaidCounter } from "../services/rulepaid.js";
@@ -29,6 +30,7 @@ export function createTransaction(c: Change, accountId: number, input: tx.Manual
     c.touch("accounts", "transactions", "categories");
     const created = tx.createManual(c.db, accountId, input, c.actor.userId);
     bookingsChanged(c, [created.id]);
+    c.log("transaction_created", ...bookingLabel(c.db, created));
     return created;
 }
 
@@ -38,7 +40,9 @@ export function updateTransaction(c: Change, id: number, input: Partial<tx.Manua
     tx.updateTransaction(c.db, id, input);
     bookingsChanged(c, [id], before);
     // Read after the matcher: it may have booked or taken away a settlement of this booking
-    return tx.getTransaction(c.db, id);
+    const changed = tx.getTransaction(c.db, id);
+    c.log("transaction_changed", ...bookingLabel(c.db, changed));
+    return changed;
 }
 
 export function deleteTransaction(c: Change, id: number): void {
@@ -63,6 +67,7 @@ export function restoreTransaction(c: Change, id: number) {
 
 export function assignCategory(c: Change, ids: number[], categoryId: number | null) {
     const changed = tx.assignCategory(c.db, ids, categoryId);
+    if (changed) c.log("category_assigned", categoryId === null ? "Ohne Kategorie" : getCategory(c.db, categoryId).name, `${changed} ${changed === 1 ? "Umsatz" : "Umsätze"}`);
     c.touch("transactions", "categories");
     return { changed };
 }
@@ -73,14 +78,24 @@ export function setTransactionEdit(c: Change, id: number, field: EditField, valu
     c.touch("transactions");
     tx.setTransactionEdit(c.db, id, field, value);
     bookingsChanged(c, [id]);
-    return tx.getTransaction(c.db, id);
+    return logText(c, value === null ? "transaction_text_cleared" : "transaction_text_set", id, field);
 }
 
 export function clearTransactionEdit(c: Change, id: number, field: EditField) {
     c.touch("transactions");
     tx.clearTransactionEdit(c.db, id, field);
     bookingsChanged(c, [id]);
-    return tx.getTransaction(c.db, id);
+    return logText(c, "transaction_text_cleared", id, field);
+}
+
+const FIELD_NAMES: Record<EditField, string> = { counterparty: "Gegenseite", remittance: "Verwendungszweck" };
+
+/** Logs a text of the user's own (which field, not the text) and answers with the booking. */
+function logText(c: Change, action: "transaction_text_set" | "transaction_text_cleared", id: number, field: EditField) {
+    const t = tx.getTransaction(c.db, id);
+    const [account, details] = bookingLabel(c.db, t);
+    c.log(action, account, `${details}, ${FIELD_NAMES[field]}`);
+    return t;
 }
 
 export function createCounterBooking(c: Change, id: number, accountId: number, categoryId: number | null) {
