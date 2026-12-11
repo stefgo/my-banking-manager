@@ -1070,6 +1070,9 @@ a.mini { text-decoration: none; }
 .d-list dd .fd-line, .d-list dd .fd-links { flex-basis: 100%; }
 .fd-links { display: flex; gap: 4px 14px; flex-wrap: wrap; font-size: var(--fs-2); }
 .fd-list { display: grid; gap: 6px; }
+/* "Zu bestätigen": what the tab is for, and "Alle bestätigen" beside it */
+.fd-confirm { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.fd-confirm p { flex: 1 1 280px; margin: 0; }
 .fd-row { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--r-md); border: 1px solid var(--line-soft); }
 .fd-head { display: flex; justify-content: space-between; align-items: start; gap: 6px 16px; }
 .fd-main, .fd-source { display: grid; gap: 2px; min-width: 0; }

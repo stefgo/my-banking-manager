@@ -24,7 +24,15 @@ export const FundingCaseView = z.object({
     open: z.boolean(),
     stale: z.boolean(),
     priorOnly: z.boolean().describe("No feature had data: the start knowledge (as migration 0033)"),
-    fresh: z.enum(["new", "changed"]).nullable().describe("Decided since the user last opened the view: new, or in place of an earlier decision"),
+    fresh: z.enum(["new", "changed"]).nullable().describe("A decision of the matcher nobody confirmed yet: new, or in place of an earlier decision"),
+    madeByName: z.string().nullable().describe("The user who made the decision; null for the matcher or a removed user"),
+    confirmation: z
+        .object({
+            by: z.string().nullable().describe("Name of the user; null for a removed user"),
+            at: Timestamp,
+        })
+        .nullable()
+        .describe("Who confirmed a decision of the matcher and when; null: not confirmed, or the user's own decision"),
     createdAt: Timestamp,
     points: z.array(FundingPointView).describe("Why: the points of each feature today; empty for the user's decisions"),
     repaymentPoints: z.array(FundingPointView).describe("Why the repayment belongs to the purchase"),
@@ -48,8 +56,8 @@ export type FundingOverview = z.infer<typeof FundingOverview>;
 
 export const FundingSummaryItem = z.object({
     accountId: Id,
-    fresh: z.number().int().describe("Decided anew since the user last opened the view"),
-    changed: z.number().int().describe("Decided in place of an earlier decision since then"),
+    fresh: z.number().int().describe("Decisions of the matcher nobody confirmed yet, new ones"),
+    changed: z.number().int().describe("Decisions of the matcher nobody confirmed yet, in place of an earlier decision"),
     open: z.number().int(),
     stale: z.number().int(),
     overdue: z.number().int().describe("Credits without a repayment, older than the window of the repayment"),
@@ -101,6 +109,9 @@ export const FundingSourcesResponse = z.object({
     skipped: z.array(z.object({ id: Id, reason: FundingSkipReason })),
 });
 export type FundingSourcesResponse = z.infer<typeof FundingSourcesResponse>;
+export const FundingConfirmRequest = z.object({ ids: z.array(Id).min(1).max(5000).describe("Decisions of the matcher to confirm: active, not open, beyond the start knowledge") });
+export const FundingConfirmResponse = z.object({ confirmed: z.number().int().describe("Decisions confirmed now; those confirmed before are left as they were") });
+export type FundingConfirmResponse = z.infer<typeof FundingConfirmResponse>;
 export const FundingRepaymentRequest = z.object({ otherId: Id.nullable().describe("From a repayment: its purchase; from a purchase: its repayment. null: none") });
 export const FundingRefundRequest = z.object({ paymentId: Id.nullable().describe("The payment the refund belongs to; null: none") });
 

@@ -2,8 +2,8 @@
 // levels, what MBM books for each source, the features of "Warum?" and the hint at the account.
 // The matcher knows no bank; only these texts name what PayPal calls things.
 
-import type { FundingLevel, FundingSource, FundingSummary, FundingTask, TxFunding } from "@mbm/shared";
-import { fmt, plural } from "./format";
+import { todayIso, type FundingCaseView, type FundingLevel, type FundingSource, type FundingSummary, type FundingTask, type TxFunding } from "@mbm/shared";
+import { dateText, fmt, plural } from "./format";
 
 export const SOURCE_NAME: Record<FundingSource, string> = {
     credit: "Später bezahlen",
@@ -44,11 +44,27 @@ export const LEVEL_NAME: Record<FundingLevel, string> = { sure: "sicher", likely
 
 export const percent = (p: number): string => `${Math.round(p * 100)} %`;
 
-/** Who decided and how sure: "automatisch, sicher (97 %)", "von dir", "offen, Vorschlag möglich". */
-export function decidedText(f: Pick<TxFunding, "madeBy" | "level" | "open">, probability?: number): string {
-    if (f.madeBy === "user") return "von dir";
+/** "dir" for the signed-in user, else the name; null for a removed user. */
+const userName = (name: string | null, me: string | undefined): string | null => (name === null ? null : name === me ? "dir" : name);
+
+/**
+ * Who decided and how sure: "automatisch, sicher (97 %)", "von dir", "offen, Vorschlag möglich".
+ * `who`: the user's decision with the name of who made it ("von Ben"); without it "von dir".
+ */
+export function decidedText(f: Pick<TxFunding, "madeBy" | "level" | "open">, probability?: number, who?: { name: string | null; me: string | undefined }): string {
+    if (f.madeBy === "user") {
+        if (!who) return "von dir";
+        const name = userName(who.name, who.me);
+        return name ? `von ${name}` : "von Hand";
+    }
     const level = `${LEVEL_NAME[f.level]}${probability !== undefined ? ` (${percent(probability)})` : ""}`;
     return f.open ? `offen, Vorschlag ${level}` : `automatisch, ${level}`;
+}
+
+/** Who confirmed a decision of the matcher and when (plans/herkunft-bestaetigen.md): "bestätigt von Ben am 11.12.2026". */
+export function confirmationText(c: NonNullable<FundingCaseView["confirmation"]>, me: string | undefined): string {
+    const name = userName(c.by, me);
+    return `bestätigt${name ? ` von ${name}` : ""} am ${dateText(todayIso(new Date(c.at)))}`;
 }
 
 export const STALE_TEXT = "würde heute anders zuordnen";

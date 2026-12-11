@@ -4035,6 +4035,8 @@
         "stale": false,
         "priorOnly": false,
         "fresh": "new",
+        "madeByName": null,
+        "confirmation": null,
         "createdAt": "2026-11-20T11:00:00.000Z",
         "points": [
           {
@@ -4105,6 +4107,8 @@
         "stale": false,
         "priorOnly": true,
         "fresh": null,
+        "madeByName": null,
+        "confirmation": null,
         "createdAt": "2026-11-20T11:00:00.000Z",
         "points": [
           {
@@ -4162,6 +4166,8 @@
         "stale": false,
         "priorOnly": false,
         "fresh": null,
+        "madeByName": "Erika",
+        "confirmation": null,
         "createdAt": "2026-11-20T11:00:00.000Z",
         "points": [],
         "repaymentPoints": [],

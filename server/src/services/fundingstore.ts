@@ -36,6 +36,11 @@ export interface FundingDecision extends DecisionCase {
     features: string;
     /** How sure the matcher was, per mille. */
     confidence: number;
+    /** The user who made it; null for the matcher. */
+    userId: number | null;
+    /** Who confirmed a decision of the matcher (null also for a removed user) and when; null: not confirmed (plans/herkunft-bestaetigen.md). */
+    confirmedBy: number | null;
+    confirmedAt: string | null;
     createdAt: string;
     changedAt: string;
     /** In the order they were thrown out. */
@@ -54,6 +59,9 @@ interface DecisionRow {
     learn: number;
     features: string;
     confidence: number;
+    user_id: number | null;
+    confirmed_by: number | null;
+    confirmed_at: string | null;
     created_at: string;
     changed_at: string;
 }
@@ -83,6 +91,9 @@ export function readDecisions(db: Db, where: string, ...args: unknown[]): Fundin
                 learn: r.learn === 1,
                 features: r.features,
                 confidence: r.confidence,
+                userId: r.user_id,
+                confirmedBy: r.confirmed_by,
+                confirmedAt: r.confirmed_at,
                 createdAt: r.created_at,
                 changedAt: r.changed_at,
                 rejections: [],
@@ -142,6 +153,31 @@ export function setDecisionState(db: Db, id: number, state: DecisionState, rejec
         if ((r.part === "source") !== (r.transactionId === null)) throw new Error(`A rejection of the ${r.part} ${r.part === "source" ? "names" : "needs"} a booking.`);
         reject.run(id, r.part, r.transactionId, r.transactionId, r.transactionId);
     }
+}
+
+/** SQL over funding_decisions as `d`: a decision that can be confirmed (plans/herkunft-bestaetigen.md); the CHECK of migration 0050 holds the same. */
+export const TO_CONFIRM = "d.state = 'active' AND d.made_by = 'auto' AND d.open = 0 AND d.prior_only = 0";
+
+/**
+ * User `userId` confirms decisions `ids` of the matcher. One already confirmed stays as it was; any
+ * other that is not to confirm (gone, not active, the user's own, open, at the start knowledge)
+ * throws `notConfirmable` with its id and nothing is written. Returns how many it confirmed.
+ */
+export function confirmDecisions(db: Db, ids: readonly number[], userId: number | null, notConfirmable: (id: number) => Error, at = new Date().toISOString()): number {
+    const unique = [...new Set(ids)];
+    const ok = new Set(
+        (db.prepare(`SELECT d.id FROM funding_decisions d WHERE d.id IN (SELECT value FROM json_each(?)) AND ${TO_CONFIRM}`).all(JSON.stringify(unique)) as { id: number }[]).map((r) => r.id),
+    );
+    const bad = unique.find((id) => !ok.has(id));
+    if (bad !== undefined) throw notConfirmable(bad);
+    return db
+        .prepare("UPDATE funding_decisions SET confirmed_by = ?, confirmed_at = ? WHERE id IN (SELECT value FROM json_each(?)) AND confirmed_at IS NULL")
+        .run(userId, at, JSON.stringify(unique)).changes;
+}
+
+/** The accounts of decisions `ids`. */
+export function accountsOf(db: Db, ids: readonly number[]): number[] {
+    return (db.prepare("SELECT DISTINCT account_id AS id FROM funding_decisions WHERE id IN (SELECT value FROM json_each(?))").all(JSON.stringify([...new Set(ids)])) as { id: number }[]).map((r) => r.id);
 }
 
 /** Makes booking `entryId` the matcher's own booking of decision `decisionId` (instead of any other). */

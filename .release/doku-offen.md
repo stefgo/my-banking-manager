@@ -10,3 +10,5 @@ whether fixtures.ts or the diagrams need it. Example:
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
 - Umsätze: „Abrufen“ im Kopf nur mit eigener nutzbarer Anmeldung (guide/umsaetze.md, Abschnitt Kopf)
+- Herkunft von Zahlungen: Reiter „Zu bestätigen“, „Bestätigen“/„Alle bestätigen“, „bestätigt von … am …“; Öffnen erledigt „neu“ nicht mehr (guide/konten.md bzw. guide/umsaetze.md, Abschnitt Herkunft; Bild des Fensters, fixtures.ts: Fälle mit `fresh` und `confirmation`)
+- Datenbank: neuer Fremdschlüssel funding_decisions.confirmed_by → users (scripts/diagrams/figures.ts, npm run diagrams)

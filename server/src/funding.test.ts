@@ -10,12 +10,13 @@ import { fundingModel, resetFundingLearning } from "./services/fundingview.js";
 import { createConnection } from "./services/bankaccess.js";
 import { entryOf, readDecisions, setDecisionState, setEntry, writeCase, type FundingDecision } from "./services/fundingstore.js";
 import { outdatedFunding } from "./testing/fundingCheck.js";
-import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { confirmCode, createTestApp, setUpSignedIn, signInCreatedUser, type TestApp } from "./testing/testApp.js";
 import { setBankBalance } from "./testing/accounts.js";
 import { counterOf } from "./services/linkstore.js";
 
 let t: TestApp;
 let api: Awaited<ReturnType<typeof setUpSignedIn>>["api"];
+let annaSecret: string;
 const NOW = "2026-11-01T00:00:00Z";
 const db = () => t.vault.database;
 let account: number;
@@ -87,7 +88,7 @@ const run = () => runAccountFunding(db(), account, "2026-12-06");
 
 beforeEach(async () => {
     t = await createTestApp();
-    ({ api } = await setUpSignedIn(t));
+    ({ api, secret: annaSecret } = await setUpSignedIn(t));
     const conn = Number(
         createConnection(db(), { blz: "37050299", fintsUrl: "https://bank.example/", bankName: "Testbank" }, null).id,
     );
@@ -363,6 +364,9 @@ describe("learning", () => {
         priorOnly: false,
         stale: false,
         confidence: 1000,
+        userId: null,
+        confirmedBy: null,
+        confirmedAt: null,
         createdAt: "2026-10-01T00:00:00Z",
         changedAt: "2026-10-01T00:00:00Z",
         learn: true,
@@ -376,6 +380,13 @@ describe("learning", () => {
         ]);
         expect(fundingExamples([row({})], "2026-10-20", 30)).toEqual([]);
         expect(fundingExamples([row({})], "2026-11-02", 30).map((e) => e.weight)).toEqual([0.25, 0.25]);
+    });
+
+    it("counts a confirmed decision of the matcher fully at once", () => {
+        const confirmed = { confirmedBy: 1, confirmedAt: "2026-10-01T12:00:00Z" };
+        expect(fundingExamples([row(confirmed)], "2026-10-02", 30).map((e) => e.weight)).toEqual([1, 1]);
+        expect(fundingExamples([row({ ...confirmed, confirmedBy: null })], "2026-10-02", 30).map((e) => e.weight)).toEqual([1, 1]);
+        expect(fundingExamples([row({ ...confirmed, state: "replaced" })], "2026-10-02", 30)).toEqual([]);
     });
 
     it("learns nothing from the start knowledge, from open or stale decisions, or after a reset", () => {
@@ -407,20 +418,66 @@ describe("the API", () => {
         expect(await search("ist:herkunft-offen")).toEqual([]);
     });
 
-    it("shows the cases with why, the hint until the user looked, and the repayments without a purchase", async () => {
+    it("shows the cases with why, the hint until someone confirmed, and the repayments without a purchase", async () => {
         fetched([tx("2026-09-01", -8000, "Gartenwelt", { bankReference: "K1" }), repayment("2026-10-01", -8000, "R1"), repayment("2026-10-02", -777, "R2")]);
         const k = bankId("Gartenwelt", -8000);
         const view = await get<FundingOverview>(`/api/accounts/${account}/funding`);
         expect(view.enabled).toBe(true);
-        expect(view.cases).toEqual([expect.objectContaining({ paymentId: k, source: "credit", level: "sure", fresh: "new", madeBy: "auto" })]);
+        expect(view.cases).toEqual([expect.objectContaining({ paymentId: k, source: "credit", level: "sure", fresh: "new", madeBy: "auto", madeByName: null, confirmation: null })]);
         expect(view.cases[0]!.points.map((p) => p.key)).toEqual(expect.arrayContaining(["R", "M3", "M4", "M7"]));
         expect(view.cases[0]!.repaymentPoints.map((p) => p.key)).toEqual(["M1", "M2", "M3"]);
         expect(view.unpaired).toEqual([{ repaymentId: bankId("PayPal", -777), best: null }]);
         expect(view.bookings.map((b) => b.id).sort()).toEqual([k, bankId("PayPal", -8000), bankId("PayPal", -777)].sort());
         expect(await get<FundingSummary>("/api/funding")).toEqual([{ accountId: account, fresh: 1, changed: 0, open: 0, stale: 0, overdue: 0 }]);
-        expect((await api("POST", `/api/accounts/${account}/funding/seen`)).status).toBe(200);
+        // Looking alone confirms nothing
+        expect((await get<FundingSummary>("/api/funding"))[0]!.fresh).toBe(1);
+    });
+
+    it("keeps a decision new until any user confirms it, with who and when, for everyone", async () => {
+        fetched([tx("2026-09-01", -8000, "Gartenwelt", { bankReference: "K1" }), repayment("2026-10-01", -8000, "R1")]);
+        const anna = api;
+        const created = await anna<{ id: number }>("POST", "/api/users", { name: "Ben", password: "bens-langes-passwort", code: confirmCode(t, annaSecret) });
+        expect(created.status).toBe(200);
+        const ben = (await signInCreatedUser(t, "Ben", "bens-langes-passwort")).api;
+        const d = active()[0]!.id;
+        expect((await ben<FundingSummary>("GET", "/api/funding")).body[0]!.fresh).toBe(1);
+        const res = await ben<{ confirmed: number }>("POST", "/api/funding/confirm", { ids: [d] });
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual({ confirmed: 1 });
         expect(await get<FundingSummary>("/api/funding")).toEqual([{ accountId: account, fresh: 0, changed: 0, open: 0, stale: 0, overdue: 0 }]);
-        expect((await get<FundingOverview>(`/api/accounts/${account}/funding`)).cases[0]!.fresh).toBeNull();
+        const c = (await get<FundingOverview>(`/api/accounts/${account}/funding`)).cases[0]!;
+        expect(c.fresh).toBeNull();
+        expect(c.confirmation).toEqual({ by: "Ben", at: expect.any(String) });
+        // Once more changes nothing; the first confirmation stays
+        expect((await anna<{ confirmed: number }>("POST", "/api/funding/confirm", { ids: [d] })).body).toEqual({ confirmed: 0 });
+        expect((await get<FundingOverview>(`/api/accounts/${account}/funding`)).cases[0]!.confirmation?.by).toBe("Ben");
+        const actions = (db().prepare("SELECT action, user_name AS user FROM activity_log WHERE action = 'funding_confirmed'").all() as { action: string; user: string }[]);
+        expect(actions).toEqual([{ action: "funding_confirmed", user: "Ben" }]);
+    });
+
+    it("confirms only active decisions of the matcher that are not open, and names who decided", async () => {
+        fetched([tx("2026-10-12", -2750, "Gartenwelt", { declined: "rejected", bankReference: "A1" }), tx("2026-09-01", -8000, "Baumarkt", { bankReference: "K1" }), repayment("2026-10-01", -8000, "R1")]);
+        const k = bankId("Gartenwelt", -2750);
+        expect((await api("POST", `/api/transactions/${k}/funding/source`, { source: "debit" })).status).toBe(200);
+        const own = active().find((x) => x.payment === k)!.id;
+        const auto = active().find((x) => x.payment === bankId("Baumarkt", -8000))!.id;
+        const refused = await api<{ error: string }>("POST", "/api/funding/confirm", { ids: [auto, own] });
+        expect(refused.status).toBe(400);
+        expect(refused.body.error).toBe("not_confirmable");
+        expect(db().prepare("SELECT COUNT(*) AS n FROM funding_decisions WHERE confirmed_at IS NOT NULL").get()).toEqual({ n: 0 });
+        expect((await api("POST", "/api/funding/confirm", { ids: [999999] })).status).toBe(400);
+        const cases = (await get<FundingOverview>(`/api/accounts/${account}/funding`)).cases;
+        expect(cases.find((x) => x.decisionId === own)).toMatchObject({ madeBy: "user", madeByName: "Anna", confirmation: null, fresh: null });
+    });
+
+    it("asks again when the matcher replaces a confirmed decision", async () => {
+        fetched([tx("2026-09-01", -8000, "Gartenwelt", { bankReference: "K1" }), repayment("2026-10-01", -8000, "R1")]);
+        const d = active()[0]!.id;
+        expect((await api("POST", "/api/funding/confirm", { ids: [d] })).status).toBe(200);
+        expect((await api("POST", `/api/funding/${d}/retry`)).status).toBe(200);
+        const now = (await get<FundingOverview>(`/api/accounts/${account}/funding`)).cases;
+        expect(now.some((x) => x.decisionId === d)).toBe(false);
+        expect(now.filter((x) => x.madeBy === "auto" && !x.open && !x.priorOnly).every((x) => x.confirmation === null && x.fresh !== null)).toBe(true);
     });
 
     it("takes the corrections and logs them", async () => {

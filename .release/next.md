@@ -25,6 +25,13 @@ Nothing inside an HTML comment is published.
 
 ### Geändert
 
+- **Herkunft von Zahlungen bestätigen:** Was der Zuordner ohne dich zugeordnet hat, bleibt „neu“ oder
+  „geändert“, bis es jemand bestätigt. Das Fenster **Herkunft von Zahlungen** zeigt diese Fälle im neuen
+  Reiter **Zu bestätigen**, mit „Bestätigen“ je Fall und „Alle bestätigen“. Bestätigt ist für alle Benutzer,
+  egal wer bestätigt hat. Am Fall steht, wer ihn bestätigt hat und wann, bei eigenen Festlegungen, wer sie
+  getroffen hat. Eine bestätigte Zuordnung zählt beim Lernen wie eine eigene. Bisher verschwand „neu“
+  schon beim Öffnen des Fensters, und zwar nur für dich. Nach dem Update stehen alle bisherigen
+  automatischen Zuordnungen einmal unter **Zu bestätigen**.
 - **„Abrufen“ nur mit eigener Anmeldung:** Der Kopf der Umsätze zeigt „Abrufen“ nur noch, wenn du für das Konto
   eine nutzbare eigene Bank-Anmeldung hast; bei einer Gruppe oder Auswahl, wenn mindestens ein Konto darin so
   abrufbar ist. Bisher erschien der Button auch ohne Anmeldung und führte nur zu einem Hinweis.

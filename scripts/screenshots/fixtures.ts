@@ -621,6 +621,8 @@ export function fundingOverview(accountId: number): FundingOverview {
         stale: false,
         priorOnly: d.priorOnly,
         fresh: d.fresh,
+        madeByName: d.madeBy === "user" ? me.name : null,
+        confirmation: null,
         createdAt: at(d.payment?.bookingDate ?? TODAY, "09:29:12"),
         points: d.points,
         repaymentPoints: d.repaymentPoints,

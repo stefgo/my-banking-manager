@@ -459,7 +459,6 @@ const ANSWERS: Partial<Record<keyof typeof routes, Answer>> = {
     fundingSummary: () => fx.fundingSummary,
     reconciliation: (r) => fx.reconciliation(Number(r.params.id)),
     funding: (r) => fx.fundingOverview(Number(r.params.id)),
-    fundingSeen: () => OK,
     fundingSettings: () => fx.fundingSettings,
     fundingModel: () => fx.fundingModel,
     fundingCandidates: (r) => fx.fundingCandidates(Number(r.params.id)),
