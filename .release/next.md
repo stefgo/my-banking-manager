@@ -79,7 +79,9 @@ Nothing inside an HTML comment is published.
   schmalen Kopf als Karte: Symbol, Titel und rechts die Aktionen der Seite.
 - **Knöpfe in Fenstern:** Alle Fenster ordnen ihre Knöpfe gleich: „Zurück“ und Nebenaktionen links,
   „Abbrechen“ und der Hauptknopf rechts, der Hauptknopf zuletzt. Die Schrittanzeige steht immer mittig.
-- **Einstellungen:** Die Reiter sind ein Umschalter wie an anderen Stellen. Unter **Konten** ruft je ein
+- **Einstellungen:** Die Bereiche stehen links in drei Gruppen: Daten, Ich und Verwaltung; in schmalen
+  Fenstern und auf dem Handy wählst du sie oben unter „Bereich“. Die Seitenleiste hat unten einen festen
+  Eintrag **Einstellungen** (Kürzel G E), die schmale Symbolspalte ein Zahnrad. Unter **Konten** ruft je ein
   Symbol den ganzen Bankzugang, ein einzelnes Konto oder die Kontenliste der Bank ab. Die übrigen Aktionen
   liegen im „…“-Menü des Bankzugangs (PIN ändern, Neu einrichten, Freigaben, Anmeldung oder Bankzugang
   entfernen) und jedes Kontos; die Knopfleiste unten entfällt. Sichtbare Knöpfe erscheinen nur, wenn etwas zu
@@ -95,6 +97,13 @@ Nothing inside an HTML comment is published.
   unter **Aufträge** und auf der Karte „Demnächst“.
 - **Verlaufskurve:** Die Linie am heutigen Tag heißt „Heute“, die Fläche der Prognose ist blasser als die des
   Verlaufs.
+- **Umsätze auf dem Handy kompakter:** Der Kopf zeigt Symbol, Name und Saldo in einer Zeile, darunter klein
+  IBAN, Bank und „davon vorgemerkt“; den letzten Abruf siehst du auf dem Handy unter **Einstellungen →
+  Bankzugänge**. „Verlauf“ und „Infos“ liegen im „…“-Menü. Die Filter stehen in einer Zeile, die du seitlich
+  wischst. So steht die erste Buchung schon in der oberen Hälfte des Bildschirms.
+- **Zwei Suchen, klar benannt:** Das Suchfeld der Seitenleiste und die Palette (⌘K) heißen „Suchen oder
+  springen …“ und finden Konten, Kategorien, Umsätze und Befehle. Das Suchfeld über den Umsätzen sucht nur in
+  dieser Liste und sagt das in seinem Tipp.
 
 ### Behoben
 

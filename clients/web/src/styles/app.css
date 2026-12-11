@@ -279,6 +279,8 @@ body.resizing { cursor: col-resize; user-select: none; }
 .drop-before::before { content: ""; position: absolute; left: 6px; right: 6px; top: -1px; height: 2px; border-radius: var(--r-mark); background: var(--iris); }
 .move-anchor { display: inline-block; width: 0; height: 0; }
 .sb-foot { display: flex; align-items: center; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+.sb-settings { padding-top: 10px; border-top: 1px solid var(--line-soft); }
+.sb-settings + .sb-foot { border-top: 0; padding-top: 4px; }
 /*
  * Low windows: logo, search, navigation and foot would leave the trees no room. Then the whole
  * sidebar scrolls as one and the foot stays at the bottom; the symbol column scrolls as well.
@@ -569,6 +571,8 @@ button.av:hover { box-shadow: inset 0 0 0 1px var(--c); }
 .acc-ic { width: 30px; height: 30px; border-radius: var(--r-sm); display: grid; place-items: center; background: var(--surface-3); color: var(--muted); flex: none; }
 .iban-line { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-family: var(--font-mono); font-size: var(--fs-2); flex-wrap: wrap; }
 .iban-line .link { color: inherit; font: inherit; }
+/* The same line without an account number ("4 Konten", "Offline-Konto"): no monospace */
+.iban-line.plain { font-family: inherit; }
 .bank-line { color: var(--muted); font-size: var(--fs-3); margin-top: 1px; }
 .copy { border: 0; background: transparent; color: var(--faint); padding: 4px; border-radius: var(--r-xs); display: grid; }
 .copy:hover { color: var(--fg); background: var(--surface-2); }
@@ -866,6 +870,33 @@ a.mini { text-decoration: none; }
 .ctx-top[data-stacked] { position: relative; grid-template: none / minmax(0, 1fr); gap: 10px; }
 .ctx-top[data-stacked] > .ctx-ic { position: absolute; top: 0; left: 0; visibility: hidden; }
 .ctx-top[data-stacked] .ctx-fig { grid-area: auto; text-align: left; }
+/*
+ * Phone: one row with symbol, name and figure, the details (IBAN, bank, "davon vorgemerkt", last fetch)
+ * small below it. Title and figure give their parts to the grid of the head; this wins over the stacked layout.
+ */
+@media (max-width: 640px) {
+    .ctx { padding: 12px 16px; }
+    .ctx-top, .ctx-top[data-stacked] { position: static; grid-template: none / 36px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; align-items: center; }
+    .ctx-top > .ctx-ic, .ctx-top[data-stacked] > .ctx-ic { position: static; visibility: visible; grid-area: 1 / 1; width: 36px; height: 36px; border-radius: var(--r-sm); }
+    .ctx-ic svg { width: 18px; height: 18px; }
+    .ctx-title, .ctx-fig, .ctx-top[data-stacked] .ctx-fig { display: contents; }
+    /* Kind and "Kontostand" go without saying; a balance on a past day keeps its date, small below */
+    .ctx-title .label, .ctx-fig .label:not(.lead) { display: none; }
+    .ctx-title h1 { grid-area: 1 / 2; margin: 0; font-size: var(--fs-6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ctx-fig b { grid-area: 1 / 3; margin: 0; font-size: var(--fs-6); font-weight: 500; letter-spacing: -0.01em; text-align: right; }
+    .ctx-title p, .ctx-fig small, .ctx-fig .label.lead { grid-column: 2 / -1; margin: 0; font-size: var(--fs-1); line-height: 1.45; color: var(--muted); }
+    .ctx-fig .label.lead { letter-spacing: 0; text-transform: none; font-weight: 400; }
+    .ctx-top:not([data-stacked]) .iban-line, .ctx-top .iban-line { white-space: normal; flex-wrap: wrap; }
+    /* The last fetch costs a line above the bookings; Einstellungen → Bankzugänge shows it per login */
+    .ctx-fig .fetched { display: none; }
+    .ctx-actions { margin-top: 10px; flex-wrap: nowrap; }
+    .ctx-actions > .btn { flex: none; }
+    /* The filters in one row that scrolls sideways, the pin at its end */
+    .toolbar { gap: 8px; }
+    .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; scroll-padding-inline: 16px; }
+    .filters::-webkit-scrollbar { display: none; }
+    .filters > * { flex: none; }
+}
 
 /* Head of the transaction list (usePeekHead): it sticks so far up that only its last
    --ctx-peek pixels stay below search and filters, covered by a slim bar. Hovering, focus, an open menu or
@@ -1503,8 +1534,8 @@ button.ctx-ic:hover, button.ctx-ic:focus-visible { box-shadow: inset 0 0 0 1.5px
     .wb-field { grid-template-columns: 112px minmax(0, 1fr); }
     .wb-field small { grid-column: 2; margin-top: -6px; }
     .wb-refmatch { margin-left: 122px; }
-    .rv-filter, .settings-nav { flex-wrap: nowrap; justify-self: stretch; overflow-x: auto; scrollbar-width: none; }
-    .rv-filter button, .settings-nav button { flex: none; }
+    .rv-filter { flex-wrap: nowrap; justify-self: stretch; overflow-x: auto; scrollbar-width: none; }
+    .rv-filter button { flex: none; }
     .imp-toolbar > .field { width: 100%; }
     .imp-save { flex-basis: 100%; justify-content: flex-start; }
     .imp-save .hint { justify-content: flex-start; }
@@ -1605,7 +1636,28 @@ body { margin: 0; }
 }
 .card-tools { display: flex; gap: 4px; align-items: center; }
 .card-ph { display: grid; gap: 6px; color: var(--muted); font-size: var(--fs-3); }
-.settings-nav { justify-self: start; max-width: 100%; }
+/*
+ * Settings: wide enough (about 1024 px of window with the sidebar), a list in groups on the left;
+ * narrower, the same groups in a field above the content.
+ */
+.settings-wrap { container-type: inline-size; min-width: 0; }
+.settings-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--main-gap); align-items: start; }
+.settings-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--main-gap); min-width: 0; }
+.settings-side { display: none; }
+.settings-pick .select { width: min(100%, 280px); }
+@container (min-width: 680px) {
+    .settings-layout { grid-template-columns: 168px minmax(0, 1fr); }
+    .settings-pick { display: none; }
+    .settings-side { display: grid; gap: 18px; position: sticky; top: calc(var(--stick-top, 0px) + 16px); }
+}
+.settings-group { display: grid; gap: 1px; }
+.settings-group-h { padding: 0 10px 4px; font-size: var(--fs-1); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
+.settings-group button {
+    display: flex; align-items: center; height: 34px; padding: 0 10px; border: 0; border-radius: var(--r-sm);
+    background: transparent; color: var(--muted); font: inherit; font-weight: 500; text-align: left; cursor: pointer;
+}
+.settings-group button:hover { background: var(--hover); color: var(--fg); }
+.settings-group button[aria-current="page"] { background: var(--hover); color: var(--fg); box-shadow: inset 2px 0 0 var(--iris); }
 /* Versions of server and connector, below every settings tab */
 .row-list { display: grid; }
 .row-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 2px; border-top: 1px solid var(--line-soft); }

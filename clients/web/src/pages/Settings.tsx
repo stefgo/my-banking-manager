@@ -2,7 +2,7 @@ import { useState } from "react";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { Copy, Eye, FileUp, Link2, Pencil, Plus, Settings as SettingsIcon, Trash2, Undo2 } from "lucide-react";
 import { activityLabel, isClosed, isOffline, routes } from "@mbm/shared";
-import { SETTINGS_TABS } from "../lib/settingsTabs";
+import { SETTINGS_GROUPS, type SettingsTab } from "../lib/settingsTabs";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useActivity, useGroups, useImportFormats, useImports } from "../lib/queries";
 import { useVersions, versionsText } from "../lib/versions";
@@ -25,6 +25,7 @@ import { LinksTab } from "./settings/LinksTab";
 import { VersionsTab } from "./settings/VersionsTab";
 import { NewUserDialog, UsersTab } from "./settings/UsersTab";
 import { PageHead } from "../components/PageHead";
+import { Select } from "../components/Select";
 
 const route = getRouteApi("/settings");
 
@@ -32,6 +33,7 @@ export function SettingsPage() {
     const { tab = "accounts" } = route.useSearch();
     const navigate = useNavigate();
     const [addingUser, setAddingUser] = useState(false);
+    const go = (id: SettingsTab) => void navigate({ to: "/settings", search: id === "accounts" ? {} : { tab: id } });
     return (
         <>
             <PageHead icon={SettingsIcon} title="Einstellungen">
@@ -67,23 +69,38 @@ export function SettingsPage() {
                     </button>
                 )}
             </PageHead>
-            <nav className="seg settings-nav" aria-label="Bereiche">
-                {SETTINGS_TABS.map((t) => (
-                    <button key={t.id} aria-current={tab === t.id ? "page" : undefined} onClick={() => void navigate({ to: "/settings", search: t.id === "accounts" ? {} : { tab: t.id } })}>
-                        {t.label}
-                    </button>
-                ))}
-            </nav>
-            {tab === "accounts" && <AccountsTab />}
-            {tab === "rules" && <RulesTab />}
-            {tab === "imports" && <ImportsTab />}
-            {tab === "links" && <LinksTab />}
-            {tab === "deleted" && <DeletedTab />}
-            {tab === "profile" && <ProfileTab />}
-            {tab === "users" && <UsersTab />}
-            {tab === "system" && <SystemTab />}
-            {tab === "activity" && <ActivityTab />}
-            {tab === "versions" && <VersionsTab />}
+            {/* Wide: a list in groups beside the content; narrow: the same groups in a field above it (CSS picks one) */}
+            <div className="settings-wrap">
+                <div className="settings-layout">
+                    <nav className="settings-side" aria-label="Bereiche">
+                        {SETTINGS_GROUPS.map((g) => (
+                            <div key={g.id} className="settings-group" role="group" aria-label={g.label}>
+                                <span className="settings-group-h" aria-hidden>{g.label}</span>
+                                {g.tabs.map((t) => (
+                                    <button key={t.id} type="button" aria-current={tab === t.id ? "page" : undefined} onClick={() => go(t.id)}>
+                                        {t.label}
+                                    </button>
+                                ))}
+                            </div>
+                        ))}
+                    </nav>
+                    <div className="settings-pick">
+                        <Select ariaLabel="Bereich" value={tab} options={SETTINGS_GROUPS.map((g) => ({ group: g.label, options: g.tabs.map((t) => ({ value: t.id, label: t.label })) }))} onChange={go} />
+                    </div>
+                    <div className="settings-body">
+                        {tab === "accounts" && <AccountsTab />}
+                        {tab === "rules" && <RulesTab />}
+                        {tab === "imports" && <ImportsTab />}
+                        {tab === "links" && <LinksTab />}
+                        {tab === "deleted" && <DeletedTab />}
+                        {tab === "profile" && <ProfileTab />}
+                        {tab === "users" && <UsersTab />}
+                        {tab === "system" && <SystemTab />}
+                        {tab === "activity" && <ActivityTab />}
+                        {tab === "versions" && <VersionsTab />}
+                    </div>
+                </div>
+            </div>
             {addingUser && <NewUserDialog onClose={() => setAddingUser(false)} />}
         </>
     );

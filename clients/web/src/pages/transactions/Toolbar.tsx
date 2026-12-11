@@ -46,30 +46,33 @@ export function SearchField({ q, onType, onReplace, error }: { q: string; onType
         <>
             <label className="search">
                 <Ic icon={Search} />
-                <input
-                    id="q"
-                    type="search"
-                    placeholder="Gegenseite, Verwendungszweck, IBAN, Betrag oder Kategorie"
-                    value={q}
-                    autoComplete="off"
-                    spellCheck={false}
-                    aria-label="Umsätze durchsuchen"
-                    aria-invalid={error !== null}
-                    aria-describedby={error === null ? undefined : "q-error"}
-                    ref={qRef}
-                    {...hints.inputProps}
-                    onChange={(e) => {
-                        onType(e.target.value);
-                        hints.onInput();
-                    }}
-                    onKeyDown={(e) => {
-                        if (hints.onKeyDown(e)) return;
-                        // Esc: the suggestions close first, then the field is cleared, then left
-                        if (e.key !== "Escape") return;
-                        if (q) onReplace("");
-                        else e.currentTarget.blur();
-                    }}
-                />
+                {/* Hover only: on focus the tip would cover the suggestions while typing */}
+                <Tip label="Nur in dieser Liste" keys="search" side="bottom" onFocus={(e) => e.preventDefault()}>
+                    <input
+                        id="q"
+                        type="search"
+                        placeholder="Gegenseite, Verwendungszweck, IBAN, Betrag oder Kategorie"
+                        value={q}
+                        autoComplete="off"
+                        spellCheck={false}
+                        aria-label="Umsätze durchsuchen"
+                        aria-invalid={error !== null}
+                        aria-describedby={error === null ? undefined : "q-error"}
+                        ref={qRef}
+                        {...hints.inputProps}
+                        onChange={(e) => {
+                            onType(e.target.value);
+                            hints.onInput();
+                        }}
+                        onKeyDown={(e) => {
+                            if (hints.onKeyDown(e)) return;
+                            // Esc: the suggestions close first, then the field is cleared, then left
+                            if (e.key !== "Escape") return;
+                            if (q) onReplace("");
+                            else e.currentTarget.blur();
+                        }}
+                    />
+                </Tip>
                 {q && (
                     <Tip label="Suche leeren" keys={["Esc"]}>
                         <button

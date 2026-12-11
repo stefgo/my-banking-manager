@@ -155,7 +155,7 @@ function Palette() {
                         <Command label="Befehlspalette" loop>
                             <div className="pal-in">
                                 <Ic icon={Search} />
-                                <Command.Input autoFocus placeholder="Suchen oder Befehl eingeben …" value={q} onValueChange={setQ} />
+                                <Command.Input autoFocus placeholder="Suchen oder springen …" value={q} onValueChange={setQ} />
                                 <Kbd>Esc</Kbd>
                             </div>
                             <Command.List className="pal-list">

@@ -64,12 +64,17 @@ export function Sidebar({ me, collapsed }: { me: Me; collapsed: boolean }) {
                             </Tip>
                         ))}
                     </nav>
-                    <Tip label="Konten, Umsätze und Befehle suchen" keys="palette" side="right">
-                        <button type="button" className="rail-btn rail-search" onClick={() => ui.open({ kind: "palette" })} aria-label="Suchen">
+                    <Tip label="Konten, Kategorien, Umsätze und Befehle" keys="palette" side="right">
+                        <button type="button" className="rail-btn rail-search" onClick={() => ui.open({ kind: "palette" })} aria-label="Suchen oder springen">
                             <Ic icon={Search} size={17} />
                         </button>
                     </Tip>
                     <div className="rail-foot">
+                        <Tip label="Einstellungen" keys="goSettings" side="right">
+                            <Link to="/settings" className="rail-btn" aria-label="Einstellungen" aria-current={path === "/settings" ? "page" : undefined}>
+                                <Ic icon={Settings} size={17} />
+                            </Link>
+                        </Tip>
                         <SyncAllButton className="rail-btn" size={17} side="right" />
                         <PrivacyButton privacy={privacy} className="rail-btn" side="right" />
                         <UserMenu me={me} compact />
@@ -120,6 +125,15 @@ export function Sidebar({ me, collapsed }: { me: Me; collapsed: boolean }) {
                 )}
             </div>
 
+            {/* Always at hand, above the user; the user menu keeps its entry as well */}
+            <nav className="nav sb-settings" aria-label="Einstellungen">
+                <Link to="/settings" aria-current={path === "/settings" ? "page" : undefined}>
+                    <Ic icon={Settings} />
+                    <span>Einstellungen</span>
+                    <span className="kbd">{keyText("goSettings")}</span>
+                </Link>
+            </nav>
+
             <div className="sb-foot">
                 <UserMenu me={me} />
                 <SyncAllButton className="icon-btn" size={16} />
@@ -164,13 +178,16 @@ function SidebarToggle({ collapsed }: { collapsed: boolean }) {
     );
 }
 
+/** Opens the palette: it finds accounts, categories, transactions and commands everywhere, unlike the search of a list. */
 function SearchButton() {
     return (
-        <button type="button" className="sb-search" onClick={() => ui.open({ kind: "palette" })} title="Konten, Umsätze und Befehle suchen">
-            <Ic icon={Search} size={15} />
-            <span>Suchen …</span>
-            <span className="kbd">{keyText("palette").replace(" ", "")}</span>
-        </button>
+        <Tip label="Konten, Kategorien, Umsätze und Befehle" side="right">
+            <button type="button" className="sb-search" onClick={() => ui.open({ kind: "palette" })}>
+                <Ic icon={Search} size={15} />
+                <span>Suchen oder springen …</span>
+                <span className="kbd">{keyText("palette").replace(" ", "")}</span>
+            </button>
+        </Tip>
     );
 }
 

@@ -39,7 +39,8 @@ function Items({ M, items, onSelected }: { M: typeof ContextMenu | typeof Dropdo
                         className={it.danger ? "danger" : ""}
                         disabled={it.disabled}
                         onSelect={() => {
-                            onSelected();
+                            // A switch (Verlauf, Infos) opens nothing: the focus goes back to the trigger
+                            if (it.checked === undefined) onSelected();
                             setTimeout(() => it.run?.(), 0);
                         }}
                     >

@@ -199,8 +199,8 @@ function Topbar({ path, privacy }: { path: string; privacy: boolean }) {
                 <Mark size={17} />
             </Link>
             <span className="t-title">{ROUTE_TITLES[path] ?? ""}</span>
-            <Tip label="Konten, Umsätze und Befehle suchen" keys="palette" side="bottom">
-                <button className="icon-btn" onClick={() => ui.open({ kind: "palette" })} aria-label="Suchen">
+            <Tip label="Konten, Kategorien, Umsätze und Befehle" keys="palette" side="bottom">
+                <button className="icon-btn" onClick={() => ui.open({ kind: "palette" })} aria-label="Suchen oder springen">
                     <Ic icon={Search} size={17} />
                 </button>
             </Tip>
