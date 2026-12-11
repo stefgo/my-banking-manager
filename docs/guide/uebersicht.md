@@ -11,10 +11,10 @@ zusammenstellt.
 
 | Karte | Zeigt |
 |---|---|
-| **Saldo mit Verlauf** | Saldo eines Kontos, einer Gruppe, einer [Auswahl](#konten-einer-karte) oder aller Konten, die Änderung seit Monatsbeginn und den Verlauf über 30 oder 90 Tage, bis zum letzten Umsatz, auch wenn die Bank ihn erst für morgen bucht. Die gestrichelte Linie ist die Vorschau aus den Dauer- und Terminaufträgen; sie beginnt, wo der Verlauf endet. |
+| **Saldo mit Verlauf** | Saldo eines Kontos, einer Gruppe, einer [Auswahl](#konten-einer-karte) oder aller Konten, die Änderung seit Monatsbeginn und den Verlauf über 30 oder 90 Tage, bis zum letzten Umsatz, auch wenn die Bank ihn erst für morgen bucht. Die gestrichelte Linie ist die Vorschau aus den Dauer- und Terminaufträgen; sie beginnt, wo der Verlauf endet. Eine Linie „Heute“ markiert den heutigen Tag, die Fläche der Vorschau ist blasser als die des Verlaufs. |
 | **Kontogruppen** | Die Kontogruppen mit ihren Summen, bis zu vier Ebenen tief, ohne die einzelnen Konten |
 | **Letzte Umsätze** | Die neuesten Umsätze, auf Wunsch nur eines Kontos, einer Kategorie oder nur vorgemerkte. Ein Klick öffnet die Details; sie schließen sich, sobald der Umsatz nicht mehr in der Karte steht. |
-| **Eingänge und Ausgaben** | Summen im Monat, Vormonat oder in 30 bzw. 90 Tagen, ohne Umbuchungen zwischen eigenen Konten und ohne [zurückgegebene Lastschriften](umsaetze.md#details-eines-umsatzes). Ein Klick auf einen Betrag oder auf **Umsätze** zeigt, was darin steckt. |
+| **Eingänge und Ausgaben** | Summen im Monat, Vormonat oder in 30 bzw. 90 Tagen, ohne Umbuchungen zwischen eigenen Konten und ohne [zurückgegebene Lastschriften](umsaetze.md#details-eines-umsatzes). Ein Klick auf einen Betrag oder auf den Verweis unten, etwa **Umsätze des Monats** oder **Umsätze der 30 Tage**, zeigt, was darin steckt. |
 | **Demnächst** | Die nächsten Termine der Dauer- und Terminaufträge |
 | **Kategorie im Monat** | Die Summe einer Kategorie im gewählten Zeitraum, ohne zurückgegebene Lastschriften. Ein Klick darauf zeigt die Umsätze der Kategorie in diesem Zeitraum. |
 | **Termine** | Die kommenden [Termine](konten.md#konten-ordnen) aus den Infos der Konten und Kontogruppen, standardmäßig die nächsten 90 Tage. Für eine Gruppe zählen auch ihre Untergruppen und deren Konten, aufgelöste Konten nicht. Ein Klick auf einen Termin zeigt die Umsätze des Kontos oder der Gruppe mit aufgeklappten Infos. |
@@ -59,8 +59,15 @@ Breite und Höhe. „Standard wiederherstellen“ setzt die Übersicht zurück.
 
 ## Beträge ausblenden
 
-Das Auge unten links (oder ++h++) blendet alle Beträge aus, praktisch, wenn jemand mitschaut. Unter
+Das Auge unten links neben deinem Namen (oder ++h++) blendet alle Beträge aus, praktisch, wenn jemand mitschaut. Unter
 *Einstellungen → Profil* kannst du einstellen, dass MBM immer mit ausgeblendeten Beträgen startet.
+
+## Seitenleiste
+
+Die Seitenleiste führt zu Übersicht, Umsätzen, Überweisen und Aufträgen. Darunter stehen das Suchfeld
+**Suchen oder springen …** (++cmd+k++), der Konten- und der Kategorienbaum, unten der feste Eintrag
+[Einstellungen](einstellungen.md) und dein Name mit Abrufen und dem Auge. ++cmd+b++ klappt sie zur
+schmalen Symbolspalte ein.
 
 ## Am Handy
 
@@ -70,12 +77,15 @@ Das Auge unten links (oder ++h++) blendet alle Beträge aus, praktisch, wenn jem
 
 ## Tastenkürzel
 
-++question++ zeigt alle Tastenkürzel. Die wichtigsten:
+++question++ zeigt alle Tastenkürzel. Knöpfe, die nur ein Symbol zeigen, erklären sich mit einem Tipp,
+wenn du mit der Maus darauf zeigst oder sie mit der Tastatur ansteuerst; gibt es ein Kürzel dafür, steht
+es im Tipp. Schließt du ein Fenster, etwa die Suche oder die Tastenkürzel, steht der Fokus wieder dort,
+von wo aus du es geöffnet hast. Die wichtigsten Kürzel:
 
 | Kürzel | Wirkung |
 |---|---|
-| ++cmd+k++ | Befehlspalette: Konten, Kategorien, Seiten und Aktionen suchen |
-| ++slash++ | Umsätze durchsuchen |
+| ++cmd+k++ | **Suchen oder springen …**: Konten, Kategorien, Umsätze und Befehle finden, wie das gleichnamige Suchfeld der Seitenleiste |
+| ++slash++ | Ins Suchfeld über den Umsätzen; es sucht nur in dieser Liste |
 | ++g++ dann ++o++ / ++u++ / ++a++ / ++r++ / ++e++ | Zur Übersicht, zu den Umsätzen, Aufträgen, Regeln, Einstellungen |
 | ++n++ | Neue Überweisung |
 | ++b++ | Buchung in einem Offline-Konto erfassen |

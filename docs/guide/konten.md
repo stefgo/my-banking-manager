@@ -28,6 +28,16 @@ und andere Banken ohne FinTS richtest du [über PSD2](#bank-über-psd2) ein.
 Danach stehen die Konten im Kontenbaum. Konten, die MBM noch nicht übernehmen kann (etwa ein
 Depot), stehen unter „Weitere Konten bei der Bank“.
 
+Unter **Einstellungen → Konten** steht jeder Bankzugang als Karte: deine Anmeldung mit Status und
+wann du zuletzt abgerufen hast, die Anmeldungen der anderen Benutzer und die Konten. Alles, was abruft,
+ist ein Symbol in einer Spalte: im Kopf der Karte für den ganzen Bankzugang, in der Zeile eines Kontos
+für dieses Konto und bei „Weitere Konten bei der Bank“ für die **Kontenliste** der Bank
+(„Kontenliste abrufen“). Die übrigen Aktionen liegen im Menü „…“ im Kopf der Karte, bei FinTS **PIN
+ändern** und **Neu einrichten …**, bei PSD2 die [Freigaben](#freigabe-erneuern) und die Zugangsdaten,
+dazu **Eigene Anmeldung entfernen** und **Bankzugang entfernen**. Jedes Konto hat sein eigenes Menü
+„…“. Ein Knopf erscheint nur, wenn etwas zu tun ist, etwa „Anmeldung hinzufügen“ oder „Freigabe
+erneuern“.
+
 ![Einstellungen, Konten: Status, Bankzugang mit Anmeldungen und Konten, Offline-Konten](../assets/screenshots/einstellungen-konten-dark.png)
 
 *Einstellungen → Konten: Status der Kontoabfrage, der Bankzugang mit den Anmeldungen der Benutzer und seinen Konten, darunter die Offline-Konten.*
@@ -97,8 +107,8 @@ eigene Anwendung und Freigabe ein.
 
 Eine Freigabe umfasst die Konten, die du bei der Anmeldung freigibst. Bei PayPal ist das genau das
 Konto, mit dem du dich anmeldest. Für ein **zweites PayPal-Konto** verknüpfst du es zuerst in deiner
-Anwendung bei Enable Banking („Activate by linking accounts“) und wählst dann in MBM beim Bankzugang
-**Weiteres Konto freigeben**. Auf der Freigabeseite meldest du dich mit dem zweiten Konto an; danach
+Anwendung bei Enable Banking („Activate by linking accounts“) und wählst dann in MBM im Menü „…“ des Bankzugangs
+**Weiteres Konto freigeben …**. Auf der Freigabeseite meldest du dich mit dem zweiten Konto an; danach
 übernimmst du es. Wählst du unter „Konto hinzufügen → Bank über PSD2“ eine Bank, die du schon
 eingerichtet hast, führt MBM dich ebenso zur weiteren Freigabe.
 
@@ -111,8 +121,9 @@ dieses Konto, sagt es dir und holt die übrigen trotzdem.
 Eine Freigabe gilt höchstens so lange, wie die Bank erlaubt, bei PayPal **180 Tage**. Unter
 Einstellungen → Konten steht beim Bankzugang „Freigabe bis …“. Zwei Wochen vor dem Ende weist MBM
 darauf hin. Ist die Freigabe abgelaufen oder hast du sie bei der Bank widerrufen, steht dort
-„Freigabe bei der Bank nötig“. **Freigabe erneuern** (beim Bankzugang oder im Abruf) wiederholt nur
-Schritt 4; Konten und Umsätze bleiben.
+„Freigabe bei der Bank nötig“. **Freigabe erneuern** wiederholt nur Schritt 4; Konten und Umsätze
+bleiben. Als Knopf steht es beim Bankzugang, sobald die Freigabe bald endet, sonst im Menü „…“ des
+Bankzugangs und im Abruf.
 
 Hast du mehrere Konten bei der Bank freigegeben, meldest du dich beim Erneuern mit dem Konto an,
 dessen Freigabe abläuft; MBM nennt es beim Hinweis. Die neue Freigabe ersetzt nur die alte dieses
@@ -147,8 +158,8 @@ Guthaben nicht reicht. Diese Buchung fehlt in dem, was PayPal über PSD2 schickt
 sie aber: als Lastschrift von PayPal im Girokonto oder als Belastung `PAYPAL *…` auf der Karte. MBM
 bucht nur, was sich so belegen lässt. Es rechnet nichts aus dem Saldo nach.
 
-Dafür gibt es unter **Einstellungen → Konten** bei jedem PayPal-Konto den Knopf **Regeln für PayPal
-…**. Nach dem Übernehmen eines PayPal-Kontos öffnet sich derselbe Dialog von selbst.
+Dafür gibt es unter **Einstellungen → Konten** im Menü „…“ jedes PayPal-Kontos den Eintrag **Regeln für
+PayPal …**. Nach dem Übernehmen eines PayPal-Kontos öffnet sich derselbe Dialog von selbst.
 
 ![Der Dialog „Regeln für PayPal“ mit den drei Vorlagen](../assets/screenshots/einstellungen-paypal-regeln-dark.png)
 
@@ -321,7 +332,8 @@ Geld, das es auf dem Konto nie gab, und der Abgleich meldet „nicht belegt“.
 
 ![Der Dialog „Herkunft festlegen“ mit „Andere Quelle“](../assets/screenshots/herkunft-festlegen-dark.png)
 
-- **Herkunft festlegen …** steht in den Details einer Zahlung, über die MBM noch nicht entschieden hat;
+- **Herkunft festlegen …** steht unter **Weitere** in den Details einer Zahlung, über die MBM noch nicht
+  entschieden hat;
   sonst heißt es „Herkunft ändern …“ in der Zeile **Herkunft**, bei einem offenen Fall „Herkunft
   festlegen …“. Was MBM vorschlägt, ist im Dialog vorausgewählt und als „Vorschlag“ markiert, was gilt,
   als „bisher“. Lässt du die Wahl, wie MBM sie getroffen hat, heißt die Schaltfläche **Bestätigen**: Der
@@ -429,7 +441,8 @@ liefert, bleibt er belegt. Hat ein Abruf keinen Saldo gebracht, steht oben im Di
 ## Abrufen
 
 MBM ruft **nur ab, wenn du es auslöst**: im Kopf eines Kontos, einer Gruppe oder mit dem Knopf
-unten links für alle Konten. Verlangt die Bank eine Freigabe, zeigt MBM ihren Text, und du gibst
+unten links für alle Konten, unter **Einstellungen → Konten** auch mit dem Abruf-Symbol eines Bankzugangs
+oder eines Kontos. Verlangt die Bank eine Freigabe, zeigt MBM ihren Text, und du gibst
 den Abruf in der Banking-App frei. Neue Umsätze bekommen ihre Kategorie über die
 [Regeln](kategorien-regeln.md) und sind als [neu](umsaetze.md#neue-umsätze) markiert. Umsätze zwischen deinen
 Konten [verknüpft](umsaetze.md#automatisch-beim-abruf) MBM, wenn die Zuordnung sicher ist. Zusammen mit
@@ -482,7 +495,7 @@ Gruppe und einen **Anfangssaldo**: den Kontostand vor der ersten Buchung.
   siehe [Buchungen erfassen, ändern und löschen](umsaetze.md#buchungen-erfassen-ändern-und-löschen).
 - **Saldo abgleichen:** Du gibst den gezählten Bestand ein, MBM bucht die Differenz.
 - **Gegenbuchung:** In den Details eines Umsatzes, etwa einer Abhebung am Geldautomaten, legt
-  „Gegenbuchung anlegen …“ denselben Betrag mit umgekehrtem Vorzeichen im Offline-Konto
+  „Gegenbuchung anlegen …“ unter **Weitere** denselben Betrag mit umgekehrtem Vorzeichen im Offline-Konto
   an. Es gelten dieselben Grenzen wie für die [Regel](kategorien-regeln.md#gegenbuchungen-anlegen): nicht
   für vorgemerkte Umsätze, Umsätze über 0,00 € oder Lastschriften, die zurückgegeben wurden, und in ein
   aufgelöstes Konto nur für Umsätze vor dem Tag der Auflösung. Im Dialog kannst du eine Kategorie für beide wählen, etwa „Umbuchung“; dann zählen sie nicht als
@@ -517,7 +530,7 @@ Datum sortiert, vergangene blass. Eine Bezeichnung darf mehrmals vorkommen, etwa
 jedem Quartal. Die kommenden Termine zeigt die Karte
 [Termine](uebersicht.md#die-karten) in der Übersicht.
 
-**Vom Bankzugang lösen** (unter **Einstellungen → Konten**, Symbol in der Zeile des Kontos) macht
+**Vom Bankzugang lösen …** (unter **Einstellungen → Konten**, im Menü „…“ des Kontos) macht
 aus einem Bankkonto ein Offline-Konto mit allen Buchungen oder löscht es; die Bank meldet es dann
 nicht mehr als neu.
 

@@ -1,6 +1,11 @@
 # Einstellungen
 
-Die Einstellungen (++g++ dann ++e++) haben zehn Bereiche.
+Die Einstellungen öffnest du mit dem festen Eintrag **Einstellungen** unten in der Seitenleiste, in der
+schmalen Symbolspalte mit dem Zahnrad, am Handy über das Zahnrad oben rechts oder mit ++g++ dann ++e++.
+Sie haben zehn Bereiche in drei Gruppen: **Daten** (Konten bis Gelöschte), **Ich** (Profil) und
+**Verwaltung** (Benutzer bis Versionen). Links steht die Liste der Bereiche, in schmalen Fenstern und am
+Handy wählst du sie oben im Feld **Bereich**. Rechts im Kopf der Seite stehen die Aktionen des Bereichs,
+etwa **CSV importieren** unter Importe.
 
 | Bereich | Inhalt |
 |---|---|

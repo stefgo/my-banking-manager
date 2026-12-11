@@ -23,8 +23,9 @@ seinem Menü. Der Import läuft dann auf einer eigenen Seite in vier Schritten:
    oder `kat:-`. Ein Wort ohne Feld findet auch die Referenzen der Zeile. `gegenseite:` und `zweck:`
    finden den Text der Datei und den nach deinen Regeln, `kategorie:` die Kategorie aus der Datei
    und bei vorhandenen Umsätzen auch die gespeicherte. `ist:` gibt es hier nicht.
-   Ein Klick auf eine Zeile zeigt ihre Details. Anfangs siehst du nur die Zeilen, die etwas ändern
-   oder unlesbar sind.
+   Jede Zeile zeigt ihren Zustand als Punkt mit Text, etwa „Neu“, „Ergänzen“, „Kategorie abweichend“,
+   „Vorhanden“ oder „Unlesbar“. Ein Klick auf eine Zeile zeigt ihre Details. Anfangs siehst du nur die
+   Zeilen, die etwas ändern oder unlesbar sind.
 
 Mit den Kästchen wählst du, was du übernimmst. Anfangs sind alle neuen Umsätze und Ergänzungen
 gewählt. Eine [abweichende Kategorie](#abweichende-kategorien) ist nicht gewählt und bleibt, bis du
@@ -134,7 +135,7 @@ besteht. Eine BLZ übernimmt MBM nur zusammen mit einer Kontonummer. Bei MoneyMo
 Angaben in den Spalten „Konto“ und „Bank“.
 
 Fehlt einem vorhandenen Umsatz eine dieser Angaben, ergänzt MBM sie aus der Datei; die Prüfung zeigt
-dann „ergänzen“, und die Details der Zeile stellen für jede dieser Angaben den leeren Wert in MBM
+dann „Ergänzen“, und die Details der Zeile stellen für jede dieser Angaben den leeren Wert in MBM
 neben den aus der Datei. So kannst du sie auch für schon importierte Umsätze nachtragen, indem
 du die Datei noch einmal importierst. Vorhandene Angaben und der Verwendungszweck bleiben dabei
 erhalten. Kontonummer und BLZ ergänzt MBM nur bei Umsätzen ohne IBAN.
@@ -177,7 +178,7 @@ Hat die Datei eine Kategorie-Spalte (etwa `Wohnen\Miete`), übernimmt MBM sie. F
 legt es an, wenn du über der Liste **Fehlende Kategorien anlegen** wählst. Neue Zeilen ohne Kategorie
 laufen durch die [Regeln](kategorien-regeln.md#regeln).
 
-Hat ein vorhandener Umsatz noch **keine Kategorie**, zeigt die Prüfung „ergänzen“, und MBM trägt die
+Hat ein vorhandener Umsatz noch **keine Kategorie**, zeigt die Prüfung „Ergänzen“, und MBM trägt die
 Kategorie aus der Datei ein. Wenn du das nicht möchtest, wählst du die Zeile ab.
 
 ### Abweichende Kategorien

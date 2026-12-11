@@ -309,7 +309,9 @@ const SHOTS: Shot[] = [
         themes: ["dark"],
         viewport: { width: 1200, height: 820 },
         prepare: async (page) => {
-            await page.getByRole("button", { name: "Regeln für PayPal …" }).click();
+            // "Regeln für PayPal …" sits in the "…" menu of the account (the access of the same name has one before it)
+            await page.getByRole("region", { name: "PayPal" }).getByRole("button", { name: "Aktionen für „PayPal“" }).last().click();
+            await page.getByRole("menuitem", { name: "Regeln für PayPal …" }).click();
             await page.getByRole("button", { name: /Lastschriften vom Girokonto/ }).waitFor();
         },
     },
@@ -320,7 +322,9 @@ const SHOTS: Shot[] = [
         viewport: { width: WIDTH, height: 760 },
         prepare: async (page) => {
             // The draft for the direct debits: the caret after mandat:, the mandates suggested
-            await page.getByRole("button", { name: "Regeln für PayPal …" }).click();
+            // "Regeln für PayPal …" sits in the "…" menu of the account (the access of the same name has one before it)
+            await page.getByRole("region", { name: "PayPal" }).getByRole("button", { name: "Aktionen für „PayPal“" }).last().click();
+            await page.getByRole("menuitem", { name: "Regeln für PayPal …" }).click();
             await page.getByRole("button", { name: /Lastschriften vom Girokonto/ }).click();
             await page.getByRole("option").first().waitFor();
         },
