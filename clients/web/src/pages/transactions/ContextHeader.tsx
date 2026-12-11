@@ -6,7 +6,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, BarChart3, ChartColumn, ChartLine, ChartNoAxesCombined, ChevronDown, Folder, Plus, RefreshCw, Route, Scale, Send, Wand2 } from "lucide-react";
 import { groupCardNumber, groupIban, isClosed, isOffline, isScopeList, routes, singleAccount, singleGroup, type AccountScope, type Transaction, type TxDateBounds, type TxRange } from "@mbm/shared";
 import { call } from "../../lib/api";
-import { isActive, startSync, useConnections, useSyncRuns } from "../../lib/bank";
+import { canFetch, isActive, startSync, useConnections, useSyncRuns } from "../../lib/bank";
 import { useAccounts, useAction, useCategoryIndex, useFundingSummary, useGroups, useRules, useTransferAccounts } from "../../lib/queries";
 import { fundingHint } from "../../lib/funding";
 import { staleBalance, staleBalanceLabel, staleBalanceText } from "../../lib/staleBalance";
@@ -189,8 +189,13 @@ export function ContextHeader({
     const offline = !!account && isOffline(account);
     const connection = account?.connectionId != null ? connections?.find((c) => c.id === account.connectionId) : undefined;
     const bankName = connection?.bankName;
-    // A group or a list is fetched when it holds at least one bank account, in it or in a subgroup
-    const bankIds = account ? (offline || isClosed(account) ? [] : [account.id]) : group || list ? openIds.filter((a) => !isOffline(a)).map((a) => a.id) : [];
+    // Only an own login that can fetch reaches an account: without one there is no "Abrufen"
+    const fetchable = (a: { connectionId: number | null }) => {
+        const c = a.connectionId === null ? undefined : connections?.find((x) => x.id === a.connectionId);
+        return !!c && canFetch(c);
+    };
+    // A group or a list is fetched when it holds at least one such bank account, in it or in a subgroup
+    const bankIds = account ? (offline || isClosed(account) || !fetchable(account) ? [] : [account.id]) : group || list ? openIds.filter((a) => !isOffline(a) && fetchable(a)).map((a) => a.id) : [];
     const syncing = (syncRuns ?? []).some((r) => isActive(r) && r.accountIds.some((id) => bankIds.includes(id)));
     // The origin of payments: shown where the matcher decided something new or left something open
     const funding = account ? fundingSummary?.find((s) => s.accountId === account.id) : undefined;
