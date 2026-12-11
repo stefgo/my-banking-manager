@@ -20,3 +20,4 @@ whether fixtures.ts or the diagrams need it. Example:
 - Einstellungen gegliedert (Liste Daten/Ich/Verwaltung, „Bereich“ schmal), Eintrag „Einstellungen“ in der Seitenleiste: guide/einstellungen.md, docs/index.md, guide/uebersicht.md (Seitenleiste); Bilder einstellungen-*; development.md (SETTINGS_GROUPS, Container-Abfrage)
 - Umsätze auf dem Handy kompakt (Kopf einzeilig, Verlauf/Infos im „…“, Filterzeile wischen): guide/umsaetze.md (Handy-Abschnitt), Bild handy-umsaetze; development.md (COMPACT_QUERY)
 - Suche: „Suchen oder springen …“, Tipps an Seitenleiste und Listenfeld: guide/uebersicht.md (Tastenkürzel ⌘K), guide/umsaetze.md (Suche nur in der Liste); Bilder mit Seitenleiste
+- Umbenennen aus dem Kopf der Umsätze geschieht im Kopf (nicht mehr im Baum): guide/umsaetze.md bzw. guide/konten.md Wortlaut prüfen; development.md (Fokus nach Dialogen über ui.open, noteFocusOrigin)

@@ -271,10 +271,12 @@ body.resizing { cursor: col-resize; user-select: none; }
 .tr-a .amt { font-size: var(--fs-2); font-weight: 500; }
 .tr-a.closed .acc-ic { opacity: 0.5; }
 .tr-a.closed .tr-txt b { color: var(--faint); }
-.tr input.rename, .cc-acc input.rename {
+.tr input.rename, .cc-acc input.rename, .ctx-title input.rename {
     width: 100%; height: 28px; border-radius: var(--r-xs); border: 1px solid var(--iris);
     background: var(--surface); color: var(--fg); padding: 0 8px; outline: none; box-shadow: 0 0 0 3px var(--iris-soft);
 }
+/* Renaming in the head keeps the size of the name */
+.ctx-title input.rename { height: auto; padding: 0 8px; margin-left: -9px; font: inherit; letter-spacing: inherit; }
 .drop-into { background: var(--iris-soft) !important; box-shadow: inset 0 0 0 1px var(--iris); }
 .drop-before::before { content: ""; position: absolute; left: 6px; right: 6px; top: -1px; height: 2px; border-radius: var(--r-mark); background: var(--iris); }
 .move-anchor { display: inline-block; width: 0; height: 0; }

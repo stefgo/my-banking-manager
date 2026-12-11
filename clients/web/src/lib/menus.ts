@@ -110,10 +110,10 @@ export function confirmDeleteAccount(a: Account, action: Action) {
     });
 }
 
-export function groupMenu(g: AccountGroup, action: Action, openStyle: () => void, order?: TreeOrder): MenuEntry[] {
+export function groupMenu(g: AccountGroup, action: Action, openStyle: () => void, order?: TreeOrder, rename?: () => void): MenuEntry[] {
     const key = `group:${g.id}`;
     return [
-        { label: "Umbenennen", icon: Pencil, run: () => { ui.setEditing("acc", true); ui.setRenaming(key); } },
+        { label: "Umbenennen", icon: Pencil, run: rename ?? (() => { ui.setEditing("acc", true); ui.setRenaming(key); }) },
         { label: "Symbol und Farbe …", icon: Palette, run: openStyle },
         { label: "Infos bearbeiten …", icon: NotebookPen, run: () => ui.open({ kind: "info", target: "group", id: g.id }) },
         { label: "Neue Untergruppe", icon: FolderPlus, run: () => void createGroupAndRename(action, g.id) },

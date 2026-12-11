@@ -5,7 +5,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { ContextMenu, DropdownMenu } from "radix-ui";
 import { Check, MoreHorizontal } from "lucide-react";
 import type { MenuEntry } from "../lib/menus";
-import { ui } from "../lib/ui";
+import { noteFocusOrigin, ui } from "../lib/ui";
 import { Ic } from "./icons";
 import { Tip } from "./Tip";
 
@@ -27,6 +27,12 @@ function useKeepFocusAfterSelect() {
     };
 }
 
+/** The button that opened the menu holding `item`; none for a context menu. */
+function menuTrigger(item: HTMLElement): HTMLElement | null {
+    const id = item.closest("[role='menu']")?.id;
+    return id ? document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(id)}"]`) : null;
+}
+
 function Items({ M, items, onSelected }: { M: typeof ContextMenu | typeof DropdownMenu; items: MenuEntry[]; onSelected: () => void }) {
     return (
         <>
@@ -38,9 +44,10 @@ function Items({ M, items, onSelected }: { M: typeof ContextMenu | typeof Dropdo
                         key={i}
                         className={it.danger ? "danger" : ""}
                         disabled={it.disabled}
-                        onSelect={() => {
+                        onSelect={(e) => {
                             // A switch (Verlauf, Infos) opens nothing: the focus goes back to the trigger
                             if (it.checked === undefined) onSelected();
+                            noteFocusOrigin(menuTrigger(e.currentTarget as HTMLElement));
                             setTimeout(() => it.run?.(), 0);
                         }}
                     >

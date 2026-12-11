@@ -31,7 +31,7 @@ import { StylePicker } from "../../components/pickers";
 import { BalanceChart, type ChartPeriod } from "../../components/BalanceChart";
 import { InfoPanel, InfoToggle } from "../../components/InfoPanel";
 import type { AnyInfo } from "../../lib/info";
-import { MenuButton } from "../../components/menu";
+import { MenuButton, RenameInput } from "../../components/menu";
 import { openBooking } from "../../shell/shortcuts";
 import { Tip } from "../../components/Tip";
 
@@ -66,6 +66,9 @@ export function ContextHeader({
     const setChart = (on: boolean) => setHead({ chart: on });
     const toggleInfo = () => setHead({ info: !infoOpen });
     const [styleOpen, setStyleOpen] = useState(false);
+    // The account or group being renamed in the head ("account:3"), where the menu was opened: on the
+    // phone the tree of the sidebar is out of sight
+    const [renaming, setRenaming] = useState<string | null>(null);
     const syncRuns = useSyncRuns().data;
     const connections = useConnections().data;
     const transferAccounts = useTransferAccounts().data;
@@ -239,7 +242,22 @@ export function ContextHeader({
                 )}
                 <div className="ctx-title">
                     <span className="label">{account ? "Konto" : group ? "Kontogruppe" : list ? "Auswahl" : "Alle Konten"}</span>
-                    <h1>{scopeName(scope, groups, accounts)}</h1>
+                    <h1>
+                        {node && renaming === scope ? (
+                            <RenameInput
+                                value={node.name}
+                                onDone={() => setRenaming(null)}
+                                onSave={(name) =>
+                                    void action.run<unknown>(
+                                        () => (account ? call(routes.updateAccount, { params: { id: account.id }, body: { name } }) : call(routes.updateGroup, { params: { id: group!.id }, body: { name } })),
+                                        { topics: ["accounts", "groups"] },
+                                    )
+                                }
+                            />
+                        ) : (
+                            scopeName(scope, groups, accounts)
+                        )}
+                    </h1>
                     {account && !offline ? (
                         <>
                             <p className="iban-line">{account.kind === "credit_card" ? (account.cardNumber ? groupCardNumber(account.cardNumber) : "Kreditkarte") : account.iban ? groupIban(account.iban) : connection?.kind === "psd2" ? "PSD2 über Enable Banking" : "Ohne IBAN"}</p>
@@ -331,7 +349,7 @@ export function ContextHeader({
                 {!compact && node && <InfoToggle info={node.info} open={infoOpen} onToggle={toggleInfo} />}
                 {node ? (
                     <MenuButton
-                        items={withSep(viewEntries(ids.length > 0, node.info), account ? accountMenu(account, action, () => setStyleOpen(true), undefined, unreadOf.get(account.id) ?? 0, undefined, !!funding) : groupMenu(group!, action, () => setStyleOpen(true)))}
+                        items={withSep(viewEntries(ids.length > 0, node.info), account ? accountMenu(account, action, () => setStyleOpen(true), undefined, unreadOf.get(account.id) ?? 0, () => setRenaming(scope), !!funding) : groupMenu(group!, action, () => setStyleOpen(true), undefined, () => setRenaming(scope)))}
                         label={account ? "Weitere Aktionen für das Konto" : "Weitere Aktionen für die Gruppe"}
                         className="btn btn-sm btn-more"
                     />

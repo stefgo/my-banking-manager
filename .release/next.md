@@ -107,6 +107,12 @@ Nothing inside an HTML comment is published.
 
 ### Behoben
 
+- **Fokus nach dem Schließen eines Fensters:** Schließt du die Suche (⌘K), die Tastenkürzel oder ein anderes
+  Fenster, steht der Fokus wieder dort, von wo aus du es geöffnet hast, etwa auf dem Suchfeld oder dem
+  „…“-Knopf. Bisher sprang er an den Anfang der Seite, und mit der Tastatur musstest du neu hinnavigieren.
+- **Umbenennen im Kopf der Umsätze:** „Umbenennen“ im „…“-Menü eines Kontos oder einer Gruppe öffnet das
+  Feld jetzt direkt im Kopf. Bisher öffnete es sich im Kontenbaum der Seitenleiste, auf dem Handy also
+  unsichtbar.
 - **Zahl der Umsätze einer Kategorie nach dem Abruf:** Nach einem Abruf nannte die Rückfrage beim Löschen
   einer Kategorie („12 Umsätze wandern in …“) noch die Zahl von vorher, wenn Regeln neuen Umsätzen
   Kategorien gegeben hatten. Jetzt lädt MBM die Kategorien nach jedem Abruf neu.
