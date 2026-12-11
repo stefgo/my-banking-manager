@@ -1,4 +1,4 @@
-import type { RouteBody, RouteDef, RouteParams, RouteQuery, RouteResponse } from "@mbm/shared";
+import type { ClientErrorCode, RouteBody, RouteDef, RouteParams, RouteQuery, RouteResponse } from "@mbm/shared";
 
 export class ApiFailure extends Error {
     constructor(
@@ -8,9 +8,14 @@ export class ApiFailure extends Error {
     ) {
         super(message);
     }
+
+    /** Whether the server answered with one of these codes; only codes clients act on (shared/src/errorCodes.ts). */
+    is(...codes: ClientErrorCode[]): boolean {
+        return (codes as string[]).includes(this.code);
+    }
 }
 
-type Listener = (code: "signed_out" | "locked" | "session_locked" | "not_set_up") => void;
+type Listener = (code: Extract<ClientErrorCode, "signed_out" | "locked" | "session_locked" | "not_set_up">) => void;
 const listeners = new Set<Listener>();
 
 /** Called when a request finds the session ended or locked, the server locked or not set up. */
@@ -60,9 +65,9 @@ export async function call<R extends RouteDef>(def: R, ...rest: keyof Args<R> ex
         const body = data as { error?: unknown; message?: unknown } | undefined;
         const code = typeof body?.error === "string" ? body.error : "error";
         const failure = new ApiFailure(res.status, code, typeof body?.message === "string" ? body.message : `Fehler ${res.status}`);
-        if (res.status === 401 && code === "signed_out") listeners.forEach((l) => l("signed_out"));
-        if (res.status === 423) listeners.forEach((l) => l(code === "session_locked" ? "session_locked" : "locked"));
-        if (res.status === 409 && code === "not_set_up") listeners.forEach((l) => l("not_set_up"));
+        if (res.status === 401 && failure.is("signed_out")) listeners.forEach((l) => l("signed_out"));
+        if (res.status === 423) listeners.forEach((l) => l(failure.is("session_locked") ? "session_locked" : "locked"));
+        if (res.status === 409 && failure.is("not_set_up")) listeners.forEach((l) => l("not_set_up"));
         throw failure;
     }
     return data as RouteResponse<R>;

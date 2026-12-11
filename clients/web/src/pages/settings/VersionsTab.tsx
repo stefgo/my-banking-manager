@@ -2,6 +2,7 @@ import { RefreshCw } from "lucide-react";
 import { moduleRows, runtimeRows, useVersions, type ModuleTone } from "../../lib/versions";
 import { SkeletonRows } from "../../components/Skeleton";
 import { Ic } from "../../components/icons";
+import { Tip } from "../../components/Tip";
 
 const DOT: Record<ModuleTone, string> = { ok: "dot", attn: "dot attn", off: "dot off" };
 
@@ -32,9 +33,11 @@ export function VersionsTab() {
                             </span>
                             <span className={r.tone === "attn" ? "fs-state attn" : "fs-state"}>{r.state}</span>
                             {r.outdated ? (
-                                <button type="button" className="mini" aria-label="Neu laden" title="Neu laden" onClick={() => location.reload()}>
-                                    <Ic icon={RefreshCw} size={15} />
-                                </button>
+                                <Tip label="Neu laden">
+                                    <button type="button" className="mini" aria-label="Neu laden" onClick={() => location.reload()}>
+                                        <Ic icon={RefreshCw} size={15} />
+                                    </button>
+                                </Tip>
                             ) : (
                                 <span />
                             )}

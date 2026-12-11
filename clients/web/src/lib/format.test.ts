@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { roughly, truncatedText } from "./format";
+import { roughly, shortDay, truncatedText } from "./format";
 
 describe("roughly", () => {
     it("rounds to ten euros, small amounts to one", () => {
@@ -12,6 +12,14 @@ describe("roughly", () => {
     it("has no negative zero", () => {
         expect(roughly(0)).toBe("0\u00a0€");
         expect(roughly(-20)).toBe("0\u00a0€");
+    });
+});
+
+describe("shortDay", () => {
+    it("leaves out the year only in the year of today", () => {
+        expect(shortDay("2026-11-18", "2026-12-10")).toBe("18.11.");
+        expect(shortDay("2025-11-18", "2026-12-10")).toBe("18.11.2025");
+        expect(shortDay("2027-01-04", "2026-12-10")).toBe("04.01.2027");
     });
 });
 

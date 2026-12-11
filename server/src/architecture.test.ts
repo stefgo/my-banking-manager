@@ -161,4 +161,18 @@ describe("architecture of the server", () => {
         }
         expect(found).toEqual(known);
     });
+
+    it("leaves the topics to the use cases: routes announce none themselves beyond the known calls", () => {
+        // Left: the steps with the vault in routes/system.ts (see above)
+        const known: Record<string, Record<string, number>> = {
+            "routes/system.ts": { changed: 13 },
+        };
+        const names = new Set(["changed", "changedForUser", "profileChanged"]);
+        const found: Record<string, Record<string, number>> = {};
+        for (const f of files.filter((f) => f.startsWith("routes/"))) {
+            const counts = callsIn(f, names);
+            if (Object.keys(counts).length) found[f] = counts;
+        }
+        expect(found).toEqual(known);
+    });
 });

@@ -22,15 +22,15 @@ describe("a change", () => {
         const db = t.vault.database;
         expect(() =>
             runChange(db, actor, (c) => {
-                c.log("probe");
+                c.log("rules_applied");
                 c.touch("rules");
                 throw new Error("half way");
             }),
         ).toThrow("half way");
-        expect(logged("probe").n).toBe(0);
+        expect(logged("rules_applied").n).toBe(0);
 
         const { value, changes } = runChange(db, actor, (c) => {
-            c.log("probe");
+            c.log("rules_applied");
             c.touch("rules", "rules");
             c.touchOwn("unread");
             c.touchProfile();
@@ -38,7 +38,7 @@ describe("a change", () => {
             return 42;
         });
         expect(value).toBe(42);
-        expect(logged("probe").n).toBe(1);
+        expect(logged("rules_applied").n).toBe(1);
         expect(changes).toEqual({ topics: ["activity", "rules"], own: ["unread"], profile: true, signedOut: [7] });
     });
 

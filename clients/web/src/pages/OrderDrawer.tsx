@@ -10,6 +10,7 @@ import { useAccounts, useOrders } from "../lib/queries";
 import { ui, useUi } from "../lib/ui";
 import { Button } from "../components/common";
 import { Ic } from "../components/icons";
+import { Tip } from "../components/Tip";
 
 /** How many coming runs of a standing order the details list. */
 const NEXT_RUNS = 6;
@@ -84,10 +85,12 @@ function Drawer({ orderKeyOpen, panel }: { orderKeyOpen: string; panel: boolean 
                             row(
                                 "IBAN",
                                 <>
-                                    <span className="mono">{groupIban(order.payeeIban)}</span>
-                                    <button className="copy" aria-label="IBAN kopieren" onClick={() => copyText(order.payeeIban)}>
-                                        <Ic icon={Copy} size={14} />
-                                    </button>
+                                    <span className="mono iban">{groupIban(order.payeeIban)}</span>
+                                    <Tip label="Kopieren">
+                                        <button className="copy" aria-label="IBAN kopieren" onClick={() => copyText(order.payeeIban)}>
+                                            <Ic icon={Copy} size={14} />
+                                        </button>
+                                    </Tip>
                                 </>,
                             )}
                         {order.payeeBic && row("BIC", <span className="mono">{order.payeeBic}</span>)}

@@ -22,9 +22,10 @@ import {
 } from "../lib/info";
 import { hintId } from "../lib/fields";
 import { ui } from "../lib/ui";
-import { Button, Modal } from "../components/common";
+import { Button, Modal, ModalFooter } from "../components/common";
 import { Field } from "../components/form";
 import { Ic } from "../components/icons";
+import { Tip } from "../components/Tip";
 
 const KIND_NAMES: Record<InfoTarget, string> = { account: "Konto", group: "Kontogruppe", category: "Kategorie" };
 
@@ -182,15 +183,21 @@ function InfoForm({ target, id, name, info, others }: { target: InfoTarget; id: 
                                     onChange={(e) => change(r.id, { value: e.target.value })}
                                 />
                                 <span className="info-ebtns">
-                                    <button type="button" className="mini" aria-label="Nach oben" title="Nach oben" disabled={i === 0} onClick={() => move(i, i - 1)}>
-                                        <Ic icon={ArrowUp} size={14} />
-                                    </button>
-                                    <button type="button" className="mini" aria-label="Nach unten" title="Nach unten" disabled={i === rows.length - 1} onClick={() => move(i, i + 1)}>
-                                        <Ic icon={ArrowDown} size={14} />
-                                    </button>
-                                    <button type="button" className="mini" aria-label="Merkmal entfernen" title="Merkmal entfernen" onClick={() => remove(r.id)}>
-                                        <Ic icon={X} size={14} />
-                                    </button>
+                                    <Tip label="Nach oben">
+                                        <button type="button" className="mini" aria-label="Nach oben" disabled={i === 0} onClick={() => move(i, i - 1)}>
+                                            <Ic icon={ArrowUp} size={14} />
+                                        </button>
+                                    </Tip>
+                                    <Tip label="Nach unten">
+                                        <button type="button" className="mini" aria-label="Nach unten" disabled={i === rows.length - 1} onClick={() => move(i, i + 1)}>
+                                            <Ic icon={ArrowDown} size={14} />
+                                        </button>
+                                    </Tip>
+                                    <Tip label="Merkmal entfernen">
+                                        <button type="button" className="mini" aria-label="Merkmal entfernen" onClick={() => remove(r.id)}>
+                                            <Ic icon={X} size={14} />
+                                        </button>
+                                    </Tip>
                                 </span>
                                 {errors[r.id] && (
                                     <p className="hint bad info-err" id={`info-err-${r.id}`}>
@@ -250,14 +257,14 @@ function InfoForm({ target, id, name, info, others }: { target: InfoTarget; id: 
                         onChange={(e) => setNotes(e.target.value)}
                     />
                 </Field>
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>
                         Abbrechen
                     </button>
                     <Button className="btn-primary" type="submit" busy={action.pending} icon={Check}>
                         Speichern
                     </Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );
@@ -320,9 +327,11 @@ function DateRowEdit({
                 {...bad("amount")}
             />
             <span className="info-ebtns">
-                <button type="button" className="mini" aria-label="Termin entfernen" title="Termin entfernen" onClick={onRemove}>
-                    <Ic icon={X} size={14} />
-                </button>
+                <Tip label="Termin entfernen">
+                    <button type="button" className="mini" aria-label="Termin entfernen" onClick={onRemove}>
+                        <Ic icon={X} size={14} />
+                    </button>
+                </Tip>
             </span>
             {error && (
                 <p className="hint bad info-err" id={`info-derr-${r.id}`}>

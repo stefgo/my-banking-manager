@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Account } from "@mbm/shared";
 import { staleBalance, staleBalanceLabel, staleBalanceText } from "./staleBalance";
 
@@ -8,6 +8,13 @@ const account = (patch: Partial<Account> = {}): Account => ({
     acceptsCounters: false, unproven: 0, fundingActive: false, fetchedAt: null, bankBalance: { day: "2026-12-05", fetchedAt: "2026-12-05T08:00:00.000Z", laterCount: 1, laterSum: -1200 }, ...patch,
 });
 const plain = (s: string) => s.replace(/\s/g, " ");
+
+// The bank balance is from this year, so its date shows without the year
+beforeAll(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-10T12:00:00"));
+});
+afterAll(() => vi.useRealTimers());
 
 describe("staleBalance", () => {
     it("is there while the bank booked something since its balance", () => {

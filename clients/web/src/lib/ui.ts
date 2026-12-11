@@ -177,8 +177,46 @@ function stopTimer(id: number): void {
 }
 
 function set(patch: Partial<UiState>): void {
+    const before = state.dialog;
     state = { ...state, ...patch };
+    if ("dialog" in patch) trackDialogFocus(before, state.dialog);
     subs.forEach((s) => s());
+}
+
+/*
+ * Dialogs opened through `ui.open` have no Radix trigger, so Radix hands the focus back to nothing
+ * when they close. The element focused when the first dialog opened gets it back once the last one
+ * closed, unless something else took it meanwhile (an input the dialog's action opened).
+ */
+let focusBefore: HTMLElement | null = null;
+/** Set by a menu entry just before it runs: the menu's trigger, as the menu item itself goes away. */
+let focusOrigin: { el: HTMLElement; at: number } | null = null;
+const ORIGIN_MS = 1000;
+
+/** A menu entry is about to run: a dialog it opens hands the focus back to `el` when it closes. */
+export function noteFocusOrigin(el: HTMLElement | null): void {
+    focusOrigin = el ? { el, at: Date.now() } : null;
+}
+
+function trackDialogFocus(prev: Dialog | null, next: Dialog | null): void {
+    if (typeof document === "undefined") return;
+    if (!prev && next) {
+        const a = document.activeElement;
+        const origin = focusOrigin && Date.now() - focusOrigin.at < ORIGIN_MS ? focusOrigin.el : null;
+        focusOrigin = null;
+        const usable = a instanceof HTMLElement && a !== document.body && !a.closest("[role='menu']");
+        focusBefore = usable ? a : origin;
+    } else if (prev && !next) {
+        const el = focusBefore;
+        focusBefore = null;
+        if (!el) return;
+        // After React removed the dialog and Radix ran its own (empty) return of the focus
+        setTimeout(() => setTimeout(() => {
+            const a = document.activeElement;
+            if (state.dialog || (a && a !== document.body) || !el.isConnected) return;
+            el.focus({ preventScroll: true });
+        }, 0), 0);
+    }
 }
 
 /** The open dialog, for code outside React. */

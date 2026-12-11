@@ -40,13 +40,13 @@ import type { FieldErrors } from "./fields";
 import { ui, type TransferDraft } from "./ui";
 
 export const STATUS_LABEL: Record<TransferStatus, string> = {
-    submitting: "wird gesendet",
-    awaiting_vop_confirm: "wartet auf deine Bestätigung",
-    awaiting_tan: "wartet auf die Freigabe",
-    executed: "ausgeführt",
-    rejected: "abgelehnt",
-    failed: "nicht gesendet",
-    cancelled: "abgebrochen",
+    submitting: "Wird gesendet",
+    awaiting_vop_confirm: "Wartet auf deine Bestätigung",
+    awaiting_tan: "Wartet auf die Freigabe",
+    executed: "Ausgeführt",
+    rejected: "Abgelehnt",
+    failed: "Nicht gesendet",
+    cancelled: "Abgebrochen",
     unknown: "Ausgang unbekannt",
 };
 
@@ -150,6 +150,14 @@ export interface ExecutionAccount {
 export type ExecutionChoice = TransferExecution | "instant";
 
 export const EXECUTION_LABEL: Record<ExecutionChoice, string> = { now: "Sofort", instant: "Echtzeit", date: "Am Datum", standing: "Regelmäßig" };
+
+/** One sentence below the choice: what it means for the recipient. */
+export const EXECUTION_TEXT: Record<ExecutionChoice, string> = {
+    now: "Normale SEPA-Überweisung, meist am nächsten Bankarbeitstag beim Empfänger.",
+    instant: "In wenigen Sekunden beim Empfänger, auch am Wochenende.",
+    date: "Die Bank führt sie am gewählten Tag aus.",
+    standing: "Dauerauftrag: Die Bank überweist im gewählten Rhythmus, bis du ihn änderst oder löschst.",
+};
 
 /** The form's current choice. */
 export const choiceOf = (f: { execution: TransferExecution; instant: boolean }): ExecutionChoice => (f.execution === "now" && f.instant ? "instant" : f.execution);

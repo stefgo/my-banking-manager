@@ -3,6 +3,7 @@ import type { QueryField as Field } from "../lib/useQueryField";
 import { Ic } from "./icons";
 import { QueryHelp } from "./QueryHelp";
 import { SuggestList } from "./SuggestList";
+import { Tip } from "./Tip";
 
 /**
  * Search field with the syntax of the transaction list (lib/useQueryField.ts): help, suggestions
@@ -35,18 +36,19 @@ export function QueryField({ field, label, placeholder, errorId }: { field: Fiel
                     }}
                 />
                 {text && (
-                    <button
-                        type="button"
-                        className="search-clear"
-                        aria-label="Suche leeren"
-                        title="Suche leeren (Esc)"
-                        onClick={() => {
-                            setText("");
-                            inputRef.current?.focus();
-                        }}
-                    >
-                        <Ic icon={X} size={15} strokeWidth={2.2} />
-                    </button>
+                    <Tip label="Suche leeren" keys={["Esc"]}>
+                        <button
+                            type="button"
+                            className="search-clear"
+                            aria-label="Suche leeren"
+                            onClick={() => {
+                                setText("");
+                                inputRef.current?.focus();
+                            }}
+                        >
+                            <Ic icon={X} size={15} strokeWidth={2.2} />
+                        </button>
+                    </Tip>
                 )}
                 <QueryHelp mode={field.mode} />
                 <SuggestList list={hints.list} />

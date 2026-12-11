@@ -9,10 +9,10 @@ import { useAccounts, useAction, useOrders, useTransfer } from "../../lib/querie
 import { executedTitle, executionText, isRunning, kindLabel, needsSecondConfirm, VOP_VIEW, type Tone } from "../../lib/transfer";
 import { draftOf, orderKindOf } from "../../lib/transferForm";
 import { ui, type TransferDraft } from "../../lib/ui";
-import { Amt, Button } from "../../components/common";
+import { Amt, Button, ModalFooter } from "../../components/common";
 import { Ic } from "../../components/icons";
 import { BankText } from "../../components/BankText";
-import { Steps } from "./parts";
+import { TransferSteps } from "./parts";
 
 /** Design class of the verification result (`.vop.match` …). */
 const VOP_CLASS: Record<VopResult, string> = { match: "match", close_match: "close", no_match: "nomatch", not_applicable: "close", pending: "close", none: "none" };
@@ -26,7 +26,7 @@ export function RunView({ id, onNew, onEdit, onClose }: { id: number; onNew: () 
     const at = t.status === "awaiting_tan" ? 2 : isRunning(t.status) ? 1 : 3;
     return (
         <section className="panel tf-main" aria-label="Überweisung">
-            <Steps at={at} />
+            <TransferSteps at={at} />
             <RunSummary t={t} account={account?.name} />
             {t.status === "submitting" && (
                 <div className="tan" role="status">
@@ -230,30 +230,35 @@ function Outcome({ t, onNew, onEdit, onClose }: { t: Transfer; onNew: () => void
             {ok && t.unconfirmed && <p className="muted small">Die Bank hat den Eingang beim Empfänger noch nicht bestätigt. Bitte beim nächsten Abruf in den Umsätzen prüfen.</p>}
             {ok && t.execution === "now" && !t.transactionId && <p className="muted small">Die Buchung erscheint beim nächsten Abruf.</p>}
             {t.execution !== "now" && (ok || t.status === "unknown" || t.status === "failed") && <OrderAfter t={t} onClose={onClose} />}
-            <div className="actions tan-actions">
-                {(t.status === "rejected" || t.status === "failed" || t.status === "cancelled") && t.action !== "delete" && (
-                    <Button icon={Pencil} onClick={() => onEdit(draftOf(t))}>
-                        Ändern und neu senden
-                    </Button>
-                )}
-                {t.status === "unknown" && t.action !== "delete" && (
-                    <Button
-                        icon={Pencil}
-                        onClick={() =>
-                            ui.confirm({
-                                title: "Neu erfassen?",
-                                text:
-                                    t.execution === "now"
-                                        ? "Ob die erste Überweisung ausgeführt wurde, ist unbekannt. Bitte erst nach dem nächsten Abruf in den Umsätzen prüfen, sonst überweist du womöglich doppelt."
-                                        : "Ob der Auftrag bei der Bank angekommen ist, ist unbekannt. Bitte erst in den Aufträgen oder im Online-Banking nachsehen, sonst legst du ihn womöglich doppelt an.",
-                                confirm: "Trotzdem neu erfassen",
-                                onConfirm: () => onEdit(draftOf(t)),
-                            })
-                        }
-                    >
-                        Neu erfassen …
-                    </Button>
-                )}
+            <ModalFooter
+                aside={
+                    <>
+                        {(t.status === "rejected" || t.status === "failed" || t.status === "cancelled") && t.action !== "delete" && (
+                            <Button icon={Pencil} onClick={() => onEdit(draftOf(t))}>
+                                Ändern und neu senden
+                            </Button>
+                        )}
+                        {t.status === "unknown" && t.action !== "delete" && (
+                            <Button
+                                icon={Pencil}
+                                onClick={() =>
+                                    ui.confirm({
+                                        title: "Neu erfassen?",
+                                        text:
+                                            t.execution === "now"
+                                                ? "Ob die erste Überweisung ausgeführt wurde, ist unbekannt. Bitte erst nach dem nächsten Abruf in den Umsätzen prüfen, sonst überweist du womöglich doppelt."
+                                                : "Ob der Auftrag bei der Bank angekommen ist, ist unbekannt. Bitte erst in den Aufträgen oder im Online-Banking nachsehen, sonst legst du ihn womöglich doppelt an.",
+                                        confirm: "Trotzdem neu erfassen",
+                                        onConfirm: () => onEdit(draftOf(t)),
+                                    })
+                                }
+                            >
+                                Neu erfassen …
+                            </Button>
+                        )}
+                    </>
+                }
+            >
                 <Button onClick={onClose}>Schließen</Button>
                 {t.execution === "now" ? (
                     <Button className="btn-primary" icon={Send} onClick={onNew}>
@@ -264,7 +269,7 @@ function Outcome({ t, onNew, onEdit, onClose }: { t: Transfer; onNew: () => void
                         Neuer Auftrag
                     </Button>
                 )}
-            </div>
+            </ModalFooter>
         </div>
     );
 }

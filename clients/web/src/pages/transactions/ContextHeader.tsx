@@ -22,15 +22,18 @@ import { ui } from "../../lib/ui";
 import { CHART_STYLE_IDS, CHART_STYLES, SERIES_GROUP_IDS, SERIES_GROUPS, type ChartStyle } from "../../lib/seriesGroups";
 import { usePeekHead } from "../../lib/usePeekHead";
 import { useStackedHead } from "../../lib/useStackedHead";
-import { accountMenu, groupMenu } from "../../lib/menus";
+import { accountMenu, groupMenu, type MenuEntry } from "../../lib/menus";
+import { COMPACT_QUERY, useMedia } from "../../lib/media";
 import { useUnreadByAccount } from "../../lib/unread";
 import { Amt, BalanceAmt, Kbd } from "../../components/common";
 import { Ic, Sym } from "../../components/icons";
 import { StylePicker } from "../../components/pickers";
 import { BalanceChart, type ChartPeriod } from "../../components/BalanceChart";
 import { InfoPanel, InfoToggle } from "../../components/InfoPanel";
-import { MenuButton } from "../../components/menu";
+import type { AnyInfo } from "../../lib/info";
+import { MenuButton, RenameInput } from "../../components/menu";
 import { openBooking } from "../../shell/shortcuts";
+import { Tip } from "../../components/Tip";
 
 /** The bookings the chart shows instead of the balance, and the days it covers. */
 export type Listed = { items: readonly Transaction[]; from?: string; to?: string };
@@ -63,6 +66,9 @@ export function ContextHeader({
     const setChart = (on: boolean) => setHead({ chart: on });
     const toggleInfo = () => setHead({ info: !infoOpen });
     const [styleOpen, setStyleOpen] = useState(false);
+    // The account or group being renamed in the head ("account:3"), where the menu was opened: on the
+    // phone the tree of the sidebar is out of sight
+    const [renaming, setRenaming] = useState<string | null>(null);
     const syncRuns = useSyncRuns().data;
     const connections = useConnections().data;
     const transferAccounts = useTransferAccounts().data;
@@ -71,6 +77,17 @@ export function ContextHeader({
     const fundingSummary = useFundingSummary().data;
     const stackedHead = useStackedHead();
     const peekHead = usePeekHead();
+    // Phone: only the main actions stay visible, "Verlauf" and "Infos" lead the "…" menu
+    const compact = useMedia(COMPACT_QUERY);
+    const viewEntries = (withChart: boolean, info?: AnyInfo): MenuEntry[] => {
+        if (!compact) return [];
+        const n = info ? info.attributes.length + (info.dates?.length ?? 0) : 0;
+        return [
+            ...(withChart ? [{ label: "Verlauf", checked: chart, run: () => setChart(!chart) }] : []),
+            ...(info ? [{ label: n ? `Infos · ${n}` : "Infos", checked: infoOpen, run: toggleInfo }] : []),
+        ];
+    };
+    const withSep = (first: MenuEntry[], rest: MenuEntry[]): MenuEntry[] => (first.length && rest.length ? [...first, { separator: true }, ...rest] : [...first, ...rest]);
 
     // The view of one category; the filter of several always shows the account view
     if (isCategoryView(search)) {
@@ -95,9 +112,11 @@ export function ContextHeader({
                     {c ? (
                         <StylePicker
                             trigger={
-                                <button className={`ctx-ic tone k-${color}`} title="Symbol und Farbe ändern" aria-label="Symbol und Farbe ändern">
-                                    <Sym name={c.icon} size={22} />
-                                </button>
+                                <Tip label="Symbol und Farbe ändern">
+                                    <button className={`ctx-ic tone k-${color}`} aria-label="Symbol und Farbe ändern">
+                                        <Sym name={c.icon} size={22} />
+                                    </button>
+                                </Tip>
                             }
                             name={c.name}
                             kindName={kindName}
@@ -140,8 +159,14 @@ export function ContextHeader({
                             Regeln<span className="muted">{ruleN}</span>
                         </button>
                     )}
-                    <ChartToggle on={chart} onToggle={setChart} />
-                    {c && <InfoToggle info={c.info} open={infoOpen} onToggle={toggleInfo} />}
+                    {compact ? (
+                        <MenuButton items={viewEntries(true, c?.info)} label="Weitere Ansichten" className="btn btn-sm btn-more" />
+                    ) : (
+                        <>
+                            <ChartToggle on={chart} onToggle={setChart} />
+                            {c && <InfoToggle info={c.info} open={infoOpen} onToggle={toggleInfo} />}
+                        </>
+                    )}
                 </div>
                 {chart && <ChartRow head={head} onHead={setHead} scope={search.scope} range={range} span={span} listed={listed} onPick={onPickPeriod} />}
                 {c && infoOpen && <InfoPanel info={c.info} onEdit={() => ui.open({ kind: "info", target: "category", id: c.id })} />}
@@ -190,9 +215,11 @@ export function ContextHeader({
                         open={styleOpen}
                         onOpenChange={setStyleOpen}
                         trigger={
-                            <button className={`ctx-ic tone k-${node.color}`} title="Symbol und Farbe ändern" aria-label="Symbol und Farbe ändern" onClick={() => setStyleOpen(true)}>
-                                <Sym name={node.icon} size={22} />
-                            </button>
+                            <Tip label="Symbol und Farbe ändern">
+                                <button className={`ctx-ic tone k-${node.color}`} aria-label="Symbol und Farbe ändern" onClick={() => setStyleOpen(true)}>
+                                    <Sym name={node.icon} size={22} />
+                                </button>
+                            </Tip>
                         }
                         name={node.name}
                         kindName={account ? (offline ? "Offline-Konto" : "Konto") : "Kontogruppe"}
@@ -215,14 +242,29 @@ export function ContextHeader({
                 )}
                 <div className="ctx-title">
                     <span className="label">{account ? "Konto" : group ? "Kontogruppe" : list ? "Auswahl" : "Alle Konten"}</span>
-                    <h1>{scopeName(scope, groups, accounts)}</h1>
+                    <h1>
+                        {node && renaming === scope ? (
+                            <RenameInput
+                                value={node.name}
+                                onDone={() => setRenaming(null)}
+                                onSave={(name) =>
+                                    void action.run<unknown>(
+                                        () => (account ? call(routes.updateAccount, { params: { id: account.id }, body: { name } }) : call(routes.updateGroup, { params: { id: group!.id }, body: { name } })),
+                                        { topics: ["accounts", "groups"] },
+                                    )
+                                }
+                            />
+                        ) : (
+                            scopeName(scope, groups, accounts)
+                        )}
+                    </h1>
                     {account && !offline ? (
                         <>
                             <p className="iban-line">{account.kind === "credit_card" ? (account.cardNumber ? groupCardNumber(account.cardNumber) : "Kreditkarte") : account.iban ? groupIban(account.iban) : connection?.kind === "psd2" ? "PSD2 über Enable Banking" : "Ohne IBAN"}</p>
                             {bankName && <p className="bank-line">{bankName}</p>}
                         </>
                     ) : (
-                        <p className="iban-line">
+                        <p className="iban-line plain">
                             {account ? (
                                 <>
                                     Offline-Konto
@@ -246,13 +288,13 @@ export function ContextHeader({
                         <SumFigure {...figure} nowLabel={account ? "Kontostand" : "Saldo"} />
                     ) : figure.kind === "balanceOn" && (figure.cents !== undefined || !closedNote) ? (
                         <>
-                            <span className="label">Saldo zum {dateText(figure.date)}</span>
+                            <span className="label lead">Saldo zum {dateText(figure.date)}</span>
                             {figure.cents === undefined ? <b>&nbsp;</b> : <Amt cents={figure.cents} as="b" />}
                         </>
                     ) : (
                         figure.kind !== "none" && (
                             <>
-                                {(closedNote ?? hasBalance(ids)) && <span className="label">{closedNote ?? (account ? "Kontostand" : "Saldo")}</span>}
+                                {(closedNote ?? hasBalance(ids)) && <span className={closedNote ? "label lead" : "label"}>{closedNote ?? (account ? "Kontostand" : "Saldo")}</span>}
                                 <BalanceAmt accounts={ids} as="b" />
                                 {pendingN > 0 && (
                                     <small>
@@ -262,7 +304,7 @@ export function ContextHeader({
                             </>
                         )
                     )}
-                    {account && !offline && account.fetchedAt && <small>zuletzt abgerufen {dateTime(account.fetchedAt)}</small>}
+                    {account && !offline && account.fetchedAt && <small className="fetched">zuletzt abgerufen {dateTime(account.fetchedAt)}</small>}
                 </div>
             </div>
             <div className="ctx-actions">
@@ -303,14 +345,16 @@ export function ContextHeader({
                         Überweisen
                     </button>
                 )}
-                {ids.length > 0 && <ChartToggle on={chart} onToggle={setChart} />}
-                {node && <InfoToggle info={node.info} open={infoOpen} onToggle={toggleInfo} />}
-                {node && (
+                {!compact && ids.length > 0 && <ChartToggle on={chart} onToggle={setChart} />}
+                {!compact && node && <InfoToggle info={node.info} open={infoOpen} onToggle={toggleInfo} />}
+                {node ? (
                     <MenuButton
-                        items={account ? accountMenu(account, action, () => setStyleOpen(true), undefined, unreadOf.get(account.id) ?? 0, undefined, !!funding) : groupMenu(group!, action, () => setStyleOpen(true))}
+                        items={withSep(viewEntries(ids.length > 0, node.info), account ? accountMenu(account, action, () => setStyleOpen(true), undefined, unreadOf.get(account.id) ?? 0, () => setRenaming(scope), !!funding) : groupMenu(group!, action, () => setStyleOpen(true), undefined, () => setRenaming(scope)))}
                         label={account ? "Weitere Aktionen für das Konto" : "Weitere Aktionen für die Gruppe"}
                         className="btn btn-sm btn-more"
                     />
+                ) : (
+                    compact && ids.length > 0 && <MenuButton items={viewEntries(true)} label="Weitere Ansichten" className="btn btn-sm btn-more" />
                 )}
             </div>
             {chart && ids.length > 0 && <ChartRow head={head} onHead={setHead} scope={scope} range={range} span={span} listed={listed} onPick={onPickPeriod} />}
@@ -396,9 +440,11 @@ function ChartRow({
             <div className="chart-head">
                 <div className="seg" role="group" aria-label="Verlauf darstellen">
                     {CHART_STYLE_IDS.map((s) => (
-                        <button key={s} className="seg-icon" aria-pressed={chartStyle === s} aria-label={CHART_STYLES[s]} title={CHART_STYLES[s]} onClick={() => onHead({ chartStyle: s })}>
-                            <Ic icon={STYLE_ICON[s]} size={15} />
-                        </button>
+                        <Tip key={s} label={CHART_STYLES[s]}>
+                            <button className="seg-icon" aria-pressed={chartStyle === s} aria-label={CHART_STYLES[s]} onClick={() => onHead({ chartStyle: s })}>
+                                <Ic icon={STYLE_ICON[s]} size={15} />
+                            </button>
+                        </Tip>
                     ))}
                 </div>
                 <div className="seg" role="group" aria-label="Verlauf gruppieren">

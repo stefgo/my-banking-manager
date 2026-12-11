@@ -72,7 +72,7 @@ function TotpSetupScreen({ setup, onExpired }: { setup: TotpSetup; onExpired: ()
         } catch (err) {
             setCode("");
             // Too slow, or the server locked itself meanwhile: start again with the password
-            if (err instanceof ApiFailure && (err.code === "setup_expired" || err.code === "locked")) onExpired();
+            if (err instanceof ApiFailure && err.is("setup_expired", "locked")) onExpired();
             else setError(errorText(err));
         } finally {
             setBusy(false);

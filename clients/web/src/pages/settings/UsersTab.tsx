@@ -8,7 +8,7 @@ import { dateTime, plural } from "../../lib/format";
 import { codeProblem, fieldProps, focusFirstError, type FieldErrors } from "../../lib/fields";
 import { invalidate, useAction, useDevices, useMe, useUsers } from "../../lib/queries";
 import { ui } from "../../lib/ui";
-import { Button, Modal } from "../../components/common";
+import { Button, Modal, ModalFooter } from "../../components/common";
 import { CodeInput, Field } from "../../components/form";
 import { SkeletonRows } from "../../components/Skeleton";
 import { Ic } from "../../components/icons";
@@ -155,10 +155,10 @@ export function NewUserDialog({ onClose }: { onClose: () => void }) {
                 </Field>
                 <p className="hint">Die Authenticator-App richtet der neue Benutzer bei seiner ersten Anmeldung ein.</p>
                 <CodeInput id="nu-code" label="Dein Code aus der Authenticator-App" value={code} onChange={setCode} error={errors["nu-code"]} autoFocus={false} />
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={onClose}>Abbrechen</button>
                     <Button className="btn-primary" type="submit" busy={action.pending}>Anlegen</Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
-import { Copy, Eye, FileUp, Link2, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
-import { isClosed, isOffline, routes } from "@mbm/shared";
-import { SETTINGS_TABS } from "../lib/settingsTabs";
+import { Copy, Eye, FileUp, Link2, Pencil, Plus, Settings as SettingsIcon, Trash2, Undo2 } from "lucide-react";
+import { activityLabel, isClosed, isOffline, routes } from "@mbm/shared";
+import { SETTINGS_GROUPS, type SettingsTab } from "../lib/settingsTabs";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useActivity, useGroups, useImportFormats, useImports } from "../lib/queries";
 import { useVersions, versionsText } from "../lib/versions";
@@ -24,6 +24,8 @@ import { SystemTab } from "./settings/SystemTab";
 import { LinksTab } from "./settings/LinksTab";
 import { VersionsTab } from "./settings/VersionsTab";
 import { NewUserDialog, UsersTab } from "./settings/UsersTab";
+import { PageHead } from "../components/PageHead";
+import { Select } from "../components/Select";
 
 const route = getRouteApi("/settings");
 
@@ -31,72 +33,74 @@ export function SettingsPage() {
     const { tab = "accounts" } = route.useSearch();
     const navigate = useNavigate();
     const [addingUser, setAddingUser] = useState(false);
+    const go = (id: SettingsTab) => void navigate({ to: "/settings", search: id === "accounts" ? {} : { tab: id } });
     return (
         <>
-            <div className="page-head">
-                <div>
-                    <h1>Einstellungen</h1>
-                    <p className="muted">Konten, Regeln, Importe, Verknüpfungen, gelöschte Umsätze, dein Profil, Benutzer, System, Protokoll und Versionen</p>
-                </div>
+            <PageHead icon={SettingsIcon} title="Einstellungen">
                 {tab === "accounts" && (
-                    <div className="head-actions">
-                        <button className="btn btn-primary" onClick={() => ui.open({ kind: "addAccount" })}>
-                            <Ic icon={Plus} size={16} />
-                            Konto hinzufügen
-                        </button>
-                    </div>
+                    <button className="btn btn-sm btn-primary" onClick={() => ui.open({ kind: "addAccount" })}>
+                        <Ic icon={Plus} size={14} />
+                        Konto hinzufügen
+                    </button>
                 )}
                 {tab === "rules" && (
-                    <div className="head-actions">
-                        <button className="btn btn-primary" onClick={() => void navigate({ to: "/settings", search: { tab: "rules", new: true } })}>
-                            <Ic icon={Plus} size={16} />
-                            Regel hinzufügen
-                        </button>
-                    </div>
+                    <button className="btn btn-sm btn-primary" onClick={() => void navigate({ to: "/settings", search: { tab: "rules", new: true } })}>
+                        <Ic icon={Plus} size={14} />
+                        Regel hinzufügen
+                    </button>
                 )}
                 {tab === "users" && (
-                    <div className="head-actions">
-                        <button className="btn btn-primary" onClick={() => setAddingUser(true)}>
-                            <Ic icon={Plus} size={16} />
-                            Benutzer hinzufügen
-                        </button>
-                    </div>
+                    <button className="btn btn-sm btn-primary" onClick={() => setAddingUser(true)}>
+                        <Ic icon={Plus} size={14} />
+                        Benutzer hinzufügen
+                    </button>
                 )}
                 {tab === "versions" && <CopyVersionsButton />}
                 {tab === "links" && (
-                    <div className="head-actions">
-                        <button className="btn btn-primary" onClick={() => void navigate({ to: "/links/run" })}>
-                            <Ic icon={Link2} size={16} />
-                            Umsätze verknüpfen
-                        </button>
-                    </div>
+                    <button className="btn btn-sm btn-primary" onClick={() => void navigate({ to: "/links/run" })}>
+                        <Ic icon={Link2} size={14} />
+                        Umsätze verknüpfen
+                    </button>
                 )}
                 {tab === "imports" && (
-                    <div className="head-actions">
-                        <button className="btn btn-primary" onClick={() => openImport()}>
-                            <Ic icon={FileUp} size={16} />
-                            CSV importieren
-                        </button>
-                    </div>
-                )}
-            </div>
-            <nav className="settings-nav" aria-label="Bereiche">
-                {SETTINGS_TABS.map((t) => (
-                    <button key={t.id} className="chip" aria-current={tab === t.id ? "page" : undefined} onClick={() => void navigate({ to: "/settings", search: t.id === "accounts" ? {} : { tab: t.id } })}>
-                        {t.label}
+                    <button className="btn btn-sm btn-primary" onClick={() => openImport()}>
+                        <Ic icon={FileUp} size={14} />
+                        CSV importieren
                     </button>
-                ))}
-            </nav>
-            {tab === "accounts" && <AccountsTab />}
-            {tab === "rules" && <RulesTab />}
-            {tab === "imports" && <ImportsTab />}
-            {tab === "links" && <LinksTab />}
-            {tab === "deleted" && <DeletedTab />}
-            {tab === "profile" && <ProfileTab />}
-            {tab === "users" && <UsersTab />}
-            {tab === "system" && <SystemTab />}
-            {tab === "activity" && <ActivityTab />}
-            {tab === "versions" && <VersionsTab />}
+                )}
+            </PageHead>
+            {/* Wide: a list in groups beside the content; narrow: the same groups in a field above it (CSS picks one) */}
+            <div className="settings-wrap">
+                <div className="settings-layout">
+                    <nav className="settings-side" aria-label="Bereiche">
+                        {SETTINGS_GROUPS.map((g) => (
+                            <div key={g.id} className="settings-group" role="group" aria-label={g.label}>
+                                <span className="settings-group-h" aria-hidden>{g.label}</span>
+                                {g.tabs.map((t) => (
+                                    <button key={t.id} type="button" aria-current={tab === t.id ? "page" : undefined} onClick={() => go(t.id)}>
+                                        {t.label}
+                                    </button>
+                                ))}
+                            </div>
+                        ))}
+                    </nav>
+                    <div className="settings-pick">
+                        <Select ariaLabel="Bereich" value={tab} options={SETTINGS_GROUPS.map((g) => ({ group: g.label, options: g.tabs.map((t) => ({ value: t.id, label: t.label })) }))} onChange={go} />
+                    </div>
+                    <div className="settings-body">
+                        {tab === "accounts" && <AccountsTab />}
+                        {tab === "rules" && <RulesTab />}
+                        {tab === "imports" && <ImportsTab />}
+                        {tab === "links" && <LinksTab />}
+                        {tab === "deleted" && <DeletedTab />}
+                        {tab === "profile" && <ProfileTab />}
+                        {tab === "users" && <UsersTab />}
+                        {tab === "system" && <SystemTab />}
+                        {tab === "activity" && <ActivityTab />}
+                        {tab === "versions" && <VersionsTab />}
+                    </div>
+                </div>
+            </div>
             {addingUser && <NewUserDialog onClose={() => setAddingUser(false)} />}
         </>
     );
@@ -106,12 +110,10 @@ export function SettingsPage() {
 function CopyVersionsButton() {
     const versions = useVersions().data;
     return (
-        <div className="head-actions">
-            <button className="btn" disabled={!versions} onClick={() => versions && copyText(versionsText(versions))}>
-                <Ic icon={Copy} size={16} />
-                Versionen kopieren
-            </button>
-        </div>
+        <button className="btn btn-sm" disabled={!versions} onClick={() => versions && copyText(versionsText(versions))}>
+            <Ic icon={Copy} size={14} />
+            Versionen kopieren
+        </button>
     );
 }
 
@@ -135,7 +137,7 @@ function AccountsTab() {
                                 <b>Offline-Konten</b>
                                 <small>{offline.map((a) => a.name).join(", ")}</small>
                             </span>
-                            <span className="fs-state">ohne Abruf</span>
+                            <span className="fs-state">Ohne Abruf</span>
                             <span />
                         </div>
                     )}
@@ -319,68 +321,6 @@ function ImportFormatsPanel() {
     );
 }
 
-const ACTION_LABELS: Record<string, string> = {
-    setup: "Eingerichtet",
-    unlock: "Entsperrt",
-    lock: "Gesperrt",
-    login: "Angemeldet",
-    login_failed: "Anmeldung fehlgeschlagen",
-    reauth_failed: "Bestätigung fehlgeschlagen",
-    password_confirm_failed: "Passwortbestätigung fehlgeschlagen",
-    logout: "Abgemeldet",
-    totp_set_up: "Authenticator eingerichtet",
-    totp_changed: "Authenticator gewechselt",
-    totp_reset: "Authenticator zurückgesetzt",
-    user_created: "Benutzer angelegt",
-    user_renamed: "Benutzer umbenannt",
-    user_deleted: "Benutzer entfernt",
-    password_changed: "Passwort geändert",
-    password_set: "Passwort gesetzt",
-    password_recovered: "Passwort mit Wiederherstellungsschlüssel gesetzt",
-    recovery_key_replaced: "Wiederherstellungsschlüssel ersetzt",
-    session_locked: "Sitzung gesperrt",
-    session_unlocked: "Sitzung entsperrt",
-    device_created: "Geräte-Token erzeugt",
-    device_revoked: "Gerät abgemeldet",
-    account_created: "Konto angelegt",
-    account_deleted: "Konto gelöscht",
-    account_closed: "Konto aufgelöst",
-    account_reopened: "Konto wieder geöffnet",
-    account_detached: "Konto vom Bankzugang gelöst",
-    reconcile: "Saldo abgeglichen",
-    counter_booking: "Gegenbuchung angelegt",
-    counter_linked: "Umsätze verknüpft",
-    counter_unlinked: "Verknüpfung gelöst",
-    paid_released: "Zuordnung zur Zahlung gelöst",
-    // Settlements by hand, before "Andere Quelle" (plans/herkunft-andere-quelle.md): older entries only
-    settled: "Von Hand im Saldo ausgeglichen",
-    settled_many: "Mehrere Umsätze im Saldo ausgeglichen",
-    counter_links: "Vorhandene Umsätze verknüpft",
-    funding_source: "Herkunft einer Zahlung festgelegt",
-    funding_sources: "Herkunft mehrerer Zahlungen festgelegt",
-    funding_repayment: "Rückzahlung zugeordnet",
-    funding_refund: "Erstattung zugeordnet",
-    funding_retry: "Zuordnung verworfen",
-    funding_settings: "Einstellungen des Zuordners geändert",
-    funding_reset: "Gelerntes des Zuordners zurückgesetzt",
-    transaction_deleted: "Umsatz gelöscht",
-    transaction_restored: "Umsatz wiederhergestellt",
-    transaction_purged: "Umsatz endgültig gelöscht",
-    category_deleted: "Kategorie gelöscht",
-    import: "CSV importiert",
-    import_undone: "Import rückgängig",
-    import_removed: "Import aus Liste entfernt",
-    bank_consent_given: "Freigabe bei der Bank erteilt",
-    sync: "Abgerufen",
-    sync_failed: "Abruf fehlgeschlagen",
-    transfer_submitted: "An die Bank gesendet",
-    transfer_executed: "Von der Bank angenommen",
-    transfer_rejected: "Von der Bank abgelehnt",
-    transfer_failed: "Nicht gesendet",
-    transfer_cancelled: "Abgebrochen",
-    transfer_unknown: "Ausgang unbekannt",
-};
-
 function ActivityTab() {
     const activity = useActivity();
     const entries = activity.data ?? [];
@@ -392,7 +332,7 @@ function ActivityTab() {
                 {entries.map((e) => (
                     <div className="row-item" key={e.id}>
                         <span>
-                            <b>{ACTION_LABELS[e.action] ?? e.action}{e.target ? ` · ${e.target}` : ""}</b>
+                            <b>{activityLabel(e.action)}{e.target ? ` · ${e.target}` : ""}</b>
                             <small>{dateTime(e.createdAt)} · {e.userName ?? (e.action === "login_failed" ? "Unbekannt" : "System")}{e.details ? ` · ${e.details}` : ""}</small>
                         </span>
                         <span />

@@ -19,7 +19,7 @@ export type ModuleTone = "ok" | "attn" | "off";
 export interface ModuleRow {
     key: string;
     label: string;
-    /** Version, or what stands in its place ("nicht erreichbar"). */
+    /** Version, or what stands in its place ("Nicht erreichbar"). */
     state: string;
     details: string[];
     tone: ModuleTone;
@@ -33,7 +33,7 @@ export function moduleRows(v: VersionsResponse, ownBuild: string | null = OWN_BU
     const web: ModuleRow = {
         key: "web",
         label: "Web-Client",
-        state: outdated ? "veraltet" : v.server,
+        state: outdated ? "Veraltet" : v.server,
         details: v.webBuild
             ? [`Build ${ownBuild ?? v.webBuild}`, outdated ? `Der Server liefert Build ${v.webBuild}` : "vom Server ausgeliefert"]
             : ["Nicht vom Server ausgeliefert (Entwicklung)"],
@@ -42,9 +42,9 @@ export function moduleRows(v: VersionsResponse, ownBuild: string | null = OWN_BU
     };
     const connectors = CONNECTORS.map(({ name, label }): ModuleRow => {
         const c = v.connectors.find((x) => x.name === name);
-        if (!c) return { key: name, label, state: "nicht eingerichtet", details: [], tone: "off" };
+        if (!c) return { key: name, label, state: "Nicht eingerichtet", details: [], tone: "off" };
         const mode = c.embedded ? "Im Server eingebettet" : "Eigener Dienst";
-        if (!c.reachable) return { key: name, label, state: "nicht erreichbar", details: [mode, "Abrufe sind erst möglich, wenn er antwortet."], tone: "attn" };
+        if (!c.reachable) return { key: name, label, state: "Nicht erreichbar", details: [mode, "Abrufe sind erst möglich, wenn er antwortet."], tone: "attn" };
         const product = name === "fints" && !c.productConfigured ? ["Keine Produkt-ID eingetragen (MBM_FINTS_PRODUCT_ID)"] : [];
         return { key: name, label, state: c.version ?? "–", details: [mode, ...product], tone: product.length ? "attn" : "ok" };
     });

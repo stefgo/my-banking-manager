@@ -297,7 +297,12 @@ Transaktion; die Themen gehen erst nach dem Commit an die Clients, bei einem Feh
 
 Lesende Routen rufen die Dienste direkt auf. Ausnahme bei den schreibenden: Anmeldung, Einrichtung,
 Wiederherstellung, zweiter Faktor und Schlüsselspeicher in `routes/system.ts` laufen mit dem Vault,
-oft in seinen Rückrufen, und schreiben dort selbst.
+oft in seinen Rückrufen, und schreiben dort selbst. Nur diese Datei ruft `events.changed` direkt auf.
+Alle anderen Themen kommen aus einem Anwendungsfall oder aus einem Dienst, der außerhalb einer
+Anfrage arbeitet: Abruf und Überweisung über ihren `Notifier`, das BLZ-Verzeichnis über seinen
+Rückruf `onChange` nach jeder Prüfung. Schlägt die Anmeldung beim Konnektor fehl, hält die Route das
+über `change` und `usecases/bank.ts` (`loginFailed`) fest. Eine Überweisung aus dem Verlauf löschen
+und einen Empfänger löschen laufen über `usecases/transfers.ts`.
 
 Lehnt der Server etwas ab, wirft er einen `AppError` (`server/src/errors.ts`). Der Fehler hat eine
 Art (`invalid`, `not_found`, `conflict`, `unprocessable` …), einen Code für den Client und eine
@@ -314,7 +319,8 @@ die Uhr `Clock` (`server/src/clock.ts`). Tests geben eine eigene mit: `createTes
 Reine Zeitstempel bleiben bei `nowIso()`.
 
 `server/src/architecture.test.ts` prüft diese Regeln, dazu: keine Import-Zyklen zur Laufzeit, Dienste
-ohne Importe aus `http/`. Für Ausnahmen von früher führt der Test Listen, die nur kürzer werden dürfen.
+ohne Importe aus `http/`, Aufrufe von `events.changed` nur in `routes/system.ts` (der Test zählt
+sie). Für Ausnahmen von früher führt der Test Listen, die nur kürzer werden dürfen.
 
 ## Datenbank
 
@@ -583,27 +589,69 @@ Neue Oberflächen folgen diesen Bausteinen, damit sich alles gleich bedient (Pla
 `plans/ergonomie-konsistenz.md`):
 
 - **Tastenkürzel** stehen einmal in `lib/keys.ts` (`KEYS`, `GO_KEYS`). Hilfe, Palette, Seitenleiste
-  und Tooltips (`withKeys`) lesen daraus; `shell/shortcuts.ts` führt sie aus.
+  und Tipps (`Tip` mit `keys`) lesen daraus; `shell/shortcuts.ts` führt sie aus.
+- **Tipps** (`components/Tip.tsx`): Jeder Knopf, der nur ein Symbol zeigt, steckt in einem `Tip` mit
+  seinem Namen und, wo es eins gibt, dem Kürzel (eine ID aus `KEYS` oder Tasten wie `["Esc"]`). Der Tipp
+  erscheint beim Zeigen und beim Ansteuern mit der Tastatur, nicht bei Touch und nicht, wenn ein Klick
+  oder ein schließendes Menü den Fokus zurückgibt. Der Knopf behält sein eigenes `aria-label`; ein
+  `TipProvider` in der Shell gibt allen Tipps eine gemeinsame Verzögerung.
+- **Zustände** (`components/Status.tsx`): ein Punkt in seinem Ton (`ok`, `warn`, `bad`, `info`, `off`)
+  und ein Text, der groß beginnt („Ausgeführt“, „Neu“, „Mehrdeutig · 2“). Die eine Form für Zustände
+  in Listen und Tabellen: Import prüfen, Regeln ausführen, Verknüpfen, Verlauf beim Überweisen,
+  weitere Konten einer Bank.
+- **Datum** auf dem Bildschirm nur in den Formen aus `lib/format.ts` (Kommentar oben): Tageskopf
+  `dayLabel` („Heute“, „Mittwoch, 18. November“) für Listen nach Tagen, sonst `dateText`
+  („18.11.2026“), als Randangabe in engen Zeilen `shortDay` („18.11.“ nur im laufenden Jahr, sonst mit
+  Jahr), mit Uhrzeit `dateTime`, an Achsen `shortDate`, als Kachel `chipDate` nur für Termine in der
+  Zukunft. `dayMonth` ohne Jahr nicht direkt anzeigen. IBANs stehen immer in Vierergruppen
+  (`groupIban` aus `shared`).
 - **Formulare:** `Field` (`components/form.tsx`) mit `fieldProps(id, error, hasHint)`
   (`lib/fields.ts`). Fehler stehen am Feld, `focusFirstError` setzt den Fokus. Absende-Knöpfe sind
   nur beim Speichern gesperrt: `Button` mit `busy` (`components/common.tsx`).
 - **Auswahl** von Konto, Gruppe oder Kategorie über `Picker` mit `PickerButton`, nicht über
-  eingerückte `<select>`.
+  eingerückte `<select>`. Eine feste kurze Liste im Formular ist ein `Select` (`components/Select.tsx`):
+  sieht aus wie die Felder daneben, die Liste wie die Menüs, mit Haken am aktuellen Wert, Gruppen wie
+  `<optgroup>` über `{ group, options }`; Tasten wie im Feld des Browsers. Kein natives `<select>`. Als
+  Filter in einer Leiste ist es `Choice` aus `components/pickers.tsx`; ohne Wahl zeigt es
+  „<Name>: alle“.
+- **Eine Wahl aus mehreren** mit Titel und Erklärung je Möglichkeit: `ChoiceList` und `ChoiceItem`
+  (`components/Choice.tsx`) mit rundem Auswahlpunkt, Tab springt auf die gewählte, Pfeiltasten wechseln
+  wie bei Radiobuttons (Herkunft festlegen, Gegenbuchung lösen, Verknüpfen, TAN-Verfahren,
+  PSD2-Zugangsdaten). Kästchen nur, wo man mehreres wählt.
 - **Rückfragen** (`ui.confirm`) vor allem, was löscht oder entfernt: Titel als Frage mit Namen,
   Text sagt, was passiert und was bleibt, Knopf nennt die Handlung, rot nur bei Löschen und
   Entfernen. `onConfirm` gibt `false` zurück, wenn es fehlschlug (`action.succeeds`); dann bleibt
   der Dialog offen. Kein Rückgängig.
-- **Seitenaktionen** rechts im Seitenkopf (`page-head` → `head-actions`), weitere im „…“-Menü.
+- **Seitenkopf** (`components/PageHead.tsx`): Jede Hauptseite außer der Übersicht beginnt mit einer
+  schmalen Karte in einer Zeile: Symbol, Titel, daneben `sub`, rechts die Aktionen der Seite als kleine
+  Knöpfe, weitere im „…“-Menü; ein Hinweis (`note`) steht darunter. Am Handy zeigt die Kopfleiste den
+  Titel, dann bleiben nur `sub` und die Aktionen.
+- **Knöpfe in Fenstern** (`ModalFooter` in `components/common.tsx`): links eine Nebenaktion wie
+  „Zurück“ (`aside`), rechts die Knöpfe aus `children`, „Abbrechen“ vor dem Hauptknopf, der zuletzt
+  steht. Unter einem Schritt einer Seite ist es eine Leiste (`bar`, `"narrow"` für die kleinen
+  Schritte) mit `info` dazwischen: was der Hauptknopf tut.
+- **Schritte** (`components/Steps.tsx`): dieselbe Anzeige in jedem Ablauf (Import, Regeln,
+  Verknüpfen, Überweisen), immer mittig, im Fenster oben, auf einer Seite unter dem Kopf. Mit `onPick`
+  öffnet ein erledigter Schritt.
+- **Fokus nach Fenstern:** Schließt sich ein Fenster, geht der Fokus dorthin zurück, wo er beim
+  Öffnen war (`ui.open`, `trackDialogFocus` in `lib/ui.ts`). Öffnet ein Menüeintrag das Fenster,
+  steht der Fokus dann im Menü, das gleich verschwindet; deshalb merkt `components/menu.tsx` vor dem
+  Eintrag mit `noteFocusOrigin` den Knopf, der das Menü geöffnet hat. Test:
+  `lib/dialogFocus.test.tsx`.
 - **Menüs** von Konten und Gruppen kommen aus `lib/menus.ts`, damit Baum und Kopfbereich dieselben
-  Einträge haben. Sortieren überall gleich: Griff zum Ziehen plus „Nach oben“, „Nach unten“,
+  Einträge haben. Dort stehen auch die Aktionen eines Umsatzes unter „Weitere“ (`txMoreEntries`,
+  bei gelöschten `deletedTxEntries`); in den Details sichtbar bleiben nur „Bearbeiten“ und
+  „Weitere“. Sortieren überall gleich: Griff zum Ziehen plus „Nach oben“, „Nach unten“,
   „Verschieben nach …“ (`orderEntries`).
 - **Bäume** sind `role="tree"` mit einem Tab-Stopp (`useTreeKeys`, `treeRowProps` in
   `lib/treeKeys.ts`); Knöpfe in einer Zeile haben `tabIndex={-1}`.
 - **Laden:** `SkeletonRows` / `SkeletonCard` beim ersten Laden, nicht bei jedem Neuladen.
-- **Seitenleiste:** Logo, Navigation und Suchfeld (öffnet die Palette) stehen fest, nur die Bäume
-  scrollen (`.sb-scroll`); in niedrigen Fenstern (bis 620 px Höhe) scrollt die ganze Leiste, der Fuß
-  bleibt unten stehen. Im Fuß der Benutzerknopf mit Menü (Einstellungen, Darstellung,
-  Tastenkürzel, Abmelden, „MBM für alle sperren“) und das Auge „Beträge ausblenden“.
+- **Seitenleiste:** Logo, Navigation und Suchfeld „Suchen oder springen …“ (öffnet die Palette, wie
+  ⌘K) stehen fest, nur die Bäume scrollen (`.sb-scroll`); in niedrigen Fenstern (bis 620 px Höhe)
+  scrollt die ganze Leiste, der Fuß bleibt unten stehen. Über dem Fuß der feste Eintrag
+  „Einstellungen“ (`.sb-settings`, in der Symbolleiste ein Zahnrad), im Fuß der Benutzerknopf mit Menü
+  (Einstellungen, Darstellung, Tastenkürzel, Abmelden, „MBM für alle sperren“), Abrufen und das Auge
+  „Beträge ausblenden“. Das Suchfeld über den Umsätzen sucht nur in der Liste; sein Tipp sagt das.
   ☰ links neben dem Logo (oder ⌘B, `toggleSidebar` in `shell/sidebarToggle.ts`) blendet sie aus;
   dann bleibt eine Symbolleiste (`.rail`), und auf „Umsätze“ stehen die Bäume als eigene
   Spalte (`.sb-trees`) daneben, deren Breite der Griff ändert. Der Zustand liegt als
@@ -614,6 +662,19 @@ Neue Oberflächen folgen diesen Bausteinen, damit sich alles gleich bedient (Pla
   „Einstellungen“, `shell/SettingsSheet.tsx`, derselbe Inhalt wie das Benutzermenü); Tableiste mit
   Übersicht, Umsätze, Konten (`/accounts`), Überweisen und Aufträge. Ab 1280 px
   (`INSPECTOR_QUERY`) sind die Umsatzdetails ein Panel neben der Liste.
+- **Kompakte Umsätze** (bis 640 px, `COMPACT_QUERY` in `lib/media.ts`, dieselbe Grenze in `app.css`):
+  Der Kopf zeigt Symbol, Name und Saldo in einer Zeile, „Verlauf“ und „Infos“ stehen oben im „…“-Menü
+  (`viewEntries` in `pages/transactions/ContextHeader.tsx`), die Filterzeile wischt seitlich.
+  „Umbenennen“ aus dem „…“-Menü des Kopfs öffnet das Feld im Kopf, nicht im Baum.
+- **Einstellungen:** Die Bereiche stehen in `lib/settingsTabs.ts` (`SETTINGS_TABS`), in Gruppen
+  (`SETTINGS_GROUPS`: Daten, Ich, Verwaltung). Breit sind sie eine Liste links (`.settings-side`),
+  schmal ein `Select` „Bereich“ (`.settings-pick`). Welche Form gilt, entscheidet eine Container-Abfrage
+  auf der Breite des Inhalts (`.settings-wrap`, ab 680 px die Liste), nicht die Fensterbreite, denn
+  die Seitenleiste nimmt unterschiedlich viel Platz. Unter **Konten** steht je Bankzugang
+  (`components/BankAccess.tsx`) alles, was abruft, als Symbol in einer Spalte (`.cc-tools` im Kopf,
+  dasselbe in jeder Kontozeile und bei „Weitere Konten bei der Bank“), dahinter die Spalte der
+  „…“-Menüs. Eine Zeile ohne Abruf hält mit `.mini-gap` die Beträge in der Flucht. Sichtbare Knöpfe nur,
+  wo etwas zu tun ist (`cta`, etwa „Freigabe erneuern“).
 - **Touch:** Klickflächen mindestens 24 px, bei `pointer: coarse` mindestens 40 px.
 
 ## Tests
@@ -627,6 +688,11 @@ mit einer Bank.
 Mit `MBM_RECORD_TOPICS=<Verzeichnis>` schreibt jede Test-App beim Schließen auf, welche Themen jede
 schreibende Route gemeldet hat (`server/src/testing/topicRecorder.ts`). Zwei solche Läufe vor und nach
 einem Umbau zeigen, ob eine Route ein Thema verloren hat.
+
+Nach jeder erfolgreichen schreibenden Anfrage prüft jede Test-App, ob die Herkunft der Zahlungen
+aktuell ist (`server/src/testing/fundingCheck.ts`): Sie lässt den Zuordner für jedes Konto in einer
+Transaktion laufen, die sie zurückrollt, und vergleicht. Ändert er etwas, hat ein Anwendungsfall
+`c.assessFunding(...)` vergessen; der Test schlägt beim Schließen der App fehl.
 
 ### Web-Client
 
@@ -671,8 +737,9 @@ npm run screenshots                   # alle Bilder in docs/assets/screenshots/ 
 ```
 
 - `mkdocs.yml` setzt `theme.font: false`: Die Site lädt keine Schriften von Google.
-- **Nach jeder sichtbaren Änderung** im Web-Client die betroffenen Bilder neu aufnehmen und die
-  Seite unter `docs/guide/` anpassen.
+- **Gesammelt, nicht je Änderung:** Jede sichtbare Änderung bekommt eine Zeile in
+  `.release/doku-offen.md`. Seiten unter `docs/guide/` und Bilder zieht ein Doku-Durchgang vor dem
+  Merge nach `main` nach und leert die Liste (siehe [Veröffentlichung](#veröffentlichung-images)).
 - Die Screenshots entstehen ohne Server aus erfundenen Daten, deren Antworten gegen die Schemas der
   Routen geprüft werden: [scripts/screenshots/README.md](https://github.com/stefgo/my-banking-manager/blob/main/scripts/screenshots/README.md).
 
@@ -688,7 +755,13 @@ Große Seiten haben einen Ordner neben sich (`pages/transactions/`, `pages/trans
 der Shell brauchen, bleiben dort, denn `lib/` darf die Oberfläche nicht importieren. Reine Funktionen
 liegen in `lib/` und haben Tests (etwa `lib/transferForm.ts`).
 
-**Styles:** Das Design steht in `clients/web/src/styles/app.css`, Tailwind liefert nur Utilities. Inline
+**Styles:** Das Design steht in `clients/web/src/styles/app.css`, Tailwind liefert nur Utilities.
+Feste Werte stehen oben in `:root`: Schriftgrößen `--fs-1` (11,5 px, die kleinste) bis `--fs-10`,
+Radien `--r-mark`, `--r-xs`, `--r-sm`, `--r-md`, `--r-lg` und `--r-full`, Farben als ein Block
+`light-dark(hell, dunkel)`. Regeln nehmen Schriftgrößen und Radien nur aus diesen Werten.
+`styles/tokens.test.ts` prüft das, dazu dass jeder benutzte Wert existiert und dass die Textfarben
+(`--fg`, `--muted`, `--faint`, `--iris`, `--pos`, `--warn`, `--neg`) auf `--bg`, `--surface` und
+`--surface-2` hell wie dunkel mindestens 4,5:1 erreichen (WCAG AA). Inline
 stehen nur berechnete Werte: CSS-Variablen wie `--d` und `--w`, `transform` und `height` der langen
 Listen, berechnete Breiten. Die Utilities liegen in `@layer utilities`, `app.css` in keiner Ebene.
 **Setzt eine Regel aus `app.css` dieselbe Eigenschaft, gewinnt sie immer**, gleich wie spezifisch

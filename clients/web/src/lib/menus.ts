@@ -1,7 +1,8 @@
 // Menus of accounts and groups: the same entries in the sidebar tree (right click, "…") and in
-// the header of the transaction list.
+// the header of the transaction list. And the further actions of a booking, for its details and any
+// other place that offers them.
 
-import { Archive, ArchiveRestore, ArrowDown, ArrowUp, CheckCheck, Coins, FileUp, FolderPlus, MoveRight, NotebookPen, Palette, Pencil, Plus, Route, Scale, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowDown, ArrowLeftRight, ArrowUp, CheckCheck, CircleDot, Coins, Copy, FileUp, FolderPlus, Link2, MoveRight, NotebookPen, Palette, Pencil, Plus, Route, Scale, Send, Trash2, Wand2 } from "lucide-react";
 import { isClosed, isOffline, routes, type Account, type AccountGroup } from "@mbm/shared";
 import { call } from "./api";
 import type { useAction } from "./queries";
@@ -109,10 +110,10 @@ export function confirmDeleteAccount(a: Account, action: Action) {
     });
 }
 
-export function groupMenu(g: AccountGroup, action: Action, openStyle: () => void, order?: TreeOrder): MenuEntry[] {
+export function groupMenu(g: AccountGroup, action: Action, openStyle: () => void, order?: TreeOrder, rename?: () => void): MenuEntry[] {
     const key = `group:${g.id}`;
     return [
-        { label: "Umbenennen", icon: Pencil, run: () => { ui.setEditing("acc", true); ui.setRenaming(key); } },
+        { label: "Umbenennen", icon: Pencil, run: rename ?? (() => { ui.setEditing("acc", true); ui.setRenaming(key); }) },
         { label: "Symbol und Farbe …", icon: Palette, run: openStyle },
         { label: "Infos bearbeiten …", icon: NotebookPen, run: () => ui.open({ kind: "info", target: "group", id: g.id }) },
         { label: "Neue Untergruppe", icon: FolderPlus, run: () => void createGroupAndRename(action, g.id) },
@@ -131,4 +132,37 @@ export function groupMenu(g: AccountGroup, action: Action, openStyle: () => void
                 }),
         },
     ];
+}
+
+/** What a booking offers beyond "Bearbeiten"; a missing action is not offered. */
+export interface TxActions {
+    rule?: () => void;
+    transfer?: () => void;
+    counter?: () => void;
+    link?: () => void;
+    source?: () => void;
+    unread: boolean;
+    toggleUnread: () => void;
+    copy: () => void;
+    remove: () => void;
+}
+
+/** "Weitere …" of a booking (plans/ui-einheitlichkeit.md, Z11): the rule first, deleting last, apart and red. */
+export function txMoreEntries(a: TxActions): MenuEntry[] {
+    return [
+        ...(a.rule ? [{ label: "Daraus eine Regel machen", icon: Wand2, run: a.rule }] : []),
+        ...(a.transfer ? [{ label: "Überweisen an …", icon: Send, run: a.transfer }] : []),
+        ...(a.counter ? [{ label: "Gegenbuchung anlegen …", icon: Link2, run: a.counter }] : []),
+        ...(a.link ? [{ label: "Mit Umsatz verknüpfen …", icon: ArrowLeftRight, run: a.link }] : []),
+        ...(a.source ? [{ label: "Herkunft festlegen …", icon: Route, run: a.source }] : []),
+        { label: a.unread ? "Als gelesen markieren" : "Als neu markieren", icon: a.unread ? CheckCheck : CircleDot, run: a.toggleUnread },
+        { label: "Kopieren", icon: Copy, run: a.copy },
+        { separator: true },
+        { label: "Löschen", icon: Trash2, danger: true, run: a.remove },
+    ];
+}
+
+/** "Weitere …" of a deleted booking: copying, and deleting for good where that is allowed. */
+export function deletedTxEntries(a: { copy: () => void; purge?: () => void }): MenuEntry[] {
+    return [{ label: "Kopieren", icon: Copy, run: a.copy }, ...(a.purge ? [{ separator: true }, { label: "Endgültig löschen", icon: Trash2, danger: true, run: a.purge }] : [])];
 }

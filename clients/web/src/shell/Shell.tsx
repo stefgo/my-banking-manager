@@ -22,6 +22,7 @@ import { useShortcuts } from "./shortcuts";
 import { TxDrawer } from "../pages/TxDrawer";
 import { OrderDrawer } from "../pages/OrderDrawer";
 import { TransferDrawer } from "../pages/TransferDrawer";
+import { Tip } from "../components/Tip";
 
 export function Shell({ me }: { me: Me }) {
     useServerEvents(true);
@@ -198,15 +199,21 @@ function Topbar({ path, privacy }: { path: string; privacy: boolean }) {
                 <Mark size={17} />
             </Link>
             <span className="t-title">{ROUTE_TITLES[path] ?? ""}</span>
-            <button className="icon-btn" onClick={() => ui.open({ kind: "palette" })} aria-label="Suchen">
-                <Ic icon={Search} size={17} />
-            </button>
-            <button className="icon-btn" onClick={() => ui.togglePrivacy()} aria-pressed={privacy} aria-label="Beträge ausblenden">
-                <Ic icon={privacy ? EyeOff : Eye} size={17} />
-            </button>
-            <button className="icon-btn" onClick={() => ui.open({ kind: "settings" })} aria-haspopup="dialog" aria-label="Einstellungen">
-                <Ic icon={Settings} size={17} />
-            </button>
+            <Tip label="Konten, Kategorien, Umsätze und Befehle" keys="palette" side="bottom">
+                <button className="icon-btn" onClick={() => ui.open({ kind: "palette" })} aria-label="Suchen oder springen">
+                    <Ic icon={Search} size={17} />
+                </button>
+            </Tip>
+            <Tip label="Beträge ausblenden" keys="privacy" side="bottom">
+                <button className="icon-btn" onClick={() => ui.togglePrivacy()} aria-pressed={privacy} aria-label="Beträge ausblenden">
+                    <Ic icon={privacy ? EyeOff : Eye} size={17} />
+                </button>
+            </Tip>
+            <Tip label="Einstellungen" side="bottom">
+                <button className="icon-btn" onClick={() => ui.open({ kind: "settings" })} aria-haspopup="dialog" aria-label="Einstellungen">
+                    <Ic icon={Settings} size={17} />
+                </button>
+            </Tip>
         </header>
     );
 }

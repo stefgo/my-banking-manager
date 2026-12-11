@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Copy, Save } from "lucide-react";
-import { routes, type ImportFormat, type ImportFormatDefinition } from "@mbm/shared";
+import { routes, type ImportFormat, type ImportFormatDefinition, TEXT_LIMITS } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { copyName, emptyFormat, formatProblem, useFormatTable } from "../lib/importFormat";
 import { useAction, useImportFormats } from "../lib/queries";
@@ -82,7 +82,7 @@ function FormatEditor({ format, formats }: { format: ImportFormat | null; format
                         className="inp fmt-name"
                         aria-label="Name des Formats"
                         placeholder="Name des Formats"
-                        maxLength={80}
+                        maxLength={TEXT_LIMITS.name}
                         value={name}
                         onChange={(e) => {
                             setName(e.target.value);

@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, FileUp, ShieldCheck } from "lucide-react";
-import { routes, type ImportFormat, type ImportFormatDefinition, type ImportPreview } from "@mbm/shared";
+import { routes, type ImportFormat, type ImportFormatDefinition, type ImportPreview, TEXT_LIMITS } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { decodeCsv } from "../lib/decode";
 import { fieldProps, focusFirstError } from "../lib/fields";
@@ -12,14 +12,16 @@ import { accountsInTreeOrder } from "../lib/tree";
 import { useLeaveGuard } from "../lib/useLeaveGuard";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
 import { ui } from "../lib/ui";
-import { Button, Hint, Spinner } from "../components/common";
+import { Button, Hint, ModalFooter, Spinner } from "../components/common";
 import { Field } from "../components/form";
 import { Ic, Tile } from "../components/icons";
 import { FormatWorkbench } from "../components/import/FormatWorkbench";
 import { ImportReview } from "../components/import/ImportReview";
-import { StepList } from "../components/import/StepList";
+import { Steps } from "../components/Steps";
 import { Picker, PickerButton } from "../components/pickers";
 import { accountPickItems } from "../components/pickItems";
+import { Select } from "../components/Select";
+import { PageHead } from "../components/PageHead";
 
 const route = getRouteApi("/import");
 
@@ -80,7 +82,7 @@ function SaveFormat({ base, def, dirty, formats, onSaved }: { base: ImportFormat
                     void saveNew();
                 }}
             >
-                <input className="inp inp-sm" aria-label="Name des neuen Formats" placeholder="Name des Formats" maxLength={80} autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+                <input className="inp inp-sm" aria-label="Name des neuen Formats" placeholder="Name des Formats" maxLength={TEXT_LIMITS.name} autoFocus value={name} onChange={(e) => setName(e.target.value)} />
                 <Button className="btn-sm btn-primary" type="submit" busy={action.pending} disabled={blocked}>Speichern</Button>
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => setNaming(false)}>Abbrechen</button>
                 {error && <Hint tone="bad">{error}</Hint>}
@@ -242,14 +244,9 @@ export function ImportPage() {
 
     return (
         <>
-            <div className="page-head">
-                <div>
-                    <h1>Umsätze importieren</h1>
-                    <p className="muted">{STEP_TEXT[step]}</p>
-                </div>
-            </div>
+            <PageHead icon={FileUp} title="Umsätze importieren" sub={STEP_TEXT[step]} />
             <div className={`imp-page ${step === "format" ? "wide" : ""}`}>
-                <StepList steps={STEPS} at={at} onPick={step === "done" ? undefined : (i) => goTo(STEP_ORDER[i]!)} />
+                <Steps steps={STEPS} at={at} onPick={step === "done" ? undefined : (i) => goTo(STEP_ORDER[i]!)} />
 
                 {step === "file" && (
                     <>
@@ -280,10 +277,9 @@ export function ImportPage() {
                                 Die Datei wird nur gelesen, nicht gespeichert. Schon vorhandene Umsätze werden erkannt.
                             </p>
                         </section>
-                        <div className="imp-bar narrow">
-                            <Button className="btn-ghost" icon={ArrowLeft} disabled>Zurück</Button>
+                        <ModalFooter bar="narrow">
                             <Button className="btn-primary" icon={ArrowRight} disabled={!file || busy} onClick={() => goTo("format")}>Weiter</Button>
-                        </div>
+                        </ModalFooter>
                     </>
                 )}
 
@@ -293,17 +289,16 @@ export function ImportPage() {
                         <div className="imp-toolbar">
                             <label className="field">
                                 <span className="flabel">Format</span>
-                                <select className="inp inp-sm" value={baseKey ?? "none"} onChange={(e) => pickFormat(e.target.value)}>
-                                    {!base && <option value="none">Automatisch zugeordnet</option>}
-                                    <optgroup label="Standardformate">
-                                        {formats.filter((f) => f.builtin).map((f) => <option key={f.key} value={f.key}>{f.name}</option>)}
-                                    </optgroup>
-                                    {formats.some((f) => !f.builtin) && (
-                                        <optgroup label="Eigene Formate">
-                                            {formats.filter((f) => !f.builtin).map((f) => <option key={f.key} value={f.key}>{f.name}</option>)}
-                                        </optgroup>
-                                    )}
-                                </select>
+                                <Select
+                                    small
+                                    value={baseKey ?? "none"}
+                                    options={[
+                                        ...(base ? [] : [{ value: "none", label: "Automatisch zugeordnet" }]),
+                                        { group: "Standardformate", options: formats.filter((f) => f.builtin).map((f) => ({ value: f.key, label: f.name })) },
+                                        ...(formats.some((f) => !f.builtin) ? [{ group: "Eigene Formate", options: formats.filter((f) => !f.builtin).map((f) => ({ value: f.key, label: f.name })) }] : []),
+                                    ]}
+                                    onChange={pickFormat}
+                                />
                             </label>
                             {dirty && <span className="imp-dirty">geändert</span>}
                             <SaveFormat
@@ -330,11 +325,9 @@ export function ImportPage() {
                             }}
                         />
                         {(problem || error) && <Hint tone="bad">{problem || error}</Hint>}
-                        <div className="imp-bar">
-                            <span className="muted">{file.name}</span>
-                            <Button className="btn-ghost" icon={ArrowLeft} onClick={() => goTo("file")}>Zurück</Button>
+                        <ModalFooter bar aside={<Button className="btn-ghost" icon={ArrowLeft} onClick={() => goTo("file")}>Zurück</Button>} info={<span className="muted">{file.name}</span>}>
                             <Button className="btn-primary" icon={ArrowRight} disabled={!!problem || !table} onClick={() => goTo("account")}>Weiter</Button>
-                        </div>
+                        </ModalFooter>
                     </>
                 )}
 
@@ -360,11 +353,9 @@ export function ImportPage() {
                             </Field>
                             {error && <Hint tone="bad">{error}</Hint>}
                         </section>
-                        <div className="imp-bar narrow">
-                            <span className="muted">{file.name}</span>
-                            <Button className="btn-ghost" icon={ArrowLeft} onClick={() => goTo("format")}>Zurück</Button>
+                        <ModalFooter bar="narrow" aside={<Button className="btn-ghost" icon={ArrowLeft} onClick={() => goTo("format")}>Zurück</Button>} info={<span className="muted">{file.name}</span>}>
                             <Button className="btn-primary" icon={ArrowRight} busy={busy} onClick={() => void toReview()}>Weiter zur Prüfung</Button>
-                        </div>
+                        </ModalFooter>
                     </>
                 )}
 

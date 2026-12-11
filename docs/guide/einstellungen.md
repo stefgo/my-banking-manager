@@ -1,6 +1,11 @@
 # Einstellungen
 
-Die Einstellungen (++g++ dann ++e++) haben zehn Bereiche.
+Die Einstellungen öffnest du mit dem festen Eintrag **Einstellungen** unten in der Seitenleiste, in der
+schmalen Symbolspalte mit dem Zahnrad, am Handy über das Zahnrad oben rechts oder mit ++g++ dann ++e++.
+Sie haben zehn Bereiche in drei Gruppen: **Daten** (Konten bis Gelöschte), **Ich** (Profil) und
+**Verwaltung** (Benutzer bis Versionen). Links steht die Liste der Bereiche, in schmalen Fenstern und am
+Handy wählst du sie oben im Feld **Bereich**. Rechts im Kopf der Seite stehen die Aktionen des Bereichs,
+etwa **CSV importieren** unter Importe.
 
 | Bereich | Inhalt |
 |---|---|
@@ -163,7 +168,14 @@ getrennt vom Backup auf. Mehr unter [Sicherheit](../sicherheit.md).
 
 *Anmeldungen, Entsperren, angelegte Benutzer und Geräte, Importe und mehr, mit Zeit und Benutzer.*
 
-Auch fehlgeschlagene Anmeldungen und Bestätigungen stehen hier.
+Auch fehlgeschlagene Anmeldungen und Bestätigungen stehen hier. Dazu kommt jedes Löschen: von
+Konten, Bankzugängen, Kategorien, Regeln, Kontogruppen, Importformaten, Umsätzen, gespeicherten
+Empfängern und Einträgen im Verlauf der Überweisungen. Was du von Hand an Umsätzen tust, steht
+ebenfalls hier: erfassen, ändern, eigene Texte, Kategorien zuweisen, verknüpfen und lösen.
+
+Ein Eintrag nennt, was betroffen ist: ein Konto, eine Kategorie, eine Regel mit ihrem Namen, einen
+Umsatz mit Konto, Tag und Betrag. Texte von Umsätzen und Regeln, Suchen und IBANs stehen nicht im
+Protokoll. Die Karten der Übersicht zählen als Ansicht und erscheinen nicht.
 
 ## Versionen
 

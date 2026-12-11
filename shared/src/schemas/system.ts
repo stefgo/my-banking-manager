@@ -2,6 +2,7 @@ import { z } from "zod";
 import { Id, Name, Timestamp } from "./common.js";
 import { ConnectorStatus } from "./bankaccess.js";
 import { Theme } from "./profile.js";
+import { PASSWORD_MIN } from "../limits.js";
 
 /**
  * setup:  no key store yet, the installation has to be set up with its first user
@@ -38,7 +39,7 @@ export const VersionsResponse = z.object({
 export type VersionsResponse = z.infer<typeof VersionsResponse>;
 
 /** A user's password also wraps the key of the database, so it has to be long. */
-export const Password = z.string().min(12, "Mindestens 12 Zeichen").max(1024);
+export const Password = z.string().min(PASSWORD_MIN, `Mindestens ${PASSWORD_MIN} Zeichen`).max(1024);
 
 /** A new TOTP secret to scan; `setupToken` confirms it with the first code. */
 export const TotpSetup = z.object({ setupToken: z.string(), secret: z.string(), uri: z.string() });

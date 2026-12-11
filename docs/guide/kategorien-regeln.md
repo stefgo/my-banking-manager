@@ -53,7 +53,8 @@ Buchungen von Hand durchlaufen sie nie von selbst.
   „Aktion hinzufügen“ die Aktionen wählen, etwa „Kategorie setzen“, dann „Speichern“. Mit × entfernst
   du eine Aktion wieder. Schneller geht es in den
   Details eines Umsatzes: Setzt du dort eine Kategorie, bietet MBM an, sie für alle Umsätze
-  dieser Gegenseite zu merken. „Daraus eine Regel machen“ füllt das Formular mit den Werten des Umsatzes.
+  dieser Gegenseite zu merken. „Daraus eine Regel machen“ unter **Weitere** in den Details füllt das
+  Formular mit den Werten des Umsatzes.
 - **Gilt für:** alle Konten oder eine Auswahl aus Konten und Kontogruppen. Eine Gruppe steht für alle
   Konten, die gerade in ihr und ihren Untergruppen liegen: Verschiebst du ein Konto hinein oder heraus,
   gilt die Regel dort ab dann auch oder nicht mehr. Vorhandene Umsätze ändern sich dadurch nicht. Was in
@@ -224,7 +225,8 @@ stattdessen „Alle aktiven Regeln“ wählen und festlegen, welche Werte sich �
 - **Alles neu berechnen** aktualisiert auch frühere Ergebnisse von Regeln. Beim Lauf über alle aktiven
   Regeln setzt es Anpassungen zurück, die nicht mehr greifen. Kategorien entfernt es nie.
 
-Der Schritt **Änderungen prüfen** zeigt jede Änderung mit Vorher und Nachher. Erst „Übernehmen“ schreibt die
+Der Schritt **Änderungen prüfen** zeigt jede Änderung mit Vorher und Nachher und ihrer Art als Punkt mit
+Text: „Ergänzen“, „Ändern“, „Ersetzen“, „Zurücksetzen“, „Anlegen“ oder „Nicht eindeutig“. Erst „Übernehmen“ schreibt die
 gewählten Änderungen. Eine [Gegenbuchung](#gegenbuchungen-verknüpfen) erscheint als eigenes Feld, eindeutige
 Paare sind vorausgewählt und stehen nur einmal in der Liste. Gegenbuchungen, die eine Regel
 [anlegt](#gegenbuchungen-anlegen), zeigt der Filter **Gegenbuchung anlegen**. Umsätze mit mehreren Treffern zeigt der Filter

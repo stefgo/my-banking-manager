@@ -5,7 +5,7 @@ import { paidSearchPatch, templateFor } from "../lib/paypalRules";
 import { openRuleForm, openRules } from "../lib/rules";
 import { ui } from "../lib/ui";
 import { plural } from "../lib/format";
-import { Hint, Modal } from "../components/common";
+import { Hint, Modal, ModalFooter } from "../components/common";
 import { Ic } from "../components/icons";
 
 /** What each draft does, and what the form asks for first. */
@@ -131,9 +131,9 @@ export function PaypalRulesDialog({ accountId }: { accountId: number }) {
                         </>
                     )}
                 </p>
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>Schließen</button>
-                </div>
+                </ModalFooter>
             </div>
         </Modal>
     );

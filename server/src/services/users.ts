@@ -1,4 +1,4 @@
-import type { ActivityEntry, Device, User } from "@mbm/shared";
+import type { ActivityAction, ActivityEntry, Device, User } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { hashToken, newToken } from "../crypto/secrets.js";
@@ -12,7 +12,7 @@ export interface Actor {
     deviceId: number | null;
 }
 
-export function logActivity(db: Db, actor: Actor, action: string, target: string | null = null, details: string | null = null): void {
+export function logActivity(db: Db, actor: Actor, action: ActivityAction, target: string | null = null, details: string | null = null): void {
     db.prepare("INSERT INTO activity_log (created_at, user_id, user_name, device_id, action, target, details) VALUES (?, ?, ?, ?, ?, ?, ?)").run(
         nowIso(),
         actor.userId,

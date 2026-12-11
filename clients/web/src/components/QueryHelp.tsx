@@ -2,6 +2,7 @@ import { Popover } from "radix-ui";
 import { Info } from "lucide-react";
 import { queryAllows, type QueryMode, type QueryPart } from "../lib/queryMode";
 import { Ic } from "./icons";
+import { Tip } from "./Tip";
 
 type Block = { title: string; rows: [string, string, QueryPart?][] };
 
@@ -77,11 +78,13 @@ const NOTES: Record<QueryMode, string> = {
 export function QueryHelp({ mode = "search" }: { mode?: QueryMode }) {
     return (
         <Popover.Root>
-            <Popover.Trigger asChild>
-                <button type="button" className="search-help" aria-label="Suchsyntax anzeigen" title="Suchsyntax">
-                    <Ic icon={Info} size={16} />
-                </button>
-            </Popover.Trigger>
+            <Tip label="Suchsyntax">
+                <Popover.Trigger asChild>
+                    <button type="button" className="search-help" aria-label="Suchsyntax anzeigen">
+                        <Ic icon={Info} size={16} />
+                    </button>
+                </Popover.Trigger>
+            </Tip>
             <Popover.Portal>
                 <Popover.Content className="pop-content" align="end" sideOffset={10} collisionPadding={12}>
                     <div className="pop qhelp" role="dialog" aria-label="Suchsyntax">

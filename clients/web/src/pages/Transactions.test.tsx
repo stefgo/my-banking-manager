@@ -88,7 +88,7 @@ describe("the list of bookings", () => {
     it("keeps a filter for its view and brings it back on return", async () => {
         server();
         await openList();
-        await userEvent.click(screen.getByRole("button", { name: "Richtung: Eingänge und Ausgaben" }));
+        await userEvent.click(screen.getByRole("button", { name: "Richtung: alle" }));
         await userEvent.click(await screen.findByRole("menuitem", { name: "Ausgaben" }));
         await waitFor(() => expect(router.state.location.search).toMatchObject({ scope: "account:1", dir: "out" }));
         expect(readLocalSetting("txFilters")["account:1"]).toMatchObject({ dir: "out" });

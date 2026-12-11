@@ -54,8 +54,3 @@ export function keysOf(id: KeyId): readonly string[] {
 export function keyText(id: KeyId): string {
     return keysOf(id).join(" ");
 }
-
-/** A tooltip with the shortcut, e.g. "Sperren (L)". */
-export function withKeys(label: string, id: KeyId): string {
-    return `${label} (${keyText(id)})`;
-}

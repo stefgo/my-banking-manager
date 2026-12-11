@@ -12,6 +12,9 @@
 
 import {
     BUILTIN_IMPORT_FORMATS,
+    formatIsoDay,
+    formatSignedCents,
+    type ActivityAction,
     columnsFromFormat,
     addDaysIso,
     ibanProblem,
@@ -1455,10 +1458,13 @@ export const imports = [
     { id: 1, accountId: CASH, fileName: "kassenbuch-2026.csv", importedAt: at("2026-05-02", "17:52:00"), createdByName: "Alex", rows: 48, imported: 46, skipped: 2, remaining: 45, deleted: 1 },
 ];
 
-const ACTIVITY: [string, string, string, string | null, string | null][] = [
+const ACTIVITY: [string, string, ActivityAction, string | null, string | null][] = [
     [at(TODAY, "09:28:00"), "Alex", "login", null, "Firefox auf macOS"],
     [at(TODAY, "06:58:00"), "Alex", "unlock", null, null],
+    [at("2026-11-19", "19:12:00"), "Sam", "category_assigned", "Lebensmittel", "3 Umsätze"],
     [at("2026-11-19", "19:05:00"), "Sam", "login", null, "Chrome auf Windows"],
+    [at("2026-11-17", "21:40:00"), "Alex", "rule_deleted", "Parkhaus", null],
+    [at("2026-11-15", "11:26:00"), "Alex", "transaction_changed", "Bargeld", `${formatIsoDay("2026-11-15")}, ${formatSignedCents(-1840)}`],
     [at("2026-11-15", "11:20:00"), "Alex", "reconcile", "Bargeld", null],
     [at("2026-11-14", "16:02:00"), "Alex", "counter_booking", "Bargeld", null],
     [at("2026-11-01", "12:00:00"), "Alex", "device_created", "MacBook", null],

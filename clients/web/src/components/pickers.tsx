@@ -5,6 +5,7 @@ import { COLORS, ICON_GROUPS } from "@mbm/shared";
 import type { PickItem } from "./pickItems";
 import { Ic, Sym, Tile } from "./icons";
 import { MAX_INDENT } from "../lib/tree";
+import { Tip } from "./Tip";
 
 const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
@@ -119,7 +120,10 @@ export function PickerButton({ icon, set = false, className = "", children, ...r
     );
 }
 
-/** A short fixed list in a dropdown menu; the trigger shows the current choice. */
+/**
+ * A short fixed list in a dropdown menu; the trigger shows the current choice, or "<label>: alle"
+ * while nothing is chosen (the first option then stays as it is in the list).
+ */
 export function Choice<T extends string>({
     icon,
     label,
@@ -133,18 +137,19 @@ export function Choice<T extends string>({
     label: string;
     options: { value: T; label: string }[];
     value: T;
-    /** Highlights the trigger like an active filter. */
+    /** Highlights the trigger like an active filter; unset, the trigger reads "<label>: alle". */
     set?: boolean;
     /** Text of the trigger instead of the label of the current option. */
     display?: string;
     onPick: (value: T) => void;
 }) {
-    const current = display ?? options.find((o) => o.value === value)?.label ?? "";
+    const current = display ?? (set ? (options.find((o) => o.value === value)?.label ?? "") : null);
+    const text = current ?? `${label}: alle`;
     return (
         <DropdownMenu.Root modal={false}>
-            <DropdownMenu.Trigger className={`picker-btn ${set ? "set" : ""}`} aria-label={`${label}: ${current}`}>
+            <DropdownMenu.Trigger className={`picker-btn ${set ? "set" : ""}`} aria-label={current === null ? text : `${label}: ${current}`}>
                 <Ic icon={icon} size={15} />
-                {current}
+                {text}
                 <Ic icon={ChevronDown} size={14} />
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
@@ -220,19 +225,22 @@ export function StylePicker({
                             <span className="label">Farbe</span>
                             <div className="swatches">
                                 {inheritColor && (
-                                    <button
-                                        type="button"
-                                        className={`sw inherit k-${inheritColor}`}
-                                        aria-pressed={color === null}
-                                        title="Wie Hauptkategorie"
-                                        aria-label="Wie Hauptkategorie"
-                                        onClick={() => onChange({ color: null })}
-                                    />
+                                    <Tip label="Wie Hauptkategorie">
+                                        <button
+                                            type="button"
+                                            className={`sw inherit k-${inheritColor}`}
+                                            aria-pressed={color === null}
+                                            aria-label="Wie Hauptkategorie"
+                                            onClick={() => onChange({ color: null })}
+                                        />
+                                    </Tip>
                                 )}
                                 {COLORS.map(([k, label]) => (
-                                    <button key={k} type="button" className={`sw k-${k}`} aria-pressed={color === k} title={label} aria-label={label} onClick={() => onChange({ color: k })}>
-                                        {color === k && <Ic icon={Check} size={13} strokeWidth={2.6} />}
-                                    </button>
+                                    <Tip key={k} label={label}>
+                                        <button type="button" className={`sw k-${k}`} aria-pressed={color === k} aria-label={label} onClick={() => onChange({ color: k })}>
+                                            {color === k && <Ic icon={Check} size={13} strokeWidth={2.6} />}
+                                        </button>
+                                    </Tip>
                                 ))}
                             </div>
                         </div>
@@ -249,9 +257,11 @@ export function StylePicker({
                                         <span className="label">{g.name}</span>
                                         <div className="sy-row">
                                             {hits.map(([k, l]) => (
-                                                <button key={k} type="button" className={`sy k-${eff}`} aria-pressed={icon === k} title={l.split(" ")[0]} aria-label={l.split(" ")[0]} onClick={() => onChange({ icon: k })}>
-                                                    <Sym name={k} size={18} />
-                                                </button>
+                                                <Tip key={k} label={l.split(" ")[0] ?? l}>
+                                                    <button type="button" className={`sy k-${eff}`} aria-pressed={icon === k} aria-label={l.split(" ")[0]} onClick={() => onChange({ icon: k })}>
+                                                        <Sym name={k} size={18} />
+                                                    </button>
+                                                </Tip>
                                             ))}
                                         </div>
                                     </div>

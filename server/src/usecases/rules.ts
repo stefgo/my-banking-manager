@@ -19,7 +19,10 @@ export function updateRule(c: Change, id: number, input: Parameters<typeof rules
 }
 
 export function deleteRule(c: Change, id: number): void {
+    // Its name only: the search and the actions stay out of the log
+    const { name } = rules.requireRule(c.db, id);
     rules.deleteRule(c.db, id);
+    c.log("rule_deleted", name || null);
     c.touch("rules", "transactions");
 }
 

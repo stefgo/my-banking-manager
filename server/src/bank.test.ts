@@ -195,6 +195,66 @@ describe("taking over accounts", () => {
         expect(list.body[0]).toMatchObject({ myLogin: { status: "ready" }, accountCount: 1 });
     });
 
+    it("hands in the TAN of an operation and keeps the account list; another user cannot (plans/vertikale-analyse.md, V4)", async () => {
+        const id = await connectionWithLogin();
+        const opId = "33333333-3333-4333-8333-333333333333";
+        fc.on("accounts", () => ({ status: "approval", operationId: opId, challenge: { ...challenge, decoupled: false, text: "TAN eingeben." } }));
+        fc.on("operationTan", (b: { tan: string }, oid) => {
+            expect([oid, b.tan]).toEqual([opId, "123456"]);
+            return { status: "done", data: { accounts: [giro] }, state: "STATE-4" };
+        });
+        expect((await api("POST", `/api/bank-connections/${id}/login/accounts`)).body).toMatchObject({ status: "approval", operationId: opId });
+
+        const added = await api<{ id: number }>("POST", "/api/users", { name: "Bernd", password: "bernds-langes-passwort", code: confirmCode(t, secret) });
+        const bernd = await signInCreatedUser(t, "Bernd", "bernds-langes-passwort");
+        expect(added.status).toBe(200);
+        expect((await bernd.api("POST", `/api/bank-operations/${opId}/tan`, { tan: "123456" })).status).toBe(404);
+        expect((await bernd.api("DELETE", `/api/bank-operations/${opId}`)).status).toBe(404);
+        expect(fc.received.filter((r) => r.route === "operationTan" || r.route === "cancelOperation")).toEqual([]);
+
+        const done = await api<{ status: string; data: { accounts: { externalId: string }[] } }>("POST", `/api/bank-operations/${opId}/tan`, { tan: "123456" });
+        expect(done.body).toMatchObject({ status: "done", data: { accounts: [{ externalId: giro.externalId }] } });
+        // The account list stays for taking over, the operation is gone
+        expect((await api<{ accounts: { externalId: string }[] }>("GET", `/api/bank-connections/${id}/login/accounts`)).body.accounts.map((a) => a.externalId)).toEqual([giro.externalId]);
+        expect((await api("POST", `/api/bank-operations/${opId}/tan`, { tan: "123456" })).status).toBe(404);
+        expect((await api("POST", `/api/bank-connections/${id}/accounts`, { accounts: [{ externalId: giro.externalId }] })).status).toBe(200);
+    });
+
+    it("marks a wrong PIN the bank reports with the TAN, tells the clients and forgets the operation", async () => {
+        const id = await connectionWithLogin();
+        const opId = "44444444-4444-4444-8444-444444444444";
+        fc.on("accounts", () => ({ status: "approval", operationId: opId, challenge }));
+        fc.on("operationTan", () => ({ status: 422, json: { error: "pin_wrong", message: "PIN", bankCodes: [{ code: "9942", text: "PIN ungültig." }] } }));
+        await api("POST", `/api/bank-connections/${id}/login/accounts`);
+        const changed = vi.spyOn(t.ctx.events, "changed");
+        const res = await api<{ message: string }>("POST", `/api/bank-operations/${opId}/tan`, { tan: "123456" });
+        expect(res.status).toBe(422);
+        expect(res.body.message).toContain("9942 PIN ungültig.");
+        expect(changed.mock.calls.flat()).toContain("connections");
+        expect((await api<{ myLogin: { status: string } }[]>("GET", "/api/bank-connections")).body[0]?.myLogin.status).toBe("pin_wrong");
+        expect((await api("GET", `/api/bank-operations/${opId}`)).status).toBe(404);
+    });
+
+    it("cancels an operation at the connector, also one the connector has forgotten already", async () => {
+        const id = await connectionWithLogin();
+        const opId = "55555555-5555-4555-8555-555555555555";
+        fc.on("accounts", () => ({ status: "approval", operationId: opId, challenge }));
+        fc.on("cancelOperation", () => ({ ok: true }));
+        await api("POST", `/api/bank-connections/${id}/login/accounts`);
+        expect(await api("DELETE", `/api/bank-operations/${opId}`)).toEqual({ status: 200, body: { ok: true } });
+        expect(fc.received.filter((r) => r.route === "cancelOperation").map((r) => r.id)).toEqual([opId]);
+        expect((await api("GET", `/api/bank-operations/${opId}`)).status).toBe(404);
+        expect((await api("DELETE", `/api/bank-operations/${opId}`)).status).toBe(404);
+
+        // Gone at the connector (expired): cancelled all the same
+        const second = "66666666-6666-4666-8666-666666666666";
+        fc.on("accounts", () => ({ status: "approval", operationId: second, challenge }));
+        fc.on("cancelOperation", () => ({ status: 404, json: { error: "not_found", message: "Vorgang unbekannt." } }));
+        await api("POST", `/api/bank-connections/${id}/login/accounts`);
+        expect(await api("DELETE", `/api/bank-operations/${second}`)).toEqual({ status: 200, body: { ok: true } });
+        expect((await api("GET", `/api/bank-operations/${second}`)).status).toBe(404);
+    });
+
     it("takes over a loan account", async () => {
         const id = await connectionWithLogin();
         const loan = { ...giro, accountNumber: "6001234", iban: "DE02370502990006001234", externalId: "DE02370502990006001234", name: "Darlehen", kind: "loan", capabilities: { ...giro.capabilities, transfer: false, instantTransfer: false } };

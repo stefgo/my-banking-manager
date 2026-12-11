@@ -1,9 +1,10 @@
 // What the forms for passwords, codes and the recovery key have in common.
 
+import { PASSWORD_MIN, type ClientErrorCode } from "@mbm/shared";
 import { ApiFailure, errorText } from "./api";
 import { focusFirstError, type FieldErrors } from "./fields";
 
-export const MIN_PASSWORD = 12;
+export const MIN_PASSWORD = PASSWORD_MIN;
 export const PASSWORD_HINT = `Mindestens ${MIN_PASSWORD} Zeichen.`;
 
 export function passwordProblem(pw: string): string | undefined {
@@ -13,7 +14,7 @@ export function passwordProblem(pw: string): string | undefined {
 
 type SecretKind = "password" | "code" | "recoveryKey";
 
-const KIND_OF_ERROR = new Map<string, SecretKind>([
+const KIND_OF_ERROR = new Map<ClientErrorCode, SecretKind>([
     ["wrong_password", "password"],
     ["wrong_code", "code"],
     ["code_used", "code"],
@@ -28,7 +29,7 @@ export function showSecretError(
     fields: Partial<Record<SecretKind, { id: string; clear: () => void }>>,
 ): boolean {
     if (!(err instanceof ApiFailure)) return false;
-    const kind = KIND_OF_ERROR.get(err.code);
+    const kind = [...KIND_OF_ERROR].find(([code]) => err.is(code))?.[1];
     const field = kind && fields[kind];
     if (!field) return false;
     const message = errorText(err);

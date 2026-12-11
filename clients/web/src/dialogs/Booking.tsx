@@ -10,7 +10,7 @@ import { accountsInTreeOrder, categoryPath } from "../lib/tree";
 import { dateText, fmt, fmtSigned, partyName, shownParty, shownPurpose } from "../lib/format";
 import { fieldProps, focusFirstError, hasErrors, type FieldErrors } from "../lib/fields";
 import { ui } from "../lib/ui";
-import { Modal, Button } from "../components/common";
+import { Button, Modal, ModalFooter } from "../components/common";
 import { Field } from "../components/form";
 import { CatTile, Ic, Tile } from "../components/icons";
 import { Picker, PickerButton } from "../components/pickers";
@@ -187,12 +187,12 @@ function ManualDialog({ accountId, txId }: { accountId?: number; txId?: number }
                     <input type="checkbox" {...register("pending")} />
                     <span>Vorgemerkt (noch nicht gebucht)</span>
                 </label>
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>Abbrechen</button>
                     <Button className="btn-primary" type="submit" busy={action.pending} icon={Check}>
                         {editing ? "Speichern" : "Buchung erfassen"}
                     </Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );
@@ -301,17 +301,20 @@ function TxDialog({ tx }: { tx: Transaction }) {
                     <input className="inp" placeholder={tx.remittance || "leer"} autoComplete="off" {...fieldProps("tx-purpose", err.purpose?.message)} {...register("purpose")} />
                 </Field>
                 <p className="muted small">MBM zeigt Gegenseite und Zweck statt der Werte der Bank, ein leeres Feld zeigt wieder ihre.</p>
-                <div className="actions">
-                    {tx.original && (
-                        <Button type="button" className="btn-ghost" icon={RotateCcw} busy={action.pending} onClick={() => void restore()}>
-                            Ursprüngliche Werte
-                        </Button>
-                    )}
+                <ModalFooter
+                    aside={
+                        tx.original && (
+                            <Button type="button" className="btn-ghost" icon={RotateCcw} busy={action.pending} onClick={() => void restore()}>
+                                Ursprüngliche Werte
+                            </Button>
+                        )
+                    }
+                >
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>Abbrechen</button>
                     <Button className="btn-primary" type="submit" busy={action.pending} icon={Check}>
                         Speichern
                     </Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );
@@ -356,12 +359,12 @@ export function ReconcileDialog({ accountId }: { accountId: number }) {
                         <input className="inp" type="date" value={date} onChange={(e) => setDate(e.target.value)} {...fieldProps("rec-date", errors["rec-date"])} />
                     </Field>
                 </div>
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>Abbrechen</button>
                     <Button className="btn-primary" type="submit" busy={action.pending} icon={Scale}>
                         Abgleichen
                     </Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );

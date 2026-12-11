@@ -9,10 +9,14 @@ import { useAction, useAccounts, useCategoryIndex, useRules } from "../lib/queri
 import { canChoose, carryChoice, deviationsOf, inRunFilter, isChosen, itemKind, rowCheck, runCounts, runOutcome, setChosen, shownState, toggleRow, toggleShown, type RunChoice, type RunFilter } from "../lib/ruleRun";
 import { ui } from "../lib/ui";
 import { categoryPath, type CategoryIndex } from "../lib/tree";
-import { Button, Hint } from "../components/common";
+import { Button, Hint, ModalFooter } from "../components/common";
 import { Ic } from "../components/icons";
-import { StepList } from "../components/import/StepList";
+import { Steps } from "../components/Steps";
 import { RuleSummary } from "../components/RuleSummary";
+import { Tip } from "../components/Tip";
+import { Select } from "../components/Select";
+import { Status } from "../components/Status";
+import { PageHead } from "../components/PageHead";
 
 const route = getRouteApi("/rules/run");
 
@@ -44,9 +48,9 @@ const FILTERS: { filter: RunFilter; label: string; tone: string }[] = [
     { filter: "ambiguous", label: "Mehrere Treffer", tone: "" },
 ];
 
-const KIND_TEXT: Record<RuleChangeKind, string> = { fill: "ergänzen", change: "ändern", replace: "ersetzen", reset: "zurücksetzen", create: "anlegen", ambiguous: "nicht eindeutig" };
+const KIND_TEXT: Record<RuleChangeKind, string> = { fill: "Ergänzen", change: "Ändern", replace: "Ersetzen", reset: "Zurücksetzen", create: "Anlegen", ambiguous: "Nicht eindeutig" };
 const FIELD_TEXT: Record<RuleChangeField, string> = { counterparty: "Gegenseite", remittance: "Verwendungszweck", category: "Kategorie", counter: "Gegenbuchung" };
-const KIND_TONE: Record<RuleChangeKind, string> = { fill: "pos", change: "iris", replace: "warn", reset: "", create: "pos", ambiguous: "" };
+const KIND_TONE = { fill: "ok", change: "info", replace: "warn", reset: "off", create: "ok", ambiguous: "off" } as const satisfies Record<RuleChangeKind, string>;
 
 /** A change as text: a category by its path, a link by the other side, a counter booking to make by its account. */
 function changeValue(item: RuleRunItem, c: RuleFieldChange, side: "before" | "after", index: CategoryIndex, accounts: readonly Account[]): string | null {
@@ -147,7 +151,7 @@ function RunList({ items, index, accounts, choice, onChoice }: { items: RuleRunI
                                 </span>
                                 <span className="rv-kind">{item.changes.map((c) => FIELD_TEXT[c.field]).join(", ")}</span>
                                 <span className="amt">{fmtSigned(item.amount)}</span>
-                                <span className={`rv-state ${KIND_TONE[kind]}`}>{KIND_TEXT[kind]}</span>
+                                <Status tone={KIND_TONE[kind]} className="rv-state">{KIND_TEXT[kind]}</Status>
                             </button>
                         </div>
                         {expanded && <RunDetails item={item} index={index} accounts={accounts} choice={choice} onChoice={onChoice} />}
@@ -223,7 +227,7 @@ export function RunRulesPage() {
         const r = await action.run(() => call(routes.applyRules, { body: { ruleId, mode, planHash: preview.planHash, deviations: deviationsOf(items, choice) } }), {
             topics: ["transactions", "categories", "rules", "activity"],
             onError: (err: unknown) => {
-                if (err instanceof ApiFailure && err.code === "rule_plan_stale") {
+                if (err instanceof ApiFailure && err.is("rule_plan_stale")) {
                     stale = true;
                     return true;
                 }
@@ -273,23 +277,23 @@ export function RunRulesPage() {
 
     return (
         <>
-            <div className="page-head">
-                <div>
-                    <h1>{ruleId === undefined ? "Alle aktiven Regeln ausführen" : "Regel ausführen"}</h1>
-                    <p className="muted">{preview ? "Wähle, welche Änderungen übernommen werden." : `Wendet ${ruleId === undefined ? "alle aktiven Regeln" : "die Regel"} auf bereits vorhandene Umsätze an.`}</p>
-                </div>
-            </div>
+            <PageHead
+                icon={Wand2}
+                title={ruleId === undefined ? "Alle aktiven Regeln ausführen" : "Regel ausführen"}
+                sub={preview ? "Wähle, welche Änderungen übernommen werden." : `Wendet ${ruleId === undefined ? "alle aktiven Regeln" : "die Regel"} auf bereits vorhandene Umsätze an.`}
+            />
             <div className={`imp-page ${preview ? "wide" : ""}`}>
-                <StepList steps={STEPS} at={step} onPick={() => restart()} />
+                <Steps steps={STEPS} at={step} onPick={() => restart()} />
                 {!preview && (
                     <>
                         <section className="panel imp-file run-scope">
                             <label className="run-field">
                                 <span className="flabel">Regel</span>
-                                <select className="inp" value={ruleId ?? "all"} onChange={(e) => setPickedRule({ id: e.target.value === "all" ? undefined : Number(e.target.value) })}>
-                                    <option value="all">Alle aktiven Regeln</option>
-                                    {activeRules.map((r) => <option key={r.id} value={r.id}>{r.name || r.query}</option>)}
-                                </select>
+                                <Select
+                                    value={ruleId === undefined ? "all" : String(ruleId)}
+                                    options={[{ value: "all", label: "Alle aktiven Regeln" }, ...activeRules.map((r) => ({ value: String(r.id), label: r.name || r.query }))]}
+                                    onChange={(v) => setPickedRule({ id: v === "all" ? undefined : Number(v) })}
+                                />
                             </label>
                             {(ruleId === undefined || chosenRule) && (
                                 <div className="run-rule">
@@ -310,10 +314,9 @@ export function RunRulesPage() {
                             </fieldset>
                             {error && <Hint tone="bad">{error}</Hint>}
                         </section>
-                        <div className="imp-bar narrow">
-                            <Button className="btn-ghost" icon={ArrowLeft} onClick={toRules}>Zurück</Button>
+                        <ModalFooter bar="narrow" aside={<Button className="btn-ghost" icon={ArrowLeft} onClick={toRules}>Zurück</Button>}>
                             <Button className="btn-primary" icon={Wand2} busy={busy} disabled={!accounts.length && !rules.length} onClick={() => void check()}>Änderungen anzeigen</Button>
-                        </div>
+                        </ModalFooter>
                     </>
                 )}
                 {preview && (
@@ -330,9 +333,11 @@ export function RunRulesPage() {
                                 <Ic icon={Search} />
                                 <input type="search" placeholder="Gegenseite, Verwendungszweck oder neuer Wert" aria-label="Änderungen durchsuchen" autoComplete="off" spellCheck={false} value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === "Escape" && search && setSearch("")} />
                                 {search && (
-                                    <button type="button" className="search-clear" aria-label="Suche leeren" title="Suche leeren (Esc)" onClick={() => setSearch("")}>
-                                        <Ic icon={X} size={15} strokeWidth={2.2} />
-                                    </button>
+                                    <Tip label="Suche leeren" keys={["Esc"]}>
+                                        <button type="button" className="search-clear" aria-label="Suche leeren" onClick={() => setSearch("")}>
+                                            <Ic icon={X} size={15} strokeWidth={2.2} />
+                                        </button>
+                                    </Tip>
                                 )}
                             </label>
                             <div className="seg rv-filter" role="group" aria-label="Änderungen filtern">
@@ -362,12 +367,16 @@ export function RunRulesPage() {
                             {shown.length ? <RunList key={filter} items={shown} index={index} accounts={accounts} choice={choice} onChoice={setChoice} /> : <p className="muted rv-empty">{items.length ? "Keine Änderung passt zur Suche." : "Nichts zu übernehmen."}</p>}
                         </section>
                         {error && <Hint tone="bad">{error}</Hint>}
-                        <div className="imp-bar">
-                            <span className="muted rv-summary">
-                                {parts || (items.length ? "Nichts gewählt" : "Keine Änderungen nötig")}
-                                {outcome.replaces > 0 && <>, <b>{plural(outcome.replaces, "Wert", "Werte")} ersetzen (nicht rückgängig)</b></>}
-                            </span>
-                            <Button className="btn-ghost" icon={ArrowLeft} onClick={restart}>Zurück</Button>
+                        <ModalFooter
+                            bar
+                            aside={<Button className="btn-ghost" icon={ArrowLeft} onClick={restart}>Zurück</Button>}
+                            info={
+                                <span className="muted rv-summary">
+                                    {parts || (items.length ? "Nichts gewählt" : "Keine Änderungen nötig")}
+                                    {outcome.replaces > 0 && <>, <b>{plural(outcome.replaces, "Wert", "Werte")} ersetzen (nicht rückgängig)</b></>}
+                                </span>
+                            }
+                        >
                             {outcome.chosen > 0 ? (
                                 <Button className="btn-primary" icon={Check} busy={action.pending || busy} onClick={() => void commit()}>
                                     {plural(outcome.chosen, "Umsatz", "Umsätze")} übernehmen
@@ -377,7 +386,7 @@ export function RunRulesPage() {
                                     {items.length ? "Ohne Änderungen beenden" : "Fertig"}
                                 </Button>
                             )}
-                        </div>
+                        </ModalFooter>
                     </div>
                 )}
             </div>

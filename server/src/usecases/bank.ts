@@ -28,6 +28,11 @@ export function deleteConnection(c: Change, id: number, accounts: "keep" | "dele
     c.touch("connections", "accounts", "transactions", "rules");
 }
 
+/** A call to the connector failed; a wrong PIN (or key), an ended approval or a refusal mark the login. */
+export function loginFailed(c: Change, loginId: number, e: { code: string; message: string }, psd2: boolean): void {
+    if (bank.markLoginAfterError(c.db, loginId, e, psd2)) c.touch("connections");
+}
+
 /** The own login was set; the call that checked it is done. */
 export function loginSet(c: Change, connectionName: string): void {
     c.log("bank_login_set", connectionName);

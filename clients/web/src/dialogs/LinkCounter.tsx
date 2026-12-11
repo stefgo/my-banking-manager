@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { Check, Link2 } from "lucide-react";
+import { Link2 } from "lucide-react";
 import { routes, type Transaction } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { COUNTER_DAYS, useLocalSetting, writeLocalSetting, type CounterDays } from "../lib/localSettings";
 import { useAccounts, useAction, useCounterCandidates, useTxById } from "../lib/queries";
 import { dateText, fmtSigned, shownParty, shownPurpose } from "../lib/format";
 import { ui } from "../lib/ui";
-import { Modal, Button, Hint } from "../components/common";
-import { Ic } from "../components/icons";
+import { Button, Hint, Modal, ModalFooter } from "../components/common";
 import { SkeletonRows } from "../components/Skeleton";
+import { ChoiceItem, ChoiceList } from "../components/Choice";
 
 /** Links a booking to an existing one, of another account or the same. `otherId`: both were picked in the list. */
 export function LinkCounterDialog({ txId, otherId }: { txId: number; otherId?: number }) {
@@ -74,25 +74,24 @@ export function LinkCounterDialog({ txId, otherId }: { txId: number; otherId?: n
                         )}
                     </div>
                 ) : (
-                    <div className="kind-list bank-results" role="radiogroup" aria-label="Umsatz, mit dem verknüpft wird">
+                    <ChoiceList label="Umsatz, mit dem verknüpft wird" className="bank-results" value={chosen ? String(chosen.id) : null} onChange={(v) => setChosenId(Number(v))}>
                         {list.map((t) => (
-                            <button key={t.id} type="button" role="radio" aria-checked={t.id === chosen?.id} className={`bank-item ${t.id === chosen?.id ? "on" : ""}`} onClick={() => setChosenId(t.id)}>
-                                <span className="acc-ic">{t.id === chosen?.id ? <Ic icon={Check} size={16} /> : null}</span>
-                                <span>
-                                    <b>{name(t)}</b>
-                                    <small>{[whereName(t), dateText(t.bookingDate), shownParty(t) && shownPurpose(t)].filter(Boolean).join(" · ")}</small>
-                                </span>
-                                <span className="amt">{fmtSigned(t.amount)}</span>
-                            </button>
+                            <ChoiceItem
+                                key={t.id}
+                                value={String(t.id)}
+                                title={name(t)}
+                                text={[whereName(t), dateText(t.bookingDate), shownParty(t) && shownPurpose(t)].filter(Boolean).join(" · ")}
+                                end={<span className="amt">{fmtSigned(t.amount)}</span>}
+                            />
                         ))}
-                    </div>
+                    </ChoiceList>
                 )}
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>Abbrechen</button>
                     <Button className="btn-primary" type="submit" busy={action.pending} disabled={!chosen} icon={Link2}>
                         Verknüpfen
                     </Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );

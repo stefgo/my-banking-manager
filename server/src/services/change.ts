@@ -2,7 +2,7 @@
 // transaction, the entries of the activity log in it, the matcher for the accounts whose bookings
 // changed, and the topics the clients reload, announced only after the commit.
 
-import type { Topic } from "@mbm/shared";
+import type { ActivityAction, Topic } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { runAccountFunding } from "./funding.js";
 import { logActivity, type Actor } from "./users.js";
@@ -17,7 +17,7 @@ export interface Change {
     /** The profile of this user changed: its other devices reload it. */
     touchProfile(): void;
     /** An entry of the activity log, in the same transaction; touches "activity". */
-    log(action: string, target?: string | null, details?: string | null): void;
+    log(action: ActivityAction, target?: string | null, details?: string | null): void;
     /**
      * Bookings or settings of this account changed: the matcher runs once for it at the end, still inside
      * the transaction, and accounts, transactions, categories and funding are touched.

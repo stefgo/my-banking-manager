@@ -7,7 +7,7 @@ import { dateText, fmt, fmtSigned, plural } from "../lib/format";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
 import { staleBalance, staleBalanceText } from "../lib/staleBalance";
 import { ui } from "../lib/ui";
-import { Hint, Modal, Switch } from "../components/common";
+import { Hint, Modal, ModalFooter, Switch } from "../components/common";
 import { Ic } from "../components/icons";
 import { SkeletonRows } from "../components/Skeleton";
 
@@ -123,11 +123,11 @@ export function BankBalanceDialog({ accountId }: { accountId: number }) {
                         )}
                     </>
                 )}
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-primary" onClick={() => ui.close()}>
                         Schließen
                     </button>
-                </div>
+                </ModalFooter>
             </div>
         </Modal>
     );

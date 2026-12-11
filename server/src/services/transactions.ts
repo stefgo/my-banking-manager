@@ -200,6 +200,24 @@ export function toTransactions(db: Db, list: readonly ApiBooking[]): Transaction
     return list.map((b) => toTransaction(b, names));
 }
 
+/**
+ * The accounts of bookings `ids` and of everything linked to them (other side, paid payment or
+ * counter booking), deleted ones too: where a change of these bookings may concern the matcher.
+ */
+export function accountsAround(db: Db, ids: readonly number[]): number[] {
+    if (!ids.length) return [];
+    // One parameter however many bookings (a run of the links, an import)
+    const list = "(SELECT value FROM json_each(@ids))";
+    const rows = db
+        .prepare(
+            `SELECT account_id AS id FROM transactions WHERE id IN ${list}
+             UNION SELECT t.account_id FROM transaction_links l JOIN transactions t ON t.id = l.to_id WHERE l.from_id IN ${list}
+             UNION SELECT t.account_id FROM transaction_links l JOIN transactions t ON t.id = l.from_id WHERE l.to_id IN ${list}`,
+        )
+        .all({ ids: JSON.stringify(ids) }) as { id: number }[];
+    return rows.map((r) => r.id);
+}
+
 /** One booking as the API shows it; with `userId` also whether it is new for that user. */
 export function getTransaction(db: Db, id: number, userId: number | null = null): Transaction {
     const booking = readApiBookings(db, { where: "t.id = ?" }, userId, id)[0];

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { Landmark } from "lucide-react";
 import { routes } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { afterConsent, readRedirect, redirectErrorText } from "../lib/psd2";
 import { Button, Hint, Spinner } from "../components/common";
+import { PageHead } from "../components/PageHead";
 
 /**
  * Where the bank sends the browser back after a PSD2 approval. Takes code and state from the
@@ -41,11 +43,7 @@ export function BankCallbackPage() {
 
     return (
         <>
-            <div className="page-head">
-                <div>
-                    <h1>Freigabe bei der Bank</h1>
-                </div>
-            </div>
+            <PageHead icon={Landmark} title="Freigabe bei der Bank" />
             <section className="panel grid gap-4">
                 {error ? (
                     <>

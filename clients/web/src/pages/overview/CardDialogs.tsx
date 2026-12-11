@@ -5,13 +5,14 @@ import { call } from "../../lib/api";
 import { setCardsInCache, useAccounts, useAction, useGroups, useProfile } from "../../lib/queries";
 import { groupRows, type GroupCardConfig } from "../../lib/tree";
 import { ui } from "../../lib/ui";
-import { Modal, Button } from "../../components/common";
+import { Button, Modal, ModalFooter } from "../../components/common";
 import { Ic } from "../../components/icons";
 import { Field } from "../../components/form";
 import { Picker, PickerButton } from "../../components/pickers";
 import { ScopePicker } from "../../components/ScopePicker";
 import { useCategoryItems, useScopeItems, type PickItem } from "../../components/pickItems";
 import { PERIOD_LABELS, type Period } from "./period";
+import { Select } from "../../components/Select";
 
 const CARD_HINTS: Record<CardType, string> = {
     balance: "Kontostand eines Kontos, einer Gruppe oder aller Konten mit Verlauf",
@@ -164,9 +165,7 @@ function CardForm({ card }: { card: Card }) {
                                 </Field>
                                 <div className="field">
                                     <label className="flabel" htmlFor="cd-depth">Tiefe</label>
-                                    <select className="inp inp-sm" id="cd-depth" value={Number(cfg.depth)} onChange={(e) => set("depth", Number(e.target.value))}>
-                                        {[1, 2, 3, 4].map((d) => <option key={d} value={d}>{d} {d === 1 ? "Ebene" : "Ebenen"}</option>)}
-                                    </select>
+                                    <Select small id="cd-depth" value={String(cfg.depth)} options={[1, 2, 3, 4].map((d) => ({ value: String(d), label: `${d} ${d === 1 ? "Ebene" : "Ebenen"}` }))} onChange={(v) => set("depth", Number(v))} />
                                 </div>
                                 {GROUP_FILTERS.map(({ key, label }) => (
                                     <div className="field" key={key}>
@@ -185,9 +184,7 @@ function CardForm({ card }: { card: Card }) {
                 {has("period") && (
                     <div className="field">
                         <label className="flabel" htmlFor="cd-period">Zeitraum</label>
-                        <select className="inp inp-sm" id="cd-period" value={String(cfg.period)} onChange={(e) => set("period", e.target.value)}>
-                            {(Object.keys(PERIOD_LABELS) as Period[]).map((p) => <option key={p} value={p}>{PERIOD_LABELS[p]}</option>)}
-                        </select>
+                        <Select small id="cd-period" value={String(cfg.period)} options={(Object.keys(PERIOD_LABELS) as Period[]).map((p) => ({ value: p, label: PERIOD_LABELS[p] }))} onChange={(v) => set("period", v)} />
                     </div>
                 )}
                 {card.type === "upcoming" && (
@@ -208,12 +205,12 @@ function CardForm({ card }: { card: Card }) {
                         </div>
                     </>
                 )}
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>Abbrechen</button>
                     <Button className="btn-primary" type="submit" busy={action.pending} icon={Check}>
                         Speichern
                     </Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );

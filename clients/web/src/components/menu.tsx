@@ -5,8 +5,9 @@ import { useRef, useState, type ReactNode } from "react";
 import { ContextMenu, DropdownMenu } from "radix-ui";
 import { Check, MoreHorizontal } from "lucide-react";
 import type { MenuEntry } from "../lib/menus";
-import { ui } from "../lib/ui";
+import { noteFocusOrigin, ui } from "../lib/ui";
 import { Ic } from "./icons";
+import { Tip } from "./Tip";
 
 /**
  * After an entry ran, the menu must not hand the focus back to its trigger: Radix does that
@@ -26,6 +27,12 @@ function useKeepFocusAfterSelect() {
     };
 }
 
+/** The button that opened the menu holding `item`; none for a context menu. */
+function menuTrigger(item: HTMLElement): HTMLElement | null {
+    const id = item.closest("[role='menu']")?.id;
+    return id ? document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(id)}"]`) : null;
+}
+
 function Items({ M, items, onSelected }: { M: typeof ContextMenu | typeof DropdownMenu; items: MenuEntry[]; onSelected: () => void }) {
     return (
         <>
@@ -37,8 +44,10 @@ function Items({ M, items, onSelected }: { M: typeof ContextMenu | typeof Dropdo
                         key={i}
                         className={it.danger ? "danger" : ""}
                         disabled={it.disabled}
-                        onSelect={() => {
-                            onSelected();
+                        onSelect={(e) => {
+                            // A switch (Verlauf, Infos) opens nothing: the focus goes back to the trigger
+                            if (it.checked === undefined) onSelected();
+                            noteFocusOrigin(menuTrigger(e.currentTarget as HTMLElement));
                             setTimeout(() => it.run?.(), 0);
                         }}
                     >
@@ -71,9 +80,17 @@ export function MenuButton({ items, label = "Aktionen", className = "mini", tabI
     const focus = useKeepFocusAfterSelect();
     return (
         <DropdownMenu.Root modal={false}>
-            <DropdownMenu.Trigger className={className} aria-label={children ? undefined : label} title={children ? undefined : label} tabIndex={tabIndex}>
-                {children ?? <Ic icon={MoreHorizontal} size={16} />}
-            </DropdownMenu.Trigger>
+            {children ? (
+                <DropdownMenu.Trigger className={className} tabIndex={tabIndex}>
+                    {children}
+                </DropdownMenu.Trigger>
+            ) : (
+                <Tip label={label}>
+                    <DropdownMenu.Trigger className={className} aria-label={label} tabIndex={tabIndex}>
+                        <Ic icon={MoreHorizontal} size={16} />
+                    </DropdownMenu.Trigger>
+                </Tip>
+            )}
             <DropdownMenu.Portal>
                 <DropdownMenu.Content className="menu-content" align={children ? "start" : "end"} sideOffset={4} onCloseAutoFocus={focus.onCloseAutoFocus}>
                     <Items M={DropdownMenu} items={items} onSelected={focus.onSelected} />

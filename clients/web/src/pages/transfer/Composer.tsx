@@ -5,14 +5,14 @@ import { call } from "../../lib/api";
 import { fieldProps, focusFirstError, hasErrors, type FieldErrors } from "../../lib/fields";
 import { dateText, fmt } from "../../lib/format";
 import { useAccounts, useTransferPayees } from "../../lib/queries";
-import { bicToSend, checkTransfer, choiceOf, EXECUTION_LABEL, executionChoicesOf, executionOf, executionText, kindLabel, recurrenceOfForm, remittanceLeft, type TransferForm } from "../../lib/transfer";
+import { bicToSend, checkTransfer, choiceOf, EXECUTION_LABEL, EXECUTION_TEXT, executionChoicesOf, executionOf, executionText, kindLabel, recurrenceOfForm, remittanceLeft, type TransferForm } from "../../lib/transfer";
 import { changeableOf, changedFields, defaultRhythm, executionFor, FIELD_ID, formOf, initials, type PayeePick, type TransferAccount } from "../../lib/transferForm";
 import { ui, type OrderRef, type TransferDraft } from "../../lib/ui";
-import { Button } from "../../components/common";
+import { Button, ModalFooter } from "../../components/common";
 import { Field } from "../../components/form";
 import { Ic } from "../../components/icons";
 import { useSend } from "./useSend";
-import { Row, Steps } from "./parts";
+import { Row, TransferSteps } from "./parts";
 import { BankName, FromAccount, IbanField, Locked, PayeeField } from "./fields";
 import { ExecutionFields } from "./ExecutionFields";
 import { RemittanceLines } from "./RemittanceLines";
@@ -85,7 +85,7 @@ function ReviewStep({
     const bic = bicToSend(form);
     return (
         <section className="panel tf-main" aria-label="Überweisung prüfen">
-            <Steps at={1} />
+            <TransferSteps at={1} />
             <div>
                 <span className="label">{change ? kindLabel({ execution: form.execution, action: "change", instant: false }) : kindLabel({ execution: form.execution, action: "create", instant: form.instant })} an</span>
                 <h2 className="tf-payee">{form.payeeName}</h2>
@@ -107,7 +107,7 @@ function ReviewStep({
                 </dl>
             )}
             <dl className="d-list">
-                <Row k="IBAN" v={<span className="mono">{groupIban(form.payeeIban)}</span>} />
+                <Row k="IBAN" v={<span className="mono iban">{groupIban(form.payeeIban)}</span>} />
                 {bic && <Row k="BIC" v={<span className="mono">{bic}</span>} />}
                 <Row k="Bank" v={<BankName iban={form.payeeIban} />} />
                 <Row k="Von Konto" v={account?.name ?? accountName} />
@@ -123,14 +123,17 @@ function ReviewStep({
                         : `Danach gibst du ${form.execution === "now" ? "die Überweisung" : "den Auftrag"} in deiner App frei. Diese Bank meldet keine Empfängerüberprüfung.`}
                 </span>
             </div>
-            <div className="actions">
-                <Button icon={ArrowLeft} className="btn-ghost" onClick={onBack} disabled={sending}>
-                    Ändern
-                </Button>
+            <ModalFooter
+                aside={
+                    <Button icon={ArrowLeft} className="btn-ghost" onClick={onBack} disabled={sending}>
+                        Ändern
+                    </Button>
+                }
+            >
                 <Button icon={Send} className="btn-primary" busy={sending} onClick={onSend} autoFocus>
                     An die Bank senden
                 </Button>
-            </div>
+            </ModalFooter>
         </section>
     );
 }
@@ -183,7 +186,7 @@ function EditStep({
         });
     return (
         <form className="panel tf-main tf-edit" aria-label={change ? "Auftrag ändern" : "Überweisung erfassen"} onSubmit={onSubmit} noValidate>
-            <Steps at={0} />
+            <TransferSteps at={0} />
             {change ? (
                 <div className="tf-change-head">
                     <span className="label">{kindLabel({ execution: form.execution, action: "change", instant: false })}</span>
@@ -206,7 +209,7 @@ function EditStep({
                 </div>
             )}
             {can && !can.payeeName ? (
-                <Locked label="Empfänger" value={form.payeeName} mono />
+                <Locked label="Empfänger" value={form.payeeName} />
             ) : (
                 <PayeeField name={form.payeeName} error={errors["tr-name"]} onName={(v) => set("payeeName", v)} onPick={takePayee} />
             )}
@@ -226,11 +229,11 @@ function EditStep({
                 </Field>
             )}
             {can && !can.amount ? (
-                <Locked label="Betrag" value={fmt(parseAmount(form.amount) ?? 0)} mono />
+                <Locked label="Betrag" value={fmt(parseAmount(form.amount) ?? 0)} />
             ) : (
                 <Field id="tr-amount" label="Betrag" error={errors["tr-amount"]}>
                     <div className="amount-wrap tf-amount">
-                        <input ref={amountRef} className="inp mono" inputMode="decimal" placeholder="0,00" autoComplete="off" value={form.amount} onChange={(e) => set("amount", e.target.value)} onBlur={(e) => {
+                        <input ref={amountRef} className="inp" inputMode="decimal" placeholder="0,00" autoComplete="off" value={form.amount} onChange={(e) => set("amount", e.target.value)} onBlur={(e) => {
                                 const v = completeAmountInput(e.target.value);
                                 if (v !== form.amount) set("amount", v);
                             }} {...fieldProps("tr-amount", errors["tr-amount"])} />
@@ -239,7 +242,7 @@ function EditStep({
                 </Field>
             )}
             {can && !can.remittance ? (
-                <Locked label="Verwendungszweck" value={remittance || "ohne"} mono />
+                <Locked label="Verwendungszweck" value={remittance || "ohne"} />
             ) : (
                 <Field id="tr-purpose" label="Verwendungszweck" error={errors["tr-purpose"]} hint={remLeft < 30 ? `Noch ${Math.max(remLeft, 0)} Zeichen` : undefined}>
                     <RemittanceLines lines={form.remittance} error={errors["tr-purpose"]} hasHint={remLeft < 30} onChange={(v) => set("remittance", v)} />
@@ -252,7 +255,7 @@ function EditStep({
                             <span className="flabel" id="tr-exec-label">
                                 Ausführung
                             </span>
-                            <div className="seg tf-exec" role="group" aria-labelledby="tr-exec-label" id="tr-exec">
+                            <div className="seg tf-exec" role="group" aria-labelledby="tr-exec-label" aria-describedby="tr-exec-hint" id="tr-exec">
                                 {executionChoicesOf(account).map((x) => (
                                     <button
                                         key={x}
@@ -264,6 +267,9 @@ function EditStep({
                                     </button>
                                 ))}
                             </div>
+                            <p className="hint" id="tr-exec-hint">
+                                {EXECUTION_TEXT[choiceOf(form)]}
+                            </p>
                         </div>
                     )}
                     {form.execution !== "now" && account?.orderRules && (
@@ -284,14 +290,14 @@ function EditStep({
                     )}
                 </div>
             )}
-            <div className="actions">
-                <Button className="btn-ghost tf-cancel" onClick={onCancel}>
+            <ModalFooter>
+                <Button className="btn-ghost" onClick={onCancel}>
                     Abbrechen
                 </Button>
                 <Button className="btn-primary" type="submit">
                     Weiter zur Prüfung
                 </Button>
-            </div>
+            </ModalFooter>
         </form>
     );
 }
@@ -315,14 +321,14 @@ export function DeleteReview({ order, account, onSent, onCancel }: { order: Orde
     };
     return (
         <section className="panel tf-main" aria-label={`${what} löschen`}>
-            <Steps at={1} />
+            <TransferSteps at={1} />
             <div>
                 <span className="label">{what} löschen</span>
                 <h2 className="tf-payee">{p.payeeName}</h2>
             </div>
             <div className="r-amount review-amount amt">{fmt(p.amount)}</div>
             <dl className="d-list">
-                <Row k="IBAN" v={<span className="mono">{groupIban(p.payeeIban)}</span>} />
+                <Row k="IBAN" v={<span className="mono iban">{groupIban(p.payeeIban)}</span>} />
                 <Row k="Von Konto" v={accountName} />
                 <Row k="Verwendungszweck" v={p.remittance || <span className="faint">ohne</span>} />
                 <Row k="Ausführung" v={executionText({ execution: order.kind === "standing" ? "standing" : "date", instant: false, executionDate: p.executionDate, recurrence: p.recurrence })} />
@@ -339,14 +345,14 @@ export function DeleteReview({ order, account, onSent, onCancel }: { order: Orde
                     <input className="inp" type="password" autoComplete="off" value={pin} onChange={(e) => (setPin(e.target.value), setError(undefined))} {...fieldProps("tr-pin", error, true)} />
                 </Field>
             )}
-            <div className="actions">
+            <ModalFooter>
                 <Button className="btn-ghost" onClick={onCancel} disabled={sending}>
                     Abbrechen
                 </Button>
                 <Button className="btn-danger" icon={Trash2} busy={sending} onClick={remove} autoFocus>
                     Bei der Bank löschen
                 </Button>
-            </div>
+            </ModalFooter>
         </section>
     );
 }

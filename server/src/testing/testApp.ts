@@ -6,6 +6,7 @@ import { buildApp, type AppOptions } from "../app.js";
 import { testConfig, type Config } from "../config.js";
 import { FAST_KDF } from "../crypto/keystore.js";
 import { totpCode, totpStep } from "../crypto/secrets.js";
+import { checkFunding } from "./fundingCheck.js";
 import { recordTopics } from "./topicRecorder.js";
 import { Vault } from "../vault.js";
 
@@ -17,6 +18,7 @@ export async function createTestApp(overrides: Partial<Config> = {}, appOptions:
     const vault = new Vault(config, logger, FAST_KDF);
     const { app, ctx } = await buildApp(config, vault, logger, appOptions);
     const writeTopics = recordTopics(app, ctx.events);
+    const fundingFindings = checkFunding(app, vault);
     await app.ready();
     return {
         app,
@@ -25,9 +27,13 @@ export async function createTestApp(overrides: Partial<Config> = {}, appOptions:
         dataDir,
         async close() {
             writeTopics?.();
-            await app.close();
-            vault.close();
-            rmSync(dataDir, { recursive: true, force: true });
+            try {
+                fundingFindings();
+            } finally {
+                await app.close();
+                vault.close();
+                rmSync(dataDir, { recursive: true, force: true });
+            }
         },
     };
 }

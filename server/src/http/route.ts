@@ -52,8 +52,10 @@ export interface Req<R extends RouteDef> {
     request: FastifyRequest;
     reply: FastifyReply;
     /**
-     * The signed-in user's key for their bank logins, unwrapped with this session's token.
-     * Throws 403 `relogin_required` for sessions from before the user key existed.
+     * The signed-in user's key for their bank logins, unwrapped with this session's token. Each call
+     * gives a new copy, overwritten with zeros once the handler is done: whatever needs it longer
+     * (a fetch, a transfer) keeps its own copy. Throws 403 `relogin_required` for sessions from before
+     * the user key existed.
      */
     userKey(): Buffer;
     /**
@@ -125,6 +127,8 @@ export function handle<R extends RouteDef>(
                     }
                 }
             }
+            // Copies of the user key handed out in this request; zeroed when it ends
+            const keys: Buffer[] = [];
             const actor: Actor = session ? { userId: session.userId, userName: session.userName, deviceId: session.deviceId } : { userId: null, userName: null, deviceId: null };
             const req = {
                 params: parse(def.params, request.params, "params"),
@@ -149,10 +153,16 @@ export function handle<R extends RouteDef>(
                     const token = tokenOf(request);
                     const key = session && token ? userKeyOfSession(ctx.vault.database, session.deviceId, token) : null;
                     if (!key) throw new AppError("forbidden", "relogin_required", "Bitte einmal abmelden und neu anmelden, damit MBM deine Bank-Anmeldung schützen kann.");
+                    keys.push(key);
                     return key;
                 },
             } as Req<R>;
-            const result = await handler(req);
+            let result: Awaited<ReturnType<typeof handler>>;
+            try {
+                result = await handler(req);
+            } finally {
+                for (const key of keys) key.fill(0);
+            }
             if (validateResponses) {
                 const check = def.response.safeParse(result);
                 if (!check.success) {

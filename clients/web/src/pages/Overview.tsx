@@ -23,8 +23,9 @@ import { TxList } from "../components/TxList";
 import { SkeletonCard, SkeletonRows } from "../components/Skeleton";
 import { MenuButton } from "../components/menu";
 import type { MenuEntry } from "../lib/menus";
-import { PERIOD_LABELS, PERIOD_RANGES, periodBounds, type Period } from "./overview/period";
+import { PERIOD_LABELS, PERIOD_LINKS, PERIOD_RANGES, periodBounds, type Period } from "./overview/period";
 import { dragSize, FULL_GRID_QUERY, pxToRows, rowsToPx, sizeLabel, spanOfSix, unitSpan } from "./overview/grid";
+import { Tip } from "../components/Tip";
 
 interface Size {
     width: number;
@@ -225,13 +226,17 @@ function SizeControls({
     return (
         <>
             <div className="card-size" onPointerDown={(e) => e.stopPropagation()}>
-                <button type="button" className="mini" aria-label="Schmaler" title="Schmaler" onClick={(e) => step(-1, 0, e.currentTarget)}>
-                    <Ic icon={Minus} size={14} />
-                </button>
+                <Tip label="Schmaler">
+                    <button type="button" className="mini" aria-label="Schmaler" onClick={(e) => step(-1, 0, e.currentTarget)}>
+                        <Ic icon={Minus} size={14} />
+                    </button>
+                </Tip>
                 <b aria-live="polite">{sizeLabel(size.width, size.height)}</b>
-                <button type="button" className="mini" aria-label="Breiter" title="Breiter" onClick={(e) => step(1, 0, e.currentTarget)}>
-                    <Ic icon={Plus} size={14} />
-                </button>
+                <Tip label="Breiter">
+                    <button type="button" className="mini" aria-label="Breiter" onClick={(e) => step(1, 0, e.currentTarget)}>
+                        <Ic icon={Plus} size={14} />
+                    </button>
+                </Tip>
                 {card.height !== null && (
                     <button type="button" className="mini auto" title="Höhe nach Inhalt" onClick={() => onCommit({ width: card.width, height: null })}>
                         auto
@@ -537,7 +542,7 @@ function CashflowCard({ card }: { card: Card }) {
                 title={PERIOD_LABELS[cfg.period]}
                 extra={
                     <button className="link" onClick={() => show()}>
-                        Umsätze <Ic icon={ChevronRight} size={14} />
+                        {PERIOD_LINKS[cfg.period]} <Ic icon={ChevronRight} size={14} />
                     </button>
                 }
             />

@@ -8,7 +8,7 @@ import { withDateRange, withoutDate } from "../../lib/dateQuery";
 import { fieldProps, focusFirstError, type FieldErrors } from "../../lib/fields";
 import { catList, catParam, RANGE_LABELS, type TxSearch } from "../../lib/search";
 import { useSuggest } from "../../lib/useSuggest";
-import { Button, Kbd, Modal } from "../../components/common";
+import { Button, Kbd, Modal, ModalFooter } from "../../components/common";
 import { Field } from "../../components/form";
 import { Ic } from "../../components/icons";
 import { Choice, Picker, PickerButton } from "../../components/pickers";
@@ -16,6 +16,7 @@ import { useCategoryItems } from "../../components/pickItems";
 import { ScopePicker } from "../../components/ScopePicker";
 import { QueryHelp } from "../../components/QueryHelp";
 import { SuggestList } from "../../components/SuggestList";
+import { Tip } from "../../components/Tip";
 
 const DIR_OPTIONS: { value: TxSearch["dir"]; label: string }[] = [
     { value: "all", label: "Eingänge und Ausgaben" },
@@ -45,43 +46,47 @@ export function SearchField({ q, onType, onReplace, error }: { q: string; onType
         <>
             <label className="search">
                 <Ic icon={Search} />
-                <input
-                    id="q"
-                    type="search"
-                    placeholder="Gegenseite, Verwendungszweck, IBAN, Betrag oder Kategorie"
-                    value={q}
-                    autoComplete="off"
-                    spellCheck={false}
-                    aria-label="Umsätze durchsuchen"
-                    aria-invalid={error !== null}
-                    aria-describedby={error === null ? undefined : "q-error"}
-                    ref={qRef}
-                    {...hints.inputProps}
-                    onChange={(e) => {
-                        onType(e.target.value);
-                        hints.onInput();
-                    }}
-                    onKeyDown={(e) => {
-                        if (hints.onKeyDown(e)) return;
-                        // Esc: the suggestions close first, then the field is cleared, then left
-                        if (e.key !== "Escape") return;
-                        if (q) onReplace("");
-                        else e.currentTarget.blur();
-                    }}
-                />
-                {q && (
-                    <button
-                        type="button"
-                        className="search-clear"
-                        aria-label="Suche leeren"
-                        title="Suche leeren (Esc)"
-                        onClick={() => {
-                            onReplace("");
-                            qRef.current?.focus();
+                {/* Hover only: on focus the tip would cover the suggestions while typing */}
+                <Tip label="Nur in dieser Liste" keys="search" side="bottom" onFocus={(e) => e.preventDefault()}>
+                    <input
+                        id="q"
+                        type="search"
+                        placeholder="Gegenseite, Verwendungszweck, IBAN, Betrag oder Kategorie"
+                        value={q}
+                        autoComplete="off"
+                        spellCheck={false}
+                        aria-label="Umsätze durchsuchen"
+                        aria-invalid={error !== null}
+                        aria-describedby={error === null ? undefined : "q-error"}
+                        ref={qRef}
+                        {...hints.inputProps}
+                        onChange={(e) => {
+                            onType(e.target.value);
+                            hints.onInput();
                         }}
-                    >
-                        <Ic icon={X} size={15} strokeWidth={2.2} />
-                    </button>
+                        onKeyDown={(e) => {
+                            if (hints.onKeyDown(e)) return;
+                            // Esc: the suggestions close first, then the field is cleared, then left
+                            if (e.key !== "Escape") return;
+                            if (q) onReplace("");
+                            else e.currentTarget.blur();
+                        }}
+                    />
+                </Tip>
+                {q && (
+                    <Tip label="Suche leeren" keys={["Esc"]}>
+                        <button
+                            type="button"
+                            className="search-clear"
+                            aria-label="Suche leeren"
+                            onClick={() => {
+                                onReplace("");
+                                qRef.current?.focus();
+                            }}
+                        >
+                            <Ic icon={X} size={15} strokeWidth={2.2} />
+                        </button>
+                    </Tip>
                 )}
                 <QueryHelp />
                 <Kbd>/</Kbd>
@@ -179,16 +184,11 @@ export function FilterBar({
                         onPick={pickRange}
                     />
                 </Removable>
-                <button
-                    type="button"
-                    className="pin-btn"
-                    aria-label="Suche und Filter anpinnen"
-                    aria-pressed={pinned}
-                    title={pinned ? "Angepinnt: Suche und Filter gelten in jeder Ansicht. Klicken zum Lösen" : "Suche und Filter anpinnen: Sie gelten dann in jeder Ansicht"}
-                    onClick={onTogglePin}
-                >
-                    <Ic icon={Pin} size={16} />
-                </button>
+                <Tip label={pinned ? "Angepinnt: Suche und Filter gelten in jeder Ansicht. Klicken zum Lösen" : "Suche und Filter anpinnen: Sie gelten dann in jeder Ansicht"}>
+                    <button type="button" className="pin-btn" aria-label="Suche und Filter anpinnen" aria-pressed={pinned} onClick={onTogglePin}>
+                        <Ic icon={Pin} size={16} />
+                    </button>
+                </Tip>
             </div>
             {customRange && (
                 <CustomRangeDialog
@@ -211,11 +211,11 @@ function catNames(list: string[], nameOf: (v: string) => string, max: number): s
     return list.length > max ? `${list.length} Kategorien` : list.map(nameOf).join(", ");
 }
 
-/** Several categories at once; "Alle Kategorien" clears the choice, any other item toggles. */
+/** Several categories at once; "Alle Kategorien" clears the choice (the trigger then reads "Kategorie: alle"), any other item toggles. */
 function CategoryFilter({ value, onChange }: { value: string; onChange: (cat: string | undefined) => void }) {
     const items = useCategoryItems({ all: true, none: true });
     const list = catList(value);
-    const label = list.length ? catNames(list, (v) => items.find((x) => x.value === v)?.label ?? "?", 1) : "Alle Kategorien";
+    const label = list.length ? catNames(list, (v) => items.find((x) => x.value === v)?.label ?? "?", 1) : "Kategorie: alle";
     const toggle = (v: string) => onChange(v === "all" ? undefined : catParam(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]));
     return (
         <Picker
@@ -238,9 +238,11 @@ function Removable({ label, onClear, children }: { label: string; onClear?: () =
     return (
         <span className="fchip">
             {children}
-            <button type="button" className="fchip-x" aria-label={`${label} entfernen`} title={`${label} entfernen`} onClick={onClear}>
-                <Ic icon={X} size={13} strokeWidth={2.2} />
-            </button>
+            <Tip label={`${label} entfernen`}>
+                <button type="button" className="fchip-x" aria-label={`${label} entfernen`} onClick={onClear}>
+                    <Ic icon={X} size={13} strokeWidth={2.2} />
+                </button>
+            </Tip>
         </span>
     );
 }
@@ -273,10 +275,10 @@ function CustomRangeDialog({ initial, onApply, onClose }: { initial?: { from: st
                     </Field>
                 </div>
                 <p className="hint">Beide Tage zählen mit. Der Zeitraum steht danach als Bedingung im Suchfeld.</p>
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={onClose}>Abbrechen</button>
                     <Button className="btn-primary" type="submit" icon={Check}>Übernehmen</Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );

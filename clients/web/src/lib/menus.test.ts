@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Account } from "@mbm/shared";
-import { accountMenu } from "./menus";
+import { accountMenu, deletedTxEntries, txMoreEntries } from "./menus";
 
 const account = (patch: Partial<Account> = {}): Account => ({
     id: 1, kind: "other", connectionId: null, name: "Bar", icon: "wallet", color: "green", groupId: null, position: 0, hidden: false, closedOn: null, iban: null, cardNumber: null,
@@ -34,5 +34,36 @@ describe("accountMenu", () => {
         const menu = (funding: boolean) => accountMenu(account({ connectionId: 1 }), {} as Parameters<typeof accountMenu>[1], () => undefined, undefined, 0, undefined, funding).flatMap((e) => e.label ?? []);
         expect(menu(false)).not.toContain("Herkunft von Zahlungen …");
         expect(menu(true)).toContain("Herkunft von Zahlungen …");
+    });
+});
+
+describe("txMoreEntries", () => {
+    const none = () => undefined;
+    const base = { unread: false, toggleUnread: none, copy: none, remove: none };
+
+    it("offers only the actions passed, and deleting last, apart and red", () => {
+        const items = txMoreEntries(base);
+        expect(items.flatMap((e) => e.label ?? [])).toEqual(["Als neu markieren", "Kopieren", "Löschen"]);
+        expect(items.at(-2)?.separator).toBe(true);
+        expect(items.at(-1)?.danger).toBe(true);
+    });
+
+    it("keeps the order of the plan (Z11)", () => {
+        const items = txMoreEntries({ ...base, unread: true, rule: none, transfer: none, counter: none, link: none, source: none });
+        expect(items.flatMap((e) => e.label ?? [])).toEqual([
+            "Daraus eine Regel machen",
+            "Überweisen an …",
+            "Gegenbuchung anlegen …",
+            "Mit Umsatz verknüpfen …",
+            "Herkunft festlegen …",
+            "Als gelesen markieren",
+            "Kopieren",
+            "Löschen",
+        ]);
+    });
+
+    it("lets a deleted booking be deleted for good only where allowed", () => {
+        expect(deletedTxEntries({ copy: none }).flatMap((e) => e.label ?? [])).toEqual(["Kopieren"]);
+        expect(deletedTxEntries({ copy: none, purge: none }).at(-1)).toMatchObject({ label: "Endgültig löschen", danger: true });
     });
 });

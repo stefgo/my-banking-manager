@@ -3,7 +3,8 @@
 Unter **Umsätze** stehen alle Buchungen. Links wählst du im **Kontenbaum** ein Konto oder eine
 Gruppe, auch [mehrere zusammen](#mehrere-konten-und-gruppen), im **Kategorienbaum** eine Kategorie. Oben stehen das [Suchfeld](#suche) und die
 [Filter](#filter), darunter der Kopf und die Liste. Der Kopf zeigt Kontostand, IBAN und die
-Aktionen dazu: Abrufen, Überweisen, Verlauf und Infos. Bei einem Bankkonto steht unter dem Kontostand,
+Aktionen dazu: Abrufen, Überweisen, Verlauf und Infos. Das Menü „…“ daneben hält die übrigen Aktionen
+des Kontos oder der Gruppe; **Umbenennen** darin öffnet das Namensfeld direkt im Kopf. Bei einem Bankkonto steht unter dem Kontostand,
 wann MBM die Umsätze zuletzt abgerufen hat, etwa „zuletzt abgerufen 09.12.2026, 07:45“. Passt die IBAN oder Kontonummer nicht mehr in
 eine Zeile, entfällt das Symbol, und Kontodaten und Kontostand stehen untereinander.
 
@@ -89,12 +90,15 @@ anderen. Neue Umsätze haben einen Punkt, und ihre Anzahl steht an „Umsätze�
 und an jedem Konto.
 
 Ein Umsatz gilt als gelesen, sobald du seine Details öffnest. Von Hand geht das mit
-**Als neu markieren** in den Details, mit „Gelesen“ / „Als neu“ für mehrere ausgewählte Umsätze
+**Als neu markieren** unter **Weitere** in den Details, mit „Gelesen“ / „Als neu“ für mehrere ausgewählte Umsätze
 oder mit **Alle als gelesen markieren** im Menü eines Kontos.
 
 ## Details eines Umsatzes
 
-Ein Klick auf einen Umsatz öffnet die Details daneben: Kategorie, Verwendungszweck, Umsatzart der Bank (etwa „Kartenzahlung“ oder
+Ein Klick auf einen Umsatz öffnet die Details daneben. Oben stehen **Bearbeiten** und **Weitere**:
+Weitere sammelt die übrigen Aktionen, soweit sie zum Umsatz passen: Daraus eine Regel machen,
+Überweisen an …, Gegenbuchung anlegen …, Mit Umsatz verknüpfen …, Herkunft festlegen …, Als neu oder
+als gelesen markieren, Kopieren und Löschen. Darunter stehen Kategorie, Verwendungszweck, Umsatzart der Bank (etwa „Kartenzahlung“ oder
 „Lastschrift“), Referenz, Kundenreferenz, Bankreferenz, Mandat, Gläubiger-ID, Daten, Konto, IBAN
 oder Kontonummer und BLZ, BIC und Quelle, soweit die Bank oder die
 [importierte Datei](import.md#umsatzart-und-weitere-angaben) sie nennt.
@@ -148,7 +152,7 @@ ein, legt die Regel für die neue Lastschrift wieder eine Gegenbuchung an.
 
 ![Die Details eines Umsatzes neben der Liste](../assets/screenshots/umsatz-details-dark.png)
 
-*Die Details: Kategorie ändern, bearbeiten, löschen, als neu markieren, kopieren, eine Gegenbuchung anlegen oder mit einem anderen Umsatz verknüpfen.*
+*Die Details: Kategorie ändern, bearbeiten und unter „Weitere“ alles andere, etwa eine Gegenbuchung anlegen oder mit einem anderen Umsatz verknüpfen.*
 
 **Mehrere Umsätze** wählst du mit ++x++, ++cmd++-Klick oder ++shift++-Klick aus. Die Auswahlleiste
 unten nennt ihre Anzahl und die Summe ihrer Beträge. ++c++ weist ihnen eine Kategorie zu. Mit ++j++ und ++k++ gehst du durch die Liste, ++enter++ öffnet einen
@@ -202,7 +206,11 @@ Alles andere bleibt, wie die Bank es geliefert hat.
 Den Betrag darfst du unvollständig eingeben: Aus „1“ wird beim Verlassen des Felds „1,00“, aus „1,1“
 „1,10“. Eine neue Buchung braucht einen Betrag über 0, eine bestehende kannst du auf 0,00 setzen.
 
-**Löschen** geht bei jedem Umsatz. Eine Buchung, die du selbst erfasst hast, ist danach weg. Alle
+Das [Protokoll](einstellungen.md#protokoll) hält Erfassen und Ändern fest, eigene Texte mit dem Feld
+(Gegenseite oder Verwendungszweck), aber ohne den Text selbst. Gehört der Umsatz zu einer Zahlung
+mit [Herkunft](#herkunft-in-den-details), schätzt MBM die Herkunft nach jeder Änderung sofort neu ein.
+
+**Löschen** unter **Weitere** geht bei jedem Umsatz. Eine Buchung, die du selbst erfasst hast, ist danach weg. Alle
 anderen blendet MBM nur aus: Sie verschwinden aus Liste und Auswertungen, kommen aber auch beim
 nächsten Abruf oder Import nicht wieder. Das gilt auch für einen vorgemerkten Umsatz, sobald die
 Bank ihn bucht. Eine Gegenbuchung, die MBM zu ihm angelegt hat, entfernt MBM; ein von Hand
@@ -222,7 +230,7 @@ einem Import kannst du dort auch [endgültig löschen](einstellungen.md#endgült
 ## Umsätze verknüpfen
 
 Überweist du Geld von einem eigenen Konto auf ein anderes, gibt es zwei Umsätze. **Mit Umsatz
-verknüpfen** in den Details verbindet sie als Gegenbuchung, auch zwischen zwei Bankkonten. Auch zwei
+verknüpfen …** unter **Weitere** in den Details verbindet sie als Gegenbuchung, auch zwischen zwei Bankkonten. Auch zwei
 Umsätze desselben Kontos lassen sich
 verknüpfen, etwa eine Zahlung und ihre Erstattung. In den Details beider Umsätze springst du dann unter
 „Gegenbuchung“ zur anderen Seite. In der Liste tragen Umsätze mit Gegenbuchung ein **Verknüpfungssymbol**,
@@ -253,7 +261,8 @@ ist.
   danach weg, alle anderen stehen unter [Einstellungen → Gelöschte](einstellungen.md#gelöschte).
   Wiederherstellen verknüpft nicht wieder.
 
-Verknüpfen und Lösen von Hand hält das [Protokoll](einstellungen.md#protokoll) fest.
+Verknüpfen und Lösen von Hand hält das [Protokoll](einstellungen.md#protokoll) fest. Danach
+schätzt MBM die [Herkunft](#herkunft-in-den-details) der beteiligten Zahlungen sofort neu ein.
 
 ### Automatisch beim Abruf
 
@@ -337,7 +346,7 @@ ihn danach nicht mehr und lernt aus ihr ([Herkunft von Zahlungen](konten.md#herk
 | Umsatz | Die Zeile zeigt | Korrekturen |
 |---|---|---|
 | Zahlung | die Herkunft, bei „Später bezahlen“ den Tag der Rückzahlung oder „Rückzahlung steht aus“, nach dem Suchfenster mit „seit n Tagen. Fehlt ein Beleg?“ | **Herkunft ändern …**, bei einem offenen Fall **Herkunft festlegen …** (bei der gewählten Herkunft mit dem, was MBM dazu bucht), **Rückzahlung …** (eine andere oder keine), **Falsch zugeordnet** (MBM sucht Herkunft und Rückzahlung neu, ohne diese) |
-| Zahlung ohne Fall | keine Zeile | **Herkunft festlegen …** unten in den Details, etwa [„Andere Quelle“](konten.md#andere-quelle) |
+| Zahlung ohne Fall | keine Zeile | **Herkunft festlegen …** unter **Weitere** in den Details, etwa [„Andere Quelle“](konten.md#andere-quelle) |
 | Erstattung | die Zahlung, zu der sie gehört | **Andere Zahlung …**, **Keine** |
 | Rückzahlung | den Kauf, den sie bezahlt | **Anderer Kauf …**, **Kein Kauf** |
 | Kredit oder Ausgleich von MBM | „angelegt vom Zuordner“ und die Zahlung; an der Kategorie „zählt nicht in Auswertungen“ | **entfernen** in der Zeile „Ausgleich für“ (kommt nicht wieder) |
@@ -360,8 +369,10 @@ Zuordnung, wenn du die Zahlung löschst, ihr Betrag sich ändert oder du Tag ode
 
 ## Filter
 
-Unter dem Suchfeld stehen vier Filter: **Kategorien**, **Auswertung**, **Eingänge und Ausgaben** und
-**Zeitraum** (dieser Monat, Vormonat, 30, 90 oder 365 Tage, alle). Gelöschte Umsätze zeigt die Liste nie; sie
+Unter dem Suchfeld stehen vier Filter: **Kategorie**, **Auswertung**, **Richtung** (Eingänge oder Ausgaben)
+und **Zeitraum** (Dieser Monat, Letzter Monat, Aktuelles Jahr, Vorjahr, 30 Tage, 90 Tage, 12 Monate, Alle
+oder Benutzerdefiniert …). Ohne Wahl heißen sie „Kategorie: alle“, „Auswertung: alle“, „Richtung: alle“ und
+„Zeitraum: alle“; ein gesetzter Filter ist hervorgehoben und zeigt seine Wahl. Gelöschte Umsätze zeigt die Liste nie; sie
 stehen unter [Einstellungen → Gelöschte](einstellungen.md#gelöschte).
 Betrag und Diagramm im Kopf richten sich nach ihnen. In der Ansicht einer Kategorie wählst du statt der
 Kategorien das **Konto**.
@@ -450,8 +461,10 @@ Liste. Die Werte der Vorschau führen nirgendwohin.
 
 ## Suche
 
-Das Suchfeld (++slash++) durchsucht Gegenseite, Verwendungszweck, IBAN, Betrag und Kategorie.
-Das ⓘ daneben zeigt die ganze Syntax.
+Das Suchfeld über der Liste (++slash++) durchsucht nur diese Liste: Gegenseite, Verwendungszweck, IBAN,
+Betrag und Kategorie. Sein Tipp sagt das („Nur in dieser Liste“). Das ⓘ daneben zeigt die ganze Syntax.
+Konten, Kategorien, Umsätze und Befehle überall findest du mit **Suchen oder springen …** in der
+Seitenleiste oder ++cmd+k++ (siehe [Tastenkürzel](uebersicht.md#tastenkürzel)).
 
 ![Eine Suche nach einer Gegenseite mit einem Mindestbetrag](../assets/screenshots/suche-dark.png)
 
@@ -497,3 +510,9 @@ Dieselbe Syntax gilt beim [Import](import.md) im Schritt „Prüfen“ und beim
 ![Die Umsätze des Girokontos am Handy](../assets/screenshots/handy-umsaetze-dark.png)
 
 *Am Handy führt „Konten“ in der Tableiste zu Konten- und Kategorienbaum.*
+
+Am Handy ist der Kopf kompakt: Symbol, Name und Saldo stehen in einer Zeile, darunter klein IBAN, Bank
+und „davon vorgemerkt“. Den letzten Abruf siehst du hier unter [Einstellungen →
+Konten](konten.md#bankzugang-einrichten) bei deiner Anmeldung. **Verlauf** und **Infos** liegen im Menü „…“ des Kopfs. Die Filter stehen in
+einer Zeile, die du seitlich wischst. So steht die erste Buchung schon in der oberen Hälfte des
+Bildschirms.

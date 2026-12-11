@@ -7,7 +7,7 @@ import { CalendarDays, Eye, EyeOff, Home, Keyboard, List, Lock, LogOut, Menu, Pl
 import { useAccounts, useCategoryIndex, useGroups, useTransactions } from "../lib/queries";
 import { ui, useUi } from "../lib/ui";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
-import { fmtSigned, dayMonth, shownParty, shownPurpose } from "../lib/format";
+import { fmtSigned, shortDay, shownParty, shownPurpose } from "../lib/format";
 import { categoryPath } from "../lib/tree";
 import { ConfirmDialog, Kbd, Modal } from "../components/common";
 import { Ic, Sym } from "../components/icons";
@@ -155,7 +155,7 @@ function Palette() {
                         <Command label="Befehlspalette" loop>
                             <div className="pal-in">
                                 <Ic icon={Search} />
-                                <Command.Input autoFocus placeholder="Suchen oder Befehl eingeben …" value={q} onValueChange={setQ} />
+                                <Command.Input autoFocus placeholder="Suchen oder springen …" value={q} onValueChange={setQ} />
                                 <Kbd>Esc</Kbd>
                             </div>
                             <Command.List className="pal-list">
@@ -219,7 +219,7 @@ function Palette() {
                                                 value={`tx-${t.id} ${q}`}
                                                 icon={<Ic icon={List} size={17} />}
                                                 label={shownParty(t) || shownPurpose(t) || "Umsatz"}
-                                                hint={`${dayMonth(t.bookingDate)} · ${fmtSigned(t.amount)}`}
+                                                hint={`${shortDay(t.bookingDate)} · ${fmtSigned(t.amount)}`}
                                                 onSelect={() => run(() => void open({ kind: "query", q }).then(() => ui.openTx(t.id)))}
                                             />
                                         ))}

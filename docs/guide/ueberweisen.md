@@ -8,7 +8,10 @@ eigene Bank-Anmeldung das erlaubt.
 
 *Der Verlauf zeigt die Überweisungen aller Benutzer mit Status, Konto und wer sie gestartet hat. Auch angelegte, geänderte und gelöschte Aufträge stehen hier, mit ihrer Art.*
 
-Der Verlauf zeigt zuerst die 20 neuesten Einträge; **Mehr laden** holt jeweils 50 ältere dazu.
+Der Verlauf steht in Tagesgruppen wie die Umsätze („Heute“, „Gestern“, „Mittwoch, 18. November“). Jeder
+Eintrag zeigt seinen Zustand als Punkt mit Text, etwa „Ausgeführt“, „Wartet auf die Freigabe“ oder
+„Ausgang unbekannt“. Termine in der Zukunft tragen eine Datumskachel. Der Verlauf zeigt zuerst die 20
+neuesten Einträge; **Mehr laden** holt jeweils 50 ältere dazu.
 Ein Klick auf einen Eintrag öffnet seine Details. Bei einem abgeschlossenen Eintrag entfernt
 **Aus Verlauf löschen** ihn aus dem Verlauf. Bei der Bank ändert sich dabei nichts. Laufende
 Überweisungen lassen sich nicht löschen.
@@ -23,7 +26,9 @@ Ein Klick auf einen Eintrag öffnet seine Details. Bei einem abgeschlossenen Ein
    antippen, Betrag und Verwendungszweck. MBM prüft die IBAN sofort und nennt die Bank dazu.
    Unter **Ausführung** wählst du **Sofort**, **Echtzeit** (das Geld kommt in Sekunden an, auch am
    Wochenende), **Am Datum** (Terminüberweisung) oder **Regelmäßig** (Dauerauftrag), soweit deine
-   Bank es für das Konto anbietet; mehr dazu unter [Aufträge](auftraege.md).
+   Bank es für das Konto anbietet; mehr dazu unter [Aufträge](auftraege.md). Ein Satz unter der Wahl
+   sagt, was sie bedeutet, etwa bei „Sofort“: meist am nächsten Bankarbeitstag beim Empfänger. Die IBAN
+   steht in Festbreitenschrift, damit du sie leichter vergleichst.
 2. **Prüfen:** Die Bank gleicht den Namen des Empfängers mit dem Konto ab
    (**Empfängerüberprüfung**). Passt er, geht es weiter. Weicht er ab, zeigt MBM den Namen, den
    die Bank kennt, und du entscheidest, ob du trotzdem überweist.
@@ -35,7 +40,7 @@ einmal dein Passwort ab. Die eigentliche Sicherung bleibt die Freigabe in der Ba
 !!! warning "Nichts wird automatisch wiederholt"
     Ist unklar, ob die Bank eine Überweisung ausgeführt hat (etwa weil die Verbindung abriss),
     zeigt MBM **„Ausgang unbekannt“** und sendet sie nicht noch einmal. Prüfe dann die Umsätze:
-    Sobald ein Abruf die Buchung bringt, wird daraus „ausgeführt“.
+    Sobald ein Abruf die Buchung bringt, wird daraus „Ausgeführt“.
 
 ## Empfänger
 

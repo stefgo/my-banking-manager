@@ -25,6 +25,12 @@ Nothing inside an HTML comment is published.
 
 ### Geändert
 
+- **Mehr im Protokoll:** Unter **Einstellungen → Protokoll** steht jetzt jedes Löschen, auch von Regeln,
+  Kontogruppen, Importformaten, gespeicherten Empfängern und Einträgen im Verlauf der Überweisungen. Dazu
+  kommen Umsätze, die du von Hand anlegst oder änderst, eigene Texte am Umsatz und von Hand zugewiesene
+  Kategorien, jeweils mit Konto, Tag und Betrag, ohne die Texte selbst. Einträge wie „Bankzugang angelegt“,
+  „Anmeldung beim Bankzugang hinterlegt“ und „Regeln angewendet“ erscheinen jetzt mit Namen statt als
+  interner Code.
 - **„Ausgang unbekannt“ nachvollziehbar:** Endet eine Überweisung oder ein Auftrag mit „Ausgang
   unbekannt“, schreiben Konnektor und Server jetzt eine Zeile ins Log: an welcher Stelle (etwa bei der
   Empfängerüberprüfung oder der Freigabe) und welche Rückmeldecodes die Bank geschickt hat, ohne
@@ -39,15 +45,82 @@ Nothing inside an HTML comment is published.
 
 - **Echtzeit als Ausführung:** Unter **Überweisen** steht die Echtzeitüberweisung jetzt als eigene Wahl
   „Echtzeit“ neben „Sofort“, „Am Datum“ und „Regelmäßig“, statt als Schalter darunter.
-- **Überweisungsformular:** Empfänger, IBAN, Betrag und Verwendungszweck stehen in Festbreitenschrift,
-  die Zeilen des Verwendungszwecks liegen enger beieinander.
+- **Überweisungsformular:** Die IBAN steht in Festbreitenschrift, Empfänger, Betrag und Verwendungszweck
+  in normaler Schrift; die Zeilen des Verwendungszwecks liegen enger beieinander. Unter der Wahl der
+  Ausführung sagt ein Satz, was sie bedeutet, etwa bei „Sofort“: meist am nächsten Bankarbeitstag beim
+  Empfänger.
 - **Sperren räumt den Speicher auf:** Sperrt sich MBM, verwirft es jetzt auch die zuletzt bei der Bank
   abgerufene Kontoliste, wartende Freigaben beim Einrichten eines Zugangs und die Liste der Abrufe.
   Ein Abruf, der gerade auf eine TAN wartet, wird abgebrochen. Nach dem Entsperren rufst du die Konten
   bei Bedarf neu ab.
+- **Schlüssel kürzer im Speicher:** Den Schlüssel für deine Bank-Anmeldungen überschreibt der Server jetzt
+  nach jeder Anfrage, die ihn braucht, mit Nullen, etwa beim Einrichten eines Zugangs oder beim Ändern der
+  PIN. Bisher tat er das nur bei Abruf und Überweisung.
+- **Einheitlichere Oberfläche:** Schriftgrößen, Ecken und Farben folgen jetzt einer festen Skala, hell
+  und dunkel. Blasse Texte sind kräftiger und erreichen überall den Mindestkontrast nach WCAG AA, die
+  kleinste Schrift ist 11,5 px groß. Im hellen Design sind Grün, Gelb und Rot etwas dunkler.
+- **Tipps an Symbolknöpfen:** Knöpfe, die nur ein Symbol zeigen, erklären sich mit einem Tipp, auch
+  wenn du sie mit der Tastatur ansteuerst, und nennen ihr Tastenkürzel, wo es eins gibt.
+- **Auswahlfelder:** Die Auswahlfelder in den Regeln, beim Überweisen, beim Import, in den Karten der
+  Übersicht und bei der PSD2-Einrichtung öffnen eine Liste wie die Menüs, mit Haken am aktuellen Wert.
+  Pfeiltasten und Anfangsbuchstaben wählen wie gewohnt.
+- **Eine Wahl aus mehreren:** Listen, in denen genau eine Möglichkeit gilt (Herkunft festlegen,
+  Gegenbuchung lösen, Verknüpfen, TAN-Verfahren, PSD2-Zugangsdaten), zeigen einen runden Auswahlpunkt
+  statt eines Hakens. Tab springt auf die gewählte Möglichkeit, die Pfeiltasten wechseln sie.
+  Kästchen bleiben dort, wo du mehreres wählst.
+- **Zustände einheitlich:** Zustände stehen als Punkt mit Text, der groß beginnt („Ausgeführt“, „Neu“,
+  „Mehrdeutig · 2“): in Import prüfen, Regeln ausführen, Verknüpfen, im Verlauf beim Überweisen und bei
+  den weiteren Konten einer Bank.
+- **IBAN und Datum:** IBANs stehen überall in Vierergruppen. Ein Datum ohne Jahr („12.03.“) steht nur
+  noch für das laufende Jahr, sonst mit Jahr.
+- **Details:** Die Beschriftungen in den Details eines Umsatzes, einer Überweisung oder eines Auftrags
+  nehmen nur so viel Breite wie nötig; die IBAN bricht nicht mehr um.
+- **Seitenköpfe:** Überweisen, Aufträge, Einstellungen, Import und die übrigen Seiten beginnen mit einem
+  schmalen Kopf als Karte: Symbol, Titel und rechts die Aktionen der Seite.
+- **Knöpfe in Fenstern:** Alle Fenster ordnen ihre Knöpfe gleich: „Zurück“ und Nebenaktionen links,
+  „Abbrechen“ und der Hauptknopf rechts, der Hauptknopf zuletzt. Die Schrittanzeige steht immer mittig.
+- **Einstellungen:** Die Bereiche stehen links in drei Gruppen: Daten, Ich und Verwaltung; in schmalen
+  Fenstern und auf dem Handy wählst du sie oben unter „Bereich“. Die Seitenleiste hat unten einen festen
+  Eintrag **Einstellungen** (Kürzel G E), die schmale Symbolspalte ein Zahnrad. Unter **Konten** ruft je ein
+  Symbol den ganzen Bankzugang, ein einzelnes Konto oder die Kontenliste der Bank ab. Die übrigen Aktionen
+  liegen im „…“-Menü des Bankzugangs (PIN ändern, Neu einrichten, Freigaben, Anmeldung oder Bankzugang
+  entfernen) und jedes Kontos; die Knopfleiste unten entfällt. Sichtbare Knöpfe erscheinen nur, wenn etwas zu
+  tun ist, etwa „Freigabe erneuern“. „Konten abrufen“ heißt jetzt „Kontenliste abrufen“.
+- **Details eines Umsatzes:** Neben „Bearbeiten“ sammelt „Weitere“ die übrigen Aktionen: Regel daraus
+  machen, Überweisen, Gegenbuchung, Verknüpfen, Herkunft festlegen, als neu oder gelesen markieren, Kopieren
+  und Löschen.
+- **Beschriftungen:** Filter ohne Wahl heißen „Kategorie: alle“, „Auswertung: alle“, „Richtung: alle“ und
+  „Zeitraum: alle“. Die Karte „Dieser Monat“ der Übersicht verweist mit „Umsätze des Monats“ auf ihre
+  Umsätze.
+- **Verlauf beim Überweisen nach Tagen:** Der Verlauf steht in Tagesgruppen wie die Umsätze („Heute“,
+  „Gestern“, „Mittwoch, 18. November“), ohne Datumskachel. Die Kachel bleibt bei Terminen in der Zukunft,
+  unter **Aufträge** und auf der Karte „Demnächst“.
+- **Verlaufskurve:** Die Linie am heutigen Tag heißt „Heute“, die Fläche der Prognose ist blasser als die des
+  Verlaufs.
+- **Umsätze auf dem Handy kompakter:** Der Kopf zeigt Symbol, Name und Saldo in einer Zeile, darunter klein
+  IBAN, Bank und „davon vorgemerkt“; den letzten Abruf siehst du auf dem Handy unter **Einstellungen →
+  Bankzugänge**. „Verlauf“ und „Infos“ liegen im „…“-Menü. Die Filter stehen in einer Zeile, die du seitlich
+  wischst. So steht die erste Buchung schon in der oberen Hälfte des Bildschirms.
+- **Zwei Suchen, klar benannt:** Das Suchfeld der Seitenleiste und die Palette (⌘K) heißen „Suchen oder
+  springen …“ und finden Konten, Kategorien, Umsätze und Befehle. Das Suchfeld über den Umsätzen sucht nur in
+  dieser Liste und sagt das in seinem Tipp.
 
 ### Behoben
 
+- **Fokus nach dem Schließen eines Fensters:** Schließt du die Suche (⌘K), die Tastenkürzel oder ein anderes
+  Fenster, steht der Fokus wieder dort, von wo aus du es geöffnet hast, etwa auf dem Suchfeld oder dem
+  „…“-Knopf. Bisher sprang er an den Anfang der Seite, und mit der Tastatur musstest du neu hinnavigieren.
+- **Umbenennen im Kopf der Umsätze:** „Umbenennen“ im „…“-Menü eines Kontos oder einer Gruppe öffnet das
+  Feld jetzt direkt im Kopf. Bisher öffnete es sich im Kontenbaum der Seitenleiste, auf dem Handy also
+  unsichtbar.
+- **Zahl der Umsätze einer Kategorie nach dem Abruf:** Nach einem Abruf nannte die Rückfrage beim Löschen
+  einer Kategorie („12 Umsätze wandern in …“) noch die Zahl von vorher, wenn Regeln neuen Umsätzen
+  Kategorien gegeben hatten. Jetzt lädt MBM die Kategorien nach jedem Abruf neu.
+- **Herkunft von Zahlungen nach Ändern oder Verknüpfen gleich aktuell:** Hast du den Betrag oder das Datum
+  eines Umsatzes geändert oder zwei Umsätze von Hand verknüpft, zeigte „Herkunft von Zahlungen“ bis zum
+  nächsten Abruf noch die alte Einschätzung, etwa „Abbuchung“ für eine Zahlung, die die Abbuchung nicht mehr
+  bezahlt. Jetzt schätzt MBM die Herkunft sofort neu ein. Das gilt auch für Umsätze von Hand, eigene Texte,
+  Gegenbuchungen, „Umsätze verknüpfen“ sowie einen CSV-Import und seine Rücknahme.
 - **Abruf wartete ohne Ende auf die TAN:** Gab niemand die TAN ein, etwa weil das Fenster geschlossen
   wurde, wartete der Abruf unbegrenzt. Solange sperrte sich MBM nicht von selbst. Jetzt bricht der Abruf
   nach gut fünf Minuten mit „Die Freigabe ist abgelaufen“ ab, wie es Überweisungen schon taten.

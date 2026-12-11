@@ -1,14 +1,13 @@
 import { Fragment, useId, useState } from "react";
-import { Check } from "lucide-react";
 import { FUNDING_SOURCES, routes, type FundingSource, type Transaction } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { useAction, useFundingCandidates, useFundingDebits, useTxById } from "../lib/queries";
 import { dateText, fmt, fmtSigned, plural, shownParty, shownPurpose } from "../lib/format";
 import { MIXED_NAME, MIXED_SHORT, MIXED_TEXT, SOURCE_NAME, SOURCE_SHORT, SOURCE_TEXT } from "../lib/funding";
 import { ui } from "../lib/ui";
-import { Button, Hint, Modal } from "../components/common";
-import { Ic } from "../components/icons";
+import { Button, Hint, Modal, ModalFooter } from "../components/common";
 import { SkeletonRows } from "../components/Skeleton";
+import { ChoiceItem, ChoiceList } from "../components/Choice";
 
 const TOPICS = ["accounts", "transactions", "funding", "activity"] as const;
 const nameOf = (t: Transaction): string => shownParty(t) || shownPurpose(t) || "Umsatz";
@@ -16,6 +15,9 @@ const nameOf = (t: Transaction): string => shownParty(t) || shownPurpose(t) || "
 /** A choice of "Herkunft ändern": a source, or a debit for part of the payment with the rest from the balance. */
 type SourceChoice = FundingSource | "mixed";
 const CHOICES: SourceChoice[] = FUNDING_SOURCES.flatMap((s): SourceChoice[] => (s === "debit" ? [s, "mixed"] : [s]));
+/** A booking id, or none, as the value of a choice. */
+const idValue = (id: number | null) => (id === null ? "none" : String(id));
+const valueId = (value: string) => (value === "none" ? null : Number(value));
 const choiceName = (c: SourceChoice): string => (c === "mixed" ? MIXED_NAME : SOURCE_NAME[c]);
 /** The full text for the choice picked, one line for the others (plans/herkunft-dialog-kompakt.md). */
 const choiceText = (c: SourceChoice, full: boolean): string => (c === "mixed" ? (full ? MIXED_TEXT : MIXED_SHORT) : full ? SOURCE_TEXT[c] : SOURCE_SHORT[c]);
@@ -73,14 +75,7 @@ export function FundingSourceDialog({ txIds, skipped = 0 }: { txIds: number[]; s
         if (ok) ui.close();
     };
     const counterItem = (id: number | null, title: React.ReactNode, sub: string, amount?: number) => (
-        <button key={id ?? "none"} type="button" role="radio" aria-checked={id === counter} className={`bank-item ${id === counter ? "on" : ""}`} onClick={() => setCounterPicked(id)}>
-            <span className="acc-ic">{id === counter ? <Ic icon={Check} size={14} /> : null}</span>
-            <span>
-                <b>{title}</b>
-                <small>{sub}</small>
-            </span>
-            {amount !== undefined ? <span className="amt">{fmtSigned(amount)}</span> : <span />}
-        </button>
+        <ChoiceItem key={id ?? "none"} value={idValue(id)} title={title} text={sub} end={amount !== undefined ? <span className="amt">{fmtSigned(amount)}</span> : undefined} />
     );
     const debitList = tx && withDebit && (
         <div className="fd-debits">
@@ -90,7 +85,7 @@ export function FundingSourceDialog({ txIds, skipped = 0 }: { txIds: number[]; s
             ) : debits.isError ? (
                 <Hint tone="bad">{errorText(debits.error)}</Hint>
             ) : (
-                <div className="kind-list bank-results" role="radiogroup" aria-label="Abbuchung">
+                <ChoiceList label="Abbuchung" className="bank-results" value={idValue(counter)} onChange={(v) => setCounterPicked(valueId(v))}>
                     {offered.map((c) =>
                         counterItem(
                             c.id,
@@ -108,7 +103,7 @@ export function FundingSourceDialog({ txIds, skipped = 0 }: { txIds: number[]; s
                         </p>
                     )}
                     {chosen === "debit" && counterItem(null, "Keine bestimmte", paidById === null ? "Die Herkunft gilt ohne Beleg, wie bisher." : "Die Herkunft gilt ohne Beleg.")}
-                </div>
+                </ChoiceList>
             )}
         </div>
     );
@@ -125,37 +120,39 @@ export function FundingSourceDialog({ txIds, skipped = 0 }: { txIds: number[]; s
                         {skipped > 0 && <> {plural(skipped, "ausgewählter Umsatz wird", "ausgewählte Umsätze werden")} übersprungen: keine Zahlung, vorgemerkt, verknüpft, mit einer Abbuchung belegt oder in einem Konto ohne Zuordner.</>}
                     </p>
                 )}
-                <div className="kind-list fd-choices" role="radiogroup" aria-label="Herkunft">
+                <ChoiceList label="Herkunft" className="fd-choices" value={chosen ?? null} onChange={setPicked}>
                     {CHOICES.filter((c) => c !== "mixed" || single).map((c) => (
                         <Fragment key={c}>
-                            <button type="button" role="radio" aria-checked={c === chosen} aria-label={choiceName(c)} aria-describedby={`${uid}-${c}`} className={`bank-item ${c === chosen ? "on" : ""}`} onClick={() => setPicked(c)}>
-                                <span className="acc-ic">{c === chosen ? <Ic icon={Check} size={14} /> : null}</span>
-                                <span>
-                                    <b>
+                            <ChoiceItem
+                                value={c}
+                                aria-label={choiceName(c)}
+                                aria-describedby={`${uid}-${c}`}
+                                title={
+                                    <>
                                         {choiceName(c)}
                                         {c === now && <span className="pill">{proposal ? "Vorschlag" : "bisher"}</span>}
-                                    </b>
-                                    <small id={`${uid}-${c}`}>{choiceText(c, c === chosen)}</small>
-                                </span>
-                                <span />
-                            </button>
+                                    </>
+                                }
+                                text={choiceText(c, c === chosen)}
+                                textId={`${uid}-${c}`}
+                            />
                             {c === chosen && debitList}
                         </Fragment>
                     ))}
-                </div>
+                </ChoiceList>
                 {releases && chosen && (
                     <Hint>
                         Die Abbuchung{paidBy && <> vom {dateText(paidBy.valueDate ?? paidBy.bookingDate)}</>} bezahlt diese Zahlung bisher. Mit dieser Wahl löst MBM die Zuordnung, für immer: Die Suche der Regel ordnet die beiden nicht wieder zu.
                     </Hint>
                 )}
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>
                         Abbrechen
                     </button>
                     <Button className="btn-primary" type="submit" busy={action.pending} disabled={blocked}>
                         {confirm ? "Bestätigen" : "Festlegen"}
                     </Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );
@@ -212,14 +209,7 @@ export function FundingPickDialog({ txId, as }: { txId: number; as: FundingPickA
         if (ok) ui.close();
     };
     const item = (id: number | null, title: React.ReactNode, sub: string, amount?: number) => (
-        <button key={id ?? "none"} type="button" role="radio" aria-checked={id === chosen} className={`bank-item ${id === chosen ? "on" : ""}`} onClick={() => setPicked(id)}>
-            <span className="acc-ic">{id === chosen ? <Ic icon={Check} size={16} /> : null}</span>
-            <span>
-                <b>{title}</b>
-                <small>{sub}</small>
-            </span>
-            {amount !== undefined ? <span className="amt">{fmtSigned(amount)}</span> : <span />}
-        </button>
+        <ChoiceItem key={id ?? "none"} value={idValue(id)} title={title} text={sub} end={amount !== undefined ? <span className="amt">{fmtSigned(amount)}</span> : undefined} />
     );
     return (
         <Modal title={t.title} onClose={() => ui.close()}>
@@ -232,7 +222,7 @@ export function FundingPickDialog({ txId, as }: { txId: number; as: FundingPickA
                 ) : candidates.isError ? (
                     <Hint tone="bad">{errorText(candidates.error)}</Hint>
                 ) : (
-                    <div className="kind-list bank-results" role="radiogroup" aria-label={t.title}>
+                    <ChoiceList label={t.title} className="bank-results" value={chosen === undefined ? null : idValue(chosen)} onChange={(v) => setPicked(valueId(v))}>
                         {list.map((c) =>
                             item(
                                 c.id,
@@ -246,16 +236,16 @@ export function FundingPickDialog({ txId, as }: { txId: number; as: FundingPickA
                         )}
                         {list.length === 0 && <p className="muted small">{t.empty}</p>}
                         {item(null, t.none, t.noneText)}
-                    </div>
+                    </ChoiceList>
                 )}
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>
                         Abbrechen
                     </button>
                     <Button className="btn-primary" type="submit" busy={action.pending} disabled={picked === undefined || picked === now}>
                         Zuordnen
                     </Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );

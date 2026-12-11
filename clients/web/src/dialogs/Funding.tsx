@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, GraduationCap, RotateCcw, Settings2, Undo2 } from "lucide-react";
-import { parseNeverCredit, routes, type FundingCaseView, type FundingOverview, type FundingSettingsData, type FundingSource, type Transaction } from "@mbm/shared";
+import { parseNeverCredit, routes, TXQUERY_MAX_LENGTH, type FundingCaseView, type FundingOverview, type FundingSettingsData, type FundingSource, type Transaction } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { useAccounts, useAction, useFundingModel, useFundingOverview, useFundingSettings, useTransactions } from "../lib/queries";
 import { dateText, fmt, fmtSigned, plural, shownParty, shownPurpose } from "../lib/format";
@@ -9,7 +9,7 @@ import { useOpenTransactions } from "../lib/useOpenTransactions";
 import { useShowTx } from "../lib/useShowTx";
 import { useSuggest } from "../lib/useSuggest";
 import { ui } from "../lib/ui";
-import { Button, Hint, Modal, Switch } from "../components/common";
+import { Button, Hint, Modal, ModalFooter, Switch } from "../components/common";
 import { Field } from "../components/form";
 import { Ic } from "../components/icons";
 import { QueryHelp } from "../components/QueryHelp";
@@ -54,28 +54,31 @@ export function FundingDialog({ accountId }: { accountId: number }) {
                     ))}
                 {view === "settings" && <SettingsView accountId={accountId} onDone={() => setView("cases")} />}
                 {view === "model" && <ModelView accountId={accountId} />}
-                <div className="actions">
-                    {view === "cases" ? (
-                        <>
-                            <button type="button" className="btn btn-ghost" onClick={() => setView("settings")}>
-                                <Ic icon={Settings2} size={15} />
-                                Einstellungen
+                <ModalFooter
+                    aside={
+                        view === "cases" ? (
+                            <>
+                                <button type="button" className="btn btn-ghost" onClick={() => setView("settings")}>
+                                    <Ic icon={Settings2} size={15} />
+                                    Einstellungen
+                                </button>
+                                <button type="button" className="btn btn-ghost" onClick={() => setView("model")}>
+                                    <Ic icon={GraduationCap} size={15} />
+                                    Was MBM gelernt hat
+                                </button>
+                            </>
+                        ) : (
+                            <button type="button" className="btn btn-ghost" onClick={() => setView("cases")}>
+                                <Ic icon={Undo2} size={15} />
+                                Zurück
                             </button>
-                            <button type="button" className="btn btn-ghost" onClick={() => setView("model")}>
-                                <Ic icon={GraduationCap} size={15} />
-                                Was MBM gelernt hat
-                            </button>
-                        </>
-                    ) : (
-                        <button type="button" className="btn btn-ghost" onClick={() => setView("cases")}>
-                            <Ic icon={Undo2} size={15} />
-                            Zurück
-                        </button>
-                    )}
+                        )
+                    }
+                >
                     <button type="button" className="btn" onClick={() => ui.close()}>
                         Schließen
                     </button>
-                </div>
+                </ModalFooter>
             </div>
         </Modal>
     );
@@ -388,11 +391,11 @@ function SettingsForm({ accountId, initial, onDone }: { accountId: number; initi
                 </span>
                 <Switch checked={s.creditFromGap} onChange={(creditFromGap) => set({ creditFromGap })} label="Kredit aus dem Saldo schließen" />
             </div>
-            <div className="actions">
+            <ModalFooter>
                 <Button className="btn-primary" type="submit" busy={action.pending} disabled={!ordered || !neverCreditOk}>
                     Speichern
                 </Button>
-            </div>
+            </ModalFooter>
         </form>
     );
 }
@@ -418,7 +421,7 @@ function NeverCredit({ accountId, value, onChange }: { accountId: number; value:
                     placeholder="z. B. gegenseite:Steam ODER gegenseite:Spotify"
                     spellCheck={false}
                     autoComplete="off"
-                    maxLength={200}
+                    maxLength={TXQUERY_MAX_LENGTH}
                     value={value}
                     {...hints.inputProps}
                     onChange={(e) => {

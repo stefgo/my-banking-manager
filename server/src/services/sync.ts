@@ -246,7 +246,8 @@ export class SyncManager {
                 bank.setLoginStatus(db, run.loginId, status, failed.message.slice(0, 300));
             }
             logActivity(db, { userId: run.userId, userName: run.userName, deviceId: null }, failed ? "sync_failed" : "sync", run.api.connectionName, failed ? failed.message.slice(0, 200) : run.api.ordersOnly ? "Aufträge abgerufen" : `${run.api.newTransactions} neue Umsätze`);
-            this.deps.notify.changed("accounts", "transactions", "connections", "activity", "orders", "unread");
+            // Rules give new bookings their categories, whose counts the category list shows
+            this.deps.notify.changed("accounts", "transactions", "categories", "connections", "activity", "orders", "unread");
         } catch {
             // the database was locked meanwhile; the run's state is still reported
         }
