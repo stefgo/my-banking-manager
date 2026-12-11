@@ -1852,7 +1852,9 @@ label.bank-item input[type="checkbox"] { width: 16px; height: 16px; accent-color
 .from-one { color: var(--muted); cursor: default; }
 .from-pick { width: 100%; cursor: pointer; }
 .from-pick > .ic:last-child { margin-left: auto; flex: none; }
-.from-pick:focus-visible, .from-pick[aria-expanded="true"] { border-color: var(--iris); box-shadow: 0 0 0 3px var(--iris-soft); }
+/* Like the other fields (.inp): border and halo only, without the global outline on top */
+.from-pick:focus-visible { outline: none; }
+.from-pick:focus-visible, .from-pick[aria-expanded="true"] { border-color: var(--iris); box-shadow: 0 0 0 4px var(--iris-soft); }
 .from-pick[aria-invalid="true"] { border-color: var(--neg); }
 .rem-lines { display: grid; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); overflow: hidden; transition: border-color 0.15s, box-shadow 0.15s; }
 .rem-lines:focus-within { border-color: var(--iris); box-shadow: 0 0 0 4px var(--iris-soft); }

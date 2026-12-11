@@ -120,6 +120,8 @@ Nothing inside an HTML comment is published.
 - **Gewählte Zeile unter Aufträge und Überweisen:** Ein gewählter Auftrag oder ein gewählter Eintrag im Verlauf
   der Überweisungen trug einen blauen Rahmen. Jetzt sieht die Auswahl aus wie bei den Umsätzen: nur farbig
   hinterlegt. Mit der Tastatur zeigt eine feine Linie, wo du gerade bist.
+- **Auswahl des Kontos unter Überweisen:** Hatte die Auswahl des Auftraggeberkontos den Fokus, lag über
+  ihrem farbigen Rand noch ein zweiter blauer Rahmen. Jetzt zeigt sie den Fokus wie die anderen Felder.
 - **Fokus nach dem Schließen eines Fensters:** Schließt du die Suche (⌘K), die Tastenkürzel oder ein anderes
   Fenster, steht der Fokus wieder dort, von wo aus du es geöffnet hast, etwa auf dem Suchfeld oder dem
   „…“-Knopf. Bisher sprang er an den Anfang der Seite, und mit der Tastatur musstest du neu hinnavigieren.
