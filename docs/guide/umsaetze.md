@@ -3,7 +3,8 @@
 Unter **Umsätze** stehen alle Buchungen. Links wählst du im **Kontenbaum** ein Konto oder eine
 Gruppe, auch [mehrere zusammen](#mehrere-konten-und-gruppen), im **Kategorienbaum** eine Kategorie. Oben stehen das [Suchfeld](#suche) und die
 [Filter](#filter), darunter der Kopf und die Liste. Der Kopf zeigt Kontostand, IBAN und die
-Aktionen dazu: Abrufen, Überweisen, Verlauf und Infos. Das Menü „…“ daneben hält die übrigen Aktionen
+Aktionen dazu: Abrufen, Überweisen, Verlauf und Infos. **Abrufen** steht nur da, wenn du für das Konto eine
+nutzbare eigene Bank-Anmeldung hast, bei einer Gruppe oder Auswahl für mindestens ein Konto darin. Das Menü „…“ daneben hält die übrigen Aktionen
 des Kontos oder der Gruppe; **Umbenennen** darin öffnet das Namensfeld direkt im Kopf. Bei einem Bankkonto steht unter dem Kontostand,
 wann MBM die Umsätze zuletzt abgerufen hat, etwa „zuletzt abgerufen 09.12.2026, 07:45“. Passt die IBAN oder Kontonummer nicht mehr in
 eine Zeile, entfällt das Symbol, und Kontodaten und Kontostand stehen untereinander.
@@ -40,7 +41,7 @@ zur Auswahl dazu. Ein weiterer solcher Klick nimmt es wieder heraus. Ein Klick o
 dieses eine. Was in einer gewählten Gruppe liegt, ist schon dabei.
 
 Der Kopf heißt dann **Auswahl** und zeigt den Saldo, das Vorgemerkte und den Verlauf aller gewählten Konten.
-**Abrufen** ruft ihre Bankkonten ab. Symbol, Farbe und **Infos** gehören zu einem Konto oder einer Gruppe und
+**Abrufen** ruft ihre Bankkonten ab, soweit du sie mit eigener Anmeldung abrufen kannst. Symbol, Farbe und **Infos** gehören zu einem Konto oder einer Gruppe und
 fehlen hier.
 
 ![Die Umsätze von Girokonto und Tagesgeld zusammen, beide in der Seitenleiste markiert](../assets/screenshots/umsaetze-auswahl-dark.png)

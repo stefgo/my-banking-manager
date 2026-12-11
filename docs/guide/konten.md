@@ -276,15 +276,21 @@ kam das Geld von außerhalb, wähle [„Andere Quelle“](#andere-quelle).
 
 **Der Hinweis am Konto:** Hat MBM etwas Neues entschieden oder offen gelassen, steht im Kopf des Kontos
 etwa **Herkunft: 1 neu, 2 offen**. Er öffnet **Herkunft von Zahlungen**, das du auch jederzeit im Menü
-des Kontos findest. Nach dem Öffnen gilt alles als gesehen.
+des Kontos findest. „Neu“ und „geändert“ bleiben stehen, bis jemand die Zuordnung bestätigt; das Fenster
+nur zu öffnen, ändert nichts daran.
 
-![Der Dialog „Herkunft von Zahlungen“ mit „Warum?“ zu einem Kauf mit „Später bezahlen“](../assets/screenshots/herkunft-dark.png)
+![Der Dialog „Herkunft von Zahlungen“ im Reiter „Zu bestätigen“, mit „Warum?“ zu einem Kauf mit „Später bezahlen“](../assets/screenshots/herkunft-dark.png)
 
+- **Zu bestätigen:** was der Zuordner ohne dich zugeordnet hat, neu oder geändert. Der Reiter steht nur da,
+  solange es etwas zu bestätigen gibt, und dann vorne. Prüfe jeden Fall: **Bestätigen** nimmt ihn an,
+  **Alle bestätigen** alle Fälle des Reiters. Was nicht stimmt, korrigierst du in den Details des Umsatzes.
+  Bestätigt ist für alle Benutzer, egal wer bestätigt hat.
 - **Offen:** Fälle unter der Schwelle, Vorschläge aus einer Lücke im Saldo, Fälle mit „würde heute
   anders zuordnen“, Kredite ohne Rückzahlung und Rückzahlungen ohne Kauf. **Vorschlag übernehmen** legt fest, was MBM vorschlägt; bei einer Rückzahlung wählst du auch
   selbst einen Kauf oder **Kein Kauf**, etwa für einen Kauf vor deinen ersten Umsätzen.
 - **Zugeordnet:** was MBM über das Startwissen hinaus entschieden hat, mit Herkunft, Sicherheit und
-  „automatisch“ oder „von dir“.
+  „automatisch“ oder wer es festgelegt hat („von dir“, „von Ben“). Darunter steht bei einer bestätigten
+  Zuordnung, wer sie bestätigt hat und wann, etwa „bestätigt von dir am 11.12.2026“.
 - **Beim Startwissen:** Fälle ohne Hinweis, gebucht wie bisher.
 - **Warum?** zeigt die Punkte je Merkmal: positiv spricht für die gewählte Herkunft, negativ dagegen.
 
@@ -293,7 +299,8 @@ des Kontos findest. Nach dem Öffnen gilt alles als gesehen.
 Löschst du einen Kredit oder Ausgleich von MBM oder trennst ihn, kommt er nicht wieder.
 
 **Lernen:** Jede Korrektur zählt als Beispiel für das Gewählte und als Gegenbeispiel für das Verworfene.
-Zuordnungen, die du 30 Tage lang nicht korrigierst, zählen mit einem Viertel als richtig. Fälle beim
+Eine bestätigte Zuordnung zählt wie eine eigene. Unbestätigte, die 30 Tage lang niemand korrigiert, zählen
+mit einem Viertel als richtig. Fälle beim
 Startwissen zählen nicht. Mit wenigen Beispielen bestimmt das Startwissen das Ergebnis, mit vielen
 bestimmen es deine. **Was MBM gelernt hat** im Dialog zeigt je Merkmal und Wert, wie oft er im
 Startwissen und heute vorkommt; **Gelerntes zurücksetzen** nimmt alle bisherigen Zuordnungen aus dem
@@ -310,7 +317,7 @@ ohne Sprachmodell; bei gleichen Daten kommt immer dasselbe heraus.
 | Rückzahlung bis Tage nach dem Kauf | 60 | So weit sucht MBM einen Kauf zur Rückzahlung. |
 | Erstattung bis Tage nach der Zahlung | 365 | So weit sucht MBM eine Zahlung zur Erstattung. |
 | Wartezeit auf eine Abbuchung | 10 Tage | So lange bleibt offen, ob Girokonto oder Karte zahlten. |
-| Ruhezeit | 30 Tage | Erst danach zählt eine Zuordnung, die du nicht korrigiert hast, beim Lernen. |
+| Ruhezeit | 30 Tage | Erst danach zählt eine Zuordnung, die niemand korrigiert oder bestätigt hat, beim Lernen. |
 | Toleranz zur Rückzahlung | 0 Cent | Wie weit Kauf und Rückzahlung voneinander abweichen dürfen. |
 | Zuordnen ab | wahrscheinlich | Oder erst ab „sicher“. |
 | Schwellen | 95 / 70 / 30 % | ab wann „sicher“, „wahrscheinlich“ und „möglich“ gelten |
