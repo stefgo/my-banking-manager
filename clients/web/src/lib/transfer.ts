@@ -40,13 +40,13 @@ import type { FieldErrors } from "./fields";
 import { ui, type TransferDraft } from "./ui";
 
 export const STATUS_LABEL: Record<TransferStatus, string> = {
-    submitting: "wird gesendet",
-    awaiting_vop_confirm: "wartet auf deine Bestätigung",
-    awaiting_tan: "wartet auf die Freigabe",
-    executed: "ausgeführt",
-    rejected: "abgelehnt",
-    failed: "nicht gesendet",
-    cancelled: "abgebrochen",
+    submitting: "Wird gesendet",
+    awaiting_vop_confirm: "Wartet auf deine Bestätigung",
+    awaiting_tan: "Wartet auf die Freigabe",
+    executed: "Ausgeführt",
+    rejected: "Abgelehnt",
+    failed: "Nicht gesendet",
+    cancelled: "Abgebrochen",
     unknown: "Ausgang unbekannt",
 };
 

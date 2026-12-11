@@ -20,20 +20,20 @@ describe("moduleRows", () => {
             ["My Banking Manager", "0.7.0"],
             ["Web-Client", "0.7.0"],
             ["FinTS-Konnektor", "0.7.0"],
-            ["Enable-Banking-Konnektor", "nicht eingerichtet"],
+            ["Enable-Banking-Konnektor", "Nicht eingerichtet"],
         ]);
         expect(row(base, "fints")).toMatchObject({ tone: "ok", details: ["Im Server eingebettet"] });
         expect(row(base, "enablebanking").tone).toBe("off");
     });
 
     it("marks a web client older than the one the server delivers", () => {
-        expect(row(base, "web", "old")).toMatchObject({ state: "veraltet", tone: "attn", outdated: true });
+        expect(row(base, "web", "old")).toMatchObject({ state: "Veraltet", tone: "attn", outdated: true });
         expect(row(base, "web", null).outdated).toBe(false);
     });
 
     it("warns of a silent connector and of a missing product ID", () => {
         const silent = { ...base, connectors: [{ ...base.connectors[0]!, embedded: false, reachable: false, version: null }] };
-        expect(row(silent, "fints")).toMatchObject({ state: "nicht erreichbar", tone: "attn" });
+        expect(row(silent, "fints")).toMatchObject({ state: "Nicht erreichbar", tone: "attn" });
         expect(row(silent, "fints").details[0]).toBe("Eigener Dienst");
         const noProduct = { ...base, connectors: [{ ...base.connectors[0]!, productConfigured: false }] };
         expect(row(noProduct, "fints").tone).toBe("attn");

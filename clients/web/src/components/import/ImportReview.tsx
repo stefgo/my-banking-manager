@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { matchTxQuery, type ImportFillField, type ImportPreview } from "@mbm/shared";
+import { groupIban, matchTxQuery, type ImportFillField, type ImportPreview } from "@mbm/shared";
 import { dateText, fmtSigned, plural } from "../../lib/format";
 import { useAccounts, useGroups } from "../../lib/queries";
 import { accountPathOf } from "../../lib/querytarget";
@@ -11,6 +11,7 @@ import { categoryPath, type CategoryIndex } from "../../lib/tree";
 import { Button, Hint } from "../common";
 import { Ic } from "../icons";
 import { QueryField } from "../QueryField";
+import { Status } from "../Status";
 
 type Row = ImportPreview["rows"][number];
 
@@ -28,13 +29,14 @@ const FILTERS: { filter: ReviewFilter; label: string; tone: string }[] = [
 const heldBack = (r: Row): boolean => r.state === "invalid" && r.pending && r.date !== null && r.amount !== null;
 
 const statusText = (r: Row): string => {
-    if (r.state === "invalid") return heldBack(r) ? "vorgemerkt" : "unlesbar";
-    if (r.state === "new") return r.pending ? "neu · vorgemerkt" : "neu";
+    if (r.state === "invalid") return heldBack(r) ? "Vorgemerkt" : "Unlesbar";
+    if (r.state === "new") return r.pending ? "Neu · vorgemerkt" : "Neu";
     const parts = [rowDiffers(r) ? "Kategorie abweichend" : "", rowFills(r) ? "ergänzen" : "", r.categoryState === "split" ? "aufgeteilt, bleibt" : ""].filter(Boolean);
-    return parts.join(" · ") || "vorhanden";
+    const text = parts.join(" · ") || "vorhanden";
+    return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
-const statusTone = (r: Row): string => (r.state === "invalid" ? "neg" : r.state === "new" ? "pos" : rowDiffers(r) ? "warn" : rowFills(r) ? "iris" : "");
+const statusTone = (r: Row) => (r.state === "invalid" ? "bad" : r.state === "new" ? "ok" : rowDiffers(r) ? "warn" : rowFills(r) ? "info" : "off");
 
 const CHANGE_TEXT: Record<CategoryChange, string> = {
     replaced: "Wird beim Import ersetzt. Das lässt sich nicht rückgängig machen.",
@@ -122,7 +124,7 @@ function RowDetails({ r, index, choice, onPart }: { r: Row; index: CategoryIndex
     const items: [string, string][] = [
         ["Verwendungszweck", r.purpose],
         ["Kategorie", rowDiffers(r) || rowFillsCategory(r) ? "" : fileCategory(r, index)],
-        ["IBAN", r.iban ?? ""],
+        ["IBAN", r.iban ? groupIban(r.iban) : ""],
         [FILL_LABEL.counterpartyAccount, detail("counterpartyAccount")],
         [FILL_LABEL.counterpartyBankCode, detail("counterpartyBankCode")],
         [FILL_LABEL.counterpartyBic, detail("counterpartyBic")],
@@ -192,7 +194,7 @@ function ReviewList({ rows, index, choice, onToggle, onPart }: { rows: Row[]; in
                                 </span>
                                 <span className="rv-kind">{r.bookingText}</span>
                                 <span className="amt">{r.amount !== null ? fmtSigned(r.amount) : "?"}</span>
-                                <span className={`rv-state ${statusTone(r)}`}>{statusText(r)}</span>
+                                <Status tone={statusTone(r)} className="rv-state">{statusText(r)}</Status>
                             </button>
                         </div>
                         {expanded && <RowDetails r={r} index={index} choice={choice} onPart={onPart} />}

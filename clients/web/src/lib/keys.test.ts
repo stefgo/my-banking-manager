@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GO_KEYS, KEYS, keyText, withKeys } from "./keys";
+import { GO_KEYS, KEYS, keyText } from "./keys";
 
 describe("keyboard shortcuts", () => {
     it("lists every page shortcut, and only those that exist", () => {
@@ -21,6 +21,5 @@ describe("keyboard shortcuts", () => {
 
     it("formats keys for display", () => {
         expect(keyText("goSettings")).toBe("G E");
-        expect(withKeys("Sperren", "lock")).toBe("Sperren (L)");
     });
 });

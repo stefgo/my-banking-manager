@@ -31,6 +31,7 @@ import { BalanceChart, type ChartPeriod } from "../../components/BalanceChart";
 import { InfoPanel, InfoToggle } from "../../components/InfoPanel";
 import { MenuButton } from "../../components/menu";
 import { openBooking } from "../../shell/shortcuts";
+import { Tip } from "../../components/Tip";
 
 /** The bookings the chart shows instead of the balance, and the days it covers. */
 export type Listed = { items: readonly Transaction[]; from?: string; to?: string };
@@ -95,9 +96,11 @@ export function ContextHeader({
                     {c ? (
                         <StylePicker
                             trigger={
-                                <button className={`ctx-ic tone k-${color}`} title="Symbol und Farbe ändern" aria-label="Symbol und Farbe ändern">
-                                    <Sym name={c.icon} size={22} />
-                                </button>
+                                <Tip label="Symbol und Farbe ändern">
+                                    <button className={`ctx-ic tone k-${color}`} aria-label="Symbol und Farbe ändern">
+                                        <Sym name={c.icon} size={22} />
+                                    </button>
+                                </Tip>
                             }
                             name={c.name}
                             kindName={kindName}
@@ -190,9 +193,11 @@ export function ContextHeader({
                         open={styleOpen}
                         onOpenChange={setStyleOpen}
                         trigger={
-                            <button className={`ctx-ic tone k-${node.color}`} title="Symbol und Farbe ändern" aria-label="Symbol und Farbe ändern" onClick={() => setStyleOpen(true)}>
-                                <Sym name={node.icon} size={22} />
-                            </button>
+                            <Tip label="Symbol und Farbe ändern">
+                                <button className={`ctx-ic tone k-${node.color}`} aria-label="Symbol und Farbe ändern" onClick={() => setStyleOpen(true)}>
+                                    <Sym name={node.icon} size={22} />
+                                </button>
+                            </Tip>
                         }
                         name={node.name}
                         kindName={account ? (offline ? "Offline-Konto" : "Konto") : "Kontogruppe"}
@@ -396,9 +401,11 @@ function ChartRow({
             <div className="chart-head">
                 <div className="seg" role="group" aria-label="Verlauf darstellen">
                     {CHART_STYLE_IDS.map((s) => (
-                        <button key={s} className="seg-icon" aria-pressed={chartStyle === s} aria-label={CHART_STYLES[s]} title={CHART_STYLES[s]} onClick={() => onHead({ chartStyle: s })}>
-                            <Ic icon={STYLE_ICON[s]} size={15} />
-                        </button>
+                        <Tip key={s} label={CHART_STYLES[s]}>
+                            <button className="seg-icon" aria-pressed={chartStyle === s} aria-label={CHART_STYLES[s]} onClick={() => onHead({ chartStyle: s })}>
+                                <Ic icon={STYLE_ICON[s]} size={15} />
+                            </button>
+                        </Tip>
                     ))}
                 </div>
                 <div className="seg" role="group" aria-label="Verlauf gruppieren">

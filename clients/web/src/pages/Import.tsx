@@ -20,6 +20,7 @@ import { ImportReview } from "../components/import/ImportReview";
 import { StepList } from "../components/import/StepList";
 import { Picker, PickerButton } from "../components/pickers";
 import { accountPickItems } from "../components/pickItems";
+import { Select } from "../components/Select";
 
 const route = getRouteApi("/import");
 
@@ -293,17 +294,16 @@ export function ImportPage() {
                         <div className="imp-toolbar">
                             <label className="field">
                                 <span className="flabel">Format</span>
-                                <select className="inp inp-sm" value={baseKey ?? "none"} onChange={(e) => pickFormat(e.target.value)}>
-                                    {!base && <option value="none">Automatisch zugeordnet</option>}
-                                    <optgroup label="Standardformate">
-                                        {formats.filter((f) => f.builtin).map((f) => <option key={f.key} value={f.key}>{f.name}</option>)}
-                                    </optgroup>
-                                    {formats.some((f) => !f.builtin) && (
-                                        <optgroup label="Eigene Formate">
-                                            {formats.filter((f) => !f.builtin).map((f) => <option key={f.key} value={f.key}>{f.name}</option>)}
-                                        </optgroup>
-                                    )}
-                                </select>
+                                <Select
+                                    small
+                                    value={baseKey ?? "none"}
+                                    options={[
+                                        ...(base ? [] : [{ value: "none", label: "Automatisch zugeordnet" }]),
+                                        { group: "Standardformate", options: formats.filter((f) => f.builtin).map((f) => ({ value: f.key, label: f.name })) },
+                                        ...(formats.some((f) => !f.builtin) ? [{ group: "Eigene Formate", options: formats.filter((f) => !f.builtin).map((f) => ({ value: f.key, label: f.name })) }] : []),
+                                    ]}
+                                    onChange={pickFormat}
+                                />
                             </label>
                             {dirty && <span className="imp-dirty">geändert</span>}
                             <SaveFormat

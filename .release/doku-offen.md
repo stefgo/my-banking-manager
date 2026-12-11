@@ -9,3 +9,6 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
+- Oberfläche einheitlich (Paket 1: Schrift, Kontrast, Radien, Tipps, Auswahlfelder, runde Auswahl, Zustände): fast alle Bilder neu (npm run screenshots), fixtures.ts nicht nötig
+- Zustände als Punkt mit großem Anfang, runde Einfachauswahl: Wortlaut in guide/import.md, guide/umsaetze.md, guide/ueberweisen.md, guide/einstellungen.md, guide/auftraege.md prüfen
+- development.md: Bausteine Tip, Select, Choice, Status; Design-Werte (--fs-*, --r-*, Kontrast-Test tokens.test.ts); Datumsregel aus lib/format.ts; withKeys entfällt (Abschnitt Tastenkürzel)

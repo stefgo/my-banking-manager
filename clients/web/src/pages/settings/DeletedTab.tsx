@@ -9,6 +9,7 @@ import { ui, useUi } from "../../lib/ui";
 import { Amt, Empty, Hint } from "../../components/common";
 import { SkeletonRows } from "../../components/Skeleton";
 import { Ic, Tile } from "../../components/icons";
+import { Tip } from "../../components/Tip";
 
 /**
  * The bookings the user deleted, per account in the order of the sidebar. They are left out of the
@@ -77,15 +78,16 @@ function DeletedPanel({ account, items }: { account: Account | undefined; items:
                                 Wiederherstellen
                             </button>
                             {canPurge(tx) ? (
-                                <button
-                                    className="btn btn-sm btn-ghost btn-danger del-purge"
-                                    disabled={action.pending}
-                                    aria-label="Endgültig löschen"
-                                    title="Endgültig löschen"
-                                    onClick={() => confirmPurge(tx, action)}
-                                >
-                                    <Ic icon={Trash2} size={14} />
-                                </button>
+                                <Tip label="Endgültig löschen">
+                                    <button
+                                        className="btn btn-sm btn-ghost btn-danger del-purge"
+                                        disabled={action.pending}
+                                        aria-label="Endgültig löschen"
+                                        onClick={() => confirmPurge(tx, action)}
+                                    >
+                                        <Ic icon={Trash2} size={14} />
+                                    </button>
+                                </Tip>
                             ) : (
                                 // Keeps the columns in line with the rows that can be removed for good
                                 <span aria-hidden="true" />

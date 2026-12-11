@@ -22,7 +22,7 @@ import {
 } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useCategoryIndex, useGroups, useRules } from "../lib/queries";
-import { dayMonth, fmtSigned, plural } from "../lib/format";
+import { shortDay, fmtSigned, plural } from "../lib/format";
 import { ALL_ACCOUNTS, coveredValues, scopeMissing, scopeText, scopeValues, toggleScope, type RuleScope } from "../lib/ruleScope";
 import { categoryPath } from "../lib/tree";
 import { useSuggest } from "../lib/useSuggest";
@@ -33,6 +33,8 @@ import { accountPickItems, useCategoryItems, useScopeItems } from "../components
 import { QueryHelp } from "../components/QueryHelp";
 import { SuggestList } from "../components/SuggestList";
 import { MenuButton } from "../components/menu";
+import { Tip } from "../components/Tip";
+import { Select } from "../components/Select";
 
 export interface RuleValues extends RuleScope {
     name: string;
@@ -143,9 +145,11 @@ function ActionRow({ n, kind, onRemove, children }: { n: number; kind: { label: 
                 {kind.label}
             </span>
             <span className="rf-act-body">{children}</span>
-            <button type="button" className="mini" aria-label={`Aktion ${n} entfernen`} title="Entfernen" onClick={onRemove}>
-                <Ic icon={X} size={14} />
-            </button>
+            <Tip label="Entfernen">
+                <button type="button" className="mini" aria-label={`Aktion ${n} entfernen`} onClick={onRemove}>
+                    <Ic icon={X} size={14} />
+                </button>
+            </Tip>
         </div>
     );
 }
@@ -153,22 +157,30 @@ function ActionRow({ n, kind, onRemove, children }: { n: number; kind: { label: 
 function ExtractFields({ step, n, earlier, onChange }: { step: RuleExtract; n: number; earlier: RuleExtract[]; onChange: (e: RuleExtract) => void }) {
     return (
         <>
-            <select className="inp inp-sm" aria-label={`Quelle von Aktion ${n}`} value={inputKey(step.input)} onChange={(e) => onChange({ ...step, input: inputFrom(e.target.value) })}>
-                <optgroup label="Text der Buchung">
-                    {SOURCES.map((s) => <option key={s.value} value={`field:${s.value}`}>{s.label}</option>)}
-                </optgroup>
-                {earlier.map((e, i) => (
-                    <optgroup key={e.id} label={`Aus Aktion ${i + 1}`}>
-                        {extractPieces(e).map((p) => <option key={p} value={`step:${e.id}:${p}`}>{p}</option>)}
-                        <option value={`step:${e.id}:rest`}>Rest</option>
-                    </optgroup>
-                ))}
-            </select>
-            <select className="inp inp-sm" aria-label={`Art von Aktion ${n}`} value={step.type} onChange={(e) => onChange(retype(step, e.target.value as RuleExtract["type"]))}>
-                <option value="pattern">Muster</option>
-                <option value="separator">Trennzeichen</option>
-                <option value="keywords">Trennwörter</option>
-            </select>
+            <Select
+                small
+                ariaLabel={`Quelle von Aktion ${n}`}
+                value={inputKey(step.input)}
+                options={[
+                    { group: "Text der Buchung", options: SOURCES.map((s) => ({ value: `field:${s.value}`, label: s.label })) },
+                    ...earlier.map((e, i) => ({
+                        group: `Aus Aktion ${i + 1}`,
+                        options: [...extractPieces(e).map((p) => ({ value: `step:${e.id}:${p}`, label: p })), { value: `step:${e.id}:rest`, label: "Rest" }],
+                    })),
+                ]}
+                onChange={(v) => onChange({ ...step, input: inputFrom(v) })}
+            />
+            <Select<RuleExtract["type"]>
+                small
+                ariaLabel={`Art von Aktion ${n}`}
+                value={step.type}
+                options={[
+                    { value: "pattern", label: "Muster" },
+                    { value: "separator", label: "Trennzeichen" },
+                    { value: "keywords", label: "Trennwörter" },
+                ]}
+                onChange={(v) => onChange(retype(step, v))}
+            />
             <span className="rf-grow">
                 {step.type === "pattern" && (
                     <input className="inp inp-sm mono" aria-label="Muster" placeholder="VISA Debit {haendler}//{ort}/" spellCheck={false} maxLength={TEXT_LIMITS.pattern} value={step.pattern} onChange={(e) => onChange({ ...step, pattern: e.target.value })} />
@@ -206,11 +218,17 @@ function ExtractFields({ step, n, earlier, onChange }: { step: RuleExtract; n: n
 function EditFields({ edit, n, onChange }: { edit: RuleEdit; n: number; onChange: (e: RuleEdit) => void }) {
     return (
         <>
-            <select className="inp inp-sm" aria-label={`Art von Aktion ${n}`} value={edit.op} onChange={(e) => onChange(retypeEdit(edit, e.target.value as RuleEdit["op"]))}>
-                <option value="set">Setzen</option>
-                <option value="remove">Entfernen</option>
-                <option value="replace">Ersetzen</option>
-            </select>
+            <Select<RuleEdit["op"]>
+                small
+                ariaLabel={`Art von Aktion ${n}`}
+                value={edit.op}
+                options={[
+                    { value: "set", label: "Setzen" },
+                    { value: "remove", label: "Entfernen" },
+                    { value: "replace", label: "Ersetzen" },
+                ]}
+                onChange={(v) => onChange(retypeEdit(edit, v))}
+            />
             <span className="rf-grow">
                 {edit.op === "set" && <input className="inp inp-sm" aria-label="Neuer Text" placeholder="{haendler:titel}" spellCheck={false} maxLength={TEXT_LIMITS.editValue} value={edit.value} onChange={(e) => onChange({ ...edit, value: e.target.value })} />}
                 {edit.op !== "set" && <input className="inp inp-sm" aria-label="Gesuchter Text" placeholder="Kartenzahlung girocard" spellCheck={false} maxLength={TEXT_LIMITS.editText} value={edit.text} onChange={(e) => onChange({ ...edit, text: e.target.value })} />}
@@ -252,7 +270,7 @@ function CounterProbe({ counter, accountName }: { counter: RuleCounterMatch; acc
     if (counter.other)
         return (
             <span className="rf-new">
-                <Ic icon={Link2} size={13} /> {accountName(counter.other.accountId)} · {dayMonth(counter.other.bookingDate)} · <span className="amt">{fmtSigned(counter.other.amount)}</span>
+                <Ic icon={Link2} size={13} /> {accountName(counter.other.accountId)} · {shortDay(counter.other.bookingDate)} · <span className="amt">{fmtSigned(counter.other.amount)}</span>
                 {counter.other.counterparty && <> · {counter.other.counterparty}</>}
             </span>
         );
@@ -281,7 +299,7 @@ function CreateProbe({ create, amount, accountName }: { create: RuleCreateMatch;
             {paid &&
                 (paid.other ? (
                     <span className="rf-new">
-                        <Ic icon={Link2} size={13} /> bezahlt {paid.other.counterparty || "Zahlung"} · {dayMonth(paid.other.bookingDate)} · <span className="amt">{fmtSigned(paid.other.amount)}</span>
+                        <Ic icon={Link2} size={13} /> bezahlt {paid.other.counterparty || "Zahlung"} · {shortDay(paid.other.bookingDate)} · <span className="amt">{fmtSigned(paid.other.amount)}</span>
                     </span>
                 ) : (
                     <small>{paid.matches === 0 ? "Keine Zahlung gefunden, die Gegenbuchung bleibt am Tag der Bank" : `${plural(paid.matches, "Zahlung", "Zahlungen")} gefunden, MBM ordnet keine zu`}</small>

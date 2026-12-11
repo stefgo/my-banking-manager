@@ -125,3 +125,9 @@ export const localDate = (ts: string): string => toIsoDate(new Date(ts));
 /** The colour of a transfer's state in the history. */
 export const statusTone = (t: Pick<Transfer, "status">): Tone =>
     t.status === "executed" ? "ok" : t.status === "rejected" || t.status === "failed" ? "bad" : t.status === "unknown" || t.status === "awaiting_vop_confirm" ? "warn" : "neutral";
+
+/** A transfer's state as the tone of `Status`. */
+export const statusToneOf = (t: Pick<Transfer, "status">): "ok" | "warn" | "bad" | "off" => {
+    const tone = statusTone(t);
+    return tone === "neutral" ? "off" : tone;
+};

@@ -6,6 +6,7 @@ import { markSessionLocked } from "../lib/socket";
 import { ui } from "../lib/ui";
 import { Mark } from "../components/icons";
 import { Toasts } from "../components/common";
+import { TipProvider } from "../components/Tip";
 import { isOutdated, nothingTyped, OWN_BUILD } from "../lib/build";
 import { applyTheme } from "../lib/theme";
 import { Shell } from "./Shell";
@@ -66,10 +67,12 @@ export function Gate() {
     const update = outdated && webBuild !== closedFor ? { onClose: () => setClosedFor(webBuild ?? null) } : undefined;
 
     return (
-        <>
-            <Screen status={status} me={me} />
-            <Toasts update={update} />
-        </>
+        <TipProvider>
+            <>
+                <Screen status={status} me={me} />
+                <Toasts update={update} />
+            </>
+        </TipProvider>
     );
 }
 

@@ -135,7 +135,7 @@ function AccountsTab() {
                                 <b>Offline-Konten</b>
                                 <small>{offline.map((a) => a.name).join(", ")}</small>
                             </span>
-                            <span className="fs-state">ohne Abruf</span>
+                            <span className="fs-state">Ohne Abruf</span>
                             <span />
                         </div>
                     )}

@@ -3,9 +3,10 @@ import { dateText } from "../../lib/format";
 import { chipDate } from "../../lib/orders";
 import { useAccounts } from "../../lib/queries";
 import { kindLabel, STATUS_LABEL } from "../../lib/transfer";
-import { localDate, statusTone } from "../../lib/transferForm";
+import { localDate, statusToneOf } from "../../lib/transferForm";
 import { ui, useUi } from "../../lib/ui";
 import { Amt, Button } from "../../components/common";
+import { Status } from "../../components/Status";
 
 export function History({ transfers, hasMore, loadingMore, loadMore }: { transfers: Transfer[]; hasMore: boolean; loadingMore: boolean; loadMore: () => void }) {
     const open = useUi((s) => s.drawerTransfer);
@@ -21,7 +22,7 @@ export function History({ transfers, hasMore, loadingMore, loadMore }: { transfe
                 {transfers.map((t) => {
                     const [d, m] = chipDate(localDate(t.createdAt));
                     const kind = t.execution === "now" ? "" : t.action === "create" && t.executionDate ? `${kindLabel(t)} für ${dateText(t.executionDate)}` : kindLabel(t);
-                    const detail = [kind, STATUS_LABEL[t.status], accounts.find((a) => a.id === t.accountId)?.name, several ? `von ${t.createdByName}` : "", t.remittance].filter(Boolean).join(" · ");
+                    const detail = [kind, accounts.find((a) => a.id === t.accountId)?.name, several ? `von ${t.createdByName}` : "", t.remittance].filter(Boolean).join(" · ");
                     return (
                         <button key={t.id} type="button" className={`up ${open === t.id ? "sel" : ""}`} aria-pressed={open === t.id || undefined} onClick={() => ui.openTransfer(open === t.id ? null : t.id)}>
                             <span className="datechip">
@@ -31,8 +32,8 @@ export function History({ transfers, hasMore, loadingMore, loadMore }: { transfe
                             <span className="up-main">
                                 <b>{t.payeeName}</b>
                                 <small>
-                                    <span className={`st-dot ${statusTone(t)}`} aria-hidden="true" />
-                                    <span>{detail}</span>
+                                    <Status tone={statusToneOf(t)}>{STATUS_LABEL[t.status]}</Status>
+                                    {detail && <span>· {detail}</span>}
                                 </small>
                             </span>
                             <Amt cents={-t.amount} className={`up-amt ${t.action === "delete" ? "faint" : ""}`} />

@@ -10,6 +10,7 @@ import { MenuButton, RenameInput, WithContextMenu } from "./menu";
 import { Amt } from "./common";
 import { Tile } from "./icons";
 import { StylePicker } from "./pickers";
+import { Tip } from "./Tip";
 
 /**
  * An account in Einstellungen → Konten: the symbol opens symbol and colour, the name the
@@ -31,9 +32,11 @@ export function AccountRow({ account: a, detail, actions }: { account: Account; 
                     open={styleOpen}
                     onOpenChange={setStyleOpen}
                     trigger={
-                        <button type="button" className="cc-ic" aria-label={`Symbol und Farbe von „${a.name}“ ändern`} title="Symbol und Farbe ändern" onClick={() => setStyleOpen(true)}>
-                            <Tile icon={a.icon} color={a.color} size={15} />
-                        </button>
+                        <Tip label="Symbol und Farbe ändern">
+                            <button type="button" className="cc-ic" aria-label={`Symbol und Farbe von „${a.name}“ ändern`} onClick={() => setStyleOpen(true)}>
+                                <Tile icon={a.icon} color={a.color} size={15} />
+                            </button>
+                        </Tip>
                     }
                     name={a.name}
                     kindName={isOffline(a) ? "Offline-Konto" : "Konto"}

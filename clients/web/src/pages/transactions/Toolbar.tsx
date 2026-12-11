@@ -16,6 +16,7 @@ import { useCategoryItems } from "../../components/pickItems";
 import { ScopePicker } from "../../components/ScopePicker";
 import { QueryHelp } from "../../components/QueryHelp";
 import { SuggestList } from "../../components/SuggestList";
+import { Tip } from "../../components/Tip";
 
 const DIR_OPTIONS: { value: TxSearch["dir"]; label: string }[] = [
     { value: "all", label: "Eingänge und Ausgaben" },
@@ -70,18 +71,19 @@ export function SearchField({ q, onType, onReplace, error }: { q: string; onType
                     }}
                 />
                 {q && (
-                    <button
-                        type="button"
-                        className="search-clear"
-                        aria-label="Suche leeren"
-                        title="Suche leeren (Esc)"
-                        onClick={() => {
-                            onReplace("");
-                            qRef.current?.focus();
-                        }}
-                    >
-                        <Ic icon={X} size={15} strokeWidth={2.2} />
-                    </button>
+                    <Tip label="Suche leeren" keys={["Esc"]}>
+                        <button
+                            type="button"
+                            className="search-clear"
+                            aria-label="Suche leeren"
+                            onClick={() => {
+                                onReplace("");
+                                qRef.current?.focus();
+                            }}
+                        >
+                            <Ic icon={X} size={15} strokeWidth={2.2} />
+                        </button>
+                    </Tip>
                 )}
                 <QueryHelp />
                 <Kbd>/</Kbd>
@@ -179,16 +181,11 @@ export function FilterBar({
                         onPick={pickRange}
                     />
                 </Removable>
-                <button
-                    type="button"
-                    className="pin-btn"
-                    aria-label="Suche und Filter anpinnen"
-                    aria-pressed={pinned}
-                    title={pinned ? "Angepinnt: Suche und Filter gelten in jeder Ansicht. Klicken zum Lösen" : "Suche und Filter anpinnen: Sie gelten dann in jeder Ansicht"}
-                    onClick={onTogglePin}
-                >
-                    <Ic icon={Pin} size={16} />
-                </button>
+                <Tip label={pinned ? "Angepinnt: Suche und Filter gelten in jeder Ansicht. Klicken zum Lösen" : "Suche und Filter anpinnen: Sie gelten dann in jeder Ansicht"}>
+                    <button type="button" className="pin-btn" aria-label="Suche und Filter anpinnen" aria-pressed={pinned} onClick={onTogglePin}>
+                        <Ic icon={Pin} size={16} />
+                    </button>
+                </Tip>
             </div>
             {customRange && (
                 <CustomRangeDialog
@@ -238,9 +235,11 @@ function Removable({ label, onClear, children }: { label: string; onClear?: () =
     return (
         <span className="fchip">
             {children}
-            <button type="button" className="fchip-x" aria-label={`${label} entfernen`} title={`${label} entfernen`} onClick={onClear}>
-                <Ic icon={X} size={13} strokeWidth={2.2} />
-            </button>
+            <Tip label={`${label} entfernen`}>
+                <button type="button" className="fchip-x" aria-label={`${label} entfernen`} onClick={onClear}>
+                    <Ic icon={X} size={13} strokeWidth={2.2} />
+                </button>
+            </Tip>
         </span>
     );
 }

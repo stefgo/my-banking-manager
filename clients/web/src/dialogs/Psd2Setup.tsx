@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Copy, ExternalLink, Landmark, Search } from "lucide-react";
+import { Copy, ExternalLink, Landmark, Search } from "lucide-react";
 import { routes, type BankConnection, type Psd2BankInfo } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { refreshBank, useConnections } from "../lib/bank";
@@ -9,6 +9,9 @@ import { ui } from "../lib/ui";
 import { Modal, Button, Hint } from "../components/common";
 import { Field } from "../components/form";
 import { Ic } from "../components/icons";
+import { Tip } from "../components/Tip";
+import { Select } from "../components/Select";
+import { ChoiceItem, ChoiceList } from "../components/Choice";
 
 type Step = "intro" | "credentials" | "bank" | "consent" | "paste";
 
@@ -180,24 +183,17 @@ export function Psd2SetupDialog({ connectionId, mode }: { connectionId?: number;
                 {step === "credentials" && (
                     <form className="form-grid wide roomy" onSubmit={(e) => (e.preventDefault(), void confirmCredentials())}>
                         {ownApps.length > 0 && (
-                            <div className="kind-list" role="radiogroup" aria-label="Zugangsdaten">
+                            <ChoiceList label="Zugangsdaten" value={source === null ? null : String(source)} onChange={(v) => setSource(v === "typed" ? v : Number(v))}>
                                 {ownApps.map((a) => (
-                                    <button key={a.hint} type="button" role="radio" aria-checked={source === a.id} className={`bank-item ${source === a.id ? "on" : ""}`} onClick={() => setSource(a.id)}>
-                                        <span className="acc-ic">{source === a.id ? <Ic icon={Check} size={16} /> : null}</span>
-                                        <span>
-                                            <b>Anwendung ({a.hint})</b>
-                                            <small className="psd2-app-note">Mit dieser Application-ID verwendete Kontoverbindungen:</small>
-                                            <span className="psd2-app-banks">
-                                                {a.names.map((n, i) => <small key={i}>{n}</small>)}
-                                            </span>
+                                    <ChoiceItem key={a.hint} value={String(a.id)} title={`Anwendung (${a.hint})`}>
+                                        <small className="psd2-app-note">Mit dieser Application-ID verwendete Kontoverbindungen:</small>
+                                        <span className="psd2-app-banks">
+                                            {a.names.map((n, i) => <small key={i}>{n}</small>)}
                                         </span>
-                                    </button>
+                                    </ChoiceItem>
                                 ))}
-                                <button type="button" role="radio" aria-checked={source === "typed"} className={`bank-item ${source === "typed" ? "on" : ""}`} onClick={() => setSource("typed")}>
-                                    <span className="acc-ic">{source === "typed" ? <Ic icon={Check} size={16} /> : null}</span>
-                                    <span><b>Andere Anwendung</b><small>Application-ID und Schlüssel eingeben</small></span>
-                                </button>
-                            </div>
+                                <ChoiceItem value="typed" title="Andere Anwendung" text="Application-ID und Schlüssel eingeben" />
+                            </ChoiceList>
                         )}
                         {source === "typed" && (
                             <>
@@ -220,7 +216,9 @@ export function Psd2SetupDialog({ connectionId, mode }: { connectionId?: number;
                                         {[ownCallback(), LOCALHOST_CALLBACK].map((u) => (
                                             <div key={u} className="psd2-url">
                                                 <code>{u}</code>
-                                                <button type="button" className="mini" aria-label={`${u} kopieren`} title="Kopieren" onClick={() => copyText(u)}><Ic icon={Copy} size={14} /></button>
+                                                <Tip label="Kopieren">
+                                                    <button type="button" className="mini" aria-label={`${u} kopieren`} onClick={() => copyText(u)}><Ic icon={Copy} size={14} /></button>
+                                                </Tip>
                                             </div>
                                         ))}
                                     </div>
@@ -236,9 +234,15 @@ export function Psd2SetupDialog({ connectionId, mode }: { connectionId?: number;
                 {step === "bank" && (
                     <>
                         <Field id="ps-country" label="Land">
-                            <select id="ps-country" className="inp" value={country} onChange={(e) => (setCountry(e.target.value), void loadBanks(e.target.value))}>
-                                {PSD2_COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-                            </select>
+                            <Select
+                                id="ps-country"
+                                value={country}
+                                options={PSD2_COUNTRIES.map((c) => ({ value: c.code, label: c.name }))}
+                                onChange={(v) => {
+                                    setCountry(v);
+                                    void loadBanks(v);
+                                }}
+                            />
                         </Field>
                         <Field id="ps-filter" label="Bank" hint="Die Liste kommt von Enable Banking.">
                             <div className="inp-icon">
@@ -273,16 +277,10 @@ export function Psd2SetupDialog({ connectionId, mode }: { connectionId?: number;
                                 Melde dich mit dem Konto an, das du {adding ? "hinzufügen" : "erneuern oder hinzufügen"} willst. Deine übrigen Freigaben bleiben bestehen; die neue ersetzt nur eine frühere Freigabe desselben Kontos.
                             </Hint>
                         )}
-                        <div className="kind-list" role="radiogroup" aria-label="Rückleitung">
-                            <button type="button" role="radio" aria-checked={via === "own"} className={`bank-item ${via === "own" ? "on" : ""}`} onClick={() => setVia("own")}>
-                                <span className="acc-ic">{via === "own" ? <Ic icon={Check} size={16} /> : null}</span>
-                                <span><b>Zurück zu MBM</b><small>{ownCallback()} muss in der Anwendung eingetragen sein</small></span>
-                            </button>
-                            <button type="button" role="radio" aria-checked={via === "localhost"} className={`bank-item ${via === "localhost" ? "on" : ""}`} onClick={() => setVia("localhost")}>
-                                <span className="acc-ic">{via === "localhost" ? <Ic icon={Check} size={16} /> : null}</span>
-                                <span><b>Adresse von Hand einfügen</b><small>Über {LOCALHOST_CALLBACK}; die Seite lädt nicht, du kopierst ihre Adresse hierher</small></span>
-                            </button>
-                        </div>
+                        <ChoiceList label="Rückleitung" value={via} onChange={setVia}>
+                            <ChoiceItem value="own" title="Zurück zu MBM" text={<>{ownCallback()} muss in der Anwendung eingetragen sein</>} />
+                            <ChoiceItem value="localhost" title="Adresse von Hand einfügen" text={<>Über {LOCALHOST_CALLBACK}; die Seite lädt nicht, du kopierst ihre Adresse hierher</>} />
+                        </ChoiceList>
                         <div className="actions">
                             <Button className="btn-primary" icon={ExternalLink} busy={busy} onClick={() => void startConsent()}>Bei {bankName} freigeben</Button>
                         </div>

@@ -7,6 +7,7 @@ import { Check, MoreHorizontal } from "lucide-react";
 import type { MenuEntry } from "../lib/menus";
 import { ui } from "../lib/ui";
 import { Ic } from "./icons";
+import { Tip } from "./Tip";
 
 /**
  * After an entry ran, the menu must not hand the focus back to its trigger: Radix does that
@@ -71,9 +72,17 @@ export function MenuButton({ items, label = "Aktionen", className = "mini", tabI
     const focus = useKeepFocusAfterSelect();
     return (
         <DropdownMenu.Root modal={false}>
-            <DropdownMenu.Trigger className={className} aria-label={children ? undefined : label} title={children ? undefined : label} tabIndex={tabIndex}>
-                {children ?? <Ic icon={MoreHorizontal} size={16} />}
-            </DropdownMenu.Trigger>
+            {children ? (
+                <DropdownMenu.Trigger className={className} tabIndex={tabIndex}>
+                    {children}
+                </DropdownMenu.Trigger>
+            ) : (
+                <Tip label={label}>
+                    <DropdownMenu.Trigger className={className} aria-label={label} tabIndex={tabIndex}>
+                        <Ic icon={MoreHorizontal} size={16} />
+                    </DropdownMenu.Trigger>
+                </Tip>
+            )}
             <DropdownMenu.Portal>
                 <DropdownMenu.Content className="menu-content" align={children ? "start" : "end"} sideOffset={4} onCloseAutoFocus={focus.onCloseAutoFocus}>
                     <Items M={DropdownMenu} items={items} onSelected={focus.onSelected} />

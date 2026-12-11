@@ -54,6 +54,25 @@ Nothing inside an HTML comment is published.
 - **Schlüssel kürzer im Speicher:** Den Schlüssel für deine Bank-Anmeldungen überschreibt der Server jetzt
   nach jeder Anfrage, die ihn braucht, mit Nullen, etwa beim Einrichten eines Zugangs oder beim Ändern der
   PIN. Bisher tat er das nur bei Abruf und Überweisung.
+- **Einheitlichere Oberfläche:** Schriftgrößen, Ecken und Farben folgen jetzt einer festen Skala, hell
+  und dunkel. Blasse Texte sind kräftiger und erreichen überall den Mindestkontrast nach WCAG AA, die
+  kleinste Schrift ist 11,5 px groß. Im hellen Design sind Grün, Gelb und Rot etwas dunkler.
+- **Tipps an Symbolknöpfen:** Knöpfe, die nur ein Symbol zeigen, erklären sich mit einem Tipp, auch
+  wenn du sie mit der Tastatur ansteuerst, und nennen ihr Tastenkürzel, wo es eins gibt.
+- **Auswahlfelder:** Die Auswahlfelder in den Regeln, beim Überweisen, beim Import, in den Karten der
+  Übersicht und bei der PSD2-Einrichtung öffnen eine Liste wie die Menüs, mit Haken am aktuellen Wert.
+  Pfeiltasten und Anfangsbuchstaben wählen wie gewohnt.
+- **Eine Wahl aus mehreren:** Listen, in denen genau eine Möglichkeit gilt (Herkunft festlegen,
+  Gegenbuchung lösen, Verknüpfen, TAN-Verfahren, PSD2-Zugangsdaten), zeigen einen runden Auswahlpunkt
+  statt eines Hakens. Tab springt auf die gewählte Möglichkeit, die Pfeiltasten wechseln sie.
+  Kästchen bleiben dort, wo du mehreres wählst.
+- **Zustände einheitlich:** Zustände stehen als Punkt mit Text, der groß beginnt („Ausgeführt“, „Neu“,
+  „Mehrdeutig · 2“): in Import prüfen, Regeln ausführen, Verknüpfen, im Verlauf beim Überweisen und bei
+  den weiteren Konten einer Bank.
+- **IBAN und Datum:** IBANs stehen überall in Vierergruppen. Ein Datum ohne Jahr („12.03.“) steht nur
+  noch für das laufende Jahr, sonst mit Jahr.
+- **Details:** Die Beschriftungen in den Details eines Umsatzes, einer Überweisung oder eines Auftrags
+  nehmen nur so viel Breite wie nötig; die IBAN bricht nicht mehr um.
 
 ### Behoben
 

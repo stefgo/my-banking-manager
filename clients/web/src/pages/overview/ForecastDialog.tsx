@@ -2,7 +2,7 @@ import { Info } from "lucide-react";
 import { FORECAST_DAYS, type AccountScope } from "@mbm/shared";
 import { useAccounts, useForecast, useGroups } from "../../lib/queries";
 import { scopeName } from "../../lib/tree";
-import { dateText, dayMonth, fmtSigned, roughly } from "../../lib/format";
+import { dateText, shortDay, fmtSigned, roughly } from "../../lib/format";
 import { ui } from "../../lib/ui";
 import { Amt, Modal } from "../../components/common";
 import { Ic } from "../../components/icons";
@@ -50,7 +50,7 @@ export function ForecastDialog({ scope }: { scope: AccountScope }) {
                 <ul className="fc-items">
                     {items.map((i, n) => (
                         <li key={n}>
-                            <span className="fc-date">{dayMonth(i.date)}</span>
+                            <span className="fc-date">{shortDay(i.date)}</span>
                             <span className="fc-name">
                                 <b>{i.name || "—"}</b>
                                 <small>{SOURCE_LABELS[i.source]}{several && ` · ${name(i.accountId)}`}</small>

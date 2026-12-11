@@ -13,6 +13,9 @@ import { Button, Hint } from "../components/common";
 import { Ic } from "../components/icons";
 import { StepList } from "../components/import/StepList";
 import { RuleSummary } from "../components/RuleSummary";
+import { Tip } from "../components/Tip";
+import { Select } from "../components/Select";
+import { Status } from "../components/Status";
 
 const route = getRouteApi("/rules/run");
 
@@ -44,9 +47,9 @@ const FILTERS: { filter: RunFilter; label: string; tone: string }[] = [
     { filter: "ambiguous", label: "Mehrere Treffer", tone: "" },
 ];
 
-const KIND_TEXT: Record<RuleChangeKind, string> = { fill: "ergänzen", change: "ändern", replace: "ersetzen", reset: "zurücksetzen", create: "anlegen", ambiguous: "nicht eindeutig" };
+const KIND_TEXT: Record<RuleChangeKind, string> = { fill: "Ergänzen", change: "Ändern", replace: "Ersetzen", reset: "Zurücksetzen", create: "Anlegen", ambiguous: "Nicht eindeutig" };
 const FIELD_TEXT: Record<RuleChangeField, string> = { counterparty: "Gegenseite", remittance: "Verwendungszweck", category: "Kategorie", counter: "Gegenbuchung" };
-const KIND_TONE: Record<RuleChangeKind, string> = { fill: "pos", change: "iris", replace: "warn", reset: "", create: "pos", ambiguous: "" };
+const KIND_TONE = { fill: "ok", change: "info", replace: "warn", reset: "off", create: "ok", ambiguous: "off" } as const satisfies Record<RuleChangeKind, string>;
 
 /** A change as text: a category by its path, a link by the other side, a counter booking to make by its account. */
 function changeValue(item: RuleRunItem, c: RuleFieldChange, side: "before" | "after", index: CategoryIndex, accounts: readonly Account[]): string | null {
@@ -147,7 +150,7 @@ function RunList({ items, index, accounts, choice, onChoice }: { items: RuleRunI
                                 </span>
                                 <span className="rv-kind">{item.changes.map((c) => FIELD_TEXT[c.field]).join(", ")}</span>
                                 <span className="amt">{fmtSigned(item.amount)}</span>
-                                <span className={`rv-state ${KIND_TONE[kind]}`}>{KIND_TEXT[kind]}</span>
+                                <Status tone={KIND_TONE[kind]} className="rv-state">{KIND_TEXT[kind]}</Status>
                             </button>
                         </div>
                         {expanded && <RunDetails item={item} index={index} accounts={accounts} choice={choice} onChoice={onChoice} />}
@@ -286,10 +289,11 @@ export function RunRulesPage() {
                         <section className="panel imp-file run-scope">
                             <label className="run-field">
                                 <span className="flabel">Regel</span>
-                                <select className="inp" value={ruleId ?? "all"} onChange={(e) => setPickedRule({ id: e.target.value === "all" ? undefined : Number(e.target.value) })}>
-                                    <option value="all">Alle aktiven Regeln</option>
-                                    {activeRules.map((r) => <option key={r.id} value={r.id}>{r.name || r.query}</option>)}
-                                </select>
+                                <Select
+                                    value={ruleId === undefined ? "all" : String(ruleId)}
+                                    options={[{ value: "all", label: "Alle aktiven Regeln" }, ...activeRules.map((r) => ({ value: String(r.id), label: r.name || r.query }))]}
+                                    onChange={(v) => setPickedRule({ id: v === "all" ? undefined : Number(v) })}
+                                />
                             </label>
                             {(ruleId === undefined || chosenRule) && (
                                 <div className="run-rule">
@@ -330,9 +334,11 @@ export function RunRulesPage() {
                                 <Ic icon={Search} />
                                 <input type="search" placeholder="Gegenseite, Verwendungszweck oder neuer Wert" aria-label="Änderungen durchsuchen" autoComplete="off" spellCheck={false} value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === "Escape" && search && setSearch("")} />
                                 {search && (
-                                    <button type="button" className="search-clear" aria-label="Suche leeren" title="Suche leeren (Esc)" onClick={() => setSearch("")}>
-                                        <Ic icon={X} size={15} strokeWidth={2.2} />
-                                    </button>
+                                    <Tip label="Suche leeren" keys={["Esc"]}>
+                                        <button type="button" className="search-clear" aria-label="Suche leeren" onClick={() => setSearch("")}>
+                                            <Ic icon={X} size={15} strokeWidth={2.2} />
+                                        </button>
+                                    </Tip>
                                 )}
                             </label>
                             <div className="seg rv-filter" role="group" aria-label="Änderungen filtern">

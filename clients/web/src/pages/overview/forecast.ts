@@ -1,7 +1,7 @@
 // What the card and the dialog say about a forecast.
 
 import { addDaysIso, type ForecastResponse } from "@mbm/shared";
-import { dateText, fmt, roughly } from "../../lib/format";
+import { fmt, roughly, shortDay } from "../../lib/format";
 
 /** A fetch older than so many days is pointed out. */
 const STALE_DAYS = 3;
@@ -24,7 +24,7 @@ export function forecastFlags(f: ForecastResponse): ForecastFlags {
 /** The balance does not fall below today's. */
 const lowestToday = (f: ForecastResponse): boolean => f.lowest.date === f.start.date;
 
-export const lowestLabel = (f: ForecastResponse): string => (lowestToday(f) ? "Tiefster Stand heute," : `Tiefster Stand am ${dateText(f.lowest.date).slice(0, 6)} ca.`);
+export const lowestLabel = (f: ForecastResponse): string => (lowestToday(f) ? "Tiefster Stand heute," : `Tiefster Stand am ${shortDay(f.lowest.date, f.start.date)} ca.`);
 /** Today's balance is exact, a later one an estimate. */
 export const lowestAmount = (f: ForecastResponse): string => (lowestToday(f) ? fmt(f.lowest.balance) : roughly(f.lowest.balance));
 

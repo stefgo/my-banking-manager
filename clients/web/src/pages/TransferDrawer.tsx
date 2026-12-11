@@ -11,6 +11,9 @@ import { ui, useUi } from "../lib/ui";
 import { useShowTx } from "../lib/useShowTx";
 import { Button } from "../components/common";
 import { Ic } from "../components/icons";
+import { Tip } from "../components/Tip";
+import { Status } from "../components/Status";
+import { statusToneOf } from "../lib/transferForm";
 
 /** Details of a transfer of the history: a panel beside the list on wide screens, else an overlay. */
 export function TransferDrawer() {
@@ -70,7 +73,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                             <h2>{t.payeeName}</h2>
                         </RDialog.Title>
                         <div className={`d-amount amt ${t.action === "delete" ? "faint" : ""}`}>{fmt(-t.amount)}</div>
-                        <span className="muted">{STATUS_LABEL[t.status]}</span>
+                        <Status tone={statusToneOf(t)}>{STATUS_LABEL[t.status]}</Status>
                     </div>
                     <dl className="d-list">
                         {t.remittance && row("Verwendungszweck", t.remittance)}
@@ -78,10 +81,12 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                         {row(
                             "IBAN",
                             <>
-                                <span className="mono">{groupIban(t.payeeIban)}</span>
-                                <button className="copy" aria-label="IBAN kopieren" onClick={() => copyText(t.payeeIban)}>
-                                    <Ic icon={Copy} size={14} />
-                                </button>
+                                <span className="mono iban">{groupIban(t.payeeIban)}</span>
+                                <Tip label="Kopieren">
+                                    <button className="copy" aria-label="IBAN kopieren" onClick={() => copyText(t.payeeIban)}>
+                                        <Ic icon={Copy} size={14} />
+                                    </button>
+                                </Tip>
                             </>,
                         )}
                         {t.payeeBic && row("BIC", <span className="mono">{t.payeeBic}</span>)}

@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { Check, Unlink } from "lucide-react";
+import { Unlink } from "lucide-react";
 import { routes } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useAction } from "../lib/queries";
 import { ui } from "../lib/ui";
 import { plural } from "../lib/format";
 import { Modal, Button } from "../components/common";
-import { Ic } from "../components/icons";
+import { ChoiceItem, ChoiceList } from "../components/Choice";
 
 /** Detaches a bank account from its bank access: keep it as an offline account, or delete it. */
 export function DetachAccountDialog({ accountId }: { accountId: number }) {
@@ -34,17 +34,11 @@ export function DetachAccountDialog({ accountId }: { accountId: number }) {
                     MBM ruft das Konto danach nicht mehr ab. Die Bank meldet es weiter; unter „Konten verwalten“ kannst du es später wieder übernehmen, dann als neues
                     Konto.
                 </p>
-                <div className="kind-list" role="radiogroup" aria-label="Was mit dem Konto geschieht">
+                <ChoiceList label="Was mit dem Konto geschieht" value={mode} onChange={setMode}>
                     {choices.map((c) => (
-                        <button key={c.value} type="button" role="radio" aria-checked={mode === c.value} className={`bank-item ${mode === c.value ? "on" : ""}`} onClick={() => setMode(c.value)}>
-                            <span className="acc-ic">{mode === c.value ? <Ic icon={Check} size={16} /> : null}</span>
-                            <span>
-                                <b>{c.title}</b>
-                                <small>{c.text}</small>
-                            </span>
-                        </button>
+                        <ChoiceItem key={c.value} value={c.value} title={c.title} text={c.text} />
                     ))}
-                </div>
+                </ChoiceList>
                 <div className="actions">
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>Abbrechen</button>
                     <Button className={mode === "delete" ? "btn-danger" : "btn-primary"} icon={Unlink} busy={action.pending} onClick={() => void submit()}>

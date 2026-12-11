@@ -25,6 +25,7 @@ import { useCategoryItems } from "../components/pickItems";
 import { TxOriginal } from "./TxOriginal";
 import { TxTechnical } from "./TxTechnical";
 import { TxFundingRow } from "./TxFundingRow";
+import { Tip } from "../components/Tip";
 
 /**
  * Details of a booking. On wide screens a panel beside the list: the list stays usable and J/K
@@ -170,14 +171,15 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                 onPick={(v) => void assign(v)}
                                 placeholder="Kategorie suchen …"
                                 trigger={
-                                    <button
-                                        className={`av av-l ${c ? `k-${categoryColor(index, c.id)}` : "none"}`}
-                                        aria-label="Kategorie wählen"
-                                        title="Kategorie wählen"
-                                        style={c ? ({ "--c": `var(--p-${categoryColor(index, c.id)})` } as React.CSSProperties) : undefined}
-                                    >
-                                        {c ? <Sym name={c.icon} size={26} /> : "?"}
-                                    </button>
+                                    <Tip label="Kategorie wählen">
+                                        <button
+                                            className={`av av-l ${c ? `k-${categoryColor(index, c.id)}` : "none"}`}
+                                            aria-label="Kategorie wählen"
+                                            style={c ? ({ "--c": `var(--p-${categoryColor(index, c.id)})` } as React.CSSProperties) : undefined}
+                                        >
+                                            {c ? <Sym name={c.icon} size={26} /> : "?"}
+                                        </button>
+                                    </Tip>
                                 }
                             />
                             <RDialog.Title asChild>
@@ -254,10 +256,12 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                             row(
                                 "IBAN",
                                 <>
-                                    <span className="mono">{groupIban(tx.counterpartyIban)}</span>
-                                    <button className="copy" aria-label="IBAN kopieren" onClick={() => copyText(tx.counterpartyIban!)}>
-                                        <Ic icon={Copy} size={14} />
-                                    </button>
+                                    <span className="mono iban">{groupIban(tx.counterpartyIban)}</span>
+                                    <Tip label="Kopieren">
+                                        <button className="copy" aria-label="IBAN kopieren" onClick={() => copyText(tx.counterpartyIban!)}>
+                                            <Ic icon={Copy} size={14} />
+                                        </button>
+                                    </Tip>
                                 </>,
                             )}
                         {tx.counterpartyAccount && row("Kontonummer", <span className="mono">{tx.counterpartyAccount}</span>)}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Folder, Landmark, Search } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { groupCardNumber, routes, type BankConnection } from "@mbm/shared";
+import { groupCardNumber, groupIban, routes, type BankConnection } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { refreshBank, useConnections } from "../lib/bank";
 import { useBankOperation } from "../lib/bankOperation";
@@ -10,10 +10,12 @@ import { ui } from "../lib/ui";
 import { plural } from "../lib/format";
 import { Modal, Button, Hint, Switch } from "../components/common";
 import { Field } from "../components/form";
+import { hintId } from "../lib/fields";
 import { Picker, PickerButton } from "../components/pickers";
 import { Ic } from "../components/icons";
 import { Approval } from "../components/Approval";
 import { useScopeItems } from "../components/pickItems";
+import { ChoiceItem, ChoiceList } from "../components/Choice";
 
 type Step = "bank" | "login" | "method" | "accounts" | "done";
 type Method = { id: string; name: string; decoupled: boolean; needsMedium: boolean };
@@ -242,15 +244,17 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
                 {step === "method" && (
                     <>
                         <Hint>Mit dem TAN-Verfahren gibst du Abrufe und Überweisungen bei der Bank frei. Deine Bank bietet dir diese Verfahren an. Nimm das, das du auch sonst im Online-Banking nutzt.</Hint>
-                        <div className="kind-list" role="radiogroup" aria-label="TAN-Verfahren">
+                        <ChoiceList label="TAN-Verfahren" value={method || null} onChange={(id) => (setMethod(id), setMedia(null), setMedium(""))}>
                             {methods.map((m) => (
-                                <button key={m.id} type="button" role="radio" aria-checked={method === m.id} className={`bank-item ${method === m.id ? "on" : ""}`} onClick={() => (setMethod(m.id), setMedia(null), setMedium(""))}>
-                                    <span className="acc-ic">{method === m.id ? <Ic icon={Check} size={16} /> : null}</span>
-                                    <span><b>{m.name}</b><small>{m.decoupled ? "Du bestätigst in der App deiner Bank, ohne TAN-Eingabe" : "Du gibst eine TAN ein, die dir App oder TAN-Generator anzeigt"}</small></span>
-                                    {m.id === recommended && <span className="badge">Empfohlen</span>}
-                                </button>
+                                <ChoiceItem
+                                    key={m.id}
+                                    value={m.id}
+                                    title={m.name}
+                                    text={m.decoupled ? "Du bestätigst in der App deiner Bank, ohne TAN-Eingabe" : "Du gibst eine TAN ein, die dir App oder TAN-Generator anzeigt"}
+                                    end={m.id === recommended ? <span className="badge">Empfohlen</span> : undefined}
+                                />
                             ))}
-                        </div>
+                        </ChoiceList>
                         {chosen?.needsMedium && (
                             media === null ? (
                                 <Field id="bs-media" label="Gerät" hint="Für dieses Verfahren will die Bank wissen, auf welchem Gerät du freigibst, etwa dein Handy mit der App. MBM fragt die Namen bei der Bank ab; dabei kann schon eine Freigabe nötig sein.">
@@ -264,14 +268,11 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
                                 </Field>
                             ) : (
                                 <Field id="bs-medium" label="Gerät" hint="Wähle das Gerät, auf dem du freigibst.">
-                                    <div className="kind-list">
+                                    <ChoiceList id="bs-medium" label="Gerät" aria-describedby={hintId("bs-medium")} value={medium || null} onChange={setMedium}>
                                         {media.map((m) => (
-                                            <button key={m} type="button" className={`bank-item ${medium === m ? "on" : ""}`} onClick={() => setMedium(m)}>
-                                                <span className="acc-ic">{medium === m ? <Ic icon={Check} size={16} /> : null}</span>
-                                                <span><b>{m}</b></span>
-                                            </button>
+                                            <ChoiceItem key={m} value={m} title={m} />
                                         ))}
-                                    </div>
+                                    </ChoiceList>
                                 </Field>
                             )
                         )}
@@ -301,7 +302,7 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
                                         <input type="checkbox" disabled={!a.supported} checked={picked.has(a.externalId)} onChange={(e) => setPicked((p) => { const n = new Set(p); if (e.target.checked) n.add(a.externalId); else n.delete(a.externalId); return n; })} />
                                         <span>
                                             <b>{a.name}</b>
-                                            <small>{[(a.kind === "credit_card" && a.cardNumber ? groupCardNumber(a.cardNumber) : a.iban) ?? a.externalId, a.owner, a.accountId ? "schon in MBM – wird verknüpft" : a.supported && a.ignored ? "bisher nicht übernommen" : null, a.supported ? null : `${KIND_NAME[a.kind] ?? "Kontoart"}: kann MBM noch nicht übernehmen`].filter(Boolean).join(" · ")}</small>
+                                            <small>{[(a.kind === "credit_card" && a.cardNumber ? groupCardNumber(a.cardNumber) : a.iban && groupIban(a.iban)) || a.externalId, a.owner, a.accountId ? "schon in MBM – wird verknüpft" : a.supported && a.ignored ? "bisher nicht übernommen" : null, a.supported ? null : `${KIND_NAME[a.kind] ?? "Kontoart"}: kann MBM noch nicht übernehmen`].filter(Boolean).join(" · ")}</small>
                                         </span>
                                     </label>
                                 ))}

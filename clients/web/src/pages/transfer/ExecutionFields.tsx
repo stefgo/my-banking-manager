@@ -7,6 +7,7 @@ import type { TransferAccount } from "../../lib/transferForm";
 import type { OrderRef } from "../../lib/ui";
 import { Field } from "../../components/form";
 import { Ic } from "../../components/icons";
+import { Select } from "../../components/Select";
 
 /**
  * The date of a scheduled transfer, or the rhythm of a standing order: only what the bank allows
@@ -76,42 +77,30 @@ export function ExecutionFields({
         <>
             <div className="exec-grid">
                 <Field id={EXEC_FIELD.rhythm} label="Turnus" error={errors[EXEC_FIELD.rhythm]}>
-                    <select
-                        className="inp"
+                    <Select
                         value={`${form.unit}:${form.every}`}
+                        options={rhythms.map((o) => ({ value: `${o.unit}:${o.every}`, label: o.label }))}
                         disabled={!!can && !can.every}
-                        onChange={(e) => {
-                            const [unit, every] = e.target.value.split(":") as ["month" | "week", string];
+                        onChange={(v) => {
+                            const [unit, every] = v.split(":") as ["month" | "week", string];
                             clear(EXEC_FIELD.rhythm, EXEC_FIELD.first);
                             const day = unit === form.unit ? form.executionDay : (dayOptions(unit, r)[0]?.value ?? 1);
                             setRhythm(unit, Number(every), day);
                         }}
                         {...fieldProps(EXEC_FIELD.rhythm, errors[EXEC_FIELD.rhythm])}
-                    >
-                        {rhythms.map((o) => (
-                            <option key={`${o.unit}:${o.every}`} value={`${o.unit}:${o.every}`}>
-                                {o.label}
-                            </option>
-                        ))}
-                    </select>
+                    />
                 </Field>
                 <Field id="tr-day" label="Ausführungstag">
-                    <select
-                        className="inp"
+                    <Select
                         id="tr-day"
-                        value={form.executionDay}
+                        value={String(form.executionDay)}
+                        options={days.map((d) => ({ value: String(d.value), label: d.label }))}
                         disabled={!!can && !can.executionDay}
-                        onChange={(e) => {
+                        onChange={(v) => {
                             clear(EXEC_FIELD.rhythm, EXEC_FIELD.first);
-                            setRhythm(form.unit, form.every, Number(e.target.value));
+                            setRhythm(form.unit, form.every, Number(v));
                         }}
-                    >
-                        {days.map((d) => (
-                            <option key={d.value} value={d.value}>
-                                {d.label}
-                            </option>
-                        ))}
-                    </select>
+                    />
                 </Field>
                 <Field id={EXEC_FIELD.first} label="Erste Ausführung" error={first}>
                     <input

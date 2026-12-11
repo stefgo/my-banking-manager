@@ -21,6 +21,8 @@ import { dateText, fmtSigned } from "../../lib/format";
 import { FIELD_GROUPS, fieldsSummary, fileSummary, formatColumns, newStep, partName, pruneRefs, replaceStep, sourceKey, sourceLabel, sourceOptions, stepsSummary } from "../../lib/importFormat";
 import { Hint } from "../common";
 import { Ic } from "../icons";
+import { Tip } from "../Tip";
+import { Select } from "../Select";
 
 type Section = "file" | "steps" | "fields";
 
@@ -76,9 +78,7 @@ function SelectSetting<T extends string>({ label, value, options, onChange }: { 
     return (
         <label className="field">
             <span className="flabel">{label}</span>
-            <select className="inp inp-sm" value={value} onChange={(e) => onChange(e.target.value as T)}>
-                {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
+            <Select small value={value} options={options} onChange={onChange} />
         </label>
     );
 }
@@ -159,24 +159,27 @@ function StepCard({ def, index, header, onChange, onRemove }: { def: ImportForma
                     <button type="button" aria-pressed={step.type === "keywords"} onClick={() => setType("keywords")}>Trennwörter</button>
                     <button type="button" aria-pressed={step.type === "separator"} onClick={() => setType("separator")}>Trennzeichen</button>
                 </div>
-                <button type="button" className="mini" aria-label={`Stufe ${index + 1} entfernen`} title="Stufe entfernen" onClick={onRemove}>
-                    <Ic icon={Trash2} size={14} />
-                </button>
+                <Tip label="Stufe entfernen">
+                    <button type="button" className="mini" aria-label={`Stufe ${index + 1} entfernen`} onClick={onRemove}>
+                        <Ic icon={Trash2} size={14} />
+                    </button>
+                </Tip>
             </div>
             <div className="wb-row">
                 <label className="field">
                     <span className="flabel">Eingabe</span>
-                    <select
-                        className="inp inp-sm"
+                    <Select
+                        small
                         value={inputKey}
-                        onChange={(e) => {
-                            const picked = options.find((o) => o.key === e.target.value);
+                        options={[
+                            ...(options.some((o) => o.key === inputKey) ? [] : [{ value: inputKey, label: `fehlt: ${sourceLabel(step.input)}`, disabled: true }]),
+                            ...options.map((o) => ({ value: o.key, label: o.label })),
+                        ]}
+                        onChange={(v) => {
+                            const picked = options.find((o) => o.key === v);
                             if (picked) onChange({ ...step, input: picked.ref });
                         }}
-                    >
-                        {!options.some((o) => o.key === inputKey) && <option value={inputKey} disabled>fehlt: {sourceLabel(step.input)}</option>}
-                        {options.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
-                    </select>
+                    />
                 </label>
                 {step.type === "keywords" ? (
                     <>
@@ -317,9 +320,13 @@ function SamplePanel({ def, table, row, onRow, sampleName, onPickSample }: { def
             <div className="panel-head">
                 <h3>Beispielzeile</h3>
                 <span className="wb-nav">
-                    <button type="button" className="mini" aria-label="Vorherige Zeile" disabled={at === 0} onClick={() => onRow(at - 1)}><Ic icon={ChevronLeft} size={15} /></button>
+                    <Tip label="Vorherige Zeile">
+                        <button type="button" className="mini" aria-label="Vorherige Zeile" disabled={at === 0} onClick={() => onRow(at - 1)}><Ic icon={ChevronLeft} size={15} /></button>
+                    </Tip>
                     <span>{count ? at + 1 : 0} von {count.toLocaleString("de-DE")}</span>
-                    <button type="button" className="mini" aria-label="Nächste Zeile" disabled={at >= count - 1} onClick={() => onRow(at + 1)}><Ic icon={ChevronRight} size={15} /></button>
+                    <Tip label="Nächste Zeile">
+                        <button type="button" className="mini" aria-label="Nächste Zeile" disabled={at >= count - 1} onClick={() => onRow(at + 1)}><Ic icon={ChevronRight} size={15} /></button>
+                    </Tip>
                 </span>
             </div>
             {sampleName && <p className="faint small wb-file">{sampleName}</p>}

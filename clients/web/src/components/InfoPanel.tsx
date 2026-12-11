@@ -5,6 +5,7 @@ import { dateText } from "../lib/format";
 import { hasInfo, type AnyInfo } from "../lib/info";
 import { Amt } from "./common";
 import { Ic } from "./icons";
+import { Tip } from "./Tip";
 
 /** "Infos" in the header of the transaction list: shows and hides the panel below. */
 export function InfoToggle({ info, open, onToggle }: { info: AnyInfo; open: boolean; onToggle: () => void }) {
@@ -54,9 +55,11 @@ export function InfoPanel({ info, onEdit }: { info: AnyInfo; onEdit: () => void 
                                         <dd>
                                             <span className="info-val">{a.value || <span className="faint">–</span>}</span>
                                             {a.value && (
-                                                <button className="copy" aria-label={`${a.key} kopieren`} title="Kopieren" onClick={() => copyText(a.value)}>
-                                                    <Ic icon={Copy} size={14} />
-                                                </button>
+                                                <Tip label="Kopieren">
+                                                    <button className="copy" aria-label={`${a.key} kopieren`} onClick={() => copyText(a.value)}>
+                                                        <Ic icon={Copy} size={14} />
+                                                    </button>
+                                                </Tip>
                                             )}
                                         </dd>
                                     </div>

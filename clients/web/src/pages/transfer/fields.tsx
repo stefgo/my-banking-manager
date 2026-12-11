@@ -11,6 +11,7 @@ import { Amt } from "../../components/common";
 import { Field } from "../../components/form";
 import { Ic, Tile } from "../../components/icons";
 import { Picker } from "../../components/pickers";
+import { Tip } from "../../components/Tip";
 
 /** Up to this many accounts the form shows them as tiles; with more, as a list to pick from. */
 const FROM_TILES_MAX = 4;
@@ -243,23 +244,24 @@ export function PayeeField({ name, error, onName, onPick }: { name: string; erro
                                 <span>{p.name}</span>
                                 <small className="mono">{groupIban(p.iban)}</small>
                                 {p.id !== undefined && (
-                                    <button
-                                        type="button"
-                                        tabIndex={-1}
-                                        className="suggest-del"
-                                        title="Aus den Empfängern entfernen (Entf)"
-                                        aria-label={`„${p.name}“ aus den Empfängern entfernen`}
-                                        onMouseDown={(e) => {
-                                            e.preventDefault();
-                                            e.stopPropagation();
-                                        }}
-                                        onClick={(e) => {
-                                            e.stopPropagation();
-                                            remove(i);
-                                        }}
-                                    >
-                                        <Ic icon={X} size={13} />
-                                    </button>
+                                    <Tip label="Aus den Empfängern entfernen" keys={["Entf"]}>
+                                        <button
+                                            type="button"
+                                            tabIndex={-1}
+                                            className="suggest-del"
+                                            aria-label={`„${p.name}“ aus den Empfängern entfernen`}
+                                            onMouseDown={(e) => {
+                                                e.preventDefault();
+                                                e.stopPropagation();
+                                            }}
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                remove(i);
+                                            }}
+                                        >
+                                            <Ic icon={X} size={13} />
+                                        </button>
+                                    </Tip>
                                 )}
                             </div>
                         ))}

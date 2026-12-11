@@ -44,6 +44,7 @@ import { StepList } from "../components/import/StepList";
 import { Picker, PickerButton } from "../components/pickers";
 import { QueryField } from "../components/QueryField";
 import { useScopeItems } from "../components/pickItems";
+import { Status } from "../components/Status";
 
 const STEPS = ["Auswahl", "Prüfen"] as const;
 const NO_CHOICE: LinkChoice = new Map();
@@ -191,7 +192,7 @@ function Alternative({ rival: r, pair, choice, onToggle, ...props }: { rival: Li
                         {gapToShared(r)} (dieses Paar: {thisPairGap(pair)}) · {FEATURE[r.pair.feature]}
                     </small>
                 </button>
-                <span className="rv-state iris">{on ? "gewählt" : ""}</span>
+                {on ? <Status tone="info" className="rv-state">Gewählt</Status> : <span />}
             </div>
             {open && (
                 <div className="lr-nested">
@@ -203,10 +204,10 @@ function Alternative({ rival: r, pair, choice, onToggle, ...props }: { rival: Li
     );
 }
 
-function stateOf(p: CounterLinkPair, others: number): { tone: string; text: string } {
-    if (p.sure) return { tone: "pos", text: "eindeutig" };
-    if (isExtended(p)) return { tone: "", text: others ? `erweitert · ${others}` : "erweitert" };
-    return { tone: "warn", text: `mehrdeutig · ${others}` };
+function stateOf(p: CounterLinkPair, others: number): { tone: "ok" | "warn" | "off"; text: string } {
+    if (p.sure) return { tone: "ok", text: "Eindeutig" };
+    if (isExtended(p)) return { tone: "off", text: others ? `Erweitert · ${others}` : "Erweitert" };
+    return { tone: "warn", text: `Mehrdeutig · ${others}` };
 }
 
 function PairList({ pairs, choice, rivals, onToggle, ...props }: { pairs: CounterLinkPair[]; rivals: ReadonlyMap<string, LinkRival[]> } & DetailProps & ChoiceProps) {
@@ -241,9 +242,9 @@ function PairList({ pairs, choice, rivals, onToggle, ...props }: { pairs: Counte
                                 <Side side={p.in} account={name(p.in.accountId)} />
                                 <span className="rv-kind">{FEATURE[p.feature]}</span>
                                 <span className="amt">{fmtSigned(p.in.amount)}</span>
-                                <span className={`rv-state ${state.tone}`} title={others.length ? `Passt auch zu ${plural(others.length, "anderem Paar", "anderen Paaren")}` : undefined}>
+                                <Status tone={state.tone} className="rv-state" title={others.length ? `Passt auch zu ${plural(others.length, "anderem Paar", "anderen Paaren")}` : undefined}>
                                     {state.text}
-                                </span>
+                                </Status>
                             </button>
                         </div>
                         {expanded && (

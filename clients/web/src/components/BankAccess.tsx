@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { EyeOff, Plus, RefreshCw, Unlink } from "lucide-react";
-import { groupCardNumber, isClosed, routes, type Account, type BankConnection, type BankLogin, type OfferedAccount } from "@mbm/shared";
+import { groupCardNumber, groupIban, isClosed, routes, type Account, type BankConnection, type BankLogin, type OfferedAccount } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { canFetch, isActive, refreshBank, startSync, useBankDirectory, useConnections, useOfferedAccounts, useSyncRuns } from "../lib/bank";
 import { consentText, hasSeveralConsents, isPaypalAccess, isPsd2, loginConsentText, psd2Approvals } from "../lib/psd2";
@@ -13,6 +13,8 @@ import { Button, Hint, Switch } from "./common";
 import { AccountRow } from "./AccountRow";
 import { Approval } from "./Approval";
 import { Ic, Sym, Tile } from "./icons";
+import { Tip } from "./Tip";
+import { Status } from "./Status";
 
 const STATUS_TEXT: Record<BankLogin["status"], string> = {
     setup: "Einrichtung nicht abgeschlossen",
@@ -103,11 +105,13 @@ export function BankDirectoryRow() {
                 <b>BLZ-Verzeichnis der Bundesbank</b>
                 <small>{details.filter(Boolean).join(" · ")}</small>
             </span>
-            <span className={dir.lastError ? "fs-state attn" : "fs-state"}>{!dir.autoUpdate ? "ohne Abruf" : dir.lastError ? "Prüfung fehlgeschlagen" : "täglich geprüft"}</span>
+            <span className={dir.lastError ? "fs-state attn" : "fs-state"}>{!dir.autoUpdate ? "Ohne Abruf" : dir.lastError ? "Prüfung fehlgeschlagen" : "Täglich geprüft"}</span>
             {dir.autoUpdate ? (
-                <button type="button" className="mini" aria-label="BLZ-Verzeichnis jetzt prüfen" title="Jetzt prüfen" disabled={action.pending} onClick={() => void check()}>
-                    <Ic icon={RefreshCw} size={15} className={action.pending ? "spin" : undefined} />
-                </button>
+                <Tip label="Jetzt prüfen">
+                    <button type="button" className="mini" aria-label="BLZ-Verzeichnis jetzt prüfen" disabled={action.pending} onClick={() => void check()}>
+                        <Ic icon={RefreshCw} size={15} className={action.pending ? "spin" : undefined} />
+                    </button>
+                </Tip>
             ) : (
                 <span />
             )}
@@ -234,7 +238,7 @@ function BankCard({ c }: { c: BankConnection }) {
                             account={a}
                             detail={
                                 <>
-                                    <small>{a.kind === "credit_card" ? (a.cardNumber ? groupCardNumber(a.cardNumber) : "Kreditkarte") : (a.iban ?? "")}</small>
+                                    <small>{a.kind === "credit_card" ? (a.cardNumber ? groupCardNumber(a.cardNumber) : "Kreditkarte") : a.iban ? groupIban(a.iban) : ""}</small>
                                     {ownConsent(a.id) && <small className={`cc-acc-consent${ownConsent(a.id)!.attn ? " attn" : ""}`}>{ownConsent(a.id)!.text}</small>}
                                     {unlinked.has(a.id) && <small className="cc-acc-hint">Nicht mit deiner Anmeldung verknüpft: dein Abruf erfasst es nicht</small>}
                                 </>
@@ -250,9 +254,11 @@ function BankCard({ c }: { c: BankConnection }) {
                                         </button>
                                     )}
                                     {canSync && !unlinked.has(a.id) && !isClosed(a) && <AccountSyncButton id={a.id} name={a.name} syncing={active.some((r) => r.accountIds.includes(a.id))} />}
-                                    <button type="button" className="mini" aria-label={`„${a.name}“ vom Bankzugang lösen`} title="Vom Bankzugang lösen …" onClick={() => ui.open({ kind: "detachAccount", accountId: a.id })}>
-                                        <Ic icon={Unlink} size={14} />
-                                    </button>
+                                    <Tip label="Vom Bankzugang lösen …">
+                                        <button type="button" className="mini" aria-label={`„${a.name}“ vom Bankzugang lösen`} onClick={() => ui.open({ kind: "detachAccount", accountId: a.id })}>
+                                            <Ic icon={Unlink} size={14} />
+                                        </button>
+                                    </Tip>
                                 </>
                             }
                         />
@@ -362,7 +368,7 @@ function AtBankRow({ connectionId, a }: { connectionId: number; a: OfferedAccoun
     const takeOver = () => send({ accounts: [{ externalId: a.externalId }], ignore: [] }, `„${a.name}“ übernommen`);
     const ignore = () => send({ accounts: [], ignore: [a.externalId] }, `„${a.name}“ ausgeblendet`);
 
-    const [state, tone]: [string, string] = !a.supported ? ["nicht unterstützt", "off"] : a.ignored ? ["ausgeblendet", "off"] : ["neu", "attn"];
+    const [state, tone] = !a.supported ? (["Nicht unterstützt", "off"] as const) : a.ignored ? (["Ausgeblendet", "off"] as const) : (["Neu", "warn"] as const);
     const kindName = a.supported ? null : KIND_NAME[a.kind];
 
     return (
@@ -370,20 +376,24 @@ function AtBankRow({ connectionId, a }: { connectionId: number; a: OfferedAccoun
             <Tile icon={KIND_ICON[a.kind] ?? "landmark"} color="neutral" size={15} />
             <span className="cc-acc-main">
                 <b>{a.name}</b>
-                <small>{[(a.kind === "credit_card" && a.cardNumber ? groupCardNumber(a.cardNumber) : a.iban) ?? a.externalId, a.owner].filter(Boolean).join(" · ")}</small>
+                <small>{[(a.kind === "credit_card" && a.cardNumber ? groupCardNumber(a.cardNumber) : a.iban && groupIban(a.iban)) || a.externalId, a.owner].filter(Boolean).join(" · ")}</small>
                 {kindName && <small className="cc-acc-hint">{kindName}: kann MBM noch nicht übernehmen</small>}
             </span>
-            <span className={`badge ${tone}`}>{state}</span>
+            <Status tone={tone}>{state}</Status>
             <span className="cc-acc-actions">
                 {a.supported && !a.ignored && (
-                    <button type="button" className="mini" aria-label={`„${a.name}“ ausblenden`} title="Ausblenden" disabled={action.pending} onClick={ignore}>
-                        <Ic icon={EyeOff} size={14} />
-                    </button>
+                    <Tip label="Ausblenden">
+                        <button type="button" className="mini" aria-label={`„${a.name}“ ausblenden`} disabled={action.pending} onClick={ignore}>
+                            <Ic icon={EyeOff} size={14} />
+                        </button>
+                    </Tip>
                 )}
                 {a.supported && (
-                    <button type="button" className="mini" aria-label={`„${a.name}“ übernehmen`} title="Übernehmen" disabled={action.pending} onClick={takeOver}>
-                        <Ic icon={Plus} size={14} />
-                    </button>
+                    <Tip label="Übernehmen">
+                        <button type="button" className="mini" aria-label={`„${a.name}“ übernehmen`} disabled={action.pending} onClick={takeOver}>
+                            <Ic icon={Plus} size={14} />
+                        </button>
+                    </Tip>
                 )}
             </span>
         </div>
@@ -416,18 +426,22 @@ function ConnectionSyncButton({ c, syncing }: { c: BankConnection; syncing: bool
     if (!status || !canFetch(c) || allClosed(c.id, accounts)) return <span />;
     const label = syncing ? `„${c.name}“ wird abgerufen` : `„${c.name}“ abrufen`;
     return (
-        <button type="button" className="mini" aria-label={label} title={label} aria-busy={syncing || undefined} onClick={() => !syncing && void startSync({ connectionId: c.id })}>
-            <Ic icon={RefreshCw} size={15} className={syncing ? "spin" : undefined} />
-        </button>
+        <Tip label={label}>
+            <button type="button" className="mini" aria-label={label} aria-busy={syncing || undefined} onClick={() => !syncing && void startSync({ connectionId: c.id })}>
+                <Ic icon={RefreshCw} size={15} className={syncing ? "spin" : undefined} />
+            </button>
+        </Tip>
     );
 }
 
 function AccountSyncButton({ id, name, syncing }: { id: number; name: string; syncing: boolean }) {
     const label = syncing ? `„${name}“ wird abgerufen` : `„${name}“ abrufen`;
     return (
-        <button type="button" className="mini" aria-label={label} title={label} aria-busy={syncing || undefined} onClick={() => !syncing && void startSync({ accountId: id })}>
-            <Ic icon={RefreshCw} size={14} className={syncing ? "spin" : undefined} />
-        </button>
+        <Tip label={label}>
+            <button type="button" className="mini" aria-label={label} aria-busy={syncing || undefined} onClick={() => !syncing && void startSync({ accountId: id })}>
+                <Ic icon={RefreshCw} size={14} className={syncing ? "spin" : undefined} />
+            </button>
+        </Tip>
     );
 }
 

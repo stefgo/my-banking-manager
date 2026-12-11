@@ -3,6 +3,13 @@ import { fromIsoDate, todayIso, addDaysIso } from "@mbm/shared";
 
 export { formatCents as fmt, formatSignedCents as fmtSigned } from "@mbm/shared";
 
+// Dates on screen take one of these forms (plans/ui-einheitlichkeit.md, step 1.3):
+//   day heading   dayLabel   "Heute", "Gestern", "Mittwoch, 18. November"   lists grouped by day
+//   full          dateText   "18.11.2026"                                     the default, in rows and sentences
+//   short         shortDay   "18.11." this year, else "18.11.2025"           a date as side note in a tight row
+//   with time     dateTime   "20.11.2026, 10:29"                              fetched at, as of, log
+//   axis          shortDate  "25. Okt."                                       chart axes
+//   tile          chipDate   ["18", "NOV"]                                    only dates still to come
 const fDay = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long" });
 const fDayYear = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 const fDate = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" });
@@ -11,7 +18,10 @@ const fShort = new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "short"
 const fTime = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export const dateText = (iso: string): string => fDate.format(fromIsoDate(iso));
+/** "18.11." without the year; on screen use shortDay, which adds the year when it is not this one. */
 export const dayMonth = (iso: string): string => fDM.format(fromIsoDate(iso));
+/** "18.11." in the year of `today`, else "18.11.2025". */
+export const shortDay = (iso: string, today = todayIso()): string => (iso.slice(0, 4) === today.slice(0, 4) ? fDM.format(fromIsoDate(iso)) : fDate.format(fromIsoDate(iso)));
 export const shortDate = (iso: string): string => fShort.format(fromIsoDate(iso));
 const fMonthYear = new Intl.DateTimeFormat("de-DE", { month: "short", year: "numeric" });
 export const monthYear = (iso: string): string => fMonthYear.format(fromIsoDate(iso));

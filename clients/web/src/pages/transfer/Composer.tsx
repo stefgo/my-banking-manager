@@ -107,7 +107,7 @@ function ReviewStep({
                 </dl>
             )}
             <dl className="d-list">
-                <Row k="IBAN" v={<span className="mono">{groupIban(form.payeeIban)}</span>} />
+                <Row k="IBAN" v={<span className="mono iban">{groupIban(form.payeeIban)}</span>} />
                 {bic && <Row k="BIC" v={<span className="mono">{bic}</span>} />}
                 <Row k="Bank" v={<BankName iban={form.payeeIban} />} />
                 <Row k="Von Konto" v={account?.name ?? accountName} />
@@ -322,7 +322,7 @@ export function DeleteReview({ order, account, onSent, onCancel }: { order: Orde
             </div>
             <div className="r-amount review-amount amt">{fmt(p.amount)}</div>
             <dl className="d-list">
-                <Row k="IBAN" v={<span className="mono">{groupIban(p.payeeIban)}</span>} />
+                <Row k="IBAN" v={<span className="mono iban">{groupIban(p.payeeIban)}</span>} />
                 <Row k="Von Konto" v={accountName} />
                 <Row k="Verwendungszweck" v={p.remittance || <span className="faint">ohne</span>} />
                 <Row k="Ausführung" v={executionText({ execution: order.kind === "standing" ? "standing" : "date", instant: false, executionDate: p.executionDate, recurrence: p.recurrence })} />

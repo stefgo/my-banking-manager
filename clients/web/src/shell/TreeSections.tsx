@@ -11,12 +11,15 @@ import { useTreeKeys } from "../lib/treeKeys";
 import { ui, useUi } from "../lib/ui";
 import { Ic } from "../components/icons";
 import { AccountTreeRows, CategoryTreeRows } from "./Trees";
+import { Tip } from "../components/Tip";
 
 function EditToggle({ on, label, onToggle }: { on: boolean; label: string; onToggle: () => void }) {
     return (
-        <button className="mini" aria-pressed={on} onClick={onToggle} aria-label={label} title={on ? "Fertig" : label}>
-            <Ic icon={on ? Check : Pencil} size={15} />
-        </button>
+        <Tip label={on ? "Fertig" : label}>
+            <button className="mini" aria-pressed={on} onClick={onToggle} aria-label={label}>
+                <Ic icon={on ? Check : Pencil} size={15} />
+            </button>
+        </Tip>
     );
 }
 

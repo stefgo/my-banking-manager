@@ -5,7 +5,7 @@ import { call, errorText } from "../lib/api";
 import { isActive, setSyncRuns, startSync, useSyncRuns } from "../lib/bank";
 import { queryClient, useAccounts } from "../lib/queries";
 import { ui } from "../lib/ui";
-import { dayMonth, plural } from "../lib/format";
+import { shortDay, plural } from "../lib/format";
 import { Modal, Button, Spinner } from "../components/common";
 import { Ic } from "../components/icons";
 import { Approval } from "../components/Approval";
@@ -114,7 +114,7 @@ function RunRow({ run }: { run: SyncRun }) {
             {run.foreignCurrency > 0 && <p className="muted small">{plural(run.foreignCurrency, "Umsatz", "Umsätze")} in einer anderen Währung als der des Kontos {run.foreignCurrency === 1 ? "hat" : "haben"} MBM nicht übernommen.</p>}
             {noBalance.map((n) => (
                 <p key={n.name} className="muted small">
-                    Für „{n.name}“ hat die Bank keinen Saldo geliefert. Der Kontostand bleibt {n.day ? `der vom ${dayMonth(n.day)}` : "der bisherige"}; was seitdem gebucht wurde, fehlt darin bis zum nächsten Abruf mit Saldo.
+                    Für „{n.name}“ hat die Bank keinen Saldo geliefert. Der Kontostand bleibt {n.day ? `der vom ${shortDay(n.day)}` : "der bisherige"}; was seitdem gebucht wurde, fehlt darin bis zum nächsten Abruf mit Saldo.
                 </p>
             ))}
             {run.newAccounts.length > 0 && <p className="muted small">Neu bei der Bank: {run.newAccounts.join(", ")}. In den Einstellungen unter „Bankzugänge“ zeigt „Konten abrufen“ sie unter „Weitere Konten bei der Bank“; dort kannst du sie übernehmen oder ausblenden.</p>}

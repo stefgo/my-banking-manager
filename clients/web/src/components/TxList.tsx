@@ -8,13 +8,14 @@ import { routes, type Account, type Transaction } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAction, type useCategoryIndex } from "../lib/queries";
 import { categoryColor, categoryPath, type CategoryIndex } from "../lib/tree";
-import { dateText, dayMonth, fmt, fmtSigned, shownParty, shownPurpose } from "../lib/format";
+import { dateText, shortDay, fmt, fmtSigned, shownParty, shownPurpose } from "../lib/format";
 import { hasLinkSymbol, linkTitle } from "../lib/counter";
 import { ui } from "../lib/ui";
 import { Ic, Sym } from "./icons";
 import { Picker } from "./pickers";
 import { useCategoryItems } from "./pickItems";
 import { buildRows, dayRowAtOrBefore, type ListRow } from "./rows";
+import { Tip } from "./Tip";
 
 
 interface RowProps {
@@ -90,15 +91,16 @@ export const TxRow = memo(function TxRow({ tx, idx, accountName, counterName, in
                     void action.run(() => call(routes.assignCategory, { body: { ids: [tx.id], categoryId: v === "none" ? null : Number(v) } }), { topics: ["transactions", "categories"] })
                 }
                 trigger={
-                    <button
-                        className={`av ${c ? `k-${categoryColor(idx, c.id)}` : "none"} ${picked ? "picked" : ""}`}
-                        aria-label="Kategorie wählen"
-                        title={`${c ? `${categoryPath(idx, c.id)} · ` : ""}Kategorie wählen (C)`}
-                        onClick={(e) => e.stopPropagation()}
-                        style={c ? ({ "--c": `var(--p-${categoryColor(idx, c.id)})` } as React.CSSProperties) : undefined}
-                    >
-                        {picked ? <Ic icon={Check} size={16} strokeWidth={2.4} /> : c ? <Sym name={c.icon} size={17} /> : "?"}
-                    </button>
+                    <Tip label={`${c ? `${categoryPath(idx, c.id)} · ` : ""}Kategorie wählen`} keys="category">
+                        <button
+                            className={`av ${c ? `k-${categoryColor(idx, c.id)}` : "none"} ${picked ? "picked" : ""}`}
+                            aria-label="Kategorie wählen"
+                            onClick={(e) => e.stopPropagation()}
+                            style={c ? ({ "--c": `var(--p-${categoryColor(idx, c.id)})` } as React.CSSProperties) : undefined}
+                        >
+                            {picked ? <Ic icon={Check} size={16} strokeWidth={2.4} /> : c ? <Sym name={c.icon} size={17} /> : "?"}
+                        </button>
+                    </Tip>
                 }
             />
             <span className="tx-main">
@@ -125,7 +127,7 @@ export const TxRow = memo(function TxRow({ tx, idx, accountName, counterName, in
                 <span className="tx-sub">
                     {inPending && (
                         <>
-                            <span className="tx-date">{dayMonth(tx.bookingDate)}</span>
+                            <span className="tx-date">{shortDay(tx.bookingDate)}</span>
                             <span className="sep">·</span>
                         </>
                     )}
