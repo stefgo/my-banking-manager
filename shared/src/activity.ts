@@ -49,6 +49,7 @@ export const ACTIVITY_LABELS = {
     funding_repayment: "Rückzahlung zugeordnet",
     funding_refund: "Erstattung zugeordnet",
     funding_retry: "Zuordnung verworfen",
+    funding_confirmed: "Zuordnungen bestätigt",
     funding_settings: "Einstellungen des Zuordners geändert",
     funding_reset: "Gelerntes des Zuordners zurückgesetzt",
     transaction_created: "Umsatz von Hand angelegt",

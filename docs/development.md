@@ -648,8 +648,7 @@ Neue Oberflächen folgen diesen Bausteinen, damit sich alles gleich bedient (Pla
 - **Laden:** `SkeletonRows` / `SkeletonCard` beim ersten Laden, nicht bei jedem Neuladen.
 - **Seitenleiste:** Logo, Navigation und Suchfeld „Suchen oder springen …“ (öffnet die Palette, wie
   ⌘K) stehen fest, nur die Bäume scrollen (`.sb-scroll`); in niedrigen Fenstern (bis 620 px Höhe)
-  scrollt die ganze Leiste, der Fuß bleibt unten stehen. Über dem Fuß der feste Eintrag
-  „Einstellungen“ (`.sb-settings`, in der Symbolleiste ein Zahnrad), im Fuß der Benutzerknopf mit Menü
+  scrollt die ganze Leiste, der Fuß bleibt unten stehen. Im Fuß der Benutzerknopf mit Menü
   (Einstellungen, Darstellung, Tastenkürzel, Abmelden, „MBM für alle sperren“), Abrufen und das Auge
   „Beträge ausblenden“. Das Suchfeld über den Umsätzen sucht nur in der Liste; sein Tipp sagt das.
   ☰ links neben dem Logo (oder ⌘B, `toggleSidebar` in `shell/sidebarToggle.ts`) blendet sie aus;

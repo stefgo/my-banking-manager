@@ -671,6 +671,10 @@ Spalten und JSON-Listen hier). Den Zustand ändert nur `setDecisionState` in
 `server/src/services/fundingstore.ts`, zusammen mit `active` der Beteiligten. Die Migration 0034 legte
 für jeden Ausgleich, den 0033 oder ein Abruf seitdem angelegt hatte, eine Entscheidung `settled` an.
 
+Eine Entscheidung des Zuordners bleibt „neu“ oder „geändert“, bis jemand sie bestätigt (*seit 0050*,
+`plans/herkunft-bestaetigen.md`); wer, ist gleich. Ihr Inhalt ändert sich nie, solange sie ihre ID
+behält: Entscheidet der Zuordner anders, legt er eine neue an, die wieder zu bestätigen ist.
+
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
 | `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
@@ -688,6 +692,13 @@ für jeden Ausgleich, den 0033 oder ein Abruf seitdem angelegt hatte, eine Entsc
 | `created_at` | TEXT | `NOT NULL` |  |
 | `changed_at` | TEXT | `NOT NULL` | Letzte Änderung von `state` oder `stale`. |
 | `learn` | INTEGER | `NOT NULL` `DEFAULT 1` `CHECK 0 / 1` | 0: Zählt nicht als Beispiel, etwa nach „Zurücksetzen“. |
+| `confirmed_by` | INTEGER | `→ users SET NULL` | Wer die Entscheidung des Zuordners bestätigt hat; NULL, solange sie unbestätigt ist oder wenn der Benutzer entfernt wurde. *Seit 0050.* |
+| `confirmed_at` | TEXT |  | Wann sie bestätigt wurde; gesetzt heißt bestätigt. Eine bestätigte Entscheidung zählt beim Lernen wie eine eigene. *Seit 0050.* |
+
+**Bedingungen:**
+
+- CHECK (confirmed_at IS NULL OR (made_by = 'auto' AND open = 0 AND prior_only = 0)): bestätigt wird nur eine Entscheidung des Zuordners, die weder offen ist noch dem Startwissen folgt
+- CHECK (confirmed_by IS NULL OR confirmed_at IS NOT NULL): kein Bestätiger ohne Zeitpunkt
 
 **Indizes:**
 

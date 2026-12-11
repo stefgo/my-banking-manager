@@ -149,8 +149,8 @@ const SHOTS: Shot[] = [
         prepare: async (page) => {
             await page.getByRole("button", { name: /^Herkunft: / }).click();
             const dialog = page.getByRole("dialog", { name: /^Herkunft von Zahlungen/ });
-            // The open proposal shows first; the picture is about the credit at Eichenhain
-            await dialog.getByRole("button", { name: /^Zugeordnet/ }).click();
+            // "Zu bestätigen" shows first: the credit at Eichenhain, new and not confirmed yet
+            await dialog.getByRole("button", { name: /^Zu bestätigen/ }).waitFor();
             await dialog.getByRole("button", { name: "Warum?" }).first().click();
         },
     },
@@ -459,7 +459,6 @@ const ANSWERS: Partial<Record<keyof typeof routes, Answer>> = {
     fundingSummary: () => fx.fundingSummary,
     reconciliation: (r) => fx.reconciliation(Number(r.params.id)),
     funding: (r) => fx.fundingOverview(Number(r.params.id)),
-    fundingSeen: () => OK,
     fundingSettings: () => fx.fundingSettings,
     fundingModel: () => fx.fundingModel,
     fundingCandidates: (r) => fx.fundingCandidates(Number(r.params.id)),

@@ -70,11 +70,6 @@ export function Sidebar({ me, collapsed }: { me: Me; collapsed: boolean }) {
                         </button>
                     </Tip>
                     <div className="rail-foot">
-                        <Tip label="Einstellungen" keys="goSettings" side="right">
-                            <Link to="/settings" className="rail-btn" aria-label="Einstellungen" aria-current={path === "/settings" ? "page" : undefined}>
-                                <Ic icon={Settings} size={17} />
-                            </Link>
-                        </Tip>
                         <SyncAllButton className="rail-btn" size={17} side="right" />
                         <PrivacyButton privacy={privacy} className="rail-btn" side="right" />
                         <UserMenu me={me} compact />
@@ -124,15 +119,6 @@ export function Sidebar({ me, collapsed }: { me: Me; collapsed: boolean }) {
                     </>
                 )}
             </div>
-
-            {/* Always at hand, above the user; the user menu keeps its entry as well */}
-            <nav className="nav sb-settings" aria-label="Einstellungen">
-                <Link to="/settings" aria-current={path === "/settings" ? "page" : undefined}>
-                    <Ic icon={Settings} />
-                    <span>Einstellungen</span>
-                    <span className="kbd">{keyText("goSettings")}</span>
-                </Link>
-            </nav>
 
             <div className="sb-foot">
                 <UserMenu me={me} />

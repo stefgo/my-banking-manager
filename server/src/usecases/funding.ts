@@ -5,16 +5,24 @@ import type { FundingSource } from "@mbm/shared";
 import * as accounts from "../services/accounts.js";
 import type { Change } from "../services/change.js";
 import * as funding from "../services/funding.js";
+import * as fundingstore from "../services/fundingstore.js";
 import * as fundingview from "../services/fundingview.js";
+import { badRequest } from "../errors.js";
 import { bookingLabelOf } from "./labels.js";
 
 /** What every correction changes for the clients. */
 const touched = (c: Change) => c.touch("accounts", "transactions", "funding");
 
-export function markSeen(c: Change, accountId: number, userId: number): void {
-    accounts.requireAccount(c.db, accountId);
-    fundingview.markFundingSeen(c.db, accountId, userId);
-    c.touch("funding");
+/** Confirms decisions of the matcher (plans/herkunft-bestaetigen.md); whoever confirms, they are confirmed for everyone. */
+export function confirm(c: Change, ids: number[]): { confirmed: number } {
+    const confirmed = fundingstore.confirmDecisions(c.db, ids, c.actor.userId, (id) => badRequest(`Die Zuordnung ${id} ist nicht zu bestätigen.`, "not_confirmable"));
+    if (confirmed) {
+        c.log("funding_confirmed", null, `${confirmed} ${confirmed === 1 ? "Zuordnung" : "Zuordnungen"}`);
+        // The examples of learning change with a confirmation (E2): the matcher looks again
+        for (const accountId of fundingstore.accountsOf(c.db, ids)) c.assessFunding(accountId);
+        c.touch("funding");
+    }
+    return { confirmed };
 }
 
 export function setSource(c: Change, paymentId: number, source: FundingSource, counterId: number | undefined): void {

@@ -1,7 +1,8 @@
 # Einstellungen
 
-Die Einstellungen öffnest du mit dem festen Eintrag **Einstellungen** unten in der Seitenleiste, in der
-schmalen Symbolspalte mit dem Zahnrad, am Handy über das Zahnrad oben rechts oder mit ++g++ dann ++e++.
+Die Einstellungen öffnest du im Benutzermenü unten in der Seitenleiste (Klick auf deinen Namen, in der
+schmalen Symbolspalte auf deine Initiale), am Handy über das Zahnrad oben rechts, mit ++g++ dann ++e++
+oder über die Palette (++cmd+k++).
 Sie haben zehn Bereiche in drei Gruppen: **Daten** (Konten bis Gelöschte), **Ich** (Profil) und
 **Verwaltung** (Benutzer bis Versionen). Links steht die Liste der Bereiche, in schmalen Fenstern und am
 Handy wählst du sie oben im Feld **Bereich**. Rechts im Kopf der Seite stehen die Aktionen des Bereichs,

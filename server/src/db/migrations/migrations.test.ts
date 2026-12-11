@@ -44,6 +44,7 @@ import { connectorKind } from "./0046-connector-kind.js";
 import { transferOrders } from "./0047-transfer-orders.js";
 import { unusedColumns } from "./0048-unused-columns.js";
 import { fundingExternal } from "./0049-funding-external.js";
+import { fundingConfirmed } from "./0050-funding-confirmed.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -372,6 +373,7 @@ describe("0011-foreign-key-indexes", () => {
         "transfers.login_id", // a bank login goes once
         "activity_log.user_id",
         "funding_decisions.user_id",
+        "funding_decisions.confirmed_by",
     ]);
 
     it("gives every foreign key column an index, apart from the list above", () => {
@@ -2209,5 +2211,67 @@ describe("0049-funding-external", () => {
             { tx: 8, cat: 1 },
             { tx: 10, cat: 2 },
         ]);
+    });
+});
+
+describe("0050-funding-confirmed", () => {
+    let db: Database.Database;
+    const T1 = "2026-12-01T08:00:00.000Z";
+    const indexes = () => (db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'funding_decisions' AND sql IS NOT NULL ORDER BY name").all() as { name: string }[]).map((r) => r.name);
+    let indexesBefore: string[];
+
+    beforeEach(() => {
+        db = before(fundingConfirmed);
+        db.exec(`
+            INSERT INTO users (id, name, created_at) VALUES (1, 'Anna', '${T0}'), (2, 'Ben', '${T0}');
+            INSERT INTO bank_connections (id, name, connector, bank_name, icon, color, created_at) VALUES (1, 'Bank', 'fints', 'Beispielbank', 'landmark', 'red', '${T0}');
+            INSERT INTO accounts (id, connection_id, external_id, kind, name, currency, icon, color, position, created_at) VALUES (1, 1, 'W', 'giro', 'Wallet', 'EUR', 'wallet', 'blue', 0, '${T0}');
+            INSERT INTO transaction_records (id, account_id, source, status, booking_date, amount, counterparty_name, first_seen_at) VALUES (1, 1, 'bank', 'booked', '2026-11-02', -5000, 'Laden', '${T0}');
+            INSERT INTO transactions (id, account_id, record_id, booking_date, amount) VALUES (1, 1, 1, '2026-11-02', -5000);
+            INSERT INTO funding_decisions (id, account_id, source, state, made_by, open, prior_only, confidence, model_version, user_id, created_at, changed_at) VALUES
+                (1, 1, 'credit', 'active', 'auto', 0, 0, 950, 3, NULL, '${T0}', '${T0}'),
+                (2, 1, 'balance', 'active', 'auto', 1, 0, 400, 3, NULL, '${T0}', '${T0}'),
+                (3, 1, 'settled', 'active', 'auto', 0, 1, 500, 3, NULL, '${T0}', '${T0}'),
+                (4, 1, 'debit', 'active', 'user', 0, 0, 1000, 3, 1, '${T0}', '${T0}'),
+                (5, 1, 'credit', 'replaced', 'auto', 0, 0, 950, 3, NULL, '${T0}', '${T0}');
+            DELETE FROM funding_decisions WHERE id = 5;
+            INSERT INTO funding_decision_members (decision_id, transaction_id, role, active) VALUES (1, 1, 'payment', 1);
+            INSERT INTO funding_rejections (decision_id, part, transaction_id) VALUES (4, 'source', NULL);
+            INSERT INTO user_settings (user_id, scope, key, value, updated_at) VALUES
+                (1, 'all', 'fundingSeen', '{"1":5}', '${T1}'),
+                (2, 'all', 'other', '{}', '${T1}');
+        `);
+        indexesBefore = indexes();
+        applyMigration(db, fundingConfirmed);
+    });
+    afterEach(() => db.close());
+
+    it("keeps every decision, its members, rejections, indexes and counter, and confirms none", () => {
+        expect(db.prepare("SELECT id, made_by AS by, confirmed_by AS cBy, confirmed_at AS cAt FROM funding_decisions ORDER BY id").all()).toEqual([
+            { id: 1, by: "auto", cBy: null, cAt: null },
+            { id: 2, by: "auto", cBy: null, cAt: null },
+            { id: 3, by: "auto", cBy: null, cAt: null },
+            { id: 4, by: "user", cBy: null, cAt: null },
+        ]);
+        expect(indexes()).toEqual(indexesBefore);
+        expect(db.prepare("SELECT seq FROM sqlite_sequence WHERE name = 'funding_decisions'").get()).toEqual({ seq: 5 });
+        expect(db.prepare("SELECT COUNT(*) AS n FROM funding_decision_members").get()).toEqual({ n: 1 });
+        expect(db.prepare("SELECT COUNT(*) AS n FROM funding_rejections").get()).toEqual({ n: 1 });
+        expect(db.pragma("foreign_key_check")).toEqual([]);
+    });
+
+    it("drops the marks 'seen' and keeps other settings", () => {
+        expect(db.prepare("SELECT user_id AS user, key FROM user_settings ORDER BY user_id, key").all()).toEqual([{ user: 2, key: "other" }]);
+    });
+
+    it("lets only a decision of the matcher that is neither open nor at the start knowledge be confirmed, and needs the time", () => {
+        const confirm = (id: number) => () => db.prepare("UPDATE funding_decisions SET confirmed_by = 2, confirmed_at = ? WHERE id = ?").run(T1, id);
+        expect(confirm(1)).not.toThrow();
+        expect(confirm(2)).toThrow();
+        expect(confirm(3)).toThrow();
+        expect(confirm(4)).toThrow();
+        expect(() => db.exec("UPDATE funding_decisions SET confirmed_at = NULL WHERE id = 1")).toThrow();
+        db.exec("DELETE FROM users WHERE id = 2");
+        expect(db.prepare("SELECT confirmed_by AS by, confirmed_at AS at FROM funding_decisions WHERE id = 1").get()).toEqual({ by: null, at: T1 });
     });
 });

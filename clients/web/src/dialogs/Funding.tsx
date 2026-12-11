@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import { Check, GraduationCap, RotateCcw, Settings2, Undo2 } from "lucide-react";
+import { useRef, useState } from "react";
+import { Check, CheckCheck, GraduationCap, RotateCcw, Settings2, Undo2 } from "lucide-react";
 import { parseNeverCredit, routes, TXQUERY_MAX_LENGTH, type FundingCaseView, type FundingOverview, type FundingSettingsData, type FundingSource, type Transaction } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
-import { useAccounts, useAction, useFundingModel, useFundingOverview, useFundingSettings, useTransactions } from "../lib/queries";
+import { useAccounts, useAction, useFundingModel, useFundingOverview, useFundingSettings, useMe, useTransactions } from "../lib/queries";
 import { dateText, fmt, fmtSigned, plural, shownParty, shownPurpose } from "../lib/format";
-import { decidedText, featureName, featureValue, labelName, LEVEL_NAME, mixedText, percent, pointsText, SOURCE_NAME, STALE_TEXT } from "../lib/funding";
+import { confirmationText, decidedText, featureName, featureValue, labelName, LEVEL_NAME, mixedText, percent, pointsText, SOURCE_NAME, STALE_TEXT } from "../lib/funding";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
 import { useShowTx } from "../lib/useShowTx";
 import { useSuggest } from "../lib/useSuggest";
@@ -16,29 +16,20 @@ import { QueryHelp } from "../components/QueryHelp";
 import { SkeletonRows } from "../components/Skeleton";
 import { SuggestList } from "../components/SuggestList";
 
-type Tab = "open" | "assigned" | "start";
+type Tab = "confirm" | "open" | "assigned" | "start";
 type View = "cases" | "settings" | "model";
 
 const TOPICS = ["accounts", "transactions", "funding", "activity"] as const;
 
 /**
  * "Herkunft von Zahlungen" of an account: what the matcher decided, with why, and what it left
- * open; its settings and what it learnt. Opening it marks its decisions as seen: the marks "neu"
- * and "geändert" stay while it is open.
+ * open; its settings and what it learnt. What the matcher assigned stays "neu" or "geändert" until
+ * someone confirms it (plans/herkunft-bestaetigen.md); opening the dialog alone changes nothing.
  */
 export function FundingDialog({ accountId }: { accountId: number }) {
     const account = (useAccounts().data ?? []).find((a) => a.id === accountId);
     const overview = useFundingOverview(accountId);
     const [view, setView] = useState<View>("cases");
-    // What was new when the dialog opened; marking it seen clears it on the server at once
-    const [fresh, setFresh] = useState<Map<number, "new" | "changed"> | null>(null);
-    const marked = useRef(false);
-    useEffect(() => {
-        if (!overview.data || marked.current) return;
-        marked.current = true;
-        setFresh(new Map(overview.data.cases.flatMap((c) => (c.fresh ? [[c.decisionId, c.fresh] as const] : []))));
-        if (overview.data.cases.some((c) => c.fresh)) void call(routes.fundingSeen, { params: { id: accountId } }).catch(() => undefined);
-    }, [overview.data, accountId]);
     if (!account) return null;
 
     return (
@@ -50,7 +41,7 @@ export function FundingDialog({ accountId }: { accountId: number }) {
                     ) : overview.isError ? (
                         <Hint tone="bad">{errorText(overview.error)}</Hint>
                     ) : (
-                        <Cases data={overview.data} fresh={fresh ?? new Map()} />
+                        <Cases data={overview.data} />
                     ))}
                 {view === "settings" && <SettingsView accountId={accountId} onDone={() => setView("cases")} />}
                 {view === "model" && <ModelView accountId={accountId} />}
@@ -84,17 +75,27 @@ export function FundingDialog({ accountId }: { accountId: number }) {
     );
 }
 
-const TAB_NAME: Record<Tab, string> = { open: "Offen", assigned: "Zugeordnet", start: "Beim Startwissen" };
+const TAB_NAME: Record<Tab, string> = { confirm: "Zu bestätigen", open: "Offen", assigned: "Zugeordnet", start: "Beim Startwissen" };
 
-const tabOf = (c: FundingCaseView): Tab => (c.open || c.stale || c.overdue ? "open" : c.priorOnly ? "start" : "assigned");
+// Not confirmed yet comes first, so the tab counts what the hint at the account says
+const tabOf = (c: FundingCaseView): Tab => (c.fresh ? "confirm" : c.open || c.stale || c.overdue ? "open" : c.priorOnly ? "start" : "assigned");
 
-function Cases({ data, fresh }: { data: FundingOverview; fresh: ReadonlyMap<number, "new" | "changed"> }) {
-    const counts: Record<Tab, number> = { open: data.unpaired.length, assigned: 0, start: 0 };
+const confirmText = (n: number) => `${plural(n, "Zuordnung", "Zuordnungen")} bestätigt`;
+
+function Cases({ data }: { data: FundingOverview }) {
+    const action = useAction();
+    const counts: Record<Tab, number> = { confirm: 0, open: data.unpaired.length, assigned: 0, start: 0 };
     for (const c of data.cases) counts[tabOf(c)]++;
     const [picked, setPicked] = useState<Tab | null>(null);
-    const tab = picked ?? (counts.open ? "open" : "assigned");
+    // "Zu bestätigen" shows only while there is something to confirm
+    const tabs = (Object.keys(TAB_NAME) as Tab[]).filter((t) => t !== "confirm" || counts.confirm > 0);
+    const tab = picked && tabs.includes(picked) ? picked : counts.confirm ? "confirm" : counts.open ? "open" : "assigned";
     const byId = new Map(data.bookings.map((b) => [b.id, b]));
     const cases = data.cases.filter((c) => tabOf(c) === tab);
+    const confirmAll = () => {
+        const ids = cases.map((c) => c.decisionId);
+        void action.run(() => call(routes.confirmFunding, { body: { ids } }), { topics: [...TOPICS], ok: (r) => confirmText(r.confirmed) });
+    };
 
     return (
         <>
@@ -104,17 +105,25 @@ function Cases({ data, fresh }: { data: FundingOverview; fresh: ReadonlyMap<numb
                 Korrigieren kannst du in den Details eines Umsatzes; MBM lernt daraus.
             </p>
             <div className="seg rv-filter" role="group" aria-label="Fälle filtern">
-                {(Object.keys(TAB_NAME) as Tab[]).map((t) => (
+                {tabs.map((t) => (
                     <button key={t} type="button" aria-pressed={tab === t} onClick={() => setPicked(t)}>
                         {TAB_NAME[t]}
                         <b>{counts[t]}</b>
                     </button>
                 ))}
             </div>
+            {tab === "confirm" && (
+                <div className="fd-confirm">
+                    <p className="muted small">Der Zuordner hat diese Zahlungen ohne dich zugeordnet. Prüfe sie und bestätige, was stimmt; was nicht stimmt, korrigierst du in den Details des Umsatzes. Wer bestätigt, ist egal: bestätigt ist es für alle.</p>
+                    <Button className="btn-sm" icon={CheckCheck} busy={action.pending} onClick={confirmAll}>
+                        Alle bestätigen
+                    </Button>
+                </div>
+            )}
             <div className="fd-list">
                 {tab === "open" && data.unpaired.map((u) => <Unpaired key={`r${u.repaymentId}`} repayment={byId.get(u.repaymentId)} best={u.best} byId={byId} />)}
                 {cases.map((c) => (
-                    <CaseRow key={c.decisionId} c={c} byId={byId} fresh={fresh.get(c.decisionId)} />
+                    <CaseRow key={c.decisionId} c={c} byId={byId} />
                 ))}
                 {!cases.length && !(tab === "open" && data.unpaired.length) && (
                     <p className="muted fd-empty">{tab === "open" ? "Nichts offen." : tab === "assigned" ? "Noch keine Zuordnung über das Startwissen hinaus." : "Kein Fall beim Startwissen."}</p>
@@ -148,9 +157,11 @@ function TxLink({ t, children }: { t: Transaction | undefined; children?: React.
     );
 }
 
-function CaseRow({ c, byId, fresh }: { c: FundingCaseView; byId: ReadonlyMap<number, Transaction>; fresh?: "new" | "changed" }) {
+function CaseRow({ c, byId }: { c: FundingCaseView; byId: ReadonlyMap<number, Transaction> }) {
     const [why, setWhy] = useState(false);
     const action = useAction();
+    const me = useMe(true).data?.name;
+    const fresh = c.fresh;
     const main = byId.get(c.paymentId ?? c.refundIds[0] ?? -1);
     const repayment = c.repaymentId !== null ? byId.get(c.repaymentId) : undefined;
     const paidBy = c.paidBy !== null ? byId.get(c.paidBy) : undefined;
@@ -158,6 +169,7 @@ function CaseRow({ c, byId, fresh }: { c: FundingCaseView; byId: ReadonlyMap<num
     const source = c.source ?? "settled";
     const take = (s: FundingSource) =>
         void action.run(() => call(routes.setFundingSource, { params: { id: c.paymentId! }, body: { source: s } }), { topics: [...TOPICS], ok: `Herkunft „${SOURCE_NAME[s]}“ festgelegt` });
+    const confirm = () => void action.run(() => call(routes.confirmFunding, { body: { ids: [c.decisionId] } }), { topics: [...TOPICS], ok: "Zuordnung bestätigt" });
 
     return (
         <div className="fd-row">
@@ -194,7 +206,8 @@ function CaseRow({ c, byId, fresh }: { c: FundingCaseView; byId: ReadonlyMap<num
                 </span>
                 <span className="fd-source">
                     <b>{c.paymentId === null && c.repaymentId !== null && c.source === null ? "Rückzahlung ohne Kauf" : c.paymentId === null ? "Erstattung ohne Zahlung" : c.paidAmount !== null && main ? mixedText(main.amount, c.paidAmount) : SOURCE_NAME[source]}</b>
-                    <small>{decidedText(c, c.madeBy === "auto" ? c.probability : undefined)}</small>
+                    <small>{decidedText(c, c.madeBy === "auto" ? c.probability : undefined, { name: c.madeByName, me })}</small>
+                    {c.confirmation && <small>{confirmationText(c.confirmation, me)}</small>}
                 </span>
             </div>
             <div className="fd-tools">
@@ -202,6 +215,11 @@ function CaseRow({ c, byId, fresh }: { c: FundingCaseView; byId: ReadonlyMap<num
                     <button type="button" className="link" aria-expanded={why} onClick={() => setWhy(!why)}>
                         Warum?
                     </button>
+                )}
+                {fresh && (
+                    <Button className="btn-sm" icon={Check} busy={action.pending} onClick={confirm}>
+                        Bestätigen
+                    </Button>
                 )}
                 {c.open && c.paymentId !== null && c.source && (
                     <Button className="btn-sm" icon={Check} busy={action.pending} onClick={() => take(source)}>

@@ -15,9 +15,8 @@ import {
     type FundingSummary,
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
-import { nowIso } from "../db/database.js";
 import { badRequest } from "../errors.js";
-import { assess, decisionsOf, fundable, fundingExamples, fundingSettings, parse } from "./funding.js";
+import { assess, decisionsOf, fundable, fundingExamples, fundingSettings } from "./funding.js";
 import type { FundingDecision } from "./fundingstore.js";
 import { getTransactions } from "./transactions.js";
 
@@ -90,32 +89,15 @@ export function fundingSettingsData(db: Db, accountId: number): FundingSettingsD
     return { enabled, repaymentDays, refundDays, toleranceCents, waitDays, quietDays, assignLevel, levels, neverCreditQuery, creditFromGap };
 }
 
-/** user_settings key: per account, the last decision the user saw in the view (F9). */
-const SEEN_KEY = "fundingSeen";
-
-function seenOf(db: Db, userId: number): Record<string, number> {
-    const row = db.prepare("SELECT value FROM user_settings WHERE user_id = ? AND scope = 'all' AND key = ?").get(userId, SEEN_KEY) as { value: string } | undefined;
-    return row ? parse<Record<string, number>>(row.value, {}) : {};
-}
-
-/** The user looked at the decisions of the account: none is new any more. */
-export function markFundingSeen(db: Db, accountId: number, userId: number): void {
-    const last = (db.prepare("SELECT COALESCE(MAX(id), 0) AS id FROM funding_decisions WHERE account_id = ?").get(accountId) as { id: number }).id;
-    const seen = { ...seenOf(db, userId), [String(accountId)]: last };
-    db.prepare(
-        `INSERT INTO user_settings (user_id, scope, key, value, updated_at) VALUES (?, 'all', ?, ?, ?)
-         ON CONFLICT (user_id, scope, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-    ).run(userId, SEEN_KEY, JSON.stringify(seen), nowIso());
-}
-
 const bookingIds = (r: FundingDecision) => [...(r.paymentId !== null ? [r.paymentId] : []), ...r.refundIds, ...(r.repaymentId !== null ? [r.repaymentId] : [])];
 
 /**
- * Whether a decision of the matcher is new to the user: decided since they last opened the view,
- * beyond the start knowledge; "changed" where it took the place of an earlier decision of the matcher.
+ * Whether a decision of the matcher waits for someone to confirm it (plans/herkunft-bestaetigen.md):
+ * beyond the start knowledge, not open, not confirmed yet; "changed" where it took the place of an
+ * earlier decision of the matcher. Who confirms does not matter.
  */
-function freshOf(r: FundingDecision, rows: readonly FundingDecision[], seen: number): "new" | "changed" | null {
-    if (r.id <= seen || r.madeBy !== "auto" || r.priorOnly || r.open) return null;
+function freshOf(r: FundingDecision, rows: readonly FundingDecision[]): "new" | "changed" | null {
+    if (r.state !== "active" || r.madeBy !== "auto" || r.priorOnly || r.open || r.confirmedAt !== null) return null;
     const own = bookingIds(r);
     return rows.some((x) => x.id < r.id && x.state === "replaced" && x.madeBy === "auto" && bookingIds(x).some((id) => own.includes(id))) ? "changed" : "new";
 }
@@ -137,14 +119,13 @@ function overdueDecisions(db: Db, accountId: number, repaymentDays: number, toda
 }
 
 /** Accounts with decisions of the matcher, with what there is to look at, for the hint at the account. */
-export function fundingSummary(db: Db, userId: number, today = todayIso()): FundingSummary {
-    const seen = seenOf(db, userId);
+export function fundingSummary(db: Db, today = todayIso()): FundingSummary {
     const accounts = (db.prepare("SELECT DISTINCT account_id AS id FROM funding_decisions WHERE state = 'active'").all() as { id: number }[]).map((r) => r.id);
     const out: FundingSummary = [];
     for (const accountId of accounts) {
         const rows = decisionsOf(db, accountId);
         const active = rows.filter((r) => r.state === "active");
-        const fresh = active.map((r) => freshOf(r, rows, seen[String(accountId)] ?? 0));
+        const fresh = active.map((r) => freshOf(r, rows));
         const item = {
             accountId,
             fresh: fresh.filter((f) => f === "new").length,
@@ -159,11 +140,12 @@ export function fundingSummary(db: Db, userId: number, today = todayIso()): Fund
 }
 
 /** The view "Herkunft von Zahlungen": every active decision with why, and the repayments without a purchase. */
-export function fundingOverview(db: Db, accountId: number, userId: number, today = todayIso()): FundingOverview {
+export function fundingOverview(db: Db, accountId: number, today = todayIso()): FundingOverview {
     const settings = fundingSettings(db, accountId);
     const a = fundable(db, accountId) ? assess(db, accountId, today) : null;
     const rows = a?.rows ?? decisionsOf(db, accountId);
-    const seen = seenOf(db, userId)[String(accountId)] ?? 0;
+    const names = new Map((db.prepare("SELECT id, name FROM users").all() as { id: number; name: string }[]).map((u) => [u.id, u.name]));
+    const nameOf = (id: number | null) => (id !== null ? (names.get(id) ?? null) : null);
     const overdue = overdueDecisions(db, accountId, settings.repaymentDays, today);
     const caseOf = new Map<number, FundingCase>();
     a?.result.cases.forEach((c, i) => {
@@ -188,7 +170,9 @@ export function fundingOverview(db: Db, accountId: number, userId: number, today
                 open: r.open,
                 stale: r.stale,
                 priorOnly: r.priorOnly,
-                fresh: freshOf(r, rows, seen),
+                fresh: freshOf(r, rows),
+                madeByName: r.madeBy === "user" ? nameOf(r.userId) : null,
+                confirmation: r.confirmedAt !== null ? { by: nameOf(r.confirmedBy), at: r.confirmedAt } : null,
                 createdAt: r.createdAt,
                 points: r.madeBy === "user" ? [] : (c?.points ?? []),
                 repaymentPoints: repayment?.points ?? [],

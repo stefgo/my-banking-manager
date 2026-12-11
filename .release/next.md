@@ -25,6 +25,16 @@ Nothing inside an HTML comment is published.
 
 ### Geändert
 
+- **Herkunft von Zahlungen bestätigen:** Was der Zuordner ohne dich zugeordnet hat, bleibt „neu“ oder
+  „geändert“, bis es jemand bestätigt. Das Fenster **Herkunft von Zahlungen** zeigt diese Fälle im neuen
+  Reiter **Zu bestätigen**, mit „Bestätigen“ je Fall und „Alle bestätigen“. Bestätigt ist für alle Benutzer,
+  egal wer bestätigt hat. Am Fall steht, wer ihn bestätigt hat und wann, bei eigenen Festlegungen, wer sie
+  getroffen hat. Eine bestätigte Zuordnung zählt beim Lernen wie eine eigene. Bisher verschwand „neu“
+  schon beim Öffnen des Fensters, und zwar nur für dich. Nach dem Update stehen alle bisherigen
+  automatischen Zuordnungen einmal unter **Zu bestätigen**.
+- **„Abrufen“ nur mit eigener Anmeldung:** Der Kopf der Umsätze zeigt „Abrufen“ nur noch, wenn du für das Konto
+  eine nutzbare eigene Bank-Anmeldung hast; bei einer Gruppe oder Auswahl, wenn mindestens ein Konto darin so
+  abrufbar ist. Bisher erschien der Button auch ohne Anmeldung und führte nur zu einem Hinweis.
 - **Mehr im Protokoll:** Unter **Einstellungen → Protokoll** steht jetzt jedes Löschen, auch von Regeln,
   Kontogruppen, Importformaten, gespeicherten Empfängern und Einträgen im Verlauf der Überweisungen. Dazu
   kommen Umsätze, die du von Hand anlegst oder änderst, eigene Texte am Umsatz und von Hand zugewiesene
@@ -80,8 +90,7 @@ Nothing inside an HTML comment is published.
 - **Knöpfe in Fenstern:** Alle Fenster ordnen ihre Knöpfe gleich: „Zurück“ und Nebenaktionen links,
   „Abbrechen“ und der Hauptknopf rechts, der Hauptknopf zuletzt. Die Schrittanzeige steht immer mittig.
 - **Einstellungen:** Die Bereiche stehen links in drei Gruppen: Daten, Ich und Verwaltung; in schmalen
-  Fenstern und auf dem Handy wählst du sie oben unter „Bereich“. Die Seitenleiste hat unten einen festen
-  Eintrag **Einstellungen** (Kürzel G E), die schmale Symbolspalte ein Zahnrad. Unter **Konten** ruft je ein
+  Fenstern und auf dem Handy wählst du sie oben unter „Bereich“. Unter **Konten** ruft je ein
   Symbol den ganzen Bankzugang, ein einzelnes Konto oder die Kontenliste der Bank ab. Die übrigen Aktionen
   liegen im „…“-Menü des Bankzugangs (PIN ändern, Neu einrichten, Freigaben, Anmeldung oder Bankzugang
   entfernen) und jedes Kontos; die Knopfleiste unten entfällt. Sichtbare Knöpfe erscheinen nur, wenn etwas zu
@@ -107,6 +116,11 @@ Nothing inside an HTML comment is published.
 
 ### Behoben
 
+- **Gewählte Zeile unter Aufträge und Überweisen:** Ein gewählter Auftrag oder ein gewählter Eintrag im Verlauf
+  der Überweisungen trug einen blauen Rahmen. Jetzt sieht die Auswahl aus wie bei den Umsätzen: nur farbig
+  hinterlegt. Mit der Tastatur zeigt eine feine Linie, wo du gerade bist.
+- **Auswahl des Kontos unter Überweisen:** Hatte die Auswahl des Auftraggeberkontos den Fokus, lag über
+  ihrem farbigen Rand noch ein zweiter blauer Rahmen. Jetzt zeigt sie den Fokus wie die anderen Felder.
 - **Fokus nach dem Schließen eines Fensters:** Schließt du die Suche (⌘K), die Tastenkürzel oder ein anderes
   Fenster, steht der Fokus wieder dort, von wo aus du es geöffnet hast, etwa auf dem Suchfeld oder dem
   „…“-Knopf. Bisher sprang er an den Anfang der Seite, und mit der Tastatur musstest du neu hinnavigieren.

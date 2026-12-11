@@ -12,17 +12,14 @@ import * as fundingCases from "../usecases/funding.js";
 const OK = { ok: true } as const;
 
 export function registerFundingRoutes(app: FastifyInstance, ctx: AppContext): void {
-    handle(app, ctx, routes.fundingSummary, ({ db, session }) => fundingview.fundingSummary(db, session.userId));
+    handle(app, ctx, routes.fundingSummary, ({ db }) => fundingview.fundingSummary(db));
 
-    handle(app, ctx, routes.funding, ({ db, session, params }) => {
+    handle(app, ctx, routes.funding, ({ db, params }) => {
         accounts.requireAccount(db, params.id);
-        return fundingview.fundingOverview(db, params.id, session.userId);
+        return fundingview.fundingOverview(db, params.id);
     });
 
-    handle(app, ctx, routes.fundingSeen, ({ change, session, params }) => {
-        change((c) => fundingCases.markSeen(c, params.id, session.userId));
-        return OK;
-    });
+    handle(app, ctx, routes.confirmFunding, ({ change, body }) => change((c) => fundingCases.confirm(c, body.ids)));
 
     handle(app, ctx, routes.setFundingSource, ({ change, params, body }) => {
         change((c) => fundingCases.setSource(c, params.id, body.source, body.counterId));

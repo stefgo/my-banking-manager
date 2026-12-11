@@ -136,6 +136,8 @@ export function fundingExamples(rows: readonly FundingDecision[], today: string,
         if (!r.learn) continue;
         const f = parse<Features>(r.features, {});
         if (r.state === "active" && r.madeBy === "user" && r.source !== null) add(f, r.source, 1);
+        // A confirmed decision counts like the user's own (plans/herkunft-bestaetigen.md, E2)
+        else if (r.state === "active" && r.madeBy === "auto" && r.confirmedAt !== null && !r.priorOnly && !r.open && r.source !== null) add(f, r.source, 1);
         else if (r.state === "active" && r.madeBy === "auto" && !r.priorOnly && !r.open && !r.stale && r.source !== null && r.createdAt < quietBefore) add(f, r.source, QUIET_WEIGHT);
         else if (r.state === "rejected") {
             // What the user threw out: a pairing becomes a counterexample (an origin has none, the new one is the example)

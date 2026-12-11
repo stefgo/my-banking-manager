@@ -281,8 +281,6 @@ body.resizing { cursor: col-resize; user-select: none; }
 .drop-before::before { content: ""; position: absolute; left: 6px; right: 6px; top: -1px; height: 2px; border-radius: var(--r-mark); background: var(--iris); }
 .move-anchor { display: inline-block; width: 0; height: 0; }
 .sb-foot { display: flex; align-items: center; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
-.sb-settings { padding-top: 10px; border-top: 1px solid var(--line-soft); }
-.sb-settings + .sb-foot { border-top: 0; padding-top: 4px; }
 /*
  * Low windows: logo, search, navigation and foot would leave the trees no room. Then the whole
  * sidebar scrolls as one and the foot stays at the bottom; the symbol column scrolls as well.
@@ -451,6 +449,9 @@ button.av:hover { box-shadow: inset 0 0 0 1px var(--c); }
 .up { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 6px 8px; border-radius: var(--r-md); border: 0; background: transparent; text-align: left; width: 100%; }
 .up:hover { background: var(--surface-2); }
 .up.sel { background: var(--iris-soft); }
+/* Keyboard focus like the transaction rows (.tx.focus): a thin inner line, no blue frame around the selection */
+.up:focus-visible { outline: none; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.up.sel:focus-visible { background: var(--iris-soft); }
 .up.ended { opacity: 0.6; }
 .up-main { min-width: 0; }
 .up small > span { overflow: hidden; text-overflow: ellipsis; }
@@ -1070,6 +1071,9 @@ a.mini { text-decoration: none; }
 .d-list dd .fd-line, .d-list dd .fd-links { flex-basis: 100%; }
 .fd-links { display: flex; gap: 4px 14px; flex-wrap: wrap; font-size: var(--fs-2); }
 .fd-list { display: grid; gap: 6px; }
+/* "Zu bestätigen": what the tab is for, and "Alle bestätigen" beside it */
+.fd-confirm { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.fd-confirm p { flex: 1 1 280px; margin: 0; }
 .fd-row { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--r-md); border: 1px solid var(--line-soft); }
 .fd-head { display: flex; justify-content: space-between; align-items: start; gap: 6px 16px; }
 .fd-main, .fd-source { display: grid; gap: 2px; min-width: 0; }
@@ -1846,7 +1850,9 @@ label.bank-item input[type="checkbox"] { width: 16px; height: 16px; accent-color
 .from-one { color: var(--muted); cursor: default; }
 .from-pick { width: 100%; cursor: pointer; }
 .from-pick > .ic:last-child { margin-left: auto; flex: none; }
-.from-pick:focus-visible, .from-pick[aria-expanded="true"] { border-color: var(--iris); box-shadow: 0 0 0 3px var(--iris-soft); }
+/* Like the other fields (.inp): border and halo only, without the global outline on top */
+.from-pick:focus-visible { outline: none; }
+.from-pick:focus-visible, .from-pick[aria-expanded="true"] { border-color: var(--iris); box-shadow: 0 0 0 4px var(--iris-soft); }
 .from-pick[aria-invalid="true"] { border-color: var(--neg); }
 .rem-lines { display: grid; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-2); overflow: hidden; transition: border-color 0.15s, box-shadow 0.15s; }
 .rem-lines:focus-within { border-color: var(--iris); box-shadow: 0 0 0 4px var(--iris-soft); }
