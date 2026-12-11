@@ -90,8 +90,7 @@ Nothing inside an HTML comment is published.
 - **Knöpfe in Fenstern:** Alle Fenster ordnen ihre Knöpfe gleich: „Zurück“ und Nebenaktionen links,
   „Abbrechen“ und der Hauptknopf rechts, der Hauptknopf zuletzt. Die Schrittanzeige steht immer mittig.
 - **Einstellungen:** Die Bereiche stehen links in drei Gruppen: Daten, Ich und Verwaltung; in schmalen
-  Fenstern und auf dem Handy wählst du sie oben unter „Bereich“. Die Seitenleiste hat unten einen festen
-  Eintrag **Einstellungen** (Kürzel G E), die schmale Symbolspalte ein Zahnrad. Unter **Konten** ruft je ein
+  Fenstern und auf dem Handy wählst du sie oben unter „Bereich“. Unter **Konten** ruft je ein
   Symbol den ganzen Bankzugang, ein einzelnes Konto oder die Kontenliste der Bank ab. Die übrigen Aktionen
   liegen im „…“-Menü des Bankzugangs (PIN ändern, Neu einrichten, Freigaben, Anmeldung oder Bankzugang
   entfernen) und jedes Kontos; die Knopfleiste unten entfällt. Sichtbare Knöpfe erscheinen nur, wenn etwas zu
