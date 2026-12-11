@@ -451,6 +451,9 @@ button.av:hover { box-shadow: inset 0 0 0 1px var(--c); }
 .up { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 6px 8px; border-radius: var(--r-md); border: 0; background: transparent; text-align: left; width: 100%; }
 .up:hover { background: var(--surface-2); }
 .up.sel { background: var(--iris-soft); }
+/* Keyboard focus like the transaction rows (.tx.focus): a thin inner line, no blue frame around the selection */
+.up:focus-visible { outline: none; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.up.sel:focus-visible { background: var(--iris-soft); }
 .up.ended { opacity: 0.6; }
 .up-main { min-width: 0; }
 .up small > span { overflow: hidden; text-overflow: ellipsis; }
