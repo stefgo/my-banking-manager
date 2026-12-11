@@ -45,8 +45,10 @@ Nothing inside an HTML comment is published.
 
 - **Echtzeit als Ausführung:** Unter **Überweisen** steht die Echtzeitüberweisung jetzt als eigene Wahl
   „Echtzeit“ neben „Sofort“, „Am Datum“ und „Regelmäßig“, statt als Schalter darunter.
-- **Überweisungsformular:** Empfänger, IBAN, Betrag und Verwendungszweck stehen in Festbreitenschrift,
-  die Zeilen des Verwendungszwecks liegen enger beieinander.
+- **Überweisungsformular:** Die IBAN steht in Festbreitenschrift, Empfänger, Betrag und Verwendungszweck
+  in normaler Schrift; die Zeilen des Verwendungszwecks liegen enger beieinander. Unter der Wahl der
+  Ausführung sagt ein Satz, was sie bedeutet, etwa bei „Sofort“: meist am nächsten Bankarbeitstag beim
+  Empfänger.
 - **Sperren räumt den Speicher auf:** Sperrt sich MBM, verwirft es jetzt auch die zuletzt bei der Bank
   abgerufene Kontoliste, wartende Freigaben beim Einrichten eines Zugangs und die Liste der Abrufe.
   Ein Abruf, der gerade auf eine TAN wartet, wird abgebrochen. Nach dem Entsperren rufst du die Konten
@@ -73,6 +75,26 @@ Nothing inside an HTML comment is published.
   noch für das laufende Jahr, sonst mit Jahr.
 - **Details:** Die Beschriftungen in den Details eines Umsatzes, einer Überweisung oder eines Auftrags
   nehmen nur so viel Breite wie nötig; die IBAN bricht nicht mehr um.
+- **Seitenköpfe:** Überweisen, Aufträge, Einstellungen, Import und die übrigen Seiten beginnen mit einem
+  schmalen Kopf als Karte: Symbol, Titel und rechts die Aktionen der Seite.
+- **Knöpfe in Fenstern:** Alle Fenster ordnen ihre Knöpfe gleich: „Zurück“ und Nebenaktionen links,
+  „Abbrechen“ und der Hauptknopf rechts, der Hauptknopf zuletzt. Die Schrittanzeige steht immer mittig.
+- **Einstellungen:** Die Reiter sind ein Umschalter wie an anderen Stellen. Unter **Konten** ruft je ein
+  Symbol den ganzen Bankzugang, ein einzelnes Konto oder die Kontenliste der Bank ab. Die übrigen Aktionen
+  liegen im „…“-Menü des Bankzugangs (PIN ändern, Neu einrichten, Freigaben, Anmeldung oder Bankzugang
+  entfernen) und jedes Kontos; die Knopfleiste unten entfällt. Sichtbare Knöpfe erscheinen nur, wenn etwas zu
+  tun ist, etwa „Freigabe erneuern“. „Konten abrufen“ heißt jetzt „Kontenliste abrufen“.
+- **Details eines Umsatzes:** Neben „Bearbeiten“ sammelt „Weitere“ die übrigen Aktionen: Regel daraus
+  machen, Überweisen, Gegenbuchung, Verknüpfen, Herkunft festlegen, als neu oder gelesen markieren, Kopieren
+  und Löschen.
+- **Beschriftungen:** Filter ohne Wahl heißen „Kategorie: alle“, „Auswertung: alle“, „Richtung: alle“ und
+  „Zeitraum: alle“. Die Karte „Dieser Monat“ der Übersicht verweist mit „Umsätze des Monats“ auf ihre
+  Umsätze.
+- **Verlauf beim Überweisen nach Tagen:** Der Verlauf steht in Tagesgruppen wie die Umsätze („Heute“,
+  „Gestern“, „Mittwoch, 18. November“), ohne Datumskachel. Die Kachel bleibt bei Terminen in der Zukunft,
+  unter **Aufträge** und auf der Karte „Demnächst“.
+- **Verlaufskurve:** Die Linie am heutigen Tag heißt „Heute“, die Fläche der Prognose ist blasser als die des
+  Verlaufs.
 
 ### Behoben
 

@@ -9,6 +9,14 @@ export const PERIOD_LABELS: Record<Period, string> = {
     "90": "Letzte 90 Tage",
 };
 
+/** The link of a card to its bookings: says what opens. */
+export const PERIOD_LINKS: Record<Period, string> = {
+    month: "Umsätze des Monats",
+    lastMonth: "Umsätze des Monats",
+    "30": "Umsätze der 30 Tage",
+    "90": "Umsätze der 90 Tage",
+};
+
 /** A card's period as the range filter of the transaction list. */
 export const PERIOD_RANGES: Record<Period, TxRange> = { month: "month", lastMonth: "last", "30": "30", "90": "90" };
 

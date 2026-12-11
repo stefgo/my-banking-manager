@@ -5,7 +5,7 @@ import { ApiFailure, call } from "../../lib/api";
 import { PASSWORD_HINT, passwordProblem, showSecretError } from "../../lib/accessForm";
 import { codeProblem, fieldProps, focusFirstError, type FieldErrors } from "../../lib/fields";
 import { useAction } from "../../lib/queries";
-import { Button, Modal } from "../../components/common";
+import { Button, Modal, ModalFooter } from "../../components/common";
 import { CodeInput, Field } from "../../components/form";
 import { QrCode } from "../../components/QrCode";
 
@@ -50,10 +50,10 @@ export function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
                 </Field>
                 <CodeInput id="pw-code" label="Dein Code aus der Authenticator-App" value={code} onChange={setCode} error={errors["pw-code"]} autoFocus={false} />
                 <p className="hint">Deine Bankzugänge bleiben erhalten. Deine anderen Sitzungen werden beendet.</p>
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={onClose}>Abbrechen</button>
                     <Button className="btn-primary" type="submit" busy={action.pending} icon={Check} iconSize={14}>Passwort ändern</Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );
@@ -126,10 +126,10 @@ function TotpProofForm({ onStarted, onClose }: { onStarted: (setup: TotpSetup) =
                 <KeyRound size={14} aria-hidden="true" />
                 {withKey ? "Doch mit dem Code bestätigen" : "Telefon nicht zur Hand? Mit Wiederherstellungsschlüssel"}
             </button>
-            <div className="actions">
+            <ModalFooter>
                 <button type="button" className="btn btn-ghost" onClick={onClose}>Abbrechen</button>
                 <Button className="btn-primary" type="submit" busy={action.pending}>Weiter</Button>
-            </div>
+            </ModalFooter>
         </form>
     );
 }
@@ -165,10 +165,10 @@ function TotpScanForm({ setup, onExpired, onClose }: { setup: TotpSetup; onExpir
                 <p className="secret">{setup.secret.replace(/(.{4})/g, "$1 ").trim()}</p>
             </div>
             <CodeInput id="tc-new" label="Code aus der neuen App" value={code} onChange={setCode} error={errors["tc-new"]} />
-            <div className="actions">
+            <ModalFooter>
                 <button type="button" className="btn btn-ghost" onClick={onClose}>Abbrechen</button>
                 <Button className="btn-primary" type="submit" busy={action.pending} icon={Check} iconSize={14}>Neuen Authenticator bestätigen</Button>
-            </div>
+            </ModalFooter>
         </form>
     );
 }
@@ -202,10 +202,10 @@ export function ResetPasswordDialog({ user, onClose }: { user: { id: number; nam
                     <input className="inp" type="password" autoComplete="new-password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} {...fieldProps("sp-pw", errors["sp-pw"], true)} />
                 </Field>
                 <CodeInput id="sp-code" label="Dein Code aus der Authenticator-App" value={code} onChange={setCode} error={errors["sp-code"]} autoFocus={false} />
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={onClose}>Abbrechen</button>
                     <Button className="btn-danger" type="submit" busy={action.pending}>Zurücksetzen</Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );

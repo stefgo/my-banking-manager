@@ -135,7 +135,9 @@ const SHOTS: Shot[] = [
         prepare: async (page) => {
             // A payment without a debit anywhere: its money came from another source
             await page.getByText("Spielwerkstatt Holzwurm", { exact: true }).first().click();
-            await page.getByRole("button", { name: "Herkunft festlegen …" }).click();
+            // In the details the action sits in "Weitere"
+            await page.locator(".d-actions").getByRole("button", { name: "Weitere" }).click();
+            await page.getByRole("menuitem", { name: "Herkunft festlegen …" }).click();
             const dialog = page.getByRole("dialog", { name: "Herkunft festlegen" });
             await dialog.getByRole("radio", { name: /^Andere Quelle/ }).click();
         },

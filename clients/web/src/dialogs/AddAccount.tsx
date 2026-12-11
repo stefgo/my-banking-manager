@@ -7,7 +7,7 @@ import { useAccounts, useAction } from "../lib/queries";
 import { fieldProps, focusFirstError, hasErrors, type FieldErrors } from "../lib/fields";
 import { ui } from "../lib/ui";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
-import { Modal, Button } from "../components/common";
+import { Button, Modal, ModalFooter } from "../components/common";
 import { Field } from "../components/form";
 import { Picker, PickerButton } from "../components/pickers";
 import { Ic, Sym } from "../components/icons";
@@ -113,12 +113,12 @@ export function AddAccountDialog({ offline = false }: { offline?: boolean }) {
                     />
                 </Field>
                 <p className="hint"><Ic icon={Info} size={14} />Symbol und Farbe änderst du danach über das Symbol im Kopfbereich.</p>
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={() => setType(null)}>Zurück</button>
                     <Button className="btn-primary" type="submit" busy={action.pending} icon={Check}>
                         Offline-Konto anlegen
                     </Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );
@@ -157,12 +157,12 @@ export function OpeningBalanceDialog({ accountId }: { accountId: number }) {
                         <span className="cur">€</span>
                     </div>
                 </Field>
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>Abbrechen</button>
                     <Button className="btn-primary" type="submit" busy={action.pending} icon={Check}>
                         Speichern
                     </Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );

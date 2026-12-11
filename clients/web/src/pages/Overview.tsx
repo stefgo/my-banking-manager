@@ -23,7 +23,7 @@ import { TxList } from "../components/TxList";
 import { SkeletonCard, SkeletonRows } from "../components/Skeleton";
 import { MenuButton } from "../components/menu";
 import type { MenuEntry } from "../lib/menus";
-import { PERIOD_LABELS, PERIOD_RANGES, periodBounds, type Period } from "./overview/period";
+import { PERIOD_LABELS, PERIOD_LINKS, PERIOD_RANGES, periodBounds, type Period } from "./overview/period";
 import { dragSize, FULL_GRID_QUERY, pxToRows, rowsToPx, sizeLabel, spanOfSix, unitSpan } from "./overview/grid";
 import { Tip } from "../components/Tip";
 
@@ -542,7 +542,7 @@ function CashflowCard({ card }: { card: Card }) {
                 title={PERIOD_LABELS[cfg.period]}
                 extra={
                     <button className="link" onClick={() => show()}>
-                        Umsätze <Ic icon={ChevronRight} size={14} />
+                        {PERIOD_LINKS[cfg.period]} <Ic icon={ChevronRight} size={14} />
                     </button>
                 }
             />

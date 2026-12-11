@@ -120,7 +120,10 @@ export function PickerButton({ icon, set = false, className = "", children, ...r
     );
 }
 
-/** A short fixed list in a dropdown menu; the trigger shows the current choice. */
+/**
+ * A short fixed list in a dropdown menu; the trigger shows the current choice, or "<label>: alle"
+ * while nothing is chosen (the first option then stays as it is in the list).
+ */
 export function Choice<T extends string>({
     icon,
     label,
@@ -134,18 +137,19 @@ export function Choice<T extends string>({
     label: string;
     options: { value: T; label: string }[];
     value: T;
-    /** Highlights the trigger like an active filter. */
+    /** Highlights the trigger like an active filter; unset, the trigger reads "<label>: alle". */
     set?: boolean;
     /** Text of the trigger instead of the label of the current option. */
     display?: string;
     onPick: (value: T) => void;
 }) {
-    const current = display ?? options.find((o) => o.value === value)?.label ?? "";
+    const current = display ?? (set ? (options.find((o) => o.value === value)?.label ?? "") : null);
+    const text = current ?? `${label}: alle`;
     return (
         <DropdownMenu.Root modal={false}>
-            <DropdownMenu.Trigger className={`picker-btn ${set ? "set" : ""}`} aria-label={`${label}: ${current}`}>
+            <DropdownMenu.Trigger className={`picker-btn ${set ? "set" : ""}`} aria-label={current === null ? text : `${label}: ${current}`}>
                 <Ic icon={icon} size={15} />
-                {current}
+                {text}
                 <Ic icon={ChevronDown} size={14} />
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>

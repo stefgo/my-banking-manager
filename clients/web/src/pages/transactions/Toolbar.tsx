@@ -8,7 +8,7 @@ import { withDateRange, withoutDate } from "../../lib/dateQuery";
 import { fieldProps, focusFirstError, type FieldErrors } from "../../lib/fields";
 import { catList, catParam, RANGE_LABELS, type TxSearch } from "../../lib/search";
 import { useSuggest } from "../../lib/useSuggest";
-import { Button, Kbd, Modal } from "../../components/common";
+import { Button, Kbd, Modal, ModalFooter } from "../../components/common";
 import { Field } from "../../components/form";
 import { Ic } from "../../components/icons";
 import { Choice, Picker, PickerButton } from "../../components/pickers";
@@ -208,11 +208,11 @@ function catNames(list: string[], nameOf: (v: string) => string, max: number): s
     return list.length > max ? `${list.length} Kategorien` : list.map(nameOf).join(", ");
 }
 
-/** Several categories at once; "Alle Kategorien" clears the choice, any other item toggles. */
+/** Several categories at once; "Alle Kategorien" clears the choice (the trigger then reads "Kategorie: alle"), any other item toggles. */
 function CategoryFilter({ value, onChange }: { value: string; onChange: (cat: string | undefined) => void }) {
     const items = useCategoryItems({ all: true, none: true });
     const list = catList(value);
-    const label = list.length ? catNames(list, (v) => items.find((x) => x.value === v)?.label ?? "?", 1) : "Alle Kategorien";
+    const label = list.length ? catNames(list, (v) => items.find((x) => x.value === v)?.label ?? "?", 1) : "Kategorie: alle";
     const toggle = (v: string) => onChange(v === "all" ? undefined : catParam(list.includes(v) ? list.filter((x) => x !== v) : [...list, v]));
     return (
         <Picker
@@ -272,10 +272,10 @@ function CustomRangeDialog({ initial, onApply, onClose }: { initial?: { from: st
                     </Field>
                 </div>
                 <p className="hint">Beide Tage zählen mit. Der Zeitraum steht danach als Bedingung im Suchfeld.</p>
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={onClose}>Abbrechen</button>
                     <Button className="btn-primary" type="submit" icon={Check}>Übernehmen</Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );

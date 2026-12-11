@@ -22,7 +22,7 @@ import {
 } from "../lib/info";
 import { hintId } from "../lib/fields";
 import { ui } from "../lib/ui";
-import { Button, Modal } from "../components/common";
+import { Button, Modal, ModalFooter } from "../components/common";
 import { Field } from "../components/form";
 import { Ic } from "../components/icons";
 import { Tip } from "../components/Tip";
@@ -257,14 +257,14 @@ function InfoForm({ target, id, name, info, others }: { target: InfoTarget; id: 
                         onChange={(e) => setNotes(e.target.value)}
                     />
                 </Field>
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>
                         Abbrechen
                     </button>
                     <Button className="btn-primary" type="submit" busy={action.pending} icon={Check}>
                         Speichern
                     </Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );

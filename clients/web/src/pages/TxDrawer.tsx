@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Dialog as RDialog } from "radix-ui";
-import { ArrowLeftRight, Ban, CheckCheck, CircleDot, Copy, Link2, Pencil, RotateCcw, Route, Send, Tag, Trash2, Undo2, Unlink, Wand2, X } from "lucide-react";
+import { Ban, Copy, MoreHorizontal, Pencil, RotateCcw, Tag, Trash2, Undo2, Unlink, Wand2, X } from "lucide-react";
 import { groupIban, isAutoLinked, isAutoSettled, madeInMbm, quoteTxQueryValue, returnReasonText, routes, settlementOf, type RuleEdit } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useGroups, useRules, useSettings, useTransferAccounts, useTxById } from "../lib/queries";
@@ -19,6 +19,8 @@ import { useConnections } from "../lib/bank";
 import { declinedText, declinedTitle, REFUND_TITLE, refundText } from "../lib/declined";
 import { INSPECTOR_QUERY, useMedia } from "../lib/media";
 import { Button } from "../components/common";
+import { MenuButton } from "../components/menu";
+import { deletedTxEntries, txMoreEntries } from "../lib/menus";
 import { CatTile, Ic, Sym } from "../components/icons";
 import { Picker, PickerButton } from "../components/pickers";
 import { useCategoryItems } from "../components/pickItems";
@@ -91,6 +93,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
     const purpose = shownPurpose(tx);
     const name = party || purpose || "Umsatz";
     const by = tx.categorySource === "auto" ? "automatisch erkannt" : tx.categorySource === "manual" ? "von Hand zugeordnet" : "";
+    const copy = () => copyText(`${dateText(tx.bookingDate)}; ${name}; ${purpose}; ${fmtSigned(tx.amount)}`);
     const makeRule = () => {
         const edits: RuleEdit[] = [];
         if (tx.edits.counterparty?.value) edits.push({ op: "set", field: "counterparty", value: escapeTemplate(tx.edits.counterparty.value) });
@@ -425,95 +428,60 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                     <div className="d-actions">
                         {tx.deletedAt ? (
                             <>
-                                <Button
-                                    icon={RotateCcw}
-                                    iconSize={16}
-                                    busy={action.pending}
-                                    onClick={() => void restoreTx(tx, action)}
-                                >
+                                <Button icon={RotateCcw} iconSize={16} busy={action.pending} onClick={() => void restoreTx(tx, action)}>
                                     Wiederherstellen
                                 </Button>
-                                {canPurge(tx) && (
-                                    <button className="btn btn-ghost btn-danger" disabled={action.pending} onClick={() => confirmPurge(tx, action)}>
-                                        <Ic icon={Trash2} size={16} />
-                                        Endgültig löschen
-                                    </button>
-                                )}
+                                <MenuButton className="btn" items={deletedTxEntries({ copy, ...(canPurge(tx) ? { purge: () => confirmPurge(tx, action) } : {}) })}>
+                                    <Ic icon={MoreHorizontal} size={16} />
+                                    Weitere
+                                </MenuButton>
                             </>
                         ) : (
                             <>
-                                {canTransfer && tx.counterpartyIban && (
-                                    <button
-                                        className="btn"
-                                        onClick={() => {
-                                            ui.openTx(null);
-                                            startTransfer({ payeeName: tx.counterpartyName, payeeIban: tx.counterpartyIban!, ...(tx.amount < 0 ? { amount: -tx.amount, remittance: tx.remittance.slice(0, 140) } : {}) });
-                                        }}
-                                    >
-                                        <Ic icon={Send} size={16} />
-                                        Überweisen an …
-                                    </button>
-                                )}
                                 <button className="btn" onClick={() => ui.open({ kind: "booking", txId: tx.id })}>
                                     <Ic icon={Pencil} size={16} />
                                     Bearbeiten
                                 </button>
-                                {!!bankParty && (
-                                    <button className="btn" onClick={makeRule}>
-                                        <Ic icon={Wand2} size={16} />
-                                        Daraus eine Regel machen
-                                    </button>
-                                )}
-                                {targets.length > 0 && (
-                                    <button className="btn" onClick={() => ui.open({ kind: "counterBooking", txId: tx.id })}>
-                                        <Ic icon={Link2} size={16} />
-                                        Gegenbuchung anlegen …
-                                    </button>
-                                )}
-                                {!tx.funding && canSetSource(tx, account) && (
-                                    <button className="btn" onClick={() => ui.open({ kind: "fundingSource", txIds: [tx.id] })}>
-                                        <Ic icon={Route} size={16} />
-                                        Herkunft festlegen …
-                                    </button>
-                                )}
-                                {isLinkable(tx) && (
-                                    <button className="btn" onClick={() => ui.open({ kind: "linkCounter", txId: tx.id })}>
-                                        <Ic icon={ArrowLeftRight} size={16} />
-                                        Mit Umsatz verknüpfen …
-                                    </button>
-                                )}
-                                <button
-                                    className="btn btn-ghost btn-danger"
-                                    onClick={() =>
-                                        ui.confirm({
-                                            title: `${madeInMbm(tx.source) ? "Buchung" : "Umsatz"} „${name}“ löschen?`,
-                                            text: deleteText(tx),
-                                            confirm: "Löschen",
-                                            danger: true,
-                                            onConfirm: async () => {
-                                                const ok = await action.succeeds(() => call(routes.deleteTransaction, { params: { id: tx.id } }), {
-                                                    topics: ["accounts", "transactions", "categories", "unread"],
-                                                    ok: madeInMbm(tx.source) ? "Buchung gelöscht" : "Umsatz gelöscht",
-                                                });
-                                                if (ok) close();
-                                                return ok;
-                                            },
-                                        })
-                                    }
+                                <MenuButton
+                                    className="btn"
+                                    items={txMoreEntries({
+                                        ...(bankParty ? { rule: makeRule } : {}),
+                                        ...(canTransfer && tx.counterpartyIban
+                                            ? {
+                                                  transfer: () => {
+                                                      ui.openTx(null);
+                                                      startTransfer({ payeeName: tx.counterpartyName, payeeIban: tx.counterpartyIban!, ...(tx.amount < 0 ? { amount: -tx.amount, remittance: tx.remittance.slice(0, 140) } : {}) });
+                                                  },
+                                              }
+                                            : {}),
+                                        ...(targets.length > 0 ? { counter: () => ui.open({ kind: "counterBooking", txId: tx.id }) } : {}),
+                                        ...(isLinkable(tx) ? { link: () => ui.open({ kind: "linkCounter", txId: tx.id }) } : {}),
+                                        ...(!tx.funding && canSetSource(tx, account) ? { source: () => ui.open({ kind: "fundingSource", txIds: [tx.id] }) } : {}),
+                                        unread: tx.unread,
+                                        toggleUnread: () => void markTxs([tx], !tx.unread),
+                                        copy,
+                                        remove: () =>
+                                            ui.confirm({
+                                                title: `${madeInMbm(tx.source) ? "Buchung" : "Umsatz"} „${name}“ löschen?`,
+                                                text: deleteText(tx),
+                                                confirm: "Löschen",
+                                                danger: true,
+                                                onConfirm: async () => {
+                                                    const ok = await action.succeeds(() => call(routes.deleteTransaction, { params: { id: tx.id } }), {
+                                                        topics: ["accounts", "transactions", "categories", "unread"],
+                                                        ok: madeInMbm(tx.source) ? "Buchung gelöscht" : "Umsatz gelöscht",
+                                                    });
+                                                    if (ok) close();
+                                                    return ok;
+                                                },
+                                            }),
+                                    })}
                                 >
-                                    <Ic icon={Trash2} size={16} />
-                                    Löschen
-                                </button>
-                                <button className="btn" onClick={() => void markTxs([tx], !tx.unread)}>
-                                    <Ic icon={tx.unread ? CheckCheck : CircleDot} size={16} />
-                                    {tx.unread ? "Als gelesen markieren" : "Als neu markieren"}
-                                </button>
+                                    <Ic icon={MoreHorizontal} size={16} />
+                                    Weitere
+                                </MenuButton>
                             </>
                         )}
-                        <button className="btn" onClick={() => copyText(`${dateText(tx.bookingDate)}; ${name}; ${purpose}; ${fmtSigned(tx.amount)}`)}>
-                            <Ic icon={Copy} size={16} />
-                            Kopieren
-                        </button>
                     </div>
                 </RDialog.Content>
             </RDialog.Portal>

@@ -8,7 +8,7 @@ import { accountPathOf } from "../../lib/querytarget";
 import { useQueryField } from "../../lib/useQueryField";
 import { categoryChange, matchesFilter, reviewCounts, reviewTarget, reviewOutcome, rowCheck, rowDiffers, rowFills, rowFillsCategory, rowFillsFields, setRowPart, shownSelection, toggleRow, toggleShown, type CategoryChange, type ReviewChoice, type ReviewFilter, type RowPart } from "../../lib/importFormat";
 import { categoryPath, type CategoryIndex } from "../../lib/tree";
-import { Button, Hint } from "../common";
+import { Button, Hint, ModalFooter } from "../common";
 import { Ic } from "../icons";
 import { QueryField } from "../QueryField";
 import { Status } from "../Status";
@@ -313,18 +313,22 @@ export function ImportReview({
                 {shown.length ? <ReviewList key={filter} rows={shown} index={index} choice={choice} onToggle={(r) => onChoice(toggleRow(r, choice))} onPart={setPart} /> : <p className="muted rv-empty">{empty}</p>}
             </section>
             {error && <Hint tone="bad">{error}</Hint>}
-            <div className="imp-bar">
-                <span className="muted rv-summary">
-                    {summary}
-                    {summary && replaces ? ", " : ""}
-                    {replaces && <b>{replaces}</b>}
-                    {!summary && !replaces && "Nichts zu übernehmen"}
-                </span>
-                <Button className="btn-ghost" icon={ArrowLeft} onClick={onBack}>Zurück</Button>
+            <ModalFooter
+                bar
+                aside={<Button className="btn-ghost" icon={ArrowLeft} onClick={onBack}>Zurück</Button>}
+                info={
+                    <span className="muted rv-summary">
+                        {summary}
+                        {summary && replaces ? ", " : ""}
+                        {replaces && <b>{replaces}</b>}
+                        {!summary && !replaces && "Nichts zu übernehmen"}
+                    </span>
+                }
+            >
                 <Button className="btn-primary" icon={Check} busy={busy} disabled={!affected} onClick={() => onCommit({ createCategories: create, replaceCategoryLines: [...choice.replaced] })}>
                     {plural(affected, "Umsatz", "Umsätze")} übernehmen
                 </Button>
-            </div>
+            </ModalFooter>
         </div>
     );
 }

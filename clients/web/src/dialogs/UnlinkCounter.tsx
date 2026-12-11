@@ -6,7 +6,7 @@ import { useAccounts, useAction, useTxById } from "../lib/queries";
 import { counterDeleteText, counterToDelete } from "../lib/counter";
 import { dateText, fmtSigned, shownParty, shownPurpose } from "../lib/format";
 import { getUi, ui } from "../lib/ui";
-import { Modal, Button } from "../components/common";
+import { Button, Modal, ModalFooter } from "../components/common";
 import { ChoiceItem, ChoiceList } from "../components/Choice";
 
 /** Takes a booking and its counter booking apart; the user decides whether one of them is deleted. */
@@ -48,12 +48,12 @@ export function UnlinkCounterDialog({ txId }: { txId: number }) {
                         </ChoiceItem>
                     ))}
                 </ChoiceList>
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>Abbrechen</button>
                     <Button className={mode === "delete" ? "btn-danger" : "btn-primary"} icon={mode === "delete" ? Trash2 : Unlink} busy={action.pending} disabled={!mode} onClick={() => void submit()}>
                         {mode === "delete" ? "Gegenbuchung löschen" : mode === "keep" ? "Verbindung trennen" : "Lösen"}
                     </Button>
-                </div>
+                </ModalFooter>
             </div>
         </Modal>
     );

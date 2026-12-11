@@ -14,6 +14,7 @@ import { SkeletonRows } from "../components/Skeleton";
 import { Composer, DeleteReview } from "./transfer/Composer";
 import { History } from "./transfer/History";
 import { RunView } from "./transfer/RunView";
+import { PageHead } from "../components/PageHead";
 
 /**
  * The history of all users' transfers. A new transfer opens in a dialog, in three steps: enter,
@@ -39,30 +40,18 @@ export function TransferPage() {
 
     return (
         <>
-            <section className="hero ctx">
-                <div className="ctx-top">
-                    <span className="ctx-ic">
-                        <Ic icon={Send} size={22} />
-                    </span>
-                    <div className="ctx-title">
-                        <span className="label">SEPA-Überweisungen</span>
-                        <h1>Überweisen</h1>
-                    </div>
-                </div>
-                {list.length > 0 && (
-                    <div className="ctx-actions">
-                        {waitingId !== null ? (
-                            <Button className="btn-primary" icon={Send} onClick={() => ui.showTransferForm(true)}>
-                                Laufende Überweisung
-                            </Button>
-                        ) : (
-                            <Button className="btn-primary" icon={Send} onClick={() => ui.newTransfer()}>
-                                Neue Überweisung
-                            </Button>
-                        )}
-                    </div>
-                )}
-            </section>
+            <PageHead icon={Send} title="Überweisen">
+                {list.length > 0 &&
+                    (waitingId !== null ? (
+                        <Button className="btn-primary btn-sm" icon={Send} iconSize={14} onClick={() => ui.showTransferForm(true)}>
+                            Laufende Überweisung
+                        </Button>
+                    ) : (
+                        <Button className="btn-primary btn-sm" icon={Send} iconSize={14} onClick={() => ui.newTransfer()}>
+                            Neue Überweisung
+                        </Button>
+                    ))}
+            </PageHead>
             {!history.data || accounts.isLoading || connections.isPending ? (
                 <section className="panel list-panel" aria-label="Verlauf">
                     <SkeletonRows rows={5} />

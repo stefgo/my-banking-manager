@@ -39,6 +39,22 @@ export function BigAmount({ cents, className = "" }: { cents: number; className?
     );
 }
 
+/**
+ * The buttons at the end of a dialog or a step (plans/ui-einheitlichkeit.md, Z6): a side action
+ * such as "Zurück" on the left (`aside`), then the buttons in `children` on the right, "Abbrechen"
+ * before the main button, which comes last. As the bar below a step of a page (`bar`, "narrow" for
+ * the small steps), `info` stands between the two: a short summary of what the main button does.
+ */
+export function ModalFooter({ aside, info, bar, children }: { aside?: ReactNode; info?: ReactNode; bar?: boolean | "narrow"; children?: ReactNode }) {
+    return (
+        <div className={bar ? `imp-bar${bar === "narrow" ? " narrow" : ""}` : "actions"}>
+            {aside && <span className="actions-aside">{aside}</span>}
+            {info}
+            {children}
+        </div>
+    );
+}
+
 /** Dialog: scrim, card, title with close button. */
 export function Modal({
     title,
@@ -155,7 +171,7 @@ export function ConfirmDialog({
     return (
         <Modal title={title} onClose={cancel} narrow>
             <p className="muted">{text}</p>
-            <div className="actions">
+            <ModalFooter>
                 <button type="button" className="btn btn-ghost" onClick={cancel}>
                     Abbrechen
                 </button>
@@ -175,7 +191,7 @@ export function ConfirmDialog({
                 >
                     {confirm}
                 </Button>
-            </div>
+            </ModalFooter>
         </Modal>
     );
 }

@@ -3,7 +3,7 @@ import { KeyRound, ShieldCheck } from "lucide-react";
 import { errorText } from "../lib/api";
 import { codeProblem, fieldProps } from "../lib/fields";
 import { ui, type Dialog } from "../lib/ui";
-import { Button, Modal } from "../components/common";
+import { Button, Modal, ModalFooter } from "../components/common";
 import { CodeInput, Field } from "../components/form";
 
 type Props = Omit<Extract<Dialog, { kind: "confirmSecret" }>, "kind">;
@@ -51,12 +51,12 @@ export function ConfirmSecretDialog({ secret, title, text, confirm, danger, run,
                         />
                     </Field>
                 )}
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>Abbrechen</button>
                     <Button className={danger ? "btn-danger" : "btn-primary"} type="submit" busy={busy} icon={secret === "code" ? ShieldCheck : KeyRound}>
                         {confirm}
                     </Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );

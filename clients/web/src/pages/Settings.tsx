@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
-import { Copy, Eye, FileUp, Link2, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
+import { Copy, Eye, FileUp, Link2, Pencil, Plus, Settings as SettingsIcon, Trash2, Undo2 } from "lucide-react";
 import { activityLabel, isClosed, isOffline, routes } from "@mbm/shared";
 import { SETTINGS_TABS } from "../lib/settingsTabs";
 import { call } from "../lib/api";
@@ -24,6 +24,7 @@ import { SystemTab } from "./settings/SystemTab";
 import { LinksTab } from "./settings/LinksTab";
 import { VersionsTab } from "./settings/VersionsTab";
 import { NewUserDialog, UsersTab } from "./settings/UsersTab";
+import { PageHead } from "../components/PageHead";
 
 const route = getRouteApi("/settings");
 
@@ -33,56 +34,42 @@ export function SettingsPage() {
     const [addingUser, setAddingUser] = useState(false);
     return (
         <>
-            <div className="page-head">
-                <div>
-                    <h1>Einstellungen</h1>
-                    <p className="muted">Konten, Regeln, Importe, Verknüpfungen, gelöschte Umsätze, dein Profil, Benutzer, System, Protokoll und Versionen</p>
-                </div>
+            <PageHead icon={SettingsIcon} title="Einstellungen">
                 {tab === "accounts" && (
-                    <div className="head-actions">
-                        <button className="btn btn-primary" onClick={() => ui.open({ kind: "addAccount" })}>
-                            <Ic icon={Plus} size={16} />
-                            Konto hinzufügen
-                        </button>
-                    </div>
+                    <button className="btn btn-sm btn-primary" onClick={() => ui.open({ kind: "addAccount" })}>
+                        <Ic icon={Plus} size={14} />
+                        Konto hinzufügen
+                    </button>
                 )}
                 {tab === "rules" && (
-                    <div className="head-actions">
-                        <button className="btn btn-primary" onClick={() => void navigate({ to: "/settings", search: { tab: "rules", new: true } })}>
-                            <Ic icon={Plus} size={16} />
-                            Regel hinzufügen
-                        </button>
-                    </div>
+                    <button className="btn btn-sm btn-primary" onClick={() => void navigate({ to: "/settings", search: { tab: "rules", new: true } })}>
+                        <Ic icon={Plus} size={14} />
+                        Regel hinzufügen
+                    </button>
                 )}
                 {tab === "users" && (
-                    <div className="head-actions">
-                        <button className="btn btn-primary" onClick={() => setAddingUser(true)}>
-                            <Ic icon={Plus} size={16} />
-                            Benutzer hinzufügen
-                        </button>
-                    </div>
+                    <button className="btn btn-sm btn-primary" onClick={() => setAddingUser(true)}>
+                        <Ic icon={Plus} size={14} />
+                        Benutzer hinzufügen
+                    </button>
                 )}
                 {tab === "versions" && <CopyVersionsButton />}
                 {tab === "links" && (
-                    <div className="head-actions">
-                        <button className="btn btn-primary" onClick={() => void navigate({ to: "/links/run" })}>
-                            <Ic icon={Link2} size={16} />
-                            Umsätze verknüpfen
-                        </button>
-                    </div>
+                    <button className="btn btn-sm btn-primary" onClick={() => void navigate({ to: "/links/run" })}>
+                        <Ic icon={Link2} size={14} />
+                        Umsätze verknüpfen
+                    </button>
                 )}
                 {tab === "imports" && (
-                    <div className="head-actions">
-                        <button className="btn btn-primary" onClick={() => openImport()}>
-                            <Ic icon={FileUp} size={16} />
-                            CSV importieren
-                        </button>
-                    </div>
+                    <button className="btn btn-sm btn-primary" onClick={() => openImport()}>
+                        <Ic icon={FileUp} size={14} />
+                        CSV importieren
+                    </button>
                 )}
-            </div>
-            <nav className="settings-nav" aria-label="Bereiche">
+            </PageHead>
+            <nav className="seg settings-nav" aria-label="Bereiche">
                 {SETTINGS_TABS.map((t) => (
-                    <button key={t.id} className="chip" aria-current={tab === t.id ? "page" : undefined} onClick={() => void navigate({ to: "/settings", search: t.id === "accounts" ? {} : { tab: t.id } })}>
+                    <button key={t.id} aria-current={tab === t.id ? "page" : undefined} onClick={() => void navigate({ to: "/settings", search: t.id === "accounts" ? {} : { tab: t.id } })}>
                         {t.label}
                     </button>
                 ))}
@@ -106,12 +93,10 @@ export function SettingsPage() {
 function CopyVersionsButton() {
     const versions = useVersions().data;
     return (
-        <div className="head-actions">
-            <button className="btn" disabled={!versions} onClick={() => versions && copyText(versionsText(versions))}>
-                <Ic icon={Copy} size={16} />
-                Versionen kopieren
-            </button>
-        </div>
+        <button className="btn btn-sm" disabled={!versions} onClick={() => versions && copyText(versionsText(versions))}>
+            <Ic icon={Copy} size={14} />
+            Versionen kopieren
+        </button>
     );
 }
 

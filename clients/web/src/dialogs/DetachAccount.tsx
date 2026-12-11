@@ -5,7 +5,7 @@ import { call } from "../lib/api";
 import { useAccounts, useAction } from "../lib/queries";
 import { ui } from "../lib/ui";
 import { plural } from "../lib/format";
-import { Modal, Button } from "../components/common";
+import { Button, Modal, ModalFooter } from "../components/common";
 import { ChoiceItem, ChoiceList } from "../components/Choice";
 
 /** Detaches a bank account from its bank access: keep it as an offline account, or delete it. */
@@ -39,12 +39,12 @@ export function DetachAccountDialog({ accountId }: { accountId: number }) {
                         <ChoiceItem key={c.value} value={c.value} title={c.title} text={c.text} />
                     ))}
                 </ChoiceList>
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>Abbrechen</button>
                     <Button className={mode === "delete" ? "btn-danger" : "btn-primary"} icon={Unlink} busy={action.pending} onClick={() => void submit()}>
                         {mode === "keep" ? "Lösen" : "Lösen und löschen"}
                     </Button>
-                </div>
+                </ModalFooter>
             </div>
         </Modal>
     );

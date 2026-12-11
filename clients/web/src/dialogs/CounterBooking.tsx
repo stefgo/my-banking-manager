@@ -8,7 +8,7 @@ import { counterTargets } from "../lib/counter";
 import { fmtSigned } from "../lib/format";
 import { fieldProps, focusFirstError } from "../lib/fields";
 import { ui } from "../lib/ui";
-import { Modal, Button } from "../components/common";
+import { Button, Modal, ModalFooter } from "../components/common";
 import { CatTile, Ic, Tile } from "../components/icons";
 import { Picker, PickerButton } from "../components/pickers";
 import { Field } from "../components/form";
@@ -84,12 +84,12 @@ export function CounterBookingDialog({ txId }: { txId: number }) {
                         }
                     />
                 </Field>
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>Abbrechen</button>
                     <Button className="btn-primary" type="submit" busy={action.pending} icon={Link2}>
                         Gegenbuchung anlegen
                     </Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );

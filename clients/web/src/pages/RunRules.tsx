@@ -9,13 +9,14 @@ import { useAction, useAccounts, useCategoryIndex, useRules } from "../lib/queri
 import { canChoose, carryChoice, deviationsOf, inRunFilter, isChosen, itemKind, rowCheck, runCounts, runOutcome, setChosen, shownState, toggleRow, toggleShown, type RunChoice, type RunFilter } from "../lib/ruleRun";
 import { ui } from "../lib/ui";
 import { categoryPath, type CategoryIndex } from "../lib/tree";
-import { Button, Hint } from "../components/common";
+import { Button, Hint, ModalFooter } from "../components/common";
 import { Ic } from "../components/icons";
-import { StepList } from "../components/import/StepList";
+import { Steps } from "../components/Steps";
 import { RuleSummary } from "../components/RuleSummary";
 import { Tip } from "../components/Tip";
 import { Select } from "../components/Select";
 import { Status } from "../components/Status";
+import { PageHead } from "../components/PageHead";
 
 const route = getRouteApi("/rules/run");
 
@@ -276,14 +277,13 @@ export function RunRulesPage() {
 
     return (
         <>
-            <div className="page-head">
-                <div>
-                    <h1>{ruleId === undefined ? "Alle aktiven Regeln ausführen" : "Regel ausführen"}</h1>
-                    <p className="muted">{preview ? "Wähle, welche Änderungen übernommen werden." : `Wendet ${ruleId === undefined ? "alle aktiven Regeln" : "die Regel"} auf bereits vorhandene Umsätze an.`}</p>
-                </div>
-            </div>
+            <PageHead
+                icon={Wand2}
+                title={ruleId === undefined ? "Alle aktiven Regeln ausführen" : "Regel ausführen"}
+                sub={preview ? "Wähle, welche Änderungen übernommen werden." : `Wendet ${ruleId === undefined ? "alle aktiven Regeln" : "die Regel"} auf bereits vorhandene Umsätze an.`}
+            />
             <div className={`imp-page ${preview ? "wide" : ""}`}>
-                <StepList steps={STEPS} at={step} onPick={() => restart()} />
+                <Steps steps={STEPS} at={step} onPick={() => restart()} />
                 {!preview && (
                     <>
                         <section className="panel imp-file run-scope">
@@ -314,10 +314,9 @@ export function RunRulesPage() {
                             </fieldset>
                             {error && <Hint tone="bad">{error}</Hint>}
                         </section>
-                        <div className="imp-bar narrow">
-                            <Button className="btn-ghost" icon={ArrowLeft} onClick={toRules}>Zurück</Button>
+                        <ModalFooter bar="narrow" aside={<Button className="btn-ghost" icon={ArrowLeft} onClick={toRules}>Zurück</Button>}>
                             <Button className="btn-primary" icon={Wand2} busy={busy} disabled={!accounts.length && !rules.length} onClick={() => void check()}>Änderungen anzeigen</Button>
-                        </div>
+                        </ModalFooter>
                     </>
                 )}
                 {preview && (
@@ -368,12 +367,16 @@ export function RunRulesPage() {
                             {shown.length ? <RunList key={filter} items={shown} index={index} accounts={accounts} choice={choice} onChoice={setChoice} /> : <p className="muted rv-empty">{items.length ? "Keine Änderung passt zur Suche." : "Nichts zu übernehmen."}</p>}
                         </section>
                         {error && <Hint tone="bad">{error}</Hint>}
-                        <div className="imp-bar">
-                            <span className="muted rv-summary">
-                                {parts || (items.length ? "Nichts gewählt" : "Keine Änderungen nötig")}
-                                {outcome.replaces > 0 && <>, <b>{plural(outcome.replaces, "Wert", "Werte")} ersetzen (nicht rückgängig)</b></>}
-                            </span>
-                            <Button className="btn-ghost" icon={ArrowLeft} onClick={restart}>Zurück</Button>
+                        <ModalFooter
+                            bar
+                            aside={<Button className="btn-ghost" icon={ArrowLeft} onClick={restart}>Zurück</Button>}
+                            info={
+                                <span className="muted rv-summary">
+                                    {parts || (items.length ? "Nichts gewählt" : "Keine Änderungen nötig")}
+                                    {outcome.replaces > 0 && <>, <b>{plural(outcome.replaces, "Wert", "Werte")} ersetzen (nicht rückgängig)</b></>}
+                                </span>
+                            }
+                        >
                             {outcome.chosen > 0 ? (
                                 <Button className="btn-primary" icon={Check} busy={action.pending || busy} onClick={() => void commit()}>
                                     {plural(outcome.chosen, "Umsatz", "Umsätze")} übernehmen
@@ -383,7 +386,7 @@ export function RunRulesPage() {
                                     {items.length ? "Ohne Änderungen beenden" : "Fertig"}
                                 </Button>
                             )}
-                        </div>
+                        </ModalFooter>
                     </div>
                 )}
             </div>

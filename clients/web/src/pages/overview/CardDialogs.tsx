@@ -5,7 +5,7 @@ import { call } from "../../lib/api";
 import { setCardsInCache, useAccounts, useAction, useGroups, useProfile } from "../../lib/queries";
 import { groupRows, type GroupCardConfig } from "../../lib/tree";
 import { ui } from "../../lib/ui";
-import { Modal, Button } from "../../components/common";
+import { Button, Modal, ModalFooter } from "../../components/common";
 import { Ic } from "../../components/icons";
 import { Field } from "../../components/form";
 import { Picker, PickerButton } from "../../components/pickers";
@@ -205,12 +205,12 @@ function CardForm({ card }: { card: Card }) {
                         </div>
                     </>
                 )}
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>Abbrechen</button>
                     <Button className="btn-primary" type="submit" busy={action.pending} icon={Check}>
                         Speichern
                     </Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );

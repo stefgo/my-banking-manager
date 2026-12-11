@@ -192,7 +192,7 @@ export function PayeeField({ name, error, onName, onPick }: { name: string; erro
         <Field id="tr-name" label="Empfänger" error={error} hint={left < 15 ? `Noch ${left} Zeichen` : undefined}>
             <div className="suggest-wrap">
                 <input
-                    className="inp mono"
+                    className="inp"
                     placeholder="Name oder Firma"
                     autoComplete="off"
                     maxLength={SEPA_NAME_MAX}

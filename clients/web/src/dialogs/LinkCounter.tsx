@@ -6,7 +6,7 @@ import { COUNTER_DAYS, useLocalSetting, writeLocalSetting, type CounterDays } fr
 import { useAccounts, useAction, useCounterCandidates, useTxById } from "../lib/queries";
 import { dateText, fmtSigned, shownParty, shownPurpose } from "../lib/format";
 import { ui } from "../lib/ui";
-import { Modal, Button, Hint } from "../components/common";
+import { Button, Hint, Modal, ModalFooter } from "../components/common";
 import { SkeletonRows } from "../components/Skeleton";
 import { ChoiceItem, ChoiceList } from "../components/Choice";
 
@@ -86,12 +86,12 @@ export function LinkCounterDialog({ txId, otherId }: { txId: number; otherId?: n
                         ))}
                     </ChoiceList>
                 )}
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>Abbrechen</button>
                     <Button className="btn-primary" type="submit" busy={action.pending} disabled={!chosen} icon={Link2}>
                         Verknüpfen
                     </Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );

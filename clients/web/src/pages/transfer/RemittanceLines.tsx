@@ -96,7 +96,7 @@ export function RemittanceLines({ lines, error, hasHint, onChange }: { lines: st
                         ref={(el) => {
                             refs.current[i] = el;
                         }}
-                        className="rem-in mono"
+                        className="rem-in"
                         placeholder={i === 0 ? "optional" : undefined}
                         autoComplete="off"
                         aria-label={i === 0 ? undefined : `Verwendungszweck, Zeile ${i + 1}`}

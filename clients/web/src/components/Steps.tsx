@@ -1,9 +1,13 @@
 import { Fragment } from "react";
 import { Check } from "lucide-react";
-import { Ic } from "../icons";
+import { Ic } from "./icons";
 
-/** The steps of a flow, those before `at` done. With `onPick`, a step that is done can be opened. */
-export function StepList({ steps, at, onPick }: { steps: readonly string[]; at: number; onPick?: ((index: number) => void) | undefined }) {
+/**
+ * The steps of a flow, those before `at` done; with `onPick`, a step that is done can be opened. The
+ * same in every flow (import, rules, links, transfer), always centred: in a dialog at the top, on a
+ * page below its head.
+ */
+export function Steps({ steps, at, onPick }: { steps: readonly string[]; at: number; onPick?: ((index: number) => void) | undefined }) {
     return (
         <ol className="steps tf" aria-label="Schritte">
             {steps.map((s, i) => {

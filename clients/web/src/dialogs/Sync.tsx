@@ -6,7 +6,7 @@ import { isActive, setSyncRuns, startSync, useSyncRuns } from "../lib/bank";
 import { queryClient, useAccounts } from "../lib/queries";
 import { ui } from "../lib/ui";
 import { shortDay, plural } from "../lib/format";
-import { Modal, Button, Spinner } from "../components/common";
+import { Button, Modal, ModalFooter, Spinner } from "../components/common";
 import { Ic } from "../components/icons";
 import { Approval } from "../components/Approval";
 
@@ -42,9 +42,9 @@ export function SyncDialog() {
                 {shown.length === 0 && <p className="muted">Noch kein Abruf in dieser Sitzung.</p>}
                 {shown.map((r) => <RunRow key={r.id} run={r} />)}
             </div>
-            <div className="actions">
+            <ModalFooter>
                 <button className="btn btn-ghost" onClick={() => ui.close()}>{anyActive ? "Im Hintergrund weiter" : "Schließen"}</button>
-            </div>
+            </ModalFooter>
         </Modal>
     );
 }

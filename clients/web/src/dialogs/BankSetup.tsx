@@ -8,7 +8,7 @@ import { useBankOperation } from "../lib/bankOperation";
 import { isPaypalAccess } from "../lib/psd2";
 import { ui } from "../lib/ui";
 import { plural } from "../lib/format";
-import { Modal, Button, Hint, Switch } from "../components/common";
+import { Button, Hint, Modal, ModalFooter, Switch } from "../components/common";
 import { Field } from "../components/form";
 import { hintId } from "../lib/fields";
 import { Picker, PickerButton } from "../components/pickers";
@@ -208,11 +208,11 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
                                 <Field id="bs-url" label="FinTS-Adresse" hint="Steht im Online-Banking deiner Bank, meist unter „Online-Banking-Software“ oder „HBCI/FinTS“. Beginnt mit https://.">
                                     <input id="bs-url" className="inp" autoFocus autoComplete="off" spellCheck={false} value={url} onChange={(e) => setUrl(e.target.value)} />
                                 </Field>
-                                <div className="actions">
+                                <ModalFooter>
                                     <Button className="btn-primary" busy={busy} disabled={!/^https:\/\/\S+\.\S+/.test(url.trim())} onClick={() => void createConnection()}>
                                         Bank prüfen
                                     </Button>
-                                </div>
+                                </ModalFooter>
                             </>
                         )}
                     </>
@@ -233,11 +233,11 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
                             </span>
                             <Switch checked={savePin} onChange={setSavePin} label="PIN speichern" />
                         </div>
-                        <div className="actions">
+                        <ModalFooter>
                             <Button className="btn-primary" type="submit" busy={busy} disabled={!loginName.trim() || !pin}>
                                 Anmelden
                             </Button>
-                        </div>
+                        </ModalFooter>
                     </form>
                 )}
 
@@ -277,11 +277,11 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
                             )
                         )}
                         {chosen && <Hint>Beim Abruf der Konten fragt die Bank meist nach {chosen.decoupled ? "einer Freigabe in der App" : "einer TAN"}.</Hint>}
-                        <div className="actions">
+                        <ModalFooter>
                             <Button className="btn-primary" busy={busy && !pending} disabled={!method || (chosen?.needsMedium && !medium.trim()) || !!pending} onClick={() => void fetchAccounts()}>
-                                Konten abrufen
+                                Kontenliste abrufen
                             </Button>
-                        </div>
+                        </ModalFooter>
                     </>
                 )}
 
@@ -290,9 +290,9 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
                         {offered.length === 0 && (
                             <>
                                 <Hint>Die Bank hat keine Konten gemeldet.</Hint>
-                                <div className="actions">
+                                <ModalFooter>
                                     <Button busy={busy && !pending} disabled={!!pending} onClick={() => void (startedAtAccounts ? run(() => loadAccounts({})) : fetchAccounts())}>Noch einmal abrufen</Button>
-                                </div>
+                                </ModalFooter>
                             </>
                         )}
                         {offered.length > 0 && (
@@ -317,11 +317,11 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
                                 trigger={<PickerButton id="bs-group" set={!!groupItem} icon={groupItem?.icon ?? <Ic icon={Folder} size={14} />}>{groupItem ? groupItem.label : "Oberste Ebene"}</PickerButton>}
                             />
                         </Field>
-                        <div className="actions">
+                        <ModalFooter>
                             <Button className="btn-primary" icon={Check} busy={busy} disabled={picked.size === 0} onClick={() => void importAccounts()}>
                                 {picked.size === 1 ? "Konto übernehmen" : `${picked.size} Konten übernehmen`}
                             </Button>
-                        </div>
+                        </ModalFooter>
                     </>
                 )}
             </div>

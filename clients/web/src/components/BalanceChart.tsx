@@ -15,6 +15,8 @@ type ChartMeasure = "balance" | "sum";
 
 const AXIS_WIDTH = 64;
 const MARGIN = { top: 8, right: 0, bottom: 0, left: 0 };
+/** With a forecast: room above the plot for "Heute" at the line of today. */
+const MARGIN_TODAY = { ...MARGIN, top: 24 };
 const TICK = { fill: "var(--faint)", fontSize: 11 };
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -150,7 +152,7 @@ function BalanceSeriesChart({
             {points.length > 0 && !waiting && (
                 <ResponsiveContainer width="100%" height="100%">
                     {/* No accessibility layer: it makes the chart a tab stop (tabIndex 0) that takes focus on click */}
-                    <AreaChart key={drawKey} data={points} margin={MARGIN} accessibilityLayer={false} onClick={onPick && pickFrom(points, "day", onPick)}>
+                    <AreaChart key={drawKey} data={points} margin={hasForecast ? MARGIN_TODAY : MARGIN} accessibilityLayer={false} onClick={onPick && pickFrom(points, "day", onPick)}>
                         {chartDefs(id)}
                         <ZeroGradient id={id} />
                         <XAxis dataKey="date" tickFormatter={tick} tickLine={false} axisLine={false} minTickGap={40} tick={TICK} />
@@ -160,7 +162,15 @@ function BalanceSeriesChart({
                         {hasForecast && forecastArea(id, animate)}
                         {/* Where the balance turns negative, if it does */}
                         <ReferenceLine y={0} ifOverflow="discard" stroke="var(--faint)" strokeOpacity={0.6} strokeWidth={1} />
-                        {hasForecast && <ReferenceLine x={series.data?.points.at(-1)?.date} stroke="var(--line)" strokeWidth={1} />}
+                        {hasForecast && (
+                            <ReferenceLine
+                                x={series.data?.points.at(-1)?.date}
+                                stroke="var(--faint)"
+                                strokeOpacity={0.6}
+                                strokeWidth={1}
+                                label={{ value: "Heute", position: "top", fill: "var(--muted)", fontSize: TICK.fontSize, fontWeight: 500 }}
+                            />
+                        )}
                     </AreaChart>
                 </ResponsiveContainer>
             )}
@@ -419,7 +429,10 @@ function balanceArea(id: string, group: SeriesGroup, fill = "f", animate = !redu
 // Every area spans all days, the past ones of the forecast without a value. Revealed with the same timing (the default),
 // they are uncovered by one edge that moves from the first day to the last.
 
-/** Continues the balance in its colors and its fill, through the balance of every day and without swinging beyond it. */
+/**
+ * Continues the balance in its colors, through the balance of every day and without swinging beyond it; its fill is
+ * the same gradient at half strength, so that past and forecast part at the line of today.
+ */
 function forecastArea(id: string, animate: boolean) {
     return (
         <Area
@@ -429,7 +442,7 @@ function forecastArea(id: string, animate: boolean) {
             strokeWidth={2}
             strokeDasharray="6 5"
             fill={`url(#z${id})`}
-            fillOpacity={1}
+            fillOpacity={0.45}
             isAnimationActive={animate}
             activeDot={{ r: 5, fill: "var(--glacier)", stroke: "var(--surface)", strokeWidth: 2 }}
         />

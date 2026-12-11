@@ -37,14 +37,15 @@ import { useAccounts, useAction, useCategoryIndex, useGroups } from "../lib/quer
 import { useQueryField } from "../lib/useQueryField";
 import { useLeaveGuard } from "../lib/useLeaveGuard";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
-import { Button, Hint } from "../components/common";
+import { Button, Hint, ModalFooter } from "../components/common";
 import { Field } from "../components/form";
 import { Ic } from "../components/icons";
-import { StepList } from "../components/import/StepList";
+import { Steps } from "../components/Steps";
 import { Picker, PickerButton } from "../components/pickers";
 import { QueryField } from "../components/QueryField";
 import { useScopeItems } from "../components/pickItems";
 import { Status } from "../components/Status";
+import { PageHead } from "../components/PageHead";
 
 const STEPS = ["Auswahl", "Prüfen"] as const;
 const NO_CHOICE: LinkChoice = new Map();
@@ -384,14 +385,9 @@ export function LinkRunPage() {
 
     return (
         <>
-            <div className="page-head">
-                <div>
-                    <h1>Umsätze verknüpfen</h1>
-                    <p className="muted">{preview ? "Wähle, welche Paare verknüpft werden." : "Findet unter den vorhandenen Umsätzen die zwei Seiten von Umbuchungen zwischen deinen Konten."}</p>
-                </div>
-            </div>
+            <PageHead icon={Link2} title="Umsätze verknüpfen" sub={preview ? "Wähle, welche Paare verknüpft werden." : "Findet unter den vorhandenen Umsätzen die zwei Seiten von Umbuchungen zwischen deinen Konten."} />
             <div className={`imp-page ${preview ? "wide" : ""}`}>
-                <StepList steps={STEPS} at={preview ? 1 : 0} onPick={restart} />
+                <Steps steps={STEPS} at={preview ? 1 : 0} onPick={restart} />
                 {!preview && (
                     <>
                         <section className="panel imp-file run-scope">
@@ -455,10 +451,9 @@ export function LinkRunPage() {
                             </p>
                             {error && <Hint tone="bad">{error}</Hint>}
                         </section>
-                        <div className="imp-bar narrow">
-                            <Button className="btn-ghost" icon={ArrowLeft} onClick={toSettings}>Zurück</Button>
+                        <ModalFooter bar="narrow" aside={<Button className="btn-ghost" icon={ArrowLeft} onClick={toSettings}>Zurück</Button>}>
                             <Button className="btn-primary" icon={Link2} busy={busy} disabled={!accounts?.length} onClick={() => void check()}>Paare suchen</Button>
-                        </div>
+                        </ModalFooter>
                     </>
                 )}
                 {preview && (
@@ -506,9 +501,11 @@ export function LinkRunPage() {
                             )}
                         </section>
                         {error && <Hint tone="bad">{error}</Hint>}
-                        <div className="imp-bar">
-                            <span className="muted rv-summary">{chosen ? `${plural(chosen, "Paar", "Paare")} gewählt` : pairs.length ? "Nichts gewählt" : "Nichts zu verknüpfen"}</span>
-                            <Button className="btn-ghost" icon={ArrowLeft} onClick={restart}>Zurück</Button>
+                        <ModalFooter
+                            bar
+                            aside={<Button className="btn-ghost" icon={ArrowLeft} onClick={restart}>Zurück</Button>}
+                            info={<span className="muted rv-summary">{chosen ? `${plural(chosen, "Paar", "Paare")} gewählt` : pairs.length ? "Nichts gewählt" : "Nichts zu verknüpfen"}</span>}
+                        >
                             {chosen > 0 ? (
                                 <Button className="btn-primary" icon={Link2} busy={action.pending || busy} onClick={() => void commit()}>
                                     {plural(chosen, "Paar", "Paare")} verknüpfen
@@ -526,7 +523,7 @@ export function LinkRunPage() {
                                     {pairs.length ? "Ohne Verknüpfen beenden" : "Fertig"}
                                 </Button>
                             )}
-                        </div>
+                        </ModalFooter>
                     </div>
                 )}
             </div>

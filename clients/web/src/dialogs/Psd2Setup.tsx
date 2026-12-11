@@ -6,7 +6,7 @@ import { refreshBank, useConnections } from "../lib/bank";
 import { copyText } from "../lib/clipboard";
 import { afterConsent, LOCALHOST_CALLBACK, ownCallback, PSD2_COUNTRIES, psd2Approvals, readKeyFile, readRedirect, redirectErrorText } from "../lib/psd2";
 import { ui } from "../lib/ui";
-import { Modal, Button, Hint } from "../components/common";
+import { Button, Hint, Modal, ModalFooter } from "../components/common";
 import { Field } from "../components/form";
 import { Ic } from "../components/icons";
 import { Tip } from "../components/Tip";
@@ -174,9 +174,9 @@ export function Psd2SetupDialog({ connectionId, mode }: { connectionId?: number;
                             <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
                             <span><b>Einverstanden</b><small>Die Umsätze dieser Bank dürfen über Enable Banking laufen.</small></span>
                         </label>
-                        <div className="actions">
+                        <ModalFooter>
                             <Button className="btn-primary" disabled={!agreed} onClick={() => setStep("credentials")}>Weiter</Button>
-                        </div>
+                        </ModalFooter>
                     </>
                 )}
 
@@ -225,9 +225,9 @@ export function Psd2SetupDialog({ connectionId, mode }: { connectionId?: number;
                                 </Field>
                             </>
                         )}
-                        <div className="actions">
+                        <ModalFooter>
                             <Button className="btn-primary" type="submit" busy={busy} disabled={!credentialsReady}>{conn ? "Prüfen und speichern" : "Prüfen und Bank wählen"}</Button>
-                        </div>
+                        </ModalFooter>
                     </form>
                 )}
 
@@ -281,9 +281,9 @@ export function Psd2SetupDialog({ connectionId, mode }: { connectionId?: number;
                             <ChoiceItem value="own" title="Zurück zu MBM" text={<>{ownCallback()} muss in der Anwendung eingetragen sein</>} />
                             <ChoiceItem value="localhost" title="Adresse von Hand einfügen" text={<>Über {LOCALHOST_CALLBACK}; die Seite lädt nicht, du kopierst ihre Adresse hierher</>} />
                         </ChoiceList>
-                        <div className="actions">
+                        <ModalFooter>
                             <Button className="btn-primary" icon={ExternalLink} busy={busy} onClick={() => void startConsent()}>Bei {bankName} freigeben</Button>
-                        </div>
+                        </ModalFooter>
                     </>
                 )}
 
@@ -293,10 +293,9 @@ export function Psd2SetupDialog({ connectionId, mode }: { connectionId?: number;
                         <Field id="ps-back" label="Adresse nach der Freigabe">
                             <textarea id="ps-back" className="inp" rows={3} autoFocus spellCheck={false} autoComplete="off" value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder={`${LOCALHOST_CALLBACK}?state=…&code=…`} />
                         </Field>
-                        <div className="actions">
-                            <button type="button" className="btn btn-ghost" onClick={() => setStep("consent")}>Noch einmal freigeben</button>
+                        <ModalFooter aside={<button type="button" className="btn btn-ghost" onClick={() => setStep("consent")}>Noch einmal freigeben</button>}>
                             <Button className="btn-primary" type="submit" busy={busy} disabled={!pasted.trim()}>Freigabe abschließen</Button>
-                        </div>
+                        </ModalFooter>
                     </form>
                 )}
             </div>

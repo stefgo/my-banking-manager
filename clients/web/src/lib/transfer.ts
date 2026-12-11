@@ -151,6 +151,14 @@ export type ExecutionChoice = TransferExecution | "instant";
 
 export const EXECUTION_LABEL: Record<ExecutionChoice, string> = { now: "Sofort", instant: "Echtzeit", date: "Am Datum", standing: "Regelmäßig" };
 
+/** One sentence below the choice: what it means for the recipient. */
+export const EXECUTION_TEXT: Record<ExecutionChoice, string> = {
+    now: "Normale SEPA-Überweisung, meist am nächsten Bankarbeitstag beim Empfänger.",
+    instant: "In wenigen Sekunden beim Empfänger, auch am Wochenende.",
+    date: "Die Bank führt sie am gewählten Tag aus.",
+    standing: "Dauerauftrag: Die Bank überweist im gewählten Rhythmus, bis du ihn änderst oder löschst.",
+};
+
 /** The form's current choice. */
 export const choiceOf = (f: { execution: TransferExecution; instant: boolean }): ExecutionChoice => (f.execution === "now" && f.instant ? "instant" : f.execution);
 

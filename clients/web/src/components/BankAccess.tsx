@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { EyeOff, Plus, RefreshCw, Unlink } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { EyeOff, KeyRound, Plus, RefreshCw, RotateCcw, ShieldCheck, Trash2, Unlink, Wand2 } from "lucide-react";
 import { groupCardNumber, groupIban, isClosed, routes, type Account, type BankConnection, type BankLogin, type OfferedAccount } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { canFetch, isActive, refreshBank, startSync, useBankDirectory, useConnections, useOfferedAccounts, useSyncRuns } from "../lib/bank";
@@ -7,10 +7,12 @@ import { consentText, hasSeveralConsents, isPaypalAccess, isPsd2, loginConsentTe
 import { useBankOperation } from "../lib/bankOperation";
 import { useAccounts, useAction, useGroups } from "../lib/queries";
 import { accountsInTreeOrder, hasBalance } from "../lib/tree";
+import type { MenuEntry } from "../lib/menus";
 import { ui } from "../lib/ui";
 import { dateText, dateTime as formatDateTime, plural } from "../lib/format";
 import { Button, Hint, Switch } from "./common";
 import { AccountRow } from "./AccountRow";
+import { MenuButton } from "./menu";
 import { Approval } from "./Approval";
 import { Ic, Sym, Tile } from "./icons";
 import { Tip } from "./Tip";
@@ -176,6 +178,15 @@ function BankCard({ c }: { c: BankConnection }) {
             danger: true,
             onConfirm: () => action.succeeds(() => call(routes.deleteLogin, { params: { id: c.id } }), { topics: ["connections"], ok: "Anmeldung entfernt" }),
         });
+    // Every kind of fetching is a visible icon next to what it fetches (the access in the head, each account, the
+    // account list), in one column; the rarer actions sit in the "…" menu of the head (own login and the access)
+    // and of each account, in the column after it. A button shows only where something is to do.
+    const own = psd2 ? psd2LoginActions(c, !!consent?.attn) : fintsLoginActions(c, () => setPinOpen(!pinOpen));
+    own.menu.push(
+        ...(own.menu.length ? [{ separator: true }] : []),
+        ...(login ? [{ label: "Eigene Anmeldung entfernen", icon: Trash2, danger: true, run: removeLogin }] : []),
+        { label: "Bankzugang entfernen", icon: Trash2, danger: true, run: removeAccess },
+    );
 
     return (
         <section className="panel conn-card" aria-label={c.name}>
@@ -185,7 +196,10 @@ function BankCard({ c }: { c: BankConnection }) {
                     <h3>{c.name}</h3>
                     <p className="muted small">{c.kind === "psd2" ? `${c.bankName} · PSD2 über Enable Banking` : `${c.bankName} · BLZ ${c.fints.blz}`}</p>
                 </div>
-                <span />
+                <span className="cc-tools">
+                    <ConnectionSyncButton c={c} syncing={active.length > 0} />
+                    <MenuButton label={`Aktionen für „${c.name}“`} items={own.menu} />
+                </span>
             </div>
 
             <div className="fs-list">
@@ -200,19 +214,7 @@ function BankCard({ c }: { c: BankConnection }) {
                                       .join(" · ")
                                 : "Du hast hier noch keine eigene Anmeldung."}
                         </small>
-                    </span>
-                    <span className="fs-state cc-actions">
-                        {psd2 ? (
-                            <Psd2LoginActions c={c} atBank={canSync ? atBank : null} attn={!!consent?.attn} />
-                        ) : !login || login.status === "setup" || login.status === "credentials_lost" ? (
-                            <button className="btn btn-sm" onClick={() => ui.open({ kind: "bankSetup", connectionId: c.id })}>{login ? "Einrichtung fortsetzen" : "Anmeldung hinzufügen"}</button>
-                        ) : (
-                            <>
-                                <Button className="btn-sm btn-ghost" busy={atBank.busy} disabled={atBank.pending} onClick={atBank.start}>Konten abrufen</Button>
-                                <button className="btn btn-sm btn-ghost" onClick={() => setPinOpen(!pinOpen)}>PIN ändern</button>
-                                <button className="btn btn-sm btn-ghost" onClick={() => ui.open({ kind: "bankSetup", connectionId: c.id })}>Neu einrichten</button>
-                            </>
-                        )}
+                        {own.cta && <span className="fs-cta">{own.cta}</span>}
                     </span>
                     <span />
                 </div>
@@ -224,7 +226,6 @@ function BankCard({ c }: { c: BankConnection }) {
                             <b>{o.userName}</b>
                             <small>{STATUS_TEXT[o.status]}</small>
                         </span>
-                        <span className="fs-state" />
                         <span />
                     </div>
                 ))}
@@ -244,23 +245,17 @@ function BankCard({ c }: { c: BankConnection }) {
                                 </>
                             }
                             actions={
-                                <>
-                                    {unlinked.has(a.id) && (
-                                        <button type="button" className="btn btn-sm" disabled={action.pending} onClick={() => link(a.id, a.name)}>Verknüpfen</button>
-                                    )}
-                                    {paypal && !isClosed(a) && (
-                                        <button type="button" className="btn btn-sm btn-ghost" title="Vorlagen für Regeln, die die Abbuchungen von Girokonto und Kreditkarte in diesem Konto buchen" onClick={() => ui.open({ kind: "paypalRules", accountId: a.id })}>
-                                            Regeln für PayPal …
-                                        </button>
-                                    )}
-                                    {canSync && !unlinked.has(a.id) && !isClosed(a) && <AccountSyncButton id={a.id} name={a.name} syncing={active.some((r) => r.accountIds.includes(a.id))} />}
-                                    <Tip label="Vom Bankzugang lösen …">
-                                        <button type="button" className="mini" aria-label={`„${a.name}“ vom Bankzugang lösen`} onClick={() => ui.open({ kind: "detachAccount", accountId: a.id })}>
-                                            <Ic icon={Unlink} size={14} />
-                                        </button>
-                                    </Tip>
-                                </>
+                                unlinked.has(a.id) ? (
+                                    <button type="button" className="btn btn-sm" disabled={action.pending} onClick={() => link(a.id, a.name)}>Verknüpfen</button>
+                                ) : canSync && !isClosed(a) ? (
+                                    <AccountSyncButton id={a.id} name={a.name} syncing={active.some((r) => r.accountIds.includes(a.id))} />
+                                ) : (
+                                    // Keeps the amounts in one column with the rows that can fetch
+                                    <span className="mini-gap" aria-hidden />
+                                )
                             }
+                            menuFirst={paypal && !isClosed(a) ? [{ label: "Regeln für PayPal …", icon: Wand2, run: () => ui.open({ kind: "paypalRules", accountId: a.id }) }] : []}
+                            menuLast={[{ label: "Vom Bankzugang lösen …", icon: Unlink, run: () => ui.open({ kind: "detachAccount", accountId: a.id }) }]}
                         />
                     ))}
                 </div>
@@ -268,38 +263,52 @@ function BankCard({ c }: { c: BankConnection }) {
 
             {canSync && <AccountsAtBank connectionId={c.id} atBank={atBank} />}
 
-            <div className="cc-foot">
-                {login && <button className="btn btn-sm btn-ghost" onClick={removeLogin}>Eigene Anmeldung entfernen</button>}
-                <button className="btn btn-sm btn-ghost btn-danger" onClick={removeAccess}>Bankzugang entfernen</button>
-            </div>
         </section>
     );
 }
 
+type LoginActions = { cta: ReactNode; menu: MenuEntry[] };
+
+/** What the own FinTS login offers: setting it up, then the PIN and a new setup. */
+function fintsLoginActions(c: BankConnection, togglePin: () => void): LoginActions {
+    const login = c.myLogin;
+    if (!login || login.status === "setup" || login.status === "credentials_lost") {
+        return { cta: <button className="btn btn-sm" onClick={() => ui.open({ kind: "bankSetup", connectionId: c.id })}>{login ? "Einrichtung fortsetzen" : "Anmeldung hinzufügen"}</button>, menu: [] };
+    }
+    return {
+        cta: null,
+        menu: [
+            { label: "PIN ändern", icon: KeyRound, run: togglePin },
+            { label: "Neu einrichten …", icon: RotateCcw, run: () => ui.open({ kind: "bankSetup", connectionId: c.id }) },
+        ],
+    };
+}
+
 /**
  * What the own PSD2 login offers: set up the application, approve at the bank, take over accounts,
- * then fetch the account list, renew the approval (marked when it runs out) or change the application.
+ * then approve another account, renew the approval (a button when it runs out) or change the application.
  */
-function Psd2LoginActions({ c, atBank, attn }: { c: BankConnection; atBank: ReturnType<typeof useAccountsAtBank> | null; attn: boolean }) {
+function psd2LoginActions(c: BankConnection, attn: boolean): LoginActions {
     const login = c.myLogin;
     if (!login || login.status === "credentials_lost") {
-        return <button className="btn btn-sm" onClick={() => ui.open({ kind: "psd2Setup", connectionId: c.id, mode: "credentials" })}>{login ? "Zugangsdaten eingeben" : "Anmeldung hinzufügen"}</button>;
+        return { cta: <button className="btn btn-sm" onClick={() => ui.open({ kind: "psd2Setup", connectionId: c.id, mode: "credentials" })}>{login ? "Zugangsdaten eingeben" : "Anmeldung hinzufügen"}</button>, menu: [] };
     }
     if (login.status === "setup" && !psd2Approvals(c)?.consentUntil) {
-        return <button className="btn btn-sm" onClick={() => ui.open({ kind: "psd2Setup", connectionId: c.id, mode: "consent" })}>Bei der Bank freigeben</button>;
+        return { cta: <button className="btn btn-sm" onClick={() => ui.open({ kind: "psd2Setup", connectionId: c.id, mode: "consent" })}>Bei der Bank freigeben</button>, menu: [] };
     }
     if (login.status === "setup") {
-        return <button className="btn btn-sm" onClick={() => ui.open({ kind: "bankSetup", connectionId: c.id, start: "accounts" })}>Konten übernehmen</button>;
+        return { cta: <button className="btn btn-sm" onClick={() => ui.open({ kind: "bankSetup", connectionId: c.id, start: "accounts" })}>Konten übernehmen</button>, menu: [] };
     }
     const renew = login.status === "consent_needed" || attn;
-    return (
-        <>
-            {atBank && <Button className="btn-sm btn-ghost" busy={atBank.busy} disabled={atBank.pending} onClick={atBank.start}>Konten abrufen</Button>}
-            <button className="btn btn-sm btn-ghost" title="Ein weiteres Konto bei dieser Bank freigeben, z. B. ein zweites PayPal-Konto" onClick={() => ui.open({ kind: "psd2Setup", connectionId: c.id, mode: "add" })}>Weiteres Konto freigeben</button>
-            <button className={`btn btn-sm ${renew ? "" : "btn-ghost"}`} onClick={() => ui.open({ kind: "psd2Setup", connectionId: c.id, mode: "consent" })}>Freigabe erneuern</button>
-            <button className="btn btn-sm btn-ghost" onClick={() => ui.open({ kind: "psd2Setup", connectionId: c.id, mode: "credentials" })}>Zugangsdaten ändern</button>
-        </>
-    );
+    const renewIt = () => ui.open({ kind: "psd2Setup", connectionId: c.id, mode: "consent" });
+    return {
+        cta: renew ? <button className="btn btn-sm" onClick={renewIt}>Freigabe erneuern</button> : null,
+        menu: [
+            { label: "Weiteres Konto freigeben …", icon: Plus, run: () => ui.open({ kind: "psd2Setup", connectionId: c.id, mode: "add" }) },
+            { label: "Freigabe erneuern …", icon: ShieldCheck, run: renewIt },
+            { label: "Zugangsdaten ändern …", icon: KeyRound, run: () => ui.open({ kind: "psd2Setup", connectionId: c.id, mode: "credentials" }) },
+        ],
+    };
 }
 
 const KIND_ICON: Record<string, string> = { giro: "landmark", savings: "piggy-bank", credit_card: "credit-card", loan: "percent", depot: "chart-line" };
@@ -337,7 +346,6 @@ function useAccountsAtBank(connectionId: number, enabled: boolean, pinStored: bo
 /** The accounts the bank reports for the own login that are not in MBM (new, hidden, unsupported). */
 function AccountsAtBank({ connectionId, atBank }: { connectionId: number; atBank: ReturnType<typeof useAccountsAtBank> }) {
     const { list, error, approval, askPin } = atBank;
-    if (!list && !error && !approval && !askPin) return null;
     // What can be taken over comes first: new, then hidden, then what MBM cannot take over
     const rank = (a: OfferedAccount) => (!a.supported ? 2 : a.ignored ? 1 : 0);
     const outside = (list?.accounts ?? []).filter((a) => a.accountId === null).sort((a, b) => rank(a) - rank(b));
@@ -345,7 +353,15 @@ function AccountsAtBank({ connectionId, atBank }: { connectionId: number; atBank
         <section className="cc-bank" aria-label="Weitere Konten bei der Bank">
             <div className="cc-bank-head">
                 <b>Weitere Konten bei der Bank</b>
-                {list && <small>Stand {formatDateTime(list.fetchedAt)}</small>}
+                <small>{list ? `Stand ${formatDateTime(list.fetchedAt)}` : "Noch nicht abgerufen"}</small>
+                <span className="cc-tools">
+                    <Tip label={atBank.busy ? "Kontenliste wird abgerufen" : "Kontenliste abrufen"}>
+                        <button type="button" className="mini" aria-label={atBank.busy ? "Kontenliste wird abgerufen" : "Kontenliste abrufen"} aria-busy={atBank.busy || undefined} disabled={atBank.pending} onClick={() => !atBank.busy && atBank.start()}>
+                            <Ic icon={RefreshCw} size={15} className={atBank.busy ? "spin" : undefined} />
+                        </button>
+                    </Tip>
+                    <span className="mini-gap" aria-hidden />
+                </span>
             </div>
             {error && <Hint tone="bad">{error}</Hint>}
             {askPin && <AskPin busy={atBank.busy} onSubmit={(pin) => void atBank.fetch(pin)} onCancel={atBank.cancelPin} />}
@@ -418,7 +434,6 @@ function AskPin({ busy, onSubmit, onCancel }: { busy: boolean; onSubmit: (pin: s
     );
 }
 
-/** Fetches one account of the card; spins while a run covers it. */
 /** Fetches all accounts of a bank access with the own login; an empty cell without a usable login or open accounts. */
 function ConnectionSyncButton({ c, syncing }: { c: BankConnection; syncing: boolean }) {
     const accounts = useAccounts().data ?? [];
@@ -434,12 +449,13 @@ function ConnectionSyncButton({ c, syncing }: { c: BankConnection; syncing: bool
     );
 }
 
+/** Fetches one account with the own login; the icon spins while it runs. */
 function AccountSyncButton({ id, name, syncing }: { id: number; name: string; syncing: boolean }) {
     const label = syncing ? `„${name}“ wird abgerufen` : `„${name}“ abrufen`;
     return (
         <Tip label={label}>
             <button type="button" className="mini" aria-label={label} aria-busy={syncing || undefined} onClick={() => !syncing && void startSync({ accountId: id })}>
-                <Ic icon={RefreshCw} size={14} className={syncing ? "spin" : undefined} />
+                <Ic icon={RefreshCw} size={15} className={syncing ? "spin" : undefined} />
             </button>
         </Tip>
     );

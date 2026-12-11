@@ -5,7 +5,7 @@ import { useAction, useFundingCandidates, useFundingDebits, useTxById } from "..
 import { dateText, fmt, fmtSigned, plural, shownParty, shownPurpose } from "../lib/format";
 import { MIXED_NAME, MIXED_SHORT, MIXED_TEXT, SOURCE_NAME, SOURCE_SHORT, SOURCE_TEXT } from "../lib/funding";
 import { ui } from "../lib/ui";
-import { Button, Hint, Modal } from "../components/common";
+import { Button, Hint, Modal, ModalFooter } from "../components/common";
 import { SkeletonRows } from "../components/Skeleton";
 import { ChoiceItem, ChoiceList } from "../components/Choice";
 
@@ -145,14 +145,14 @@ export function FundingSourceDialog({ txIds, skipped = 0 }: { txIds: number[]; s
                         Die Abbuchung{paidBy && <> vom {dateText(paidBy.valueDate ?? paidBy.bookingDate)}</>} bezahlt diese Zahlung bisher. Mit dieser Wahl löst MBM die Zuordnung, für immer: Die Suche der Regel ordnet die beiden nicht wieder zu.
                     </Hint>
                 )}
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>
                         Abbrechen
                     </button>
                     <Button className="btn-primary" type="submit" busy={action.pending} disabled={blocked}>
                         {confirm ? "Bestätigen" : "Festlegen"}
                     </Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );
@@ -238,14 +238,14 @@ export function FundingPickDialog({ txId, as }: { txId: number; as: FundingPickA
                         {item(null, t.none, t.noneText)}
                     </ChoiceList>
                 )}
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>
                         Abbrechen
                     </button>
                     <Button className="btn-primary" type="submit" busy={action.pending} disabled={picked === undefined || picked === now}>
                         Zuordnen
                     </Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );

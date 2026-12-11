@@ -5,7 +5,7 @@ import { call } from "../lib/api";
 import { fieldProps, focusFirstError } from "../lib/fields";
 import { useAccounts, useAction } from "../lib/queries";
 import { ui } from "../lib/ui";
-import { Amt, Button, Modal } from "../components/common";
+import { Amt, Button, Modal, ModalFooter } from "../components/common";
 import { Field } from "../components/form";
 
 /** Closes an account from a day on: the bookings stay, fetches and the balance end. */
@@ -42,12 +42,12 @@ export function CloseAccountDialog({ accountId }: { accountId: number }) {
                 <Field id="ca-date" label="Aufgelöst am" error={error}>
                     <input className="inp" type="date" max={todayIso()} value={date} onChange={(e) => setDate(e.target.value)} {...fieldProps("ca-date", error)} />
                 </Field>
-                <div className="actions">
+                <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>Abbrechen</button>
                     <Button className="btn-primary" type="submit" busy={action.pending} icon={Archive}>
                         Auflösen
                     </Button>
-                </div>
+                </ModalFooter>
             </form>
         </Modal>
     );

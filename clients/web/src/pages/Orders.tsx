@@ -7,12 +7,12 @@ import { orderKey, orderRhythm } from "../lib/orders";
 import { useAccounts, useOrders, useTransferAccounts, useTransfers } from "../lib/queries";
 import { ui, useUi } from "../lib/ui";
 import { Button, Empty, NoBankAccess } from "../components/common";
-import { Ic } from "../components/icons";
 import { OrderRow } from "../components/OrderRow";
 import { Picker, PickerButton } from "../components/pickers";
 import { scopeLabel, useScopeItems } from "../components/pickItems";
 import { SkeletonRows } from "../components/Skeleton";
 import { TransferDialog } from "./Transfer";
+import { PageHead } from "../components/PageHead";
 
 /** Standing orders and scheduled transfers as last fetched from the banks; the bank is the source. */
 export function OrdersPage() {
@@ -83,23 +83,19 @@ export function OrdersPage() {
 
     return (
         <>
-            <section className="hero ctx">
-                <div className="ctx-top">
-                    <span className="ctx-ic">
-                        <Ic icon={CalendarDays} size={22} />
-                    </span>
-                    <div className="ctx-title">
-                        <span className="label">Dauer- und Terminaufträge</span>
-                        <h1>Aufträge</h1>
-                        {status && <p className="bank-line">{status}</p>}
-                    </div>
-                </div>
+            <PageHead
+                icon={CalendarDays}
+                title="Aufträge"
+                sub={status}
+                note={reachable.some((a) => a.needsApproval) && "Deine Bank verlangt für Aufträge jedes Mal eine Freigabe. Sie kommen deshalb nicht mit dem Abruf der Umsätze, sondern nur über „Abrufen“."}
+            >
                 {reachable.length > 0 && (
-                    <div className="ctx-actions">
+                    <>
                         {fetchButton()}
                         {canCreate && (
                             <Button
                                 icon={Plus}
+                                iconSize={14}
                                 className="btn-primary btn-sm"
                                 onClick={() => {
                                     const a = reachable.find((x) => x.createStanding) ?? reachable.find((x) => x.createScheduled);
@@ -109,12 +105,9 @@ export function OrdersPage() {
                                 Neuer Auftrag
                             </Button>
                         )}
-                    </div>
+                    </>
                 )}
-                {reachable.some((a) => a.needsApproval) && (
-                    <p className="muted small note">Deine Bank verlangt für Aufträge jedes Mal eine Freigabe. Sie kommen deshalb nicht mit dem Abruf der Umsätze, sondern nur über „Abrufen“.</p>
-                )}
-            </section>
+            </PageHead>
             <div className="filters" role="group" aria-label="Filter">
                 <Picker
                     items={scopeItems}
