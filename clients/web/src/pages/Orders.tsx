@@ -1,9 +1,9 @@
-import { CalendarDays, Plus, RefreshCw } from "lucide-react";
+import { CalendarDays, Landmark, Plus, RefreshCw } from "lucide-react";
 import { scopeParts, singleAccount, type AccountScope, type Order } from "@mbm/shared";
 import { isActive, startSync, useConnections, useSyncRuns } from "../lib/bank";
 import { dateTime, plural } from "../lib/format";
 import { useLocalSetting, writeLocalSetting } from "../lib/localSettings";
-import { orderKey, orderRhythm } from "../lib/orders";
+import { orderFetchTarget, orderKey, orderRhythm } from "../lib/orders";
 import { useAccounts, useGroups, useOrders, useTransferAccounts, useTransfers } from "../lib/queries";
 import { accountTree, prunedTree, scopeName, treeMembers } from "../lib/tree";
 import { ui, useUi } from "../lib/ui";
@@ -13,11 +13,13 @@ import { Picker, PickerButton } from "../components/pickers";
 import { useScopeItems } from "../components/pickItems";
 import { SkeletonRows } from "../components/Skeleton";
 import { TransferDialog } from "./Transfer";
+import { OrderHead } from "./orders/OrderHead";
 import { OrderTree } from "./orders/OrderTree";
 
 /**
  * Standing orders and scheduled transfers as last fetched from the banks; the bank is the source. On
- * the left the account tree to filter them, on the right the orders; narrow, a picker in place of the tree.
+ * the left the account tree to pick an account or group, on the right its orders; narrow, a picker in
+ * place of the tree. With nothing picked the list asks for a pick, as "Umsätze" does.
  */
 export function OrdersPage() {
     const saved = useLocalSetting("ordersScope");
@@ -29,13 +31,13 @@ export function OrdersPage() {
     const tree = prunedTree(accountTree(groups, accounts), (a) => eligible.has(a.id));
     const shown = treeMembers(tree);
     const keys = new Set([...shown.groups.map((g) => `group:${g.id}`), ...shown.accounts.map((a) => `account:${a.id}`)]);
-    // A saved pick no longer in the tree falls back to all accounts (once the tree is known)
+    // A saved pick no longer in the tree falls back to none (once the tree is known)
     const scope: AccountScope = !all || saved === "all" || scopeParts(saved).every((p) => keys.has(`${p.kind}:${p.id}`)) ? saved : "all";
     const pick = (v: AccountScope) => {
         ui.openOrder(null);
         writeLocalSetting("ordersScope", v);
     };
-    const scopeItems = useScopeItems().filter((i) => i.value === "all" || keys.has(i.value));
+    const scopeItems = useScopeItems(false).filter((i) => keys.has(i.value));
     const list = useOrders(scope);
     const data = list.data;
     const open = useUi((s) => s.drawerOrder);
@@ -57,8 +59,7 @@ export function OrdersPage() {
 
     const fetch = () => {
         if (fetching) return;
-        const one = singleAccount(scope);
-        void startSync(one !== null ? { accountId: one } : {}, undefined, true);
+        void startSync(orderFetchTarget(scope, reachable.map((a) => a.accountId)), undefined, true);
     };
     const fetchButton = (primary = false) => (
         <Button icon={RefreshCw} iconSize={primary ? 15 : 14} className={primary ? "btn-primary" : "btn-sm"} busy={fetching} onClick={fetch}>
@@ -74,18 +75,27 @@ export function OrdersPage() {
         ui.newTransfer({ accountId: a?.accountId, fixedAccount: !!one, execution: a?.createStanding ? "standing" : "date" });
     };
 
+    const picked = scope !== "all";
+    const actions = (
+        <>
+            {fetchButton()}
+            {creatable.length > 0 && (
+                <Button icon={Plus} iconSize={14} className="btn-sm" onClick={newOrder}>
+                    Neuer Auftrag
+                </Button>
+            )}
+        </>
+    );
+
     // Oldest fetch of the accounts in scope, so the stamp never claims more than is true
     const never = reachable.length - fetched.length;
     const status =
         reachable.length === 0 ? null : fetched.length === 0 ? "Noch nicht abgerufen" : `Stand ${dateTime(fetched[0]!)}${never > 0 ? ` · ${plural(never, "Konto", "Konten")} offen` : ""}`;
 
+    // Standing orders first, then scheduled transfers; without heads, each row says which it is
     const section = (title: string, items: Order[]) =>
         items.length > 0 && (
             <section className="orders-section" aria-label={title}>
-                <div className="day">
-                    <span>{title}</span>
-                    <span>{items.length}</span>
-                </div>
                 <div className="up-list flat">
                     {items.map((o) => (
                         <OrderRow
@@ -94,7 +104,7 @@ export function OrdersPage() {
                             name={o.payeeName}
                             detail={[orderRhythm(o), o.remittance, several ? accountName(o.accountId) : ""].filter(Boolean).join(" · ")}
                             amount={o.amount}
-                            internal={o.payeeAccountId !== null}
+                            ownPayee={o.payeeAccountId !== null ? accountName(o.payeeAccountId) : undefined}
                             selected={open === orderKey(o)}
                             onClick={() => ui.openOrder(open === orderKey(o) ? null : orderKey(o))}
                         />
@@ -107,29 +117,10 @@ export function OrdersPage() {
         <div className="split-wrap">
             <div className="split">
                 <div className="split-side">
-                    <h1 className="split-title">Aufträge</h1>
+                    {!picked && <h1 className="sr-only">Aufträge</h1>}
                     {tree.length > 0 && <OrderTree nodes={tree} scope={scope} onPick={pick} />}
                 </div>
                 <div className="split-main">
-                    <header className="split-head">
-                        <div className="split-head-text">
-                            <h2 className="split-h">Daueraufträge und Terminüberweisungen</h2>
-                            {status && <p>{status}</p>}
-                        </div>
-                        {reachable.length > 0 && (
-                            <div className="split-head-actions">
-                                {fetchButton()}
-                                {creatable.length > 0 && (
-                                    <Button icon={Plus} iconSize={14} className="btn-primary btn-sm" onClick={newOrder}>
-                                        Neuer Auftrag
-                                    </Button>
-                                )}
-                            </div>
-                        )}
-                    </header>
-                    {reachable.some((a) => a.needsApproval) && (
-                        <p className="muted small page-note">Deine Bank verlangt für Aufträge jedes Mal eine Freigabe. Sie kommen deshalb nicht mit dem Abruf der Umsätze, sondern nur über „Abrufen“.</p>
-                    )}
                     {/* Narrow, in place of the tree */}
                     {tree.length > 0 && (
                         <div className="filters split-pick" role="group" aria-label="Filter">
@@ -140,15 +131,42 @@ export function OrdersPage() {
                                 placeholder="Konto oder Gruppe suchen …"
                                 trigger={
                                     <PickerButton set={scope !== "all"} aria-label="Konten wählen">
-                                        {scopeName(scope, groups, accounts)}
+                                        {scope === "all" ? "Konto wählen" : scopeName(scope, groups, accounts)}
                                     </PickerButton>
                                 }
                             />
                         </div>
                     )}
+                    {reachable.length > 0 && !picked && (
+                        <header className="split-head">
+                            <div className="split-head-text">
+                                <p>{status}</p>
+                            </div>
+                            <div className="split-head-actions">{actions}</div>
+                        </header>
+                    )}
+                    {reachable.length > 0 && picked && (
+                        <OrderHead scope={scope} accountCount={reachable.length} orderCount={orders.length} oldestFetch={fetched[0] ?? null} neverFetched={never}>
+                            {actions}
+                        </OrderHead>
+                    )}
+                    {reachable.some((a) => a.needsApproval) && (
+                        <p className="muted small page-note">Deine Bank verlangt für Aufträge jedes Mal eine Freigabe. Sie kommen deshalb nicht mit dem Abruf der Umsätze, sondern nur über „Abrufen“.</p>
+                    )}
                     <section className="panel list-panel" aria-label="Aufträge">
                         {!data || connections.isPending ? (
                             <SkeletonRows rows={5} />
+                        ) : !picked && reachable.length > 0 ? (
+                            <Empty
+                                icon={Landmark}
+                                title="Keine Ansicht gewählt"
+                                text={
+                                    <>
+                                        Wähle <span className="split-at-side">links</span>
+                                        <span className="split-at-top">oben</span> ein Konto oder eine Kontogruppe, um die Aufträge zu sehen.
+                                    </>
+                                }
+                            />
                         ) : orders.length === 0 ? (
                             reachable.length === 0 ? (
                                 !hasLogin ? (

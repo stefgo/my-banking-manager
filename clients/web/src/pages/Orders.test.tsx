@@ -62,11 +62,11 @@ function listOrders(req: FakeRequest) {
     return { orders: ORDERS.filter((o) => ids.includes(o.accountId)), accounts: ORDER_ACCOUNTS.filter((a) => ids.includes(a.accountId)) };
 }
 
-function server() {
+function server(over: Parameters<typeof fakeApi>[0] = {}) {
     return fakeApi({
         listGroups: [group({ id: 1, name: "Privat" }), group({ id: 2, name: "Anlagen" })],
         listAccounts: [
-            account({ id: 1, name: "Girokonto", connectionId: 1, groupId: 1 }),
+            account({ id: 1, name: "Girokonto", connectionId: 1, groupId: 1, iban: "DE02120300000000202051" }),
             account({ id: 2, name: "Tagesgeld", connectionId: 1, groupId: 1 }),
             account({ id: 3, name: "Depot", connectionId: 1, groupId: 2 }),
         ],
@@ -75,8 +75,10 @@ function server() {
             transferAccount({ id: 2, name: "Tagesgeld", scheduled: true, orderRules: RULES }),
         ],
         listOrders,
+        fetchOrders: [],
         listPayees: { payees: [], suggestions: [] },
         searchBanks: [],
+        ...over,
     });
 }
 
@@ -88,16 +90,56 @@ describe("the orders page", () => {
         server();
         await renderApp("/orders");
         expect(await screen.findByRole("heading", { level: 1, name: "Aufträge" })).toBeTruthy();
-        expect(screen.getByRole("heading", { level: 2, name: "Daueraufträge und Terminüberweisungen" })).toBeTruthy();
+        expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
         const rows = within(await tree()).getAllByRole("treeitem");
         await waitFor(() => expect(within(rows[0]!.parentElement!).getAllByRole("treeitem").map((r) => r.textContent)).toEqual([expect.stringContaining("Privat"), expect.stringContaining("Girokonto"), expect.stringContaining("Tagesgeld")]));
+    });
+
+    it("asks for an account or group while none is picked", async () => {
+        server();
+        await renderApp("/orders");
+        expect(await screen.findByText("Keine Ansicht gewählt")).toBeTruthy();
+        expect(payees()).toEqual([]);
+        // The head stays: fetching and a new order need no pick
+        expect(screen.getByRole("button", { name: "Abrufen" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Neuer Auftrag" })).toBeTruthy();
+    });
+
+    it("heads the orders with the account or group picked, its bank details and the last fetch", async () => {
+        server();
+        await renderApp("/orders");
+        const user = userEvent.setup();
+        await user.click(await within(await tree()).findByRole("treeitem", { name: /Girokonto/ }));
+        const head = (await screen.findByRole("heading", { level: 1, name: "Girokonto" })).closest("section")!;
+        expect(within(head).getByText("Konto")).toBeTruthy();
+        expect(within(head).getByText("DE02 1203 0000 0000 2020 51")).toBeTruthy();
+        expect(within(head).getByText(/^zuletzt abgerufen 01\.12\.2026/)).toBeTruthy();
+        expect(within(head).getByText("1")).toBeTruthy();
+        expect(within(head).getByRole("button", { name: "Abrufen" })).toBeTruthy();
+        expect(within(head).getByRole("button", { name: "Neuer Auftrag" })).toBeTruthy();
+        // Without a pick there is no name to head the page with
+        expect(screen.queryByRole("heading", { level: 1, name: "Aufträge" })).toBeNull();
+
+        await user.click(within(await tree()).getByRole("treeitem", { name: /Privat/ }));
+        const groupHead = (await screen.findByRole("heading", { level: 1, name: "Privat" })).closest("section")!;
+        expect(within(groupHead).getByText("Kontogruppe")).toBeTruthy();
+        expect(within(groupHead).getByText("2 Konten")).toBeTruthy();
+        expect(within(groupHead).getByText("2")).toBeTruthy();
+    });
+
+    it("names the own account a transfer between own accounts goes to", async () => {
+        server({ listOrders: (req: FakeRequest) => ({ ...listOrders(req), orders: [{ ...scheduled(2, 1, "Sparplan"), payeeAccountId: 2, remittance: "Sparrate" }] }) });
+        await renderApp("/orders");
+        const user = userEvent.setup();
+        await user.click(await within(await tree()).findByRole("treeitem", { name: /Girokonto/ }));
+        await waitFor(() => expect(payees()).toEqual([expect.stringContaining("Tagesgeld · einmalig am 20.12.2026 · Sparrate")]));
+        expect(screen.getByLabelText("Umbuchung auf")).toBeTruthy();
     });
 
     it("filters the orders by the account or group clicked", async () => {
         const api = server();
         await renderApp("/orders");
         const user = userEvent.setup();
-        await waitFor(() => expect(payees()).toHaveLength(2));
         await user.click(await within(await tree()).findByRole("treeitem", { name: /Tagesgeld/ }));
         await waitFor(() => expect(payees()).toEqual([expect.stringContaining("Sparplan")]));
         expect(within(await tree()).getByRole("treeitem", { name: /Tagesgeld/ }).getAttribute("aria-selected")).toBe("true");
@@ -105,12 +147,31 @@ describe("the orders page", () => {
 
         await user.click(within(await tree()).getByRole("treeitem", { name: /Privat/ }));
         await waitFor(() => expect(payees()).toHaveLength(2));
-        // Clicking the account picked again shows all accounts
+        // Clicking the account picked again picks nothing
         await user.click(await within(await tree()).findByRole("treeitem", { name: /Tagesgeld/ }));
         await waitFor(() => expect(payees()).toHaveLength(1));
         await user.click(within(await tree()).getByRole("treeitem", { name: /Tagesgeld/ }));
-        await waitFor(() => expect(payees()).toHaveLength(2));
+        expect(await screen.findByText("Keine Ansicht gewählt")).toBeTruthy();
         expect(within(await tree()).getAllByRole("treeitem").filter((r) => r.getAttribute("aria-selected") === "true")).toEqual([]);
+    });
+
+    it("fetches the orders of what is picked, all of them with nothing picked", async () => {
+        const api = server();
+        await renderApp("/orders");
+        const user = userEvent.setup();
+        const fetched = () => api.callsOf("fetchOrders").at(-1)?.body;
+        await user.click(await screen.findByRole("button", { name: "Abrufen" }));
+        await waitFor(() => expect(fetched()).toEqual({}));
+
+        await user.click(await within(await tree()).findByRole("treeitem", { name: /Tagesgeld/ }));
+        await waitFor(() => expect(payees()).toHaveLength(1));
+        await user.click(screen.getByRole("button", { name: "Abrufen" }));
+        await waitFor(() => expect(fetched()).toEqual({ accountId: 2 }));
+
+        await user.click(within(await tree()).getByRole("treeitem", { name: /Privat/ }));
+        await waitFor(() => expect(payees()).toHaveLength(2));
+        await user.click(screen.getByRole("button", { name: "Abrufen" }));
+        await waitFor(() => expect(fetched()).toEqual({ groupId: 1 }));
     });
 
     it("starts a new order from the one account picked, else lets the form choose", async () => {

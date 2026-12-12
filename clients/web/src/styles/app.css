@@ -81,6 +81,8 @@
     --stick-top: env(safe-area-inset-top, 0px);
     /* Between the sections of a page */
     --main-gap: 22px;
+    /* Wide windows: from the top edge to sidebar, symbol column and page, from the bottom edge to the sidebar's foot; as the margin at the sides */
+    --app-edge: 16px;
 }
 :root[data-theme="dark"] { color-scheme: dark; }
 :root[data-theme="light"] { color-scheme: light; }
@@ -138,7 +140,7 @@ p { margin: 0; }
 .sidebar, .sb-trees {
     position: sticky; top: 0; height: 100dvh;
     display: flex; flex-direction: column; gap: 18px;
-    padding-block: 22px; min-width: 0;
+    padding-block: var(--app-edge); min-width: 0;
     overflow: hidden;
     /* Reaches 6px into the gap to the divider, room for the trees' scrollbar (.sb-scroll) */
     margin-right: -6px; padding-right: 6px;
@@ -164,7 +166,7 @@ p { margin: 0; }
 .rail {
     position: sticky; top: 0; height: 100dvh;
     display: flex; flex-direction: column; align-items: center; gap: 10px;
-    padding-block: 22px;
+    padding-block: var(--app-edge);
 }
 /* The toggle above is no destination: a little space sets it off from the navigation */
 .rail-nav { display: grid; gap: 2px; margin-top: 8px; }
@@ -216,6 +218,9 @@ body.resizing { cursor: col-resize; user-select: none; }
     flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin;
     display: grid; align-content: start; gap: 18px; margin-right: -6px; padding: 2px 6px 2px 0;
 }
+/* Beside the collapsed sidebar the trees scroll down to the window's edge, like the list beside them */
+.sb-trees { padding-bottom: 0; }
+.sb-trees .sb-scroll { padding-bottom: var(--app-edge); }
 .nav { display: grid; gap: 1px; }
 .nav a, .nav button {
     display: flex; align-items: center; gap: 11px; height: 36px; padding: 0 10px; width: 100%;
@@ -301,7 +306,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 @media (max-height: 620px) {
     .sidebar { overflow-y: auto; scrollbar-width: thin; }
     .sidebar .sb-scroll { flex: none; overflow: visible; }
-    .sidebar .sb-foot { position: sticky; bottom: -22px; margin-top: auto; padding-bottom: 22px; margin-bottom: -22px; background: var(--bg); z-index: 1; }
+    .sidebar .sb-foot { position: sticky; bottom: calc(-1 * var(--app-edge)); margin-top: auto; padding-bottom: var(--app-edge); margin-bottom: calc(-1 * var(--app-edge)); background: var(--bg); z-index: 1; }
     .rail { overflow-y: auto; scrollbar-width: none; }
 }
 .sb-user {
@@ -324,7 +329,7 @@ a.icon-btn { text-decoration: none; position: relative; }
 .icon-btn:hover { background: var(--surface-2); color: var(--fg); }
 .icon-btn[aria-pressed="true"] { color: var(--iris); background: var(--iris-soft); border-color: transparent; }
 
-main { min-width: 0; padding-block: 26px 96px; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--main-gap); align-content: start; }
+main { min-width: 0; padding-block: var(--app-edge) 96px; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--main-gap); align-content: start; }
 main:focus { outline: none; }
 /* The head of a main page (PageHead): a slim card in one row */
 .page-bar {
@@ -512,11 +517,14 @@ button.av:hover { box-shadow: inset 0 0 0 1px var(--c); }
 .tx-acc { font-size: var(--fs-1); color: var(--faint); }
 .tx.pending .tx-name, .tx.pending .tx-end .amt { opacity: 0.72; }
 .list-panel { --lp-y: 10px; --lp-x: 8px; padding: var(--lp-y) var(--lp-x); }
-/* Search and filters stay at the top while head and list scroll, above the head that slides out below them; the padding covers what passes below */
+/*
+ * Search and filters stay at the top while head and list scroll, above the head that slides out below them;
+ * the padding covers what passes below. Stuck, the search keeps the distance to the top edge it has at rest.
+ */
 .toolbar {
     display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px;
     position: sticky; top: var(--stick-top); z-index: 5;
-    padding-block: 10px; margin-block: -10px;
+    padding-block: var(--app-edge) 10px; margin-block: calc(-1 * var(--app-edge)) -10px;
 }
 /* At the top of the page its glow shows through */
 .toolbar[data-stuck] { background: var(--bg); }
@@ -664,21 +672,27 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
  * them; narrower, one below the other. On the phone the top bar carries the title.
  */
 .split-wrap { container-type: inline-size; min-width: 0; }
-.split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--main-gap); align-items: start; }
+/* Side by side, the columns stand as far apart as the page from the sidebar (17px, see .sb-resize) */
+.split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--main-gap) 17px; align-items: start; }
 .split-side, .split-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
-.split-title, .split-h { margin: 0; font-size: var(--fs-6); font-weight: 600; letter-spacing: -0.01em; }
-/* A tree on the left filters the list; narrow, a picker beside the list takes its place */
-.split-side .tree { display: none; min-width: 240px; }
+/*
+ * A tree on the left filters the list; narrow, a picker beside the list takes its place. The column is only as
+ * wide as the tree needs (fit-content), so it stands 17px from the sidebar and 17px from the card.
+ */
+.split-tree { display: none; }
 @container (min-width: 680px) {
     .split { grid-template-columns: fit-content(360px) minmax(0, 1fr); }
-    .split-side { position: sticky; top: calc(var(--stick-top, 0px) + 16px); }
-    .split-side .tree { display: grid; }
+    .split-side { position: sticky; top: calc(var(--stick-top, 0px) + var(--app-edge)); }
+    .split-tree { display: grid; }
     .split-pick { display: none; }
 }
-@media (max-width: 860px) {
-    .split-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Words that say where the tree stands: beside the list, or as a picker above it */
+.split-at-side { display: none; }
+@container (min-width: 680px) {
+    .split-at-side { display: inline; }
+    .split-at-top { display: none; }
 }
-/* The head of the list: its name with a line below on the left, its actions on the right */
+/* The head of the list: its status on the left, its actions on the right */
 .split-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .split-head-text { flex: 1 1 240px; min-width: 0; }
 .split-head-text p { margin: 2px 0 0; font-size: var(--fs-2); color: var(--faint); }
@@ -1275,6 +1289,8 @@ a.mini { text-decoration: none; }
     .tabbar a, .tabbar button { display: grid; justify-items: center; gap: 3px; padding: 6px 0; font-size: var(--fs-1); font-weight: 500; color: var(--faint); text-decoration: none; border: 0; background: none; }
     .tabbar a[aria-current="page"] { color: var(--iris); }
     main { padding-block: 18px calc(env(safe-area-inset-bottom, 0px) + 100px); }
+    /* Below the top bar a slimmer strip covers what passes below */
+    .toolbar { padding-top: 10px; margin-top: -10px; }
     .drawer { top: auto; left: 0; width: 100%; max-height: 88dvh; border-left: 0; border-top: 1px solid var(--line); border-radius: var(--r-lg) var(--r-lg) 0 0; padding-left: max(20px, env(safe-area-inset-left, 0px)); animation-name: slideUp; }
     .help-grid { grid-template-columns: 1fr; }
     .bulk { bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
@@ -1698,7 +1714,7 @@ body { margin: 0; }
     /* The second row is flexible, so the tab spanning both rows does not push the list down */
     .settings-layout { grid-template-columns: 168px minmax(0, 1fr); grid-template-rows: auto 1fr; }
     .settings-title { grid-area: 1 / 1; padding-inline: 10px; }
-    .settings-side { grid-area: 2 / 1; display: grid; gap: 26px; position: sticky; top: calc(var(--stick-top, 0px) + 16px); }
+    .settings-side { grid-area: 2 / 1; display: grid; gap: 26px; position: sticky; top: calc(var(--stick-top, 0px) + var(--app-edge)); }
     .settings-pick { display: none; }
     .settings-body { grid-area: 1 / 2 / 3 / 3; }
 }

@@ -207,7 +207,7 @@ export function Button({ busy = false, icon, iconSize = 15, className = "", disa
 }
 
 /** An empty list or page; the default symbol is for "nothing found". */
-export function Empty({ icon = Search, title, text, action }: { icon?: LucideIcon; title: string; text?: string; action?: ReactNode }) {
+export function Empty({ icon = Search, title, text, action }: { icon?: LucideIcon; title: string; text?: ReactNode; action?: ReactNode }) {
     return (
         <div className="empty">
             <span className="acc-ic">

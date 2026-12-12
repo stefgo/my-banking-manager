@@ -9,5 +9,6 @@ describe("period of a card", () => {
         expect(label("lastMonth")).toBe(PERIOD_LABELS.lastMonth);
         expect(PERIOD_LABELS["30"]).toBe(`Letzte ${label("30")}`);
         expect(PERIOD_LABELS["90"]).toBe(`Letzte ${label("90")}`);
+        expect(PERIOD_LABELS["365"]).toBe(`Letzte ${label("365")}`);
     });
 });

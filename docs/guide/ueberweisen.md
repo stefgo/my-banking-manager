@@ -1,7 +1,7 @@
 # Überweisen
 
-Die Seite **Überweisen** ist zweigeteilt: Links stehen unter „Überweisung“ deine Konten als Knöpfe
-untereinander, rechts unter „Historie“ der Verlauf aller Überweisungen. In schmalen Fenstern steht beides
+Die Seite **Überweisen** ist zweigeteilt: Links stehen deine Konten als Knöpfe untereinander, rechts
+der Verlauf aller Überweisungen. In schmalen Fenstern steht beides
 untereinander. Ein Klick auf ein Konto öffnet eine neue Überweisung von diesem Konto. ++n++ oder
 „Überweisen“ an einem Umsatz öffnen sie ebenfalls; dann wählst du das Konto im Formular. Läuft noch eine
 deiner Überweisungen, holt **Laufende Überweisung** unter den Konten sie zurück. Überweisen kann jeder

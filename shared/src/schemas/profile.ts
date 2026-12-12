@@ -78,7 +78,7 @@ export const CARD_LABELS: Record<CardType, string> = {
     dates: "Termine",
 };
 
-export const CardPeriod = z.enum(["month", "lastMonth", "30", "90"]);
+export const CardPeriod = z.enum(["month", "lastMonth", "30", "90", "365"]);
 
 /** Whether a card shows a kind of group along with the others, alone, or not at all. */
 export const CardGroupFilter = z.enum(["show", "only", "hide"]);
