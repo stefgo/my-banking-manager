@@ -143,6 +143,10 @@ Nothing inside an HTML comment is published.
 - **Zwei Suchen, klar benannt:** Das Suchfeld der Seitenleiste und die Palette (⌘K) heißen „Suchen oder
   springen …“ und finden Konten, Kategorien, Umsätze und Befehle. Das Suchfeld über den Umsätzen sucht nur in
   dieser Liste und sagt das in seinem Tipp.
+- **Einheitlicher Abstand zum Fensterrand:** Seitenleiste und Seite beginnen gleich weit unter dem
+  Fensterrand, so weit wie an den Seiten; bisher stand die Seite tiefer, und oben war mehr Rand als
+  seitlich. Unter **Umsätze** bleibt die Suchleiste beim Scrollen auf derselben Höhe, statt näher an den
+  Rand zu rücken.
 
 ### Behoben
 
