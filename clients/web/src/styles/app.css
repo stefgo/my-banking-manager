@@ -1656,24 +1656,40 @@ body { margin: 0; }
 .card-tools { display: flex; gap: 4px; align-items: center; }
 .card-ph { display: grid; gap: 6px; color: var(--muted); font-size: var(--fs-3); }
 /*
- * Settings: wide enough (about 1024 px of window with the sidebar), a list in groups on the left;
- * narrower, the same groups in a field above the content.
+ * Settings: wide enough (about 1024 px of window with the sidebar), the title over a list in groups
+ * on the left and the tab beside both, its head level with the title; narrower, title, the same
+ * groups in a field and the tab one below the other. No card: only the content of a tab has them.
  */
 .settings-wrap { container-type: inline-size; min-width: 0; }
-.settings-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--main-gap); align-items: start; }
+.settings-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px var(--main-gap); align-items: start; }
+.settings-title { margin: 0; font-size: var(--fs-6); font-weight: 600; letter-spacing: -0.01em; }
 .settings-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--main-gap); min-width: 0; }
 .settings-side { display: none; }
 .settings-pick .select { width: min(100%, 280px); }
 @container (min-width: 680px) {
-    .settings-layout { grid-template-columns: 168px minmax(0, 1fr); }
+    /* The second row is flexible, so the tab spanning both rows does not push the list down */
+    .settings-layout { grid-template-columns: 168px minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .settings-title { grid-area: 1 / 1; padding-inline: 10px; }
+    .settings-side { grid-area: 2 / 1; display: grid; gap: 26px; position: sticky; top: calc(var(--stick-top, 0px) + 16px); }
     .settings-pick { display: none; }
-    .settings-side { display: grid; gap: 18px; position: sticky; top: calc(var(--stick-top, 0px) + 16px); }
+    .settings-body { grid-area: 1 / 2 / 3 / 3; }
+}
+/* The head of a tab: name and a line on the left, its actions on the right */
+.settings-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line-soft); }
+.settings-head-text { flex: 1 1 260px; min-width: 0; }
+.settings-head h2 { margin: 0; font-size: var(--fs-6); font-weight: 600; letter-spacing: -0.01em; }
+.settings-head p { margin: 4px 0 0; font-size: var(--fs-3); color: var(--muted); }
+.settings-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* Phone: the top bar carries the title */
+@media (max-width: 860px) {
+    .settings-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 .settings-group { display: grid; gap: 1px; }
-.settings-group-h { padding: 0 10px 4px; font-size: var(--fs-1); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
+/* Groups stand apart from their entries: small, faint capitals over entries in the full colour of the text */
+.settings-group-h { padding: 0 10px 6px; font-size: var(--fs-1); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
 .settings-group button {
     display: flex; align-items: center; height: 34px; padding: 0 10px; border: 0; border-radius: var(--r-sm);
-    background: transparent; color: var(--muted); font: inherit; font-weight: 500; text-align: left; cursor: pointer;
+    background: transparent; color: var(--fg); font: inherit; font-weight: 500; text-align: left; cursor: pointer;
 }
 .settings-group button:hover { background: var(--hover); color: var(--fg); }
 .settings-group button[aria-current="page"] { background: var(--hover); color: var(--fg); box-shadow: inset 2px 0 0 var(--iris); }

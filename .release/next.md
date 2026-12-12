@@ -85,8 +85,13 @@ Nothing inside an HTML comment is published.
   noch für das laufende Jahr, sonst mit Jahr.
 - **Details:** Die Beschriftungen in den Details eines Umsatzes, einer Überweisung oder eines Auftrags
   nehmen nur so viel Breite wie nötig; die IBAN bricht nicht mehr um.
-- **Seitenköpfe:** Überweisen, Aufträge, Einstellungen, Import und die übrigen Seiten beginnen mit einem
-  schmalen Kopf als Karte: Symbol, Titel und rechts die Aktionen der Seite.
+- **Seitenköpfe:** Überweisen, Aufträge, Import und die übrigen Seiten beginnen mit einem schmalen Kopf
+  als Karte: Symbol, Titel und rechts die Aktionen der Seite.
+- **Einstellungen mit Kopf je Bereich:** „Einstellungen“ steht schlicht über der Liste der Bereiche.
+  Jeder Bereich beginnt mit einem eigenen Kopf: sein Name, eine Zeile, worum es geht, und rechts seine
+  Aktion, etwa „Konto hinzufügen“ oder „Regel hinzufügen“. Bisher stand die Aktion im Kopf der Seite.
+  In der Liste stehen die Bereiche hell unter kleinen, blassen Gruppennamen, damit sich beides klar
+  unterscheidet.
 - **Knöpfe in Fenstern:** Alle Fenster ordnen ihre Knöpfe gleich: „Zurück“ und Nebenaktionen links,
   „Abbrechen“ und der Hauptknopf rechts, der Hauptknopf zuletzt. Die Schrittanzeige steht immer mittig.
 - **Einstellungen:** Die Bereiche stehen links in drei Gruppen: Daten, Ich und Verwaltung; in schmalen

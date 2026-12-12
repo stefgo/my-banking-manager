@@ -10,3 +10,4 @@ whether fixtures.ts or the diagrams need it. Example:
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
 - Seitenleiste: Umschalter mit Seitenleisten-Symbol statt ☰, eingeklappt ohne Logo (docs/development.md Abschnitt Seitenleiste „☰ links neben dem Logo“; alle Bilder mit Seitenleiste, npm run screenshots)
+- Einstellungen: flacher Titel über der Bereichsliste, Kopf je Bereich mit Beschreibung und Aktion (docs/guide/einstellungen.md „Rechts im Kopf der Seite stehen die Aktionen des Bereichs“; alle Bilder einstellungen-*, npm run screenshots)

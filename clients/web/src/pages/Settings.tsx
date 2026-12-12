@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { Children, useState, type ReactNode } from "react";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
-import { Copy, Eye, FileUp, Link2, Pencil, Plus, Settings as SettingsIcon, Trash2, Undo2 } from "lucide-react";
+import { Copy, Eye, FileUp, Link2, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { activityLabel, isClosed, isOffline, routes } from "@mbm/shared";
-import { SETTINGS_GROUPS, type SettingsTab } from "../lib/settingsTabs";
+import { SETTINGS_GROUPS, SETTINGS_TABS, type SettingsTab } from "../lib/settingsTabs";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useActivity, useGroups, useImportFormats, useImports } from "../lib/queries";
 import { useVersions, versionsText } from "../lib/versions";
@@ -24,7 +24,6 @@ import { SystemTab } from "./settings/SystemTab";
 import { LinksTab } from "./settings/LinksTab";
 import { VersionsTab } from "./settings/VersionsTab";
 import { NewUserDialog, UsersTab } from "./settings/UsersTab";
-import { PageHead } from "../components/PageHead";
 import { Select } from "../components/Select";
 
 const route = getRouteApi("/settings");
@@ -34,44 +33,16 @@ export function SettingsPage() {
     const navigate = useNavigate();
     const [addingUser, setAddingUser] = useState(false);
     const go = (id: SettingsTab) => void navigate({ to: "/settings", search: id === "accounts" ? {} : { tab: id } });
+    const current = SETTINGS_TABS.find((t) => t.id === tab) ?? SETTINGS_TABS[0];
     return (
         <>
-            <PageHead icon={SettingsIcon} title="Einstellungen">
-                {tab === "accounts" && (
-                    <button className="btn btn-sm btn-primary" onClick={() => ui.open({ kind: "addAccount" })}>
-                        <Ic icon={Plus} size={14} />
-                        Konto hinzufügen
-                    </button>
-                )}
-                {tab === "rules" && (
-                    <button className="btn btn-sm btn-primary" onClick={() => void navigate({ to: "/settings", search: { tab: "rules", new: true } })}>
-                        <Ic icon={Plus} size={14} />
-                        Regel hinzufügen
-                    </button>
-                )}
-                {tab === "users" && (
-                    <button className="btn btn-sm btn-primary" onClick={() => setAddingUser(true)}>
-                        <Ic icon={Plus} size={14} />
-                        Benutzer hinzufügen
-                    </button>
-                )}
-                {tab === "versions" && <CopyVersionsButton />}
-                {tab === "links" && (
-                    <button className="btn btn-sm btn-primary" onClick={() => void navigate({ to: "/links/run" })}>
-                        <Ic icon={Link2} size={14} />
-                        Umsätze verknüpfen
-                    </button>
-                )}
-                {tab === "imports" && (
-                    <button className="btn btn-sm btn-primary" onClick={() => openImport()}>
-                        <Ic icon={FileUp} size={14} />
-                        CSV importieren
-                    </button>
-                )}
-            </PageHead>
-            {/* Wide: a list in groups beside the content; narrow: the same groups in a field above it (CSS picks one) */}
+            {/*
+              * Wide: the title over the list of tabs on the left, the head of the tab beside it; narrow:
+              * title, the same groups in a field, then the head of the tab (CSS picks one of list and field)
+              */}
             <div className="settings-wrap">
                 <div className="settings-layout">
+                    <h1 className="settings-title">Einstellungen</h1>
                     <nav className="settings-side" aria-label="Bereiche">
                         {SETTINGS_GROUPS.map((g) => (
                             <div key={g.id} className="settings-group" role="group" aria-label={g.label}>
@@ -88,6 +59,39 @@ export function SettingsPage() {
                         <Select ariaLabel="Bereich" value={tab} options={SETTINGS_GROUPS.map((g) => ({ group: g.label, options: g.tabs.map((t) => ({ value: t.id, label: t.label })) }))} onChange={go} />
                     </div>
                     <div className="settings-body">
+                        <SettingsHead title={current.label} description={current.description}>
+                            {tab === "accounts" && (
+                                <button className="btn btn-sm btn-primary" onClick={() => ui.open({ kind: "addAccount" })}>
+                                    <Ic icon={Plus} size={14} />
+                                    Konto hinzufügen
+                                </button>
+                            )}
+                            {tab === "rules" && (
+                                <button className="btn btn-sm btn-primary" onClick={() => void navigate({ to: "/settings", search: { tab: "rules", new: true } })}>
+                                    <Ic icon={Plus} size={14} />
+                                    Regel hinzufügen
+                                </button>
+                            )}
+                            {tab === "users" && (
+                                <button className="btn btn-sm btn-primary" onClick={() => setAddingUser(true)}>
+                                    <Ic icon={Plus} size={14} />
+                                    Benutzer hinzufügen
+                                </button>
+                            )}
+                            {tab === "versions" && <CopyVersionsButton />}
+                            {tab === "links" && (
+                                <button className="btn btn-sm btn-primary" onClick={() => void navigate({ to: "/links/run" })}>
+                                    <Ic icon={Link2} size={14} />
+                                    Umsätze verknüpfen
+                                </button>
+                            )}
+                            {tab === "imports" && (
+                                <button className="btn btn-sm btn-primary" onClick={() => openImport()}>
+                                    <Ic icon={FileUp} size={14} />
+                                    CSV importieren
+                                </button>
+                            )}
+                        </SettingsHead>
                         {tab === "accounts" && <AccountsTab />}
                         {tab === "rules" && <RulesTab />}
                         {tab === "imports" && <ImportsTab />}
@@ -103,6 +107,19 @@ export function SettingsPage() {
             </div>
             {addingUser && <NewUserDialog onClose={() => setAddingUser(false)} />}
         </>
+    );
+}
+
+/** The head of a tab: its name, a line on what it holds and its actions on the right. */
+function SettingsHead({ title, description, children }: { title: string; description: string; children?: ReactNode }) {
+    return (
+        <header className="settings-head">
+            <div className="settings-head-text">
+                <h2>{title}</h2>
+                <p>{description}</p>
+            </div>
+            {Children.toArray(children).length > 0 && <div className="settings-head-actions">{children}</div>}
+        </header>
     );
 }
 
@@ -325,8 +342,7 @@ function ActivityTab() {
     const activity = useActivity();
     const entries = activity.data ?? [];
     return (
-        <section className="panel">
-            <div className="panel-head"><h3>Aktivitätsprotokoll</h3><span className="muted small">die letzten 200 Einträge</span></div>
+        <section className="panel" aria-label="Aktivitätsprotokoll">
             {activity.isPending && <SkeletonRows rows={6} plain />}
             <div className="row-list">
                 {entries.map((e) => (
