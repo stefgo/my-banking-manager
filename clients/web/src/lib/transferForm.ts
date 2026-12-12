@@ -83,15 +83,6 @@ export function changedFields(f: TransferForm, prev: OrderRef["previous"]): { la
     return out;
 }
 
-/** Up to two initials of a name, for the avatar of a recent payee. */
-export const initials = (name: string): string =>
-    name
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((w) => w[0]!.toUpperCase())
-        .join("");
-
 const ALL_CHANGEABLE: StandingOrderChangeable = { payeeAccount: true, payeeName: true, amount: true, remittance: true, firstDate: true, unit: false, every: true, executionDay: true, lastDate: true };
 
 /** What a change may touch: all of a scheduled transfer, of a standing order what the bank allows. */

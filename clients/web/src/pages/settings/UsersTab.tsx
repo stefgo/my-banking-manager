@@ -24,10 +24,7 @@ export function UsersTab() {
     const navigate = useNavigate();
     const [pwFor, setPwFor] = useState<User | null>(null);
     return (
-        <section className="panel">
-            <div className="panel-head">
-                <h3>Benutzer</h3>
-            </div>
+        <section className="panel" aria-label="Benutzer">
             <p className="muted small" style={{ marginBottom: 8 }}>Alle Benutzer sehen und bedienen alle Konten. Jeder hat ein eigenes Passwort, eine eigene Authenticator-App und ein eigenes Profil.</p>
             {usersQuery.isPending && <SkeletonRows rows={2} plain />}
             <div className="row-list">

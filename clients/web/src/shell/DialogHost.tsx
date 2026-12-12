@@ -3,7 +3,7 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { Command } from "cmdk";
 import { isClosed, isOffline, parseTxQuery, singleAccount } from "@mbm/shared";
 import { Dialog as RDialog } from "radix-ui";
-import { CalendarDays, Eye, EyeOff, Home, Keyboard, List, Lock, LogOut, Menu, Plus, Search, Settings, Tag, Wand2, FolderOpen, Send, FileUp } from "lucide-react";
+import { CalendarDays, Eye, EyeOff, Home, Keyboard, List, Lock, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Tag, Wand2, FolderOpen, Send, FileUp } from "lucide-react";
 import { useAccounts, useCategoryIndex, useGroups, useTransactions } from "../lib/queries";
 import { ui, useUi } from "../lib/ui";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
@@ -204,7 +204,7 @@ function Palette() {
                                         }
                                     />
                                     {!narrow && (
-                                        <Item icon={<Ic icon={Menu} size={17} />} label={collapsed ? "Seitenleiste einblenden" : "Seitenleiste ausblenden"} kbd={keyText("sidebar")} onSelect={() => run(() => toggleSidebar())} />
+                                        <Item icon={<Ic icon={collapsed ? PanelLeftOpen : PanelLeftClose} size={17} />} label={collapsed ? "Seitenleiste einblenden" : "Seitenleiste ausblenden"} kbd={keyText("sidebar")} onSelect={() => run(() => toggleSidebar())} />
                                     )}
                                     <Item icon={<Ic icon={privacy ? Eye : EyeOff} size={17} />} label={privacy ? "Beträge einblenden" : "Beträge ausblenden"} kbd={keyText("privacy")} onSelect={() => run(() => ui.togglePrivacy())} />
                                     <Item icon={<Ic icon={LogOut} size={17} />} label="Abmelden" onSelect={() => run(() => signOut())} />

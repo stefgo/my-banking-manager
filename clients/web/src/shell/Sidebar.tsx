@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { DropdownMenu } from "radix-ui";
-import { CalendarDays, Check, Home, Keyboard, List, Lock, LogOut, Menu, Monitor, Moon, Eye, EyeOff, RefreshCw, Search, Send, Settings, Sun } from "lucide-react";
+import { CalendarDays, Check, Home, Keyboard, List, Lock, LogOut, Monitor, Moon, Eye, EyeOff, PanelLeftClose, PanelLeftOpen, RefreshCw, Search, Send, Settings, Sun } from "lucide-react";
 import { isActive, startSync, useConnections, useSyncRuns } from "../lib/bank";
 import { Theme, type Me } from "@mbm/shared";
 import { saveSetting, useSettings, useTransfers } from "../lib/queries";
@@ -52,8 +52,8 @@ export function Sidebar({ me, collapsed }: { me: Me; collapsed: boolean }) {
         return (
             <>
                 <aside id="sidebar" className="rail" aria-label="Navigation">
+                    {/* No logo here: "Übersicht" stands right below, and the toggle keeps its place */}
                     <SidebarToggle collapsed />
-                    <span className="mark" aria-hidden="true"><Mark size={17} /></span>
                     <nav className="rail-nav">
                         {NAV.map(([to, label, icon, key]) => (
                             <Tip key={to} label={label} keys={key} side="right">
@@ -158,7 +158,7 @@ function SidebarToggle({ collapsed }: { collapsed: boolean }) {
                 aria-label={label}
                 onClick={() => toggleSidebar(true)}
             >
-                <Ic icon={Menu} size={17} />
+                <Ic icon={collapsed ? PanelLeftOpen : PanelLeftClose} size={17} />
             </button>
         </Tip>
     );

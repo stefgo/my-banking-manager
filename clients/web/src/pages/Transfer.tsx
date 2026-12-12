@@ -14,10 +14,11 @@ import { SkeletonRows } from "../components/Skeleton";
 import { Composer, DeleteReview } from "./transfer/Composer";
 import { History } from "./transfer/History";
 import { RunView } from "./transfer/RunView";
-import { PageHead } from "../components/PageHead";
+import { StartAccounts } from "./transfer/fields";
 
 /**
- * The history of all users' transfers. A new transfer opens in a dialog, in three steps: enter,
+ * The accounts to send from on the left, the history of all users' transfers on the right (narrow,
+ * one below the other). A new transfer opens in a dialog, in three steps: enter,
  * check, approve. The bank checks the payee's name; a differing name needs a deliberate confirmation.
  */
 export function TransferPage() {
@@ -39,45 +40,41 @@ export function TransferPage() {
     }, [waitingId]);
 
     return (
-        <>
-            <PageHead icon={Send} title="Überweisen">
-                {list.length > 0 &&
-                    (waitingId !== null ? (
-                        <Button className="btn-primary btn-sm" icon={Send} iconSize={14} onClick={() => ui.showTransferForm(true)}>
-                            Laufende Überweisung
-                        </Button>
-                    ) : (
-                        <Button className="btn-primary btn-sm" icon={Send} iconSize={14} onClick={() => ui.newTransfer()}>
-                            Neue Überweisung
-                        </Button>
-                    ))}
-            </PageHead>
-            {!history.data || accounts.isLoading || connections.isPending ? (
-                <section className="panel list-panel" aria-label="Verlauf">
-                    <SkeletonRows rows={5} />
-                </section>
-            ) : transfers.length === 0 ? (
-                <section className="panel list-panel" aria-label="Verlauf">
-                    {list.length === 0 ? (
-                        <NoAccounts hasLogin={hasLogin} />
-                    ) : (
-                        <Empty
-                            icon={Send}
-                            title="Noch keine Überweisungen"
-                            text="Hier erscheinen die Überweisungen, die über MBM an die Bank gehen."
-                            action={
-                                <Button className="btn-primary" icon={Send} onClick={() => ui.newTransfer()}>
-                                    Neue Überweisung
+        <div className="split-wrap">
+            <div className="split">
+                <div className="split-side">
+                    <h1 className="split-title">Überweisung</h1>
+                    {list.length > 0 && (
+                        <StartAccounts label="Neue Überweisung von" accounts={list} onPick={(a) => ui.newTransfer({ accountId: a.id, fixedAccount: true })}>
+                            {waitingId !== null && (
+                                <Button className="btn-primary btn-sm" icon={Send} iconSize={14} onClick={() => ui.showTransferForm(true)}>
+                                    Laufende Überweisung
                                 </Button>
-                            }
-                        />
+                            )}
+                        </StartAccounts>
                     )}
-                </section>
-            ) : (
-                <History transfers={transfers} hasMore={history.hasMore} loadingMore={history.loadingMore} loadMore={history.loadMore} />
-            )}
+                </div>
+                <div className="split-main">
+                    <h2 className="split-h">Historie</h2>
+                    {!history.data || accounts.isLoading || connections.isPending ? (
+                        <section className="panel list-panel" aria-label="Verlauf">
+                            <SkeletonRows rows={5} />
+                        </section>
+                    ) : transfers.length === 0 ? (
+                        <section className="panel list-panel" aria-label="Verlauf">
+                            {list.length === 0 ? (
+                                <NoAccounts hasLogin={hasLogin} />
+                            ) : (
+                                <Empty icon={Send} title="Noch keine Überweisungen" text="Hier erscheinen die Überweisungen, die über MBM an die Bank gehen." />
+                            )}
+                        </section>
+                    ) : (
+                        <History transfers={transfers} hasMore={history.hasMore} loadingMore={history.loadingMore} loadMore={history.loadMore} />
+                    )}
+                </div>
+            </div>
             {formOpen && list.length > 0 && <TransferDialog accounts={list} transfers={transfers} />}
-        </>
+        </div>
     );
 }
 

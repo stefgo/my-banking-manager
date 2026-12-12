@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Account, AccountGroup, Category } from "@mbm/shared";
-import { accountTree, accountsInScope, accountsInTreeOrder, categoryColor, categoryPath, categorySubtree, childRows, dropPosition, groupRows, hasBalance, indexCategories, inScope, isChosen, isInSubtree, scopeName, subtreeHasNone, sumBalance } from "./tree";
+import { accountTree, accountsInScope, accountsInTreeOrder, prunedTree, treeMembers, categoryColor, categoryPath, categorySubtree, childRows, dropPosition, groupRows, hasBalance, indexCategories, inScope, isChosen, isInSubtree, scopeName, subtreeHasNone, sumBalance } from "./tree";
 
 const NO_INFO = { attributes: [], notes: "", dates: [] };
 const group = (id: number, parentId: number | null, position: number, name = `G${id}`): AccountGroup => ({ id, parentId, name, icon: "folder", color: "neutral", position, info: NO_INFO });
@@ -25,6 +25,16 @@ describe("accountTree", () => {
         const mixed = [account(20, 3, 0), account(21, 1, 0), account(22, 1, 1)];
         expect(accountsInTreeOrder([group(1, null, 0), group(3, null, 1)], mixed).map((a) => a.id)).toEqual([21, 22, 20]);
         expect(accountsInTreeOrder([], accounts).map((a) => a.id)).toEqual([12, 10, 11]);
+    });
+});
+
+describe("prunedTree", () => {
+    it("keeps the accounts asked for and the groups above them, nothing else", () => {
+        const tree = prunedTree(accountTree(groups, accounts), (a) => a.id === 10);
+        const { groups: g, accounts: a } = treeMembers(tree);
+        expect(g.map((x) => x.id)).toEqual([1, 2]);
+        expect(a.map((x) => x.id)).toEqual([10]);
+        expect(treeMembers(prunedTree(accountTree(groups, accounts), () => false))).toEqual({ groups: [], accounts: [] });
     });
 });
 

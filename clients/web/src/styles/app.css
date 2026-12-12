@@ -148,13 +148,26 @@ p { margin: 0; }
     .app.sb-collapsed { grid-template-columns: auto minmax(0, 1fr); }
     .app.sb-collapsed.with-trees { grid-template-columns: auto var(--sb-w, 272px) 12px minmax(0, 1fr); }
 }
+/*
+ * Showing or hiding the sidebar (toggleSidebar) as a view transition: sidebar and symbol column
+ * share a name, so the one narrows into the other; the page slides along. The pictures keep their
+ * own size and are cut at the edge of the moving column, so text neither stretches nor shrinks.
+ */
+@media (min-width: 861px) {
+    .sidebar, .rail { view-transition-name: sidebar; }
+    main { view-transition-name: page; }
+}
+::view-transition-group(*) { animation-duration: 0.22s; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+::view-transition-group(sidebar), ::view-transition-group(page) { overflow: clip; }
+::view-transition-old(sidebar), ::view-transition-new(sidebar),
+::view-transition-old(page), ::view-transition-new(page) { inline-size: auto; block-size: auto; }
 .rail {
     position: sticky; top: 0; height: 100dvh;
     display: flex; flex-direction: column; align-items: center; gap: 10px;
     padding-block: 22px;
 }
-.rail > .mark { margin-block: 2px 8px; }
-.rail-nav { display: grid; gap: 2px; }
+/* The toggle above is no destination: a little space sets it off from the navigation */
+.rail-nav { display: grid; gap: 2px; margin-top: 8px; }
 /* Search is set off from the navigation above it, as in the full sidebar */
 .rail-search { margin-top: 6px; }
 .rail-foot { margin-top: auto; display: grid; justify-items: center; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line-soft); }
@@ -638,9 +651,6 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 .amount-wrap { position: relative; }
 .amount-wrap .inp { height: 60px; font-size: var(--fs-8); font-weight: 500; letter-spacing: -0.02em; padding-right: 44px; text-align: right; font-variant-numeric: tabular-nums; }
 .amount-wrap .cur { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); font-size: var(--fs-7); color: var(--faint); }
-.recent { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.pchip { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px 0 4px; border-radius: var(--r-full); border: 1px solid var(--line); background: transparent; color: var(--muted); font-size: var(--fs-2); font-weight: 500; }
-.pchip:hover { color: var(--fg); border-color: var(--faint); }
 .from { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .from-opt { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-md); border: 1px solid var(--line); background: transparent; text-align: left; color: var(--muted); min-width: 0; }
 .from-opt > span { min-width: 0; }
@@ -648,6 +658,37 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 .from-opt small { display: block; font-size: var(--fs-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .from-opt[aria-checked="true"] { border-color: var(--iris); background: var(--iris-soft); box-shadow: 0 0 0 3px var(--iris-soft); }
 .from-opt[aria-checked="true"] .ic { color: var(--iris); }
+/*
+ * Split pages (transfers, orders): wide enough, the title over the accounts to send from on the left
+ * (one below the other, as wide as the widest, the column no wider than they need) and the list beside
+ * them; narrower, one below the other. On the phone the top bar carries the title.
+ */
+.split-wrap { container-type: inline-size; min-width: 0; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--main-gap); align-items: start; }
+.split-side, .split-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+.split-title, .split-h { margin: 0; font-size: var(--fs-6); font-weight: 600; letter-spacing: -0.01em; }
+/* A tree on the left filters the list; narrow, a picker beside the list takes its place */
+.split-side .tree { display: none; min-width: 240px; }
+@container (min-width: 680px) {
+    .split { grid-template-columns: fit-content(360px) minmax(0, 1fr); }
+    .split-side { position: sticky; top: calc(var(--stick-top, 0px) + 16px); }
+    .split-side .tree { display: grid; }
+    .split-pick { display: none; }
+}
+@media (max-width: 860px) {
+    .split-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* The head of the list: its name with a line below on the left, its actions on the right */
+.split-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.split-head-text { flex: 1 1 240px; min-width: 0; }
+.split-head-text p { margin: 2px 0 0; font-size: var(--fs-2); color: var(--faint); }
+.split-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.split-start { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.split-start-accounts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.split-start .from-opt { width: 100%; padding: 9px 24px 9px 12px; background: var(--surface); border-color: var(--line-soft); cursor: pointer; }
+.split-start .btn { justify-self: start; }
+.split-start .from-opt:hover { border-color: var(--iris); color: var(--fg); }
+.split-start .from-opt:focus-visible { outline: none; border-color: var(--iris); box-shadow: 0 0 0 3px var(--iris-soft); }
 .exec { display: grid; gap: 12px; padding: 14px; border-radius: var(--r-md); background: var(--surface-2); }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .switch-row b { font-weight: 500; display: flex; align-items: center; gap: 6px; }
@@ -1643,24 +1684,40 @@ body { margin: 0; }
 .card-tools { display: flex; gap: 4px; align-items: center; }
 .card-ph { display: grid; gap: 6px; color: var(--muted); font-size: var(--fs-3); }
 /*
- * Settings: wide enough (about 1024 px of window with the sidebar), a list in groups on the left;
- * narrower, the same groups in a field above the content.
+ * Settings: wide enough (about 1024 px of window with the sidebar), the title over a list in groups
+ * on the left and the tab beside both, its head level with the title; narrower, title, the same
+ * groups in a field and the tab one below the other. No card: only the content of a tab has them.
  */
 .settings-wrap { container-type: inline-size; min-width: 0; }
-.settings-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--main-gap); align-items: start; }
+.settings-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px var(--main-gap); align-items: start; }
+.settings-title { margin: 0; font-size: var(--fs-6); font-weight: 600; letter-spacing: -0.01em; }
 .settings-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--main-gap); min-width: 0; }
 .settings-side { display: none; }
 .settings-pick .select { width: min(100%, 280px); }
 @container (min-width: 680px) {
-    .settings-layout { grid-template-columns: 168px minmax(0, 1fr); }
+    /* The second row is flexible, so the tab spanning both rows does not push the list down */
+    .settings-layout { grid-template-columns: 168px minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    .settings-title { grid-area: 1 / 1; padding-inline: 10px; }
+    .settings-side { grid-area: 2 / 1; display: grid; gap: 26px; position: sticky; top: calc(var(--stick-top, 0px) + 16px); }
     .settings-pick { display: none; }
-    .settings-side { display: grid; gap: 18px; position: sticky; top: calc(var(--stick-top, 0px) + 16px); }
+    .settings-body { grid-area: 1 / 2 / 3 / 3; }
+}
+/* The head of a tab: name and a line on the left, its actions on the right */
+.settings-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line-soft); }
+.settings-head-text { flex: 1 1 260px; min-width: 0; }
+.settings-head h2 { margin: 0; font-size: var(--fs-6); font-weight: 600; letter-spacing: -0.01em; }
+.settings-head p { margin: 4px 0 0; font-size: var(--fs-3); color: var(--muted); }
+.settings-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* Phone: the top bar carries the title */
+@media (max-width: 860px) {
+    .settings-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 .settings-group { display: grid; gap: 1px; }
-.settings-group-h { padding: 0 10px 4px; font-size: var(--fs-1); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
+/* Groups stand apart from their entries: small, faint capitals over entries in the full colour of the text */
+.settings-group-h { padding: 0 10px 6px; font-size: var(--fs-1); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
 .settings-group button {
     display: flex; align-items: center; height: 34px; padding: 0 10px; border: 0; border-radius: var(--r-sm);
-    background: transparent; color: var(--muted); font: inherit; font-weight: 500; text-align: left; cursor: pointer;
+    background: transparent; color: var(--fg); font: inherit; font-weight: 500; text-align: left; cursor: pointer;
 }
 .settings-group button:hover { background: var(--hover); color: var(--fg); }
 .settings-group button[aria-current="page"] { background: var(--hover); color: var(--fg); box-shadow: inset 2px 0 0 var(--iris); }
@@ -1871,7 +1928,6 @@ label.bank-item input[type="checkbox"] { width: 16px; height: 16px; accent-color
 .suggest-wrap { position: relative; }
 .suggest-wrap .pop-item { display: flex; justify-content: space-between; gap: 12px; }
 .suggest-wrap .pop-item small { color: var(--faint); font-size: var(--fs-1); white-space: nowrap; }
-.pchip .av { width: 22px; height: 22px; border-radius: 50%; font-size: var(--fs-1); }
 .tan .approval-tan { justify-content: center; }
 .tan .approval-tan .inp { width: 160px; text-align: center; letter-spacing: 0.12em; }
 .tan-actions { justify-content: center; margin-top: 6px; }

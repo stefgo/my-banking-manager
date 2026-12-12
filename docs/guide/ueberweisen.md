@@ -1,10 +1,13 @@
 # Überweisen
 
-Unter **Überweisen** stehen der Verlauf aller Überweisungen und der Knopf
-**Neue Überweisung** (oder ++n++). Überweisen kann jeder Benutzer von den Konten, für die seine
-eigene Bank-Anmeldung das erlaubt.
+Die Seite **Überweisen** ist zweigeteilt: Links stehen unter „Überweisung“ deine Konten als Knöpfe
+untereinander, rechts unter „Historie“ der Verlauf aller Überweisungen. In schmalen Fenstern steht beides
+untereinander. Ein Klick auf ein Konto öffnet eine neue Überweisung von diesem Konto. ++n++ oder
+„Überweisen“ an einem Umsatz öffnen sie ebenfalls; dann wählst du das Konto im Formular. Läuft noch eine
+deiner Überweisungen, holt **Laufende Überweisung** unter den Konten sie zurück. Überweisen kann jeder
+Benutzer von den Konten, für die seine eigene Bank-Anmeldung das erlaubt.
 
-![Die Seite Überweisen mit dem Verlauf](../assets/screenshots/ueberweisen-dark.png)
+![Die Seite Überweisen mit den Konten und dem Verlauf](../assets/screenshots/ueberweisen-dark.png)
 
 *Der Verlauf zeigt die Überweisungen aller Benutzer mit Status, Konto und wer sie gestartet hat. Auch angelegte, geänderte und gelöschte Aufträge stehen hier, mit ihrer Art.*
 
@@ -20,10 +23,11 @@ Ein Klick auf einen Eintrag öffnet seine Details. Bei einem abgeschlossenen Ein
 
 ![Das Formular einer neuen Überweisung](../assets/screenshots/ueberweisung-formular-dark.png)
 
-*Erfassen: Konto, Empfänger, IBAN, Betrag und Zweck. Die zuletzt genutzten Empfänger stehen oben.*
+*Erfassen: Empfänger, IBAN, Betrag und Zweck. Das Konto steht fest, wenn du es auf der Seite gewählt hast.*
 
-1. **Erfassen:** Konto wählen, Empfänger und IBAN eingeben oder einen der letzten Empfänger
-   antippen, Betrag und Verwendungszweck. MBM prüft die IBAN sofort und nennt die Bank dazu.
+1. **Erfassen:** Empfänger und IBAN eingeben (das Feld **Empfänger** schlägt beim Tippen deine
+   Empfänger vor), Betrag und Verwendungszweck. Das Konto wählst du nur, wenn du das Formular nicht über
+   einen Kontoknopf geöffnet hast. MBM prüft die IBAN sofort und nennt die Bank dazu.
    Unter **Ausführung** wählst du **Sofort**, **Echtzeit** (das Geld kommt in Sekunden an, auch am
    Wochenende), **Am Datum** (Terminüberweisung) oder **Regelmäßig** (Dauerauftrag), soweit deine
    Bank es für das Konto anbietet; mehr dazu unter [Aufträge](auftraege.md). Ein Satz unter der Wahl

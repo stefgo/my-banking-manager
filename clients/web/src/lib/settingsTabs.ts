@@ -1,15 +1,16 @@
 // Profile: what concerns only me. Users: what concerns someone else. System: what concerns everybody.
+// `description` is the line under the tab's name in the head of the tab.
 export const SETTINGS_TABS = [
-    { id: "accounts", label: "Konten", group: "data" },
-    { id: "rules", label: "Regeln", group: "data" },
-    { id: "imports", label: "Importe", group: "data" },
-    { id: "links", label: "Verknüpfungen", group: "data" },
-    { id: "deleted", label: "Gelöschte", group: "data" },
-    { id: "profile", label: "Profil", group: "me" },
-    { id: "users", label: "Benutzer", group: "admin" },
-    { id: "system", label: "System", group: "admin" },
-    { id: "activity", label: "Protokoll", group: "admin" },
-    { id: "versions", label: "Versionen", group: "admin" },
+    { id: "accounts", label: "Konten", group: "data", description: "Bankzugänge, Anmeldungen und Offline-Konten" },
+    { id: "rules", label: "Regeln", group: "data", description: "Ordnen neuen Umsätzen Kategorie, Text oder Gegenbuchung zu" },
+    { id: "imports", label: "Importe", group: "data", description: "CSV-Dateien und ihre Formate" },
+    { id: "links", label: "Verknüpfungen", group: "data", description: "Zwei Seiten einer Umbuchung zwischen deinen Konten" },
+    { id: "deleted", label: "Gelöschte", group: "data", description: "Gelöschte Umsätze wiederherstellen oder endgültig löschen" },
+    { id: "profile", label: "Profil", group: "me", description: "Anmeldung, Geräte und Darstellung" },
+    { id: "users", label: "Benutzer", group: "admin", description: "Wer MBM nutzen darf" },
+    { id: "system", label: "System", group: "admin", description: "Wiederherstellungsschlüssel und Sperren für alle" },
+    { id: "activity", label: "Protokoll", group: "admin", description: "Die letzten 200 Einträge" },
+    { id: "versions", label: "Versionen", group: "admin", description: "Versionen von Server, Konnektoren und Client" },
 ] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number]["id"];
 type SettingsGroup = (typeof SETTINGS_TABS)[number]["group"];

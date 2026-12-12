@@ -85,8 +85,28 @@ Nothing inside an HTML comment is published.
   noch für das laufende Jahr, sonst mit Jahr.
 - **Details:** Die Beschriftungen in den Details eines Umsatzes, einer Überweisung oder eines Auftrags
   nehmen nur so viel Breite wie nötig; die IBAN bricht nicht mehr um.
-- **Seitenköpfe:** Überweisen, Aufträge, Einstellungen, Import und die übrigen Seiten beginnen mit einem
-  schmalen Kopf als Karte: Symbol, Titel und rechts die Aktionen der Seite.
+- **Seitenköpfe:** Überweisen, Aufträge, Import und die übrigen Seiten beginnen mit einem schmalen Kopf
+  als Karte: Symbol, Titel und rechts die Aktionen der Seite.
+- **Überweisen beginnt mit dem Konto:** Die Seite ist zweigeteilt: Links steht schlicht „Überweisung“, ohne
+  Kopf als Karte, darunter deine Konten als gleich große Knöpfe untereinander; rechts unter „Historie“ der
+  Verlauf. In einem schmalen Fenster steht beides untereinander. Ein Klick öffnet die neue Überweisung von diesem Konto, das Formular fragt
+  dann nicht mehr danach. Ebenso „Überweisen“ im Kopf der Umsätze eines Kontos. Öffnest du es anders, etwa
+  mit ++n++ oder „Überweisen“ an einem Umsatz, wählst du das Konto wie bisher im Formular. Läuft noch eine Überweisung, holt „Laufende Überweisung“ sie zurück.
+  Die Reihe „Zuletzt“ mit den zuletzt genutzten Empfängern entfällt; das Feld „Empfänger“ schlägt sie
+  weiter beim Tippen vor.
+- **Aufträge mit Kontenbaum:** Die Seite **Aufträge** ist wie **Überweisen** zweigeteilt: Links steht
+  schlicht „Aufträge“, darunter der Kontenbaum wie unter **Umsätze**, ohne Kontostände und nur mit den Konten, deren
+  Aufträge MBM bei der Bank abrufen kann, und den Gruppen darüber. Ein Klick auf ein Konto oder eine Gruppe
+  filtert die Aufträge rechts, Strg-Klick (Mac: ⌘-Klick) nimmt eines dazu oder heraus, ein zweiter Klick auf
+  das gewählte zeigt wieder alle. Die Auswahlliste „Konten wählen“ entfällt; nur in einem schmalen Fenster steht sie statt des
+  Baums über der Liste. Rechts stehen unter „Daueraufträge und Terminüberweisungen“ der Stand, „Abrufen“
+  und „Neuer Auftrag“. Ist genau ein Konto gewählt, das neue Aufträge annimmt, beginnt der neue Auftrag
+  von diesem Konto.
+- **Einstellungen mit Kopf je Bereich:** „Einstellungen“ steht schlicht über der Liste der Bereiche.
+  Jeder Bereich beginnt mit einem eigenen Kopf: sein Name, eine Zeile, worum es geht, und rechts seine
+  Aktion, etwa „Konto hinzufügen“ oder „Regel hinzufügen“. Bisher stand die Aktion im Kopf der Seite.
+  In der Liste stehen die Bereiche hell unter kleinen, blassen Gruppennamen, damit sich beides klar
+  unterscheidet.
 - **Knöpfe in Fenstern:** Alle Fenster ordnen ihre Knöpfe gleich: „Zurück“ und Nebenaktionen links,
   „Abbrechen“ und der Hauptknopf rechts, der Hauptknopf zuletzt. Die Schrittanzeige steht immer mittig.
 - **Einstellungen:** Die Bereiche stehen links in drei Gruppen: Daten, Ich und Verwaltung; in schmalen
@@ -110,6 +130,11 @@ Nothing inside an HTML comment is published.
   IBAN, Bank und „davon vorgemerkt“; den letzten Abruf siehst du auf dem Handy unter **Einstellungen →
   Bankzugänge**. „Verlauf“ und „Infos“ liegen im „…“-Menü. Die Filter stehen in einer Zeile, die du seitlich
   wischst. So steht die erste Buchung schon in der oberen Hälfte des Bildschirms.
+- **Seitenleiste ein- und ausblenden:** Der Knopf oben links zeigt jetzt das Symbol einer Seitenleiste statt
+  der drei Striche und bleibt beim Umschalten an seiner Stelle. Eingeklappt steht darunter direkt die
+  Navigation, ohne das Logo, das dort bisher unter dem Knopf stand. Das Umschalten ist animiert: Die
+  Seitenleiste schrumpft zur Symbolspalte, die Seite gleitet mit. Wer im System „Bewegung reduzieren“
+  eingestellt hat, sieht wie bisher sofort den neuen Zustand.
 - **Zwei Suchen, klar benannt:** Das Suchfeld der Seitenleiste und die Palette (⌘K) heißen „Suchen oder
   springen …“ und finden Konten, Kategorien, Umsätze und Befehle. Das Suchfeld über den Umsätzen sucht nur in
   dieser Liste und sagt das in seinem Tipp.

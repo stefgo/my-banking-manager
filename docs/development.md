@@ -622,10 +622,17 @@ Neue Oberflächen folgen diesen Bausteinen, damit sich alles gleich bedient (Pla
   Text sagt, was passiert und was bleibt, Knopf nennt die Handlung, rot nur bei Löschen und
   Entfernen. `onConfirm` gibt `false` zurück, wenn es fehlschlug (`action.succeeds`); dann bleibt
   der Dialog offen. Kein Rückgängig.
-- **Seitenkopf** (`components/PageHead.tsx`): Jede Hauptseite außer der Übersicht beginnt mit einer
-  schmalen Karte in einer Zeile: Symbol, Titel, daneben `sub`, rechts die Aktionen der Seite als kleine
-  Knöpfe, weitere im „…“-Menü; ein Hinweis (`note`) steht darunter. Am Handy zeigt die Kopfleiste den
-  Titel, dann bleiben nur `sub` und die Aktionen.
+- **Seitenkopf** (`components/PageHead.tsx`): Import, Regeln anwenden, Verknüpfen, Konten (Handy) und
+  die Rückkehr von der Bank beginnen mit einer schmalen Karte in einer Zeile: Symbol, Titel, daneben
+  `sub`, rechts die Aktionen der Seite als kleine Knöpfe, weitere im „…“-Menü; ein Hinweis (`note`)
+  steht darunter. Am Handy zeigt die Kopfleiste den Titel, dann bleiben nur `sub` und die Aktionen.
+  Einstellungen, Überweisen und Aufträge haben stattdessen einen flachen Titel ohne Karte.
+- **Zweigeteilte Seiten** (Überweisen, Aufträge; Klassen `split-*` in `app.css`): ab 680 px Breite
+  des Inhalts links der Titel mit den Konten, nur so breit wie nötig (höchstens 360 px) und beim
+  Scrollen stehend, rechts die Liste mit eigenem Kopf (`.split-head`); schmaler untereinander.
+  Überweisen zeigt links Kontoknöpfe (`StartAccounts` in `pages/transfer/fields.tsx`), Aufträge den
+  Kontenbaum ohne Bearbeiten und ohne Salden als Filter (`pages/orders/OrderTree.tsx`, gekürzt mit
+  `prunedTree`); schmal steht statt des Baums eine Auswahl (`.split-pick`).
 - **Knöpfe in Fenstern** (`ModalFooter` in `components/common.tsx`): links eine Nebenaktion wie
   „Zurück“ (`aside`), rechts die Knöpfe aus `children`, „Abbrechen“ vor dem Hauptknopf, der zuletzt
   steht. Unter einem Schritt einer Seite ist es eine Leiste (`bar`, `"narrow"` für die kleinen
@@ -651,8 +658,10 @@ Neue Oberflächen folgen diesen Bausteinen, damit sich alles gleich bedient (Pla
   scrollt die ganze Leiste, der Fuß bleibt unten stehen. Im Fuß der Benutzerknopf mit Menü
   (Einstellungen, Darstellung, Tastenkürzel, Abmelden, „MBM für alle sperren“), Abrufen und das Auge
   „Beträge ausblenden“. Das Suchfeld über den Umsätzen sucht nur in der Liste; sein Tipp sagt das.
-  ☰ links neben dem Logo (oder ⌘B, `toggleSidebar` in `shell/sidebarToggle.ts`) blendet sie aus;
-  dann bleibt eine Symbolleiste (`.rail`), und auf „Umsätze“ stehen die Bäume als eigene
+  Der Umschalter links neben dem Logo (Symbol einer Seitenleiste, `PanelLeftClose`/`PanelLeftOpen`;
+  oder ⌘B, `toggleSidebar` in `shell/sidebarToggle.ts`) blendet sie aus, als View Transition (ohne
+  Unterstützung oder bei reduzierter Bewegung sofort); dann bleibt eine Symbolleiste (`.rail`) ohne
+  Logo, der Umschalter an derselben Stelle, und auf „Umsätze“ stehen die Bäume als eigene
   Spalte (`.sb-trees`) daneben, deren Breite der Griff ändert. Der Zustand liegt als
   `sidebarCollapsed` im `localStorage`; in der schmalen Ansicht gilt er nicht.
 - **Sitzung beenden** (`shell/session.ts`): `signOut()` meldet nur dieses Gerät ab, `lockServer()`

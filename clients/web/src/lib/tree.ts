@@ -15,6 +15,30 @@ export function accountTree(groups: AccountGroup[], accounts: Account[], parentI
     return nodes.sort((a, b) => a.position - b.position || a.order - b.order).map(({ position: _p, order: _o, ...n }) => n as TreeNode);
 }
 
+/** The tree with only the accounts kept and the groups that still hold one of them, at any depth. */
+export function prunedTree(nodes: TreeNode[], keep: (a: Account) => boolean): TreeNode[] {
+    return nodes.flatMap((n): TreeNode[] => {
+        if (n.kind === "account") return keep(n.account) ? [n] : [];
+        const children = prunedTree(n.children, keep);
+        return children.length > 0 ? [{ ...n, children }] : [];
+    });
+}
+
+/** The groups and accounts of a tree, walked top to bottom. */
+export function treeMembers(nodes: TreeNode[]): { groups: AccountGroup[]; accounts: Account[] } {
+    const out = { groups: [] as AccountGroup[], accounts: [] as Account[] };
+    const walk = (list: TreeNode[]) =>
+        list.forEach((n) => {
+            if (n.kind === "account") out.accounts.push(n.account);
+            else {
+                out.groups.push(n.group);
+                walk(n.children);
+            }
+        });
+    walk(nodes);
+    return out;
+}
+
 /** All accounts in the order the sidebar shows them: the tree walked top to bottom. Accounts the tree
  *  does not reach (groups not loaded yet) follow at the end. */
 export function accountsInTreeOrder(groups: AccountGroup[], accounts: Account[]): Account[] {

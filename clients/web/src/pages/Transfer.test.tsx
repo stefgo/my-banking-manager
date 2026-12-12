@@ -27,7 +27,7 @@ function server(createTransfer: Handlers["createTransfer"]) {
 async function fillForm() {
     await renderApp("/transfer");
     const user = userEvent.setup();
-    await user.click((await screen.findAllByRole("button", { name: "Neue Überweisung" }))[0]!);
+    await user.click(within(await screen.findByRole("region", { name: "Neue Überweisung von" })).getAllByRole("button")[0]!);
     const form = await screen.findByRole("form", { name: "Überweisung erfassen" });
     await user.type(within(form).getByLabelText("Empfänger"), "Erika Beispiel");
     await user.type(within(form).getByLabelText("IBAN"), "DE02120300000000202051");
@@ -48,7 +48,7 @@ describe("the transfer form", () => {
         server(() => transfer({ id: 7, accountId: 1 }));
         await renderApp("/transfer");
         const user = userEvent.setup();
-        await user.click((await screen.findAllByRole("button", { name: "Neue Überweisung" }))[0]!);
+        await user.click(within(await screen.findByRole("region", { name: "Neue Überweisung von" })).getAllByRole("button")[0]!);
         await user.click(await screen.findByRole("button", { name: "Weiter zur Prüfung" }));
         const form = screen.getByRole("form", { name: "Überweisung erfassen" });
         expect(within(form).getByLabelText("Empfänger").getAttribute("aria-invalid")).toBe("true");
@@ -118,5 +118,44 @@ describe("the transfer form", () => {
         await user.click(within(review).getByRole("button", { name: "An die Bank senden" }));
         await waitFor(() => expect(sent(api)).toHaveLength(2));
         expect(sent(api)[1]!.requestId).not.toBe(sent(api)[0]!.requestId);
+    });
+
+    it("takes the account picked on the page and offers no other in the form", async () => {
+        fakeApi({
+            listAccounts: [account({ id: 1, name: "Girokonto", connectionId: 1 }), account({ id: 2, name: "Tagesgeld", connectionId: 1 })],
+            transferAccounts: [GIRO, transferAccount({ id: 2, name: "Tagesgeld" })],
+            listPayees: { payees: [{ id: 1, name: "Erika Beispiel", iban: "DE02120300000000202051", bic: null, lastUsedAt: "2026-12-01T10:00:00Z" }], suggestions: [] },
+            searchBanks: [],
+        });
+        await renderApp("/transfer");
+        const user = userEvent.setup();
+        expect(await screen.findByRole("heading", { level: 1, name: "Überweisung" })).toBeTruthy();
+        const start = await screen.findByRole("region", { name: "Neue Überweisung von" });
+        await user.click(within(start).getByRole("button", { name: /Tagesgeld/ }));
+        const form = await screen.findByRole("form", { name: "Überweisung erfassen" });
+        expect(within(form).getByText("Tagesgeld")).toBeTruthy();
+        expect(within(form).queryByRole("radiogroup")).toBeNull();
+        expect(within(form).queryByText("Zuletzt")).toBeNull();
+    });
+
+    it("takes the account of the bookings shown when sending from their head", async () => {
+        fakeApi({
+            listAccounts: [account({ id: 1, name: "Girokonto", connectionId: 1 }), account({ id: 2, name: "Tagesgeld", connectionId: 1 })],
+            transferAccounts: [GIRO, transferAccount({ id: 2, name: "Tagesgeld" })],
+            listTransactions: { items: [], total: 0, count: 0, truncated: false },
+            series: { points: [] },
+            payees: [],
+            listRules: [],
+            fundingSummary: [],
+            listTransfers: [],
+            listPayees: { payees: [], suggestions: [] },
+            searchBanks: [],
+        });
+        await renderApp("/transactions?scope=account:2");
+        const user = userEvent.setup();
+        await user.click(await screen.findByRole("button", { name: "Überweisen" }));
+        const form = await screen.findByRole("form", { name: "Überweisung erfassen" });
+        expect(within(form).getByText("Tagesgeld")).toBeTruthy();
+        expect(within(form).queryByRole("radiogroup")).toBeNull();
     });
 });

@@ -4,9 +4,10 @@ Die Einstellungen öffnest du im Benutzermenü unten in der Seitenleiste (Klick 
 schmalen Symbolspalte auf deine Initiale), am Handy über das Zahnrad oben rechts, mit ++g++ dann ++e++
 oder über die Palette (++cmd+k++).
 Sie haben zehn Bereiche in drei Gruppen: **Daten** (Konten bis Gelöschte), **Ich** (Profil) und
-**Verwaltung** (Benutzer bis Versionen). Links steht die Liste der Bereiche, in schmalen Fenstern und am
-Handy wählst du sie oben im Feld **Bereich**. Rechts im Kopf der Seite stehen die Aktionen des Bereichs,
-etwa **CSV importieren** unter Importe.
+**Verwaltung** (Benutzer bis Versionen). Links steht unter dem Titel „Einstellungen“ die Liste der
+Bereiche, in schmalen Fenstern und am Handy wählst du sie oben im Feld **Bereich**. Jeder Bereich beginnt
+mit einem eigenen Kopf: sein Name, eine Zeile, worum es geht, und rechts seine Aktionen, etwa **CSV
+importieren** unter Importe.
 
 | Bereich | Inhalt |
 |---|---|
