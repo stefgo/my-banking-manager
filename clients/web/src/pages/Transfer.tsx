@@ -43,7 +43,7 @@ export function TransferPage() {
         <div className="split-wrap">
             <div className="split">
                 <div className="split-side">
-                    <h1 className="split-title">Überweisung</h1>
+                    <h1 className="sr-only">Überweisung</h1>
                     {list.length > 0 && (
                         <StartAccounts label="Neue Überweisung von" accounts={list} onPick={(a) => ui.newTransfer({ accountId: a.id, fixedAccount: true })}>
                             {waitingId !== null && (
@@ -55,7 +55,6 @@ export function TransferPage() {
                     )}
                 </div>
                 <div className="split-main">
-                    <h2 className="split-h">Historie</h2>
                     {!history.data || accounts.isLoading || connections.isPending ? (
                         <section className="panel list-panel" aria-label="Verlauf">
                             <SkeletonRows rows={5} />
