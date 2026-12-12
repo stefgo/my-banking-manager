@@ -148,13 +148,26 @@ p { margin: 0; }
     .app.sb-collapsed { grid-template-columns: auto minmax(0, 1fr); }
     .app.sb-collapsed.with-trees { grid-template-columns: auto var(--sb-w, 272px) 12px minmax(0, 1fr); }
 }
+/*
+ * Showing or hiding the sidebar (toggleSidebar) as a view transition: sidebar and symbol column
+ * share a name, so the one narrows into the other; the page slides along. The pictures keep their
+ * own size and are cut at the edge of the moving column, so text neither stretches nor shrinks.
+ */
+@media (min-width: 861px) {
+    .sidebar, .rail { view-transition-name: sidebar; }
+    main { view-transition-name: page; }
+}
+::view-transition-group(*) { animation-duration: 0.22s; animation-timing-function: cubic-bezier(0.2, 0, 0, 1); }
+::view-transition-group(sidebar), ::view-transition-group(page) { overflow: clip; }
+::view-transition-old(sidebar), ::view-transition-new(sidebar),
+::view-transition-old(page), ::view-transition-new(page) { inline-size: auto; block-size: auto; }
 .rail {
     position: sticky; top: 0; height: 100dvh;
     display: flex; flex-direction: column; align-items: center; gap: 10px;
     padding-block: 22px;
 }
-.rail > .mark { margin-block: 2px 8px; }
-.rail-nav { display: grid; gap: 2px; }
+/* The toggle above is no destination: a little space sets it off from the navigation */
+.rail-nav { display: grid; gap: 2px; margin-top: 8px; }
 /* Search is set off from the navigation above it, as in the full sidebar */
 .rail-search { margin-top: 6px; }
 .rail-foot { margin-top: auto; display: grid; justify-items: center; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line-soft); }

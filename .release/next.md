@@ -110,6 +110,11 @@ Nothing inside an HTML comment is published.
   IBAN, Bank und „davon vorgemerkt“; den letzten Abruf siehst du auf dem Handy unter **Einstellungen →
   Bankzugänge**. „Verlauf“ und „Infos“ liegen im „…“-Menü. Die Filter stehen in einer Zeile, die du seitlich
   wischst. So steht die erste Buchung schon in der oberen Hälfte des Bildschirms.
+- **Seitenleiste ein- und ausblenden:** Der Knopf oben links zeigt jetzt das Symbol einer Seitenleiste statt
+  der drei Striche und bleibt beim Umschalten an seiner Stelle. Eingeklappt steht darunter direkt die
+  Navigation, ohne das Logo, das dort bisher unter dem Knopf stand. Das Umschalten ist animiert: Die
+  Seitenleiste schrumpft zur Symbolspalte, die Seite gleitet mit. Wer im System „Bewegung reduzieren“
+  eingestellt hat, sieht wie bisher sofort den neuen Zustand.
 - **Zwei Suchen, klar benannt:** Das Suchfeld der Seitenleiste und die Palette (⌘K) heißen „Suchen oder
   springen …“ und finden Konten, Kategorien, Umsätze und Befehle. Das Suchfeld über den Umsätzen sucht nur in
   dieser Liste und sagt das in seinem Tipp.
