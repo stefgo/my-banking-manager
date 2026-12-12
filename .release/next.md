@@ -17,6 +17,8 @@ Nothing inside an HTML comment is published.
   alle. Auch die Umsätze zeigen eine solche Auswahl: Strg-Klick (Mac: ⌘-Klick) im Kontenbaum nimmt ein Konto
   oder eine Gruppe dazu oder wieder heraus, der Kontofilter in der Ansicht einer Kategorie nimmt mehrere.
   Der Kopf zeigt dann den Saldo aller gewählten Konten, „Abrufen“ ruft ihre Bankkonten ab.
+- **12 Monate in der Übersicht:** Die Karten **Eingänge und Ausgaben** und **Kategorie im Monat** bieten als
+  Zeitraum jetzt auch „Letzte 12 Monate“: die letzten 365 Tage bis heute, wie der Filter „12 Monate“ der Umsätze.
 - **Letzter Abruf im Kopf:** Bei einem Bankkonto zeigt der Kopf der Umsätze unter dem Kontostand,
   wann MBM die Umsätze zuletzt abgerufen hat, mit Datum und Uhrzeit.
 - **Einträge im Verlauf löschen:** In den Details einer Überweisung unter **Überweisen** entfernt

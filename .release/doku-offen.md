@@ -20,3 +20,4 @@ whether fixtures.ts or the diagrams need it. Example:
 - Aufträge: „Neuer Auftrag“ nicht mehr hervorgehoben (Bild auftraege)
 - Umsätze: Kontenbaum neben eingeklappter Seitenleiste scrollt bis zur Unterkante des Fensters (nur Bilder mit eingeklappter Seitenleiste, Text unverändert)
 - Oberfläche: Abstand oben einheitlich 16 px für Seitenleiste und Seite (bisher 22 und 26 px), Seitenleiste auch unten 16 px, Suchleiste der Umsätze haftet mit 16 px statt 10 px (alle Desktop-Bilder, Text unverändert)
+- Übersicht: Eingänge und Ausgaben sowie Kategorie im Monat mit Zeitraum „Letzte 12 Monate“ (guide/uebersicht.md, Tabelle der Karten)
