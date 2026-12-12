@@ -1,5 +1,6 @@
 // The account tree of the orders page: the tree of the sidebar, cut to the accounts whose orders can
-// be fetched and the groups above them, without editing and without balances. A row filters the list beside it.
+// be fetched and the groups above them, without editing and without balances, under the head "Konten" as in
+// the sidebar. A row filters the list beside it.
 
 import { ChevronDown } from "lucide-react";
 import { isClosed, type Account, type AccountGroup, type AccountScope } from "@mbm/shared";
@@ -15,15 +16,20 @@ interface TreeProps {
     onPick: (scope: AccountScope) => void;
 }
 
-/** With nothing picked all accounts show; Ctrl or Cmd adds a row to what is picked, or takes it out. */
+/** Ctrl or Cmd adds a row to what is picked, or takes it out. */
 export function OrderTree({ nodes, scope, onPick }: TreeProps) {
     const keys = useTreeKeys("Konten");
     const { groups, accounts } = treeMembers(nodes);
-    // A click on the one row picked takes it out again, so all accounts show
+    // A click on the one row picked takes it out again, so nothing is picked
     const pick = (key: AccountScope, add: boolean) => onPick(add ? addToScope(scope, key, groups, accounts) : scope === key ? "all" : key);
     return (
-        <div className="tree order-tree" {...keys}>
-            <Rows nodes={nodes} depth={0} scope={scope} groups={groups} accounts={accounts} pick={pick} />
+        <div className="sb-sec split-tree">
+            <div className="sb-head">
+                <span className="sb-title">Konten</span>
+            </div>
+            <div className="tree order-tree" {...keys}>
+                <Rows nodes={nodes} depth={0} scope={scope} groups={groups} accounts={accounts} pick={pick} />
+            </div>
         </div>
     );
 }

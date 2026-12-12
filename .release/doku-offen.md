@@ -11,3 +11,10 @@ whether fixtures.ts or the diagrams need it. Example:
 -->
 - Überweisen: Überschriften „Überweisung“ und „Historie“ entfallen (guide/ueberweisen.md, Bild ueberweisen)
 - Überweisen und Aufträge: Spaltenabstand wie zur Seitenleiste, 17 px statt 22 px (Bilder ueberweisen, auftraege)
+- Aufträge: Überschriften „Aufträge“ und „Daueraufträge und Terminüberweisungen“ entfallen, über dem Kontenbaum steht „Konten“ wie in der Seitenleiste, der Baum nur so breit wie nötig (guide/auftraege.md, Bild auftraege)
+- Aufträge: ohne Auswahl im Baum „Keine Ansicht gewählt“ statt aller Aufträge, schmal ohne „Alle Konten“ (guide/auftraege.md, Bild auftraege, fixtures.ts: Auswahl für das Bild)
+- Aufträge: „Abrufen“ holt nur die Aufträge der Auswahl im Baum, ohne Auswahl alle (guide/auftraege.md, Abschnitt Abrufen)
+- Aufträge: Kopf wie unter Umsätze mit Symbol, Name, IBAN und Bank, Zahl der Aufträge und letztem Abruf (guide/auftraege.md, Bild auftraege)
+- Aufträge: Liste ohne Überschriften „Daueraufträge“ und „Terminüberweisungen“ und deren Anzahl (guide/auftraege.md, Bild auftraege)
+- Aufträge und Demnächst: Umbuchungen nennen das eigene Zielkonto hinter ⇆ (guide/auftraege.md, Bilder auftraege, uebersicht)
+- Aufträge: „Neuer Auftrag“ nicht mehr hervorgehoben (Bild auftraege)

@@ -9,7 +9,7 @@ export function OrderRow({
     name,
     detail,
     amount,
-    internal,
+    ownPayee,
     selected = false,
     onClick,
 }: {
@@ -18,8 +18,8 @@ export function OrderRow({
     name: string;
     detail: string;
     amount: number;
-    /** The payee is an own account. */
-    internal: boolean;
+    /** The own account the order moves money to; leads the details behind the transfer symbol. */
+    ownPayee?: string;
     selected?: boolean;
     onClick: () => void;
 }) {
@@ -39,8 +39,8 @@ export function OrderRow({
             <span className="up-main">
                 <b>{name || "—"}</b>
                 <small>
-                    {internal && <Ic icon={ArrowLeftRight} size={12} aria-label="Umbuchung auf ein eigenes Konto" />}
-                    <span>{detail}</span>
+                    {ownPayee !== undefined && <Ic icon={ArrowLeftRight} size={12} aria-label="Umbuchung auf" />}
+                    <span>{[ownPayee, detail].filter(Boolean).join(" · ")}</span>
                 </small>
             </span>
             {/* An order is a debit of its account */}

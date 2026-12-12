@@ -597,7 +597,7 @@ function UpcomingCard({ card }: { card: Card }) {
                                 name={i.payeeName}
                                 detail={[i.remittance, several ? (accounts.find((a) => a.id === i.accountId)?.name ?? "") : ""].filter(Boolean).join(" · ")}
                                 amount={i.amount}
-                                internal={i.payeeAccountId !== null}
+                                ownPayee={i.payeeAccountId !== null ? (accounts.find((a) => a.id === i.payeeAccountId)?.name ?? "") : undefined}
                                 onClick={() => openOrder(upcomingKey(i))}
                             />
                         ))}

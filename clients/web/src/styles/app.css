@@ -667,19 +667,24 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 /* Side by side, the columns stand as far apart as the page from the sidebar (17px, see .sb-resize) */
 .split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--main-gap) 17px; align-items: start; }
 .split-side, .split-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
-.split-title, .split-h { margin: 0; font-size: var(--fs-6); font-weight: 600; letter-spacing: -0.01em; }
-/* A tree on the left filters the list; narrow, a picker beside the list takes its place */
-.split-side .tree { display: none; min-width: 240px; }
+/*
+ * A tree on the left filters the list; narrow, a picker beside the list takes its place. The column is only as
+ * wide as the tree needs (fit-content), so it stands 17px from the sidebar and 17px from the card.
+ */
+.split-tree { display: none; }
 @container (min-width: 680px) {
     .split { grid-template-columns: fit-content(360px) minmax(0, 1fr); }
     .split-side { position: sticky; top: calc(var(--stick-top, 0px) + 16px); }
-    .split-side .tree { display: grid; }
+    .split-tree { display: grid; }
     .split-pick { display: none; }
 }
-@media (max-width: 860px) {
-    .split-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Words that say where the tree stands: beside the list, or as a picker above it */
+.split-at-side { display: none; }
+@container (min-width: 680px) {
+    .split-at-side { display: inline; }
+    .split-at-top { display: none; }
 }
-/* The head of the list: its name with a line below on the left, its actions on the right */
+/* The head of the list: its status on the left, its actions on the right */
 .split-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .split-head-text { flex: 1 1 240px; min-width: 0; }
 .split-head-text p { margin: 2px 0 0; font-size: var(--fs-2); color: var(--faint); }

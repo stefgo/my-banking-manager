@@ -93,13 +93,19 @@ Nothing inside an HTML comment is published.
   mit ++n++ oder „Überweisen“ an einem Umsatz, wählst du das Konto wie bisher im Formular. Läuft noch eine Überweisung, holt „Laufende Überweisung“ sie zurück.
   Die Reihe „Zuletzt“ mit den zuletzt genutzten Empfängern entfällt; das Feld „Empfänger“ schlägt sie
   weiter beim Tippen vor.
-- **Aufträge mit Kontenbaum:** Die Seite **Aufträge** ist wie **Überweisen** zweigeteilt: Links steht
-  schlicht „Aufträge“, darunter der Kontenbaum wie unter **Umsätze**, ohne Kontostände und nur mit den Konten, deren
+- **Aufträge mit Kontenbaum:** Die Seite **Aufträge** ist wie **Überweisen** zweigeteilt, ohne Überschriften:
+  Links steht unter „Konten“ der Kontenbaum wie unter **Umsätze**, nur so breit wie nötig, ohne Kontostände und nur mit den Konten, deren
   Aufträge MBM bei der Bank abrufen kann, und den Gruppen darüber. Ein Klick auf ein Konto oder eine Gruppe
-  filtert die Aufträge rechts, Strg-Klick (Mac: ⌘-Klick) nimmt eines dazu oder heraus, ein zweiter Klick auf
-  das gewählte zeigt wieder alle. Die Auswahlliste „Konten wählen“ entfällt; nur in einem schmalen Fenster steht sie statt des
-  Baums über der Liste. Rechts stehen unter „Daueraufträge und Terminüberweisungen“ der Stand, „Abrufen“
-  und „Neuer Auftrag“. Ist genau ein Konto gewählt, das neue Aufträge annimmt, beginnt der neue Auftrag
+  zeigt seine Aufträge rechts, Strg-Klick (Mac: ⌘-Klick) nimmt eines dazu oder heraus, ein zweiter Klick auf
+  das gewählte hebt die Auswahl auf. Ist nichts gewählt, steht dort wie unter **Umsätze** „Keine Ansicht
+  gewählt“. Die Auswahlliste „Konten wählen“ entfällt; nur in einem schmalen Fenster steht sie statt des
+  Baums über der Liste, ohne „Alle Konten“. Über der Liste steht ein Kopf wie unter **Umsätze**: Symbol,
+  Name und bei einem Konto IBAN und Bank, rechts die Zahl der Aufträge und wann sie zuletzt abgerufen
+  wurden, darunter „Abrufen“ und „Neuer Auftrag“, beide schlicht. Ohne Auswahl steht dort nur eine Zeile mit dem Stand
+  und den beiden Knöpfen. Die Liste zeigt erst die Daueraufträge, dann die Terminüberweisungen,
+  ohne Überschriften und Anzahl; die Zeile sagt, ob ein Auftrag regelmäßig oder einmalig ist. Geht ein Auftrag
+  auf ein eigenes Konto, nennt die Zeile es hinter dem Symbol ⇆, auch auf der Karte „Demnächst“. „Abrufen“ holt nur die Aufträge der gewählten Konten oder Gruppe, ohne Auswahl die
+  aller Konten. Ist genau ein Konto gewählt, das neue Aufträge annimmt, beginnt der neue Auftrag
   von diesem Konto.
 - **Einstellungen mit Kopf je Bereich:** „Einstellungen“ steht schlicht über der Liste der Bereiche.
   Jeder Bereich beginnt mit einem eigenen Kopf: sein Name, eine Zeile, worum es geht, und rechts seine

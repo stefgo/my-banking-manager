@@ -1,11 +1,24 @@
 // Orders (standing orders and scheduled transfers) in the web client.
 
-import { fromIsoDate, recurrenceLabel, type Order, type OrderAccount, type OrderSnapshot } from "@mbm/shared";
+import { fromIsoDate, recurrenceLabel, singleAccount, singleGroup, type AccountScope, type Order, type OrderAccount, type OrderSnapshot } from "@mbm/shared";
 import { dateText } from "./format";
 
 /** Standing orders and scheduled transfers have separate ids; this names one of either. */
 export const orderKey = (o: { kind: "standing" | "scheduled"; id: number }): string => `${o.kind}:${o.id}`;
 export const upcomingKey = (i: { kind: "standing" | "scheduled"; orderId: number }): string => `${i.kind}:${i.orderId}`;
+
+/**
+ * What "Abrufen" on the orders page fetches: what is picked, nothing more. One account by itself (so
+ * a missing own login is asked for), one group with its subgroups, else the accounts of the pick that
+ * offer orders; with nothing picked, all accounts.
+ */
+export function orderFetchTarget(scope: AccountScope, reachable: number[]): { accountId?: number; groupId?: number; accountIds?: number[] } {
+    if (scope === "all") return {};
+    const account = singleAccount(scope);
+    if (account !== null) return { accountId: account };
+    const group = singleGroup(scope);
+    return group !== null ? { groupId: group } : { accountIds: reachable };
+}
 
 /** "monatlich am 1." for a standing order, "einmalig am 05.12.2026" for a scheduled transfer. */
 export const orderRhythm = (o: Order): string => (o.kind === "standing" ? recurrenceLabel(o) : `einmalig am ${dateText(o.executionDate)}`);
