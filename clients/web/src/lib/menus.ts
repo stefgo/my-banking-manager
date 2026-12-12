@@ -21,6 +21,8 @@ export interface MenuEntry {
     disabled?: boolean;
     separator?: boolean;
     run?: () => void;
+    /** Makes the entry a submenu with these entries; `run` and `checked` are then not used. */
+    items?: MenuEntry[];
 }
 
 type Action = ReturnType<typeof useAction>;

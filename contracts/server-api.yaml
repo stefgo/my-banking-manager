@@ -14657,8 +14657,24 @@ paths:
                           type: integer
                           minimum: -9007199254740991
                           maximum: 9007199254740991
-                        excludedFromStats:
-                          type: boolean
+                        flow:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - sign
+                                - income
+                                - expense
+                                - none
+                            - type: "null"
+                          description: How it counts in income and expenses; empty takes that of its parent, at the top level by sign
+                        effectiveFlow:
+                          type: string
+                          enum:
+                            - sign
+                            - income
+                            - expense
+                            - none
+                          description: "How it counts: its own setting or the nearest ancestor's, else by sign"
                         count:
                           type: integer
                           minimum: -9007199254740991
@@ -14700,7 +14716,8 @@ paths:
                         - icon
                         - color
                         - position
-                        - excludedFromStats
+                        - flow
+                        - effectiveFlow
                         - count
                         - info
                       additionalProperties: false
@@ -14983,8 +15000,24 @@ paths:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
-                  excludedFromStats:
-                    type: boolean
+                  flow:
+                    anyOf:
+                      - type: string
+                        enum:
+                          - sign
+                          - income
+                          - expense
+                          - none
+                      - type: "null"
+                    description: How it counts in income and expenses; empty takes that of its parent, at the top level by sign
+                  effectiveFlow:
+                    type: string
+                    enum:
+                      - sign
+                      - income
+                      - expense
+                      - none
+                    description: "How it counts: its own setting or the nearest ancestor's, else by sign"
                   count:
                     type: integer
                     minimum: -9007199254740991
@@ -15026,7 +15059,8 @@ paths:
                   - icon
                   - color
                   - position
-                  - excludedFromStats
+                  - flow
+                  - effectiveFlow
                   - count
                   - info
                 additionalProperties: false
@@ -15159,8 +15193,16 @@ paths:
                         - magenta
                         - neutral
                     - type: "null"
-                excludedFromStats:
-                  type: boolean
+                flow:
+                  description: How it counts in income and expenses; null takes that of its parent again
+                  anyOf:
+                    - type: string
+                      enum:
+                        - sign
+                        - income
+                        - expense
+                        - none
+                    - type: "null"
                 info:
                   description: Replaces the own information as a whole
                   type: object
@@ -15309,8 +15351,24 @@ paths:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
-                  excludedFromStats:
-                    type: boolean
+                  flow:
+                    anyOf:
+                      - type: string
+                        enum:
+                          - sign
+                          - income
+                          - expense
+                          - none
+                      - type: "null"
+                    description: How it counts in income and expenses; empty takes that of its parent, at the top level by sign
+                  effectiveFlow:
+                    type: string
+                    enum:
+                      - sign
+                      - income
+                      - expense
+                      - none
+                    description: "How it counts: its own setting or the nearest ancestor's, else by sign"
                   count:
                     type: integer
                     minimum: -9007199254740991
@@ -15352,7 +15410,8 @@ paths:
                   - icon
                   - color
                   - position
-                  - excludedFromStats
+                  - flow
+                  - effectiveFlow
                   - count
                   - info
                 additionalProperties: false

@@ -14,9 +14,23 @@ Nothing inside an HTML comment is published.
 
 - **12 Monate in der Übersicht:** Die Karten **Eingänge und Ausgaben** und **Kategorie im Monat** bieten als
   Zeitraum jetzt auch „Letzte 12 Monate“: die letzten 365 Tage bis heute, wie der Filter „12 Monate“ der Umsätze.
+- **Erstattungen senken die Ausgaben:** Im Menü einer Kategorie und im Kopf ihrer Ansicht unter **Umsätze**
+  legst du unter **Auswertungen** fest, wie sie zählt: **nach Vorzeichen**, **als Einnahme**, **als Ausgabe**
+  oder **nicht**. In einer Ausgaben-Kategorie senkt eine Erstattung, etwa für eine Rücksendung, die Ausgaben,
+  statt als Eingang zu zählen; in einer Einnahmen-Kategorie senkt eine Rückforderung die Eingänge.
+  Unterkategorien zählen wie die übergeordnete Kategorie, solange du für sie nichts anderes wählst. Das gilt
+  für die Karte **Eingänge und Ausgaben**, das Diagramm „Eingänge und Ausgaben“ und den Filter
+  „Eingänge“/„Ausgaben“ der Umsatzliste. Umsätze ohne Kategorie zählen weiter nach Vorzeichen. Bestehende
+  Kategorien zählen wie bisher; eine neue Installation beginnt mit „Einkommen“ als Einnahme und den übrigen
+  Kategorien als Ausgabe.
 
 ### Geändert
 
+- **„Zählt in Auswertungen“ wird „Nicht zählen“ und vererbt sich:** Der Schalter im Menü einer Kategorie ist
+  jetzt die Wahl „Nicht zählen“ unter **Auswertungen**. Wie die anderen Einstellungen gilt sie auch für die
+  Unterkategorien, solange du für sie nichts anderes wählst. Unterkategorien, die bisher unter einer solchen
+  Kategorie mitzählten, behalten beim Update „nach Vorzeichen“ als eigene Einstellung; deine Zahlen bleiben
+  gleich. In der Programmierschnittstelle ersetzt `flow: "none"` das Feld `excludedFromStats`.
 - **Aufträge wie Umsätze:** Über der Liste der Aufträge steht jetzt ein Kopf wie unter **Umsätze**: Symbol,
   Name und bei einem Konto IBAN und Bank, rechts die Zahl der Aufträge und wann sie zuletzt abgerufen
   wurden, darunter „Abrufen“ und „Neuer Auftrag“, beide schlicht. Links steht unter „Konten“ der

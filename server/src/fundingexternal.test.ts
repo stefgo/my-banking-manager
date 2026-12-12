@@ -99,7 +99,7 @@ describe("where the origin can be set", () => {
 describe("Andere Quelle", () => {
     it("settles the payment in the same account, without a category, and keeps the bank's balance", async () => {
         const payment = await idOf("Gutscheinladen");
-        const shopping = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => !c.excludedFromStats && c.parentId !== null)!.id;
+        const shopping = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.effectiveFlow !== "none" && c.parentId !== null)!.id;
         await api("PUT", "/api/transactions/category", { ids: [payment], categoryId: shopping });
         const before = (await accountOf(wallet)).balance;
         const history = () => ["2026-11-01", "2026-11-02", "2026-11-30"].map((d) => balanceAt(db(), wallet, d));
@@ -150,7 +150,7 @@ describe("Andere Quelle", () => {
         await setSource(payment, "external");
         expect(await stats()).toEqual(was);
         const [entry] = (await entries()).filter((e) => e.counter?.transactionId === payment);
-        const counting = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => !c.excludedFromStats && c.parentId !== null)!.id;
+        const counting = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.effectiveFlow !== "none" && c.parentId !== null)!.id;
         await api("PUT", "/api/transactions/category", { ids: [entry!.id], categoryId: counting });
         expect((await stats()).income).toBe(was.income);
         expect((await all()).some((x) => x.id === entry!.id)).toBe(true);

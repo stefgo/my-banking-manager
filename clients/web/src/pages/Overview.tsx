@@ -554,7 +554,8 @@ function CashflowCard({ card }: { card: Card }) {
                     </button>
                     <button title="Ausgaben anzeigen" onClick={() => show("out")}>
                         <span className="label">Ausgaben</span>
-                        <Amt cents={flow.data?.expenses ?? 0} as="b" />
+                        {/* Refunds in categories of expenses may outweigh them: then the sign shows it */}
+                        <Amt cents={flow.data?.expenses ?? 0} signed={(flow.data?.expenses ?? 0) > 0} as="b" />
                     </button>
                 </div>
                 <p className="muted small" style={{ marginTop: 10 }}>

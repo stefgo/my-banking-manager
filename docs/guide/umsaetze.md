@@ -378,9 +378,14 @@ stehen unter [Einstellungen → Gelöschte](einstellungen.md#gelöschte).
 Betrag und Diagramm im Kopf richten sich nach ihnen. In der Ansicht einer Kategorie wählst du statt der
 Kategorien das **Konto**.
 
+**Richtung** zählt wie die Karte „Eingänge und Ausgaben“: Wohin ein Umsatz gehört, sagt seine
+Kategorie ([Wie Kategorien zählen](kategorien-regeln.md#wie-kategorien-zählen)). Eine Erstattung in einer
+Kategorie, die als Ausgabe zählt, steht unter **Ausgaben**, eine Rückforderung in einer Einnahmen-Kategorie
+unter **Eingänge**. Umsätze ohne Kategorie gehen nach dem Vorzeichen.
+
 **Auswertung** steht anfangs auf „Alle Umsätze“. **Auswertbar** zeigt nur, was die Karte „Eingänge und
 Ausgaben“ der [Übersicht](uebersicht.md#die-karten) zählt. **Intern** zeigt den Rest: Umsätze in
-Kategorien, die [nicht in Auswertungen](kategorien-regeln.md) zählen, etwa Umbuchungen, sowie zurückgegebene
+Kategorien, die [nicht zählen](kategorien-regeln.md#wie-kategorien-zählen), etwa Umbuchungen, sowie zurückgegebene
 Lastschriften samt Rückbuchung.
 
 ## Eigene Anzeige je Konto, Gruppe und Kategorie
@@ -426,8 +431,8 @@ die Darstellung und gruppierst nach **T**ag, **M**onat, **Q**uartal oder **J**ah
 - **Eingänge und Ausgaben** zeigt je Zeitraum die Summe der Eingänge als grünen Balken nach oben
   und die Summe der Ausgaben als roten Balken nach unten. Die Linie ist der Saldo des Zeitraums,
   also Eingänge minus Ausgaben. Gezählt wird wie bei der Karte „Eingänge und Ausgaben“ der
-  Übersicht: ohne Umbuchungen und andere Kategorien, die [nicht in Auswertungen](kategorien-regeln.md) zählen, ohne
-  zurückgegebene Lastschriften.
+  Übersicht: ohne Umbuchungen und andere Kategorien, die [nicht zählen](kategorien-regeln.md#wie-kategorien-zählen), ohne
+  zurückgegebene Lastschriften; eine Erstattung in einer Ausgaben-Kategorie senkt die Ausgaben.
 
 Mit einer **Suche**, einer Kategorie, einer Richtung oder einer Auswertung zählt das Diagramm genau die
 Umsätze, die in der Liste stehen, auch Umbuchungen:

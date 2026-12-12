@@ -45,6 +45,7 @@ import { transferOrders } from "./0047-transfer-orders.js";
 import { unusedColumns } from "./0048-unused-columns.js";
 import { fundingExternal } from "./0049-funding-external.js";
 import { fundingConfirmed } from "./0050-funding-confirmed.js";
+import { categoryFlow } from "./0051-category-flow.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -2273,5 +2274,44 @@ describe("0050-funding-confirmed", () => {
         expect(() => db.exec("UPDATE funding_decisions SET confirmed_at = NULL WHERE id = 1")).toThrow();
         db.exec("DELETE FROM users WHERE id = 2");
         expect(db.prepare("SELECT confirmed_by AS by, confirmed_at AS at FROM funding_decisions WHERE id = 1").get()).toEqual({ by: null, at: T1 });
+    });
+});
+
+describe("0051-category-flow", () => {
+    let db: Database.Database;
+
+    beforeEach(() => {
+        db = before(categoryFlow);
+        // 2 excluded with a counting child 3 (and grandchild 4), 5 excluded below an excluded 2, with child 6
+        db.exec(`
+            INSERT INTO categories (id, parent_id, name, icon, color, position, excluded_from_stats) VALUES
+                (1, NULL, 'Einkaufen', 'tag', 'blue', 0, 0),
+                (2, NULL, 'Umbuchung', 'tag', 'neutral', 1, 1),
+                (3, 2, 'Sparen', 'tag', NULL, 0, 0),
+                (4, 3, 'Tagesgeld', 'tag', NULL, 0, 0),
+                (5, 2, 'Depot', 'tag', NULL, 1, 1),
+                (6, 5, 'Fonds', 'tag', NULL, 0, 0);
+        `);
+        applyMigration(db, categoryFlow);
+    });
+
+    it("turns an excluded category into none and keeps what counted below it counting by sign", () => {
+        expect(db.prepare("SELECT id, flow FROM categories ORDER BY id").all()).toEqual([
+            { id: 1, flow: null },
+            { id: 2, flow: "none" },
+            { id: 3, flow: "sign" },
+            { id: 4, flow: null },
+            { id: 5, flow: "none" },
+            { id: 6, flow: "sign" },
+        ]);
+    });
+
+    it("drops excluded_from_stats", () => {
+        expect((db.pragma("table_info(categories)") as { name: string }[]).map((c) => c.name)).not.toContain("excluded_from_stats");
+    });
+
+    it("takes only sign, income, expense and none", () => {
+        for (const flow of ["sign", "income", "expense", "none"]) expect(() => db.prepare("UPDATE categories SET flow = ? WHERE id = 1").run(flow)).not.toThrow();
+        expect(() => db.exec("UPDATE categories SET flow = 'other' WHERE id = 1")).toThrow();
     });
 });

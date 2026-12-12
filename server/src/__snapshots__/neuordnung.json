@@ -1916,7 +1916,8 @@
         "icon": "coins",
         "color": "green",
         "position": 0,
-        "excludedFromStats": false,
+        "flow": "income",
+        "effectiveFlow": "income",
         "count": 0,
         "info": {
           "attributes": [],
@@ -1930,7 +1931,8 @@
         "icon": "briefcase",
         "color": null,
         "position": 0,
-        "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "income",
         "count": 0,
         "info": {
           "attributes": [],
@@ -1944,7 +1946,8 @@
         "icon": "key-round",
         "color": null,
         "position": 0,
-        "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -1958,7 +1961,8 @@
         "icon": "shopping-basket",
         "color": null,
         "position": 0,
-        "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 2,
         "info": {
           "attributes": [],
@@ -1972,7 +1976,8 @@
         "icon": "fuel",
         "color": null,
         "position": 0,
-        "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 1,
         "info": {
           "attributes": [],
@@ -1986,7 +1991,8 @@
         "icon": "circle-play",
         "color": null,
         "position": 0,
-        "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 1,
         "info": {
           "attributes": [],
@@ -2000,7 +2006,8 @@
         "icon": "package",
         "color": null,
         "position": 0,
-        "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2014,7 +2021,8 @@
         "icon": "hand-coins",
         "color": null,
         "position": 1,
-        "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "income",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2028,7 +2036,8 @@
         "icon": "house",
         "color": "violet",
         "position": 1,
-        "excludedFromStats": false,
+        "flow": "expense",
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2042,7 +2051,8 @@
         "icon": "zap",
         "color": null,
         "position": 1,
-        "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2056,7 +2066,8 @@
         "icon": "croissant",
         "color": null,
         "position": 1,
-        "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2070,7 +2081,8 @@
         "icon": "train-front",
         "color": null,
         "position": 1,
-        "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2084,7 +2096,8 @@
         "icon": "music",
         "color": null,
         "position": 1,
-        "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2098,7 +2111,8 @@
         "icon": "calendar-clock",
         "color": null,
         "position": 1,
-        "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2112,7 +2126,8 @@
         "icon": "percent",
         "color": null,
         "position": 2,
-        "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "income",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2126,7 +2141,8 @@
         "icon": "shield-check",
         "color": null,
         "position": 2,
-        "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2140,7 +2156,8 @@
         "icon": "shopping-cart",
         "color": "amber",
         "position": 2,
-        "excludedFromStats": false,
+        "flow": "expense",
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2154,7 +2171,8 @@
         "icon": "car-front",
         "color": null,
         "position": 2,
-        "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2168,7 +2186,8 @@
         "icon": "tree-palm",
         "color": null,
         "position": 2,
-        "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2182,7 +2201,8 @@
         "icon": "pill-bottle",
         "color": null,
         "position": 2,
-        "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2196,7 +2216,8 @@
         "icon": "undo-2",
         "color": null,
         "position": 3,
-        "excludedFromStats": false,
+        "flow": "expense",
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2210,7 +2231,8 @@
         "icon": "receipt",
         "color": null,
         "position": 3,
-        "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2224,7 +2246,8 @@
         "icon": "car",
         "color": "teal",
         "position": 3,
-        "excludedFromStats": false,
+        "flow": "expense",
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2238,7 +2261,8 @@
         "icon": "gift",
         "color": null,
         "position": 3,
-        "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2252,7 +2276,8 @@
         "icon": "sofa",
         "color": null,
         "position": 4,
-        "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2266,7 +2291,8 @@
         "icon": "ticket",
         "color": "pink",
         "position": 4,
-        "excludedFromStats": false,
+        "flow": "expense",
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2280,7 +2306,8 @@
         "icon": "shopping-bag",
         "color": "blue",
         "position": 5,
-        "excludedFromStats": false,
+        "flow": "expense",
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2294,7 +2321,8 @@
         "icon": "banknote",
         "color": "neutral",
         "position": 6,
-        "excludedFromStats": false,
+        "flow": "expense",
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2308,7 +2336,8 @@
         "icon": "arrow-left-right",
         "color": "neutral",
         "position": 7,
-        "excludedFromStats": true,
+        "flow": "none",
+        "effectiveFlow": "none",
         "count": 0,
         "info": {
           "attributes": [],

@@ -716,7 +716,7 @@ describe("categories and rules", () => {
         expect((await api<Rule[]>("GET", "/api/rules")).body.find((r) => r.id === rule.id)!.categoryId).toBe(food.id);
     });
 
-    it("leaves only an excluded category itself out of the figures, not those below it", async () => {
+    it("leaves a category that does not count out of the figures, and those below it unless they say otherwise", async () => {
         const { api } = await setUpSignedIn(t);
         const transfer = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.name === "Umbuchung")!;
         const own = (await api<{ id: number }>("POST", "/api/categories", { parentId: null, name: "Eigene" })).body;
@@ -731,16 +731,18 @@ describe("categories and rules", () => {
         await post(5000, transfer.id);
         const flow = async () => (await api<{ income: number; expenses: number }>("GET", `/api/stats/cashflow?scope=account:${cash.id}&from=2026-02-01&to=2026-02-28`)).body;
         expect(await flow()).toMatchObject({ income: 0, expenses: -1500 });
-        await api("PATCH", `/api/categories/${own.id}`, { excludedFromStats: true });
-        expect(await flow()).toMatchObject({ income: 0, expenses: -1300 });
+        expect((await api<Category>("PATCH", `/api/categories/${own.id}`, { flow: "none" })).body).toMatchObject({ flow: "none", effectiveFlow: "none" });
+        expect(await flow()).toMatchObject({ income: 0, expenses: -300 });
 
-        // "Ohne Kategorie" has no setting of its own and counts below an excluded category as well
+        // "Ohne Kategorie" has no setting of its own and counts below a category that does not count as well
         await api("POST", "/api/categories/uncategorized/move", { parentId: own.id, index: 0 });
-        expect(await flow()).toMatchObject({ income: 0, expenses: -1300 });
+        expect(await flow()).toMatchObject({ income: 0, expenses: -300 });
 
-        // A subcategory is left out by its own setting, whatever its parent says
-        await api("PATCH", `/api/categories/${subsub.id}`, { excludedFromStats: true });
-        await api("PATCH", `/api/categories/${own.id}`, { excludedFromStats: false });
+        // A subcategory with a setting of its own counts, whatever its parent says
+        await api("PATCH", `/api/categories/${sub.id}`, { flow: "sign" });
+        expect(await flow()).toMatchObject({ income: 0, expenses: -1300 });
+        await api("PATCH", `/api/categories/${subsub.id}`, { flow: "none" });
+        await api("PATCH", `/api/categories/${own.id}`, { flow: null });
         expect(await flow()).toMatchObject({ income: 0, expenses: -500 });
     });
 
@@ -1424,6 +1426,77 @@ describe("transaction search", () => {
         const flow = (await api<{ income: number; expenses: number }>("GET", `/api/stats/cashflow?scope=account:${cash.id}&from=2026-03-02&to=2026-03-02`)).body;
         expect(flow).toMatchObject({ income: 250000, expenses: -5500 });
     });
+
+    it("counts a share on the side of its category: a refund in one of expenses lowers them", async () => {
+        const { api } = await setUpSignedIn(t);
+        const post = (body: object) => api<Category>("POST", "/api/categories", body);
+        const patch = (id: number, body: object) => api<Category>("PATCH", `/api/categories/${id}`, body);
+        const shop = (await post({ parentId: null, name: "Shop" })).body;
+        const clothes = (await post({ parentId: shop.id, name: "Kleidung" })).body;
+        const shoes = (await post({ parentId: clothes.id, name: "Schuhe" })).body;
+        const job = (await post({ parentId: null, name: "Job" })).body;
+        const cash = (await api<Account>("POST", "/api/accounts", { name: "Bargeld" })).body;
+        const book = (amount: number, categoryId: number | null) =>
+            api("POST", `/api/accounts/${cash.id}/transactions`, { bookingDate: "2026-04-02", amount, counterpartyName: "X", categoryId });
+        await book(-8000, shoes.id);
+        await book(3000, shoes.id); // refund
+        await book(-2000, clothes.id);
+        await book(200000, job.id);
+        await book(-10000, job.id); // claimed back
+        await book(1500, null);
+        const flow = async () => (await api<{ income: number; expenses: number }>("GET", `/api/stats/cashflow?scope=account:${cash.id}&from=2026-04-01&to=2026-04-30`)).body;
+        const list = async (dir: string) => (await api<TransactionList>("GET", `/api/transactions?scope=account:${cash.id}&range=all&stats=reportable&dir=${dir}`)).body;
+        const flows = async () => new Map((await api<CategoryList>("GET", "/api/categories")).body.items.map((c) => [c.id, [c.flow, c.effectiveFlow]]));
+
+        // Nothing set: by sign, as before
+        expect(await flow()).toMatchObject({ income: 204500, expenses: -20000 });
+        expect((await flows()).get(shoes.id)).toEqual([null, "sign"]);
+
+        // Set on the top level, taken over two levels down
+        expect((await patch(shop.id, { flow: "expense" })).body).toMatchObject({ flow: "expense", effectiveFlow: "expense" });
+        await patch(job.id, { flow: "income" });
+        expect((await flows()).get(shoes.id)).toEqual([null, "expense"]);
+        expect(await flow()).toMatchObject({ income: 190000 + 1500, expenses: -7000 });
+        // The lists behind the card sum up to its figures; a booking without a category counts by its sign
+        expect((await list("in")).total).toBe(191500);
+        expect((await list("out")).total).toBe(-7000);
+        expect((await list("out")).items.map((x) => x.amount).sort((a, b) => a - b)).toEqual([-8000, -2000, 3000]);
+
+        // A side of its own beats the parent's; null takes the parent's again
+        await patch(shoes.id, { flow: "sign" });
+        expect(await flow()).toMatchObject({ income: 191500 + 3000, expenses: -10000 });
+        await patch(shoes.id, { flow: null });
+        expect(await flow()).toMatchObject({ expenses: -7000 });
+
+        // Moved, it takes the side of its new place
+        await api("POST", "/api/categories/move", { id: clothes.id, parentId: job.id, index: 0 });
+        expect((await flows()).get(shoes.id)).toEqual([null, "income"]);
+        expect(await flow()).toMatchObject({ income: 191500 - 8000 + 3000 - 2000, expenses: 0 });
+
+        // "Ohne Kategorie" counts by sign wherever it sits
+        await api("POST", "/api/categories/move", { id: clothes.id, parentId: shop.id, index: 0 });
+        await api("POST", "/api/categories/uncategorized/move", { parentId: shop.id, index: 0 });
+        expect(await flow()).toMatchObject({ income: 191500, expenses: -7000 });
+
+        // Not counting is one more setting
+        await patch(shoes.id, { flow: "none" });
+        expect(await flow()).toMatchObject({ income: 191500, expenses: -2000 });
+
+        // Refunds may outweigh the expenses of a period
+        await book(5000, clothes.id);
+        expect(await flow()).toMatchObject({ expenses: 3000 });
+    });
+
+    it("starts new installations with sides for the default tree", async () => {
+        const { api } = await setUpSignedIn(t);
+        const items = (await api<CategoryList>("GET", "/api/categories")).body.items;
+        const of = (name: string) => items.find((c) => c.name === name)!;
+        expect(of("Einkommen")).toMatchObject({ flow: "income", effectiveFlow: "income" });
+        expect(of("Gehalt")).toMatchObject({ flow: null, effectiveFlow: "income" });
+        expect(of("Erstattungen")).toMatchObject({ flow: "expense", effectiveFlow: "expense" });
+        expect(of("Supermarkt")).toMatchObject({ flow: null, effectiveFlow: "expense" });
+        expect(of("Umbuchung")).toMatchObject({ flow: "none", effectiveFlow: "none" });
+    });
 });
 
 describe("figures", () => {
@@ -1516,7 +1589,7 @@ describe("split bookings", () => {
             { categoryId: b, amount: -700, count: 1 },
         ]);
         // A share in an excluded category does not count, the other one does
-        t.vault.database.prepare("UPDATE categories SET excluded_from_stats = 1 WHERE id = ?").run(b);
+        t.vault.database.prepare("UPDATE categories SET flow = 'none' WHERE id = ?").run(b);
         expect((await api("GET", `/api/stats/cashflow?${q}`)).body).toEqual({ income: 500, expenses: -300, count: 2 });
     });
 
@@ -1527,7 +1600,7 @@ describe("split bookings", () => {
         expect(await ids("reportable")).toEqual(all);
         expect(await ids("internal")).toEqual([]);
         // One share that counts is enough
-        const exclude = (id: number) => api("PATCH", `/api/categories/${id}`, { excludedFromStats: true });
+        const exclude = (id: number) => api("PATCH", `/api/categories/${id}`, { flow: "none" });
         await exclude(b);
         expect(await ids("reportable")).toEqual(all);
         await exclude(a);

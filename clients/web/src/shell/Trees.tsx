@@ -37,6 +37,7 @@ import { useCategoryItems, useScopeItems } from "../components/pickItems";
 import { useCategoryMove } from "../lib/categoryMove";
 import { dateText, plural } from "../lib/format";
 import { createCategoryAndRename } from "../lib/treeCreate";
+import { flowMenuEntry } from "../lib/categoryFlow";
 import { accountMenu, groupMenu, orderEntries, type MenuEntry, type TreeOrder } from "../lib/menus";
 import { treeRowProps } from "../lib/treeKeys";
 import { readDragNode, type DragNode } from "../lib/treeDrag";
@@ -463,15 +464,7 @@ function CategoryRow({ c, idx, depth, position, count, search }: { c: Category; 
             moveTo: () => setMoveOpen(true),
         }),
         { separator: true },
-        {
-            label: "Zählt in Auswertungen",
-            checked: !c.excludedFromStats,
-            run: () =>
-                void action.run(() => call(routes.updateCategory, { params: { id: c.id }, body: { excludedFromStats: !c.excludedFromStats } }), {
-                    topics: ["categories", "transactions"],
-                    ok: c.excludedFromStats ? `„${c.name}“ zählt wieder in Auswertungen` : `„${c.name}“ zählt nicht mehr in Auswertungen`,
-                }),
-        },
+        flowMenuEntry(c, idx, action),
         { separator: true },
         {
             label: "Löschen",

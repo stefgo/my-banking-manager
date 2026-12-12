@@ -5,7 +5,7 @@ import type { Db } from "../db/database.js";
 import { accountsInScope, balanceAt, getAccount } from "./accounts.js";
 import { live, notReturned } from "./bookingsql.js";
 import { notEntry } from "./fundingstore.js";
-import { pickedCategories, rangeBounds, REPORTABLE_SHARE } from "./transactions.js";
+import { pickedCategories, rangeBounds, reportableShare, shareSide } from "./transactions.js";
 
 // ---------- Figures ----------
 
@@ -104,9 +104,10 @@ export function balanceSeries(db: Db, scope: AccountScope, days: number, range?:
 /**
  * Income and expenses of the bookings of `ids` between `from` and `to` as they count in figures: per share (a split
  * booking counts with each share in its category), without returns, bookings of the matcher and excluded categories
- * such as own transfers.
+ * such as own transfers. A share counts on the side of its category (`shareSide`): a refund in a category of expenses
+ * lowers the expenses, a share without such a category counts by its sign.
  * `filter` narrows them like the list: only the shares in the picked categories (which then count even if excluded),
- * or only bookings in or out. Its arguments follow those of `ids`, `from` and `to`.
+ * or only the shares on one side. Its arguments follow those of `ids`, `from` and `to`.
  */
 function flowQuery(db: Db, ids: number[], select: string, tail = "", filter: FlowFilter = {}): { sql: string; args: number[] } {
     const where: string[] = [];
@@ -119,13 +120,13 @@ function flowQuery(db: Db, ids: number[], select: string, tail = "", filter: Flo
         where.push(parts.length ? `(${parts.join(" OR ")})` : "0");
         args.push(...picked.ids);
     } else {
-        where.push(REPORTABLE_SHARE);
+        where.push(reportableShare(db));
     }
-    if (filter.dir === "in") where.push("t.amount > 0");
-    if (filter.dir === "out") where.push("t.amount < 0");
+    const side = shareSide(db);
+    if (filter.dir === "in" || filter.dir === "out") where.push(`${side} = '${filter.dir}'`);
     const sql = `SELECT ${select},
-                COALESCE(SUM(CASE WHEN COALESCE(tc.amount, t.amount) > 0 THEN COALESCE(tc.amount, t.amount) END), 0) AS income,
-                COALESCE(SUM(CASE WHEN COALESCE(tc.amount, t.amount) < 0 THEN COALESCE(tc.amount, t.amount) END), 0) AS expenses
+                COALESCE(SUM(CASE WHEN ${side} = 'in' THEN COALESCE(tc.amount, t.amount) END), 0) AS income,
+                COALESCE(SUM(CASE WHEN ${side} = 'out' THEN COALESCE(tc.amount, t.amount) END), 0) AS expenses
             FROM transactions t
             LEFT JOIN transaction_categories tc ON tc.transaction_id = t.id
             WHERE t.account_id IN (${ids.map(() => "?").join(",")}) AND t.booking_date BETWEEN ? AND ?

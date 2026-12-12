@@ -1,4 +1,4 @@
-import { ROTATING_COLORS, type Category, type CategoryList, type Info, type UncategorizedSlot } from "@mbm/shared";
+import { ROTATING_COLORS, type Category, type CategoryFlow, type CategoryList, type Info, type UncategorizedSlot } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { badRequest, notFound } from "../errors.js";
 import { infoValues, readInfo, type InfoColumns } from "./info.js";
@@ -11,26 +11,49 @@ interface CategoryRow extends InfoColumns {
     icon: string;
     color: string | null;
     position: number;
-    excluded_from_stats: number;
+    flow: CategoryFlow | null;
     count: number;
 }
 
-const toCategory = (r: CategoryRow): Category => ({
+const toCategory = (r: CategoryRow, effectiveFlow: CategoryFlow): Category => ({
     id: r.id,
     parentId: r.parent_id,
     name: r.name,
     icon: r.icon,
     color: r.color,
     position: r.position,
-    excludedFromStats: r.excluded_from_stats === 1,
+    flow: r.flow,
+    effectiveFlow,
     count: r.count,
     info: readInfo(r),
 });
 
 const SELECT = `SELECT c.*, (SELECT count(*) FROM transaction_categories tc JOIN transactions t ON t.id = tc.transaction_id WHERE tc.category_id = c.id AND t.deleted_at IS NULL) AS count FROM categories c`;
 
+/**
+ * How every category counts in income and expenses: by its own setting, else by that of the nearest ancestor with one,
+ * at the top level by sign.
+ */
+export function categoryFlows(db: Db): Map<number, CategoryFlow> {
+    const rows = db.prepare("SELECT id, parent_id AS parent, flow FROM categories").all() as { id: number; parent: number | null; flow: CategoryFlow | null }[];
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const flows = new Map<number, CategoryFlow>();
+    const flowOf = (id: number, seen = 0): CategoryFlow => {
+        const known = flows.get(id);
+        if (known) return known;
+        const r = byId.get(id);
+        // The tree has no cycles; the bound only keeps a broken one from running on
+        const flow = !r ? "sign" : (r.flow ?? (r.parent === null || seen > rows.length ? "sign" : flowOf(r.parent, seen + 1)));
+        flows.set(id, flow);
+        return flow;
+    };
+    for (const r of rows) flowOf(r.id);
+    return flows;
+}
+
 export function listCategories(db: Db): CategoryList {
-    const items = (db.prepare(`${SELECT} ORDER BY c.position, c.id`).all() as CategoryRow[]).map(toCategory);
+    const flows = categoryFlows(db);
+    const items = (db.prepare(`${SELECT} ORDER BY c.position, c.id`).all() as CategoryRow[]).map((r) => toCategory(r, flows.get(r.id) ?? "sign"));
     const uncategorized = (db.prepare("SELECT count(*) AS n FROM transactions t WHERE t.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM transaction_categories c WHERE c.transaction_id = t.id)").get() as { n: number }).n;
     return { items, uncategorized, none: getSlot(db) };
 }
@@ -38,7 +61,7 @@ export function listCategories(db: Db): CategoryList {
 export function getCategory(db: Db, id: number): Category {
     const row = db.prepare(`${SELECT} WHERE c.id = ?`).get(id) as CategoryRow | undefined;
     if (!row) throw notFound("Kategorie");
-    return toCategory(row);
+    return toCategory(row, categoryFlows(db).get(id) ?? "sign");
 }
 
 /** Ids of a category and all its descendants, the category first. */
@@ -138,7 +161,7 @@ export function createCategory(db: Db, input: { parentId: number | null; name: s
     }
     const pos = siblingOrder(db, input.parentId).length;
     const id = Number(
-        db.prepare("INSERT INTO categories (parent_id, name, icon, color, position, excluded_from_stats) VALUES (?, ?, ?, ?, ?, 0)").run(
+        db.prepare("INSERT INTO categories (parent_id, name, icon, color, position) VALUES (?, ?, ?, ?, ?)").run(
             input.parentId,
             input.name,
             icon,
@@ -149,17 +172,20 @@ export function createCategory(db: Db, input: { parentId: number | null; name: s
     return getCategory(db, id);
 }
 
-export function updateCategory(db: Db, id: number, input: { name?: string; icon?: string; color?: string | null; excludedFromStats?: boolean; info?: Info },
+export function updateCategory(
+    db: Db,
+    id: number,
+    input: { name?: string; icon?: string; color?: string | null; flow?: CategoryFlow | null; info?: Info },
 ): Category {
     const row = db.prepare("SELECT info_attributes, info_notes FROM categories WHERE id = ?").get(id) as InfoColumns | undefined;
     if (!row) throw notFound("Kategorie");
     const cat = getCategory(db, id);
     if (input.color === null && cat.parentId === null) throw badRequest("Eine Hauptkategorie braucht eine Farbe.");
-    db.prepare("UPDATE categories SET name = ?, icon = ?, color = ?, excluded_from_stats = ?, info_attributes = ?, info_notes = ? WHERE id = ?").run(
+    db.prepare("UPDATE categories SET name = ?, icon = ?, color = ?, flow = ?, info_attributes = ?, info_notes = ? WHERE id = ?").run(
         input.name ?? cat.name,
         input.icon ?? cat.icon,
         input.color === undefined ? cat.color : input.color,
-        input.excludedFromStats === undefined ? (cat.excludedFromStats ? 1 : 0) : input.excludedFromStats ? 1 : 0,
+        input.flow === undefined ? cat.flow : input.flow,
         ...infoValues(row, input.info),
         id,
     );

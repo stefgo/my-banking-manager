@@ -6,6 +6,7 @@ import { evaluateRules, madeInMbm } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { readBookings, type Booking } from "../services/bookingview.js";
 import { activeRules, ruleBookings } from "../services/rules.js";
+import { reportableShare } from "../services/transactions.js";
 import type { AccountInfo, BalanceDay, Input, Row, RuleHit } from "./paypalAnalysis.js";
 
 /** The oldest schema the queries below read: rules as documents. */
@@ -38,8 +39,8 @@ function bookings(db: Db, ids: number[]): Collected[] {
     return readBookings<{ categoryCounts: number | null }>(
         db,
         {
-            columns: `(SELECT CASE WHEN COUNT(*) = 0 THEN NULL ELSE MAX(c.excluded_from_stats = 0) END
-                FROM transaction_categories tc JOIN categories c ON c.id = tc.category_id WHERE tc.transaction_id = t.id) AS categoryCounts`,
+            columns: `(SELECT CASE WHEN COUNT(*) = 0 THEN NULL ELSE MAX(${reportableShare(db)}) END
+                FROM transaction_categories tc WHERE tc.transaction_id = t.id) AS categoryCounts`,
             where: "t.status = 'booked' AND t.deleted_at IS NULL AND t.account_id IN (SELECT value FROM json_each(?))",
         },
         JSON.stringify(ids),

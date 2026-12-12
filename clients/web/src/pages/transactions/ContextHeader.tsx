@@ -3,7 +3,7 @@
 
 import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertTriangle, BarChart3, ChartColumn, ChartLine, ChartNoAxesCombined, ChevronDown, Folder, Plus, RefreshCw, Route, Scale, Send, Wand2 } from "lucide-react";
+import { AlertTriangle, BarChart3, ChartColumn, ChartLine, ChartNoAxesCombined, ChevronDown, Folder, Plus, RefreshCw, Route, Scale, Send, Sigma, Wand2 } from "lucide-react";
 import { groupCardNumber, groupIban, isClosed, isOffline, isScopeList, routes, singleAccount, singleGroup, type AccountScope, type Transaction, type TxDateBounds, type TxRange } from "@mbm/shared";
 import { call } from "../../lib/api";
 import { canFetch, isActive, startSync, useConnections, useSyncRuns } from "../../lib/bank";
@@ -34,6 +34,7 @@ import type { AnyInfo } from "../../lib/info";
 import { MenuButton, RenameInput } from "../../components/menu";
 import { openBooking } from "../../shell/shortcuts";
 import { Tip } from "../../components/Tip";
+import { flowButtonText, flowMenuEntry, flowMenuItems } from "../../lib/categoryFlow";
 
 /** The bookings the chart shows instead of the balance, and the days it covers. */
 export type Listed = { items: readonly Transaction[]; from?: string; to?: string };
@@ -134,8 +135,7 @@ export function ContextHeader({
                         <p className="muted small">
                             {rangeLabel} · {scopeName(search.scope, groups, accounts)}
                             {kids.length ? ` · ${plural(kids.length, "Unterkategorie", "Unterkategorien")}` : ""}
-                            {c?.excludedFromStats ? " · zählt nicht in Auswertungen" : ""}
-                        </p>
+                                                    </p>
                     </div>
                     <div className="ctx-fig">
                         {figure.kind === "sum" ? (
@@ -159,8 +159,16 @@ export function ContextHeader({
                             Regeln<span className="muted">{ruleN}</span>
                         </button>
                     )}
+                    {/* How it counts in income and expenses; on the phone in the "…" menu */}
+                    {c && !compact && (
+                        <MenuButton items={flowMenuItems(c, index, action)} className="btn btn-sm">
+                            <Ic icon={Sigma} size={14} />
+                            {flowButtonText(c.effectiveFlow)}
+                            <Ic icon={ChevronDown} size={14} />
+                        </MenuButton>
+                    )}
                     {compact ? (
-                        <MenuButton items={viewEntries(true, c?.info)} label="Weitere Ansichten" className="btn btn-sm btn-more" />
+                        <MenuButton items={withSep(viewEntries(true, c?.info), c ? [flowMenuEntry(c, index, action)] : [])} label="Weitere Ansichten" className="btn btn-sm btn-more" />
                     ) : (
                         <>
                             <ChartToggle on={chart} onToggle={setChart} />

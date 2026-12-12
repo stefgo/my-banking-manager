@@ -17,11 +17,39 @@ Diagramm ein (siehe [Verlauf](umsaetze.md#verlauf)).
 - **Anlegen, umbenennen, verschieben:** über das Stift-Symbol über dem Baum oder das Menü einer
   Kategorie. Auch „Ohne Kategorie“ lässt sich an einen anderen Platz im Baum ziehen.
 - **Symbol und Farbe:** Eine Unterkategorie ohne eigene Farbe nimmt die ihrer Oberkategorie.
-- **Nicht in Auswertungen:** Eine Kategorie wie „Umbuchung“ zählt nicht zu Eingängen und
-  Ausgaben. So zählt Geld, das du zwischen eigenen Konten verschiebst, nicht als Ausgabe. Die
-  Einstellung gilt nur für die Kategorie selbst, jede Unterkategorie hat ihre eigene. Umsätze ohne
-  Kategorie zählen immer.
+- **Auswertungen:** Wie eine Kategorie in [Eingängen und Ausgaben](uebersicht.md#die-karten) zählt,
+  wählst du im Menü der Kategorie unter **Auswertungen** oder im Kopf ihrer Ansicht über die
+  Schaltfläche neben **Regeln**, etwa „Zählt als Ausgabe“. Auf dem Handy steht die Wahl im Menü „…“.
+  Siehe [Wie Kategorien zählen](#wie-kategorien-zählen).
 - **Löschen:** Die Umsätze wandern in eine andere Kategorie oder werden „Ohne Kategorie“.
+
+### Wie Kategorien zählen
+
+Jede Kategorie zählt auf eine von vier Arten in Eingängen und Ausgaben:
+
+| Einstellung | Gutschrift | Belastung |
+|---|---|---|
+| **Nach Vorzeichen** | Eingang | Ausgabe |
+| **Als Einnahme** | Eingang | senkt die Eingänge, etwa eine Rückforderung des Gehalts |
+| **Als Ausgabe** | senkt die Ausgaben, etwa eine Erstattung für eine Rücksendung | Ausgabe |
+| **Nicht zählen** | zählt nicht | zählt nicht |
+
+Zählt „Einkaufen“ als Ausgabe, steht ein Einkauf über 80 € mit seiner Erstattung über 30 € als
+Ausgabe von 50 € in der Übersicht, nicht als Eingang von 30 € und Ausgabe von 80 €. Erstattet ein
+Händler in einem Zeitraum mehr, als du dort ausgegeben hast, werden die Ausgaben positiv. Damit eine
+Erstattung so zählt, braucht sie die Kategorie des Einkaufs oder eine andere Ausgaben-Kategorie, am
+einfachsten über eine [Regel](#regeln).
+
+„Nicht zählen“ passt zu einer Kategorie wie „Umbuchung“: Geld, das du zwischen eigenen Konten
+verschiebst, ist weder Eingang noch Ausgabe.
+
+Eine Unterkategorie zählt **wie übergeordnet**, bis du für sie etwas anderes wählst. Das Menü zeigt
+dann etwa „Auswertungen: als Ausgabe (übernommen)“. Verschiebst du sie, zählt sie wie ihr neuer Platz.
+Eine Kategorie oben im Baum ohne eigene Wahl zählt nach Vorzeichen. Umsätze ohne Kategorie zählen
+immer nach Vorzeichen, gleich wo „Ohne Kategorie“ im Baum steht.
+
+Eine neue Installation beginnt mit „Einkommen“ als Einnahme, „Umbuchung“ als „Nicht zählen“ und den
+übrigen Kategorien als Ausgabe; auch „Einkommen › Erstattungen“ zählt als Ausgabe.
 
 ## Regeln
 

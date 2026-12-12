@@ -43,7 +43,7 @@ export function group(over: Partial<AccountGroup> & Pick<AccountGroup, "id" | "n
 }
 
 export function category(over: Partial<Category> & Pick<Category, "id" | "name">): Category {
-    return { parentId: null, icon: "tag", color: null, position: over.id, excludedFromStats: false, count: 0, info: { attributes: [], notes: "" }, ...over };
+    return { parentId: null, icon: "tag", color: null, position: over.id, flow: null, effectiveFlow: "sign", count: 0, info: { attributes: [], notes: "" }, ...over };
 }
 
 export function transaction(over: Partial<Transaction> & Pick<Transaction, "id" | "accountId" | "amount">): Transaction {

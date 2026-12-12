@@ -1811,7 +1811,8 @@ body { margin: 0; }
 .chart-tip-rows dd b { display: inline; }
 .menu-content { min-width: 220px; padding: 6px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); z-index: 90; animation: pop 0.14s ease; }
 .menu-content [role="menuitem"] { display: flex; align-items: center; gap: 9px; min-height: 34px; padding: 0 10px; border-radius: var(--r-sm); font-size: var(--fs-4); color: var(--fg); outline: none; cursor: pointer; user-select: none; }
-.menu-content [role="menuitem"][data-highlighted] { background: var(--surface-2); }
+.menu-content [role="menuitem"][data-highlighted], .menu-content [role="menuitem"][data-state="open"] { background: var(--surface-2); }
+.menu-content [role="menuitem"] .menu-sub { display: inline-flex; margin-left: auto; padding-left: 16px; }
 .menu-content [role="menuitem"] .ic { color: var(--muted); }
 .menu-content [role="menuitem"] .menu-check { display: inline-flex; margin-left: auto; padding-left: 12px; }
 .menu-content [role="menuitem"] .menu-check .ic { color: var(--iris); }
