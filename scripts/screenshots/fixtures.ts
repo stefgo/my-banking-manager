@@ -1195,6 +1195,9 @@ export const orders: Order[] = [
     },
 ];
 
+/** The pick in the account tree of "Aufträge" for its pictures: without one the page asks for a pick. */
+export const ORDERS_PICK = `account:${GIRO}`;
+
 const writes = { createScheduled: true, changeScheduled: true, deleteScheduled: true, createStanding: true, changeStanding: true, deleteStanding: true };
 export const orderAccounts = [GIRO, SAVINGS].map((accountId) => ({ accountId, standingOrders: true, scheduledTransfers: true, needsApproval: false, fetchedAt: FETCHED, ...writes }));
 

@@ -51,9 +51,13 @@ interface Shot {
     /** A fixed viewport instead of one fitted to the content. */
     viewport?: { width: number; height: number };
     phone?: boolean;
+    /** Settings the app keeps in localStorage, without the prefix "mbm.", set before the page loads. */
+    storage?: Record<string, unknown>;
     /** State the URL cannot carry (an open drawer or dialog); runs once the route has settled. */
     prepare?: (page: Page) => Promise<void>;
 }
+
+const ORDERS_STORAGE = { ordersScope: fx.ORDERS_PICK };
 
 const LEBENSMITTEL = fx.categories.find((c) => c.name === "Lebensmittel")!.id;
 
@@ -65,7 +69,7 @@ const SHOTS: Shot[] = [
     { name: "uebersicht", route: "/" },
     { name: "umsaetze", route: `/transactions?scope=account:${fx.GIRO}` },
     { name: "ueberweisen", route: "/transfer" },
-    { name: "auftraege", route: "/orders" },
+    { name: "auftraege", route: "/orders", storage: ORDERS_STORAGE },
     // Single dark shots for the pages below it
     { name: "anmelden", route: "/", state: "locked", themes: ["dark"], viewport: { width: 1000, height: 760 } },
     { name: "einrichten", route: "/", state: "setup", themes: ["dark"], viewport: { width: 1000, height: 900 } },
@@ -226,6 +230,7 @@ const SHOTS: Shot[] = [
     {
         name: "auftrag-details",
         route: "/orders",
+        storage: ORDERS_STORAGE,
         themes: ["dark"],
         // The details with their buttons are taller than the list
         viewport: { width: WIDTH, height: 900 },
@@ -236,6 +241,7 @@ const SHOTS: Shot[] = [
     {
         name: "auftrag-neu",
         route: "/orders",
+        storage: ORDERS_STORAGE,
         themes: ["dark"],
         viewport: { width: WIDTH, height: 1180 },
         prepare: async (page) => {
@@ -569,6 +575,12 @@ async function capture(browser: Browser, origin: string, shot: Shot, theme: Them
         timezoneId: fx.TIMEZONE,
         reducedMotion: "reduce",
     });
+    if (shot.storage) {
+        const entries = Object.entries(shot.storage).map(([k, v]) => [`mbm.${k}`, JSON.stringify(v)]);
+        await context.addInitScript((items) => {
+            for (const [k, v] of items) localStorage.setItem(k, v);
+        }, entries);
+    }
     const page = await context.newPage();
     reportPageErrors(page);
     await page.clock.setFixedTime(fx.FIXED_NOW);

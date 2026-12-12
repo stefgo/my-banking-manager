@@ -5,20 +5,27 @@ so wie die Bank sie beim letzten Abruf gemeldet hat. Du kannst hier neue Aufträ
 bestehende ändern oder löschen. Die Bank bleibt dabei die Quelle: MBM schickt jede Änderung an die
 Bank und ruft danach ihre Liste neu ab.
 
-Die Seite ist zweigeteilt: Links steht unter „Aufträge“ der Kontenbaum wie unter
+Die Seite ist zweigeteilt: Links steht unter „Konten“ der Kontenbaum wie unter
 [Umsätze](umsaetze.md), ohne Kontostände und nur mit den Konten, deren Aufträge MBM bei der Bank abrufen
-kann, und den Gruppen darüber. Rechts stehen unter „Daueraufträge und Terminüberweisungen“ der Stand
-des letzten Abrufs, **Abrufen**, **Neuer Auftrag** und die Liste.
+kann, und den Gruppen darüber. Rechts stehen die Aufträge der Auswahl im Baum. Darüber steht ein Kopf wie
+unter Umsätze: Symbol und Name, bei einem Konto auch IBAN und Bank, rechts die Zahl der Aufträge und
+wann sie zuletzt abgerufen wurden, darunter **Abrufen** und **Neuer Auftrag**. Ist im Baum nichts
+gewählt, steht rechts „Keine Ansicht gewählt“.
+
+Die Liste zeigt erst die Daueraufträge, dann die Terminüberweisungen; die Zeile sagt, ob ein Auftrag
+regelmäßig oder einmalig ist. Geht ein Auftrag auf ein eigenes Konto, nennt die Zeile es hinter dem
+Symbol ⇆, ebenso die Karte „Demnächst“ der [Übersicht](uebersicht.md).
 
 ![Dauer- und Terminaufträge mit dem nächsten Termin](../assets/screenshots/auftraege-dark.png)
 
-*Jeder Auftrag mit seinem nächsten Termin, dem Turnus und dem Verwendungszweck. Der Pfeil markiert einen Auftrag an ein eigenes Konto.*
+*Jeder Auftrag mit seinem nächsten Termin, dem Turnus und dem Verwendungszweck. Hinter ⇆ steht das eigene Konto, auf das ein Auftrag geht.*
 
 - **Abrufen:** Die Aufträge kommen mit jedem Abruf der Umsätze. Verlangt deine Bank für die
-  Auftragsliste jedes Mal eine Freigabe, holt sie nur der Knopf „Abrufen“ auf dieser Seite.
-- **Filter:** Ein Klick auf ein Konto oder eine Gruppe im Kontenbaum zeigt nur deren Aufträge.
+  Auftragsliste jedes Mal eine Freigabe, holt sie nur der Knopf „Abrufen“ auf dieser Seite. Er holt
+  die Aufträge der gewählten Konten oder Gruppe, ist nichts gewählt, die aller Konten.
+- **Auswahl:** Ein Klick auf ein Konto oder eine Gruppe im Kontenbaum zeigt deren Aufträge.
   Mit ++ctrl++-Klick (Mac: ++cmd++-Klick) nimmst du weitere dazu oder wieder heraus; ein zweiter Klick
-  auf das Gewählte zeigt wieder alle. In schmalen Fenstern wählst du im Feld über der Liste.
+  auf das Gewählte hebt die Auswahl auf. In schmalen Fenstern wählst du im Feld über der Liste.
 - **Details:** Ein Klick zeigt Empfänger, IBAN, ersten und letzten Termin und die nächsten
   Termine.
 
