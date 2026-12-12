@@ -1424,6 +1424,77 @@ describe("transaction search", () => {
         const flow = (await api<{ income: number; expenses: number }>("GET", `/api/stats/cashflow?scope=account:${cash.id}&from=2026-03-02&to=2026-03-02`)).body;
         expect(flow).toMatchObject({ income: 250000, expenses: -5500 });
     });
+
+    it("counts a share on the side of its category: a refund in one of expenses lowers them", async () => {
+        const { api } = await setUpSignedIn(t);
+        const post = (body: object) => api<Category>("POST", "/api/categories", body);
+        const patch = (id: number, body: object) => api<Category>("PATCH", `/api/categories/${id}`, body);
+        const shop = (await post({ parentId: null, name: "Shop" })).body;
+        const clothes = (await post({ parentId: shop.id, name: "Kleidung" })).body;
+        const shoes = (await post({ parentId: clothes.id, name: "Schuhe" })).body;
+        const job = (await post({ parentId: null, name: "Job" })).body;
+        const cash = (await api<Account>("POST", "/api/accounts", { name: "Bargeld" })).body;
+        const book = (amount: number, categoryId: number | null) =>
+            api("POST", `/api/accounts/${cash.id}/transactions`, { bookingDate: "2026-04-02", amount, counterpartyName: "X", categoryId });
+        await book(-8000, shoes.id);
+        await book(3000, shoes.id); // refund
+        await book(-2000, clothes.id);
+        await book(200000, job.id);
+        await book(-10000, job.id); // claimed back
+        await book(1500, null);
+        const flow = async () => (await api<{ income: number; expenses: number }>("GET", `/api/stats/cashflow?scope=account:${cash.id}&from=2026-04-01&to=2026-04-30`)).body;
+        const list = async (dir: string) => (await api<TransactionList>("GET", `/api/transactions?scope=account:${cash.id}&range=all&stats=reportable&dir=${dir}`)).body;
+        const flows = async () => new Map((await api<CategoryList>("GET", "/api/categories")).body.items.map((c) => [c.id, [c.flow, c.effectiveFlow]]));
+
+        // Nothing set: by sign, as before
+        expect(await flow()).toMatchObject({ income: 204500, expenses: -20000 });
+        expect((await flows()).get(shoes.id)).toEqual([null, "sign"]);
+
+        // Set on the top level, taken over two levels down
+        expect((await patch(shop.id, { flow: "expense" })).body).toMatchObject({ flow: "expense", effectiveFlow: "expense" });
+        await patch(job.id, { flow: "income" });
+        expect((await flows()).get(shoes.id)).toEqual([null, "expense"]);
+        expect(await flow()).toMatchObject({ income: 190000 + 1500, expenses: -7000 });
+        // The lists behind the card sum up to its figures; a booking without a category counts by its sign
+        expect((await list("in")).total).toBe(191500);
+        expect((await list("out")).total).toBe(-7000);
+        expect((await list("out")).items.map((x) => x.amount).sort((a, b) => a - b)).toEqual([-8000, -2000, 3000]);
+
+        // A side of its own beats the parent's; null takes the parent's again
+        await patch(shoes.id, { flow: "sign" });
+        expect(await flow()).toMatchObject({ income: 191500 + 3000, expenses: -10000 });
+        await patch(shoes.id, { flow: null });
+        expect(await flow()).toMatchObject({ expenses: -7000 });
+
+        // Moved, it takes the side of its new place
+        await api("POST", "/api/categories/move", { id: clothes.id, parentId: job.id, index: 0 });
+        expect((await flows()).get(shoes.id)).toEqual([null, "income"]);
+        expect(await flow()).toMatchObject({ income: 191500 - 8000 + 3000 - 2000, expenses: 0 });
+
+        // "Ohne Kategorie" counts by sign wherever it sits
+        await api("POST", "/api/categories/move", { id: clothes.id, parentId: shop.id, index: 0 });
+        await api("POST", "/api/categories/uncategorized/move", { parentId: shop.id, index: 0 });
+        expect(await flow()).toMatchObject({ income: 191500, expenses: -7000 });
+
+        // A category left out of the figures stays out, whatever its side
+        await patch(shoes.id, { excludedFromStats: true });
+        expect(await flow()).toMatchObject({ income: 191500, expenses: -2000 });
+
+        // Refunds may outweigh the expenses of a period
+        await book(5000, clothes.id);
+        expect(await flow()).toMatchObject({ expenses: 3000 });
+    });
+
+    it("starts new installations with sides for the default tree", async () => {
+        const { api } = await setUpSignedIn(t);
+        const items = (await api<CategoryList>("GET", "/api/categories")).body.items;
+        const of = (name: string) => items.find((c) => c.name === name)!;
+        expect(of("Einkommen")).toMatchObject({ flow: "income", effectiveFlow: "income" });
+        expect(of("Gehalt")).toMatchObject({ flow: null, effectiveFlow: "income" });
+        expect(of("Erstattungen")).toMatchObject({ flow: "expense", effectiveFlow: "expense" });
+        expect(of("Supermarkt")).toMatchObject({ flow: null, effectiveFlow: "expense" });
+        expect(of("Umbuchung")).toMatchObject({ flow: null, effectiveFlow: "sign" });
+    });
 });
 
 describe("figures", () => {

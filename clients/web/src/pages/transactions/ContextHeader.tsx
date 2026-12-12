@@ -34,6 +34,7 @@ import type { AnyInfo } from "../../lib/info";
 import { MenuButton, RenameInput } from "../../components/menu";
 import { openBooking } from "../../shell/shortcuts";
 import { Tip } from "../../components/Tip";
+import { FLOW_TEXT } from "../../lib/categoryFlow";
 
 /** The bookings the chart shows instead of the balance, and the days it covers. */
 export type Listed = { items: readonly Transaction[]; from?: string; to?: string };
@@ -134,7 +135,7 @@ export function ContextHeader({
                         <p className="muted small">
                             {rangeLabel} · {scopeName(search.scope, groups, accounts)}
                             {kids.length ? ` · ${plural(kids.length, "Unterkategorie", "Unterkategorien")}` : ""}
-                            {c?.excludedFromStats ? " · zählt nicht in Auswertungen" : ""}
+                            {c?.excludedFromStats ? " · zählt nicht in Auswertungen" : c && c.effectiveFlow !== "sign" ? ` · zählt ${FLOW_TEXT[c.effectiveFlow]}` : ""}
                         </p>
                     </div>
                     <div className="ctx-fig">

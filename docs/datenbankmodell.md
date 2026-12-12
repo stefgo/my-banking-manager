@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0049-funding-external`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0051-category-flow`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -781,6 +781,7 @@ Baum der Kategorien.
 | `excluded_from_stats` | INTEGER | `NOT NULL` `DEFAULT 0` | 1: zählt nicht in Auswertungen (z. B. Umbuchungen). |
 | `info_attributes` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, value }]. |
 | `info_notes` | TEXT | `NOT NULL` `DEFAULT ''` |  |
+| `flow` | TEXT | `CHECK sign / income / expense` | Wo ihre Anteile in Eingängen und Ausgaben zählen: nach Vorzeichen, als Einnahme oder als Ausgabe (eine Erstattung senkt dann die Ausgaben). NULL: wie die übergeordnete Kategorie, oben nach Vorzeichen. Wirkt nicht, solange die Kategorie nicht in Auswertungen zählt. *Seit 0051.* |
 
 #### `transaction_categories`
 
@@ -1115,6 +1116,8 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0047-transfer-orders` | `transfers.order_id` wird `standing_order_id` und `scheduled_transfer_id`, je mit Fremdschlüssel `ON DELETE SET NULL` und passend zur Art (`CHECK`); ein Verweis auf einen Auftrag, den es nicht mehr gibt, wird NULL. Die Tabelle wird neu gebaut, IDs bleiben. |
 | `0048-unused-columns` | Was nie gelesen wurde, entfällt: die Tabelle `sync_runs` (jeder Abruf steht im Aktivitätsprotokoll), `balance_points.currency`, `pending`, `available` und `credit_line`, `transaction_records.currency` und `accounts.bic`. `transactions_full` und `live_transactions` werden ohne `currency` neu angelegt. |
 | `0049-funding-external` | `funding_decisions.source` kennt `external` („Andere Quelle“, neu gebaut). Ein Ausgleich von Hand an einer Zahlung in einem offenen Konto mit Saldo der Bank wird die Entscheidung `external` des Benutzers: Zahlung, die Erstattungen ihrer aktiven Entscheidung (die ersetzt wird) und der Ausgleich als `entry`; Verknüpfung und Datensatz gehören danach dem Zuordner, die Gegenseite ist die der Zahlung. Buchungen des Zuordners verlieren eine Kategorie, die nicht in Auswertungen zählt; sie zählen nie in Auswertungen. |
+| `0050-funding-confirmed` | `funding_decisions` bekommt `confirmed_by` und `confirmed_at` (neu gebaut): Eine Entscheidung des Zuordners bleibt „neu“ oder „geändert“, bis jemand sie bestätigt. Die Markierungen „gesehen“ je Benutzer (`user_settings`, `fundingSeen`) entfallen ohne Übernahme. |
+| `0051-category-flow` | `categories.flow`: Kategorien zählen nach Vorzeichen, als Einnahme oder als Ausgabe. Bestehende Kategorien bleiben ohne eigene Art (NULL), die Zahlen also unverändert. |
 
 ## Diese Seite pflegen
 

@@ -632,6 +632,10 @@ export const CategorySumsResponse = z.object({
 
 // ---------- Categories and rules ----------
 
+/** The side a category's shares count on in income and expenses: by the sign of each share, as income or as expenses. */
+export const CategoryFlow = z.enum(["sign", "income", "expense"]);
+export type CategoryFlow = z.infer<typeof CategoryFlow>;
+
 export const Category = z.object({
     id: Id,
     parentId: Id.nullable(),
@@ -640,6 +644,8 @@ export const Category = z.object({
     color: ColorKey.nullable().describe("Empty for a subcategory: it takes the colour of its nearest ancestor with one"),
     position: z.number().int(),
     excludedFromStats: z.boolean(),
+    flow: CategoryFlow.nullable().describe("Its own side in income and expenses; empty takes that of its parent, at the top level by sign"),
+    effectiveFlow: CategoryFlow.describe("The side that holds: its own or the nearest ancestor's, else by sign"),
     count: z.number().int().describe("Bookings in this category itself"),
     info: Info,
 });
@@ -670,6 +676,7 @@ export const UpdateCategoryRequest = z.object({
     icon: IconKey.optional(),
     color: ColorKey.nullable().optional(),
     excludedFromStats: z.boolean().optional(),
+    flow: CategoryFlow.nullable().optional().describe("Its own side in income and expenses; null takes that of its parent again"),
     info: Info.optional().describe("Replaces the own information as a whole"),
 });
 export const MoveCategoryRequest = z.object({

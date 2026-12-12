@@ -18,7 +18,7 @@ const CARD_HINTS: Record<CardType, string> = {
     balance: "Kontostand eines Kontos, einer Gruppe oder aller Konten mit Verlauf",
     recent: "Die neuesten Umsätze, auf Wunsch nur einer Kategorie oder vorgemerkte",
     groups: "Kontogruppen mit ihren Salden",
-    cashflow: "Eingänge und Ausgaben eines Zeitraums, ohne Umbuchungen",
+    cashflow: "Eingänge und Ausgaben eines Zeitraums, ohne Umbuchungen; Erstattungen in Ausgaben-Kategorien senken die Ausgaben",
     upcoming: "Anstehende Termin- und Daueraufträge",
     category: "Summe einer Kategorie im Zeitraum, aufgeteilt nach Unterkategorien",
     dates: "Kommende Termine aus den Infos der Konten und Kontogruppen",

@@ -24,7 +24,7 @@ import { badRequest, conflict, notFound } from "../errors.js";
 import { notReturned } from "./bookingsql.js";
 import { accountClosed, accountsInScope, balanceAt, requireAccount, requireOffline } from "./accounts.js";
 import { readBookings, readBookingsById, requireBooking, type Booking, type BookingQuery } from "./bookingview.js";
-import { descendantIds, getSlot } from "./categories.js";
+import { categoryFlows, descendantIds, getSlot } from "./categories.js";
 import { queryTargets, type QueryState } from "./querytarget.js";
 import { clearEntry, notEntry, REFUND_IDS, setDecisionState } from "./fundingstore.js";
 import { markCounterEdited, removeCounterLink, removePaidLink } from "./linkstore.js";
@@ -296,6 +296,24 @@ export const REPORTABLE_SHARE = `(tc.category_id IS NULL OR tc.category_id NOT I
 const REPORTABLE = `(${notReturned("t")} AND ${notEntry("t")} AND t.id IN (SELECT x.id FROM transactions x LEFT JOIN transaction_categories tc ON tc.transaction_id = x.id WHERE ${REPORTABLE_SHARE}))`;
 
 /**
+ * The side a share (`tc` of booking `t`) counts on in income and expenses: 'in' or 'out', NULL for 0. A category that
+ * counts as income or expenses (its own or inherited, `categoryFlows`) decides; else the sign of the share does, as it
+ * always does for bookings without a category.
+ */
+export function shareSide(db: Db, t = "t", tc = "tc"): string {
+    const ids = { income: [] as number[], expense: [] as number[] };
+    for (const [id, flow] of categoryFlows(db)) if (flow !== "sign") ids[flow].push(id);
+    const amount = `COALESCE(${tc}.amount, ${t}.amount)`;
+    // Ids are integers from the database, so they go into the statement as they are
+    const of = (list: number[], side: string) => (list.length ? `WHEN ${tc}.category_id IN (${list.join(",")}) THEN '${side}' ` : "");
+    return `(CASE ${of(ids.income, "in")}${of(ids.expense, "out")}WHEN ${amount} > 0 THEN 'in' WHEN ${amount} < 0 THEN 'out' END)`;
+}
+
+/** A booking (`t`) with a share on `side` in income and expenses ("Eingänge" or "Ausgaben" in the list). */
+const onSide = (db: Db, side: "in" | "out"): string =>
+    `EXISTS (SELECT 1 FROM transactions sx LEFT JOIN transaction_categories sc ON sc.transaction_id = sx.id WHERE sx.id = t.id AND ${shareSide(db, "sx", "sc")} = '${side}')`;
+
+/**
  * The categories a category filter ("none" or ids, comma-separated, not "all") picks: each with its subcategories,
  * and whether bookings without a category belong to it.
  */
@@ -349,8 +367,7 @@ export function listTransactions(db: Db, f: TxFilter, userId: number): Transacti
         where.push(`(${parts.join(" OR ")})`);
         args.push(...ids);
     }
-    if (f.dir === "in") where.push("t.amount > 0");
-    if (f.dir === "out") where.push("t.amount < 0");
+    if (f.dir === "in" || f.dir === "out") where.push(onSide(db, f.dir));
     if (f.stats === "reportable") where.push(REPORTABLE);
     if (f.stats === "internal") where.push(`NOT ${REPORTABLE}`);
     if (f.pending) where.push("t.status = 'pending'");

@@ -1917,6 +1917,8 @@
         "color": "green",
         "position": 0,
         "excludedFromStats": false,
+        "flow": "income",
+        "effectiveFlow": "income",
         "count": 0,
         "info": {
           "attributes": [],
@@ -1931,6 +1933,8 @@
         "color": null,
         "position": 0,
         "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "income",
         "count": 0,
         "info": {
           "attributes": [],
@@ -1945,6 +1949,8 @@
         "color": null,
         "position": 0,
         "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -1959,6 +1965,8 @@
         "color": null,
         "position": 0,
         "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 2,
         "info": {
           "attributes": [],
@@ -1973,6 +1981,8 @@
         "color": null,
         "position": 0,
         "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 1,
         "info": {
           "attributes": [],
@@ -1987,6 +1997,8 @@
         "color": null,
         "position": 0,
         "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 1,
         "info": {
           "attributes": [],
@@ -2001,6 +2013,8 @@
         "color": null,
         "position": 0,
         "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2015,6 +2029,8 @@
         "color": null,
         "position": 1,
         "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "income",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2029,6 +2045,8 @@
         "color": "violet",
         "position": 1,
         "excludedFromStats": false,
+        "flow": "expense",
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2043,6 +2061,8 @@
         "color": null,
         "position": 1,
         "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2057,6 +2077,8 @@
         "color": null,
         "position": 1,
         "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2071,6 +2093,8 @@
         "color": null,
         "position": 1,
         "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2085,6 +2109,8 @@
         "color": null,
         "position": 1,
         "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2099,6 +2125,8 @@
         "color": null,
         "position": 1,
         "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2113,6 +2141,8 @@
         "color": null,
         "position": 2,
         "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "income",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2127,6 +2157,8 @@
         "color": null,
         "position": 2,
         "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2141,6 +2173,8 @@
         "color": "amber",
         "position": 2,
         "excludedFromStats": false,
+        "flow": "expense",
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2155,6 +2189,8 @@
         "color": null,
         "position": 2,
         "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2169,6 +2205,8 @@
         "color": null,
         "position": 2,
         "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2183,6 +2221,8 @@
         "color": null,
         "position": 2,
         "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2197,6 +2237,8 @@
         "color": null,
         "position": 3,
         "excludedFromStats": false,
+        "flow": "expense",
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2211,6 +2253,8 @@
         "color": null,
         "position": 3,
         "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2225,6 +2269,8 @@
         "color": "teal",
         "position": 3,
         "excludedFromStats": false,
+        "flow": "expense",
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2239,6 +2285,8 @@
         "color": null,
         "position": 3,
         "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2253,6 +2301,8 @@
         "color": null,
         "position": 4,
         "excludedFromStats": false,
+        "flow": null,
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2267,6 +2317,8 @@
         "color": "pink",
         "position": 4,
         "excludedFromStats": false,
+        "flow": "expense",
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2281,6 +2333,8 @@
         "color": "blue",
         "position": 5,
         "excludedFromStats": false,
+        "flow": "expense",
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2295,6 +2349,8 @@
         "color": "neutral",
         "position": 6,
         "excludedFromStats": false,
+        "flow": "expense",
+        "effectiveFlow": "expense",
         "count": 0,
         "info": {
           "attributes": [],
@@ -2309,6 +2365,8 @@
         "color": "neutral",
         "position": 7,
         "excludedFromStats": true,
+        "flow": null,
+        "effectiveFlow": "sign",
         "count": 0,
         "info": {
           "attributes": [],

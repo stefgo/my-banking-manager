@@ -45,6 +45,7 @@ import { transferOrders } from "./0047-transfer-orders.js";
 import { unusedColumns } from "./0048-unused-columns.js";
 import { fundingExternal } from "./0049-funding-external.js";
 import { fundingConfirmed } from "./0050-funding-confirmed.js";
+import { categoryFlow } from "./0051-category-flow.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -2273,5 +2274,24 @@ describe("0050-funding-confirmed", () => {
         expect(() => db.exec("UPDATE funding_decisions SET confirmed_at = NULL WHERE id = 1")).toThrow();
         db.exec("DELETE FROM users WHERE id = 2");
         expect(db.prepare("SELECT confirmed_by AS by, confirmed_at AS at FROM funding_decisions WHERE id = 1").get()).toEqual({ by: null, at: T1 });
+    });
+});
+
+describe("0051-category-flow", () => {
+    let db: Database.Database;
+
+    beforeEach(() => {
+        db = before(categoryFlow);
+        db.exec("INSERT INTO categories (id, parent_id, name, icon, color, position) VALUES (1, NULL, 'Einkaufen', 'tag', 'blue', 0)");
+        applyMigration(db, categoryFlow);
+    });
+
+    it("leaves every category without a side of its own, so the figures stay as they were", () => {
+        expect(db.prepare("SELECT flow FROM categories").all()).toEqual([{ flow: null }]);
+    });
+
+    it("takes only sign, income and expense", () => {
+        for (const flow of ["sign", "income", "expense"]) expect(() => db.prepare("UPDATE categories SET flow = ? WHERE id = 1").run(flow)).not.toThrow();
+        expect(() => db.exec("UPDATE categories SET flow = 'other' WHERE id = 1")).toThrow();
     });
 });
