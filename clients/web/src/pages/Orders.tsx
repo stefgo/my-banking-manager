@@ -1,28 +1,43 @@
 import { CalendarDays, Plus, RefreshCw } from "lucide-react";
-import { singleAccount, type AccountScope, type Order } from "@mbm/shared";
+import { scopeParts, singleAccount, type AccountScope, type Order } from "@mbm/shared";
 import { isActive, startSync, useConnections, useSyncRuns } from "../lib/bank";
 import { dateTime, plural } from "../lib/format";
 import { useLocalSetting, writeLocalSetting } from "../lib/localSettings";
 import { orderKey, orderRhythm } from "../lib/orders";
-import { useAccounts, useOrders, useTransferAccounts, useTransfers } from "../lib/queries";
+import { useAccounts, useGroups, useOrders, useTransferAccounts, useTransfers } from "../lib/queries";
+import { accountTree, prunedTree, scopeName, treeMembers } from "../lib/tree";
 import { ui, useUi } from "../lib/ui";
 import { Button, Empty, NoBankAccess } from "../components/common";
 import { OrderRow } from "../components/OrderRow";
 import { Picker, PickerButton } from "../components/pickers";
-import { scopeLabel, useScopeItems } from "../components/pickItems";
+import { useScopeItems } from "../components/pickItems";
 import { SkeletonRows } from "../components/Skeleton";
 import { TransferDialog } from "./Transfer";
-import { PageHead } from "../components/PageHead";
+import { OrderTree } from "./orders/OrderTree";
 
-/** Standing orders and scheduled transfers as last fetched from the banks; the bank is the source. */
+/**
+ * Standing orders and scheduled transfers as last fetched from the banks; the bank is the source. On
+ * the left the account tree to filter them, on the right the orders; narrow, a picker in place of the tree.
+ */
 export function OrdersPage() {
     const saved = useLocalSetting("ordersScope");
-    const scopeItems = useScopeItems();
-    // A saved account or group that no longer exists falls back to all accounts
-    const scope: AccountScope = scopeItems.some((i) => i.value === saved) ? saved : "all";
+    const groups = useGroups().data ?? [];
+    const accounts = useAccounts().data ?? [];
+    // The accounts whose orders can be fetched, whatever is picked, and the groups above them
+    const all = useOrders("all").data;
+    const eligible = new Set((all?.accounts ?? []).filter((a) => a.standingOrders || a.scheduledTransfers).map((a) => a.accountId));
+    const tree = prunedTree(accountTree(groups, accounts), (a) => eligible.has(a.id));
+    const shown = treeMembers(tree);
+    const keys = new Set([...shown.groups.map((g) => `group:${g.id}`), ...shown.accounts.map((a) => `account:${a.id}`)]);
+    // A saved pick no longer in the tree falls back to all accounts (once the tree is known)
+    const scope: AccountScope = !all || saved === "all" || scopeParts(saved).every((p) => keys.has(`${p.kind}:${p.id}`)) ? saved : "all";
+    const pick = (v: AccountScope) => {
+        ui.openOrder(null);
+        writeLocalSetting("ordersScope", v);
+    };
+    const scopeItems = useScopeItems().filter((i) => i.value === "all" || keys.has(i.value));
     const list = useOrders(scope);
     const data = list.data;
-    const accounts = useAccounts().data ?? [];
     const open = useUi((s) => s.drawerOrder);
     const connections = useConnections();
     const hasLogin = (connections.data ?? []).some((c) => c.myLogin !== null);
@@ -31,7 +46,6 @@ export function OrdersPage() {
     const formOpen = useUi((s) => s.transferForm);
     const transferAccounts = useTransferAccounts().data ?? [];
     const transfers = useTransfers().data ?? [];
-    const canCreate = (data?.accounts ?? []).some((a) => a.createScheduled || a.createStanding);
 
     const orders = data?.orders ?? [];
     const standing = orders.filter((o) => o.kind === "standing");
@@ -51,6 +65,14 @@ export function OrdersPage() {
             Abrufen
         </Button>
     );
+
+    // A new order: from the one account picked if it takes new orders, else from the first that does, to choose in the form
+    const creatable = (data?.accounts ?? []).filter((a) => a.createScheduled || a.createStanding);
+    const one = creatable.find((a) => a.accountId === singleAccount(scope));
+    const newOrder = () => {
+        const a = one ?? creatable.find((x) => x.createStanding) ?? creatable[0];
+        ui.newTransfer({ accountId: a?.accountId, fixedAccount: !!one, execution: a?.createStanding ? "standing" : "date" });
+    };
 
     // Oldest fetch of the accounts in scope, so the stamp never claims more than is true
     const never = reachable.length - fetched.length;
@@ -82,75 +104,77 @@ export function OrdersPage() {
         );
 
     return (
-        <>
-            <PageHead
-                icon={CalendarDays}
-                title="Aufträge"
-                sub={status}
-                note={reachable.some((a) => a.needsApproval) && "Deine Bank verlangt für Aufträge jedes Mal eine Freigabe. Sie kommen deshalb nicht mit dem Abruf der Umsätze, sondern nur über „Abrufen“."}
-            >
-                {reachable.length > 0 && (
-                    <>
-                        {fetchButton()}
-                        {canCreate && (
-                            <Button
-                                icon={Plus}
-                                iconSize={14}
-                                className="btn-primary btn-sm"
-                                onClick={() => {
-                                    const a = reachable.find((x) => x.createStanding) ?? reachable.find((x) => x.createScheduled);
-                                    ui.newTransfer({ accountId: a?.accountId, execution: a?.createStanding ? "standing" : "date" });
-                                }}
-                            >
-                                Neuer Auftrag
-                            </Button>
+        <div className="split-wrap">
+            <div className="split">
+                <div className="split-side">
+                    <h1 className="split-title">Aufträge</h1>
+                    {tree.length > 0 && <OrderTree nodes={tree} scope={scope} onPick={pick} />}
+                </div>
+                <div className="split-main">
+                    <header className="split-head">
+                        <div className="split-head-text">
+                            <h2 className="split-h">Daueraufträge und Terminüberweisungen</h2>
+                            {status && <p>{status}</p>}
+                        </div>
+                        {reachable.length > 0 && (
+                            <div className="split-head-actions">
+                                {fetchButton()}
+                                {creatable.length > 0 && (
+                                    <Button icon={Plus} iconSize={14} className="btn-primary btn-sm" onClick={newOrder}>
+                                        Neuer Auftrag
+                                    </Button>
+                                )}
+                            </div>
                         )}
-                    </>
-                )}
-            </PageHead>
-            <div className="filters" role="group" aria-label="Filter">
-                <Picker
-                    items={scopeItems}
-                    value={scope}
-                    onPick={(v) => {
-                        ui.openOrder(null);
-                        writeLocalSetting("ordersScope", v);
-                    }}
-                    placeholder="Konto oder Gruppe suchen …"
-                    trigger={
-                        <PickerButton set={scope !== "all"} aria-label="Konten wählen">
-                            {scopeLabel(scope, scopeItems)}
-                        </PickerButton>
-                    }
-                />
-            </div>
-            <section className="panel list-panel" aria-label="Aufträge">
-                {!data || connections.isPending ? (
-                    <SkeletonRows rows={5} />
-                ) : orders.length === 0 ? (
-                    reachable.length === 0 ? (
-                        !hasLogin ? (
-                            <NoBankAccess reason="Aufträge liest MBM bei deiner Bank." />
-                        ) : (
-                            <Empty
-                                icon={CalendarDays}
-                                title="Keine Aufträge"
-                                text={scope === "all" ? "Deine Bank bietet Daueraufträge und Terminüberweisungen nicht über FinTS an." : "Für diese Auswahl bietet keine Bank Aufträge an, oder es fehlt die eigene Anmeldung."}
+                    </header>
+                    {reachable.some((a) => a.needsApproval) && (
+                        <p className="muted small page-note">Deine Bank verlangt für Aufträge jedes Mal eine Freigabe. Sie kommen deshalb nicht mit dem Abruf der Umsätze, sondern nur über „Abrufen“.</p>
+                    )}
+                    {/* Narrow, in place of the tree */}
+                    {tree.length > 0 && (
+                        <div className="filters split-pick" role="group" aria-label="Filter">
+                            <Picker
+                                items={scopeItems}
+                                value={scope}
+                                onPick={pick}
+                                placeholder="Konto oder Gruppe suchen …"
+                                trigger={
+                                    <PickerButton set={scope !== "all"} aria-label="Konten wählen">
+                                        {scopeName(scope, groups, accounts)}
+                                    </PickerButton>
+                                }
                             />
-                        )
-                    ) : fetched.length === 0 ? (
-                        <Empty icon={CalendarDays} title="Noch nicht abgerufen" text="MBM holt deine Dauer- und Terminaufträge bei der Bank ab und zeigt, was wann abgeht." action={fetchButton(true)} />
-                    ) : (
-                        <Empty icon={CalendarDays} title="Keine Aufträge bei der Bank" text="Bei der Bank sind weder Daueraufträge noch Terminüberweisungen hinterlegt." />
-                    )
-                ) : (
-                    <>
-                        {section("Daueraufträge", standing)}
-                        {section("Terminüberweisungen", scheduled)}
-                    </>
-                )}
-            </section>
+                        </div>
+                    )}
+                    <section className="panel list-panel" aria-label="Aufträge">
+                        {!data || connections.isPending ? (
+                            <SkeletonRows rows={5} />
+                        ) : orders.length === 0 ? (
+                            reachable.length === 0 ? (
+                                !hasLogin ? (
+                                    <NoBankAccess reason="Aufträge liest MBM bei deiner Bank." />
+                                ) : (
+                                    <Empty
+                                        icon={CalendarDays}
+                                        title="Keine Aufträge"
+                                        text={scope === "all" ? "Deine Bank bietet Daueraufträge und Terminüberweisungen nicht über FinTS an." : "Für diese Auswahl bietet keine Bank Aufträge an, oder es fehlt die eigene Anmeldung."}
+                                    />
+                                )
+                            ) : fetched.length === 0 ? (
+                                <Empty icon={CalendarDays} title="Noch nicht abgerufen" text="MBM holt deine Dauer- und Terminaufträge bei der Bank ab und zeigt, was wann abgeht." action={fetchButton(true)} />
+                            ) : (
+                                <Empty icon={CalendarDays} title="Keine Aufträge bei der Bank" text="Bei der Bank sind weder Daueraufträge noch Terminüberweisungen hinterlegt." />
+                            )
+                        ) : (
+                            <>
+                                {section("Daueraufträge", standing)}
+                                {section("Terminüberweisungen", scheduled)}
+                            </>
+                        )}
+                    </section>
+                </div>
+            </div>
             {formOpen && transferAccounts.length > 0 && <TransferDialog accounts={transferAccounts} transfers={transfers} />}
-        </>
+        </div>
     );
 }

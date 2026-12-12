@@ -658,16 +658,37 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 .from-opt small { display: block; font-size: var(--fs-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .from-opt[aria-checked="true"] { border-color: var(--iris); background: var(--iris-soft); box-shadow: 0 0 0 3px var(--iris-soft); }
 .from-opt[aria-checked="true"] .ic { color: var(--iris); }
-/* The transfer page: a flat title (on the phone the top bar carries it), then the accounts to send from */
-.tf-title { margin: 0; font-size: var(--fs-6); font-weight: 600; letter-spacing: -0.01em; }
-@media (max-width: 860px) {
-    .tf-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/*
+ * Split pages (transfers, orders): wide enough, the title over the accounts to send from on the left
+ * (one below the other, as wide as the widest, the column no wider than they need) and the list beside
+ * them; narrower, one below the other. On the phone the top bar carries the title.
+ */
+.split-wrap { container-type: inline-size; min-width: 0; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--main-gap); align-items: start; }
+.split-side, .split-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+.split-title, .split-h { margin: 0; font-size: var(--fs-6); font-weight: 600; letter-spacing: -0.01em; }
+/* A tree on the left filters the list; narrow, a picker beside the list takes its place */
+.split-side .tree { display: none; min-width: 240px; }
+@container (min-width: 680px) {
+    .split { grid-template-columns: fit-content(360px) minmax(0, 1fr); }
+    .split-side { position: sticky; top: calc(var(--stick-top, 0px) + 16px); }
+    .split-side .tree { display: grid; }
+    .split-pick { display: none; }
 }
-.tf-start { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; padding: 12px 14px; }
-.tf-start-accounts { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.tf-start .from-opt { padding: 7px 12px; max-width: 260px; cursor: pointer; }
-.tf-start .from-opt:hover { border-color: var(--iris); color: var(--fg); }
-.tf-start .from-opt:focus-visible { outline: none; border-color: var(--iris); box-shadow: 0 0 0 3px var(--iris-soft); }
+@media (max-width: 860px) {
+    .split-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* The head of the list: its name with a line below on the left, its actions on the right */
+.split-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.split-head-text { flex: 1 1 240px; min-width: 0; }
+.split-head-text p { margin: 2px 0 0; font-size: var(--fs-2); color: var(--faint); }
+.split-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.split-start { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.split-start-accounts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.split-start .from-opt { width: 100%; padding: 9px 24px 9px 12px; background: var(--surface); border-color: var(--line-soft); cursor: pointer; }
+.split-start .btn { justify-self: start; }
+.split-start .from-opt:hover { border-color: var(--iris); color: var(--fg); }
+.split-start .from-opt:focus-visible { outline: none; border-color: var(--iris); box-shadow: 0 0 0 3px var(--iris-soft); }
 .exec { display: grid; gap: 12px; padding: 14px; border-radius: var(--r-md); background: var(--surface-2); }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .switch-row b { font-weight: 500; display: flex; align-items: center; gap: 6px; }

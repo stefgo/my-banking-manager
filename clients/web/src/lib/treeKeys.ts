@@ -2,7 +2,7 @@
 // one tab stop per tree; arrows move, open and close; Enter picks; F2 renames; Shift+F10 opens the
 // row's menu. Rows are elements with role="treeitem" and these data attributes:
 //   data-key    "group:3", "account:5", "category:12" or "none" (no rename)
-//   data-tree   "acc" or "cat" (which edit mode F2 turns on)
+//   data-tree   "acc" or "cat" (which edit mode F2 turns on); none in a tree without editing
 
 import { useState, type FocusEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { ui } from "./ui";
@@ -110,7 +110,7 @@ const CONTROL = "button:not(.tr-name):not(.ph), [role=button], input, a:not(.tr-
  * picks it, except on its controls and in what opens from them (menus and pickers live in portals,
  * whose React events still bubble through the row).
  */
-export function treeRowProps({ key, tree, level, expanded, selected, pick }: { key: string; tree: "acc" | "cat"; level: number; expanded?: boolean; selected: boolean; pick: (add: boolean) => void }) {
+export function treeRowProps({ key, tree, level, expanded, selected, pick }: { key: string; tree: "acc" | "cat" | null; level: number; expanded?: boolean; selected: boolean; pick: (add: boolean) => void }) {
     return {
         role: "treeitem" as const,
         tabIndex: -1,
@@ -118,7 +118,7 @@ export function treeRowProps({ key, tree, level, expanded, selected, pick }: { k
         "aria-expanded": expanded,
         "aria-selected": selected,
         "data-key": key,
-        "data-tree": tree,
+        "data-tree": tree ?? undefined,
         onClick: (e: ReactMouseEvent<HTMLElement>) => {
             const target = e.target as Element;
             if (!e.currentTarget.contains(target)) return;

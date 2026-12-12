@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, X } from "lucide-react";
 import { cleanIban, groupIban, ibanLength, ibanProblem, isValidIban, routes, SEPA_NAME_MAX } from "@mbm/shared";
@@ -12,6 +12,26 @@ import { Field } from "../../components/form";
 import { Ic, Tile } from "../../components/icons";
 import { Picker } from "../../components/pickers";
 import { Tip } from "../../components/Tip";
+
+/**
+ * The start of a new transfer or order on a split page: the accounts to send from, one below the
+ * other and all as wide as the widest. A click starts with that account; below them, e.g. a button
+ * to a transfer that still waits.
+ */
+export function StartAccounts({ label, accounts, onPick, children }: { label: string; accounts: TransferAccount[]; onPick: (a: TransferAccount) => void; children?: ReactNode }) {
+    return (
+        <section className="split-start" aria-label={label}>
+            <div className="split-start-accounts">
+                {accounts.map((a) => (
+                    <button key={a.id} type="button" className="from-opt" onClick={() => onPick(a)}>
+                        <FromAccountBody account={a} />
+                    </button>
+                ))}
+            </div>
+            {children}
+        </section>
+    );
+}
 
 /** Up to this many accounts the form shows them as tiles; with more, as a list to pick from. */
 const FROM_TILES_MAX = 4;
