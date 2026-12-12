@@ -2282,16 +2282,36 @@ describe("0051-category-flow", () => {
 
     beforeEach(() => {
         db = before(categoryFlow);
-        db.exec("INSERT INTO categories (id, parent_id, name, icon, color, position) VALUES (1, NULL, 'Einkaufen', 'tag', 'blue', 0)");
+        // 2 excluded with a counting child 3 (and grandchild 4), 5 excluded below an excluded 2, with child 6
+        db.exec(`
+            INSERT INTO categories (id, parent_id, name, icon, color, position, excluded_from_stats) VALUES
+                (1, NULL, 'Einkaufen', 'tag', 'blue', 0, 0),
+                (2, NULL, 'Umbuchung', 'tag', 'neutral', 1, 1),
+                (3, 2, 'Sparen', 'tag', NULL, 0, 0),
+                (4, 3, 'Tagesgeld', 'tag', NULL, 0, 0),
+                (5, 2, 'Depot', 'tag', NULL, 1, 1),
+                (6, 5, 'Fonds', 'tag', NULL, 0, 0);
+        `);
         applyMigration(db, categoryFlow);
     });
 
-    it("leaves every category without a side of its own, so the figures stay as they were", () => {
-        expect(db.prepare("SELECT flow FROM categories").all()).toEqual([{ flow: null }]);
+    it("turns an excluded category into none and keeps what counted below it counting by sign", () => {
+        expect(db.prepare("SELECT id, flow FROM categories ORDER BY id").all()).toEqual([
+            { id: 1, flow: null },
+            { id: 2, flow: "none" },
+            { id: 3, flow: "sign" },
+            { id: 4, flow: null },
+            { id: 5, flow: "none" },
+            { id: 6, flow: "sign" },
+        ]);
     });
 
-    it("takes only sign, income and expense", () => {
-        for (const flow of ["sign", "income", "expense"]) expect(() => db.prepare("UPDATE categories SET flow = ? WHERE id = 1").run(flow)).not.toThrow();
+    it("drops excluded_from_stats", () => {
+        expect((db.pragma("table_info(categories)") as { name: string }[]).map((c) => c.name)).not.toContain("excluded_from_stats");
+    });
+
+    it("takes only sign, income, expense and none", () => {
+        for (const flow of ["sign", "income", "expense", "none"]) expect(() => db.prepare("UPDATE categories SET flow = ? WHERE id = 1").run(flow)).not.toThrow();
         expect(() => db.exec("UPDATE categories SET flow = 'other' WHERE id = 1")).toThrow();
     });
 });

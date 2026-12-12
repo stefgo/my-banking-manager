@@ -4,9 +4,8 @@ export interface DefaultCategory {
     name: string;
     icon: IconKey;
     color?: ColorKey;
-    excludedFromStats?: boolean;
-    /** Where its shares count in income and expenses; subcategories take it unless they have their own. */
-    flow?: "income" | "expense";
+    /** How its shares count in income and expenses; subcategories take it unless they have their own. */
+    flow?: "income" | "expense" | "none";
     children?: { name: string; icon: IconKey; flow?: "income" | "expense" }[];
 }
 
@@ -82,7 +81,7 @@ export const DEFAULT_CATEGORIES: DefaultCategory[] = [
         ],
     },
     { name: "Bargeld", icon: "banknote", color: "neutral", flow: "expense" },
-    { name: "Umbuchung", icon: "arrow-left-right", color: "neutral", excludedFromStats: true },
+    { name: "Umbuchung", icon: "arrow-left-right", color: "neutral", flow: "none" },
 ];
 
 /** The account groups a new installation starts with. */

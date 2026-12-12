@@ -14657,8 +14657,6 @@ paths:
                           type: integer
                           minimum: -9007199254740991
                           maximum: 9007199254740991
-                        excludedFromStats:
-                          type: boolean
                         flow:
                           anyOf:
                             - type: string
@@ -14666,15 +14664,17 @@ paths:
                                 - sign
                                 - income
                                 - expense
+                                - none
                             - type: "null"
-                          description: Its own side in income and expenses; empty takes that of its parent, at the top level by sign
+                          description: How it counts in income and expenses; empty takes that of its parent, at the top level by sign
                         effectiveFlow:
                           type: string
                           enum:
                             - sign
                             - income
                             - expense
-                          description: "The side that holds: its own or the nearest ancestor's, else by sign"
+                            - none
+                          description: "How it counts: its own setting or the nearest ancestor's, else by sign"
                         count:
                           type: integer
                           minimum: -9007199254740991
@@ -14716,7 +14716,6 @@ paths:
                         - icon
                         - color
                         - position
-                        - excludedFromStats
                         - flow
                         - effectiveFlow
                         - count
@@ -15001,8 +15000,6 @@ paths:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
-                  excludedFromStats:
-                    type: boolean
                   flow:
                     anyOf:
                       - type: string
@@ -15010,15 +15007,17 @@ paths:
                           - sign
                           - income
                           - expense
+                          - none
                       - type: "null"
-                    description: Its own side in income and expenses; empty takes that of its parent, at the top level by sign
+                    description: How it counts in income and expenses; empty takes that of its parent, at the top level by sign
                   effectiveFlow:
                     type: string
                     enum:
                       - sign
                       - income
                       - expense
-                    description: "The side that holds: its own or the nearest ancestor's, else by sign"
+                      - none
+                    description: "How it counts: its own setting or the nearest ancestor's, else by sign"
                   count:
                     type: integer
                     minimum: -9007199254740991
@@ -15060,7 +15059,6 @@ paths:
                   - icon
                   - color
                   - position
-                  - excludedFromStats
                   - flow
                   - effectiveFlow
                   - count
@@ -15195,16 +15193,15 @@ paths:
                         - magenta
                         - neutral
                     - type: "null"
-                excludedFromStats:
-                  type: boolean
                 flow:
-                  description: Its own side in income and expenses; null takes that of its parent again
+                  description: How it counts in income and expenses; null takes that of its parent again
                   anyOf:
                     - type: string
                       enum:
                         - sign
                         - income
                         - expense
+                        - none
                     - type: "null"
                 info:
                   description: Replaces the own information as a whole
@@ -15354,8 +15351,6 @@ paths:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
-                  excludedFromStats:
-                    type: boolean
                   flow:
                     anyOf:
                       - type: string
@@ -15363,15 +15358,17 @@ paths:
                           - sign
                           - income
                           - expense
+                          - none
                       - type: "null"
-                    description: Its own side in income and expenses; empty takes that of its parent, at the top level by sign
+                    description: How it counts in income and expenses; empty takes that of its parent, at the top level by sign
                   effectiveFlow:
                     type: string
                     enum:
                       - sign
                       - income
                       - expense
-                    description: "The side that holds: its own or the nearest ancestor's, else by sign"
+                      - none
+                    description: "How it counts: its own setting or the nearest ancestor's, else by sign"
                   count:
                     type: integer
                     minimum: -9007199254740991
@@ -15413,7 +15410,6 @@ paths:
                   - icon
                   - color
                   - position
-                  - excludedFromStats
                   - flow
                   - effectiveFlow
                   - count

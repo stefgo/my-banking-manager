@@ -5,7 +5,7 @@ import type { Db } from "../db/database.js";
 import { accountsInScope, balanceAt, getAccount } from "./accounts.js";
 import { live, notReturned } from "./bookingsql.js";
 import { notEntry } from "./fundingstore.js";
-import { pickedCategories, rangeBounds, REPORTABLE_SHARE, shareSide } from "./transactions.js";
+import { pickedCategories, rangeBounds, reportableShare, shareSide } from "./transactions.js";
 
 // ---------- Figures ----------
 
@@ -120,7 +120,7 @@ function flowQuery(db: Db, ids: number[], select: string, tail = "", filter: Flo
         where.push(parts.length ? `(${parts.join(" OR ")})` : "0");
         args.push(...picked.ids);
     } else {
-        where.push(REPORTABLE_SHARE);
+        where.push(reportableShare(db));
     }
     const side = shareSide(db);
     if (filter.dir === "in" || filter.dir === "out") where.push(`${side} = '${filter.dir}'`);

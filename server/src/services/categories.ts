@@ -11,7 +11,6 @@ interface CategoryRow extends InfoColumns {
     icon: string;
     color: string | null;
     position: number;
-    excluded_from_stats: number;
     flow: CategoryFlow | null;
     count: number;
 }
@@ -23,7 +22,6 @@ const toCategory = (r: CategoryRow, effectiveFlow: CategoryFlow): Category => ({
     icon: r.icon,
     color: r.color,
     position: r.position,
-    excludedFromStats: r.excluded_from_stats === 1,
     flow: r.flow,
     effectiveFlow,
     count: r.count,
@@ -33,8 +31,8 @@ const toCategory = (r: CategoryRow, effectiveFlow: CategoryFlow): Category => ({
 const SELECT = `SELECT c.*, (SELECT count(*) FROM transaction_categories tc JOIN transactions t ON t.id = tc.transaction_id WHERE tc.category_id = c.id AND t.deleted_at IS NULL) AS count FROM categories c`;
 
 /**
- * The side every category counts on in income and expenses: its own, else that of the nearest ancestor with one, at
- * the top level by sign.
+ * How every category counts in income and expenses: by its own setting, else by that of the nearest ancestor with one,
+ * at the top level by sign.
  */
 export function categoryFlows(db: Db): Map<number, CategoryFlow> {
     const rows = db.prepare("SELECT id, parent_id AS parent, flow FROM categories").all() as { id: number; parent: number | null; flow: CategoryFlow | null }[];
@@ -163,7 +161,7 @@ export function createCategory(db: Db, input: { parentId: number | null; name: s
     }
     const pos = siblingOrder(db, input.parentId).length;
     const id = Number(
-        db.prepare("INSERT INTO categories (parent_id, name, icon, color, position, excluded_from_stats) VALUES (?, ?, ?, ?, ?, 0)").run(
+        db.prepare("INSERT INTO categories (parent_id, name, icon, color, position) VALUES (?, ?, ?, ?, ?)").run(
             input.parentId,
             input.name,
             icon,
@@ -177,17 +175,16 @@ export function createCategory(db: Db, input: { parentId: number | null; name: s
 export function updateCategory(
     db: Db,
     id: number,
-    input: { name?: string; icon?: string; color?: string | null; excludedFromStats?: boolean; flow?: CategoryFlow | null; info?: Info },
+    input: { name?: string; icon?: string; color?: string | null; flow?: CategoryFlow | null; info?: Info },
 ): Category {
     const row = db.prepare("SELECT info_attributes, info_notes FROM categories WHERE id = ?").get(id) as InfoColumns | undefined;
     if (!row) throw notFound("Kategorie");
     const cat = getCategory(db, id);
     if (input.color === null && cat.parentId === null) throw badRequest("Eine Hauptkategorie braucht eine Farbe.");
-    db.prepare("UPDATE categories SET name = ?, icon = ?, color = ?, excluded_from_stats = ?, flow = ?, info_attributes = ?, info_notes = ? WHERE id = ?").run(
+    db.prepare("UPDATE categories SET name = ?, icon = ?, color = ?, flow = ?, info_attributes = ?, info_notes = ? WHERE id = ?").run(
         input.name ?? cat.name,
         input.icon ?? cat.icon,
         input.color === undefined ? cat.color : input.color,
-        input.excludedFromStats === undefined ? (cat.excludedFromStats ? 1 : 0) : input.excludedFromStats ? 1 : 0,
         input.flow === undefined ? cat.flow : input.flow,
         ...infoValues(row, input.info),
         id,

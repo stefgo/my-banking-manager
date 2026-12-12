@@ -169,7 +169,7 @@ describe("search among the pairs", () => {
         { id: 3, name: "Tagesgeld", iban: null, groupId: 10 },
     ] as Account[];
     const groups: AccountGroup[] = [{ id: 10, parentId: null, name: "Bank", icon: "folder", color: "neutral", position: 0, info: NO_INFO }];
-    const index = indexCategories([{ id: 5, parentId: null, name: "Umbuchung", icon: "tag", color: null, position: 0, excludedFromStats: false, flow: null, effectiveFlow: "sign", count: 0, info: NO_INFO } as Category]);
+    const index = indexCategories([{ id: 5, parentId: null, name: "Umbuchung", icon: "tag", color: null, position: 0, flow: null, effectiveFlow: "sign", count: 0, info: NO_INFO } as Category]);
     const ctx = { index, accounts, groups };
     const of = (key: string, out: Partial<CounterLinkSide>, into: Partial<CounterLinkSide>): CounterLinkPair => ({ key, out: { ...side(1, -2500), ...out }, in: { ...side(2, 2500), ...into }, feature: "iban", sure: true });
     const pairs = [

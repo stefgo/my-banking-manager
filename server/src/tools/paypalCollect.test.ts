@@ -91,10 +91,10 @@ describe("paypal-info collect", () => {
         const split = booking(paypal, { amount: -500 });
         const plain = booking(paypal, { amount: -600 });
         insertCounterLink(db(), { fromId: made, toId: booking(paypal, { amount: -1000 }), created: true, origin: "user", ruleId: null });
-        const cat = (name: string, excluded: number) =>
-            Number(db().prepare("INSERT INTO categories (parent_id, name, icon, color, position, excluded_from_stats) VALUES (NULL, ?, 'tag', 'green', 0, ?)").run(name, excluded).lastInsertRowid);
-        const food = cat("Essen", 0);
-        const move = cat("Umbuchung", 1);
+        const cat = (name: string, flow: string | null) =>
+            Number(db().prepare("INSERT INTO categories (parent_id, name, icon, color, position, flow) VALUES (NULL, ?, 'tag', 'green', 0, ?)").run(name, flow).lastInsertRowid);
+        const food = cat("Essen", null);
+        const move = cat("Umbuchung", "none");
         const share = db().prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source) VALUES (?, ?, ?, 'manual')");
         share.run(counted, food, -300);
         share.run(neutral, move, -400);

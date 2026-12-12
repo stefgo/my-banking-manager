@@ -3,7 +3,7 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { ContextMenu, DropdownMenu } from "radix-ui";
-import { Check, MoreHorizontal } from "lucide-react";
+import { Check, ChevronRight, MoreHorizontal } from "lucide-react";
 import type { MenuEntry } from "../lib/menus";
 import { noteFocusOrigin, ui } from "../lib/ui";
 import { Ic } from "./icons";
@@ -39,6 +39,22 @@ function Items({ M, items, onSelected }: { M: typeof ContextMenu | typeof Dropdo
             {items.map((it, i) =>
                 it.separator ? (
                     <M.Separator key={i} />
+                ) : it.items ? (
+                    // A submenu: opens to the side on hover, click or the arrow key
+                    <M.Sub key={i}>
+                        <M.SubTrigger disabled={it.disabled}>
+                            {it.icon && <Ic icon={it.icon} size={15} />}
+                            {it.label}
+                            <span className="menu-sub" aria-hidden="true">
+                                <Ic icon={ChevronRight} size={14} />
+                            </span>
+                        </M.SubTrigger>
+                        <M.Portal>
+                            <M.SubContent className="menu-content" sideOffset={4} alignOffset={-6}>
+                                <Items M={M} items={it.items} onSelected={onSelected} />
+                            </M.SubContent>
+                        </M.Portal>
+                    </M.Sub>
                 ) : (
                     <M.Item
                         key={i}

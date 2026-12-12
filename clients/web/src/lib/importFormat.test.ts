@@ -125,7 +125,7 @@ describe("filter of the review", () => {
 });
 
 describe("search in the review", () => {
-    const cat = (id: number, parentId: number | null, name: string): Category => ({ id, parentId, name, icon: "tag", color: null, position: id, excludedFromStats: false, flow: null, effectiveFlow: "sign", count: 0, info: NO_INFO });
+    const cat = (id: number, parentId: number | null, name: string): Category => ({ id, parentId, name, icon: "tag", color: null, position: id, flow: null, effectiveFlow: "sign", count: 0, info: NO_INFO });
     const index = indexCategories([cat(1, null, "Haushalt"), cat(2, 1, "Lebensmittel"), cat(3, null, "Freizeit")]);
     const ctx = { index, accountPath: ["Girokonto", "Privat"], accountIban: "DE89370400440532013000" };
     const r = row({ name: "Bäckerei Müller", purpose: "Brötchen", iban: "DE02120300000000202051", reference: "REF-77", customerReference: "KREF-1", bookingText: "Kartenzahlung" });

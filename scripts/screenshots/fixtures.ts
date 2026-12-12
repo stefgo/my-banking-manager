@@ -218,8 +218,11 @@ const baseCategories: Omit<Category, "count">[] = [];
     let id = 0;
     DEFAULT_CATEGORIES.forEach((c, i) => {
         const parentId = ++id;
-        baseCategories.push({ id: parentId, parentId: null, name: c.name, icon: c.icon, color: c.color ?? null, position: i, excludedFromStats: !!c.excludedFromStats, info: NO_INFO });
-        c.children?.forEach((ch, j) => baseCategories.push({ id: ++id, parentId, name: ch.name, icon: ch.icon, color: null, position: j, excludedFromStats: false, info: NO_INFO }));
+        const flow = c.flow ?? "sign";
+        baseCategories.push({ id: parentId, parentId: null, name: c.name, icon: c.icon, color: c.color ?? null, position: i, flow: c.flow ?? null, effectiveFlow: flow, info: NO_INFO });
+        c.children?.forEach((ch, j) =>
+            baseCategories.push({ id: ++id, parentId, name: ch.name, icon: ch.icon, color: null, position: j, flow: ch.flow ?? null, effectiveFlow: ch.flow ?? flow, info: NO_INFO }),
+        );
     });
 }
 
@@ -1086,8 +1089,8 @@ export function series(q: { scope: string; days: number; range?: TxRange; from?:
     return { points };
 }
 
-/** Income and expenses without own transfers (categories excluded from figures). */
-const counts = (t: Transaction) => !categories.find((c) => c.id === t.categoryId)?.excludedFromStats;
+/** Income and expenses without own transfers (categories that do not count in figures). */
+const counts = (t: Transaction) => categories.find((c) => c.id === t.categoryId)?.effectiveFlow !== "none";
 
 export function cashflow(q: { scope: string; from: string; to: string }) {
     const ids = new Set(accountsInScope(q.scope));

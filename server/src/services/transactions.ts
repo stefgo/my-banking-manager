@@ -286,26 +286,35 @@ export function rangeBounds(range: TxRange, today = todayIso()): { from: string 
 /** Ids of a category and all its descendants. */
 export const categorySubtree = descendantIds;
 
-/** Categories that do not count in figures. Each category's own setting decides; subcategories do not inherit it. */
-const EXCLUDED_CATEGORIES = "SELECT id FROM categories WHERE excluded_from_stats = 1";
+/** The categories that count in a way of their own (own setting or inherited, `categoryFlows`), by how they count. */
+function flowIds(db: Db): Record<"income" | "expense" | "none", number[]> {
+    const ids = { income: [] as number[], expense: [] as number[], none: [] as number[] };
+    for (const [id, flow] of categoryFlows(db)) if (flow !== "sign") ids[flow].push(id);
+    return ids;
+}
 
-/** A share (`tc`) that counts in figures. Bookings without a category always count, wherever "Ohne Kategorie" sits in the tree. */
-export const REPORTABLE_SHARE = `(tc.category_id IS NULL OR tc.category_id NOT IN (${EXCLUDED_CATEGORIES}))`;
+// Ids are integers from the database, so they go into the statements as they are
+const inList = (column: string, ids: number[]): string => (ids.length ? `${column} IN (${ids.join(",")})` : "0");
+
+/**
+ * A share (`tc`) that counts in figures: not in a category that does not count, by its own setting or its parent's.
+ * Bookings without a category always count, wherever "Ohne Kategorie" sits in the tree.
+ */
+export const reportableShare = (db: Db, tc = "tc"): string => `(${tc}.category_id IS NULL OR NOT ${inList(`${tc}.category_id`, flowIds(db).none)})`;
 
 /** A booking (`t`) that counts in figures with at least one share; a booking of the matcher never does. */
-const REPORTABLE = `(${notReturned("t")} AND ${notEntry("t")} AND t.id IN (SELECT x.id FROM transactions x LEFT JOIN transaction_categories tc ON tc.transaction_id = x.id WHERE ${REPORTABLE_SHARE}))`;
+const reportable = (db: Db): string =>
+    `(${notReturned("t")} AND ${notEntry("t")} AND t.id IN (SELECT x.id FROM transactions x LEFT JOIN transaction_categories tc ON tc.transaction_id = x.id WHERE ${reportableShare(db)}))`;
 
 /**
  * The side a share (`tc` of booking `t`) counts on in income and expenses: 'in' or 'out', NULL for 0. A category that
- * counts as income or expenses (its own or inherited, `categoryFlows`) decides; else the sign of the share does, as it
- * always does for bookings without a category.
+ * counts as income or expenses decides; else the sign of the share does, as it always does for bookings without a
+ * category and for a category that does not count but was picked in a filter.
  */
 export function shareSide(db: Db, t = "t", tc = "tc"): string {
-    const ids = { income: [] as number[], expense: [] as number[] };
-    for (const [id, flow] of categoryFlows(db)) if (flow !== "sign") ids[flow].push(id);
+    const ids = flowIds(db);
     const amount = `COALESCE(${tc}.amount, ${t}.amount)`;
-    // Ids are integers from the database, so they go into the statement as they are
-    const of = (list: number[], side: string) => (list.length ? `WHEN ${tc}.category_id IN (${list.join(",")}) THEN '${side}' ` : "");
+    const of = (list: number[], side: string) => (list.length ? `WHEN ${inList(`${tc}.category_id`, list)} THEN '${side}' ` : "");
     return `(CASE ${of(ids.income, "in")}${of(ids.expense, "out")}WHEN ${amount} > 0 THEN 'in' WHEN ${amount} < 0 THEN 'out' END)`;
 }
 
@@ -368,8 +377,8 @@ export function listTransactions(db: Db, f: TxFilter, userId: number): Transacti
         args.push(...ids);
     }
     if (f.dir === "in" || f.dir === "out") where.push(onSide(db, f.dir));
-    if (f.stats === "reportable") where.push(REPORTABLE);
-    if (f.stats === "internal") where.push(`NOT ${REPORTABLE}`);
+    if (f.stats === "reportable") where.push(reportable(db));
+    if (f.stats === "internal") where.push(`NOT ${reportable(db)}`);
     if (f.pending) where.push("t.status = 'pending'");
     const parsed = f.q ? parseTxQuery(f.q.trim()) : null;
     if (parsed && !parsed.ok) throw badRequest(parsed.error);

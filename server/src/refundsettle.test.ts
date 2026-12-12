@@ -129,7 +129,7 @@ describe("bookings known by their bank reference", () => {
     it("turns a payment stored by its content into the rejected one, with its ID, category and read state", async () => {
         fetched([tx("2026-10-12", -2750, "Gartenwelt", { bankReference: "A1" })]);
         const [paid] = await list();
-        const cat = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => !c.excludedFromStats && c.parentId !== null)!;
+        const cat = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.effectiveFlow !== "none" && c.parentId !== null)!;
         expect((await api("PUT", "/api/transactions/category", { ids: [paid!.id], categoryId: cat.id })).status).toBe(200);
         expect((await api("POST", "/api/transactions/read", { ids: [paid!.id] })).status).toBe(200);
 
@@ -222,7 +222,7 @@ describe("bookings known by their bank reference", () => {
     it("carries a pending booking over to the booked one by its reference", async () => {
         byRef([tx("2026-10-12", -2750, "Gartenwelt", { bankReference: "A1", status: "pending" })]);
         const [pending] = await list();
-        const cat = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => !c.excludedFromStats && c.parentId !== null)!;
+        const cat = (await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.effectiveFlow !== "none" && c.parentId !== null)!;
         await api("PUT", "/api/transactions/category", { ids: [pending!.id], categoryId: cat.id });
         // Another name and a day later: found by the reference alone
         byRef([tx("2026-10-25", -2750, "GARTENWELT GMBH", { bankReference: "A1" })]);

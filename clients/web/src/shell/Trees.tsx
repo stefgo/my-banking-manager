@@ -4,7 +4,7 @@
 
 import { useMemo, useState } from "react";
 import { AlertTriangle, ChevronDown, GripVertical, NotebookPen, Palette, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { isClosed, isOffline, routes, type Account, type AccountGroup, type AccountScope, type Category, type CategoryFlow } from "@mbm/shared";
+import { isClosed, isOffline, routes, type Account, type AccountGroup, type AccountScope, type Category } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useIsSyncing } from "../lib/bank";
 import { useAction } from "../lib/queries";
@@ -37,7 +37,7 @@ import { useCategoryItems, useScopeItems } from "../components/pickItems";
 import { useCategoryMove } from "../lib/categoryMove";
 import { dateText, plural } from "../lib/format";
 import { createCategoryAndRename } from "../lib/treeCreate";
-import { flowChoices, FLOW_TEXT } from "../lib/categoryFlow";
+import { flowMenuEntry } from "../lib/categoryFlow";
 import { accountMenu, groupMenu, orderEntries, type MenuEntry, type TreeOrder } from "../lib/menus";
 import { treeRowProps } from "../lib/treeKeys";
 import { readDragNode, type DragNode } from "../lib/treeDrag";
@@ -453,15 +453,6 @@ function CategoryRow({ c, idx, depth, position, count, search }: { c: Category; 
     const subtree = categorySubtree(idx, c.id);
     const parentPath = c.parentId !== null ? categoryPath(idx, c.parentId) : "";
     const kindName = top ? "Kategorie" : `Unterkategorie von ${parentPath}`;
-    // Where its shares count in income and expenses: its own side, or (below the top) that of its parent
-    const parentFlow = c.parentId !== null ? (idx.byId.get(c.parentId)?.effectiveFlow ?? "sign") : null;
-    const setFlow = (flow: CategoryFlow | null) =>
-        void action.run(() => call(routes.updateCategory, { params: { id: c.id }, body: { flow } }), {
-            topics: ["categories", "transactions"],
-            ok: `„${c.name}“ zählt ${flow === null && parentFlow !== null ? `wie „${parentPath}“ (${FLOW_TEXT[parentFlow]})` : FLOW_TEXT[flow ?? "sign"]}`,
-        });
-    const flowEntries = (): MenuEntry[] =>
-        flowChoices(c.flow, parentFlow).map((x) => ({ label: x.label, checked: x.checked, disabled: c.excludedFromStats, run: () => setFlow(x.flow) }));
     const items: MenuEntry[] = [
         { label: "Umbenennen", icon: Pencil, run: () => { ui.setEditing("cat", true); ui.setRenaming(key); } },
         { label: "Symbol und Farbe …", icon: Palette, run: () => setStyleOpen(true) },
@@ -473,16 +464,7 @@ function CategoryRow({ c, idx, depth, position, count, search }: { c: Category; 
             moveTo: () => setMoveOpen(true),
         }),
         { separator: true },
-        {
-            label: "Zählt in Auswertungen",
-            checked: !c.excludedFromStats,
-            run: () =>
-                void action.run(() => call(routes.updateCategory, { params: { id: c.id }, body: { excludedFromStats: !c.excludedFromStats } }), {
-                    topics: ["categories", "transactions"],
-                    ok: c.excludedFromStats ? `„${c.name}“ zählt wieder in Auswertungen` : `„${c.name}“ zählt nicht mehr in Auswertungen`,
-                }),
-        },
-        ...flowEntries(),
+        flowMenuEntry(c, idx, action),
         { separator: true },
         {
             label: "Löschen",
