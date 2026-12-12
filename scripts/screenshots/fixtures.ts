@@ -1048,8 +1048,7 @@ export function listTransactions(f: TxQuery) {
         const cats = new Set(picked.filter((x) => x !== "none").flatMap((x) => categorySubtree(Number(x))));
         rows = rows.filter((t) => (t.categoryId === null ? picked.includes("none") : cats.has(t.categoryId)));
     }
-    if (f.dir === "in") rows = rows.filter((t) => t.amount > 0);
-    if (f.dir === "out") rows = rows.filter((t) => t.amount < 0);
+    if (f.dir === "in" || f.dir === "out") rows = rows.filter((t) => sideOf(t) === f.dir);
     if (f.stats !== "all") rows = rows.filter((t) => counts(t) === (f.stats === "reportable"));
     if (f.pending) rows = rows.filter((t) => t.status === "pending");
     if (f.q) {
@@ -1092,10 +1091,21 @@ export function series(q: { scope: string; days: number; range?: TxRange; from?:
 /** Income and expenses without own transfers (categories that do not count in figures). */
 const counts = (t: Transaction) => categories.find((c) => c.id === t.categoryId)?.effectiveFlow !== "none";
 
+/**
+ * The side a booking counts on, as on the server (shareSide): that of a category counting as income or expenses,
+ * else by sign, also for a category that does not count but was picked in a filter.
+ */
+const sideOf = (t: Transaction): "in" | "out" | null => {
+    const flow = categories.find((c) => c.id === t.categoryId)?.effectiveFlow;
+    if (flow === "income") return "in";
+    if (flow === "expense") return "out";
+    return t.amount > 0 ? "in" : t.amount < 0 ? "out" : null;
+};
+
 export function cashflow(q: { scope: string; from: string; to: string }) {
     const ids = new Set(accountsInScope(q.scope));
     const rows = transactions.filter((t) => ids.has(t.accountId) && t.bookingDate >= q.from && t.bookingDate <= q.to && counts(t));
-    return { income: sumOf(rows.filter((t) => t.amount > 0)), expenses: sumOf(rows.filter((t) => t.amount < 0)), count: rows.length };
+    return { income: sumOf(rows.filter((t) => sideOf(t) === "in")), expenses: sumOf(rows.filter((t) => sideOf(t) === "out")), count: rows.length };
 }
 
 /** Income and expenses per day over the days of the balance series, counted like the cashflow. */
@@ -1108,12 +1118,11 @@ export function flows(q: { scope: string; days: number; range?: TxRange; from?: 
         const cats = new Set(picked.filter((x) => x !== "none").flatMap((x) => categorySubtree(Number(x))));
         rows = rows.filter((t) => (t.categoryId === null ? picked.includes("none") : cats.has(t.categoryId)));
     } else rows = rows.filter(counts);
-    if (q.dir === "in") rows = rows.filter((t) => t.amount > 0);
-    if (q.dir === "out") rows = rows.filter((t) => t.amount < 0);
+    if (q.dir === "in" || q.dir === "out") rows = rows.filter((t) => sideOf(t) === q.dir);
     return {
         points: series(q).points.map(({ date }) => {
             const day = rows.filter((t) => t.bookingDate === date);
-            return { date, income: sumOf(day.filter((t) => t.amount > 0)), expenses: sumOf(day.filter((t) => t.amount < 0)) };
+            return { date, income: sumOf(day.filter((t) => sideOf(t) === "in")), expenses: sumOf(day.filter((t) => sideOf(t) === "out")) };
         }),
     };
 }
