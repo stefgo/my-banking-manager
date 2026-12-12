@@ -95,6 +95,8 @@ export interface TransferDraft {
     change?: OrderRef;
     /** Delete an order: the dialog shows it and asks to confirm. */
     remove?: OrderRef;
+    /** The account was picked on the transfer page: the form shows it and offers no other. */
+    fixedAccount?: boolean;
     /** Show this transfer (e.g. one just started elsewhere) instead of a form. */
     runId?: number;
     /** Set by `prefillTransfer`: a new draft starts the form afresh. */

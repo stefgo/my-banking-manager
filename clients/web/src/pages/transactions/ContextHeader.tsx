@@ -345,7 +345,7 @@ export function ContextHeader({
                     </button>
                 )}
                 {account && transferAccounts?.some((a) => a.id === account.id) && (
-                    <button className="btn btn-sm" onClick={() => startTransfer({ accountId: account.id })}>
+                    <button className="btn btn-sm" onClick={() => startTransfer({ accountId: account.id, fixedAccount: true })}>
                         <Ic icon={Send} size={14} />
                         Überweisen
                     </button>

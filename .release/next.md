@@ -87,6 +87,12 @@ Nothing inside an HTML comment is published.
   nehmen nur so viel Breite wie nötig; die IBAN bricht nicht mehr um.
 - **Seitenköpfe:** Überweisen, Aufträge, Import und die übrigen Seiten beginnen mit einem schmalen Kopf
   als Karte: Symbol, Titel und rechts die Aktionen der Seite.
+- **Überweisen beginnt mit dem Konto:** Die Seite heißt schlicht „Überweisung“, ohne Kopf als Karte. Darunter
+  stehen deine Konten als Knöpfe; ein Klick öffnet die neue Überweisung von diesem Konto, das Formular fragt
+  dann nicht mehr danach. Ebenso „Überweisen“ im Kopf der Umsätze eines Kontos. Öffnest du es anders, etwa
+  mit ++n++ oder „Überweisen“ an einem Umsatz, wählst du das Konto wie bisher im Formular. Läuft noch eine Überweisung, holt „Laufende Überweisung“ sie zurück.
+  Die Reihe „Zuletzt“ mit den zuletzt genutzten Empfängern entfällt; das Feld „Empfänger“ schlägt sie
+  weiter beim Tippen vor.
 - **Einstellungen mit Kopf je Bereich:** „Einstellungen“ steht schlicht über der Liste der Bereiche.
   Jeder Bereich beginnt mit einem eigenen Kopf: sein Name, eine Zeile, worum es geht, und rechts seine
   Aktion, etwa „Konto hinzufügen“ oder „Regel hinzufügen“. Bisher stand die Aktion im Kopf der Seite.

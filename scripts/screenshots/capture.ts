@@ -212,10 +212,11 @@ const SHOTS: Shot[] = [
         themes: ["dark"],
         viewport: { width: WIDTH, height: 1180 },
         prepare: async (page) => {
-            await page.getByRole("button", { name: "Neue Überweisung" }).first().click();
-            await page.getByRole("button", { name: /Elektro Funke GmbH/ }).first().click();
-            // The chip moves the focus to the amount in the next frame: typing before that would go
-            // to the chip, and the space of the purpose would pick the next one
+            await page.getByRole("region", { name: "Neue Überweisung von" }).getByRole("button").first().click();
+            await page.getByRole("combobox", { name: "Empfänger" }).fill("Elektro");
+            await page.getByRole("option", { name: /Elektro Funke GmbH/ }).first().click();
+            // The suggestion moves the focus to the amount in the next frame: typing before that
+            // would go to the name field
             await page.waitForFunction(() => document.activeElement?.id === "tr-amount");
             await page.keyboard.type("238,50");
             await page.keyboard.press("Tab");

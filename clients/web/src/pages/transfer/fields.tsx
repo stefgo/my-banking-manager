@@ -27,22 +27,25 @@ export function Locked({ label, value, mono = false }: { label: string; value: s
     );
 }
 
+/** The inside of an account tile: symbol, name and balance (or the bank access, without balance). */
+export function FromAccountBody({ account }: { account: TransferAccount }) {
+    const full = useAccounts().data?.find((x) => x.id === account.id);
+    return (
+        <>
+            {full && <Tile icon={full.icon} color={full.color} size={14} />}
+            <span>
+                <b>{account.name}</b>
+                <small>{full ? <Amt cents={full.balance} /> : account.connectionName}</small>
+            </span>
+        </>
+    );
+}
+
 /** The account to send from: one is just shown, up to four are tiles, more a list to pick from. */
 export function FromAccount({ accounts, value, error, onPick }: { accounts: TransferAccount[]; value: string; error?: string; onPick: (a: TransferAccount) => void }) {
     const all = useAccounts().data ?? [];
     const [open, setOpen] = useState(false);
-    const body = (a: TransferAccount) => {
-        const full = all.find((x) => x.id === a.id);
-        return (
-            <>
-                {full && <Tile icon={full.icon} color={full.color} size={14} />}
-                <span>
-                    <b>{a.name}</b>
-                    <small>{full ? <Amt cents={full.balance} /> : a.connectionName}</small>
-                </span>
-            </>
-        );
-    };
+    const body = (a: TransferAccount) => <FromAccountBody account={a} />;
     const current = accounts.find((a) => String(a.id) === value);
     let control: React.ReactNode;
     if (accounts.length === 1) {

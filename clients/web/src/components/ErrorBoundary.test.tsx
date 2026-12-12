@@ -114,7 +114,7 @@ describe("errors in the app", () => {
         await screen.findByText("Hier ist etwas schiefgegangen");
         const nav = screen.getByRole("navigation", { name: "Navigation" });
         await userEvent.click(within(nav).getByText("Überweisen"));
-        expect(await screen.findByRole("heading", { name: "Überweisen" })).toBeTruthy();
+        expect(await screen.findByRole("heading", { name: "Überweisung" })).toBeTruthy();
         expect(screen.queryByText("Hier ist etwas schiefgegangen")).toBeNull();
     });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ConnectorOrderRules, StandingOrderChangeable } from "@mbm/shared";
 import { transfer, transferAccount } from "../testing/fixtures";
-import { changeableOf, changedFields, defaultRhythm, draftOf, executionFor, formOf, initials, statusTone } from "./transferForm";
+import { changeableOf, changedFields, defaultRhythm, draftOf, executionFor, formOf, statusTone } from "./transferForm";
 import type { OrderRef } from "./ui";
 
 const TODAY = "2026-12-10";
@@ -99,12 +99,6 @@ describe("transfers in the dialog and the history", () => {
         expect(draftOf(t).change).toBeUndefined();
         const changed = transfer({ id: 10, accountId: 2, action: "change", execution: "standing", orderId: 7, previous, recurrence: previous.recurrence });
         expect(draftOf(changed).change).toEqual({ kind: "standing", orderId: 7, previous, nextDate: null });
-    });
-
-    it("shows up to two initials", () => {
-        expect(initials("Erika  Beispiel GmbH")).toBe("EB");
-        expect(initials("verein")).toBe("V");
-        expect(initials(" ")).toBe("");
     });
 
     it("colours each state", () => {

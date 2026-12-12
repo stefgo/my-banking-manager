@@ -4,9 +4,9 @@ import { completeAmountInput, cleanIban, groupIban, joinRemittance, needsBic, pa
 import { call } from "../../lib/api";
 import { fieldProps, focusFirstError, hasErrors, type FieldErrors } from "../../lib/fields";
 import { dateText, fmt } from "../../lib/format";
-import { useAccounts, useTransferPayees } from "../../lib/queries";
+import { useAccounts } from "../../lib/queries";
 import { bicToSend, checkTransfer, choiceOf, EXECUTION_LABEL, EXECUTION_TEXT, executionChoicesOf, executionOf, executionText, kindLabel, recurrenceOfForm, remittanceLeft, type TransferForm } from "../../lib/transfer";
-import { changeableOf, changedFields, defaultRhythm, executionFor, FIELD_ID, formOf, initials, type PayeePick, type TransferAccount } from "../../lib/transferForm";
+import { changeableOf, changedFields, defaultRhythm, executionFor, FIELD_ID, formOf, type PayeePick, type TransferAccount } from "../../lib/transferForm";
 import { ui, type OrderRef, type TransferDraft } from "../../lib/ui";
 import { Button, ModalFooter } from "../../components/common";
 import { Field } from "../../components/form";
@@ -60,7 +60,7 @@ export function Composer({ draft, accounts, onSent, onCancel }: ComposerProps) {
     if (step === "review") {
         return <ReviewStep form={form} account={account} accountName={accountName} change={change} sending={sending} onBack={() => setStep("edit")} onSend={() => void send()} />;
     }
-    return <EditStep form={form} setForm={setForm} errors={errors} setErrors={setErrors} accounts={accounts} account={account} accountName={accountName} change={change} onSubmit={review} onCancel={onCancel} />;
+    return <EditStep form={form} setForm={setForm} errors={errors} setErrors={setErrors} accounts={accounts} account={account} accountName={accountName} change={change} fixedAccount={!!draft?.fixedAccount} onSubmit={review} onCancel={onCancel} />;
 }
 
 /** The check before sending: what goes to the bank, and for a change what it touches. */
@@ -148,6 +148,7 @@ function EditStep({
     account,
     accountName,
     change,
+    fixedAccount,
     onSubmit,
     onCancel,
 }: {
@@ -159,12 +160,12 @@ function EditStep({
     account: TransferAccount | undefined;
     accountName: string;
     change: OrderRef | undefined;
+    /** The account was picked on the transfer page: shown, not offered again. */
+    fixedAccount: boolean;
     onSubmit: (e: React.FormEvent) => void;
     onCancel: () => void;
 }) {
     const can = changeableOf(change, account);
-    const payees = useTransferPayees().data?.payees;
-    const recent = change ? [] : (payees ?? []).slice(0, 5);
     const amountRef = useRef<HTMLInputElement>(null);
     const remittance = joinRemittance(form.remittance);
     const set = <K extends keyof TransferForm>(k: K, v: TransferForm[K]) => {
@@ -192,21 +193,13 @@ function EditStep({
                     <span className="label">{kindLabel({ execution: form.execution, action: "change", instant: false })}</span>
                     <b>von {account?.name ?? accountName}</b>
                 </div>
+            ) : fixedAccount ? (
+                <div className="tf-change-head">
+                    <span className="label">Von Konto</span>
+                    <b>{account?.name ?? accountName}</b>
+                </div>
             ) : (
                 <FromAccount accounts={accounts} value={form.accountId} error={errors["tr-acc"]} onPick={pickAccount} />
-            )}
-            {recent.length > 0 && (
-                <div className="recent" aria-label="Zuletzt genutzte Empfänger">
-                    <span className="label">Zuletzt</span>
-                    {recent.map((p) => (
-                        <button key={p.id} type="button" className="pchip" onClick={() => takePayee(p)}>
-                            <span className="av" aria-hidden="true">
-                                {initials(p.name)}
-                            </span>
-                            {p.name}
-                        </button>
-                    ))}
-                </div>
             )}
             {can && !can.payeeName ? (
                 <Locked label="Empfänger" value={form.payeeName} />
