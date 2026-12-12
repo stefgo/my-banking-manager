@@ -1,3 +1,233 @@
+## [0.11.0](https://github.com/stefgo/my-banking-manager/compare/v0.10.0...v0.11.0) (2026-12-12)
+
+### Neu
+
+- **Mehrere Konten und Gruppen:** Die Karten der Übersicht zeigen unter **Konten** jetzt beliebig viele
+  Konten und Gruppen zusammen, etwa Girokonto und Tagesgeld; bisher ging nur ein Konto, eine Gruppe oder
+  alle. Auch die Umsätze zeigen eine solche Auswahl: Strg-Klick (Mac: ⌘-Klick) im Kontenbaum nimmt ein Konto
+  oder eine Gruppe dazu oder wieder heraus, der Kontofilter in der Ansicht einer Kategorie nimmt mehrere.
+  Der Kopf zeigt dann den Saldo aller gewählten Konten, „Abrufen“ ruft ihre Bankkonten ab.
+- **Letzter Abruf im Kopf:** Bei einem Bankkonto zeigt der Kopf der Umsätze unter dem Kontostand,
+  wann MBM die Umsätze zuletzt abgerufen hat, mit Datum und Uhrzeit.
+- **Einträge im Verlauf löschen:** In den Details einer Überweisung unter **Überweisen** entfernt
+  „Aus Verlauf löschen“ einen abgeschlossenen Eintrag aus dem Verlauf. Bei der Bank ändert sich dabei nichts.
+  Laufende Überweisungen lassen sich nicht löschen.
+
+### Geändert
+
+- **Herkunft von Zahlungen bestätigen:** Was der Zuordner ohne dich zugeordnet hat, bleibt „neu“ oder
+  „geändert“, bis es jemand bestätigt. Das Fenster **Herkunft von Zahlungen** zeigt diese Fälle im neuen
+  Reiter **Zu bestätigen**, mit „Bestätigen“ je Fall und „Alle bestätigen“. Bestätigt ist für alle Benutzer,
+  egal wer bestätigt hat. Am Fall steht, wer ihn bestätigt hat und wann, bei eigenen Festlegungen, wer sie
+  getroffen hat. Eine bestätigte Zuordnung zählt beim Lernen wie eine eigene. Bisher verschwand „neu“
+  schon beim Öffnen des Fensters, und zwar nur für dich. Nach dem Update stehen alle bisherigen
+  automatischen Zuordnungen einmal unter **Zu bestätigen**.
+- **„Abrufen“ nur mit eigener Anmeldung:** Der Kopf der Umsätze zeigt „Abrufen“ nur noch, wenn du für das Konto
+  eine nutzbare eigene Bank-Anmeldung hast; bei einer Gruppe oder Auswahl, wenn mindestens ein Konto darin so
+  abrufbar ist. Bisher erschien der Button auch ohne Anmeldung und führte nur zu einem Hinweis.
+- **Mehr im Protokoll:** Unter **Einstellungen → Protokoll** steht jetzt jedes Löschen, auch von Regeln,
+  Kontogruppen, Importformaten, gespeicherten Empfängern und Einträgen im Verlauf der Überweisungen. Dazu
+  kommen Umsätze, die du von Hand anlegst oder änderst, eigene Texte am Umsatz und von Hand zugewiesene
+  Kategorien, jeweils mit Konto, Tag und Betrag, ohne die Texte selbst. Einträge wie „Bankzugang angelegt“,
+  „Anmeldung beim Bankzugang hinterlegt“ und „Regeln angewendet“ erscheinen jetzt mit Namen statt als
+  interner Code.
+- **„Ausgang unbekannt“ nachvollziehbar:** Endet eine Überweisung oder ein Auftrag mit „Ausgang
+  unbekannt“, schreiben Konnektor und Server jetzt eine Zeile ins Log: an welcher Stelle (etwa bei der
+  Empfängerüberprüfung oder der Freigabe) und welche Rückmeldecodes die Bank geschickt hat, ohne
+  Namen, IBAN oder Beträge. `bank-info` zeigt die Parameter der Empfängerüberprüfung einzeln.
+
+- **Prognose ohne Fehlertoleranz:** Die beiden gestrichelten Linien um die Prognose und der Abschnitt
+  „Fehlertoleranz“ unter „So entsteht die Prognose“ entfallen. Die Prognose zeigt nur noch den erwarteten
+  Saldo.
+
+- **Verlauf beim Überweisen in Seiten:** Der Verlauf zeigt zuerst die 20 neuesten Einträge, „Mehr laden“
+  holt jeweils 50 ältere dazu. Bisher zeigte er bis zu 100 Einträge, ältere gar nicht.
+
+- **Echtzeit als Ausführung:** Unter **Überweisen** steht die Echtzeitüberweisung jetzt als eigene Wahl
+  „Echtzeit“ neben „Sofort“, „Am Datum“ und „Regelmäßig“, statt als Schalter darunter.
+- **Überweisungsformular:** Die IBAN steht in Festbreitenschrift, Empfänger, Betrag und Verwendungszweck
+  in normaler Schrift; die Zeilen des Verwendungszwecks liegen enger beieinander. Unter der Wahl der
+  Ausführung sagt ein Satz, was sie bedeutet, etwa bei „Sofort“: meist am nächsten Bankarbeitstag beim
+  Empfänger.
+- **Sperren räumt den Speicher auf:** Sperrt sich MBM, verwirft es jetzt auch die zuletzt bei der Bank
+  abgerufene Kontoliste, wartende Freigaben beim Einrichten eines Zugangs und die Liste der Abrufe.
+  Ein Abruf, der gerade auf eine TAN wartet, wird abgebrochen. Nach dem Entsperren rufst du die Konten
+  bei Bedarf neu ab.
+- **Schlüssel kürzer im Speicher:** Den Schlüssel für deine Bank-Anmeldungen überschreibt der Server jetzt
+  nach jeder Anfrage, die ihn braucht, mit Nullen, etwa beim Einrichten eines Zugangs oder beim Ändern der
+  PIN. Bisher tat er das nur bei Abruf und Überweisung.
+- **Einheitlichere Oberfläche:** Schriftgrößen, Ecken und Farben folgen jetzt einer festen Skala, hell
+  und dunkel. Blasse Texte sind kräftiger und erreichen überall den Mindestkontrast nach WCAG AA, die
+  kleinste Schrift ist 11,5 px groß. Im hellen Design sind Grün, Gelb und Rot etwas dunkler.
+- **Tipps an Symbolknöpfen:** Knöpfe, die nur ein Symbol zeigen, erklären sich mit einem Tipp, auch
+  wenn du sie mit der Tastatur ansteuerst, und nennen ihr Tastenkürzel, wo es eins gibt.
+- **Auswahlfelder:** Die Auswahlfelder in den Regeln, beim Überweisen, beim Import, in den Karten der
+  Übersicht und bei der PSD2-Einrichtung öffnen eine Liste wie die Menüs, mit Haken am aktuellen Wert.
+  Pfeiltasten und Anfangsbuchstaben wählen wie gewohnt.
+- **Eine Wahl aus mehreren:** Listen, in denen genau eine Möglichkeit gilt (Herkunft festlegen,
+  Gegenbuchung lösen, Verknüpfen, TAN-Verfahren, PSD2-Zugangsdaten), zeigen einen runden Auswahlpunkt
+  statt eines Hakens. Tab springt auf die gewählte Möglichkeit, die Pfeiltasten wechseln sie.
+  Kästchen bleiben dort, wo du mehreres wählst.
+- **Zustände einheitlich:** Zustände stehen als Punkt mit Text, der groß beginnt („Ausgeführt“, „Neu“,
+  „Mehrdeutig · 2“): in Import prüfen, Regeln ausführen, Verknüpfen, im Verlauf beim Überweisen und bei
+  den weiteren Konten einer Bank.
+- **IBAN und Datum:** IBANs stehen überall in Vierergruppen. Ein Datum ohne Jahr („12.03.“) steht nur
+  noch für das laufende Jahr, sonst mit Jahr.
+- **Details:** Die Beschriftungen in den Details eines Umsatzes, einer Überweisung oder eines Auftrags
+  nehmen nur so viel Breite wie nötig; die IBAN bricht nicht mehr um.
+- **Seitenköpfe:** Überweisen, Aufträge, Import und die übrigen Seiten beginnen mit einem schmalen Kopf
+  als Karte: Symbol, Titel und rechts die Aktionen der Seite.
+- **Überweisen beginnt mit dem Konto:** Die Seite ist zweigeteilt: Links steht schlicht „Überweisung“, ohne
+  Kopf als Karte, darunter deine Konten als gleich große Knöpfe untereinander; rechts unter „Historie“ der
+  Verlauf. In einem schmalen Fenster steht beides untereinander. Ein Klick öffnet die neue Überweisung von diesem Konto, das Formular fragt
+  dann nicht mehr danach. Ebenso „Überweisen“ im Kopf der Umsätze eines Kontos. Öffnest du es anders, etwa
+  mit ++n++ oder „Überweisen“ an einem Umsatz, wählst du das Konto wie bisher im Formular. Läuft noch eine Überweisung, holt „Laufende Überweisung“ sie zurück.
+  Die Reihe „Zuletzt“ mit den zuletzt genutzten Empfängern entfällt; das Feld „Empfänger“ schlägt sie
+  weiter beim Tippen vor.
+- **Aufträge mit Kontenbaum:** Die Seite **Aufträge** ist wie **Überweisen** zweigeteilt: Links steht
+  schlicht „Aufträge“, darunter der Kontenbaum wie unter **Umsätze**, ohne Kontostände und nur mit den Konten, deren
+  Aufträge MBM bei der Bank abrufen kann, und den Gruppen darüber. Ein Klick auf ein Konto oder eine Gruppe
+  filtert die Aufträge rechts, Strg-Klick (Mac: ⌘-Klick) nimmt eines dazu oder heraus, ein zweiter Klick auf
+  das gewählte zeigt wieder alle. Die Auswahlliste „Konten wählen“ entfällt; nur in einem schmalen Fenster steht sie statt des
+  Baums über der Liste. Rechts stehen unter „Daueraufträge und Terminüberweisungen“ der Stand, „Abrufen“
+  und „Neuer Auftrag“. Ist genau ein Konto gewählt, das neue Aufträge annimmt, beginnt der neue Auftrag
+  von diesem Konto.
+- **Einstellungen mit Kopf je Bereich:** „Einstellungen“ steht schlicht über der Liste der Bereiche.
+  Jeder Bereich beginnt mit einem eigenen Kopf: sein Name, eine Zeile, worum es geht, und rechts seine
+  Aktion, etwa „Konto hinzufügen“ oder „Regel hinzufügen“. Bisher stand die Aktion im Kopf der Seite.
+  In der Liste stehen die Bereiche hell unter kleinen, blassen Gruppennamen, damit sich beides klar
+  unterscheidet.
+- **Knöpfe in Fenstern:** Alle Fenster ordnen ihre Knöpfe gleich: „Zurück“ und Nebenaktionen links,
+  „Abbrechen“ und der Hauptknopf rechts, der Hauptknopf zuletzt. Die Schrittanzeige steht immer mittig.
+- **Einstellungen:** Die Bereiche stehen links in drei Gruppen: Daten, Ich und Verwaltung; in schmalen
+  Fenstern und auf dem Handy wählst du sie oben unter „Bereich“. Unter **Konten** ruft je ein
+  Symbol den ganzen Bankzugang, ein einzelnes Konto oder die Kontenliste der Bank ab. Die übrigen Aktionen
+  liegen im „…“-Menü des Bankzugangs (PIN ändern, Neu einrichten, Freigaben, Anmeldung oder Bankzugang
+  entfernen) und jedes Kontos; die Knopfleiste unten entfällt. Sichtbare Knöpfe erscheinen nur, wenn etwas zu
+  tun ist, etwa „Freigabe erneuern“. „Konten abrufen“ heißt jetzt „Kontenliste abrufen“.
+- **Details eines Umsatzes:** Neben „Bearbeiten“ sammelt „Weitere“ die übrigen Aktionen: Regel daraus
+  machen, Überweisen, Gegenbuchung, Verknüpfen, Herkunft festlegen, als neu oder gelesen markieren, Kopieren
+  und Löschen.
+- **Beschriftungen:** Filter ohne Wahl heißen „Kategorie: alle“, „Auswertung: alle“, „Richtung: alle“ und
+  „Zeitraum: alle“. Die Karte „Dieser Monat“ der Übersicht verweist mit „Umsätze des Monats“ auf ihre
+  Umsätze.
+- **Verlauf beim Überweisen nach Tagen:** Der Verlauf steht in Tagesgruppen wie die Umsätze („Heute“,
+  „Gestern“, „Mittwoch, 18. November“), ohne Datumskachel. Die Kachel bleibt bei Terminen in der Zukunft,
+  unter **Aufträge** und auf der Karte „Demnächst“.
+- **Verlaufskurve:** Die Linie am heutigen Tag heißt „Heute“, die Fläche der Prognose ist blasser als die des
+  Verlaufs.
+- **Umsätze auf dem Handy kompakter:** Der Kopf zeigt Symbol, Name und Saldo in einer Zeile, darunter klein
+  IBAN, Bank und „davon vorgemerkt“; den letzten Abruf siehst du auf dem Handy unter **Einstellungen →
+  Bankzugänge**. „Verlauf“ und „Infos“ liegen im „…“-Menü. Die Filter stehen in einer Zeile, die du seitlich
+  wischst. So steht die erste Buchung schon in der oberen Hälfte des Bildschirms.
+- **Seitenleiste ein- und ausblenden:** Der Knopf oben links zeigt jetzt das Symbol einer Seitenleiste statt
+  der drei Striche und bleibt beim Umschalten an seiner Stelle. Eingeklappt steht darunter direkt die
+  Navigation, ohne das Logo, das dort bisher unter dem Knopf stand. Das Umschalten ist animiert: Die
+  Seitenleiste schrumpft zur Symbolspalte, die Seite gleitet mit. Wer im System „Bewegung reduzieren“
+  eingestellt hat, sieht wie bisher sofort den neuen Zustand.
+- **Zwei Suchen, klar benannt:** Das Suchfeld der Seitenleiste und die Palette (⌘K) heißen „Suchen oder
+  springen …“ und finden Konten, Kategorien, Umsätze und Befehle. Das Suchfeld über den Umsätzen sucht nur in
+  dieser Liste und sagt das in seinem Tipp.
+
+### Behoben
+
+- **Gewählte Zeile unter Aufträge und Überweisen:** Ein gewählter Auftrag oder ein gewählter Eintrag im Verlauf
+  der Überweisungen trug einen blauen Rahmen. Jetzt sieht die Auswahl aus wie bei den Umsätzen: nur farbig
+  hinterlegt. Mit der Tastatur zeigt eine feine Linie, wo du gerade bist.
+- **Auswahl des Kontos unter Überweisen:** Hatte die Auswahl des Auftraggeberkontos den Fokus, lag über
+  ihrem farbigen Rand noch ein zweiter blauer Rahmen. Jetzt zeigt sie den Fokus wie die anderen Felder.
+- **Fokus nach dem Schließen eines Fensters:** Schließt du die Suche (⌘K), die Tastenkürzel oder ein anderes
+  Fenster, steht der Fokus wieder dort, von wo aus du es geöffnet hast, etwa auf dem Suchfeld oder dem
+  „…“-Knopf. Bisher sprang er an den Anfang der Seite, und mit der Tastatur musstest du neu hinnavigieren.
+- **Umbenennen im Kopf der Umsätze:** „Umbenennen“ im „…“-Menü eines Kontos oder einer Gruppe öffnet das
+  Feld jetzt direkt im Kopf. Bisher öffnete es sich im Kontenbaum der Seitenleiste, auf dem Handy also
+  unsichtbar.
+- **Zahl der Umsätze einer Kategorie nach dem Abruf:** Nach einem Abruf nannte die Rückfrage beim Löschen
+  einer Kategorie („12 Umsätze wandern in …“) noch die Zahl von vorher, wenn Regeln neuen Umsätzen
+  Kategorien gegeben hatten. Jetzt lädt MBM die Kategorien nach jedem Abruf neu.
+- **Herkunft von Zahlungen nach Ändern oder Verknüpfen gleich aktuell:** Hast du den Betrag oder das Datum
+  eines Umsatzes geändert oder zwei Umsätze von Hand verknüpft, zeigte „Herkunft von Zahlungen“ bis zum
+  nächsten Abruf noch die alte Einschätzung, etwa „Abbuchung“ für eine Zahlung, die die Abbuchung nicht mehr
+  bezahlt. Jetzt schätzt MBM die Herkunft sofort neu ein. Das gilt auch für Umsätze von Hand, eigene Texte,
+  Gegenbuchungen, „Umsätze verknüpfen“ sowie einen CSV-Import und seine Rücknahme.
+- **Abruf wartete ohne Ende auf die TAN:** Gab niemand die TAN ein, etwa weil das Fenster geschlossen
+  wurde, wartete der Abruf unbegrenzt. Solange sperrte sich MBM nicht von selbst. Jetzt bricht der Abruf
+  nach gut fünf Minuten mit „Die Freigabe ist abgelaufen“ ab, wie es Überweisungen schon taten.
+- **Saldo bei „12 Monate“ und anderen Zeiträumen bis heute:** Eine Überweisung von heute bucht die Bank
+  oft mit dem Datum von morgen, ihr Kontostand enthält sie aber schon. MBM beendete den Zeitraum heute und
+  zeigte deshalb einen Saldo ohne sie, obwohl die Liste sie zeigte. Jetzt reicht ein Zeitraum bis heute bis
+  zum letzten Umsatz: Der Kopf zeigt den Kontostand der Bank, der Tag des Umsatzes hat seinen Saldo, und
+  Verlauf, „Eingänge und Ausgaben“ und „Kategorie im Monat“ zählen ihn mit. Die Prognose beginnt, wo der
+  Verlauf endet.
+- **Überweisungen bei der Sparkasse endeten mit „Ausgang unbekannt“:** Liefert die Bank das Ergebnis
+  der Empfängerüberprüfung erst auf Nachfrage, wie die Sparkasse, brach MBM nach der Nachfrage ab,
+  statt die Überweisung zur Freigabe zu senden. Ausgeführt wurde dabei nichts. Jetzt geht es weiter:
+  Weicht der Name ab, fragt MBM dich zuerst, dann kommt die Freigabe in der App.
+- **Button „Mit diesem Namen neu einreichen“:** Bei „Name passt fast“ nennt der Button den Namen der
+  Bank nicht mehr, er steht schon im Text darüber. Bei langen Namen wurde der Button sonst viel zu breit.
+- **Bestätigte Abweichung beim Freigeben ausgeblendet:** Hast du „Name passt fast“, „Name passt nicht“ oder
+  „Name konnte nicht geprüft werden“ bestätigt, zeigt der Schritt „Freigeben“ den Hinweis nicht noch einmal.
+  „Name passt“ bleibt neben der Freigabe stehen. In den Details der Überweisung steht das Ergebnis weiter.
+- **Veraltete Anzeige nach unterbrochener Verbindung:** War die Verbindung zum Server weg, etwa im
+  Ruhezustand, beim Wechsel des WLANs oder während eines Neustarts des Servers, zeigte MBM danach weiter den
+  alten Stand. Änderungen anderer Geräte und neue Umsätze aus einem Abruf erschienen erst beim nächsten
+  Wechsel der Seite. Jetzt lädt MBM alles Gezeigte neu, sobald die Verbindung wieder steht.
+- **Fehler legten die ganze App lahm:** Ging beim Anzeigen eines Fensters etwas schief, blieb nur noch
+  „Something went wrong!“ stehen. Jetzt schließt sich das Fenster mit einer Meldung, und eine Seite zeigt
+  „Hier ist etwas schiefgegangen“ mit „Erneut versuchen“, während Navigation und Seitenleiste bedienbar
+  bleiben. Antwortet statt des Servers ein vorgeschalteter Proxy mit einer Fehlerseite, heißt es jetzt
+  „Der Server ist nicht erreichbar“ statt einer unverständlichen Meldung.
+- **Sicherheitslücken in Abhängigkeiten geschlossen:** Der Server nutzt jetzt `ws` 8.23.2. Ältere Versionen
+  ließen sich mit sehr vielen Pings dazu bringen, immer mehr Speicher zu belegen, bis der Server ausfiel
+  ([GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)).
+  Ebenso aktualisiert: `glob` 14.0.9 und `minimatch` 11.0.12, mit denen der Server die Dateien des
+  Web-Clients ausliefert ([GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c),
+  [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g),
+  [GHSA-3924-r96c-gp9w](https://github.com/advisories/GHSA-3924-r96c-gp9w)).
+- **Sehr lange Umsatzlisten still gekürzt:** Passen mehr als 20.000 Umsätze zur Ansicht, etwa bei „Alle
+  Konten“ über viele Jahre, zeigte die Liste nur die neuesten, ohne es zu sagen. Jetzt steht darüber, wie
+  viele von wie vielen zu sehen sind und dass Zeitraum, Filter oder Suche die älteren zeigen. Summe und
+  Saldo im Kopf zählten schon immer alle. Dasselbe gilt für die gelöschten Umsätze in den Einstellungen.
+
+### Features
+
+* **einstellungen:** flacher Seitenkopf, Kopf je Bereich mit Beschreibung und Aktion ([8d8971d](https://github.com/stefgo/my-banking-manager/commit/8d8971d2b84031db54ecad3f82d1a85342261537))
+* **herkunft:** Zuordnungen bestätigen, mit wer und wann ([aa86e6d](https://github.com/stefgo/my-banking-manager/commit/aa86e6db2be4fbd0ca67134bae84502f6753e23c))
+* **oberfläche:** einheitliche Design-Werte und Bausteine ([e6bc879](https://github.com/stefgo/my-banking-manager/commit/e6bc879f7c8f954906d56d90f7995cb741331002))
+* **oberfläche:** einheitliche Seiten, Fenster und Aktionen ([a34dbab](https://github.com/stefgo/my-banking-manager/commit/a34dbab938ae5890295e7e1943be8718212f0a2d))
+* **oberfläche:** Einstellungen gegliedert, Umsätze auf dem Handy kompakt, Suche klar benannt ([942d5e3](https://github.com/stefgo/my-banking-manager/commit/942d5e31e6579300f50a11f8933338bf8f38ef15))
+* **oberfläche:** Einstellungen nicht mehr fest in der Seitenleiste ([06de413](https://github.com/stefgo/my-banking-manager/commit/06de41379a9c2b7444f726e5a76f2e21f90272c4))
+* **oberfläche:** Seitenleiste mit eigenem Umschalter, eingeklappt ohne Logo, animiert ([ff06090](https://github.com/stefgo/my-banking-manager/commit/ff060903c9ad519f38041cf8574ba9e063d6b78e))
+* **oberfläche:** Überweisen und Aufträge zweigeteilt, Aufträge mit Kontenbaum ([41d0b64](https://github.com/stefgo/my-banking-manager/commit/41d0b645f765bf5f2f82825f6703dc8ffb78a25d))
+* **prognose:** Fehlertoleranz entfernt ([ab698d3](https://github.com/stefgo/my-banking-manager/commit/ab698d377584ea157f217d9d7b17b0d97d0ba80a))
+* **protokoll:** jedes Löschen und Änderungen von Hand im Protokoll ([7224ea5](https://github.com/stefgo/my-banking-manager/commit/7224ea57ce46ab05e58541922cdd4d8364474554))
+* **übersicht:** mehrere Konten und Gruppen in Karten und Umsätzen ([00a6bba](https://github.com/stefgo/my-banking-manager/commit/00a6bba942ee0830c12cf32c3b1e6d8664621a42))
+* **überweisen:** flacher Titel, Konto auf der Seite wählen, ohne „Zuletzt“ ([ea4dff0](https://github.com/stefgo/my-banking-manager/commit/ea4dff0a7008b8f4059f0557225902b60358e597))
+* **überweisungen:** Echtzeit als eigene Ausführung, Formular kompakter ([7e3406a](https://github.com/stefgo/my-banking-manager/commit/7e3406a0f30c7a97c4f12865857651017e9db617))
+* **überweisungen:** Verlauf in Seiten laden und Einträge löschen ([2c32639](https://github.com/stefgo/my-banking-manager/commit/2c3263939646171513a6d42ae738c85c9990e077))
+* **umsätze:** letzter Abruf im Kopf eines Bankkontos ([ac3cab9](https://github.com/stefgo/my-banking-manager/commit/ac3cab9faba42537b28d34d70d9130042363a0fd))
+
+### Bug Fixes
+
+* **abruf:** Warten auf die TAN mit Zeitlimit ([e7c1b71](https://github.com/stefgo/my-banking-manager/commit/e7c1b7182f7451b3e3e776d1cc3c056541fab3f2))
+* feste Uhr im Test der Zahlungssuche, Bild des Überweisungsformulars ([02ef0bf](https://github.com/stefgo/my-banking-manager/commit/02ef0bf7974635f6c8e9141b9337e74b40ff2f57))
+* **herkunft:** Zuordner nach jeder Änderung an Buchungen ([f37ebeb](https://github.com/stefgo/my-banking-manager/commit/f37ebeb75a0935dc3708b36d6c5581f8f70e2480))
+* **oberfläche:** Auswahl unter Aufträge und Überweisen ohne blauen Rahmen ([6d7c91c](https://github.com/stefgo/my-banking-manager/commit/6d7c91cd5a0727fd1810ab78a674b4e698f972bf))
+* **oberfläche:** Fokus nach Fenstern zurück, Umbenennen im Kopf der Umsätze ([1747b9a](https://github.com/stefgo/my-banking-manager/commit/1747b9aad5b0a50c65573fe160bdf73964906f02))
+* **prognose:** Fehlertoleranz enger ([bca252e](https://github.com/stefgo/my-banking-manager/commit/bca252e4a22503bb17d49f49d6b753ec30e28c5e))
+* **server:** glob und minimatch auf behobene Versionen aktualisiert ([2452610](https://github.com/stefgo/my-banking-manager/commit/24526108b9deb2c57c65d4175d1ad76dc72783bd))
+* **server:** ws auf 8.23.2 gegen Speicherüberlauf durch Pings ([199d72a](https://github.com/stefgo/my-banking-manager/commit/199d72a354b6556cc4315e1841c4e37f0dc5d7c9))
+* **sicherheit:** Benutzerschlüssel nach jeder Anfrage genullt ([ebaa94b](https://github.com/stefgo/my-banking-manager/commit/ebaa94be971807fce58a2a52cf9f4e9550e390d1))
+* **sicherheit:** Zwischenstände der Bank-Abläufe beim Sperren verwerfen ([e281f6f](https://github.com/stefgo/my-banking-manager/commit/e281f6f773c6a63e3c01a864885adf35eb92d3e0))
+* **überweisen:** Fokus der Kontoauswahl wie bei den anderen Feldern ([8665791](https://github.com/stefgo/my-banking-manager/commit/8665791e0040264c465874f2149dd363f6919f21))
+* **überweisungen:** Empfängerüberprüfung mit Nachfrage bei der Sparkasse ([c806e2c](https://github.com/stefgo/my-banking-manager/commit/c806e2cacda806c2dbad5fc2f39b364d145162eb))
+* **überweisungen:** Hinweise der Empfängerüberprüfung im Dialog ([4b096ef](https://github.com/stefgo/my-banking-manager/commit/4b096efcefd81edf7541d55d9c466c57537dfd46))
+* **umsätze:** „Abrufen“ im Kopf nur mit eigener Anmeldung ([b156679](https://github.com/stefgo/my-banking-manager/commit/b1566796539cb66d08413d636466274ee6455e18))
+* **umsätze:** Abruf meldet geänderte Kategorien ([cea18f0](https://github.com/stefgo/my-banking-manager/commit/cea18f05b67b361c6eb126449be12a9fd8f1d9ff))
+* **umsätze:** Hinweis bei gekappter Liste, Route für einen einzelnen Umsatz ([a8356bf](https://github.com/stefgo/my-banking-manager/commit/a8356bf3d4ce3fbb349af3fd9d5d8d5985e0ab3f))
+* **umsätze:** Saldo bei Zeiträumen bis heute wie der Kontostand der Bank ([4190537](https://github.com/stefgo/my-banking-manager/commit/41905372b2db878d8b5a5035bb9de149d8a6b924))
+* **web:** Resilienz bei Verbindungsabbruch und Render-Fehlern ([0520931](https://github.com/stefgo/my-banking-manager/commit/0520931d4d999325c6fe66d94f627d8b256c33be))
+
 ## [0.10.0](https://github.com/stefgo/my-banking-manager/compare/v0.9.0...v0.10.0) (2026-12-08)
 
 ### Neu
