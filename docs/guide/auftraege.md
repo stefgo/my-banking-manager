@@ -5,13 +5,20 @@ so wie die Bank sie beim letzten Abruf gemeldet hat. Du kannst hier neue Aufträ
 bestehende ändern oder löschen. Die Bank bleibt dabei die Quelle: MBM schickt jede Änderung an die
 Bank und ruft danach ihre Liste neu ab.
 
+Die Seite ist zweigeteilt: Links steht unter „Aufträge“ der Kontenbaum wie unter
+[Umsätze](umsaetze.md), ohne Kontostände und nur mit den Konten, deren Aufträge MBM bei der Bank abrufen
+kann, und den Gruppen darüber. Rechts stehen unter „Daueraufträge und Terminüberweisungen“ der Stand
+des letzten Abrufs, **Abrufen**, **Neuer Auftrag** und die Liste.
+
 ![Dauer- und Terminaufträge mit dem nächsten Termin](../assets/screenshots/auftraege-dark.png)
 
 *Jeder Auftrag mit seinem nächsten Termin, dem Turnus und dem Verwendungszweck. Der Pfeil markiert einen Auftrag an ein eigenes Konto.*
 
 - **Abrufen:** Die Aufträge kommen mit jedem Abruf der Umsätze. Verlangt deine Bank für die
   Auftragsliste jedes Mal eine Freigabe, holt sie nur der Knopf „Abrufen“ auf dieser Seite.
-- **Filter:** „Alle Konten“ oder ein einzelnes Konto.
+- **Filter:** Ein Klick auf ein Konto oder eine Gruppe im Kontenbaum zeigt nur deren Aufträge.
+  Mit ++ctrl++-Klick (Mac: ++cmd++-Klick) nimmst du weitere dazu oder wieder heraus; ein zweiter Klick
+  auf das Gewählte zeigt wieder alle. In schmalen Fenstern wählst du im Feld über der Liste.
 - **Details:** Ein Klick zeigt Empfänger, IBAN, ersten und letzten Termin und die nächsten
   Termine.
 
@@ -22,7 +29,9 @@ Bank und ruft danach ihre Liste neu ab.
 ## Neuer Auftrag
 
 **Neuer Auftrag** öffnet denselben Dialog wie [Überweisen](ueberweisen.md), mit der Ausführung
-**Regelmäßig**. Für eine einmalige Zahlung an einem bestimmten Tag wählst du **Am Datum**.
+**Regelmäßig**, wenn deine Bank Daueraufträge annimmt, sonst **Am Datum**. Für eine einmalige Zahlung
+an einem bestimmten Tag wählst du **Am Datum**. Ist im Kontenbaum genau ein Konto gewählt, das neue
+Aufträge annimmt, steht dieses Konto fest; sonst wählst du es im Dialog.
 
 ![Ein neuer Dauerauftrag mit Turnus, Ausführungstag und den nächsten Terminen](../assets/screenshots/auftrag-neu-dark.png)
 
