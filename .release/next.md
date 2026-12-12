@@ -146,6 +146,9 @@ Nothing inside an HTML comment is published.
 
 ### Behoben
 
+- **Kontenbaum neben eingeklappter Seitenleiste:** Unter **Umsätze** endete der Scrollbereich von Konten und
+  Kategorien ein Stück über der Unterkante des Fensters, die Umsatzliste daneben reichte bis ganz unten.
+  Jetzt scrollen beide bis zur Unterkante.
 - **Gewählte Zeile unter Aufträge und Überweisen:** Ein gewählter Auftrag oder ein gewählter Eintrag im Verlauf
   der Überweisungen trug einen blauen Rahmen. Jetzt sieht die Auswahl aus wie bei den Umsätzen: nur farbig
   hinterlegt. Mit der Tastatur zeigt eine feine Linie, wo du gerade bist.

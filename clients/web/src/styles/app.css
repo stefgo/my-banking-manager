@@ -216,6 +216,9 @@ body.resizing { cursor: col-resize; user-select: none; }
     flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin;
     display: grid; align-content: start; gap: 18px; margin-right: -6px; padding: 2px 6px 2px 0;
 }
+/* Beside the collapsed sidebar the trees scroll down to the window's edge, like the list beside them */
+.sb-trees { padding-bottom: 0; }
+.sb-trees .sb-scroll { padding-bottom: 22px; }
 .nav { display: grid; gap: 1px; }
 .nav a, .nav button {
     display: flex; align-items: center; gap: 11px; height: 36px; padding: 0 10px; width: 100%;

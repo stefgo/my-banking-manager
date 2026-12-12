@@ -18,3 +18,4 @@ whether fixtures.ts or the diagrams need it. Example:
 - Aufträge: Liste ohne Überschriften „Daueraufträge“ und „Terminüberweisungen“ und deren Anzahl (guide/auftraege.md, Bild auftraege)
 - Aufträge und Demnächst: Umbuchungen nennen das eigene Zielkonto hinter ⇆ (guide/auftraege.md, Bilder auftraege, uebersicht)
 - Aufträge: „Neuer Auftrag“ nicht mehr hervorgehoben (Bild auftraege)
+- Umsätze: Kontenbaum neben eingeklappter Seitenleiste scrollt bis zur Unterkante des Fensters (nur Bilder mit eingeklappter Seitenleiste, Text unverändert)
