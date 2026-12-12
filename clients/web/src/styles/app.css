@@ -664,7 +664,8 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
  * them; narrower, one below the other. On the phone the top bar carries the title.
  */
 .split-wrap { container-type: inline-size; min-width: 0; }
-.split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--main-gap); align-items: start; }
+/* Side by side, the columns stand as far apart as the page from the sidebar (17px, see .sb-resize) */
+.split { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--main-gap) 17px; align-items: start; }
 .split-side, .split-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
 .split-title, .split-h { margin: 0; font-size: var(--fs-6); font-weight: 600; letter-spacing: -0.01em; }
 /* A tree on the left filters the list; narrow, a picker beside the list takes its place */

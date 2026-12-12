@@ -10,3 +10,4 @@ whether fixtures.ts or the diagrams need it. Example:
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
 - Überweisen: Überschriften „Überweisung“ und „Historie“ entfallen (guide/ueberweisen.md, Bild ueberweisen)
+- Überweisen und Aufträge: Spaltenabstand wie zur Seitenleiste, 17 px statt 22 px (Bilder ueberweisen, auftraege)
