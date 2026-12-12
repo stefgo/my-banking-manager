@@ -5,4 +5,11 @@
 {
     $schema: "https://docs.renovatebot.com/renovate-schema.json",
     extends: ["github>stefgo/renovate-config:react"],
+    packageRules: [
+        {
+            description: "typescript-eslint accepts TypeScript below 6.1 only, so npm cannot install 7 next to it and Renovate cannot build the lock file. Held below 7 until typescript-eslint names 7 in its peer range.",
+            matchPackageNames: ["typescript"],
+            allowedVersions: "<7",
+        },
+    ],
 }
