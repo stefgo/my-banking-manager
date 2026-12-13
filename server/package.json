@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
-    "@fastify/static": "^10.1.10",
+    "@fastify/static": "^11.0.0",
     "@fastify/websocket": "^11.3.8",
     "@mbm/shared": "*",
     "better-sqlite3-multiple-ciphers": "^13.0.3",
