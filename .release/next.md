@@ -59,3 +59,4 @@ Nothing inside an HTML comment is published.
 ### Dependency updates
 
 - `@hookform/resolvers` 7.0.5 → 7.0.13
+- `@fastify/static` 10.1.12 → 11.0.0
