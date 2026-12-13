@@ -1,3 +1,76 @@
+## [0.12.0](https://github.com/stefgo/my-banking-manager/compare/v0.11.0...v0.12.0) (2026-12-13)
+
+### Neu
+
+- **12 Monate in der Übersicht:** Die Karten **Eingänge und Ausgaben** und **Kategorie im Monat** bieten als
+  Zeitraum jetzt auch „Letzte 12 Monate“: die letzten 365 Tage bis heute, wie der Filter „12 Monate“ der Umsätze.
+- **Erstattungen senken die Ausgaben:** Im Menü einer Kategorie und im Kopf ihrer Ansicht unter **Umsätze**
+  legst du unter **Auswertungen** fest, wie sie zählt: **nach Vorzeichen**, **als Einnahme**, **als Ausgabe**
+  oder **nicht**. In einer Ausgaben-Kategorie senkt eine Erstattung, etwa für eine Rücksendung, die Ausgaben,
+  statt als Eingang zu zählen; in einer Einnahmen-Kategorie senkt eine Rückforderung die Eingänge.
+  Unterkategorien zählen wie die übergeordnete Kategorie, solange du für sie nichts anderes wählst. Das gilt
+  für die Karte **Eingänge und Ausgaben**, das Diagramm „Eingänge und Ausgaben“ und den Filter
+  „Eingänge“/„Ausgaben“ der Umsatzliste. Umsätze ohne Kategorie zählen weiter nach Vorzeichen. Bestehende
+  Kategorien zählen wie bisher; eine neue Installation beginnt mit „Einkommen“ als Einnahme und den übrigen
+  Kategorien als Ausgabe.
+
+### Geändert
+
+- **„Zählt in Auswertungen“ wird „Nicht zählen“ und vererbt sich:** Der Schalter im Menü einer Kategorie ist
+  jetzt die Wahl „Nicht zählen“ unter **Auswertungen**. Wie die anderen Einstellungen gilt sie auch für die
+  Unterkategorien, solange du für sie nichts anderes wählst. Unterkategorien, die bisher unter einer solchen
+  Kategorie mitzählten, behalten beim Update „nach Vorzeichen“ als eigene Einstellung; deine Zahlen bleiben
+  gleich. In der Programmierschnittstelle ersetzt `flow: "none"` das Feld `excludedFromStats`.
+- **Aufträge wie Umsätze:** Über der Liste der Aufträge steht jetzt ein Kopf wie unter **Umsätze**: Symbol,
+  Name und bei einem Konto IBAN und Bank, rechts die Zahl der Aufträge und wann sie zuletzt abgerufen
+  wurden, darunter „Abrufen“ und „Neuer Auftrag“, beide schlicht. Links steht unter „Konten“ der
+  Kontenbaum, nur so breit wie nötig; die Überschriften „Aufträge“ und „Daueraufträge und
+  Terminüberweisungen“ entfallen. Ist im Baum nichts gewählt, steht dort wie unter **Umsätze** „Keine
+  Ansicht gewählt“ statt aller Aufträge; ein zweiter Klick auf das Gewählte hebt die Auswahl auf.
+  „Abrufen“ holt nur die Aufträge der gewählten Konten oder Gruppe, ohne Auswahl die aller Konten.
+- **Liste der Aufträge ohne Zwischenüberschriften:** Die Liste zeigt erst die Daueraufträge, dann die
+  Terminüberweisungen, ohne Überschriften und Anzahl; die Zeile sagt, ob ein Auftrag regelmäßig oder
+  einmalig ist. Geht ein Auftrag auf ein eigenes Konto, nennt die Zeile es hinter dem Symbol ⇆, auch auf
+  der Karte **Demnächst**.
+- **Überweisen ohne Überschriften:** Über den Konten und dem Verlauf stehen nicht mehr „Überweisung“ und
+  „Historie“. Die beiden Spalten von **Überweisen** und **Aufträge** stehen so weit auseinander wie die
+  Seite von der Seitenleiste.
+- **Einheitlicher Abstand zum Fensterrand:** Seitenleiste und Seite beginnen gleich weit unter dem
+  Fensterrand, so weit wie an den Seiten; bisher stand die Seite tiefer, und oben war mehr Rand als
+  seitlich. Unter **Umsätze** bleibt die Suchleiste beim Scrollen auf derselben Höhe, statt näher an den
+  Rand zu rücken.
+
+### Behoben
+
+- **Kontenbaum neben eingeklappter Seitenleiste:** Unter **Umsätze** endete der Scrollbereich von Konten und
+  Kategorien ein Stück über der Unterkante des Fensters, die Umsatzliste daneben reichte bis ganz unten.
+  Jetzt scrollen beide bis zur Unterkante.
+
+### Dependency updates
+
+- `@hookform/resolvers` 7.0.5 → 7.0.13
+- `@fastify/static` 10.1.12 → 11.0.0
+
+### ⚠ BREAKING CHANGES
+
+* **kategorien:** excludedFromStats entfällt, flow: "none" ersetzt es
+
+### Features
+
+* **aufträge:** Kopf wie unter Umsätze, Kontenbaum unter „Konten“, Abruf der Auswahl ([8804324](https://github.com/stefgo/my-banking-manager/commit/88043244ad6d6ebdc785058aae9b0e36eaf4fd79))
+* **kategorien:** Art je Kategorie, Erstattungen senken die Ausgaben ([a1774c9](https://github.com/stefgo/my-banking-manager/commit/a1774c967847fc0a1de83a7f9f3a97a68fea9d9d))
+* **kategorien:** Untermenü Auswertungen, „Nicht zählen“ als Art ([7e9173e](https://github.com/stefgo/my-banking-manager/commit/7e9173ee6c89c8d849ceeaca26deb81bd8fe4656))
+* **übersicht:** Zeitraum „Letzte 12 Monate“ für Eingänge und Ausgaben ([557a8a3](https://github.com/stefgo/my-banking-manager/commit/557a8a39300ff33dfd9fb93fa4ce18f157a12c0c))
+* **überweisen:** Seite ohne Überschriften „Überweisung“ und „Historie“ ([7049115](https://github.com/stefgo/my-banking-manager/commit/7049115faafa6cb59955c4d32d97f12f2a2b4222))
+
+### Bug Fixes
+
+* **deps:** update dependency @fastify/static to v11 ([#7](https://github.com/stefgo/my-banking-manager/issues/7)) ([4ba154d](https://github.com/stefgo/my-banking-manager/commit/4ba154dd0c8d4bf728f5b71b650d700edc0ae1c7))
+* **deps:** update dependency @hookform/resolvers to v7.0.13 ([#2](https://github.com/stefgo/my-banking-manager/issues/2)) ([9ccaca5](https://github.com/stefgo/my-banking-manager/commit/9ccaca5ac15e11fbcac64db168f57203d73b3f8d))
+* **oberfläche:** Abstand zum Fensterrand oben einheitlich 16 px ([730cc1f](https://github.com/stefgo/my-banking-manager/commit/730cc1fc6738df07880bc64a9c07ba58a4fcc2f7))
+* **oberfläche:** Spalten von Überweisen und Aufträgen so weit auseinander wie zur Seitenleiste ([de89a6b](https://github.com/stefgo/my-banking-manager/commit/de89a6b7219fa7e2f83117996566c3a0cbf7de5a))
+* **umsätze:** Kontenbaum neben eingeklappter Seitenleiste scrollt bis zur Unterkante ([9158565](https://github.com/stefgo/my-banking-manager/commit/915856564912230c54fc0809411a40495a87b644))
+
 ## [0.11.0](https://github.com/stefgo/my-banking-manager/compare/v0.10.0...v0.11.0) (2026-12-12)
 
 ### Neu
