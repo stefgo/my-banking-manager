@@ -184,6 +184,8 @@ describe("writing orders", () => {
         await waitFor(res.body.id, (x) => x.status === "executed");
         // MBM fetches the standing orders after the change: the order keeps its id
         await until(async () => calls("standingOrders").length, (n) => n === 2, "fetch after the change");
+        // The fetch goes on with the scheduled transfers: a fetch started meanwhile would join it
+        await until(() => api<{ status: string }[]>("GET", "/api/sync").then((r) => r.body), (runs) => runs.every((r) => r.status !== "running" && r.status !== "approval"), "fetch after the change done");
         expect((await transfer(res.body.id)).orderId).toBe(rent.id);
         expect((await ordersNow()).find((o) => o.id === rent.id)).toMatchObject({ amount: 90000 });
         standing = [NO_ID];
