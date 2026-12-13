@@ -55,3 +55,7 @@ Nothing inside an HTML comment is published.
 - **Kontenbaum neben eingeklappter Seitenleiste:** Unter **Umsätze** endete der Scrollbereich von Konten und
   Kategorien ein Stück über der Unterkante des Fensters, die Umsatzliste daneben reichte bis ganz unten.
   Jetzt scrollen beide bis zur Unterkante.
+
+### Dependency updates
+
+- `@hookform/resolvers` 7.0.5 → 7.0.13
