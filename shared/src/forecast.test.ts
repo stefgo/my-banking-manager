@@ -173,7 +173,7 @@ describe("the rest", () => {
 
     it("has none with less than 13 weeks", () => {
         const f = run(daily(90, () => -1000), since(90));
-        expect(f.rest).toEqual({ perDay: 0, mean: 0, pastYear: null, pastYearPlain: null, total: 0, missing: [1] });
+        expect(f.rest).toEqual({ perDay: 0, mean: 0, pastYear: null, pastYearPlain: null, pastYearOneOff: null, total: 0, missing: [1] });
         expect(f.points.every((p) => p.balance === 100000)).toBe(true);
     });
 
@@ -190,14 +190,58 @@ describe("the rest", () => {
         expect(f.rest.pastYear).toBeCloseTo(-1000, 0);
         expect(f.rest.mean).toBeCloseTo(-540, -1);
         expect(f.rest.perDay).toBeCloseTo((f.rest.mean + f.rest.pastYear!) / 2, 5);
+        // Not two years: nothing to check it against
+        expect(f.rest.pastYearOneOff).toBeNull();
+    });
+
+    describe("checked against the year before", () => {
+        /** Days ago of the same days as the next ones, `years` ago. */
+        const inWindow = (daysAgo: number, years: number) => daysAgo >= 365 * years - 30 && daysAgo < 365 * years;
+        const twoYears = (amount: (daysAgo: number) => number) => run(daily(800, amount), since(800)).rest;
+        /** The past year as it would be without the check: what was left out added back, without the growth. */
+        const unchecked = (r: ReturnType<typeof twoYears>) => (r.pastYear! + r.pastYearOneOff!) / (r.pastYear! / r.pastYearPlain!);
+
+        it("leaves out what only the past year had, such as a short trip", () => {
+            const r = twoYears((d) => (inWindow(d, 1) ? -2000 : -1000));
+            expect(unchecked(r)).toBeCloseTo(-1000, 0);
+            expect(r.pastYearPlain!).toBeCloseTo(r.mean, -1);
+            expect(r.pastYearOneOff!).toBeLessThan(-400);
+        });
+
+        it("keeps what both years had, such as Christmas", () => {
+            const r = twoYears((d) => (inWindow(d, 1) || inWindow(d, 2) ? -2000 : -1000));
+            expect(r.pastYearPlain!).toBeCloseTo(-1000, 0);
+            expect(r.pastYearOneOff!).toBeCloseTo(0, 0);
+        });
+
+        it("keeps the smaller of the two turns", () => {
+            const r = twoYears((d) => (inWindow(d, 1) ? -2000 : inWindow(d, 2) ? -1500 : -1000));
+            const before = -(182 * 1000 + 15 * 500) / 365;
+            expect(r.pastYearPlain! - r.mean).toBeCloseTo(-750 - before, 0);
+        });
+
+        it("keeps nothing of turns the other way", () => {
+            const r = twoYears((d) => (inWindow(d, 1) ? -2000 : inWindow(d, 2) ? -200 : -1000));
+            expect(r.pastYearPlain!).toBeCloseTo(r.mean, 5);
+        });
+
+        it("does the same for money coming in", () => {
+            const r = twoYears((d) => (inWindow(d, 1) ? 2000 : 1000));
+            expect(r.pastYearPlain!).toBeCloseTo(r.mean, -1);
+            expect(r.pastYearOneOff!).toBeGreaterThan(400);
+        });
     });
 
     it("raises the past year by the growth of a year, within limits", () => {
-        const growing = (factor: number) => run(daily(760, (i) => (i < 365 ? -1000 * factor : -1000)), since(760)).rest.pastYear!;
-        // The days of the past year belong to the dearer twelve months themselves
-        expect(growing(1.1)).toBeCloseTo(-550 * 1.1, -1);
-        expect(growing(3)).toBeCloseTo(-1500 * 1.25, -1);
-        expect(growing(0.3)).toBeCloseTo(-150 * 0.8, -1);
+        const growing = (factor: number) => {
+            const r = run(daily(760, (i) => (i < 365 ? -1000 * factor : -1000)), since(760)).rest;
+            // The days of the past year belong to the dearer twelve months themselves
+            expect(r.pastYearPlain!).toBeCloseTo(-500 * factor, -1);
+            return r.pastYear! / r.pastYearPlain!;
+        };
+        expect(growing(1.1)).toBeCloseTo(1.1, 1);
+        expect(growing(3)).toBeCloseTo(1.25, 5);
+        expect(growing(0.3)).toBeCloseTo(0.8, 5);
         // Not two years: no growth
         expect(run(daily(600, (i) => (i < 365 ? -1100 : -1000)), since(600)).rest.pastYear).toBeCloseTo(-550, 0);
     });

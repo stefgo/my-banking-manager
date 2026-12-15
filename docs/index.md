@@ -39,7 +39,7 @@ nichts von fremden Servern.
 <figure>
   <img src="assets/screenshots/uebersicht-light.png#only-light" alt="Die Übersicht mit Saldo und Verlauf, Kontogruppen, letzten Umsätzen und den nächsten Aufträgen">
   <img src="assets/screenshots/uebersicht-dark.png#only-dark" alt="Die Übersicht mit Saldo und Verlauf, Kontogruppen, letzten Umsätzen und den nächsten Aufträgen">
-  <figcaption>Die Übersicht: Saldo aller Konten mit Verlauf und gestrichelter Vorschau aus den Aufträgen, die Kontogruppen, die letzten Umsätze, Eingänge und Ausgaben des Monats und was demnächst abgebucht wird.</figcaption>
+  <figcaption>Die Übersicht: Saldo aller Konten mit Verlauf und gestrichelter Prognose, die Kontogruppen, die letzten Umsätze, Eingänge und Ausgaben des Monats und was demnächst abgebucht wird.</figcaption>
 </figure>
 
 <figure>

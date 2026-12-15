@@ -1,6 +1,6 @@
 // The expected balance of the coming days: the balance today, what is known or comes every month on
 // its day, and for everything else an amount per day from the past year and the mean of twelve
-// months. Pure: everything comes in as a parameter, "today" included, so that the same bookings
+// months. Of the past year only what the year before had on the same days as well. Pure: everything comes in as a parameter, "today" included, so that the same bookings
 // always give the same line.
 
 import { isBankingDay, toBankingDay } from "./orders.js";
@@ -97,6 +97,11 @@ export interface ForecastRest {
     pastYear: number | null;
     /** The same without the growth. */
     pastYearPlain: number | null;
+    /**
+     * What of the past year was left out, with the growth: a turn of those days that the year before did not have
+     * on the same days, such as a short trip. Null while no account reaches back two years.
+     */
+    pastYearOneOff: number | null;
     /** What it changes over all days, with those not fetched yet. */
     total: number;
     /** Accounts too young to say. */
@@ -388,7 +393,12 @@ function markLarge(rest: RestBooking[], accounts: readonly ForecastAccount[], mo
 }
 
 /** Amount per day of one account and direction; null without enough bookings. */
-function restOf(own: readonly RestBooking[], a: ForecastAccount, today: number, share: number): { perDay: number; mean: number; pastYear: number | null; plain: number | null } | null {
+function restOf(
+    own: readonly RestBooking[],
+    a: ForecastAccount,
+    today: number,
+    share: number,
+): { perDay: number; mean: number; pastYear: number | null; plain: number | null; oneOff: number | null } | null {
     if (a.first === null) return null;
     const end = toDay(a.asOf);
     const history = end - toDay(a.first) + 1;
@@ -398,12 +408,25 @@ function restOf(own: readonly RestBooking[], a: ForecastAccount, today: number, 
     const days = Math.min(YEAR, history);
     const year = between(end - days, end);
     const mean = year / days;
-    if (history < YEAR) return { perDay: mean, mean, pastYear: null, plain: null };
-    const before = history >= 2 * YEAR ? between(end - 2 * YEAR, end - YEAR) : 0;
+    if (history < YEAR) return { perDay: mean, mean, pastYear: null, plain: null, oneOff: null };
+    const twoYears = history >= 2 * YEAR;
+    const before = twoYears ? between(end - 2 * YEAR, end - YEAR) : 0;
     const growth = before === 0 ? 1 : Math.min(GROWTH.max, Math.max(GROWTH.min, year / before));
-    const plain = between(today - YEAR, today - YEAR + FORECAST_DAYS) / FORECAST_DAYS;
+    /** The same days as the next ones, `years` ago, per day. */
+    const window = (years: number): number => between(today - years * YEAR, today - years * YEAR + FORECAST_DAYS) / FORECAST_DAYS;
+    let plain = window(1);
+    let oneOff: number | null = null;
+    if (twoYears) {
+        // Of the turn of those days above or below the mean only what the year before had as well: Christmas
+        // comes again, a short trip not
+        const last = plain - mean;
+        const earlier = window(2) - before / YEAR;
+        const kept = Math.sign(last) === Math.sign(earlier) ? Math.sign(last) * Math.min(Math.abs(last), Math.abs(earlier)) : 0;
+        oneOff = (last - kept) * growth;
+        plain = mean + kept;
+    }
     const pastYear = plain * growth;
-    return { perDay: (1 - share) * mean + share * pastYear, mean, pastYear, plain };
+    return { perDay: (1 - share) * mean + share * pastYear, mean, pastYear, plain, oneOff };
 }
 
 // ---------- The forecast ----------
@@ -479,7 +502,7 @@ export function forecast(input: ForecastInput, options: ForecastOptions = {}): F
     const counted = rest.filter((b) => !b.large);
 
     const perDay = new Map<number, number>();
-    const total: ForecastRest = { perDay: 0, mean: 0, pastYear: null, pastYearPlain: null, total: 0, missing: [] };
+    const total: ForecastRest = { perDay: 0, mean: 0, pastYear: null, pastYearPlain: null, pastYearOneOff: null, total: 0, missing: [] };
     for (const a of input.accounts) {
         for (const sign of [1, -1]) {
             const r = restOf(counted.filter((b) => b.accountId === a.id && Math.sign(b.amount) === sign), a, today, pastYearShare);
@@ -492,6 +515,7 @@ export function forecast(input: ForecastInput, options: ForecastOptions = {}): F
             total.mean += r.mean;
             if (r.pastYear !== null) total.pastYear = (total.pastYear ?? 0) + r.pastYear;
             if (r.plain !== null) total.pastYearPlain = (total.pastYearPlain ?? 0) + r.plain;
+            if (r.oneOff !== null) total.pastYearOneOff = (total.pastYearOneOff ?? 0) + r.oneOff;
         }
     }
 

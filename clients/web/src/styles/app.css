@@ -448,6 +448,7 @@ button.av:hover { box-shadow: inset 0 0 0 1px var(--c); }
 .fc-sum dt { color: var(--muted); }
 .fc-sum dt b, .fc-sum dd b { color: var(--fg); font-weight: 600; }
 .fc-sum dd { margin: 0; text-align: right; }
+.fc-sum .fc-sub { margin-top: -4px; padding-left: 12px; color: var(--faint); font-size: var(--fs-2); }
 .fc-items { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-4); }
 .fc-items li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: baseline; gap: 10px; }
 .fc-date { color: var(--faint); font-variant-numeric: tabular-nums; }

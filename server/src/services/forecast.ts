@@ -126,6 +126,7 @@ export function forecast(db: Db, scope: AccountScope, today = todayIso()): Forec
             mean: Math.round(rest.mean),
             pastYear: cents(rest.pastYear),
             pastYearPlain: cents(rest.pastYearPlain),
+            pastYearOneOff: cents(rest.pastYearOneOff),
             total: Math.round(rest.total),
         },
         asOf: oldest !== undefined && oldest < today ? oldest : null,
