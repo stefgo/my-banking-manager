@@ -93,9 +93,9 @@ Dauerauftrags“.
 Hat jemand den Auftrag inzwischen anders geändert, etwa im Online-Banking, sendet MBM nichts und
 bittet dich, die Aufträge neu abzurufen.
 
-## Vorschau im Saldoverlauf
+## Aufträge in der Prognose
 
-Aus den Aufträgen rechnet MBM die **Vorschau**: die gestrichelte Linie im Saldoverlauf der
-[Übersicht](uebersicht.md) und die Karte „Demnächst“. Ein Auftrag an ein eigenes Konto, etwa die
+Die Aufträge gehen als feste Zahlungen in die [Prognose](uebersicht.md#prognose) ein, die gestrichelte Linie
+im Saldoverlauf der Übersicht, und stehen in der Karte „Demnächst“. Ein Auftrag an ein eigenes Konto, etwa die
 Sparrate aufs Tagesgeld, senkt den Saldo des einen Kontos und erhöht den des anderen; im Saldo
 aller Konten ändert er nichts.

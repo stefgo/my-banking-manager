@@ -11,7 +11,7 @@ zusammenstellt.
 
 | Karte | Zeigt |
 |---|---|
-| **Saldo mit Verlauf** | Saldo eines Kontos, einer Gruppe, einer [Auswahl](#konten-einer-karte) oder aller Konten, die Änderung seit Monatsbeginn und den Verlauf über 30 oder 90 Tage, bis zum letzten Umsatz, auch wenn die Bank ihn erst für morgen bucht. Die gestrichelte Linie ist die Vorschau aus den Dauer- und Terminaufträgen; sie beginnt, wo der Verlauf endet. Eine Linie „Heute“ markiert den heutigen Tag, die Fläche der Vorschau ist blasser als die des Verlaufs. |
+| **Saldo mit Verlauf** | Saldo eines Kontos, einer Gruppe, einer [Auswahl](#konten-einer-karte) oder aller Konten, die Änderung seit Monatsbeginn und den Verlauf über 30 oder 90 Tage, bis zum letzten Umsatz, auch wenn die Bank ihn erst für morgen bucht. Die gestrichelte Linie ist die [Prognose](#prognose) der nächsten 30 Tage; sie beginnt, wo der Verlauf endet. Eine Linie „Heute“ markiert den heutigen Tag, die Fläche der Prognose ist blasser als die des Verlaufs. |
 | **Kontogruppen** | Die Kontogruppen mit ihren Summen, bis zu vier Ebenen tief, ohne die einzelnen Konten |
 | **Letzte Umsätze** | Die neuesten Umsätze, auf Wunsch nur eines Kontos, einer Kategorie oder nur vorgemerkte. Ein Klick öffnet die Details; sie schließen sich, sobald der Umsatz nicht mehr in der Karte steht. |
 | **Eingänge und Ausgaben** | Summen im Monat, Vormonat, in 30 oder 90 Tagen oder in den letzten 12 Monaten (365 Tage bis heute, wie der Filter „12 Monate“ unter Umsätze), ohne Umbuchungen zwischen eigenen Konten und ohne [zurückgegebene Lastschriften](umsaetze.md#details-eines-umsatzes). Eine Erstattung in einer Kategorie, die [als Ausgabe zählt](kategorien-regeln.md#wie-kategorien-zählen), senkt die Ausgaben, statt als Eingang zu zählen; übersteigen die Erstattungen die Ausgaben, steht dort ein Plus. Ein Klick auf einen Betrag oder auf den Verweis unten, etwa **Umsätze des Monats** oder **Umsätze der 30 Tage**, zeigt, was darin steckt. |
@@ -21,6 +21,27 @@ zusammenstellt.
 
 [Aufgelöste Konten](konten.md#konto-auflösen) zählen in keinem Saldo mit. Ohne ein offenes Konto
 zeigen „Saldo mit Verlauf“ und „Kontogruppen“ keinen Betrag.
+
+## Prognose
+
+Hakst du in den Einstellungen von „Saldo mit Verlauf“ **Prognose** an, zeigt die gestrichelte Linie den
+erwarteten Saldo der nächsten 30 Tage. Unter dem Diagramm steht der tiefste Stand mit Datum. Ein Klick darauf
+oder **So entsteht die Prognose** im Menü `…` der Karte zeigt, woraus sie sich zusammensetzt:
+
+- **Feste Zahlungen** an ihrem Tag: Umsätze, die die Bank schon für später gebucht hat, mit MBM gesendete
+  Überweisungen, Terminüberweisungen und Daueraufträge, dazu Zahlungen, die jeden Monat kommen, etwa Gehalt,
+  Miete oder Abos. Diese erkennt MBM an Mandat, IBAN oder Namen, an ihrem Tag und ihrem Betrag.
+- **Alles andere** als Betrag je Tag, getrennt nach Eingängen und Ausgaben: je zur Hälfte das Mittel der
+  letzten 12 Monate und die gleichen 30 Tage des Vorjahrs, mit der Steigerung eines Jahres. Ein einzelner
+  Umsatz über einem durchschnittlichen Monat, etwa ein Autokauf, zählt nicht mit.
+- **Einmaliges im Vorjahr:** Ab zwei Jahren Umsätzen vergleicht MBM die Tage des Vorjahrs mit denselben Tagen
+  vor zwei Jahren. Was nur im Vorjahr über oder unter dem Jahresmittel lag, etwa ein Kurzurlaub aus mehreren
+  Buchungen, zählt nicht; was jedes Jahr wiederkommt, wie Weihnachten, bleibt. Der Betrag dafür steht als
+  „Einmaliges im Vorjahr nicht gezählt“.
+
+Umbuchungen zwischen den Konten der Karte ändern die Prognose nicht. Hat kein Konto der Karte mindestens
+13 Wochen Umsätze, fehlt „Alles andere“, und die Legende sagt „Prognose ohne Alltag“. Ist der letzte Abruf
+älter als drei Tage, steht das unter dem Diagramm.
 
 ## Konten einer Karte
 
