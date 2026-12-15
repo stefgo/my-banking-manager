@@ -596,6 +596,7 @@ export const ForecastResponse = z.object({
             mean: Cents.describe("Mean of the last twelve months"),
             pastYear: Cents.nullable().describe("The same days of the past year, with the growth of a year; null with less than a year of bookings"),
             pastYearPlain: Cents.nullable().describe("The same without the growth"),
+            pastYearOneOff: Cents.nullable().describe("What of the past year was left out, with the growth, as the year before did not have it on the same days; null with less than two years of bookings"),
             total: Cents.describe("Over all days, with those since the last fetch"),
             missing: z.array(Id).describe("Accounts with less than 13 weeks of bookings, which have no rest"),
         })

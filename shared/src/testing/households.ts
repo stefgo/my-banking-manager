@@ -16,6 +16,10 @@ export interface HouseholdKind {
     merchants: number;
     /** One purchase of 15,000 € in the third year. */
     car?: boolean;
+    /** One to three short trips a year at any time: a few bookings within days, each below a month of everyday spending. */
+    trips?: boolean;
+    /** Such a trip every year in the same weeks of summer. */
+    summer?: boolean;
 }
 export const PLAIN: HouseholdKind = { season: 0.3, growth: 0.03, large: 0.3, changes: true, merchants: 12 };
 
@@ -131,6 +135,18 @@ export function household(seed: number, kind: HouseholdKind = PLAIN): Household 
     if (card) for (const m of months) add(toBankingDay(date(m.year, m.month, cardDay)), -(cardOf.get(m.year * 12 + m.month - 1) ?? card), "Kartenabrechnung", { mandate: "K", contract: true });
 
     if (kind.car) add(iso(730 + Math.floor(rnd() * 365)), -15000, "Autohaus");
+
+    // Trips draw from their own generator, so that the other households stay as they were
+    const travel = random(seed * 104_729 + 7);
+    const trip = (start: number) => {
+        const n = 3 + Math.floor(travel() * 2);
+        for (let k = 0; k < n; k++) add(iso(start + Math.floor(travel() * 5)), -(150 + travel() * 750) * (1 + kind.growth) ** (start / 365), ["Fluglinie", "Hotel", "Autovermietung", "Restaurant"][k]!);
+    };
+    if (kind.trips) for (let year = 0; year < 5; year++) for (let k = 1 + Math.floor(travel() * 3); k > 0; k--) trip(year * 365 + Math.floor(travel() * 360));
+    if (kind.summer) {
+        const start = 160 + Math.floor(travel() * 60);
+        for (let year = 0; year < 5; year++) trip(year * 365 + start);
+    }
 
     raw.sort((a, b) => a.date.localeCompare(b.date));
     const ids = new Set<number>();

@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { ForecastResponse } from "@mbm/shared";
 import { fmt } from "../../lib/format";
-import { forecastFlags, growthLabel, lowestAmount, lowestLabel } from "./forecast";
+import { forecastFlags, growthLabel, lowestAmount, lowestLabel, oneOffOf } from "./forecast";
 
 const base: ForecastResponse = {
     start: { date: "2026-11-17", balance: 214_012 },
     points: [{ date: "2026-11-18", balance: 87_432 }],
     items: [],
-    rest: { perDay: -4000, mean: -4000, pastYear: -4120, pastYearPlain: -4000, total: -120_000, missing: [] },
+    rest: { perDay: -4000, mean: -4000, pastYear: -4120, pastYearPlain: -4000, pastYearOneOff: 0, total: -120_000, missing: [] },
     lowest: { date: "2026-11-18", balance: 87_432 },
     asOf: null,
 };
@@ -26,6 +26,14 @@ describe("forecast texts", () => {
         const young = { ...base, rest: { ...base.rest, perDay: 0, mean: 0, missing: [1] } };
         expect(forecastFlags(young)).toEqual({ withoutRest: true, stale: null });
         expect(forecastFlags({ ...base, rest: { ...base.rest, missing: [2] } }).withoutRest).toBe(false);
+    });
+
+    it("names what was left out of the past year from a euro on", () => {
+        expect(oneOffOf(base)).toBeNull();
+        expect(oneOffOf({ ...base, rest: { ...base.rest, pastYearOneOff: null } })).toBeNull();
+        expect(oneOffOf({ ...base, rest: { ...base.rest, pastYearOneOff: -49 } })).toBeNull();
+        expect(oneOffOf({ ...base, rest: { ...base.rest, pastYearOneOff: -4300 } })).toBe(-4300);
+        expect(oneOffOf({ ...base, rest: { ...base.rest, pastYearOneOff: 120 } })).toBe(120);
     });
 
     it("shows the growth of a year in percent", () => {

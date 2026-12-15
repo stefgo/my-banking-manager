@@ -14230,6 +14230,13 @@ paths:
                             maximum: 9007199254740991
                           - type: "null"
                         description: The same without the growth
+                      pastYearOneOff:
+                        anyOf:
+                          - type: integer
+                            minimum: -9007199254740991
+                            maximum: 9007199254740991
+                          - type: "null"
+                        description: What of the past year was left out, with the growth, as the year before did not have it on the same days; null with less than two years of bookings
                       total:
                         type: integer
                         minimum: -9007199254740991
@@ -14247,6 +14254,7 @@ paths:
                       - mean
                       - pastYear
                       - pastYearPlain
+                      - pastYearOneOff
                       - total
                       - missing
                     additionalProperties: false

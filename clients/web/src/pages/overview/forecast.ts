@@ -36,6 +36,12 @@ export const SOURCE_LABELS: Record<ForecastResponse["items"][number]["source"], 
     series: "erwartet, kommt jeden Monat",
 };
 
+/** What the check against the year before left out of the past year, per day; null when it is less than a euro. */
+export function oneOffOf(f: ForecastResponse): number | null {
+    const v = f.rest.pastYearOneOff;
+    return v === null || Math.abs(v) < 50 ? null : v;
+}
+
 /** A growth as a change in percent: "+3 %"; null when there is none to speak of. */
 export function growthLabel(f: ForecastResponse): string | null {
     const { pastYear, pastYearPlain } = f.rest;

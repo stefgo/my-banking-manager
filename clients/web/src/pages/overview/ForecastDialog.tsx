@@ -6,7 +6,7 @@ import { dateText, shortDay, fmtSigned, roughly } from "../../lib/format";
 import { ui } from "../../lib/ui";
 import { Amt, Modal } from "../../components/common";
 import { Ic } from "../../components/icons";
-import { forecastFlags, growthLabel, lowestAmount, lowestLabel, SOURCE_LABELS } from "./forecast";
+import { forecastFlags, growthLabel, lowestAmount, lowestLabel, oneOffOf, SOURCE_LABELS } from "./forecast";
 
 /** An estimate with its sign. */
 const change = (cents: number): string => (cents > 0 ? "+" : "") + roughly(cents);
@@ -22,6 +22,7 @@ export function ForecastDialog({ scope }: { scope: AccountScope }) {
     const { items, rest } = forecast;
     const flags = forecastFlags(forecast);
     const growth = growthLabel(forecast);
+    const oneOff = oneOffOf(forecast);
     const name = (id: number) => accounts.find((a) => a.id === id)?.name ?? "";
     const several = new Set(items.map((i) => i.accountId)).size > 1;
     return (
@@ -71,6 +72,12 @@ export function ForecastDialog({ scope }: { scope: AccountScope }) {
                             <>
                                 <dt>Vorjahr, gleiche 30 Tage{growth && `, mit ${growth} Jahressteigerung`}</dt>
                                 <dd className="amt">ca. {change(rest.pastYear)}</dd>
+                                {oneOff !== null && (
+                                    <>
+                                        <dt className="fc-sub">Einmaliges im Vorjahr nicht gezählt</dt>
+                                        <dd className="fc-sub amt">ca. {change(oneOff)}</dd>
+                                    </>
+                                )}
                                 <dt><b>Je zur Hälfte</b></dt>
                                 <dd className="amt"><b>ca. {change(rest.perDay)}</b></dd>
                             </>
