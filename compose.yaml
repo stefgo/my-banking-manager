@@ -24,6 +24,9 @@ services:
       # PSD2 through Enable Banking (PayPal and other banks without FinTS) is built in. "0" leaves it
       # out: MBM then offers no PSD2 access and never talks to Enable Banking.
       # MBM_ENABLEBANKING_EMBEDDED: "0"
+      # The VW Bank (online banking, read only) is built in as well. "0" leaves it out: MBM then
+      # offers no VW Bank access and never talks to its online banking.
+      # MBM_VWBANK_EMBEDDED: "0"
     volumes:
       - mbm-data:/data
     read_only: true

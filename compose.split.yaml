@@ -1,10 +1,12 @@
 # My Banking Manager in separate containers: server with web client (image mbm-server), FinTS
-# connector (image mbm-fints) and Enable Banking connector (image mbm-enablebanking, PSD2: PayPal and
-# other banks without FinTS). Behind your reverse proxy (HTTPS), reachable only in the home network.
+# connector (image mbm-fints), Enable Banking connector (image mbm-enablebanking, PSD2: PayPal and
+# other banks without FinTS) and VW Bank connector (image mbm-vwbank, the online banking of the
+# Volkswagen Bank, read only). Behind your reverse proxy (HTTPS), reachable only in the home network.
 # Start: docker compose -f compose.split.yaml up -d. One container instead: compose.yaml.
 #
 # Without PSD2 (no data through Enable Banking): remove the service "enablebanking" and
-# MBM_ENABLEBANKING_SOCKET below; MBM then offers no PSD2 access.
+# MBM_ENABLEBANKING_SOCKET below; MBM then offers no PSD2 access. Without the VW Bank: remove the
+# service "vwbank" and MBM_VWBANK_SOCKET below.
 #
 # The image mbm-fints never carries a FinTS product registration number: set your own as
 # MBM_FINTS_PRODUCT_ID in .env (see .env.example), or no bank is contacted.
@@ -13,9 +15,9 @@ services:
     build:
       context: .
       dockerfile: docker/server.Dockerfile
-    # Official images instead of building yourself: set MBM_IMAGE_SERVER, MBM_IMAGE_FINTS and
-    # MBM_IMAGE_ENABLEBANKING in .env (see .env.example), then `docker compose -f compose.split.yaml
-    # pull` and `up -d`.
+    # Official images instead of building yourself: set MBM_IMAGE_SERVER, MBM_IMAGE_FINTS,
+    # MBM_IMAGE_ENABLEBANKING and MBM_IMAGE_VWBANK in .env (see .env.example), then
+    # `docker compose -f compose.split.yaml pull` and `up -d`.
     image: ${MBM_IMAGE_SERVER:-mbm-server:local}
     restart: unless-stopped
     ports:
@@ -27,6 +29,7 @@ services:
     environment:
       MBM_FINTS_SOCKET: /run/mbm/fints.sock
       MBM_ENABLEBANKING_SOCKET: /run/mbm/enablebanking.sock
+      MBM_VWBANK_SOCKET: /run/mbm/vwbank.sock
     volumes:
       - mbm-data:/data
       - mbm-sockets:/run/mbm
@@ -65,6 +68,24 @@ services:
       context: .
       dockerfile: docker/enablebanking.Dockerfile
     image: ${MBM_IMAGE_ENABLEBANKING:-mbm-enablebanking:local}
+    restart: unless-stopped
+    volumes:
+      - mbm-sockets:/run/mbm
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+  # VW Bank connector (online banking of the Volkswagen Bank, read only). Like the others: no port,
+  # nothing kept, the socket in the same tmpfs volume. It reaches out only to the online banking of
+  # the VW Bank, and only for users who set up that access; user name and password come with each
+  # call from the server.
+  vwbank:
+    build:
+      context: .
+      dockerfile: docker/vwbank.Dockerfile
+    image: ${MBM_IMAGE_VWBANK:-mbm-vwbank:local}
     restart: unless-stopped
     volumes:
       - mbm-sockets:/run/mbm
