@@ -537,12 +537,44 @@ export const Psd2TransactionsData = TransactionsData.extend({
     foreignCurrency: z.number().int().min(0).default(0),
 });
 
+// ---------- Web access: a bank's online banking, read only ----------
+// Own routes under /v1/web, for banks without FinTS or PSD2 (plans/vwbank-konnektor.md). Only
+// reading: there are no web routes for payments or orders. Each fetch run signs in anew and needs
+// the approval in the bank's app once; the open session stays in the connector's memory, named to
+// the server only by a random key in the opaque state, until /v1/web/close or a short time limit.
+
+/** The online bankings a web connector reaches. */
+export const WebSite = z.enum(["vwbank"]);
+export type WebSite = z.infer<typeof WebSite>;
+
+/** User name and password of the online banking, unsealed by the server for this call only. */
+export const WebLogin = z.object({
+    userName: z.string().trim().min(1).max(100),
+    password: z.string().min(1).max(200),
+    /** Opaque state from the previous call of the same run: names the open session. */
+    state: z.string().max(1_000).optional(),
+});
+export type WebLogin = z.infer<typeof WebLogin>;
+
+export const WebRequest = z.object({ site: WebSite, login: WebLogin });
+export const WebBalancesRequest = WebRequest.extend({ accounts: z.array(ConnectorAccountRef).min(1).max(100) });
+export const WebTransactionsRequest = WebRequest.extend({
+    account: ConnectorAccountRef,
+    /** Absent: as far back as the bank allows (VW Bank: 365 days). */
+    from: IsoDate.optional(),
+    to: IsoDate.optional(),
+});
+/** Ends the open session of a run at the bank; nothing happens if there is none. */
+export const WebCloseRequest = z.object({ site: WebSite, state: z.string().max(1_000).optional() });
+
 export const ConnectorInfo = z.object({
     name: z.string(),
     version: z.string(),
     /** FinTS: false while no product ID is configured, the connector then refuses to contact banks. Other connectors: always true. */
     productConfigured: z.boolean(),
-    capabilities: z.array(z.enum(["accounts", "balances", "transactions", "card-transactions", "tan-media", "standing-orders", "scheduled-transfers", "transfers", "order-writes", "psd2"])),
+    capabilities: z.array(z.enum(["accounts", "balances", "transactions", "card-transactions", "tan-media", "standing-orders", "scheduled-transfers", "transfers", "order-writes", "psd2", "web"])),
+    /** Web connectors: the online bankings they reach. Other connectors leave it out. */
+    sites: z.array(WebSite).optional(),
 });
 
 export const ConnectorErrorCode = z.enum([
@@ -559,6 +591,7 @@ export const ConnectorErrorCode = z.enum([
     "product_id_missing", // connector has no FinTS product ID
     "outcome_unknown", // a payment was sent, but the bank's answer was lost: it may or may not have been executed
     "order_changed", // the order to change or delete is no longer as expected at the bank; nothing was sent
+    "site_changed", // web access: the online banking answered in a form the connector does not know; nothing was taken over
     "internal",
 ]);
 

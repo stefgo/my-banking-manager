@@ -194,7 +194,7 @@ function BankCard({ c }: { c: BankConnection }) {
                 <span className="acc-ic"><Sym name={c.icon} size={20} /></span>
                 <div className="min-w-0">
                     <h3>{c.name}</h3>
-                    <p className="muted small">{c.kind === "psd2" ? `${c.bankName} · PSD2 über Enable Banking` : `${c.bankName} · BLZ ${c.fints.blz}`}</p>
+                    <p className="muted small">{c.kind === "psd2" ? `${c.bankName} · PSD2 über Enable Banking` : c.kind === "web" ? `${c.bankName} · Online-Banking, nur Umsätze` : `${c.bankName} · BLZ ${c.fints.blz}`}</p>
                 </div>
                 <span className="cc-tools">
                     <ConnectionSyncButton c={c} syncing={active.length > 0} />
