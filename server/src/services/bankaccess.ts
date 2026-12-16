@@ -1,7 +1,7 @@
 // Bank accesses: connections (shared), logins (per user, sealed with the user key), and taking
 // over accounts. The bank directory is in bankdirectory.ts.
 
-import type { BankConnection, BankConnectionKind, BankLogin, ConnectorAccount, ConnectorAccountCapabilities, ConnectorAccountRef, ConnectorLogin, ConnectorOutcome, FintsBank, Psd2Bank, Psd2Credentials, Psd2Login } from "@mbm/shared";
+import type { BankConnection, BankConnectionKind, BankLogin, ConnectorAccount, ConnectorAccountCapabilities, ConnectorAccountRef, ConnectorLogin, ConnectorOutcome, FintsBank, Psd2Bank, Psd2Credentials, Psd2Login, WebLogin, WebSite } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { AppError, notFound } from "../errors.js";
 import { deleteAccount, isOpen, nextPosition, requireAccount, requireGroup } from "./accounts.js";
@@ -22,8 +22,8 @@ interface ConnectionCommon {
     color: string;
 }
 
-/** A bank access with what its connector's table holds (migration 0039): a FinTS or a PSD2 bank. */
-export type Connection = ConnectionCommon & ({ kind: "fints"; fints: FintsBank } | { kind: "psd2"; psd2: Psd2Bank });
+/** A bank access with what its connector's table holds (migrations 0039, 0052): a FinTS or a PSD2 bank, or an online banking. */
+export type Connection = ConnectionCommon & ({ kind: "fints"; fints: FintsBank } | { kind: "psd2"; psd2: Psd2Bank } | { kind: "web"; web: { site: WebSite } });
 
 /** A row of CONNECTION_SELECT: the columns of the other connector's table are NULL. */
 interface ConnectionRow {
@@ -38,6 +38,7 @@ interface ConnectionRow {
     fints_url: string | null;
     aspsp: string | null;
     country: string | null;
+    site: WebSite | null;
 }
 
 export interface LoginRow {
@@ -58,8 +59,9 @@ export interface LoginRow {
     consent_until: string | null;
 }
 
-const CONNECTION_SELECT = `SELECT c.id, c.name, c.connector, c.bank_name, c.icon, c.color, f.blz, f.bic, f.fints_url, p.aspsp, p.country
-    FROM bank_connections c LEFT JOIN fints_connections f ON f.connection_id = c.id LEFT JOIN psd2_connections p ON p.connection_id = c.id`;
+const CONNECTION_SELECT = `SELECT c.id, c.name, c.connector, c.bank_name, c.icon, c.color, f.blz, f.bic, f.fints_url, p.aspsp, p.country, w.site
+    FROM bank_connections c LEFT JOIN fints_connections f ON f.connection_id = c.id LEFT JOIN psd2_connections p ON p.connection_id = c.id
+    LEFT JOIN web_connections w ON w.connection_id = c.id`;
 
 /** The columns of a LoginRow for a query over bank_logins as `l`. */
 export const LOGIN_COLUMNS = "l.*, (SELECT MAX(bc.valid_until) FROM bank_consents bc WHERE bc.login_id = l.id) AS consent_until";
@@ -86,6 +88,7 @@ function toLogin(db: Db, kind: BankConnectionKind, r: LoginRow): BankLogin {
             fints: { tanMethod: r.tan_method ? { id: r.tan_method, name: r.tan_method_name ?? r.tan_method } : null, tanMedium: r.tan_medium, savePin: r.save_pin === 1 },
         };
     }
+    if (kind === "web") return { ...common, kind };
     return {
         ...common,
         kind,
@@ -106,6 +109,7 @@ function toLogin(db: Db, kind: BankConnectionKind, r: LoginRow): BankLogin {
 function toConnection(r: ConnectionRow): Connection {
     const common = { id: r.id, name: r.name, bankName: r.bank_name, icon: r.icon, color: r.color };
     if (r.connector === "psd2") return { ...common, kind: "psd2", psd2: { aspsp: r.aspsp!, country: r.country! } };
+    if (r.connector === "web") return { ...common, kind: "web", web: { site: r.site! } };
     return { ...common, kind: "fints", fints: { blz: r.blz!, fintsUrl: r.fints_url!, bic: r.bic } };
 }
 
@@ -132,6 +136,7 @@ export function getConnection(db: Db, id: number, userId: number): BankConnectio
         accountCount,
     };
     if (c.kind === "psd2") return { ...common, kind: "psd2", psd2: c.psd2, myLogin: mine ? (toLogin(db, "psd2", mine) as Extract<BankLogin, { kind: "psd2" }>) : null };
+    if (c.kind === "web") return { ...common, kind: "web", web: c.web, myLogin: mine ? (toLogin(db, "web", mine) as Extract<BankLogin, { kind: "web" }>) : null };
     return { ...common, kind: "fints", fints: c.fints, myLogin: mine ? (toLogin(db, "fints", mine) as Extract<BankLogin, { kind: "fints" }>) : null };
 }
 
@@ -165,20 +170,32 @@ function insertConnection(db: Db, connector: BankConnectionKind, name: string, b
 
 /** The connector service that talks to PSD2 banks; FinTS banks have the service "fints". */
 export const PSD2_CONNECTOR = "enablebanking";
+/** The connector service that reads an online banking (web access). */
+export const WEB_CONNECTORS: Record<WebSite, string> = { vwbank: "vwbank" };
 /** The connector service that talks to the bank of an access. */
-export const connectorOf = (c: Pick<Connection, "kind">): string => (c.kind === "psd2" ? PSD2_CONNECTOR : "fints");
+export const connectorOf = (c: Connection): string => (c.kind === "psd2" ? PSD2_CONNECTOR : c.kind === "web" ? WEB_CONNECTORS[c.web.site] : "fints");
 export const isPsd2 = (c: Connection): c is Extract<Connection, { kind: "psd2" }> => c.kind === "psd2";
+export const isWeb = (c: Connection): c is Extract<Connection, { kind: "web" }> => c.kind === "web";
 
-/** The bank of a PSD2 access as the connector needs it; refuses a FinTS access. */
+/** How an access reaches its bank, for messages that refuse a step of another kind. */
+const KIND_TEXT: Record<BankConnectionKind, string> = { fints: "FinTS", psd2: "PSD2 (Enable Banking)", web: "das Online-Banking der Bank (nur Umsätze)" };
+
+/** The bank of a PSD2 access as the connector needs it; refuses another access. */
 export function psd2Bank(c: Connection): Psd2Bank {
-    if (c.kind !== "psd2") throw new AppError("conflict", "not_psd2", "Dieser Bankzugang läuft über FinTS, nicht über PSD2.");
+    if (c.kind !== "psd2") throw new AppError("conflict", "not_psd2", `Dieser Bankzugang läuft über ${KIND_TEXT[c.kind]}, nicht über PSD2.`);
     return c.psd2;
 }
 
-/** The bank of a FinTS access as the connector needs it; refuses a PSD2 access. */
+/** The bank of a FinTS access as the connector needs it; refuses another access. */
 export function fintsBank(c: Connection): { blz: string; url: string } {
-    if (c.kind !== "fints") throw new AppError("conflict", "not_fints", "Dieser Bankzugang läuft über PSD2 (Enable Banking), nicht über FinTS.");
+    if (c.kind !== "fints") throw new AppError("conflict", "not_fints", `Dieser Bankzugang läuft über ${KIND_TEXT[c.kind]}, nicht über FinTS.`);
     return { blz: c.fints.blz, url: c.fints.fintsUrl };
+}
+
+/** The online banking of a web access; refuses another access. */
+export function webSite(c: Connection): WebSite {
+    if (c.kind !== "web") throw new AppError("conflict", "not_web", `Dieser Bankzugang läuft über ${KIND_TEXT[c.kind]}, nicht über das Online-Banking.`);
+    return c.web.site;
 }
 
 /** Creates the PSD2 access, or returns the existing one for the same bank. The only way to a PSD2 access. */
@@ -201,7 +218,7 @@ const psd2Hint = (applicationId: string): string => `App ••••${applicati
  */
 export function setPsd2Login(db: Db, connectionId: number, userId: number, userKey: Buffer, creds: Psd2Credentials): LoginRow {
     const conn = requireConnection(db, connectionId);
-    if (!isPsd2(conn)) throw new AppError("conflict", "not_psd2", "Dieser Bankzugang läuft über FinTS.");
+    psd2Bank(conn);
     let row = findLogin(db, connectionId, userId);
     if (!row) {
         db.prepare("INSERT INTO bank_logins (connection_id, user_id, login_hint, created_at) VALUES (?, ?, ?, ?)").run(connectionId, userId, psd2Hint(creds.applicationId), nowIso());
@@ -234,6 +251,65 @@ export function readPsd2Credentials(row: LoginRow, userKey: Buffer): Psd2Credent
 export function psd2Login(row: LoginRow, userKey: Buffer): Psd2Login {
     const state = readState(row, userKey);
     return { ...readPsd2Credentials(row, userKey), ...(state === undefined ? {} : { state }) };
+}
+
+// ---------- Web access: a bank's online banking, read only ----------
+
+/** The bank behind an online banking, as an access shows it. */
+const WEB_SITES: Record<WebSite, { bankName: string; name: string; icon: string; color: string }> = {
+    vwbank: { bankName: "Volkswagen Bank", name: "VW Bank", icon: "landmark", color: "blue" },
+};
+
+/** Creates the web access, or returns the existing one for the same online banking. The only way to a web access. */
+export function createWebConnection(db: Db, input: { site: WebSite; name?: string; icon?: string; color?: string }): { id: number; created: boolean; bankName: string } {
+    const site = WEB_SITES[input.site];
+    const existing = db.prepare("SELECT connection_id AS id FROM web_connections WHERE site = ?").get(input.site) as { id: number } | undefined;
+    if (existing) return { id: existing.id, created: false, bankName: site.bankName };
+    const id = db.transaction(() => {
+        const id = insertConnection(db, "web", input.name ?? site.name, site.bankName, input.icon ?? site.icon, input.color ?? site.color);
+        db.prepare("INSERT INTO web_connections (connection_id, site) VALUES (?, ?)").run(id, input.site);
+        return id;
+    })();
+    return { id, created: true, bankName: site.bankName };
+}
+
+/**
+ * Sets (or replaces) the user's user name and password of the online banking, sealed. They are
+ * checked at the next fetch: each sign-in needs the approval in the bank's app. Ready if the login
+ * already reaches accounts.
+ */
+export function setWebLogin(db: Db, connectionId: number, userId: number, userKey: Buffer, creds: { userName: string; password: string }): LoginRow {
+    webSite(requireConnection(db, connectionId));
+    let row = findLogin(db, connectionId, userId);
+    if (!row) {
+        db.prepare("INSERT INTO bank_logins (connection_id, user_id, login_hint, created_at) VALUES (?, ?, ?, ?)").run(connectionId, userId, loginHint(creds.userName), nowIso());
+        row = findLogin(db, connectionId, userId)!;
+    }
+    const linked = db.prepare("SELECT 1 FROM bank_login_accounts WHERE login_id = ? LIMIT 1").get(row.id) !== undefined;
+    db.prepare(
+        "UPDATE bank_logins SET login_hint = ?, sealed_credentials = ?, sealed_connector_state = NULL, save_pin = 1, tan_method = NULL, tan_method_name = NULL, tan_medium = NULL, status = ?, last_error = NULL WHERE id = ?",
+    ).run(loginHint(creds.userName), sealForUser(userKey, JSON.stringify({ userName: creds.userName, password: creds.password }), credAad(row.id)), linked ? "ready" : "setup", row.id);
+    return loginById(db, row.id);
+}
+
+/** What the web connector needs for one call: user name, password and the key of the open session. */
+export function webLogin(row: LoginRow, userKey: Buffer): WebLogin {
+    const lost = () => new AppError("conflict", "credentials_lost", "Bitte Benutzername und Passwort für diesen Bankzugang neu eingeben.");
+    if (!row.sealed_credentials) throw lost();
+    let creds: Partial<{ userName: string; password: string }>;
+    try {
+        creds = JSON.parse(openForUser(userKey, row.sealed_credentials, credAad(row.id))) as typeof creds;
+    } catch {
+        throw lost();
+    }
+    if (typeof creds.userName !== "string" || typeof creds.password !== "string") throw lost();
+    const state = readState(row, userKey);
+    return { userName: creds.userName, password: creds.password, ...(state === undefined ? {} : { state }) };
+}
+
+/** Forgets the connector state of a login (a web access: its session ended). */
+export function clearConnectorState(db: Db, loginId: number): void {
+    db.prepare("UPDATE bank_logins SET sealed_connector_state = NULL WHERE id = ?").run(loginId);
 }
 
 /**
@@ -379,7 +455,7 @@ export function connectorLogin(row: LoginRow, userKey: Buffer, pin?: string): Co
 }
 
 /** The connector state of a login; undefined if there is none or it cannot be opened (the connector starts afresh). */
-function readState(row: LoginRow, userKey: Buffer): string | undefined {
+export function readState(row: LoginRow, userKey: Buffer): string | undefined {
     if (!row.sealed_connector_state) return undefined;
     try {
         return openForUser(userKey, row.sealed_connector_state, stateAad(row.id));
@@ -408,12 +484,15 @@ export function takeOutcome<T>(db: Db, loginId: number, userKey: Buffer, out: Ex
 
 /**
  * What a connector error tells about the login of a setup step: a wrong PIN (or, for PSD2, a
- * refused application or key), an ended approval, a refusal of the bank. True when its status changed.
+ * refused application or key; for a web access, a refused user name or password), an ended
+ * approval, a refusal of the bank. True when its status changed.
  */
-export function markLoginAfterError(db: Db, loginId: number, e: { code: string; message: string }, psd2: boolean): boolean {
+const PIN_REFUSED: Record<BankConnectionKind, string> = { fints: "PIN abgelehnt", psd2: "Application-ID oder Schlüssel abgelehnt", web: "Benutzername oder Passwort abgelehnt" };
+
+export function markLoginAfterError(db: Db, loginId: number, e: { code: string; message: string }, kind: BankConnectionKind): boolean {
     switch (e.code) {
         case "pin_wrong":
-            setLoginStatus(db, loginId, "pin_wrong", psd2 ? "Application-ID oder Schlüssel abgelehnt" : "PIN abgelehnt");
+            setLoginStatus(db, loginId, "pin_wrong", PIN_REFUSED[kind]);
             return true;
         case "consent_expired":
             setLoginStatus(db, loginId, "consent_needed", e.message.slice(0, 300));
@@ -526,16 +605,20 @@ export function connectionNameOf(db: Db, accountId: number): string | undefined 
     return (db.prepare("SELECT c.name FROM accounts a JOIN bank_connections c ON c.id = a.connection_id WHERE a.id = ?").get(accountId) as { name: string } | undefined)?.name;
 }
 
-/** The logins of the user a fetch of all can use: with a TAN method, or a PSD2 approval. */
-export function fetchableLogins(db: Db, userId: number): LoginRow[] {
+/**
+ * The logins of the user a fetch of all can use: with a TAN method, a PSD2 approval, or (a web
+ * access) user name and password; those of web accesses only when `web` is true.
+ */
+export function fetchableLogins(db: Db, userId: number, web: boolean): LoginRow[] {
     return db
         .prepare(
             `SELECT ${LOGIN_COLUMNS} FROM bank_logins l JOIN bank_connections c ON c.id = l.connection_id
              WHERE l.user_id = ? AND l.status != 'credentials_lost'
-               AND (l.tan_method IS NOT NULL OR (c.connector = 'psd2' AND EXISTS (SELECT 1 FROM bank_consents bc WHERE bc.login_id = l.id)))
+               AND (l.tan_method IS NOT NULL OR (c.connector = 'psd2' AND EXISTS (SELECT 1 FROM bank_consents bc WHERE bc.login_id = l.id))
+                    OR (? AND c.connector = 'web' AND l.sealed_credentials IS NOT NULL))
              ORDER BY l.id`,
         )
-        .all(userId) as LoginRow[];
+        .all(userId, web ? 1 : 0) as LoginRow[];
 }
 
 /** What a fetch needs of an account of the login; undefined when the login does not have it. */

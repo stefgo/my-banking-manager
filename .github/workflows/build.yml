@@ -3,7 +3,7 @@
 # release.yml alone, on request.
 #
 # Four images: mbm-server, mbm-fints and mbm-enablebanking run as separate containers
-# (compose.split.yaml), mbm-server-full has both connectors inside (compose.yaml).
+# (compose.split.yaml), mbm-server-full has the connectors inside (compose.yaml).
 #
 # FinTS product registration number: only mbm-server-full of a version tag is official. It gets
 # the number from the repository secret FINTS_PRODUCT_ID as a build secret (never a build
@@ -329,6 +329,16 @@ jobs:
                     fi
                     echo "$name: $line"
                   done
+
+            # The VW Bank connector: inside mbm-server-full (its own image comes later).
+            - name: VW Bank connector started
+              run: |
+                  line=$(docker logs mbm-smoke-full 2>&1 | grep -m1 "MBM VW Bank connector" || true)
+                  if [[ "$line" != *"embedded"* ]]; then
+                    echo "::error::mbm-smoke-full: the VW Bank connector does not report 'embedded'"
+                    exit 1
+                  fi
+                  echo "mbm-smoke-full: $line"
 
             - name: Container logs
               if: failure()

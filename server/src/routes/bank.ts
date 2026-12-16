@@ -3,7 +3,7 @@
 
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { routes, type ConnectorAccount, type ConnectorOutcome, type Psd2Credentials } from "@mbm/shared";
+import { routes, type BankConnectionKind, type ConnectorAccount, type ConnectorOutcome, type Psd2Credentials } from "@mbm/shared";
 import { ConnectorCallError } from "../connectors/client.js";
 import type { Db } from "../db/database.js";
 import { connectorHttpError } from "../http/connectorErrors.js";
@@ -28,11 +28,11 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
     // Operations, account lists, TAN method names and approvals between two requests (memory only)
     const sessions = ctx.bankSessions;
 
-    /** Maps a connector error to an answer for the client; a wrong PIN (or key), an ended approval and a refusal mark the login. */
-    const fromConnector = (change: ChangeFn, loginId: number | null, e: unknown, psd2 = false): never => {
+    /** Maps a connector error to an answer for the client; a wrong PIN (or key, or password), an ended approval and a refusal mark the login. */
+    const fromConnector = (change: ChangeFn, loginId: number | null, e: unknown, kind: BankConnectionKind = "fints"): never => {
         if (!(e instanceof ConnectorCallError)) throw e;
-        if (loginId) change((c) => bankCases.loginFailed(c, loginId, e, psd2));
-        throw connectorHttpError(e, psd2);
+        if (loginId) change((c) => bankCases.loginFailed(c, loginId, e, kind));
+        throw connectorHttpError(e, kind);
     };
 
     /** Stores the state of a finished call, or registers the paused operation. */
@@ -85,6 +85,23 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
             await psd2().call("psd2CloseSession", { body: { login: bank.psd2Login(row, key) } });
         } catch {
             // Enable Banking ends it on its own when the approval runs out
+        }
+    };
+
+    /**
+     * Signs a web login out of the online banking once its step is done: the connector holds the
+     * session only for one step or one fetch. Never fails the step; the session also ends on its own.
+     */
+    const closeWebSession = async (db: Db, loginId: number, key: Buffer) => {
+        try {
+            const row = bank.loginById(db, loginId);
+            const conn = bank.requireConnection(db, row.connection_id);
+            if (!bank.isWeb(conn)) return;
+            const state = bank.readState(row, key);
+            bank.clearConnectorState(db, loginId);
+            if (state) await ctx.connectors.get(bank.connectorOf(conn)).call("webClose", { body: { site: conn.web.site, state } });
+        } catch {
+            // the connector ends an unused session after a few minutes
         }
     };
 
@@ -209,12 +226,18 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
             return toOffered(d, conn.id, row.id, list);
         };
         try {
-            const out = bank.isPsd2(conn)
-                ? await psd2().call("psd2Accounts", { body: { bank: bank.psd2Bank(conn), login: bank.psd2Login(row, key) } })
-                : await ctx.connectors.get(bank.connectorOf(conn)).call("accounts", { body: { bank: bank.fintsBank(conn), login: bank.connectorLogin(row, key, body.pin) } });
-            return settle(db, key, session.userId, row.id, bank.connectorOf(conn), out, finish);
+            const client = ctx.connectors.get(bank.connectorOf(conn));
+            const out =
+                conn.kind === "psd2"
+                    ? await client.call("psd2Accounts", { body: { bank: conn.psd2, login: bank.psd2Login(row, key) } })
+                    : conn.kind === "web"
+                      ? await client.call("webAccounts", { body: { site: conn.web.site, login: bank.webLogin(row, key) } })
+                      : await client.call("accounts", { body: { bank: bank.fintsBank(conn), login: bank.connectorLogin(row, key, body.pin) } });
+            const answer = settle(db, key, session.userId, row.id, bank.connectorOf(conn), out, finish);
+            if (answer.status === "done") await closeWebSession(db, row.id, key);
+            return answer;
         } catch (e) {
-            return fromConnector(change, row.id, e, bank.isPsd2(conn));
+            return fromConnector(change, row.id, e, conn.kind);
         }
     });
 
@@ -240,7 +263,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         try {
             return await psd2().call("psd2Banks", { body: { credentials: psd2Credentials(db, session.userId, userKey, body), country: body.country } });
         } catch (e) {
-            return fromConnector(change, null, e, true);
+            return fromConnector(change, null, e, "psd2");
         }
     });
 
@@ -249,7 +272,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         try {
             psd2();
         } catch (e) {
-            fromConnector(change, null, e, true);
+            fromConnector(change, null, e, "psd2");
         }
         const id = change((c) => bankCases.createPsd2Connection(c, body));
         return bank.getConnection(db, id, session.userId);
@@ -265,7 +288,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         try {
             banks = (await psd2().call("psd2Banks", { body: { credentials: creds, country: bank.psd2Bank(conn).country } })).banks;
         } catch (e) {
-            return fromConnector(change, null, e, true);
+            return fromConnector(change, null, e, "psd2");
         }
         const { aspsp, country } = bank.psd2Bank(conn);
         if (!banks.some((b) => b.name === aspsp)) throw new AppError("unprocessable", "not_supported", `Enable Banking bietet „${aspsp}“ (${country}) nicht mehr an.`);
@@ -294,7 +317,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         try {
             url = (await psd2().call("psd2Consent", { body: { bank: bank.psd2Bank(conn), login: bank.readPsd2Credentials(row, userKey()), redirectUrl: target.href, state } })).url;
         } catch (e) {
-            return fromConnector(change, row.id, e, true);
+            return fromConnector(change, row.id, e, "psd2");
         }
         sessions.addConsent(state, { userId: session.userId, loginId: row.id, connectionId: conn.id });
         return { url };
@@ -313,11 +336,37 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
             // With the approvals so far: the new one joins them (several PayPal accounts at one access)
             out = await psd2().call("psd2Session", { body: { bank: bank.psd2Bank(conn), login: bank.psd2Login(row, key), code: body.code } });
         } catch (e) {
-            return fromConnector(change, row.id, e, true);
+            return fromConnector(change, row.id, e, "psd2");
         }
         const answer = out;
         change((c) => bankCases.consentGiven(c, row.id, key, conn.name, answer));
         return { ...bank.getConnection(db, conn.id, session.userId), newAccounts: bank.newAccountCount(db, row.id, out.accounts) };
+    });
+
+    // ---------- Web access: online banking, read only ----------
+
+    handle(app, ctx, routes.createWebConnection, ({ db, session, body, change }) => {
+        // Only with the connector at hand: otherwise the access could never fetch
+        try {
+            ctx.connectors.get(bank.WEB_CONNECTORS[body.site]);
+        } catch (e) {
+            fromConnector(change, null, e, "web");
+        }
+        const id = change((c) => bankCases.createWebConnection(c, body));
+        return bank.getConnection(db, id, session.userId);
+    });
+
+    handle(app, ctx, routes.setWebLogin, ({ db, session, params, body, userKey, change }) => {
+        const key = userKey();
+        const conn = bank.requireConnection(db, params.id);
+        bank.webSite(conn);
+        // Checked at the first fetch: each sign-in asks for the approval in the bank's app
+        const row = change((c) => {
+            bankCases.loginSet(c, conn.name);
+            return bank.setWebLogin(c.db, conn.id, session.userId, key, body);
+        });
+        sessions.dropOffered(row.id);
+        return bank.loginToApi(db, row.id);
     });
 
     // ---------- Fetching ----------
@@ -354,17 +403,25 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         return op;
     };
 
+    /** The kind of access of a login; FinTS if it is gone meanwhile. */
+    const kindOfLogin = (db: Db, loginId: number): BankConnectionKind => {
+        const row = bank.loginById(db, loginId) as bank.LoginRow | undefined;
+        return row ? bank.requireConnection(db, row.connection_id).kind : "fints";
+    };
+
     const advance = async (db: Db, change: ChangeFn, userKey: Buffer, id: string, op: PendingOperation, call: () => Promise<ConnectorOutcome>) => {
         let out: ConnectorOutcome;
         try {
             out = await call();
         } catch (e) {
             sessions.dropOperation(id);
-            return fromConnector(change, op.loginId, e);
+            return fromConnector(change, op.loginId, e, kindOfLogin(db, op.loginId));
         }
         if (out.status === "approval") return { status: "approval" as const, operationId: id, challenge: out.challenge };
         sessions.dropOperation(id);
-        return { status: "done" as const, data: op.finish(db, bank.takeOutcome(db, op.loginId, userKey, out)) };
+        const data = op.finish(db, bank.takeOutcome(db, op.loginId, userKey, out));
+        await closeWebSession(db, op.loginId, userKey);
+        return { status: "done" as const, data };
     };
 
     handle(app, ctx, routes.bankOperation, ({ db, session, params, userKey, change }) => {
