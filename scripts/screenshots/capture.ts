@@ -274,6 +274,18 @@ const SHOTS: Shot[] = [
             await page.getByRole("button", { name: /Bank über PSD2/ }).click();
         },
     },
+    {
+        name: "vwbank-einrichten",
+        route: "/settings?tab=accounts",
+        themes: ["dark"],
+        viewport: { width: 1200, height: 760 },
+        prepare: async (page) => {
+            await page.getByRole("button", { name: "Konto hinzufügen" }).first().click();
+            await page.getByRole("button", { name: /VW Bank \(nur Umsätze\)/ }).click();
+            await page.locator("#ws-user").fill("alex.beispiel");
+            await page.locator("#ws-pass").fill("beispiel-passwort");
+        },
+    },
     { name: "einstellungen-regeln", route: "/settings?tab=rules", themes: ["dark"] },
     {
         name: "einstellungen-regel-bearbeiten",

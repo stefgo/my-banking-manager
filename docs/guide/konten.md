@@ -1,17 +1,19 @@
 # Konten
 
-MBM kennt zwei Arten von Konten: **Bankkonten**, deren Umsätze MBM über FinTS von der Bank holt,
-und **Offline-Konten**, die du selbst führst. Beide legst du unter
-**Einstellungen → Konto hinzufügen** an.
+MBM kennt zwei Arten von Konten: **Bankkonten**, deren Umsätze MBM von der Bank holt (über FinTS,
+über PSD2 oder, bei der VW Bank, über ihr Online-Banking), und **Offline-Konten**, die du selbst
+führst. Beide legst du unter **Einstellungen → Konto hinzufügen** an.
 
-![Konto hinzufügen: Bank (FinTS) oder Offline-Konto](../assets/screenshots/konto-hinzufuegen-dark.png)
+![Konto hinzufügen: Bank (FinTS), Bank über PSD2, VW Bank oder Offline-Konto](../assets/screenshots/konto-hinzufuegen-dark.png)
 
-*Konto hinzufügen: ein Bankzugang über FinTS oder ein Offline-Konto.*
+*Konto hinzufügen: ein Bankzugang über FinTS, über PSD2 oder zur VW Bank, oder ein Offline-Konto.
+Was deine Installation nicht mitbringt, fehlt in der Liste.*
 
 ## Bankzugang einrichten
 
 Für Banken mit FinTS, etwa Sparkassen und Volksbanken: „Konto hinzufügen → Bank (FinTS)“. PayPal
-und andere Banken ohne FinTS richtest du [über PSD2](#bank-über-psd2) ein.
+und andere Banken ohne FinTS richtest du [über PSD2](#bank-über-psd2) ein, Tages- und Festgeld der
+Volkswagen Bank über [„VW Bank (nur Umsätze)“](#vw-bank-nur-umsätze).
 
 1. **Bank** suchen, nach Name, BLZ oder BIC; das Verzeichnis der Bundesbank kennt alle
    deutschen Banken. Dazu die **FinTS-Adresse**: Sie steht im Online-Banking deiner Bank, meist
@@ -34,6 +36,7 @@ ist ein Symbol in einer Spalte: im Kopf der Karte für den ganzen Bankzugang, in
 für dieses Konto und bei „Weitere Konten bei der Bank“ für die **Kontenliste** der Bank
 („Kontenliste abrufen“). Die übrigen Aktionen liegen im Menü „…“ im Kopf der Karte, bei FinTS **PIN
 ändern** und **Neu einrichten …**, bei PSD2 die [Freigaben](#freigabe-erneuern) und die Zugangsdaten,
+bei der VW Bank **Zugangsdaten ändern …**,
 dazu **Eigene Anmeldung entfernen** und **Bankzugang entfernen**. Jedes Konto hat sein eigenes Menü
 „…“. Ein Knopf erscheint nur, wenn etwas zu tun ist, etwa „Anmeldung hinzufügen“ oder „Freigabe
 erneuern“.
@@ -414,6 +417,46 @@ Zahlungen](#herkunft-von-zahlungen)).
     Verknüpfungen. Der Kontostand bleibt. Richte danach die [Regeln für
     PayPal](#abbuchungen-von-girokonto-und-karte) ein und führe sie für die vorhandenen Umsätze aus.
 
+## VW Bank (nur Umsätze)
+
+Die Volkswagen Bank bietet weder FinTS noch PSD2 für ihr Tages- und Festgeld an. MBM liest Salden und
+Umsätze deshalb über ihr **Online-Banking**, so wie du sie dort im Browser siehst. Der Zugang **liest
+nur**: Überweisen, Daueraufträge und Terminüberweisungen gibt es darüber nicht, MBM ruft dort nichts
+dergleichen auf.
+
+![Der Dialog „VW Bank hinzufügen“ mit Benutzername und Passwort](../assets/screenshots/vwbank-einrichten-dark.png)
+
+*Benutzername und Passwort des Online-Bankings; jeder Abruf braucht danach eine Freigabe in der App.*
+
+1. **Konto hinzufügen → VW Bank (nur Umsätze)**.
+2. **Benutzername und Passwort** wie beim Anmelden im Online-Banking der VW Bank. MBM speichert beides
+   verschlüsselt wie eine PIN, nur mit deiner Anmeldung an MBM lesbar. Geprüft wird es im nächsten
+   Schritt.
+3. MBM meldet sich an und holt die **Liste deiner Konten**. Dafür gibst du die Anmeldung **in der App
+   der VW Bank frei**; MBM wartet darauf bis zu fünf Minuten. Danach übernimmst du die Konten wie bei
+   FinTS. Konten, für die du nur eine Vollmacht hast, stehen mit in der Liste.
+
+Jeder Benutzer hinterlegt seine eigenen Zugangsdaten. Lehnt die Bank die Anmeldung ab, steht beim
+Bankzugang „Benutzername oder Passwort abgelehnt“. MBM versucht es dann nicht von selbst noch einmal,
+damit die Bank den Zugang nicht sperrt; **Zugangsdaten ändern** beim Bankzugang oder im Abruf führt zu
+neuen.
+
+**Jeder Abruf braucht eine Freigabe in der App**, auch „Alle abrufen“ unten links: MBM meldet sich
+bei jedem Abruf neu an und behält keine Sitzung. Eine Freigabe reicht für den ganzen Abruf, alle Konten der VW Bank eingeschlossen.
+Danach meldet MBM sich gleich wieder ab. Lässt du die Freigabe verfallen oder lehnst du sie ab, endet
+dieser Abruf mit einem Hinweis; die anderen Banken ruft MBM trotzdem ab.
+
+Was die VW Bank liefert:
+
+- **Umsätze** der letzten 365 Tage, weiter zurück gibt die Bank nichts heraus. Den Verwendungszweck,
+  die Gegenseite mit IBAN und die Ende-zu-Ende-Referenz übernimmt MBM wie bei FinTS; vorgemerkte
+  Umsätze gibt es nicht.
+- **Saldo** aus der Kontenliste, mit dem Tag, für den die Bank ihn nennt.
+
+Ändert die VW Bank ihr Online-Banking so, dass MBM eine Antwort nicht mehr versteht, bricht der Abruf
+ab, ohne etwas zu übernehmen. Die Meldung nennt die Stelle, die nicht passt (Aufruf und Feld, nie einen
+Wert); bis zu einem Update von MBM bleibt der Zugang dann ohne Abruf.
+
 ## Abgleich mit dem Saldo der Bank
 
 Jeder Abruf mit Saldo merkt sich den Saldo der Bank für den Tag. Zwischen zwei solchen Tagen sollten die
@@ -465,6 +508,9 @@ Bei einem PSD2-Zugang gibt es keine TAN: Die Freigabe bei der Bank deckt jeden A
 endet. MBM nennt der Bank dabei die IP-Adresse und den Browser, von dem aus du den Abruf
 startest. So zählt die Bank ihn als von dir ausgelöst; ohne diese Angabe erlauben PSD2-Banken nur
 vier Abrufe am Tag.
+
+Bei der [VW Bank](#vw-bank-nur-umsätze) braucht jeder Abruf eine Freigabe in der App, auch der Abruf
+aller Konten. Der erste Abruf eines Kontos reicht dort 365 Tage zurück.
 
 Solange ein Abruf läuft, dreht sich in der Kontenliste ein Symbol neben jedem Konto, das gerade
 aktualisiert wird. Liegt das Konto in einer zugeklappten Gruppe, steht das Symbol an der Gruppe.

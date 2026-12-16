@@ -778,7 +778,7 @@ export class TransferManager {
                 return { status: "rejected", message: `Die Bank hat abgelehnt: ${bankText}` };
             case "pin_wrong":
                 try {
-                    bank.markLoginAfterError(this.deps.vault.database, run.loginId, e, false);
+                    bank.markLoginAfterError(this.deps.vault.database, run.loginId, e, "fints");
                     this.deps.notify.changed("connections");
                 } catch {
                     // locked meanwhile

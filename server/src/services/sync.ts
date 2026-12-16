@@ -6,10 +6,13 @@
 // for the orders alone fetches them. Progress goes to the user's
 // clients as a "sync" event. The user key and a PIN that is not stored live in memory only,
 // for as long as the run does. PSD2 logins (Enable Banking) fetch the same way over their own
-// connector routes, with the user's browser named to the bank (PSU), and without approvals.
+// connector routes, with the user's browser named to the bank (PSU), and without approvals. Web
+// logins (a bank's online banking, read only) too, over theirs: the first call signs in with an
+// approval in the bank's app, the connector holds the session for the run, and the run signs out
+// at its end.
 
 import { randomUUID } from "node:crypto";
-import { ConnectorTransaction, type ConnectorAccount, type ConnectorAccountRef, type ConnectorBalance, type ConnectorLogin, type ConnectorOutcome, type ConnectorScheduledTransfer, type ConnectorStandingOrder, type SyncRun } from "@mbm/shared";
+import { ConnectorTransaction, type BankConnectionKind, type ConnectorAccount, type ConnectorAccountRef, type ConnectorBalance, type ConnectorLogin, type ConnectorOutcome, type ConnectorScheduledTransfer, type ConnectorStandingOrder, type SyncRun, type WebSite } from "@mbm/shared";
 import { ConnectorCallError, type ConnectorClient, type ConnectorRegistry } from "../connectors/client.js";
 import { bankCodeText, Cancelled, Expired, pollDecoupled, sleep, UserWait, WAIT_MS } from "../connectors/operations.js";
 import type { Db } from "../db/database.js";
@@ -56,6 +59,8 @@ interface Run {
     operationId: string | null;
     /** PSD2: the browser of the user who started the run, so the bank counts the fetch as attended. */
     psu: { ipAddress: string; userAgent: string } | undefined;
+    /** Web access: the online banking, to sign out at the end of the run. */
+    site: WebSite | undefined;
 }
 
 /** Days a fetch reaches back before its starting point: banks book some payments late. */
@@ -130,6 +135,7 @@ export class SyncManager {
                 wait: new UserWait<Outcome, "tan">(),
                 operationId: null,
                 psu: req.psu,
+                site: conn.kind === "web" ? conn.web.site : undefined,
             };
             this.runs.set(run.api.id, run);
             void this.execute(run);
@@ -186,11 +192,11 @@ export class SyncManager {
         return this.deps.connectors.get(run.connector);
     }
 
-    private isPsd2(run: Run): boolean {
+    private kindOf(run: Run): BankConnectionKind {
         try {
-            return bank.isPsd2(bank.requireConnection(this.deps.vault.database, run.api.connectionId));
+            return bank.requireConnection(this.deps.vault.database, run.api.connectionId).kind;
         } catch {
-            return false;
+            return "fints";
         }
     }
 
@@ -198,8 +204,17 @@ export class SyncManager {
         this.deps.notify.toUser(run.userId, { type: "sync", runs: this.list(run.userId) });
     }
 
-    /** Which logins and accounts a request covers, without closed accounts; refuses a closed account and one without an own login. */
-    private targets(db: Db, userId: number, req: { accountId?: number; connectionId?: number; groupId?: number; accountIds?: number[] }): { login: bank.LoginRow; accountIds: number[] }[] {
+    /**
+     * Which logins and accounts a request covers, without closed accounts; refuses a closed account
+     * and one without an own login. Web accesses have no orders: a run for the orders alone leaves
+     * them out.
+     */
+    private targets(db: Db, userId: number, req: { accountId?: number; connectionId?: number; groupId?: number; accountIds?: number[]; ordersOnly?: boolean }): { login: bank.LoginRow; accountIds: number[] }[] {
+        const all = this.loginTargets(db, userId, req);
+        return req.ordersOnly ? all.filter((t) => !bank.isWeb(bank.requireConnection(db, t.login.connection_id))) : all;
+    }
+
+    private loginTargets(db: Db, userId: number, req: { accountId?: number; connectionId?: number; groupId?: number; accountIds?: number[]; ordersOnly?: boolean }): { login: bank.LoginRow; accountIds: number[] }[] {
         if (req.accountId !== undefined) {
             const row = bank.loginOfAccount(db, req.accountId, userId);
             if (!row) {
@@ -210,7 +225,7 @@ export class SyncManager {
             if (!isOpen(db, req.accountId)) throw accountClosed("Aufgelöste Konten werden nicht abgerufen.");
             return [{ login: row, accountIds: [req.accountId] }];
         }
-        const logins = req.connectionId !== undefined ? [bank.requireLogin(db, req.connectionId, userId)] : bank.fetchableLogins(db, userId);
+        const logins = req.connectionId !== undefined ? [bank.requireLogin(db, req.connectionId, userId)] : bank.fetchableLogins(db, userId, req.ordersOnly !== true);
         // A group or a list narrows each login to its accounts in it; bank accounts without an own login stay out
         let inGroup: (id: number) => boolean = () => true;
         if (req.groupId !== undefined && req.connectionId === undefined) {
@@ -229,10 +244,11 @@ export class SyncManager {
         try {
             await this.fetch(run);
         } catch (e) {
-            failed = e instanceof Cancelled || run.cancelled ? { code: "cancelled", message: "Abgebrochen." } : errorOf(e, this.isPsd2(run));
+            failed = e instanceof Cancelled || run.cancelled ? { code: "cancelled", message: "Abgebrochen." } : errorOf(e, this.kindOf(run));
             // Nobody gave the TAN in time: end the operation (and its dialog) at the connector
             if (e instanceof Expired && run.operationId) await this.client(run).call("cancelOperation", { id: run.operationId }).catch(() => undefined);
         }
+        await this.closeWeb(run);
         run.key.fill(0);
         run.pin = undefined;
         run.psu = undefined;
@@ -258,28 +274,37 @@ export class SyncManager {
         const db = () => this.deps.vault.database;
         const conn = bank.requireConnection(db(), run.api.connectionId);
         const client = this.deps.connectors.get(bank.connectorOf(conn));
-        const psd2 = bank.isPsd2(conn);
+        const kind = conn.kind;
+        const psd2 = kind === "psd2";
         if (psd2) {
             // An approval past its end: no need to ask Enable Banking
             const until = bank.loginById(db(), run.loginId).consent_until;
             if (!until || Date.parse(until) <= this.deps.clock.now()) throw new AppError("conflict", "consent_expired", `Die Freigabe bei ${conn.name} ist abgelaufen. Bitte neu freigeben.`);
         }
-        const bankRef = psd2 ? bank.psd2Bank(conn) : bank.fintsBank(conn);
-        const login = (): ConnectorLogin | ReturnType<typeof bank.psd2Login> => {
+        const login = (): ConnectorLogin | ReturnType<typeof bank.psd2Login> | ReturnType<typeof bank.webLogin> => {
             const row = bank.loginById(db(), run.loginId);
-            if (psd2) return bank.psd2Login(row, run.key);
+            if (kind === "psd2") return bank.psd2Login(row, run.key);
+            if (kind === "web") return bank.webLogin(row, run.key);
             if (row.save_pin === 0 && !run.pin) throw new AppError("conflict", "pin_required", "Bitte die PIN eingeben.");
             return bank.connectorLogin(row, run.key, run.pin);
         };
-        /** PSD2 has its own routes for the same data, and no card or order routes. */
-        const PSD2_ROUTE = { accounts: "psd2Accounts", balances: "psd2Balances", transactions: "psd2Transactions" } as const;
+        /** PSD2 and web accesses have their own routes for the same data, and no card or order routes. */
+        const OWN_ROUTES = {
+            psd2: { accounts: "psd2Accounts", balances: "psd2Balances", transactions: "psd2Transactions" },
+            web: { accounts: "webAccounts", balances: "webBalances", transactions: "webTransactions" },
+        } as const;
+        const routes = kind === "fints" ? null : OWN_ROUTES[kind];
+        const head = (): object =>
+            conn.kind === "web"
+                ? { site: conn.web.site, login: login() }
+                : { bank: conn.kind === "psd2" ? conn.psd2 : bank.fintsBank(conn), login: login(), ...(psd2 && run.psu ? { psu: run.psu } : {}) };
 
         /** One connector call; waits through approvals; stores the state it returns. */
         const call: Call = async <T>(route: Route, extra: object): Promise<T> => {
             if (run.cancelled) throw new Cancelled();
-            if (psd2 && !(route in PSD2_ROUTE)) throw new AppError("bank", "connector_error", "Über PSD2 gibt es diesen Abruf nicht.");
-            const target = psd2 ? PSD2_ROUTE[route as keyof typeof PSD2_ROUTE] : route;
-            const body = { bank: bankRef, login: login(), ...(psd2 && run.psu ? { psu: run.psu } : {}), ...extra };
+            if (routes && !(route in routes)) throw new AppError("bank", "connector_error", psd2 ? "Über PSD2 gibt es diesen Abruf nicht." : "Über das Online-Banking gibt es diesen Abruf nicht.");
+            const target = routes ? routes[route as keyof typeof routes] : route;
+            const body = { ...head(), ...extra };
             let out = (await client.call(target, { body: body as never })) as Outcome;
             while (out.status === "approval") out = await this.approval(run, client, out);
             return bank.takeOutcome(db(), run.loginId, run.key, out) as T;
@@ -432,19 +457,37 @@ export class SyncManager {
         return next;
     }
 
+    /**
+     * Web access: signs out of the online banking at the end of the run, and forgets the key of the
+     * session. Never fails the run; the connector also ends an unused session on its own.
+     */
+    private async closeWeb(run: Run): Promise<void> {
+        if (!run.site) return;
+        try {
+            const db = this.deps.vault.database;
+            const state = bank.readState(bank.loginById(db, run.loginId), run.key);
+            bank.clearConnectorState(db, run.loginId);
+            if (state) await this.client(run).call("webClose", { body: { site: run.site, state } });
+        } catch {
+            // locked meanwhile, or the connector is gone: the session runs out at the bank
+        }
+    }
+
     private prune(): void {
         const limit = this.deps.clock.now() - KEEP_FINISHED_MS;
         for (const [id, r] of this.runs) if (r.api.finishedAt && Date.parse(r.api.finishedAt) < limit) this.runs.delete(id);
     }
 }
 
-function errorOf(e: unknown, psd2 = false): { code: string; message: string } {
+function errorOf(e: unknown, kind: BankConnectionKind = "fints"): { code: string; message: string } {
     if (e instanceof AppError) return { code: e.code, message: e.message };
     if (e instanceof Expired) return { code: "expired", message: "Die Freigabe ist abgelaufen: Es kam keine TAN." };
     if (e instanceof ConnectorCallError) {
         const codes = bankCodeText(e);
         const bankText = codes ? ` (${codes})` : "";
-        if (e.code === "pin_wrong") return { code: "pin_wrong", message: psd2 ? e.message : `Die Bank hat die PIN abgelehnt oder den Zugang gesperrt${bankText}.` };
+        if (e.code === "pin_wrong") return { code: "pin_wrong", message: kind === "fints" ? `Die Bank hat die PIN abgelehnt oder den Zugang gesperrt${bankText}.` : e.message };
+        // The call and the field the connector did not know, never a value
+        if (e.code === "site_changed") return { code: e.code, message: `${e.message}${bankText}` };
         if (e.code === "operation_unknown") return { code: "expired", message: "Die Freigabe ist abgelaufen." };
         return { code: e.code, message: e.message };
     }

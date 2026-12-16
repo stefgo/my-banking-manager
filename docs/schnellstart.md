@@ -24,8 +24,8 @@ Dann:
 docker compose pull && docker compose up -d
 ```
 
-Der Container enthält Server, Web-Client und beide Konnektoren (FinTS und PSD2 über Enable
-Banking) und hört auf Port `3040`. Die Daten
+Der Container enthält Server, Web-Client und alle Konnektoren (FinTS, PSD2 über Enable Banking und
+die VW Bank) und hört auf Port `3040`. Die Daten
 liegen im Volume `mbm-data`.
 
 !!! tip "Hinter dem Reverse Proxy"
@@ -34,8 +34,8 @@ liegen im Volume `mbm-data`.
     kein `Secure`. Mehr unter [Konfiguration](konfiguration.md#hinter-dem-reverse-proxy).
 
 ??? note "Getrennte Container statt einem"
-    `compose.split.yaml` startet Server (`mbm-server`), FinTS-Konnektor (`mbm-fints`) und
-    Enable-Banking-Konnektor (`mbm-enablebanking`) getrennt. Die Konnektoren haben dann keinen Port
+    `compose.split.yaml` startet Server (`mbm-server`), FinTS-Konnektor (`mbm-fints`),
+    Enable-Banking-Konnektor (`mbm-enablebanking`) und VW-Bank-Konnektor (`mbm-vwbank`) getrennt. Die Konnektoren haben dann keinen Port
     und kein Datenvolume und sprechen nur über einen Unix-Socket mit dem Server. **`mbm-fints` enthält keine FinTS-Produkt-ID:** Du brauchst eine eigene, siehe
     [Konfiguration](konfiguration.md#fints-produkt-id).
 

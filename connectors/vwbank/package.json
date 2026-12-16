@@ -1,0 +1,35 @@
+{
+  "name": "@mbm/connector-vwbank",
+  "version": "0.12.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "MBM VW Bank connector: read-only balances and bookings through the bank's online banking",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./embedded": {
+      "development": "./src/embedded.ts",
+      "types": "./dist/embedded.d.ts",
+      "default": "./dist/embedded.js"
+    },
+    "./testing": {
+      "development": "./src/testing/index.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit --customConditions development",
+    "dev": "MBM_VWBANK_SOCKET=${MBM_VWBANK_SOCKET:-../../.run/vwbank.sock} tsx watch --conditions=development src/index.ts",
+    "start": "node dist/index.js",
+    "probe": "tsx --conditions=development src/tools/vwbank-probe.ts"
+  },
+  "dependencies": {
+    "@mbm/shared": "*",
+    "fastify": "^5.12.8",
+    "zod": "^4.6.7"
+  }
+}

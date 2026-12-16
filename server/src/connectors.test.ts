@@ -58,9 +58,9 @@ describe("embedded connector calls", () => {
         await registry.close();
     });
 
-    it("only for the FinTS and the Enable Banking connector", async () => {
+    it("only for the FinTS, the Enable Banking and the VW Bank connector", async () => {
         const registry = new ConnectorRegistry({ connectors: { other: { embedded: true } } });
-        await expect(registry.start({ info: () => undefined })).rejects.toThrow("Only the FinTS and the Enable Banking connector can be embedded");
+        await expect(registry.start({ info: () => undefined })).rejects.toThrow("Only the FinTS, the Enable Banking and the VW Bank connector can be embedded");
     });
 
     it("embed the Enable Banking connector next to FinTS", async () => {
@@ -100,6 +100,15 @@ describe("connector configuration", () => {
         writeFileSync(file, "connectors:\n  fints:\n    socket: /run/mbm/fints.sock\n  enablebanking:\n    embedded: true\n");
         expect(loadConfig({ MBM_CONFIG: file, MBM_ENABLEBANKING_EMBEDDED: "0", MBM_FINTS_EMBEDDED: "0" }, cwd).connectors).toEqual({ fints: { socket: "/run/mbm/fints.sock" } });
         expect(() => loadConfig({ MBM_ENABLEBANKING_EMBEDDED: "1", MBM_ENABLEBANKING_SOCKET: "/x.sock" }, cwd)).toThrow("Enable Banking connector is either embedded or on its socket");
+    });
+
+    it("takes the VW Bank connector from the environment, and lets it be switched off", () => {
+        expect(loadConfig({ MBM_VWBANK_SOCKET: "/run/mbm/vwbank.sock" }, cwd).connectors).toEqual({ vwbank: { socket: "/run/mbm/vwbank.sock" } });
+        expect(loadConfig({ MBM_VWBANK_EMBEDDED: "1" }, cwd).connectors).toEqual({ vwbank: { embedded: true } });
+        const file = path.join(cwd, "vw.yaml");
+        writeFileSync(file, "connectors:\n  vwbank:\n    embedded: true\n");
+        expect(loadConfig({ MBM_CONFIG: file, MBM_VWBANK_EMBEDDED: "0" }, cwd).connectors).toEqual({});
+        expect(() => loadConfig({ MBM_VWBANK_EMBEDDED: "1", MBM_VWBANK_SOCKET: "/x.sock" }, cwd)).toThrow("VW Bank connector is either embedded or on its socket");
     });
 
     it("refuses both at once", () => {

@@ -46,6 +46,7 @@ import { unusedColumns } from "./0048-unused-columns.js";
 import { fundingExternal } from "./0049-funding-external.js";
 import { fundingConfirmed } from "./0050-funding-confirmed.js";
 import { categoryFlow } from "./0051-category-flow.js";
+import { webConnections } from "./0052-web-connections.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -2313,5 +2314,52 @@ describe("0051-category-flow", () => {
     it("takes only sign, income, expense and none", () => {
         for (const flow of ["sign", "income", "expense", "none"]) expect(() => db.prepare("UPDATE categories SET flow = ? WHERE id = 1").run(flow)).not.toThrow();
         expect(() => db.exec("UPDATE categories SET flow = 'other' WHERE id = 1")).toThrow();
+    });
+});
+
+describe("0052-web-connections", () => {
+    let db: Database.Database;
+
+    beforeEach(() => {
+        db = before(webConnections);
+        db.exec(`
+            INSERT INTO users (id, name, created_at) VALUES (1, 'Anna', '${T0}');
+            INSERT INTO bank_connections (id, name, connector, bank_name, icon, color, created_at) VALUES
+                (1, 'Sparkasse', 'fints', 'Beispielbank', 'landmark', 'red', '${T0}'),
+                (2, 'PayPal', 'psd2', 'PayPal', 'wallet', 'blue', '${T0}'),
+                (4, 'Weg', 'fints', 'Weg', 'landmark', 'red', '${T0}');
+            DELETE FROM bank_connections WHERE id = 4;
+            INSERT INTO fints_connections (connection_id, blz, fints_url, bic) VALUES (1, '12030000', 'https://fints.example.invalid/', NULL);
+            INSERT INTO psd2_connections (connection_id, aspsp, country) VALUES (2, 'PayPal', 'DE');
+            INSERT INTO bank_logins (id, connection_id, user_id, login_hint, status, created_at) VALUES (1, 1, 1, '••••1234', 'ready', '${T0}');
+            INSERT INTO accounts (id, connection_id, external_id, kind, name, icon, color, position, created_at) VALUES (1, 2, 'P', 'giro', 'PayPal', 'wallet', 'blue', 0, '${T0}');
+        `);
+        applyMigration(db, webConnections);
+    });
+    afterEach(() => db.close());
+
+    it("keeps every access, id and link and takes 'web' with its site", () => {
+        expect(db.prepare("SELECT id, connector FROM bank_connections ORDER BY id").all()).toEqual([
+            { id: 1, connector: "fints" },
+            { id: 2, connector: "psd2" },
+        ]);
+        expect(db.pragma("foreign_key_check")).toEqual([]);
+        const id = db.prepare("INSERT INTO bank_connections (name, connector, bank_name, icon, color, created_at) VALUES ('VW Bank', 'web', 'Volkswagen Bank', 'x', 'x', ?)").run(T0).lastInsertRowid;
+        expect(id).toBe(5);
+        db.prepare("INSERT INTO web_connections (connection_id, site) VALUES (?, 'vwbank')").run(id);
+        expect(() => db.prepare("INSERT INTO web_connections (connection_id, site) VALUES (1, 'vwbank')").run()).toThrow(/UNIQUE/);
+        expect(() => db.prepare("INSERT INTO web_connections (connection_id, site) VALUES (1, '')").run()).toThrow(/CHECK/);
+    });
+
+    it("refuses another kind and lets the site, logins and accounts go with their access", () => {
+        expect(() => db.exec(`INSERT INTO bank_connections (name, connector, bank_name, icon, color, created_at) VALUES ('X', 'vwbank', 'X', 'x', 'x', '${T0}')`)).toThrow(/CHECK/);
+        db.exec(`
+            INSERT INTO bank_connections (id, name, connector, bank_name, icon, color, created_at) VALUES (6, 'VW Bank', 'web', 'Volkswagen Bank', 'x', 'x', '${T0}');
+            INSERT INTO web_connections (connection_id, site) VALUES (6, 'vwbank');
+            INSERT INTO bank_logins (id, connection_id, user_id, login_hint, status, created_at) VALUES (2, 6, 1, '••••anna', 'setup', '${T0}');
+            DELETE FROM bank_connections WHERE id = 6;
+        `);
+        expect(db.prepare("SELECT (SELECT count(*) FROM web_connections) AS site, (SELECT count(*) FROM bank_logins WHERE connection_id = 6) AS logins").get()).toEqual({ site: 0, logins: 0 });
+        expect(db.prepare("SELECT count(*) AS n FROM bank_logins WHERE connection_id = 1").get()).toEqual({ n: 1 });
     });
 });

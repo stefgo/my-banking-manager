@@ -26,12 +26,18 @@ const STATUS_TEXT: Record<BankLogin["status"], string> = {
     error: "Letzter Abruf fehlgeschlagen",
     consent_needed: "Freigabe bei der Bank nötig",
 };
-/** PSD2 logins have an application instead of login name and PIN. */
-const PSD2_STATUS_TEXT: Partial<Record<BankLogin["status"], string>> = {
-    credentials_lost: "Application-ID und Schlüssel bitte neu eingeben",
-    pin_wrong: "Application-ID oder Schlüssel abgelehnt",
+/** PSD2 logins have an application, web logins user name and password instead of login name and PIN. */
+const KIND_STATUS_TEXT: Partial<Record<BankConnection["kind"], Partial<Record<BankLogin["status"], string>>>> = {
+    psd2: {
+        credentials_lost: "Application-ID und Schlüssel bitte neu eingeben",
+        pin_wrong: "Application-ID oder Schlüssel abgelehnt",
+    },
+    web: {
+        credentials_lost: "Benutzername und Passwort bitte neu eingeben",
+        pin_wrong: "Benutzername oder Passwort abgelehnt",
+    },
 };
-const statusText = (s: BankLogin["status"], kind: BankConnection["kind"]): string => (kind === "psd2" ? PSD2_STATUS_TEXT[s] : undefined) ?? STATUS_TEXT[s];
+const statusText = (s: BankLogin["status"], kind: BankConnection["kind"]): string => KIND_STATUS_TEXT[kind]?.[s] ?? STATUS_TEXT[s];
 
 const dotClass = (s: BankLogin["status"] | null) => (s === "ready" ? "dot" : s === null ? "dot off" : "dot attn");
 
@@ -59,7 +65,7 @@ export function BankStatusRows() {
                 <span className="dot off" />
                 <span className="fs-main">
                     <b>Bankzugänge</b>
-                    <small>Noch keiner eingerichtet. „Konto hinzufügen → Bank (FinTS)“ oder „Bank über PSD2“ richtet einen ein.</small>
+                    <small>Noch keiner eingerichtet. „Konto hinzufügen → Bank (FinTS)“, „Bank über PSD2“ oder „VW Bank“ richtet einen ein.</small>
                 </span>
                 <span className="fs-state">–</span>
                 <span />
@@ -181,7 +187,7 @@ function BankCard({ c }: { c: BankConnection }) {
     // Every kind of fetching is a visible icon next to what it fetches (the access in the head, each account, the
     // account list), in one column; the rarer actions sit in the "…" menu of the head (own login and the access)
     // and of each account, in the column after it. A button shows only where something is to do.
-    const own = psd2 ? psd2LoginActions(c, !!consent?.attn) : fintsLoginActions(c, () => setPinOpen(!pinOpen));
+    const own = psd2 ? psd2LoginActions(c, !!consent?.attn) : c.kind === "web" ? webLoginActions(c) : fintsLoginActions(c, () => setPinOpen(!pinOpen));
     own.menu.push(
         ...(own.menu.length ? [{ separator: true }] : []),
         ...(login ? [{ label: "Eigene Anmeldung entfernen", icon: Trash2, danger: true, run: removeLogin }] : []),
@@ -194,7 +200,7 @@ function BankCard({ c }: { c: BankConnection }) {
                 <span className="acc-ic"><Sym name={c.icon} size={20} /></span>
                 <div className="min-w-0">
                     <h3>{c.name}</h3>
-                    <p className="muted small">{c.kind === "psd2" ? `${c.bankName} · PSD2 über Enable Banking` : `${c.bankName} · BLZ ${c.fints.blz}`}</p>
+                    <p className="muted small">{c.kind === "psd2" ? `${c.bankName} · PSD2 über Enable Banking` : c.kind === "web" ? `${c.bankName} · Online-Banking, nur Umsätze` : `${c.bankName} · BLZ ${c.fints.blz}`}</p>
                 </div>
                 <span className="cc-tools">
                     <ConnectionSyncButton c={c} syncing={active.length > 0} />
@@ -308,6 +314,25 @@ function psd2LoginActions(c: BankConnection, attn: boolean): LoginActions {
             { label: "Freigabe erneuern …", icon: ShieldCheck, run: renewIt },
             { label: "Zugangsdaten ändern …", icon: KeyRound, run: () => ui.open({ kind: "psd2Setup", connectionId: c.id, mode: "credentials" }) },
         ],
+    };
+}
+
+/**
+ * What the own login at a web access (VW Bank, read only) offers: user name and password, taking
+ * over accounts (with the approval in the bank's app), then changing user name and password.
+ */
+function webLoginActions(c: BankConnection): LoginActions {
+    const login = c.myLogin;
+    const credentials = () => ui.open({ kind: "webSetup", connectionId: c.id });
+    if (!login || login.status === "credentials_lost") {
+        return { cta: <button className="btn btn-sm" onClick={credentials}>{login ? "Zugangsdaten eingeben" : "Anmeldung hinzufügen"}</button>, menu: [] };
+    }
+    if (login.status === "setup") {
+        return { cta: <button className="btn btn-sm" onClick={() => ui.open({ kind: "bankSetup", connectionId: c.id, start: "accounts" })}>Konten übernehmen</button>, menu: [{ label: "Zugangsdaten ändern …", icon: KeyRound, run: credentials }] };
+    }
+    return {
+        cta: login.status === "pin_wrong" ? <button className="btn btn-sm" onClick={credentials}>Zugangsdaten ändern</button> : null,
+        menu: [{ label: "Zugangsdaten ändern …", icon: KeyRound, run: credentials }],
     };
 }
 

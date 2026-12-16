@@ -26,6 +26,8 @@ export type Dialog =
     | { kind: "bankSetup"; connectionId?: number; start?: "accounts" }
     /** PSD2 through Enable Banking: new access, own login at an access, new approval, or new application. */
     | { kind: "psd2Setup"; connectionId?: number; mode?: "consent" | "credentials" | "add" }
+    /** VW Bank (web access, read only): user name and password; without `connectionId` the access is added. */
+    | { kind: "webSetup"; connectionId?: number }
     | { kind: "detachAccount"; accountId: number }
     | { kind: "paypalRules"; accountId: number }
     | { kind: "closeAccount"; accountId: number }

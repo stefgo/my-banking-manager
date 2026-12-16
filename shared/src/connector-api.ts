@@ -47,6 +47,10 @@ export const connectorRoutes = {
     psd2Accounts: r({ method: "POST", path: "/v1/psd2/accounts", summary: "PSD2: accounts of the approval", body: C.Psd2Request, response: C.outcome(C.AccountsData) }),
     psd2Balances: r({ method: "POST", path: "/v1/psd2/balances", summary: "PSD2: balances of accounts", body: C.Psd2BalancesRequest, response: C.outcome(C.BalancesData) }),
     psd2Transactions: r({ method: "POST", path: "/v1/psd2/transactions", summary: "PSD2: booked and pending transactions of an account; without a start date as far back as the bank allows", body: C.Psd2TransactionsRequest, response: C.outcome(C.Psd2TransactionsData) }),
+    webAccounts: r({ method: "POST", path: "/v1/web/accounts", summary: "Web access, read only: accounts of the online banking; the first call of a run asks for the approval in the bank's app", body: C.WebRequest, response: C.outcome(C.AccountsData) }),
+    webBalances: r({ method: "POST", path: "/v1/web/balances", summary: "Web access, read only: balances of accounts", body: C.WebBalancesRequest, response: C.outcome(C.BalancesData) }),
+    webTransactions: r({ method: "POST", path: "/v1/web/transactions", summary: "Web access, read only: booked transactions of an account; without a start date as far back as the bank allows", body: C.WebTransactionsRequest, response: C.outcome(C.TransactionsData) }),
+    webClose: r({ method: "POST", path: "/v1/web/close", summary: "Web access: sign out of the online banking at the end of a run", body: C.WebCloseRequest, response: Ok }),
 } as const;
 
 export type ConnectorRoutes = typeof connectorRoutes;

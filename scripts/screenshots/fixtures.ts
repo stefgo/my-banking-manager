@@ -185,11 +185,31 @@ export const connections: BankConnection[] = [
         otherLogins: [],
         accountCount: 1,
     },
+    {
+        id: 3,
+        kind: "web",
+        name: "VW Bank",
+        bankName: "Volkswagen Bank",
+        web: { site: "vwbank" },
+        icon: "car",
+        color: "indigo",
+        myLogin: {
+            id: 3,
+            loginHint: "••••piel",
+            status: "ready",
+            lastSyncAt: LAST_SYNC,
+            lastError: null,
+            kind: "web",
+        },
+        otherLogins: [],
+        accountCount: 1,
+    },
 ];
 
 export const connectorStatus = [
     { name: "fints", embedded: true, reachable: true, version: null as string | null, productConfigured: true },
     { name: "enablebanking", embedded: true, reachable: true, version: null as string | null, productConfigured: true },
+    { name: "vwbank", embedded: true, reachable: true, version: null as string | null, productConfigured: true },
 ];
 
 /** „Einstellungen → Versionen“; server and connectors get the version of the package. */

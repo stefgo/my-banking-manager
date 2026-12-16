@@ -160,17 +160,17 @@ Protokoll: wer wann was getan hat. Bleibt lesbar, wenn Benutzer oder Gerät gel�
 
 ### Bankzugänge
 
-Ein Bankzugang (bank_connections) ist die Bank selbst und wird von allen Benutzern geteilt. Was nur ein Konnektor kennt, steht in dessen Tabelle: fints_connections oder psd2_connections. Jeder Benutzer hat am Zugang höchstens eine eigene Anmeldung (bank_logins) mit eigenen, versiegelten Zugangsdaten. bank_login_accounts hält fest, welche Anmeldung welches Konto erreicht und was sie dort darf; bank_consents die Zustimmungen bei PSD2.
+Ein Bankzugang (bank_connections) ist die Bank selbst und wird von allen Benutzern geteilt. Was nur ein Konnektor kennt, steht in dessen Tabelle: fints_connections, psd2_connections oder web_connections. Jeder Benutzer hat am Zugang höchstens eine eigene Anmeldung (bank_logins) mit eigenen, versiegelten Zugangsdaten. bank_login_accounts hält fest, welche Anmeldung welches Konto erreicht und was sie dort darf; bank_consents die Zustimmungen bei PSD2.
 
 #### `bank_connections`
 
-Eine Bank, über FinTS oder über PSD2 bei Enable Banking. Jeder Zugang hat genau eine Zeile in der Tabelle seines Konnektors. Das sichern `createConnection` und `createPsd2Connection` in `server/src/services/bankaccess.ts`: Nur sie legen Zugänge an, Haupt- und Untertabelle in einer Transaktion. Bis 0039 standen Bankleitzahl, FinTS-Adresse, BIC, ASPSP und Land hier, jeweils leer beim anderen Konnektor.
+Eine Bank, über FinTS, über PSD2 bei Enable Banking oder über ihr Online-Banking (nur lesend). Jeder Zugang hat genau eine Zeile in der Tabelle seines Konnektors. Das sichern `createConnection`, `createPsd2Connection` und `createWebConnection` in `server/src/services/bankaccess.ts`: Nur sie legen Zugänge an, Haupt- und Untertabelle in einer Transaktion. Bis 0039 standen Bankleitzahl, FinTS-Adresse, BIC, ASPSP und Land hier, jeweils leer beim anderen Konnektor.
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
 | `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `name` | TEXT | `NOT NULL` | Anzeigename des Zugangs. |
-| `connector` | TEXT | `NOT NULL` `CHECK fints / psd2` | Art des Zugangs: FinTS oder PSD2 (über den Konnektor `enablebanking`). Bis *0046* hieß PSD2 hier `enablebanking`. |
+| `connector` | TEXT | `NOT NULL` `CHECK fints / psd2 / web` | Art des Zugangs: FinTS, PSD2 (über den Konnektor `enablebanking`) oder Online-Banking (`web`, *seit 0052*; der Konnektor folgt aus `web_connections.site`). Bis *0046* hieß PSD2 hier `enablebanking`. |
 | `bank_name` | TEXT | `NOT NULL` | Name der Bank. |
 | `icon` | TEXT | `NOT NULL` | Symbolname. |
 | `color` | TEXT | `NOT NULL` | Farbname. |
@@ -205,6 +205,15 @@ Was ein PSD2-Zugang über Enable Banking braucht, *seit 0039*. Eine Zeile je Zug
 
 - UNIQUE (aspsp, country): ein Zugang je Bank
 
+#### `web_connections`
+
+Was ein Zugang über das Online-Banking einer Bank braucht, *seit 0052*. Eine Zeile je Zugang mit `connector = 'web'`. Nur lesend: Zahlungen und Aufträge gibt es über diese Zugänge nicht.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `connection_id` | INTEGER | `PK` `→ bank_connections CASCADE` |  |
+| `site` | TEXT | `NOT NULL` `UNIQUE` `CHECK nicht leer` | Welches Online-Banking (`vwbank`); bestimmt den Konnektor. Ein Zugang je Online-Banking. |
+
 #### `bank_logins`
 
 Die Anmeldung eines Benutzers an einem Bankzugang: Zugangsdaten, TAN-Verfahren und Zustand. Höchstens eine je Benutzer und Zugang.
@@ -215,7 +224,7 @@ Die Anmeldung eines Benutzers an einem Bankzugang: Zugangsdaten, TAN-Verfahren u
 | `connection_id` | INTEGER | `NOT NULL` `→ bank_connections CASCADE` |  |
 | `user_id` | INTEGER | `NOT NULL` `→ users CASCADE` | Besitzer der Anmeldung. |
 | `login_hint` | TEXT | `NOT NULL` | Angezeigt statt des Anmeldenamens, z. B. »••••7731«. |
-| `sealed_credentials` | TEXT |  | Mit dem Benutzerschlüssel versiegelt. FinTS: JSON { loginName, customerId, pin }; PSD2: JSON { applicationId, privateKey }. |
+| `sealed_credentials` | TEXT |  | Mit dem Benutzerschlüssel versiegelt. FinTS: JSON { loginName, customerId, pin }; PSD2: JSON { applicationId, privateKey }; Online-Banking: JSON { userName, password }. |
 | `sealed_connector_state` | TEXT |  | Zustand des Konnektors (z. B. Dialog- oder Sitzungsdaten), mit dem Benutzerschlüssel versiegelt. |
 | `save_pin` | INTEGER | `NOT NULL` `DEFAULT 1` | 0: Die PIN wird bei jedem Abruf erfragt und nicht gespeichert. |
 | `tan_method` | TEXT |  | Gewähltes TAN-Verfahren (Kennung der Bank). |
@@ -1047,7 +1056,7 @@ Die Löschregeln der Fremdschlüssel, nach dem Gelöschten geordnet. SQLite prü
 | Gelöscht wird | Geht mit (CASCADE) | Verweis wird geleert (SET NULL) | Hinweis |
 | --- | --- | --- | --- |
 | Benutzer | `devices`, `user_settings`, `dashboard_cards`, `bank_logins` (und deren `bank_login_accounts` und `bank_consents`), `transaction_unread` | `imports.user_id`, `transactions.created_by`, `funding_decisions.user_id`, `activity_log.user_id`, `transfers.created_by` | Namen bleiben in `activity_log.user_name` und `transfers.created_by_name`. |
-| Bankzugang | `fints_connections` oder `psd2_connections`, `bank_logins` (und deren `bank_consents`), `bank_ignored_accounts` | – | Gesperrt, solange Konten daran hängen: `deleteConnection` löst sie vorher (dann Offline-Konten) oder löscht sie. |
+| Bankzugang | `fints_connections`, `psd2_connections` oder `web_connections`, `bank_logins` (und deren `bank_consents`), `bank_ignored_accounts` | – | Gesperrt, solange Konten daran hängen: `deleteConnection` löst sie vorher (dann Offline-Konten) oder löscht sie. |
 | Konto | `transactions` mit allem, was daran hängt, `transaction_records`, `account_sync_state`, `imports`, `balance_points`, `funding_decisions` (mit Beteiligten und Verworfenem), `funding_settings`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers` | `transactions.counter_dropped_account_id` | Vorher löst `releaseRuleRefs` die Regeln: Das Konto geht aus ihrem Geltungsbereich, „Gegenbuchung anlegen“ dorthin entfällt. Ohne Aktion oder ohne Konto im Geltungsbereich wird eine Regel abgeschaltet. |
 | Buchung, endgültig | ihr Datensatz in `transaction_records` (durch `deleteBookings`, nicht durch eine Löschregel), `transaction_categories`, `transaction_edits`, `transaction_unread`, ihre `transaction_links`, ihre Zeilen in `funding_decision_members` und `funding_rejections` | `transfers.transaction_id` | Buchungen von Bank und Import löscht MBM nur weich (`deleted_at`); endgültig die von Hand angelegten und, auf Wunsch, weich gelöschte Import-Buchungen. |
 | Import | – | `transactions.import_id` | Die Buchungen bleiben. „Import rückgängig“ löscht sie im Dienst ausdrücklich. |
@@ -1117,6 +1126,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0049-funding-external` | `funding_decisions.source` kennt `external` („Andere Quelle“, neu gebaut). Ein Ausgleich von Hand an einer Zahlung in einem offenen Konto mit Saldo der Bank wird die Entscheidung `external` des Benutzers: Zahlung, die Erstattungen ihrer aktiven Entscheidung (die ersetzt wird) und der Ausgleich als `entry`; Verknüpfung und Datensatz gehören danach dem Zuordner, die Gegenseite ist die der Zahlung. Buchungen des Zuordners verlieren eine Kategorie, die nicht in Auswertungen zählt; sie zählen nie in Auswertungen. |
 | `0050-funding-confirmed` | `funding_decisions` bekommt `confirmed_by` und `confirmed_at` (neu gebaut): Eine Entscheidung des Zuordners bleibt „neu“ oder „geändert“, bis jemand sie bestätigt. Die Markierungen „gesehen“ je Benutzer (`user_settings`, `fundingSeen`) entfallen ohne Übernahme. |
 | `0051-category-flow` | `categories.flow`: Kategorien zählen nach Vorzeichen, als Einnahme, als Ausgabe oder nicht (`none`). `excluded_from_stats` entfällt und wird `none`; eine Unterkategorie ohne eigene Einstellung unter einer solchen Kategorie bekommt `sign`, weil `flow` vererbt wird und der Ausschluss es nicht wurde. Alle Zahlen bleiben gleich. |
+| `0052-web-connections` | `bank_connections.connector` kennt `web` (neu gebaut, IDs und Verweise bleiben); neue Tabelle `web_connections` mit dem Online-Banking eines Zugangs. |
 
 ## Diese Seite pflegen
 

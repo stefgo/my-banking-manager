@@ -25,6 +25,7 @@ components:
             - product_id_missing
             - outcome_unknown
             - order_changed
+            - site_changed
             - internal
         message:
           type: string
@@ -79,6 +80,13 @@ paths:
                         - transfers
                         - order-writes
                         - psd2
+                        - web
+                  sites:
+                    type: array
+                    items:
+                      type: string
+                      enum:
+                        - vwbank
                 required:
                   - name
                   - version
@@ -1454,6 +1462,7 @@ paths:
                                             - mt940
                                             - camt
                                             - kku
+                                            - vwbank
                                         data: {}
                                       required:
                                         - format
@@ -1808,6 +1817,7 @@ paths:
                                             - mt940
                                             - camt
                                             - kku
+                                            - vwbank
                                         data: {}
                                       required:
                                         - format
@@ -6652,6 +6662,7 @@ paths:
                                             - mt940
                                             - camt
                                             - kku
+                                            - vwbank
                                         data: {}
                                       required:
                                         - format
@@ -6765,6 +6776,1085 @@ paths:
                       - operationId
                       - challenge
                     additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorError"
+  /v1/web/accounts:
+    post:
+      operationId: webAccounts
+      summary: "Web access, read only: accounts of the online banking; the first call of a run asks for the approval in the bank's app"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                site:
+                  type: string
+                  enum:
+                    - vwbank
+                login:
+                  type: object
+                  properties:
+                    userName:
+                      type: string
+                      minLength: 1
+                      maxLength: 100
+                    password:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                    state:
+                      type: string
+                      maxLength: 1000
+                  required:
+                    - userName
+                    - password
+              required:
+                - site
+                - login
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      status:
+                        type: string
+                        const: done
+                      data:
+                        type: object
+                        properties:
+                          accounts:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                accountNumber:
+                                  type: string
+                                  minLength: 1
+                                  maxLength: 35
+                                subAccount:
+                                  default: ""
+                                  type: string
+                                  maxLength: 30
+                                iban:
+                                  default: null
+                                  anyOf:
+                                    - type: string
+                                      maxLength: 34
+                                    - type: "null"
+                                bic:
+                                  default: null
+                                  anyOf:
+                                    - type: string
+                                      maxLength: 11
+                                    - type: "null"
+                                externalId:
+                                  type: string
+                                name:
+                                  type: string
+                                owner:
+                                  type: string
+                                currency:
+                                  type: string
+                                kind:
+                                  type: string
+                                  enum:
+                                    - giro
+                                    - savings
+                                    - credit_card
+                                    - loan
+                                    - depot
+                                    - other
+                                capabilities:
+                                  type: object
+                                  properties:
+                                    balance:
+                                      type: boolean
+                                    transactions:
+                                      type: boolean
+                                    cardTransactions:
+                                      type: boolean
+                                    transfer:
+                                      type: boolean
+                                    instantTransfer:
+                                      type: boolean
+                                    standingOrders:
+                                      type: boolean
+                                    scheduledTransfers:
+                                      type: boolean
+                                    standingOrdersTan:
+                                      default: false
+                                      type: boolean
+                                    scheduledTransfersTan:
+                                      default: false
+                                      type: boolean
+                                    payeeVerification:
+                                      default: false
+                                      type: boolean
+                                    createScheduledTransfer:
+                                      default: false
+                                      type: boolean
+                                    changeScheduledTransfer:
+                                      default: false
+                                      type: boolean
+                                    deleteScheduledTransfer:
+                                      default: false
+                                      type: boolean
+                                    createStandingOrder:
+                                      default: false
+                                      type: boolean
+                                    changeStandingOrder:
+                                      default: false
+                                      type: boolean
+                                    deleteStandingOrder:
+                                      default: false
+                                      type: boolean
+                                    orderRules:
+                                      default: null
+                                      anyOf:
+                                        - type: object
+                                          properties:
+                                            scheduled:
+                                              anyOf:
+                                                - type: object
+                                                  properties:
+                                                    minDays:
+                                                      type: integer
+                                                      minimum: 0
+                                                      maximum: 9007199254740991
+                                                    maxDays:
+                                                      type: integer
+                                                      minimum: 0
+                                                      maximum: 9007199254740991
+                                                  required:
+                                                    - minDays
+                                                    - maxDays
+                                                  additionalProperties: false
+                                                - type: "null"
+                                            scheduledChange:
+                                              anyOf:
+                                                - type: object
+                                                  properties:
+                                                    minDays:
+                                                      type: integer
+                                                      minimum: 0
+                                                      maximum: 9007199254740991
+                                                    maxDays:
+                                                      type: integer
+                                                      minimum: 0
+                                                      maximum: 9007199254740991
+                                                  required:
+                                                    - minDays
+                                                    - maxDays
+                                                  additionalProperties: false
+                                                - type: "null"
+                                            standing:
+                                              anyOf:
+                                                - type: object
+                                                  properties:
+                                                    minDays:
+                                                      type: integer
+                                                      minimum: 0
+                                                      maximum: 9007199254740991
+                                                    maxDays:
+                                                      type: integer
+                                                      minimum: 0
+                                                      maximum: 9007199254740991
+                                                    months:
+                                                      type: array
+                                                      items:
+                                                        type: integer
+                                                        minimum: -9007199254740991
+                                                        maximum: 9007199254740991
+                                                    monthDays:
+                                                      type: array
+                                                      items:
+                                                        type: integer
+                                                        minimum: -9007199254740991
+                                                        maximum: 9007199254740991
+                                                    weeks:
+                                                      type: array
+                                                      items:
+                                                        type: integer
+                                                        minimum: -9007199254740991
+                                                        maximum: 9007199254740991
+                                                    weekDays:
+                                                      type: array
+                                                      items:
+                                                        type: integer
+                                                        minimum: -9007199254740991
+                                                        maximum: 9007199254740991
+                                                  required:
+                                                    - minDays
+                                                    - maxDays
+                                                    - months
+                                                    - monthDays
+                                                    - weeks
+                                                    - weekDays
+                                                  additionalProperties: false
+                                                - type: "null"
+                                            standingChange:
+                                              anyOf:
+                                                - type: object
+                                                  properties:
+                                                    minDays:
+                                                      type: integer
+                                                      minimum: 0
+                                                      maximum: 9007199254740991
+                                                    maxDays:
+                                                      type: integer
+                                                      minimum: 0
+                                                      maximum: 9007199254740991
+                                                    months:
+                                                      type: array
+                                                      items:
+                                                        type: integer
+                                                        minimum: -9007199254740991
+                                                        maximum: 9007199254740991
+                                                    monthDays:
+                                                      type: array
+                                                      items:
+                                                        type: integer
+                                                        minimum: -9007199254740991
+                                                        maximum: 9007199254740991
+                                                    weeks:
+                                                      type: array
+                                                      items:
+                                                        type: integer
+                                                        minimum: -9007199254740991
+                                                        maximum: 9007199254740991
+                                                    weekDays:
+                                                      type: array
+                                                      items:
+                                                        type: integer
+                                                        minimum: -9007199254740991
+                                                        maximum: 9007199254740991
+                                                    changeable:
+                                                      type: object
+                                                      properties:
+                                                        payeeAccount:
+                                                          type: boolean
+                                                        payeeName:
+                                                          type: boolean
+                                                        amount:
+                                                          type: boolean
+                                                        remittance:
+                                                          type: boolean
+                                                        firstDate:
+                                                          type: boolean
+                                                        unit:
+                                                          type: boolean
+                                                        every:
+                                                          type: boolean
+                                                        executionDay:
+                                                          type: boolean
+                                                        lastDate:
+                                                          type: boolean
+                                                      required:
+                                                        - payeeAccount
+                                                        - payeeName
+                                                        - amount
+                                                        - remittance
+                                                        - firstDate
+                                                        - unit
+                                                        - every
+                                                        - executionDay
+                                                        - lastDate
+                                                      additionalProperties: false
+                                                  required:
+                                                    - minDays
+                                                    - maxDays
+                                                    - months
+                                                    - monthDays
+                                                    - weeks
+                                                    - weekDays
+                                                    - changeable
+                                                  additionalProperties: false
+                                                - type: "null"
+                                          required:
+                                            - scheduled
+                                            - scheduledChange
+                                            - standing
+                                            - standingChange
+                                          additionalProperties: false
+                                        - type: "null"
+                                    restatesBookings:
+                                      default: false
+                                      type: boolean
+                                  required:
+                                    - balance
+                                    - transactions
+                                    - cardTransactions
+                                    - transfer
+                                    - instantTransfer
+                                    - standingOrders
+                                    - scheduledTransfers
+                                    - standingOrdersTan
+                                    - scheduledTransfersTan
+                                    - payeeVerification
+                                    - createScheduledTransfer
+                                    - changeScheduledTransfer
+                                    - deleteScheduledTransfer
+                                    - createStandingOrder
+                                    - changeStandingOrder
+                                    - deleteStandingOrder
+                                    - orderRules
+                                    - restatesBookings
+                                  additionalProperties: false
+                                icon:
+                                  type: string
+                                  enum:
+                                    - wallet
+                                    - wallet-cards
+                                    - credit-card
+                                    - banknote
+                                    - coins
+                                    - piggy-bank
+                                    - landmark
+                                    - hand-coins
+                                    - percent
+                                    - receipt
+                                    - briefcase
+                                    - euro
+                                    - chart-line
+                                    - arrow-left-right
+                                    - undo-2
+                                    - house
+                                    - key-round
+                                    - zap
+                                    - flame
+                                    - droplets
+                                    - sofa
+                                    - lamp
+                                    - wrench
+                                    - shield-check
+                                    - wifi
+                                    - smartphone
+                                    - tv
+                                    - shopping-cart
+                                    - shopping-basket
+                                    - croissant
+                                    - utensils
+                                    - coffee
+                                    - pizza
+                                    - wine
+                                    - apple
+                                    - car
+                                    - car-front
+                                    - fuel
+                                    - train-front
+                                    - bus
+                                    - bike
+                                    - plane
+                                    - square-parking
+                                    - ticket
+                                    - circle-play
+                                    - music
+                                    - tree-palm
+                                    - gift
+                                    - dumbbell
+                                    - book-open
+                                    - gamepad-2
+                                    - camera
+                                    - party-popper
+                                    - shopping-bag
+                                    - package
+                                    - shirt
+                                    - pill-bottle
+                                    - scissors
+                                    - calendar-clock
+                                    - store
+                                    - heart-pulse
+                                    - stethoscope
+                                    - pill
+                                    - users
+                                    - user
+                                    - baby
+                                    - dog
+                                    - cat
+                                    - graduation-cap
+                                    - folder
+                                    - layers
+                                    - tag
+                                    - star
+                                    - heart
+                                consentUntil:
+                                  type: string
+                                  description: ISO 8601 date and time
+                              required:
+                                - accountNumber
+                                - subAccount
+                                - iban
+                                - bic
+                                - externalId
+                                - name
+                                - owner
+                                - currency
+                                - kind
+                                - capabilities
+                              additionalProperties: false
+                        required:
+                          - accounts
+                        additionalProperties: false
+                      state:
+                        type: string
+                    required:
+                      - status
+                      - data
+                      - state
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      status:
+                        type: string
+                        const: approval
+                      operationId:
+                        type: string
+                      challenge:
+                        type: object
+                        properties:
+                          decoupled:
+                            type: boolean
+                          text:
+                            type: string
+                          medium:
+                            type: string
+                          validUntil:
+                            type: string
+                          methodName:
+                            type: string
+                        required:
+                          - decoupled
+                          - text
+                          - medium
+                          - validUntil
+                          - methodName
+                        additionalProperties: false
+                      vop:
+                        type: object
+                        properties:
+                          result:
+                            type: string
+                            enum:
+                              - match
+                              - close_match
+                              - no_match
+                              - not_applicable
+                              - pending
+                              - none
+                          payeeName:
+                            type:
+                              - string
+                              - "null"
+                          reason:
+                            type:
+                              - string
+                              - "null"
+                          explanation:
+                            type: string
+                          structured:
+                            type: boolean
+                        required:
+                          - result
+                          - payeeName
+                          - reason
+                          - explanation
+                          - structured
+                        additionalProperties: false
+                    required:
+                      - status
+                      - operationId
+                      - challenge
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorError"
+  /v1/web/balances:
+    post:
+      operationId: webBalances
+      summary: "Web access, read only: balances of accounts"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                site:
+                  type: string
+                  enum:
+                    - vwbank
+                login:
+                  type: object
+                  properties:
+                    userName:
+                      type: string
+                      minLength: 1
+                      maxLength: 100
+                    password:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                    state:
+                      type: string
+                      maxLength: 1000
+                  required:
+                    - userName
+                    - password
+                accounts:
+                  minItems: 1
+                  maxItems: 100
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      accountNumber:
+                        type: string
+                        minLength: 1
+                        maxLength: 35
+                      subAccount:
+                        default: ""
+                        type: string
+                        maxLength: 30
+                      iban:
+                        default: null
+                        anyOf:
+                          - type: string
+                            maxLength: 34
+                          - type: "null"
+                      bic:
+                        default: null
+                        anyOf:
+                          - type: string
+                            maxLength: 11
+                          - type: "null"
+                    required:
+                      - accountNumber
+              required:
+                - site
+                - login
+                - accounts
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      status:
+                        type: string
+                        const: done
+                      data:
+                        type: object
+                        properties:
+                          balances:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                externalId:
+                                  type: string
+                                booked:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                currency:
+                                  type: string
+                                date:
+                                  type:
+                                    - string
+                                    - "null"
+                                pending:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                available:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                                creditLine:
+                                  anyOf:
+                                    - type: integer
+                                      minimum: -9007199254740991
+                                      maximum: 9007199254740991
+                                    - type: "null"
+                              required:
+                                - externalId
+                                - booked
+                                - currency
+                                - date
+                                - pending
+                                - available
+                                - creditLine
+                              additionalProperties: false
+                        required:
+                          - balances
+                        additionalProperties: false
+                      state:
+                        type: string
+                    required:
+                      - status
+                      - data
+                      - state
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      status:
+                        type: string
+                        const: approval
+                      operationId:
+                        type: string
+                      challenge:
+                        type: object
+                        properties:
+                          decoupled:
+                            type: boolean
+                          text:
+                            type: string
+                          medium:
+                            type: string
+                          validUntil:
+                            type: string
+                          methodName:
+                            type: string
+                        required:
+                          - decoupled
+                          - text
+                          - medium
+                          - validUntil
+                          - methodName
+                        additionalProperties: false
+                      vop:
+                        type: object
+                        properties:
+                          result:
+                            type: string
+                            enum:
+                              - match
+                              - close_match
+                              - no_match
+                              - not_applicable
+                              - pending
+                              - none
+                          payeeName:
+                            type:
+                              - string
+                              - "null"
+                          reason:
+                            type:
+                              - string
+                              - "null"
+                          explanation:
+                            type: string
+                          structured:
+                            type: boolean
+                        required:
+                          - result
+                          - payeeName
+                          - reason
+                          - explanation
+                          - structured
+                        additionalProperties: false
+                    required:
+                      - status
+                      - operationId
+                      - challenge
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorError"
+  /v1/web/transactions:
+    post:
+      operationId: webTransactions
+      summary: "Web access, read only: booked transactions of an account; without a start date as far back as the bank allows"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                site:
+                  type: string
+                  enum:
+                    - vwbank
+                login:
+                  type: object
+                  properties:
+                    userName:
+                      type: string
+                      minLength: 1
+                      maxLength: 100
+                    password:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                    state:
+                      type: string
+                      maxLength: 1000
+                  required:
+                    - userName
+                    - password
+                account:
+                  type: object
+                  properties:
+                    accountNumber:
+                      type: string
+                      minLength: 1
+                      maxLength: 35
+                    subAccount:
+                      default: ""
+                      type: string
+                      maxLength: 30
+                    iban:
+                      default: null
+                      anyOf:
+                        - type: string
+                          maxLength: 34
+                        - type: "null"
+                    bic:
+                      default: null
+                      anyOf:
+                        - type: string
+                          maxLength: 11
+                        - type: "null"
+                  required:
+                    - accountNumber
+                from:
+                  type: string
+                to:
+                  type: string
+              required:
+                - site
+                - login
+                - account
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      status:
+                        type: string
+                        const: done
+                      data:
+                        type: object
+                        properties:
+                          transactions:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                bookingDate:
+                                  type: string
+                                valueDate:
+                                  type:
+                                    - string
+                                    - "null"
+                                amount:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                currency:
+                                  type: string
+                                status:
+                                  type: string
+                                  enum:
+                                    - booked
+                                    - pending
+                                counterpartyName:
+                                  type: string
+                                ultimateParty:
+                                  default: ""
+                                  type: string
+                                counterpartyIban:
+                                  type:
+                                    - string
+                                    - "null"
+                                counterpartyBic:
+                                  type:
+                                    - string
+                                    - "null"
+                                counterpartyAccount:
+                                  default: ""
+                                  type: string
+                                counterpartyBankCode:
+                                  default: ""
+                                  type: string
+                                remittance:
+                                  type: string
+                                endToEndId:
+                                  type:
+                                    - string
+                                    - "null"
+                                customerReference:
+                                  default: null
+                                  type:
+                                    - string
+                                    - "null"
+                                mandateId:
+                                  type:
+                                    - string
+                                    - "null"
+                                creditorId:
+                                  type:
+                                    - string
+                                    - "null"
+                                bookingText:
+                                  type: string
+                                bankReference:
+                                  type:
+                                    - string
+                                    - "null"
+                                isReturn:
+                                  default: false
+                                  type: boolean
+                                returnReason:
+                                  default: ""
+                                  type: string
+                                replaces:
+                                  default: null
+                                  anyOf:
+                                    - type: object
+                                      properties:
+                                        counterpartyIban:
+                                          type:
+                                            - string
+                                            - "null"
+                                        remittance:
+                                          type: string
+                                        endToEndId:
+                                          type:
+                                            - string
+                                            - "null"
+                                      required:
+                                        - counterpartyIban
+                                        - remittance
+                                        - endToEndId
+                                      additionalProperties: false
+                                    - type: "null"
+                                transfer:
+                                  default: null
+                                  anyOf:
+                                    - type: string
+                                      enum:
+                                        - repayment
+                                        - credit
+                                        - payout
+                                        - refund
+                                    - type: "null"
+                                declined:
+                                  default: null
+                                  anyOf:
+                                    - type: string
+                                      enum:
+                                        - rejected
+                                        - cancelled
+                                    - type: "null"
+                                refund:
+                                  default: false
+                                  type: boolean
+                                voided:
+                                  default: null
+                                  anyOf:
+                                    - type: object
+                                      properties:
+                                        date:
+                                          type: string
+                                        status:
+                                          type: string
+                                          enum:
+                                            - rejected
+                                            - cancelled
+                                      required:
+                                        - date
+                                        - status
+                                      additionalProperties: false
+                                    - type: "null"
+                                raw:
+                                  default: null
+                                  anyOf:
+                                    - type: object
+                                      properties:
+                                        format:
+                                          type: string
+                                          enum:
+                                            - enablebanking
+                                            - mt940
+                                            - camt
+                                            - kku
+                                            - vwbank
+                                        data: {}
+                                      required:
+                                        - format
+                                        - data
+                                      additionalProperties: false
+                                    - type: "null"
+                              required:
+                                - bookingDate
+                                - valueDate
+                                - amount
+                                - currency
+                                - status
+                                - counterpartyName
+                                - ultimateParty
+                                - counterpartyIban
+                                - counterpartyBic
+                                - counterpartyAccount
+                                - counterpartyBankCode
+                                - remittance
+                                - endToEndId
+                                - customerReference
+                                - mandateId
+                                - creditorId
+                                - bookingText
+                                - bankReference
+                                - isReturn
+                                - returnReason
+                                - replaces
+                                - transfer
+                                - declined
+                                - refund
+                                - voided
+                                - raw
+                              additionalProperties: false
+                        required:
+                          - transactions
+                        additionalProperties: false
+                      state:
+                        type: string
+                    required:
+                      - status
+                      - data
+                      - state
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      status:
+                        type: string
+                        const: approval
+                      operationId:
+                        type: string
+                      challenge:
+                        type: object
+                        properties:
+                          decoupled:
+                            type: boolean
+                          text:
+                            type: string
+                          medium:
+                            type: string
+                          validUntil:
+                            type: string
+                          methodName:
+                            type: string
+                        required:
+                          - decoupled
+                          - text
+                          - medium
+                          - validUntil
+                          - methodName
+                        additionalProperties: false
+                      vop:
+                        type: object
+                        properties:
+                          result:
+                            type: string
+                            enum:
+                              - match
+                              - close_match
+                              - no_match
+                              - not_applicable
+                              - pending
+                              - none
+                          payeeName:
+                            type:
+                              - string
+                              - "null"
+                          reason:
+                            type:
+                              - string
+                              - "null"
+                          explanation:
+                            type: string
+                          structured:
+                            type: boolean
+                        required:
+                          - result
+                          - payeeName
+                          - reason
+                          - explanation
+                          - structured
+                        additionalProperties: false
+                    required:
+                      - status
+                      - operationId
+                      - challenge
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConnectorError"
+  /v1/web/close:
+    post:
+      operationId: webClose
+      summary: "Web access: sign out of the online banking at the end of a run"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                site:
+                  type: string
+                  enum:
+                    - vwbank
+                state:
+                  type: string
+                  maxLength: 1000
+              required:
+                - site
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                required:
+                  - ok
+                additionalProperties: false
         default:
           description: Error
           content:

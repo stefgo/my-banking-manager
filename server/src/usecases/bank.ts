@@ -1,7 +1,7 @@
 // Use cases of bank accesses: what is written after (or without) a call to the connector. The call
 // itself runs before, in the route: a change is one synchronous transaction.
 
-import type { ConnectorAccount } from "@mbm/shared";
+import type { BankConnectionKind, ConnectorAccount } from "@mbm/shared";
 import { AppError } from "../errors.js";
 import * as bank from "../services/bankaccess.js";
 import type { Change } from "../services/change.js";
@@ -20,6 +20,13 @@ export function createPsd2Connection(c: Change, input: Parameters<typeof bank.cr
     return id;
 }
 
+export function createWebConnection(c: Change, input: Parameters<typeof bank.createWebConnection>[1]): number {
+    const { id, created, bankName } = bank.createWebConnection(c.db, input);
+    if (created) c.log("bank_connection_created", bankName, "Online-Banking, nur Umsätze");
+    c.touch("connections", "activity");
+    return id;
+}
+
 /** The caller makes sure no fetch or transfer runs and ended the own PSD2 session. */
 export function deleteConnection(c: Change, id: number, accounts: "keep" | "delete"): void {
     const { name } = bank.requireConnection(c.db, id);
@@ -28,9 +35,9 @@ export function deleteConnection(c: Change, id: number, accounts: "keep" | "dele
     c.touch("connections", "accounts", "transactions", "rules");
 }
 
-/** A call to the connector failed; a wrong PIN (or key), an ended approval or a refusal mark the login. */
-export function loginFailed(c: Change, loginId: number, e: { code: string; message: string }, psd2: boolean): void {
-    if (bank.markLoginAfterError(c.db, loginId, e, psd2)) c.touch("connections");
+/** A call to the connector failed; a wrong PIN (or key, or password), an ended approval or a refusal mark the login. */
+export function loginFailed(c: Change, loginId: number, e: { code: string; message: string }, kind: BankConnectionKind): void {
+    if (bank.markLoginAfterError(c.db, loginId, e, kind)) c.touch("connections");
 }
 
 /** The own login was set; the call that checked it is done. */

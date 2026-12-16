@@ -29,6 +29,7 @@ const tables: Box[] = [
 
     table("fints_connections", 1, R0, "d-bank"),
     table("psd2_connections", 2, R0, "d-bank"),
+    table("web_connections", 1, R2, "d-bank"),
     table("bank_ignored_accounts", 1, R1, "d-bank"),
     table("bank_connections", 2, R1, "d-bank"),
     table("bank_logins", 2, R2, "d-bank", ["→ users"]),
@@ -73,6 +74,7 @@ const references: Edge[] = [
 
     { from: "fints_connections", to: "bank_connections" },
     { from: "psd2_connections", to: "bank_connections" },
+    { from: "web_connections", to: "bank_connections" },
     { from: "bank_ignored_accounts", to: "bank_connections" },
     { from: "bank_logins", to: "bank_connections" },
     { from: "bank_login_accounts", to: "bank_logins" },

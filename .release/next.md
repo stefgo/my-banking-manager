@@ -10,6 +10,27 @@ dev keeps the text; the stable release from main empties this file again.
 Nothing inside an HTML comment is published.
 -->
 
+### Neu
+
+- **VW Bank (nur Umsätze):** Tages- und Festgeld der Volkswagen Bank lassen sich jetzt abrufen, über
+  **Konto hinzufügen → VW Bank (nur Umsätze)**. Die VW Bank bietet weder FinTS noch PSD2 an. MBM liest
+  deshalb Salden und Umsätze über ihr Online-Banking, mit deinem Benutzernamen und Passwort; beides liegt
+  verschlüsselt auf dem Server. Jeder Abruf braucht eine Freigabe in der App der VW Bank, auch bei
+  **Alle abrufen**. Danach meldet MBM sich gleich wieder ab. Der Zugang liest nur: Überweisen und Aufträge
+  gibt es darüber nicht. Lehnt die Bank die Anmeldung ab, führt **Zugangsdaten ändern** in den
+  Bankzugängen und im Abrufdialog zu neuen Zugangsdaten. Ändert die Bank ihr Online-Banking, bricht der
+  Abruf ab, ohne etwas zu übernehmen, und nennt die Stelle, die nicht mehr passt.
+
+### Upgrade
+
+- Migration 0052 nimmt die neue Zugangsart „Online-Banking“ in die Bankzugänge auf. Bestehende Zugänge
+  bleiben, wie sie sind.
+- `mbm-server-full` enthält den VW-Bank-Konnektor. Er spricht nur mit dem Online-Banking der VW Bank und
+  nur, wenn jemand diesen Zugang einrichtet. `MBM_VWBANK_EMBEDDED=0` lässt ihn weg.
+- Für getrennte Container (`compose.split.yaml`) gibt es das neue Image `mbm-vwbank` mit dem Dienst
+  `vwbank` und `MBM_VWBANK_SOCKET` am Server. Offizielle Images: `MBM_IMAGE_VWBANK` in `.env`. Ohne
+  diesen Dienst bietet MBM die VW Bank nicht an.
+
 ### Geändert
 
 - **Prognose ohne einmalige Ausschläge des Vorjahrs:** Die gleichen 30 Tage des Vorjahrs zählen in der

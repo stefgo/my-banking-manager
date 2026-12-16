@@ -89,6 +89,7 @@ export type EmbeddedLoader = () => Promise<EmbeddedConnector>;
 const EMBEDDABLE = {
     fints: { specifier: "@mbm/connector-fints/embedded", env: "MBM_FINTS_EMBEDDED", label: "FinTS" },
     enablebanking: { specifier: "@mbm/connector-enablebanking/embedded", env: "MBM_ENABLEBANKING_EMBEDDED", label: "Enable Banking" },
+    vwbank: { specifier: "@mbm/connector-vwbank/embedded", env: "MBM_VWBANK_EMBEDDED", label: "VW Bank" },
 } as const;
 export type EmbeddableConnector = keyof typeof EMBEDDABLE;
 
@@ -163,7 +164,7 @@ export class ConnectorRegistry {
             }
             const loading = isEmbeddable(name)
                 ? (opts.loadEmbedded?.[name] ?? (() => loadEmbedded(name)))()
-                : Promise.reject(new Error(`Only the FinTS and the Enable Banking connector can be embedded, not "${name}".`));
+                : Promise.reject(new Error(`Only the FinTS, the Enable Banking and the VW Bank connector can be embedded, not "${name}".`));
             // Reported by start(); until then no call is made
             loading.catch(() => undefined);
             this.embedded.set(name, loading);

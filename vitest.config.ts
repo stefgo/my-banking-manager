@@ -22,6 +22,11 @@ export default defineConfig({
             {
                 resolve: { conditions: ["development"] },
                 ssr: { resolve: { conditions: ["development"] } },
+                test: { name: "vwbank", root: "connectors/vwbank", include: ["src/**/*.test.ts"] },
+            },
+            {
+                resolve: { conditions: ["development"] },
+                ssr: { resolve: { conditions: ["development"] } },
                 test: { name: "web", root: "clients/web", include: ["src/**/*.test.ts"] },
             },
             {

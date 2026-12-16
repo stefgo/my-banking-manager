@@ -12,6 +12,7 @@ export const useVersions = () => useQuery({ queryKey: ["versions"], queryFn: () 
 export const CONNECTORS = [
     { name: "fints", label: "FinTS-Konnektor" },
     { name: "enablebanking", label: "Enable-Banking-Konnektor" },
+    { name: "vwbank", label: "VW-Bank-Konnektor" },
 ] as const;
 
 export type ModuleTone = "ok" | "attn" | "off";

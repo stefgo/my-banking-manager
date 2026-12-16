@@ -45,7 +45,7 @@ const ConfigSchema = z.object({
         .prefault({}),
     logLevel: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
     /**
-     * Connectors by name ("fints", "enablebanking"): each reachable on its Unix socket, or (image
+     * Connectors by name ("fints", "enablebanking", "vwbank"): each reachable on its Unix socket, or (image
      * mbm-server-full) embedded in the server's process.
      */
     connectors: z.record(z.string(), ConnectorConfig).default({}),
@@ -81,7 +81,7 @@ export function loadConfig(env = process.env, cwd = process.cwd()): Config {
     // Per connector: MBM_<NAME>_EMBEDDED=1 or MBM_<NAME>_SOCKET=<path>; they take precedence over config.yaml
     const connectors: Record<string, unknown> = { ...((fromFile as { connectors?: object }).connectors ?? {}) };
     let fromEnvConnectors = false;
-    for (const [name, prefix, label] of [["fints", "MBM_FINTS", "FinTS"], ["enablebanking", "MBM_ENABLEBANKING", "Enable Banking"]] as const) {
+    for (const [name, prefix, label] of [["fints", "MBM_FINTS", "FinTS"], ["enablebanking", "MBM_ENABLEBANKING", "Enable Banking"], ["vwbank", "MBM_VWBANK", "VW Bank"]] as const) {
         const flag = env[`${prefix}_EMBEDDED`];
         const socket = env[`${prefix}_SOCKET`];
         const embedded = flag === "1" || flag === "true";
@@ -89,8 +89,8 @@ export function loadConfig(env = process.env, cwd = process.cwd()): Config {
         if (embedded || socket) {
             connectors[name] = embedded ? { embedded: true } : { socket };
             fromEnvConnectors = true;
-        } else if (name === "enablebanking" && (flag === "0" || flag === "false")) {
-            // Switched off on purpose: the image mbm-server-full has it on (MBM_ENABLEBANKING_EMBEDDED=1)
+        } else if (name !== "fints" && (flag === "0" || flag === "false")) {
+            // Switched off on purpose: the image mbm-server-full has it on (MBM_ENABLEBANKING_EMBEDDED=1, MBM_VWBANK_EMBEDDED=1)
             delete connectors[name];
             fromEnvConnectors = true;
         }

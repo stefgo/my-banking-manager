@@ -4,7 +4,7 @@
 
 import { z } from "zod";
 import { ColorKeySchema, IconKeySchema, Id, IsoDate, Name, Timestamp } from "./common.js";
-import { Blz, ConnectorAccountCapabilities, ConnectorChallenge, CountryCode, Psd2Bank, Psd2BankInfo, Psd2Credentials, Psd2RedirectUrl } from "./connector.js";
+import { Blz, ConnectorAccountCapabilities, ConnectorChallenge, CountryCode, Psd2Bank, Psd2BankInfo, Psd2Credentials, Psd2RedirectUrl, WebSite } from "./connector.js";
 
 export const BankSearchQuery = z.object({ q: z.string().trim().min(2, "Mindestens zwei Zeichen").max(60) });
 export const BankDirectoryEntry = z.object({ blz: z.string(), name: z.string(), place: z.string(), bic: z.string() });
@@ -57,16 +57,29 @@ export const BankLoginPsd2 = z.object({
     }),
 });
 
+/**
+ * A login at a web access: user name and password of the online banking, sealed like a PIN. Each
+ * fetch needs the approval in the bank's app, so web logins are fetched only when the user asks.
+ */
+export const BankLoginWeb = z.object({
+    ...LoginCommon,
+    kind: z.literal("web"),
+});
+
 export type BankLoginFints = z.infer<typeof BankLoginFints>;
 export type BankLoginPsd2 = z.infer<typeof BankLoginPsd2>;
+export type BankLoginWeb = z.infer<typeof BankLoginWeb>;
 /** The approvals of a PSD2 login at the bank. */
 export type Psd2Approvals = BankLoginPsd2["psd2"];
 
-export const BankLogin = z.discriminatedUnion("kind", [BankLoginFints, BankLoginPsd2]);
+export const BankLogin = z.discriminatedUnion("kind", [BankLoginFints, BankLoginPsd2, BankLoginWeb]);
 export type BankLogin = z.infer<typeof BankLogin>;
 
-/** fints: FinTS with login name and PIN; psd2: through Enable Banking with an approval at the bank. */
-export const BankConnectionKind = z.enum(["fints", "psd2"]);
+/**
+ * fints: FinTS with login name and PIN; psd2: through Enable Banking with an approval at the bank;
+ * web: the bank's online banking, read only, with an approval in the bank's app at every fetch.
+ */
+export const BankConnectionKind = z.enum(["fints", "psd2", "web"]);
 export type BankConnectionKind = z.infer<typeof BankConnectionKind>;
 
 /** What a FinTS access needs: bank code, FinTS address and, from the bank directory, the BIC. */
@@ -97,6 +110,12 @@ export const BankConnection = z.discriminatedUnion("kind", [
         kind: z.literal("psd2"),
         psd2: Psd2Bank.describe("The bank as Enable Banking names it"),
         myLogin: BankLoginPsd2.nullable().describe("The signed-in user's login; null if they have none yet"),
+    }),
+    z.object({
+        ...ConnectionCommon,
+        kind: z.literal("web"),
+        web: z.object({ site: WebSite.describe("The online banking the access reads") }),
+        myLogin: BankLoginWeb.nullable().describe("The signed-in user's login; null if they have none yet"),
     }),
 ]);
 export type BankConnection = z.infer<typeof BankConnection>;
@@ -222,6 +241,21 @@ export const CompleteConsentRequest = z.object({
 });
 /** The access after the approval; `newAccounts`: accounts of the approval not taken over or hidden yet. */
 export const CompleteConsentResponse = z.intersection(BankConnection, z.object({ newAccounts: z.number().int() }));
+
+// ---------- Web access (online banking, read only) ----------
+
+export const CreateWebConnectionRequest = z.object({
+    site: WebSite,
+    name: Name.optional(),
+    icon: IconKeySchema.optional(),
+    color: ColorKeySchema.optional(),
+});
+
+/** User name and password of the online banking; stored sealed with the user key. */
+export const SetWebLoginRequest = z.object({
+    userName: z.string().trim().min(1, "Bitte den Benutzernamen eingeben").max(100),
+    password: z.string().min(1, "Bitte das Passwort eingeben").max(200),
+});
 
 export const BankOperationParam = z.object({ id: z.string().uuid() });
 export const BankTanRequest = z.object({ tan: z.string().trim().min(1).max(64) });

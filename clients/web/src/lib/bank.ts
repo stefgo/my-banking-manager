@@ -114,10 +114,11 @@ export function canFetch(c: BankConnection): boolean {
     return l.kind !== "psd2" || (l.status !== "consent_needed" && !!l.psd2.consentUntil);
 }
 
-/** Sets up the own login at an access: FinTS or PSD2, by the kind of the access; a new FinTS access without one. */
+/** Sets up the own login at an access: FinTS, PSD2 or web, by the kind of the access; a new FinTS access without one. */
 export function openLoginSetup(connectionId: number | undefined): void {
     const conn = connectionId === undefined ? undefined : queryClient.getQueryData<BankConnection[]>(["connections"])?.find((c) => c.id === connectionId);
     if (conn?.kind === "psd2") ui.open({ kind: "psd2Setup", connectionId });
+    else if (conn?.kind === "web") ui.open({ kind: "webSetup", connectionId });
     else ui.open({ kind: "bankSetup", connectionId });
 }
 
