@@ -27,6 +27,11 @@ Wichtigste in Kürze; alle Einzelheiten stehen unter [Technische Details](operat
     - Ohne PSD2-Zugang spricht MBM nie mit Enable Banking. Ganz abschalten lässt es sich mit
       `MBM_ENABLEBANKING_EMBEDDED=0` (Image `mbm-server-full`) bzw. ohne den Container
       `mbm-enablebanking`.
+- **VW Bank:** Für Tages- und Festgeld der Volkswagen Bank meldet sich MBM direkt in ihrem
+  Online-Banking an, mit deinem Benutzernamen und Passwort, auch hier ohne Dienstleister dazwischen.
+  Der Zugang **liest nur**; jeder Abruf braucht deine Freigabe in der App der VW Bank, danach meldet
+  MBM sich wieder ab. Ohne VW-Bank-Zugang spricht MBM nie mit der VW Bank; abschalten lässt es sich
+  mit `MBM_VWBANK_EMBEDDED=0` bzw. ohne den Container `mbm-vwbank`.
 
 ## Verschlüsselt gespeichert
 

@@ -199,7 +199,7 @@ nicht unter 60 Sekunden liegen (der Server pingt alle 30 Sekunden). Sonst bricht
 und das Fenster zählt für die automatische Sperre nicht mehr als offen.
 
 Die Konnektoren haben keinen Port. Mit `mbm-server-full` laufen sie im Prozess des Servers, mit
-`mbm-server`, `mbm-fints` und `mbm-enablebanking` als eigene Container hinter je einem Unix-Socket
+`mbm-server`, `mbm-fints`, `mbm-enablebanking` und `mbm-vwbank` als eigene Container hinter je einem Unix-Socket
 (siehe unten).
 
 ## Verbindung und Fehler im Web-Client
@@ -321,3 +321,39 @@ lesend. Bedienung: [Konten → Bank über PSD2](guide/konten.md#bank-über-psd2)
 - **Abmelden:** Entfernt ein Benutzer seine Anmeldung, den Bankzugang oder ersetzt er seine
   Anwendung, beendet der Server die Sitzung bei Enable Banking (die Bank beendet die Freigabe dann,
   wo sie es anbietet).
+
+## VW Bank über ihr Online-Banking
+
+Die Volkswagen Bank bietet für Tages- und Festgeld weder FinTS noch PSD2. Der dritte Konnektor,
+`connectors/vwbank`, liest Salden und Umsätze über die Schnittstelle ihres Online-Bankings, nur lesend.
+Bedienung: [Konten → VW Bank](guide/konten.md#vw-bank-nur-umsätze).
+
+- **Aufbau** wie bei den anderen Konnektoren:
+  - **Ein Container** (`mbm-server-full`): im Prozess des Servers (`MBM_VWBANK_EMBEDDED=1`, im Image
+    gesetzt). Beim Start schreibt der Server `MBM VW Bank connector … embedded` ins Log.
+  - **Eigener Container** (`compose.split.yaml`, Image `mbm-vwbank`): ohne Port und ohne Datenvolume,
+    über den Socket `/run/mbm/vwbank.sock` im tmpfs-Volume `mbm-sockets`. Der Server findet ihn über
+    `MBM_VWBANK_SOCKET` oder `connectors.vwbank.socket` in `config.yaml`.
+  - `MBM_VWBANK_EMBEDDED` und `MBM_VWBANK_SOCKET` zusammen lehnt der Server ab.
+- **Abschalten:** `MBM_VWBANK_EMBEDDED=0` (auch gegen einen Eintrag in `config.yaml`) bzw. den Container
+  `mbm-vwbank` und `MBM_VWBANK_SOCKET` weglassen. Dann bietet MBM die VW Bank nicht an. Bestehende
+  Zugänge bleiben mit ihren Konten, rufen aber nicht mehr ab.
+- **Verbindungen:** Der Konnektor spricht nur mit `https://services.banking.volkswagenbank.de`, ohne
+  Weiterleitungen, und nur, wenn ein Benutzer diesen Zugang nutzt. Eine feste Liste von acht Aufrufen
+  (Anmeldung, Freigabe, Sitzung, Abmelden, Kontenliste, Umsätze) lässt er zu; jede andere Anfrage
+  verweigert er, bevor sie das Netz erreicht. Für Zahlungen und Aufträge gibt es weder Aufruf noch
+  Route.
+- **Was wo liegt:** Der Zugang gehört allen Benutzern (Tabelle `web_connections`). Benutzername und
+  Passwort liegen je Benutzer, verschlüsselt mit dessen Benutzerschlüssel.
+- **Anmeldung:** Jeder Abruf und jede Kontenliste meldet sich neu an und wartet auf die Freigabe in
+  der App, höchstens fünf Minuten (wie eine Freigabe bei FinTS, über den Vorgang des Konnektors). Die
+  offene Sitzung hält nur der Konnektor im Arbeitsspeicher; der Server kennt sie über einen
+  Zufallsschlüssel und meldet sie am Ende des Abrufs ab. Ungenutzt endet sie nach drei Minuten von
+  selbst, und beim Beenden meldet der Konnektor alle offenen Sitzungen ab. Eine abgelehnte Anmeldung
+  wiederholt MBM nicht.
+- **Abruf:** Der erste reicht 365 Tage zurück (mehr gibt die Bank nicht heraus), danach wie bei FinTS
+  ab zwei Wochen vor dem letzten Abruf. Den Saldo nimmt MBM aus der Kontenliste.
+- **Änderungen der Bank:** Jede Antwort prüft der Konnektor gegen das erwartete Format. Passt sie
+  nicht, bricht der Abruf mit `site_changed` ab, ohne etwas zu übernehmen; die Meldung nennt Aufruf
+  und Feld, nie einen Wert. Zum Nachsehen ohne MBM gibt es `npm run vwbank-probe` (siehe
+  [Entwicklung](development.md)).

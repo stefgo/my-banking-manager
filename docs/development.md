@@ -8,6 +8,7 @@
 | `server` | Fastify 5, `better-sqlite3-multiple-ciphers`, Umzug-Migrationen, Pino |
 | `connectors/fints` | FinTS-Konnektor (eigene Umsetzung nach der DK-Spezifikation) |
 | `connectors/enablebanking` | Enable-Banking-Konnektor (PSD2, nur lesend), siehe „Enable Banking lokal“ |
+| `connectors/vwbank` | VW-Bank-Konnektor (Online-Banking der Volkswagen Bank, nur lesend), siehe „VW Bank lokal“ |
 | `clients/web` | React 19, Vite, TanStack Router/Query/Virtual, Tailwind 4 (nur Utilities), Radix, cmdk, Recharts, React Hook Form |
 
 ## VS Code
@@ -75,7 +76,8 @@ Empfängerüberprüfung (HIVPPS) einzeln, darunter die Art der Lieferung, an der
 Bank das Ergebnis erst auf Nachfrage liefert.
 
 Was die Bank zu einem Umsatz geliefert hat, gibt jeder Konnektor in `raw` mit (`ConnectorRaw`:
-`format` und `data`; `fints`: `mt940`, `camt`, `kku`; `enablebanking`: der Umsatz der API). Der
+`format` und `data`; `fints`: `mt940`, `camt`, `kku`; `enablebanking`: der Umsatz der API; `vwbank`:
+der Eintrag aus `CashflowList`). Der
 Server legt es unverändert in `transactions.raw` ab, beim CSV-Import die Zeile der Datei
 (`services/rawdata.ts`), und wertet es nie aus. Zu sehen ist es in den technischen Werten eines
 Umsatzes. Was der Server braucht, kommt als eigenes Feld, etwa die Marken `declined`, `refund` und
@@ -249,6 +251,52 @@ npm run db-compare -w server -- --data data       # data gilt ab server/, also s
 um, weil das Paket seine Typen nicht über `exports` angibt. tsx würde diese Umleitung auch zur
 Laufzeit anwenden und die Typdatei laden; deshalb nutzen das Dev-Skript und der Debugger
 `server/tsconfig.dev.json` ohne `paths`.
+
+### VW Bank lokal
+
+Der Konnektor `connectors/vwbank` liest Tages- und Festgeld der Volkswagen Bank über die
+JSON-Schnittstelle ihres Online-Bankings (`services.banking.volkswagenbank.de`), ohne Browser und
+nur lesend. Plan und Erkundung: `plans/vwbank-konnektor.md`. `npm run dev:vwbank` startet ihn auf
+`.run/vwbank.sock`, wo ihn `npm run dev:server` erwartet; `dev:full` bettet ihn ein. Images:
+`mbm-vwbank` (allein, über den Socket) und eingebaut in `mbm-server-full`.
+
+- **Vertrag:** Routen `/v1/web/accounts`, `/v1/web/balances`, `/v1/web/transactions` und
+  `/v1/web/close`, dazu `operation` und `cancelOperation` für die Freigabe. Ein Zugang heißt im
+  Vertrag „Web-Zugang“ mit `site` (`vwbank`); ein weiterer Web-Konnektor braucht keine neue
+  Zugangsart. Für Zahlungen und Aufträge gibt es keine Web-Route.
+- **Nur lesend, dreifach:** keine Schreibrouten; alle Konten melden jede Schreibfähigkeit mit
+  `false`; der HTTP-Client (`src/http.ts`) lässt nur die acht Aufrufe der Positivliste `ALLOWED`
+  zu, ohne Weiterleitungen (`redirect: "manual"`), und wirft bei jedem anderen, bevor das Netz
+  erreicht ist. Ein Test prüft die Liste.
+- **Anmeldung** (`src/login.ts`): Benutzername und Passwort, dann Freigabe in der App (PushTAN,
+  entkoppelt), dann die Sitzung. Die Sitzung ist ein Token im Header `Authorization`, keine
+  Cookies. Der erste Aufruf eines Abrufs antwortet mit `approval`; der Server fragt über
+  `operation` nach. Die offene Sitzung hält der Konnektor im Speicher (`src/store.ts`), an den
+  Login gebunden (Hash aus Benutzername und Passwort) und dem Server nur über einen Zufallsschlüssel
+  im `state` genannt; `webClose` meldet sie ab, sonst endet sie nach drei Minuten ohne Nutzung.
+- **Server:** Ein Web-Zugang ist ein Bankzugang mit `connector = 'web'` und einer Zeile in
+  `web_connections` (`site`). Routen `createWebConnection` und `setWebLogin` (`routes/bank.ts`);
+  `sealed_credentials` hält `{ userName, password }`. Der Abruf (`services/sync.ts`) läuft über
+  `webAccounts`, `webBalances` und `webTransactions` mit einer Freigabe je Lauf und meldet am Ende
+  mit `webClose` ab; ein Abruf nur der Aufträge lässt Web-Zugänge aus.
+- **Abbildung** (`src/mapping.ts`): Tage der Bank sind UTC-Zeitpunkte der Mitternacht in Berlin
+  (`src/berlin.ts`), Beträge Dezimaltexte (`CreditAmount`/`DebitAmount`), Verwendungszweck nur aus
+  `PaymentNotes[].Text`, Kontoart `savings`. Antworten prüft `src/schemas.ts` mit Zod; passt eine
+  nicht, endet der Aufruf mit `site_changed` und nennt Aufruf und Feld, nie einen Wert.
+- **Tests:** `src/testing/` ist eine nachgebaute Bank in der Form der echten, mit erfundenen Daten.
+  `server/src/vwbank.test.ts` bettet den echten Konnektor gegen sie ein.
+
+Gegen die echte Bank gibt es nur ein Werkzeug, und nur von Hand:
+
+```bash
+npm run vwbank-probe
+```
+
+- Es fragt nach Benutzername und Passwort (das Passwort ohne Anzeige), wartet auf die Freigabe in
+  der App, liest Kontenliste und Umsätze und meldet sich ab. Es zeigt **nur die Form** der Antworten
+  (Felder, Art, Längen; Werte nur bei Codes wie `Category` oder `PaymentNotes[].Type`) und ob der
+  Konnektor sie lesen kann, bei einer abgelehnten Antwort die Namen der Header und die Form des
+  Inhalts. Es speichert nichts. Optional `MBM_VWBANK_DAYS` (Zeitraum, Standard 365).
 
 ## Die Routenliste ist der Vertrag
 
@@ -687,7 +735,7 @@ Neue Oberflächen folgen diesen Bausteinen, damit sich alles gleich bedient (Pla
 
 ## Tests
 
-`npm test` führt Vitest für `shared`, `server`, die Konnektoren (`fints`, `enablebanking`) und den
+`npm test` führt Vitest für `shared`, `server`, die Konnektoren (`fints`, `enablebanking`, `vwbank`) und den
 Web-Client aus. Server-Tests starten die App mit
 `createTestApp()` auf einem frischen temporären Datenverzeichnis und einer schnellen
 Schlüsselableitung; **kein Test öffnet die Daten einer laufenden Installation.** Tests sprechen nie
@@ -805,7 +853,7 @@ Requests.
 | Workflow | Wann | Was |
 |---|---|---|
 | `ci.yml` „Check Code“ | Push auf Themen-Branches, Pull Requests; von den anderen aufgerufen | build, typecheck, lint, test, `contracts:check`; Commit-Nachrichten (nur PR); deckt `cleanup-packages.yml` alle Images ab? |
-| `build.yml` „Build Images“ | Push auf `main`/`dev` (nicht bei reinen `.md`-Änderungen), Versions-Tag, von Hand | Prüfungen, dann alle vier Images je Architektur auf eigenem Runner (amd64, arm64 nativ), Push nur per Digest, Smoke-Test, erst dann Tags |
+| `build.yml` „Build Images“ | Push auf `main`/`dev` (nicht bei reinen `.md`-Änderungen), Versions-Tag, von Hand | Prüfungen, dann alle fünf Images je Architektur auf eigenem Runner (amd64, arm64 nativ), Push nur per Digest, Smoke-Test, erst dann Tags |
 | `release.yml` „Create Release“ | nur von Hand im Actions-Tab | Release von `main` oder Beta von `dev` (siehe unten) |
 | `cleanup-packages.yml` „Prune Registry“ | nachts, von Hand (Standard: Probelauf) | löscht alte, unmarkierte Images in ghcr.io, prüft die geschützten Tags |
 
@@ -816,7 +864,8 @@ Requests.
 | `mbm-server` | `docker/server.Dockerfile` | Server und Web-Client; Konnektoren über ihre Sockets |
 | `mbm-fints` | `docker/fints.Dockerfile` | FinTS-Konnektor allein, **nie** mit Produkt-ID |
 | `mbm-enablebanking` | `docker/enablebanking.Dockerfile` | Enable-Banking-Konnektor (PSD2) allein |
-| `mbm-server-full` | `docker/server-full.Dockerfile` | Server, Web-Client und beide Konnektoren im selben Prozess |
+| `mbm-vwbank` | `docker/vwbank.Dockerfile` | VW-Bank-Konnektor (Online-Banking, nur lesend) allein |
+| `mbm-server-full` | `docker/server-full.Dockerfile` | Server, Web-Client und alle drei Konnektoren im selben Prozess |
 
 | Anlass | Tags | Produkt-ID in `mbm-server-full` |
 |---|---|---|
@@ -824,14 +873,14 @@ Requests.
 | Release `v1.2.0` | `1.2.0`, `1.2`, `sha-<kurz>`, `latest` | ja |
 | Beta `v1.2.0-beta.1` | `1.2.0-beta.1`, `sha-<kurz>` (nie `latest`) | ja |
 
-Der **Smoke-Test** startet `mbm-server`, `mbm-fints` und `mbm-enablebanking` so wie
+Der **Smoke-Test** startet `mbm-server`, `mbm-fints`, `mbm-enablebanking` und `mbm-vwbank` so wie
 `compose.split.yaml` und daneben `mbm-server-full` so wie `compose.yaml` (nur lesbares
 Dateisystem, tmpfs für `/tmp` und die Sockets, `no-new-privileges`, ohne Abruf bei bundesbank.de).
-Er prüft `/api/health` beider Server, beide Konnektoren über den gemeinsamen Socket aus dem
+Er prüft `/api/health` beider Server, die drei Konnektoren über den gemeinsamen Socket aus dem
 Server-Container und die Startzeilen der Konnektoren: `mbm-fints` immer „no product ID“,
 `mbm-server-full` „embedded (product ID of this build)“ in offiziellen Images, sonst „embedded (no
 product ID …)“; der Enable-Banking-Konnektor „listening on /run/mbm/enablebanking.sock“ bzw.
-„embedded“. Schlägt er fehl, bleiben die
+„embedded“, der VW-Bank-Konnektor „listening on /run/mbm/vwbank.sock“ bzw. „embedded“. Schlägt er fehl, bleiben die
 Images ohne Tag; „Prune Registry“ räumt sie weg.
 
 **Release erstellen:**

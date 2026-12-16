@@ -628,8 +628,8 @@ button.av:hover { box-shadow: inset 0 0 0 1px var(--c); }
 .tf-modal .steps { padding-inline: 36px; }
 .tf-main { display: grid; gap: 20px; padding: 22px; }
 .field { display: grid; gap: 7px; min-width: 0; align-content: start; }
-.field > .hint { flex-wrap: nowrap; align-items: flex-start; }
-.field > .hint .ic { flex: none; margin-top: 1px; }
+.field > .hint, .hint.lead { flex-wrap: nowrap; align-items: flex-start; }
+.field > .hint .ic, .hint.lead .ic { flex: none; margin-top: 1px; }
 .flabel { font-size: var(--fs-2); font-weight: 500; color: var(--muted); }
 .field > .picker-btn { justify-self: start; max-width: 100%; }
 .inp[aria-invalid="true"], .picker-btn[aria-invalid="true"], .q-field:has(input[aria-invalid="true"]) { border-color: var(--neg); }

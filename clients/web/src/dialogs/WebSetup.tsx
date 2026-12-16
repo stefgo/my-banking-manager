@@ -60,7 +60,7 @@ export function WebSetupDialog({ connectionId }: { connectionId?: number }) {
                 <Field id="ws-pass" label="Passwort">
                     <input id="ws-pass" className="inp" type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} />
                 </Field>
-                <p className="hint">
+                <p className="hint lead">
                     <Ic icon={Info} size={14} />
                     Verschlüsselt gespeichert, nur mit deiner Anmeldung an MBM lesbar. Geprüft werden sie beim Abruf der Konten.
                 </p>

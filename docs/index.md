@@ -19,6 +19,8 @@ nichts von fremden Servern.
   auslöst.
 - **PayPal und andere Banken ohne FinTS** über PSD2, nur lesend. Dazwischen steht der zugelassene
   Dienst Enable Banking, durch dessen Server die Umsätze dieser Banken laufen; abschaltbar.
+- **VW Bank (nur Umsätze):** Tages- und Festgeld der Volkswagen Bank über ihr Online-Banking, nur
+  lesend und mit Freigabe in der App bei jedem Abruf; abschaltbar.
 - **Offline-Konten** für Bargeld, Sparbuch, Depot und alles ohne Online-Zugang: Buchungen von Hand,
   Saldo abgleichen, Gegenbuchungen zu Abhebungen und Umbuchungen.
 - **Umsätze** mit Konten- und Kategorienbaum, Saldoverlauf, Filtern und einer Suche, die auch
@@ -66,7 +68,8 @@ Alle Bilder zeigen erfundene Beispieldaten.
 
 ```
 Browser (Web-Client) ──HTTPS──▶ Reverse Proxy ──▶ MBM-Server ──▶ FinTS-Konnektor ──────────▶ deine Bank
-                                                    │       └─▶ Enable-Banking-Konnektor ──▶ Enable Banking ──▶ PayPal …
+                                                    │       ├─▶ Enable-Banking-Konnektor ──▶ Enable Banking ──▶ PayPal …
+                                                    │       └─▶ VW-Bank-Konnektor ─────────▶ Online-Banking der VW Bank
                                                     └── verschlüsselte Datenbank (/data)
 ```
 

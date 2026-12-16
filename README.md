@@ -24,6 +24,8 @@ Bank, und deine Daten verlassen deinen Server nicht.
 - **PayPal und andere Banken ohne FinTS** — über PSD2, nur lesend, mit einer eigenen Anwendung beim
   zugelassenen Dienst Enable Banking, durch dessen Server die Umsätze dieser Banken laufen;
   abschaltbar.
+- **VW Bank (nur Umsätze)** — Tages- und Festgeld der Volkswagen Bank über ihr Online-Banking, nur
+  lesend, mit Freigabe in der App bei jedem Abruf; abschaltbar.
 - **Offline-Konten** — Bargeld, Sparbuch, Depot und alles ohne Online-Zugang: Buchungen von Hand,
   Saldo abgleichen, Gegenbuchungen.
 - **Umsätze** — Konten- und Kategorienbaum, Saldoverlauf, Filter und eine Suche mit Feldern,
@@ -54,7 +56,7 @@ MBM_IMAGE_SERVER_FULL=ghcr.io/stefgo/mbm-server-full:latest
 docker compose pull && docker compose up -d
 ```
 
-Der Container `mbm-server-full` enthält Server, Web-Client und beide Konnektoren und hört auf Port
+Der Container `mbm-server-full` enthält Server, Web-Client und alle Konnektoren und hört auf Port
 `3040`. Dann MBM im Browser öffnen:
 
 1. **Ersten Benutzer** anlegen: Name und Passwort (mindestens 12 Zeichen). Das Passwort
@@ -100,7 +102,7 @@ liegen in [`docs/`](./docs):
 
 Ein npm-Monorepo: `shared` (Zod-Schemas und die Routenliste der Server-API), `server` (Fastify,
 vollständig verschlüsseltes SQLite), `connectors/fints` (eigener FinTS-Konnektor),
-`connectors/enablebanking` (PSD2 über Enable Banking), `clients/web`
+`connectors/enablebanking` (PSD2 über Enable Banking), `connectors/vwbank` (VW Bank, nur lesend), `clients/web`
 (React 19, Vite) und `contracts` (erzeugte OpenAPI-Datei). Node.js 26 oder neuer.
 
 ```bash

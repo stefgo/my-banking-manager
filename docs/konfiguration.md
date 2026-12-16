@@ -25,6 +25,7 @@ services:
 | `transferConfirmMinutes` | `MBM_TRANSFER_CONFIRM_MINUTES` | `15` | Vor einer Überweisung fragt MBM das Passwort erneut, wenn es länger her ist |
 | `bankDirectoryUpdate` | `MBM_BANK_DIRECTORY_UPDATE` | `true` | BLZ-Verzeichnis täglich bei der Bundesbank prüfen |
 | `connectors.enablebanking` | `MBM_ENABLEBANKING_EMBEDDED` / `MBM_ENABLEBANKING_SOCKET` | im Image `mbm-server-full` eingebaut | PSD2 über Enable Banking (PayPal und andere Banken ohne FinTS). `MBM_ENABLEBANKING_EMBEDDED=0` schaltet es ab, siehe [Technische Details](operations.md#psd2-über-enable-banking) |
+| `connectors.vwbank` | `MBM_VWBANK_EMBEDDED` / `MBM_VWBANK_SOCKET` | im Image `mbm-server-full` eingebaut | VW Bank über ihr Online-Banking, nur lesend. `MBM_VWBANK_EMBEDDED=0` schaltet es ab, siehe [Technische Details](operations.md#vw-bank-über-ihr-online-banking) |
 | `logLevel` | `MBM_LOG_LEVEL` | `info` | Ausführlichkeit des Logs (`fatal` … `trace`); Bankdaten stehen nie darin |
 | `port` | `MBM_PORT` | `3040` | Port des Servers |
 | `sessionDays` | – | `30` | Eine Browser-Anmeldung endet nach so vielen Tagen ohne Nutzung |
