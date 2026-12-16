@@ -21,6 +21,7 @@ describe("moduleRows", () => {
             ["Web-Client", "0.7.0"],
             ["FinTS-Konnektor", "0.7.0"],
             ["Enable-Banking-Konnektor", "Nicht eingerichtet"],
+            ["VW-Bank-Konnektor", "Nicht eingerichtet"],
         ]);
         expect(row(base, "fints")).toMatchObject({ tone: "ok", details: ["Im Server eingebettet"] });
         expect(row(base, "enablebanking").tone).toBe("off");
@@ -44,7 +45,7 @@ describe("moduleRows", () => {
 describe("versionsText", () => {
     it("lists every module and the runtime, one per line", () => {
         const text = versionsText(base, "abc");
-        expect(text.split("\n")).toHaveLength(8);
+        expect(text.split("\n")).toHaveLength(9);
         expect(text).toContain("FinTS-Konnektor: 0.7.0 · Im Server eingebettet");
         expect(text).toContain("Datenbankschema: 0017-booking-edits");
     });

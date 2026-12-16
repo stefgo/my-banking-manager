@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, RefreshCw } from "lucide-react";
 import { routes, type ClientErrorCode, type SyncRun } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
-import { isActive, setSyncRuns, startSync, useSyncRuns } from "../lib/bank";
+import { isActive, setSyncRuns, startSync, useConnections, useSyncRuns } from "../lib/bank";
 import { queryClient, useAccounts } from "../lib/queries";
 import { ui } from "../lib/ui";
 import { shortDay, plural } from "../lib/format";
@@ -52,6 +52,9 @@ export function SyncDialog() {
 function RunRow({ run }: { run: SyncRun }) {
     const [pin, setPin] = useState("");
     const accounts = useAccounts().data ?? [];
+    // A web access refused user name or password: fetching again does not help, new ones do
+    const web = (useConnections().data ?? []).find((c) => c.id === run.connectionId)?.kind === "web";
+    const credentialsRefused = web && failedWith(run, "pin_wrong");
     const ended = run.consentEndedAccounts.map((id) => accounts.find((a) => a.id === id)?.name ?? `Konto ${id}`);
     // Accounts the bank gave no balance for this time: their balance stays the older one
     const noBalance = run.noBalanceAccounts.map((id) => {
@@ -107,6 +110,8 @@ function RunRow({ run }: { run: SyncRun }) {
             {run.status === "error" && !failedWith(run, "pin_required", "cancelled") && run.message && <p className="muted small">{run.message}</p>}
             {consentEnded(run) ? (
                 <Button className="btn-sm btn-primary justify-self-start" onClick={() => ui.open({ kind: "psd2Setup", connectionId: run.connectionId, mode: "consent" })}>Freigabe erneuern</Button>
+            ) : credentialsRefused ? (
+                <Button className="btn-sm btn-primary justify-self-start" onClick={() => ui.open({ kind: "webSetup", connectionId: run.connectionId })}>Zugangsdaten ändern</Button>
             ) : (
                 run.status === "error" && !failedWith(run, "pin_required") && <Button className="btn-sm justify-self-start" icon={RefreshCw} onClick={() => retry()}>Erneut abrufen</Button>
             )}

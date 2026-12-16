@@ -20,6 +20,7 @@ import { InfoDialog } from "../dialogs/InfoDialog";
 import { AddAccountDialog, OpeningBalanceDialog } from "../dialogs/AddAccount";
 import { BankSetupDialog } from "../dialogs/BankSetup";
 import { Psd2SetupDialog } from "../dialogs/Psd2Setup";
+import { WebSetupDialog } from "../dialogs/WebSetup";
 import { SyncDialog } from "../dialogs/Sync";
 import { CloseAccountDialog } from "../dialogs/CloseAccount";
 import { DetachAccountDialog } from "../dialogs/DetachAccount";
@@ -67,6 +68,8 @@ export function DialogHost() {
             return <BankSetupDialog connectionId={d.connectionId} start={d.start} />;
         case "psd2Setup":
             return <Psd2SetupDialog connectionId={d.connectionId} mode={d.mode} />;
+        case "webSetup":
+            return <WebSetupDialog connectionId={d.connectionId} />;
         case "detachAccount":
             return <DetachAccountDialog accountId={d.accountId} />;
         case "paypalRules":

@@ -19,6 +19,7 @@ describe("technical values", () => {
     it("shows what the bank sent under its format: text as it is, other data as indented JSON", () => {
         expect(rawView({ format: "mt940", data: ":61:2602010201D5,00NMSCNONREF\n:86:005?00Lastschrift" })).toEqual({ format: "MT940", text: ":61:2602010201D5,00NMSCNONREF\n:86:005?00Lastschrift" });
         expect(rawView({ format: "enablebanking", data: { status: "BOOK" } })).toEqual({ format: "PSD2 (Enable Banking)", text: '{\n  "status": "BOOK"\n}' });
+        expect(rawView({ format: "vwbank", data: { Id: "1" } })).toEqual({ format: "VW Bank (Online-Banking)", text: '{\n  "Id": "1"\n}' });
         expect(rawView({ format: "camt", omitted: "too_large" })).toEqual({ format: "camt", text: "Nicht gespeichert: größer als 64 KiB." });
     });
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, ChevronRight, Folder, Globe, Info, Landmark } from "lucide-react";
+import { Check, ChevronRight, Folder, Globe, Info, Landmark, PiggyBank } from "lucide-react";
 import { centsToInput, completeAmountInput, parseAmount, routes, type Account } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useConnectorStatus } from "../lib/bank";
@@ -24,8 +24,10 @@ export function AddAccountDialog({ offline = false }: { offline?: boolean }) {
     const groupItems = useMemo(() => [{ value: "top", label: "Oberste Ebene", top: true }, ...groups], [groups]);
     const action = useAction();
     const open = useOpenTransactions();
-    // Offered only where the installation has the Enable Banking connector
-    const psd2 = !!useConnectorStatus().data?.some((c) => c.name === "enablebanking");
+    // Offered only where the installation has the Enable Banking or the VW Bank connector
+    const connectors = useConnectorStatus().data ?? [];
+    const psd2 = connectors.some((c) => c.name === "enablebanking");
+    const vwbank = connectors.some((c) => c.name === "vwbank");
 
     if (!type) {
         return (
@@ -46,6 +48,16 @@ export function AddAccountDialog({ offline = false }: { offline?: boolean }) {
                             <span>
                                 <b>Bank über PSD2 (Enable Banking)</b>
                                 <small>PayPal und andere Banken ohne FinTS: MBM ruft sie über den Dienst Enable Banking ab, durch dessen Server die Umsätze laufen</small>
+                            </span>
+                            <Ic icon={ChevronRight} size={16} />
+                        </button>
+                    )}
+                    {vwbank && (
+                        <button className="bank-item" onClick={() => ui.open({ kind: "webSetup" })}>
+                            <span className="acc-ic"><Ic icon={PiggyBank} size={16} /></span>
+                            <span>
+                                <b>VW Bank (nur Umsätze)</b>
+                                <small>Tages- und Festgeld der Volkswagen Bank: MBM liest Salden und Umsätze über ihr Online-Banking, jeder Abruf mit Freigabe in der App</small>
                             </span>
                             <Ic icon={ChevronRight} size={16} />
                         </button>

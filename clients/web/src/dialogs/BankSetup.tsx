@@ -26,7 +26,8 @@ type Offered = { externalId: string; name: string; iban: string | null; cardNumb
 /**
  * Sets up a bank access: find the bank, FinTS address, login name and PIN, TAN method, take
  * over accounts. With `connectionId` it starts at the login (access exists, own login missing);
- * with `start: "accounts"` at taking over (a PSD2 access right after its approval).
+ * with `start: "accounts"` at taking over (a PSD2 access right after its approval, a web access
+ * right after user name and password: there the account list asks for the approval in the app).
  * New accounts left unpicked are ignored: a fetch no longer reports them as new.
  * A PIN that should not be stored stays in this dialog's state only.
  */
@@ -283,6 +284,13 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
                             </Button>
                         </ModalFooter>
                     </>
+                )}
+
+                {step === "accounts" && startedAtAccounts && !offered && error && !busy && !pending && (
+                    <ModalFooter>
+                        {connection?.kind === "web" && <button type="button" className="btn btn-ghost" onClick={() => ui.open({ kind: "webSetup", connectionId: connection.id })}>Zugangsdaten ändern</button>}
+                        <Button onClick={() => void run(() => loadAccounts({}))}>Noch einmal abrufen</Button>
+                    </ModalFooter>
                 )}
 
                 {step === "accounts" && offered && (

@@ -22,6 +22,7 @@ export const CLIENT_ERROR_CODES = [
     // Fetching and the bank login
     "no_own_login",
     "pin_required",
+    "pin_wrong",
     "consent_expired",
     "consent_needed",
     "cancelled",
