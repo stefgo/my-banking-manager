@@ -1454,6 +1454,7 @@ paths:
                                             - mt940
                                             - camt
                                             - kku
+                                            - vwbank
                                         data: {}
                                       required:
                                         - format
@@ -1808,6 +1809,7 @@ paths:
                                             - mt940
                                             - camt
                                             - kku
+                                            - vwbank
                                         data: {}
                                       required:
                                         - format
@@ -6652,6 +6654,7 @@ paths:
                                             - mt940
                                             - camt
                                             - kku
+                                            - vwbank
                                         data: {}
                                       required:
                                         - format

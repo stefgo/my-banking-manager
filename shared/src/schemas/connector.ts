@@ -153,11 +153,11 @@ export type ConnectorBalance = z.infer<typeof ConnectorBalance>;
 /**
  * What the bank sent for one booking, as it came: the transaction of the PSD2 API ("enablebanking"),
  * the fields :61: and :86: of MT940 as text ("mt940"), the camt entry `Ntry` as the XML parser gives
- * it ("camt"), the components of a credit card booking ("kku"). The server stores it and never
- * reads it.
+ * it ("camt"), the components of a credit card booking ("kku"), the entry of the VW Bank's online
+ * banking ("vwbank"). The server stores it and never reads it.
  */
 export const ConnectorRaw = z.object({
-    format: z.enum(["enablebanking", "mt940", "camt", "kku"]),
+    format: z.enum(["enablebanking", "mt940", "camt", "kku", "vwbank"]),
     data: z.unknown(),
 });
 export type ConnectorRaw = z.infer<typeof ConnectorRaw>;
