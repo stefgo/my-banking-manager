@@ -19,14 +19,11 @@ export async function fetchAccounts(http: BankHttp): Promise<VwAccount[]> {
 }
 
 /**
- * How the days of the period go to the bank: as the UTC instant of midnight in Berlin, as the bank
- * sends its own dates ("instant"), or as plain days ("day"). The probe finds out which one it takes.
+ * The bookings of one account from `from` to `to` (days JJJJ-MM-TT, both included). The days go as
+ * the UTC instant of their midnight in Berlin, as the bank sends its own. It takes up to 365 days
+ * back; 730 it refuses at DateFrom (probe 2026-12-16).
  */
-export type PeriodFormat = "instant" | "day";
-
-/** The bookings of one account from `from` to `to` (days JJJJ-MM-TT, both included). */
-export async function fetchCashflow(http: BankHttp, accountNumber: string, from: string, to: string, format: PeriodFormat = "instant"): Promise<CashflowAnswer> {
-    const day = (d: string) => (format === "instant" ? berlinMidnight(d) : d);
-    const res = await http.request(CASHFLOW, { body: { accountNumber, dateFrom: day(from), dateTo: day(to) } });
+export async function fetchCashflow(http: BankHttp, accountNumber: string, from: string, to: string): Promise<CashflowAnswer> {
+    const res = await http.request(CASHFLOW, { body: { accountNumber, dateFrom: berlinMidnight(from), dateTo: berlinMidnight(to) } });
     return parseAnswer(CashflowAnswer, checked(CASHFLOW, res), CASHFLOW);
 }

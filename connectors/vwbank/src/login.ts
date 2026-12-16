@@ -18,12 +18,24 @@ export interface LoginData {
     password: string;
 }
 
-/** After the password: the approval in the app is pending (`requestKey` names it), or none was needed. */
-export type LoginStart = { state: "approval"; requestKey: string } | { state: "open" };
+/**
+ * A login waiting for the approval in the app. `requestKey` (X-REQUEST-KEY of step 1) goes back as
+ * that header at every later step and as `RequestKey` at steps 2 and 3; the AuthorizationChallengeKey
+ * of PushTan in X-CHALLENGES is the same value (probe 2026-12-16).
+ */
+export interface PendingLogin {
+    requestKey: string;
+}
+
+/** After the password: the approval waits, or none was needed. */
+export type LoginStart = ({ state: "approval" } & PendingLogin) | { state: "open" };
 
 export type ApprovalState = "pending" | "confirmed";
 
 const ok = (res: BankResponse) => res.status >= 200 && res.status < 300;
+
+/** The key of the login goes back as the header it came in, at every later step. */
+const keyHeader = (p: PendingLogin) => ({ "x-request-key": p.requestKey });
 
 /** A status other than 2xx where the bank should have answered: the page changed under us. */
 function unexpected(call: AllowedCall, res: BankResponse): VwBankError {
@@ -41,8 +53,25 @@ function approvalState(call: AllowedCall, res: BankResponse): ApprovalState {
     throw new VwBankError("site_changed", `${call}: unknown status ${safeCode(Status)}.`);
 }
 
-/** Steps 1 and 2: user name and password, then the approval is sent to the app. */
-export async function startLogin(http: BankHttp, login: LoginData): Promise<LoginStart> {
+/**
+ * Whether X-CHALLENGES offers the approval in the app, e.g. {"PushTan": {...}, "PhotoTan": {...},
+ * "TrustedFactor": {...}}. Null if the header is missing or no JSON object: then the app is tried.
+ */
+function pushOffered(header: string | null): boolean | null {
+    if (!header) return null;
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(header);
+    } catch {
+        return null;
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    const push = (parsed as Record<string, unknown>).PushTan;
+    return !!push && typeof push === "object";
+}
+
+/** Step 1: user name and password. Afterwards the bank's session token is held (http.ts). */
+export async function checkPassword(http: BankHttp, login: LoginData): Promise<({ state: "approval" } & PendingLogin) | { state: "open" }> {
     http.clear();
     const res = await http.request(CHECK, { body: { UserName: login.userName, Password: login.password } });
     // A refusal is never retried: the bank locks the access after a few.
@@ -53,20 +82,30 @@ export async function startLogin(http: BankHttp, login: LoginData): Promise<Logi
     if (Status !== "SecondFactorAuthenticationRequired") throw new VwBankError("login_refused", `The bank refused the login (${safeCode(Status)}).`);
     const requestKey = res.headers.get("x-request-key")?.trim();
     if (!requestKey) throw new VwBankError("site_changed", `${CHECK}: no request key.`);
-
-    const auth = await http.request(AUTHORIZE, { body: { RequestKey: requestKey, WaitForUserInteraction: false } });
-    approvalState(AUTHORIZE, auth);
+    if (pushOffered(res.headers.get("x-challenges")) === false) throw new VwBankError("no_push_approval", "The bank offers no approval in its app for this access.");
     return { state: "approval", requestKey };
 }
 
+/** Step 2: the approval is sent to the app. */
+export async function requestApproval(http: BankHttp, pending: PendingLogin): Promise<void> {
+    approvalState(AUTHORIZE, await http.request(AUTHORIZE, { body: { RequestKey: pending.requestKey, WaitForUserInteraction: false }, headers: keyHeader(pending) }));
+}
+
+/** Steps 1 and 2: user name and password, then the approval is sent to the app. */
+export async function startLogin(http: BankHttp, login: LoginData): Promise<LoginStart> {
+    const checked = await checkPassword(http, login);
+    if (checked.state === "approval") await requestApproval(http, checked);
+    return checked;
+}
+
 /** Step 3, once: whether the approval in the app is still pending or given. Throws if it was refused or ran out. */
-export async function checkApproval(http: BankHttp, requestKey: string): Promise<ApprovalState> {
-    return approvalState(CHECKSTATE, await http.request(CHECKSTATE, { body: { RequestKey: requestKey } }));
+export async function checkApproval(http: BankHttp, pending: PendingLogin): Promise<ApprovalState> {
+    return approvalState(CHECKSTATE, await http.request(CHECKSTATE, { body: { RequestKey: pending.requestKey }, headers: keyHeader(pending) }));
 }
 
 /** Step 4 after the approval: the session opens. */
-export async function completeLogin(http: BankHttp, requestKey: string): Promise<void> {
-    const res = await http.request(EXECUTE, { body: {}, headers: { "x-request-key": requestKey } });
+export async function completeLogin(http: BankHttp, pending: PendingLogin): Promise<void> {
+    const res = await http.request(EXECUTE, { body: {}, headers: keyHeader(pending) });
     if (res.status === 401 || res.status === 403) throw new VwBankError("session_ended", "The bank did not open the session after the approval.", res.status);
     if (!ok(res)) throw unexpected(EXECUTE, res);
     const { Status } = parseAnswer(StatusAnswer, res.json, EXECUTE);
@@ -96,11 +135,11 @@ const sleep = (ms: number, signal?: AbortSignal) =>
     });
 
 /** Step 3 until the approval is given (for the probe; the server asks step by step through its operation). */
-export async function waitForApproval(http: BankHttp, requestKey: string, o: WaitOptions = {}): Promise<void> {
+export async function waitForApproval(http: BankHttp, pending: PendingLogin, o: WaitOptions = {}): Promise<void> {
     const until = Date.now() + (o.timeoutMs ?? 300_000);
     for (;;) {
         o.onPoll?.();
-        if ((await checkApproval(http, requestKey)) === "confirmed") return;
+        if ((await checkApproval(http, pending)) === "confirmed") return;
         if (Date.now() >= until) throw new VwBankError("approval_expired", "The approval was not given in time.");
         await sleep(o.intervalMs ?? 2_000, o.signal);
     }
@@ -113,7 +152,7 @@ export async function refreshSession(http: BankHttp): Promise<void> {
     if (!ok(res)) throw unexpected(REFRESH, res);
 }
 
-/** Signs out and forgets the cookies; never throws: the session ends at the bank on its own anyway. */
+/** Signs out and forgets token and cookies; never throws: the session ends at the bank on its own anyway. */
 export async function logout(http: BankHttp): Promise<boolean> {
     try {
         const res = await http.request(LOGOUT, { body: {} });

@@ -1,6 +1,8 @@
 // HTTPS calls to the online banking of the VW Bank: only services.banking.volkswagenbank.de, only the
 // method and path pairs of ALLOWED (read-only, plans/vwbank-konnektor.md D3), no redirects, a time
-// limit on every call. Cookies live in memory for one session and are never written anywhere.
+// limit on every call. The session is a token the bank sends in the header `authorization` (probe
+// 2026-12-16: the sign-in sets no cookie); it lives in memory for one session, as do cookies, and is
+// never written anywhere.
 // Nothing of requests or answers is logged here or anywhere else.
 
 export const API_BASE = "https://services.banking.volkswagenbank.de";
@@ -29,13 +31,14 @@ const ALLOWED_SET: ReadonlySet<string> = new Set(ALLOWED);
 /**
  * Why a call or a step failed:
  * - `login_refused`: user name or password refused, or the access is locked; never retried on its own
+ * - `no_push_approval`: the bank does not offer the approval in its app for this access
  * - `approval_rejected`, `approval_expired`: the approval in the app was refused or ran out
  * - `session_ended`: the bank no longer knows the session (signed out, timed out)
  * - `site_changed`: an answer is not as expected; the message names the call and the field, no value
  * - `bank_error`: the bank answered with a server error
  * - `unreachable`, `timeout`: no answer
  */
-export type VwBankErrorCode = "login_refused" | "approval_rejected" | "approval_expired" | "session_ended" | "site_changed" | "bank_error" | "unreachable" | "timeout";
+export type VwBankErrorCode = "login_refused" | "no_push_approval" | "approval_rejected" | "approval_expired" | "session_ended" | "site_changed" | "bank_error" | "unreachable" | "timeout";
 
 export class VwBankError extends Error {
     constructor(
@@ -68,16 +71,21 @@ export interface HttpOptions {
     timeoutMs?: number;
     /** Only for tests: a simulated bank instead of the real one. */
     fetch?: typeof fetch;
-    /** Called after every answer with method, path and status: for the probe, never with contents. */
-    onResponse?: (call: AllowedCall, status: number) => void;
+    /**
+     * Called after every answer: for the probe, which shows only the form of headers and body. The
+     * connector itself never sets it, so nothing of an answer reaches a log.
+     */
+    onResponse?: (call: AllowedCall, status: number, answer: { headers: Headers; json: unknown }) => void;
 }
 
 export interface BankHttp {
     request(call: AllowedCall, options?: { body?: unknown; headers?: Record<string, string> }): Promise<BankResponse>;
-    /** Forgets all cookies: the session is gone on this side. */
+    /** Forgets the token and all cookies: the session is gone on this side. */
     clear(): void;
     /** Number of cookies held (for tests and the probe). */
     readonly cookieCount: number;
+    /** Whether the bank has handed out a session token (for tests and the probe). */
+    readonly hasToken: boolean;
 }
 
 /** A cookie of `set-cookie` that removes itself (Max-Age=0 or an expiry in the past). */
@@ -94,8 +102,12 @@ export function createHttp(options: HttpOptions = {}): BankHttp {
     const timeoutMs = options.timeoutMs ?? 60_000;
     const doFetch = options.fetch ?? fetch;
     const cookies = new Map<string, string>();
+    let token: string | null = null;
 
     function remember(headers: Headers): void {
+        // Each answer may bring a new token; the latest one counts.
+        const auth = headers.get("authorization")?.trim();
+        if (auth) token = auth;
         for (const line of headers.getSetCookie()) {
             const [pair = "", ...attributes] = line.split(";");
             const eq = pair.indexOf("=");
@@ -119,6 +131,7 @@ export function createHttp(options: HttpOptions = {}): BankHttp {
             origin: WEB_ORIGIN,
             referer: `${WEB_ORIGIN}/`,
         };
+        if (token) headers.authorization = token;
         if (cookies.size) headers.cookie = [...cookies].map(([k, v]) => `${k}=${v}`).join("; ");
         if (o.body !== undefined) headers["content-type"] = "application/json";
         let res: Response;
@@ -136,7 +149,6 @@ export function createHttp(options: HttpOptions = {}): BankHttp {
             throw new VwBankError("unreachable", `${call}: the bank is not reachable.`);
         }
         remember(res.headers);
-        options.onResponse?.(call, res.status);
         const text = await res.text().catch(() => "");
         let json: unknown;
         try {
@@ -144,6 +156,7 @@ export function createHttp(options: HttpOptions = {}): BankHttp {
         } catch {
             json = null;
         }
+        options.onResponse?.(call, res.status, { headers: res.headers, json });
         if (res.status >= 300 && res.status < 400) throw new VwBankError("site_changed", `${call}: the bank redirects (HTTP ${res.status}).`, res.status);
         if (res.status >= 500) throw new VwBankError("bank_error", `${call}: the bank answered HTTP ${res.status}.`, res.status);
         return { status: res.status, headers: res.headers, json };
@@ -151,9 +164,15 @@ export function createHttp(options: HttpOptions = {}): BankHttp {
 
     return {
         request,
-        clear: () => cookies.clear(),
+        clear: () => {
+            cookies.clear();
+            token = null;
+        },
         get cookieCount() {
             return cookies.size;
+        },
+        get hasToken() {
+            return token !== null;
         },
     };
 }

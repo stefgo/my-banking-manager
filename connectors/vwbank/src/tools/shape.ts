@@ -25,7 +25,18 @@ export class Shape {
     readonly fields = new Map<string, Stats>();
     count = 0;
 
-    constructor(private readonly showValues: ReadonlySet<string> = new Set()) {}
+    /**
+     * `showValues`: the paths whose values are shown, or a test of the path. `valueOk`: a further
+     * test of each value (e.g. only short code words).
+     */
+    constructor(
+        private readonly showValues: ReadonlySet<string> | ((path: string) => boolean) = new Set(),
+        private readonly valueOk: (value: string) => boolean = () => true,
+    ) {}
+
+    private shows(path: string): boolean {
+        return typeof this.showValues === "function" ? this.showValues(path) : this.showValues.has(path);
+    }
 
     add(item: unknown): void {
         this.count++;
@@ -49,13 +60,13 @@ export class Shape {
         else if (typeof value === "string") {
             bump(s.kinds, kindOf(value));
             if (kindOf(value) === "text") s.maxLength = Math.max(s.maxLength, value.length);
-            if (this.showValues.has(at) && value.length <= MAX_VALUE_LENGTH) bump(s.values, value);
+            if (this.shows(at) && value.length <= MAX_VALUE_LENGTH && this.valueOk(value)) bump(s.values, value);
         } else if (typeof value === "boolean") {
             bump(s.kinds, "boolean");
             bump(s.values, String(value));
         } else if (typeof value === "number") {
             bump(s.kinds, Number.isInteger(value) ? "integer" : "number");
-            if (this.showValues.has(at)) bump(s.values, String(value));
+            if (this.shows(at)) bump(s.values, String(value));
         } else if (Array.isArray(value)) {
             bump(s.kinds, "array");
             s.maxLength = Math.max(s.maxLength, value.length);

@@ -1,6 +1,8 @@
 // A simulated online banking of the VW Bank for tests, as a fetch function: the calls the connector
 // makes, with made-up data in the form found in Schritt 0 (plans/vwbank-konnektor.md). How the bank
 // answers a wrong password or a refused approval was not recorded; the fake picks plausible forms.
+// As the probe of 2026-12-16 showed, the session is a token in the header `authorization` (no cookie),
+// and X-CHALLENGES names the ways of approval; the key of PushTan there equals X-REQUEST-KEY.
 // Never talks to the real bank.
 
 import { randomUUID } from "node:crypto";
@@ -33,77 +35,86 @@ type ApprovalState = "pending" | "confirmed" | "rejected" | "expired";
 export const FAKE_USER = "alex.beispiel";
 export const FAKE_PASSWORD = "geheim-123";
 
+/** An empty counterparty, as the bank sends it for interest and taxes. */
+const NO_ACCOUNT = { Iban: "", Bic: "", AccountNumber: "", BankCode: "", AccountHolder: "" };
+
+/** A note as the bank sends it: with an id and, for the end-to-end ID, a description. */
+const note = (id: number, type: "Standard" | "EndToEndReference", text: string) => ({ Id: String(id), Type: type, Text: text, TypeDescription: type === "Standard" ? "" : "End-to-End-Referenz" });
+
+/** A booking in the form of the bank: days as UTC instants with seven decimals, the other side empty. */
+const booking = (b: Partial<VwCashflow> & Pick<VwCashflow, "PostingDate">): VwCashflow => ({
+    Id: "1",
+    DocumentNumber: "1",
+    ValueDate: b.PostingDate,
+    CreditAmount: "",
+    DebitAmount: "",
+    Currency: "EUR",
+    TransactionTypeDescription: "",
+    ReferenceAccount: NO_ACCOUNT,
+    PaymentNotes: [],
+    MandateId: "",
+    UniqueCreditorId: "",
+    PaymentMethod: "National",
+    OriginatorBankConnection: null,
+    ...b,
+});
+
+/** An account in the form of the bank, with a part of the fields it sends beside those read. */
+const account = (a: Partial<VwAccount> & Pick<VwAccount, "Category" | "AccountNumber">): VwAccount => ({
+    Ownership: "Owner",
+    Iban: "",
+    Bic: "VOWADE2BXXX",
+    BankCode: "27020000",
+    ProductName: "",
+    Description: "",
+    Owners: [{ Id: "1", Title: "", FirstName: "Alex", LastName: "Beispiel", CompleteName: "" }],
+    Balance: "0.00",
+    DateOfAccountBalance: "2026-12-14T23:00:00.0000000Z",
+    ContractExpirationDate: null,
+    Currency: "EUR",
+    Features: { CashFlow: true, Transfer: false, StandingOrder: false, InstantTransfer: false },
+    ...a,
+});
+
 export const callMoneyAccount = (): FakeVwAccount => ({
-    account: {
-        Category: "CallMoneyAccount",
-        Ownership: "Owner",
-        AccountNumber: "0001234567",
-        Iban: "DE02120300000000202051",
-        Bic: "VOWADE2BXXX",
-        ProductName: "Tagesgeld Plus",
-        Owners: [{ Name: "Alex Beispiel" }],
-        Balance: "5012.34",
-        DateOfAccountBalance: "2026-12-14T23:00:00Z",
-        ContractExpirationDate: null,
-        Currency: "EUR",
-    },
+    account: account({ Category: "CallMoneyAccount", AccountNumber: "0001234567", Iban: "DE02120300000000202051", ProductName: "Tagesgeld Plus", Balance: "5012.34" }),
     cashflow: [
-        {
-            PostingDate: "2026-11-30T23:00:00Z",
-            ValueDate: "2026-11-30T23:00:00Z",
+        booking({
+            PostingDate: "2026-11-30T23:00:00.0000000Z",
             CreditAmount: "12.34",
-            DebitAmount: null,
-            TransactionTypeDescription: "Zinsgutschrift",
-            ReferenceAccount: null,
-            PaymentNotes: [{ Type: "Standard", Text: "Zinsen November" }],
-            MandateId: null,
-            UniqueCreditorId: null,
-            PaymentMethod: "National",
-        },
-        {
-            PostingDate: "2026-07-14T22:00:00Z",
-            ValueDate: "2026-07-14T22:00:00Z",
+            TransactionTypeDescription: "Habenzinsen",
+            PaymentNotes: [note(1, "Standard", "Zinsen November")],
+        }),
+        booking({
+            PostingDate: "2026-07-14T22:00:00.0000000Z",
             CreditAmount: "1000.00",
-            DebitAmount: null,
-            TransactionTypeDescription: "Überweisungsgutschrift",
-            ReferenceAccount: { Iban: "DE89370400440532013000", Bic: "COBADEFFXXX", AccountNumber: null, BankCode: null, AccountHolder: "Alex Beispiel" },
-            PaymentNotes: [
-                { Type: "Standard", Text: "Sparen" },
-                { Type: "EndToEndReference", Text: "E2E-SPAREN-07" },
-            ],
-            MandateId: "",
-            UniqueCreditorId: "",
+            TransactionTypeDescription: "Gutschrift Echtzeit",
+            ReferenceAccount: { Iban: "DE89370400440532013000", Bic: "COBADEFFXXX", AccountNumber: "", BankCode: "", AccountHolder: "Alex Beispiel" },
+            PaymentNotes: [note(2, "Standard", "Sparen"), note(3, "EndToEndReference", "E2E-SPAREN-07")],
             PaymentMethod: "Sepa",
-        },
-        {
-            PostingDate: "2026-12-01T23:00:00Z",
-            ValueDate: "2026-12-01T23:00:00Z",
-            CreditAmount: null,
+        }),
+        booking({
+            PostingDate: "2026-12-01T23:00:00.0000000Z",
             DebitAmount: "250.5",
-            TransactionTypeDescription: "Überweisung",
+            TransactionTypeDescription: "Belastung",
             ReferenceAccount: { Iban: "DE89 3704 0044 0532 0130 00", Bic: "COBADEFFXXX", AccountNumber: "532013000", BankCode: "37040044", AccountHolder: "Alex Beispiel" },
-            PaymentNotes: [{ Type: "Standard", Text: "Umbuchung" }],
-            MandateId: null,
-            UniqueCreditorId: null,
-            PaymentMethod: "Sepa",
-        },
+            PaymentNotes: [note(4, "Standard", "Umbuchung")],
+        }),
     ],
 });
 
 export const savingAccount = (): FakeVwAccount => ({
-    account: {
+    account: account({
         Category: "SavingAccount",
         Ownership: "Disposal",
         AccountNumber: "0007654321",
         Iban: "DE02500105170137075030",
-        Bic: "VOWADE2BXXX",
-        ProductName: null,
-        Owners: ["Kim Beispiel"],
+        ProductName: "",
+        Owners: [{ Id: "2", Title: "", FirstName: "Kim", LastName: "Beispiel", CompleteName: "" }],
         Balance: "10000.00",
-        DateOfAccountBalance: "2026-07-31T22:00:00Z",
-        ContractExpirationDate: "2027-07-31T22:00:00Z",
-        Currency: "EUR",
-    },
+        DateOfAccountBalance: "2026-07-31T22:00:00.0000000Z",
+        ContractExpirationDate: "2027-07-31T22:00:00.0000000Z",
+    }),
     cashflow: [],
 });
 
@@ -112,18 +123,14 @@ export function fakeVwBank(o: FakeVwOptions = {}) {
     const password = o.password ?? FAKE_PASSWORD;
     const accounts = o.accounts ?? [callMoneyAccount(), savingAccount()];
     const calls: RecordedCall[] = [];
-    const logins = new Map<string, ApprovalState>(); // request key → state of the approval
-    const sessions = new Set<string>();
+    const logins = new Map<string, { state: ApprovalState; token: string }>(); // request key → login
+    const sessions = new Set<string>(); // session tokens
     const overrides = new Map<string, () => Response>();
 
     const json = (status: number, body: unknown, headers: Record<string, string> = {}) => {
         const h = new Headers({ "content-type": "application/json" });
         for (const [k, v] of Object.entries(headers)) h.append(k, v);
         return new Response(JSON.stringify(body), { status, headers: h });
-    };
-    const withCookies = (res: Response, cookies: string[]) => {
-        for (const c of cookies) res.headers.append("set-cookie", c);
-        return res;
     };
 
     /** Days the connector sent: UTC instants of midnight in Berlin, or plain days. */
@@ -138,48 +145,61 @@ export function fakeVwBank(o: FakeVwOptions = {}) {
         if (url.origin !== API_BASE) throw new TypeError("fetch failed");
         if (init?.redirect !== "manual") return json(500, { Message: "The connector must not follow redirects" });
         if (headers["x-client-info"] !== '{"ClientType":"Browser"}') return json(400, { Message: "Client info missing" });
-        const cookies = new Map((headers.cookie ?? "").split(";").map((c) => c.trim().split("=", 2) as [string, string]).filter(([k]) => k));
         const call = `${method} ${url.pathname}`;
         const override = overrides.get(call);
         if (override) return override();
-        const inSession = sessions.has(cookies.get("SESSION") ?? "");
+        const token = headers.authorization ?? "";
+        const inSession = sessions.has(token);
+        // As the real bank answers a call without the right token (ASP.NET).
+        const denied = () => json(401, { Message: "Authorization has been denied for this request." });
+        /** The login of steps 2 and 3: by its token and its key, in the body and as header. */
+        const loginOf = () => {
+            for (const [requestKey, l] of logins) if (l.token === token && body?.RequestKey === requestKey && headers["x-request-key"] === requestKey) return l;
+            return null;
+        };
 
         switch (call) {
             case "POST /AuthenticationService/authentication/check": {
                 if (body?.UserName !== userName || body?.Password !== password) return json(o.refusedStatus ?? 401, { Status: "InvalidCredentials" });
                 const key = randomUUID();
-                logins.set(key, "pending");
-                return withCookies(json(200, { Status: "SecondFactorAuthenticationRequired" }, { "x-request-key": key, "x-challenges": '["PushTan"]' }), [`PRELOGIN=${key}; Path=/; Secure; HttpOnly`]);
+                const login = { state: "pending" as ApprovalState, token: `bearer ${randomUUID()}` };
+                logins.set(key, login);
+                const challenges = {
+                    PhotoTan: { ChallengeImageKey: randomUUID(), ImageCreationChallenge: "x".repeat(108) },
+                    PushTan: { AuthorizationChallengeKey: key },
+                    TrustedFactor: { Description: "Gerät von Alex" },
+                };
+                return json(200, { Status: "SecondFactorAuthenticationRequired", ProtectionKey: "p".repeat(32), ProtectionUser: "u".repeat(64) }, { authorization: login.token, "x-request-key": key, "x-challenges": JSON.stringify(challenges) });
             }
-            case "POST /TransactionAuthorizationService/pushtan/transaction/authorize": {
-                const key = String(body?.RequestKey);
-                if (!logins.has(key) || cookies.get("PRELOGIN") !== key) return json(401, { Status: "Unauthorized" });
-                return json(200, { Status: "AuthorizationPending" });
-            }
+            case "POST /TransactionAuthorizationService/pushtan/transaction/authorize":
+                if (!logins.size || ![...logins.values()].some((l) => l.token === token)) return denied();
+                return loginOf() ? json(200, { Status: "AuthorizationPending" }) : json(400, { Message: "Unknown request key" });
             case "POST /TransactionAuthorizationService/pushtan/transaction/checkstate": {
-                const state = logins.get(String(body?.RequestKey));
-                if (!state || cookies.get("PRELOGIN") !== body?.RequestKey) return json(401, { Status: "Unauthorized" });
-                const status = { pending: "AuthorizationPending", confirmed: "TransactionConfirmed", rejected: "TransactionRejected", expired: "TransactionExpired" }[state];
+                const login = loginOf();
+                if (!login) return denied();
+                const status = { pending: "AuthorizationPending", confirmed: "TransactionConfirmed", rejected: "TransactionRejected", expired: "TransactionExpired" }[login.state];
                 return json(200, { Status: status });
             }
             case "POST /AuthenticationService/authentication/execute": {
                 const key = headers["x-request-key"] ?? "";
-                if (logins.get(key) !== "confirmed" || cookies.get("PRELOGIN") !== key) return json(401, { Status: "Unauthorized" });
+                const login = logins.get(key);
+                if (!login || login.token !== token || login.state !== "confirmed") return denied();
                 logins.delete(key);
-                const session = randomUUID();
+                // A new token for the open session.
+                const session = `bearer ${randomUUID()}`;
                 sessions.add(session);
-                return withCookies(json(200, { Status: "Success" }), [`SESSION=${session}; Path=/; Secure; HttpOnly`, "PRELOGIN=; Path=/; Max-Age=0"]);
+                return json(200, { Status: "Success" }, { authorization: session });
             }
             case "GET /AuthenticationService/refreshsession":
-                return inSession ? json(200, {}) : json(401, {});
+                return inSession ? json(200, {}) : denied();
             case "POST /AuthenticationService/logout":
-                sessions.delete(cookies.get("SESSION") ?? "");
-                return withCookies(json(200, {}), ["SESSION=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT"]);
+                sessions.delete(token);
+                return json(200, {});
             case "GET /AccountListService/accountlist":
-                if (!inSession) return json(401, {});
+                if (!inSession) return denied();
                 return json(200, { Accounts: accounts.map((a) => a.account) });
             case "POST /CashFlowService/cashflow/list/get": {
-                if (!inSession) return json(401, {});
+                if (!inSession) return denied();
                 const account = accounts.find((a) => a.account.AccountNumber === body?.accountNumber);
                 const from = dayOf(body?.dateFrom);
                 const to = dayOf(body?.dateTo);
@@ -188,7 +208,15 @@ export function fakeVwBank(o: FakeVwOptions = {}) {
                     const d = berlinDay(t.PostingDate) ?? "";
                     return d >= from && d <= to;
                 });
-                return json(200, { StartBalance: "0.00", EndBalance: account.account.Balance, CashflowList: list.map((t, i) => ({ Id: i + 1, DocumentNumber: "1", ...t })) });
+                return json(200, {
+                    Status: "Success",
+                    DateToday: "2026-12-15T23:00:00.0000000Z",
+                    BalanceCurrency: "EUR",
+                    StartBalance: "0.00",
+                    EndBalance: account.account.Balance,
+                    HasFuturePostingItems: false,
+                    CashflowList: list.map((t, i) => ({ ...t, Id: String(i + 1) })),
+                });
             }
             default:
                 return json(404, { Message: `No route ${call}` });
@@ -196,7 +224,7 @@ export function fakeVwBank(o: FakeVwOptions = {}) {
     }) as typeof globalThis.fetch;
 
     const setAll = (state: ApprovalState) => {
-        for (const [k, v] of logins) if (v === "pending") logins.set(k, state);
+        for (const l of logins.values()) if (l.state === "pending") l.state = state;
     };
 
     return {

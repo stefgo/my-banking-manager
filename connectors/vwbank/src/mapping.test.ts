@@ -11,6 +11,7 @@ describe("days in Berlin", () => {
         ["2026-01-14T23:00:00Z", "2026-01-15"],
         ["2026-07-14T22:00:00Z", "2026-07-15"],
         ["2026-07-14T22:00:00.000Z", "2026-07-15"],
+        ["2026-07-14T22:00:00.0000000Z", "2026-07-15"], // as the bank sends it (probe 2026-12-16)
         ["2026-03-28T23:00:00Z", "2026-03-29"], // the day summer time begins
         ["2026-10-24T22:00:00Z", "2026-10-25"], // the day summer time ends
         ["2026-07-15T00:00:00+02:00", "2026-07-15"],
@@ -69,8 +70,8 @@ describe("accounts", () => {
         expect(connectorAccount({ ...savingAccount().account, Iban: null, Currency: null }).externalId).toBe("0007654321");
     });
 
-    it("read holders as text or with a name field", () => {
-        expect(ownerNames(["A B", { Name: "C D" }, { FirstName: "E", LastName: "F" }, { FullName: "A B" }, 7, null])).toBe("A B, C D, E F");
+    it("read holders by complete name, else first and last name", () => {
+        expect(ownerNames([{ CompleteName: "", FirstName: "Alex", LastName: "Beispiel", Title: "" }, { CompleteName: "Kim Beispiel", FirstName: "Kim" }, { FirstName: "Alex", LastName: "Beispiel" }, "x", 7, null])).toBe("Alex Beispiel, Kim Beispiel");
         expect(ownerNames(null)).toBe("");
     });
 
@@ -100,7 +101,7 @@ describe("bookings", () => {
             endToEndId: "E2E-SPAREN-07",
             mandateId: null,
             creditorId: null,
-            bookingText: "Überweisungsgutschrift",
+            bookingText: "Gutschrift Echtzeit",
             bankReference: null,
             raw: { format: "vwbank", data: saving },
         });
@@ -128,9 +129,9 @@ describe("bookings", () => {
         expect(t).toMatchObject({ remittance: "Teil 1 Teil 2", endToEndId: "E2E", mandateId: "M-1", creditorId: "DE98ZZZ09999999999" });
     });
 
-    it("read the text of a note beside its type", () => {
+    it("read only the text of a note, not its id or description", () => {
         expect(noteText({ Type: "Standard", Text: " a " })).toBe("a");
-        expect(noteText({ Type: "Standard", Content: "b", Line: 1 })).toBe("b");
+        expect(noteText({ Type: "EndToEndReference", Text: "E2E", Id: "3", TypeDescription: "End-to-End-Referenz" })).toBe("E2E");
         expect(noteText({ Type: "Standard" })).toBe("");
     });
 

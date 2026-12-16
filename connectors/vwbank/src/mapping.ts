@@ -26,13 +26,12 @@ export function decimalToCents(value: string | number | null | undefined): numbe
 /** Names for the categories the bank sends, used when an account has no product name. */
 const CATEGORY_NAME: Record<string, string> = { CallMoneyAccount: "Tagesgeld", SavingAccount: "Festgeld" };
 
-/** Holder names from `Owners`: text, or an object with a name in one of the usual fields. */
+/** Holder names from `Owners`: CompleteName, else first and last name (the bank leaves CompleteName empty). */
 export function ownerNames(owners: readonly unknown[] | null | undefined): string {
     const names = (owners ?? []).map((o) => {
-        if (typeof o === "string") return text(o);
         if (!o || typeof o !== "object") return "";
         const r = o as Record<string, unknown>;
-        return text(r.Name) || text(r.FullName) || text(r.DisplayName) || [text(r.FirstName), text(r.LastName)].filter(Boolean).join(" ");
+        return text(r.CompleteName) || [text(r.FirstName), text(r.LastName)].filter(Boolean).join(" ");
     });
     return [...new Set(names.filter(Boolean))].join(", ");
 }
@@ -103,14 +102,8 @@ export function connectorBalance(a: VwAccount, today: string): ConnectorBalance 
 
 // ---------- Transactions ----------
 
-/** The text of a note: the fields beside `Type` that hold text (the probe confirms which one it is). */
-export function noteText(note: VwPaymentNote): string {
-    return Object.entries(note)
-        .filter(([k, v]) => k !== "Type" && typeof v === "string")
-        .map(([, v]) => text(v))
-        .filter(Boolean)
-        .join(" ");
-}
+/** The content of a note; `Id` and `TypeDescription` beside it are no part of it. */
+export const noteText = (note: VwPaymentNote): string => text(note.Text);
 
 const notesOf = (t: VwCashflow, type: string): string[] => (t.PaymentNotes ?? []).filter((n) => text(n.Type).toLowerCase() === type.toLowerCase()).map(noteText).filter(Boolean);
 

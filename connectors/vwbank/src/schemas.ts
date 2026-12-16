@@ -23,7 +23,7 @@ export const VwAccount = z.looseObject({
     Iban: OptText,
     Bic: OptText,
     ProductName: OptText,
-    /** Holders; their form is checked by the probe, so only names are read from it, leniently. */
+    /** Holders: objects with CompleteName (often empty), FirstName, LastName; read leniently, the name is only a label. */
     Owners: z.array(z.unknown()).nullish(),
     Balance: Decimal.nullish(),
     DateOfAccountBalance: OptText,
@@ -42,8 +42,11 @@ export const VwReferenceAccount = z.looseObject({
     AccountHolder: OptText,
 });
 
-/** One note of a booking; `Type` Standard is the purpose, EndToEndReference the end-to-end ID. */
-export const VwPaymentNote = z.looseObject({ Type: z.string().nullish() });
+/**
+ * One note of a booking: `Type` Standard is a line of the purpose, EndToEndReference the end-to-end
+ * ID; the content is `Text`. Beside them the bank sends `Id` and `TypeDescription` (probe 2026-12-16).
+ */
+export const VwPaymentNote = z.looseObject({ Type: z.string().nullish(), Text: OptText });
 export type VwPaymentNote = z.infer<typeof VwPaymentNote>;
 
 export const VwCashflow = z.looseObject({

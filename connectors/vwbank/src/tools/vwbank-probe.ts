@@ -1,21 +1,23 @@
 // The one test against the real VW Bank (plans/vwbank-konnektor.md, Schritt 2a): signs in with the
 // connector's own code, waits for the approval in the app, reads the account list and the bookings,
 // signs out. Shows only the form of the answers (fields, kinds, lengths; values only for codes such
-// as Category or PaymentNotes[].Type) and whether the connector can read them. Writes nothing to
-// disk; user name and password are asked for and held in memory only.
+// as Category or PaymentNotes[].Type) and whether the connector can read them. Of the sign-in and of
+// every refused answer it shows header names, cookie names with their scope and the form of the body
+// (diagnose.ts). Writes nothing to disk; user name and password are asked for and held in memory only.
 //
 //   npm run vwbank-probe
 //
-// Optional: MBM_VWBANK_DAYS (period of the first fetch, default 365).
+// Optional: MBM_VWBANK_DAYS (period of the first fetch, default 365; the bank refuses 730 at DateFrom).
 
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
-import { fetchCashflow, type PeriodFormat } from "../bank.js";
+import { fetchCashflow } from "../bank.js";
 import { berlinDay } from "../berlin.js";
 import { createHttp, VwBankError, type AllowedCall, type BankHttp } from "../http.js";
-import { completeLogin, logout, startLogin, waitForApproval } from "../login.js";
+import { checkPassword, completeLogin, logout, requestApproval, waitForApproval } from "../login.js";
 import { connectorAccount, connectorBalance, connectorTransactions, decimalToCents } from "../mapping.js";
 import { AccountListAnswer, parseAnswer, type CashflowAnswer as Cashflow, type VwAccount } from "../schemas.js";
+import { describeAnswer } from "./diagnose.js";
 import { Shape } from "./shape.js";
 
 const ACCOUNT_VALUES = new Set(["Accounts[].Category", "Accounts[].Ownership", "Accounts[].Currency", "Accounts[].Bic"]);
@@ -76,21 +78,14 @@ function timesOfDay(values: (string | null | undefined)[]): string {
     return [...m].map(([k, n]) => `${k} ${n}`).join(", ");
 }
 
-/** One period of bookings; on HTTP 400 once more with plain days. Returns the answer and the format that worked. */
-async function cashflow(http: BankHttp, account: string, from: string, to: string, format: PeriodFormat | null): Promise<{ answer: Cashflow; format: PeriodFormat } | null> {
-    for (const f of format ? [format] : (["instant", "day"] as const)) {
-        try {
-            return { answer: await fetchCashflow(http, account, from, to, f), format: f };
-        } catch (e) {
-            if (e instanceof VwBankError && e.status === 400 && !format && f === "instant") {
-                console.log("  period as instant refused (HTTP 400), trying plain days");
-                continue;
-            }
-            console.log(`  bookings failed: ${describe(e)}`);
-            return null;
-        }
+/** One period of bookings; null if the bank refused it (the reason is shown). */
+async function cashflow(http: BankHttp, account: string, from: string, to: string): Promise<Cashflow | null> {
+    try {
+        return await fetchCashflow(http, account, from, to);
+    } catch (e) {
+        console.log(`  bookings failed: ${describe(e)}`);
+        return null;
     }
-    return null;
 }
 
 function analyse(answer: Cashflow, currency: string, from: string): void {
@@ -143,20 +138,32 @@ async function probe(): Promise<void> {
     const { userName, password } = await credentials();
     if (!userName || !password) throw new Error("User name and password are needed.");
 
-    const http = createHttp({ onResponse: (call: AllowedCall, status: number) => console.log(`  ${call} → HTTP ${status}`) });
+    // The form of every sign-in answer and of every refused one; of the look at the approval only the first.
+    let checkstateShown = false;
+    const http = createHttp({
+        onResponse: (call: AllowedCall, status: number, answer: { headers: Headers; json: unknown }) => {
+            console.log(`  ${call} → HTTP ${status}`);
+            const signIn = /Authentication|Authorization/.test(call) && !call.endsWith("/logout") && !call.endsWith("/refreshsession");
+            const first = !call.endsWith("/checkstate") || !checkstateShown;
+            if (call.endsWith("/checkstate")) checkstateShown = true;
+            if (status >= 300 || (signIn && first)) for (const l of describeAnswer(answer.headers, answer.json)) console.log(l);
+        },
+    });
     let open = false;
     try {
         console.log("\nSigning in");
-        const start = await startLogin(http, { userName, password });
-        if (start.state === "approval") {
+        const checked = await checkPassword(http, { userName, password });
+        console.log(`  session token received: ${http.hasToken ? "yes" : "no"}`);
+        if (checked.state === "approval") {
+            await requestApproval(http, checked);
             console.log("\nPlease approve the login in the VW Bank app (up to 5 minutes).");
             let polls = 0;
-            await waitForApproval(http, start.requestKey, { intervalMs: 3_000, timeoutMs: 300_000, onPoll: () => polls++ });
+            await waitForApproval(http, checked, { intervalMs: 3_000, timeoutMs: 300_000, onPoll: () => polls++ });
             console.log(`Approval given after ${polls} look(s).`);
-            await completeLogin(http, start.requestKey);
+            await completeLogin(http, checked);
         } else console.log("The bank opened the session without approval.");
         open = true;
-        console.log(`Session open, ${http.cookieCount} cookie(s) held.`);
+        console.log(`Session open, token held: ${http.hasToken ? "yes" : "no"}, ${http.cookieCount} cookie(s) held.`);
 
         console.log("\nAccounts");
         const res = await http.request("GET /AccountListService/accountlist");
@@ -177,22 +184,14 @@ async function probe(): Promise<void> {
         }
 
         const windowDays = Number(process.env.MBM_VWBANK_DAYS ?? "365") || 365;
-        let format: PeriodFormat | null = null;
         for (const [i, a] of accounts.entries()) {
             console.log(`\n=== Account ${i + 1} of ${accounts.length} (${a.Category}) ===`);
             const currency = connectorAccount(a).currency;
             const from = daysBack(windowDays);
-            const first = await cashflow(http, a.AccountNumber, from, today(), format);
-            if (!first) continue;
-            format = first.format;
-            console.log(`  Period sent as ${format === "instant" ? "instants (midnight in Berlin)" : "plain days"}, ${windowDays} days: ${first.answer.CashflowList.length} bookings`);
-            analyse(first.answer, currency, from);
-            // Whether the bank gives more than the period of a first fetch.
-            const longer = await cashflow(http, a.AccountNumber, daysBack(windowDays * 2), today(), format);
-            if (longer) {
-                const days = longer.answer.CashflowList.map((t) => berlinDay(t.PostingDate)).filter((d): d is string => d !== null).sort();
-                console.log(`\n  ${windowDays * 2} days: ${longer.answer.CashflowList.length} bookings${days.length ? `, earliest ${daysAgo(days[0]!)} days ago` : ""}`);
-            }
+            const answer = await cashflow(http, a.AccountNumber, from, today());
+            if (!answer) continue;
+            console.log(`  ${windowDays} days: ${answer.CashflowList.length} bookings`);
+            analyse(answer, currency, from);
         }
     } finally {
         if (open) console.log(`\nSigned out: ${(await logout(http)) ? "yes" : "no (the session ends at the bank on its own)"}`);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fetchAccounts, fetchCashflow } from "./bank.js";
 import { ALLOWED, createHttp, VwBankError } from "./http.js";
-import { checkApproval, completeLogin, logout, refreshSession, startLogin, waitForApproval } from "./login.js";
+import { checkApproval, checkPassword, completeLogin, logout, refreshSession, requestApproval, startLogin, waitForApproval, type LoginStart, type PendingLogin } from "./login.js";
 import { FAKE_PASSWORD, FAKE_USER, fakeVwBank } from "./testing/index.js";
 
 const login = { userName: FAKE_USER, password: FAKE_PASSWORD };
@@ -12,6 +12,11 @@ function setup(options: Parameters<typeof fakeVwBank>[0] = {}) {
     return { bank, http };
 }
 
+function pending(start: LoginStart): PendingLogin {
+    if (start.state !== "approval") throw new Error("No approval pending");
+    return start;
+}
+
 const codeOf = (p: Promise<unknown>) => p.then(() => "ok", (e: unknown) => (e instanceof VwBankError ? e.code : String(e)));
 
 describe("login", () => {
@@ -19,7 +24,9 @@ describe("login", () => {
         const { bank, http } = setup();
         const start = await startLogin(http, login);
         expect(start.state).toBe("approval");
-        const key = start.state === "approval" ? start.requestKey : "";
+        expect(http.hasToken).toBe(true);
+        expect(http.cookieCount).toBe(0);
+        const key = pending(start);
         expect(await checkApproval(http, key)).toBe("pending");
         bank.approve();
         expect(await checkApproval(http, key)).toBe("confirmed");
@@ -34,28 +41,61 @@ describe("login", () => {
 
         expect(await logout(http)).toBe(true);
         expect(bank.openSessions()).toBe(0);
-        expect(http.cookieCount).toBe(0);
+        expect(http.hasToken).toBe(false);
         // Every call stayed on the list.
         for (const c of bank.calls) expect(ALLOWED as readonly string[]).toContain(`${c.method} ${c.path}`);
     });
 
-    it("sends the period as midnight in Berlin, or as plain days", async () => {
+    it("sends the period as midnight in Berlin", async () => {
         const { bank, http } = setup();
         const start = await startLogin(http, login);
         bank.approve();
-        await completeLogin(http, start.state === "approval" ? start.requestKey : "");
+        await completeLogin(http, pending(start));
         await fetchCashflow(http, "0001234567", "2026-07-15", "2026-12-15");
         expect(bank.calls.at(-1)!.body).toEqual({ accountNumber: "0001234567", dateFrom: "2026-07-14T22:00:00.000Z", dateTo: "2026-12-14T23:00:00.000Z" });
-        const days = await fetchCashflow(http, "0001234567", "2026-07-15", "2026-07-15", "day");
-        expect(bank.calls.at(-1)!.body).toEqual({ accountNumber: "0001234567", dateFrom: "2026-07-15", dateTo: "2026-07-15" });
-        expect(days.CashflowList).toHaveLength(1);
+        expect((await fetchCashflow(http, "0001234567", "2026-07-15", "2026-07-15")).CashflowList).toHaveLength(1);
+    });
+
+    it("sends the token of the bank at every step after the password", async () => {
+        const { bank, http } = setup();
+        const start = await startLogin(http, login);
+        bank.approve();
+        await completeLogin(http, pending(start));
+        await fetchAccounts(http);
+        const [check, ...rest] = bank.calls;
+        expect(check!.headers.authorization).toBeUndefined();
+        for (const c of rest) expect(c.headers.authorization).toMatch(/^bearer /);
+        // The open session has a token of its own.
+        expect(bank.calls.at(-1)!.headers.authorization).not.toBe(rest[0]!.headers.authorization);
+    });
+
+    it("is refused at the approval without the token", async () => {
+        const { http } = setup();
+        const checked = await checkPassword(http, login);
+        http.clear();
+        const err = (await requestApproval(http, checked.state === "approval" ? checked : { requestKey: "" }).catch((e: unknown) => e)) as VwBankError;
+        expect([err.code, err.status]).toEqual(["site_changed", 401]);
+    });
+
+    it("stops when the bank offers no approval in the app", async () => {
+        const { bank, http } = setup();
+        bank.override("POST /AuthenticationService/authentication/check", () =>
+            Response.json({ Status: "SecondFactorAuthenticationRequired" }, { headers: { "x-request-key": "0f8fad5b-d9cb-469f-a165-70867728950e", "x-challenges": '{"PhotoTan":{}}' } }),
+        );
+        expect(await codeOf(startLogin(http, login))).toBe("no_push_approval");
+    });
+
+    it("tries the app when X-CHALLENGES is missing", async () => {
+        const { bank, http } = setup();
+        bank.override("POST /AuthenticationService/authentication/check", () => Response.json({ Status: "SecondFactorAuthenticationRequired" }, { headers: { "x-request-key": "0f8fad5b-d9cb-469f-a165-70867728950e" } }));
+        expect(await checkPassword(http, login)).toEqual({ state: "approval", requestKey: "0f8fad5b-d9cb-469f-a165-70867728950e" });
     });
 
     it("waits for the approval", async () => {
         const { bank, http } = setup();
         const start = await startLogin(http, login);
         let polls = 0;
-        await waitForApproval(http, start.state === "approval" ? start.requestKey : "", {
+        await waitForApproval(http, pending(start), {
             intervalMs: 1,
             onPoll: () => {
                 if (++polls === 3) bank.approve();
@@ -67,7 +107,7 @@ describe("login", () => {
     it("gives up waiting after the time allowed", async () => {
         const { http } = setup();
         const start = await startLogin(http, login);
-        expect(await codeOf(waitForApproval(http, start.state === "approval" ? start.requestKey : "", { intervalMs: 1, timeoutMs: 5 }))).toBe("approval_expired");
+        expect(await codeOf(waitForApproval(http, pending(start), { intervalMs: 1, timeoutMs: 5 }))).toBe("approval_expired");
     });
 
     it.each([401, 403, 400])("takes HTTP %i for the password as refused and tries no further", async (status) => {
@@ -95,7 +135,7 @@ describe("login", () => {
             const { bank, http } = setup();
             const start = await startLogin(http, login);
             bank[act]();
-            expect(await codeOf(checkApproval(http, start.state === "approval" ? start.requestKey : ""))).toBe(code);
+            expect(await codeOf(checkApproval(http, pending(start)))).toBe(code);
         }
     });
 
@@ -108,7 +148,7 @@ describe("login", () => {
     it("does not open the session without the approval", async () => {
         const { http } = setup();
         const start = await startLogin(http, login);
-        expect(await codeOf(completeLogin(http, start.state === "approval" ? start.requestKey : ""))).toBe("session_ended");
+        expect(await codeOf(completeLogin(http, pending(start)))).toBe("session_ended");
     });
 
     it("takes a login without approval as open", async () => {
@@ -123,7 +163,7 @@ describe("after the login", () => {
         const s = setup();
         const start = await startLogin(s.http, login);
         s.bank.approve();
-        await completeLogin(s.http, start.state === "approval" ? start.requestKey : "");
+        await completeLogin(s.http, pending(start));
         return s;
     }
 
@@ -157,6 +197,6 @@ describe("after the login", () => {
             throw new TypeError("fetch failed");
         });
         expect(await logout(http)).toBe(false);
-        expect(http.cookieCount).toBe(0);
+        expect(http.hasToken).toBe(false);
     });
 });

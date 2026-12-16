@@ -92,6 +92,24 @@ describe("requests", () => {
         expect(http.cookieCount).toBe(0);
     });
 
+    it("keeps the latest token of the bank and sends it until cleared", async () => {
+        const sent: (string | undefined)[] = [];
+        let n = 0;
+        const fetch = vi.fn(async (_url: URL | string | Request, init?: RequestInit) => {
+            sent.push((init?.headers as Record<string, string>).authorization);
+            n++;
+            return json(200, {}, n === 1 ? { authorization: "Bearer a" } : n === 3 ? { authorization: "Bearer b" } : {});
+        }) as unknown as typeof globalThis.fetch;
+        const http = createHttp({ fetch });
+        for (let i = 0; i < 4; i++) await http.request("GET /AuthenticationService/refreshsession");
+        expect(sent).toEqual([undefined, "Bearer a", "Bearer a", "Bearer b"]);
+        expect(http.hasToken).toBe(true);
+        http.clear();
+        expect(http.hasToken).toBe(false);
+        await http.request("GET /AuthenticationService/refreshsession");
+        expect(sent.at(-1)).toBeUndefined();
+    });
+
     it("tells server errors, a missing network and a timeout apart", async () => {
         const code = (fetch: typeof globalThis.fetch) =>
             createHttp({ fetch, timeoutMs: 10 })
@@ -102,10 +120,10 @@ describe("requests", () => {
         expect(await code((async () => Promise.reject(Object.assign(new Error("t"), { name: "TimeoutError" }))) as unknown as typeof globalThis.fetch)).toBe("timeout");
     });
 
-    it("reports method, path and status, nothing else", async () => {
-        const seen: unknown[][] = [];
-        const http = createHttp({ fetch: (async () => json(200, { secret: "x" })) as unknown as typeof globalThis.fetch, onResponse: (...a) => seen.push(a) });
+    it("hands each answer to the probe's hook, also a refused one", async () => {
+        const seen: [string, number, unknown][] = [];
+        const http = createHttp({ fetch: (async () => json(401, { Status: "Unauthorized" })) as unknown as typeof globalThis.fetch, onResponse: (call, status, a) => seen.push([call, status, a.json]) });
         await http.request("GET /AccountListService/accountlist");
-        expect(seen).toEqual([["GET /AccountListService/accountlist", 200]]);
+        expect(seen).toEqual([["GET /AccountListService/accountlist", 401, { Status: "Unauthorized" }]]);
     });
 });
