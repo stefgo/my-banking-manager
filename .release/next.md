@@ -59,3 +59,5 @@ Nothing inside an HTML comment is published.
 - **Buchung ändern:** Lädt MBM die Buchung neu, etwa nach einer Änderung auf einem anderen Gerät, bleibt im
   Formular stehen, was du schon getippt hast. Öffnet sich **Buchung erfassen**, bevor die Konten geladen
   sind, ist das vorgegebene Konto trotzdem gewählt.
+- **Neu und gelesen:** Einzeln geladene Umsätze zeigen die Markierung jetzt sofort, nicht erst nach dem
+  nächsten Laden.

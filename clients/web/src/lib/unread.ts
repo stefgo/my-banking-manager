@@ -2,7 +2,7 @@
 // new again. The lists in the cache change at once; the server tells this user's other devices.
 
 import { useQuery } from "@tanstack/react-query";
-import { routes, type AccountScope, type TransactionList, type UnreadCounts } from "@mbm/shared";
+import { routes, type AccountScope, type Transaction, type TransactionList, type UnreadCounts } from "@mbm/shared";
 import { call, errorText } from "./api";
 import { invalidate, queryClient } from "./queries";
 import { ui } from "./ui";
@@ -38,20 +38,18 @@ export const badgeText = (n: number): string => (n > 99 ? "99+" : String(n));
 /** How a count reads to a screen reader. */
 export const unreadLabel = (n: number): string => (n === 1 ? "1 neuer Umsatz" : `${n} neue Umsätze`);
 
-/** Sets `unread` on cached bookings; `match` picks which. */
-function patchLists(match: (t: { id: number; accountId: number }) => boolean, unread: boolean): void {
+/**
+ * Sets `unread` on cached bookings, in the lists and in bookings loaded one by one; `match` picks
+ * which. Each change reaches the views that read a single booking from the cache too.
+ */
+function patchCached(match: (t: { id: number; accountId: number }) => boolean, unread: boolean): void {
+    const mark = (t: Transaction): Transaction => (t.unread === unread || !match(t) ? t : { ...t, unread });
     queryClient.setQueriesData<TransactionList>({ queryKey: ["transactions"] }, (list) => {
         if (!list || !Array.isArray((list as { items?: unknown }).items)) return list;
-        let changed = false;
-        const items = list.items.map((t) => {
-            if (t.unread === unread || !match(t)) return t;
-            changed = true;
-            return { ...t, unread };
-        });
-        return changed ? { ...list, items } : list;
+        const items = list.items.map(mark);
+        return items.some((t, i) => t !== list.items[i]) ? { ...list, items } : list;
     });
-    // Lets views that read single bookings from the cache (the details) render again
-    queryClient.setQueryData(["transactions", "__version"], Date.now());
+    queryClient.setQueriesData<Transaction>({ queryKey: ["transactions", "one"] }, (t) => (t ? mark(t) : t));
 }
 
 /** Shifts the cached counts at once; the server's numbers follow. */
@@ -81,7 +79,7 @@ export function markTxs(txs: { id: number; accountId: number; unread: boolean }[
     if (!todo.length) return undefined;
     const ids = new Set(todo.map((t) => t.id));
     patchCounts(todo, unread);
-    patchLists((t) => ids.has(t.id), unread);
+    patchCached((t) => ids.has(t.id), unread);
     return send({ ids: [...ids], unread }, quiet);
 }
 
@@ -93,6 +91,6 @@ export function markAccountsRead(scope: AccountScope, accountIds: number[]): Pro
         const accounts = c.accounts.filter((a) => !set.has(a.accountId));
         return { accounts, total: accounts.reduce((s, a) => s + a.count, 0) };
     });
-    patchLists((t) => set.has(t.accountId), false);
+    patchCached((t) => set.has(t.accountId), false);
     return send({ scope, unread: false }, false);
 }
