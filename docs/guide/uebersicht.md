@@ -88,13 +88,14 @@ Das Auge unten links neben deinem Namen (oder ++h++) blendet alle Beträge aus, 
 Die Seitenleiste führt zu Übersicht, Umsätzen, Überweisen und Aufträgen. Darunter stehen das Suchfeld
 **Suchen oder springen …** (++cmd+k++), der Konten- und der Kategorienbaum, unten der feste Eintrag
 [Einstellungen](einstellungen.md) und dein Name mit Abrufen und dem Auge. ++cmd+b++ klappt sie zur
-schmalen Symbolspalte ein.
+schmalen Symbolspalte ein. Wartet eine deiner Überweisungen auf Bestätigung oder Freigabe, trägt
+„Überweisen“ einen Punkt.
 
 ## Am Handy
 
 ![Die Übersicht am Handy mit der Tableiste unten](../assets/screenshots/handy-uebersicht-dark.png)
 
-*Am Handy stehen die Karten untereinander; die Tableiste unten führt zu Umsätzen, Konten, Überweisen und Aufträgen.*
+*Am Handy stehen die Karten untereinander; die Tableiste unten führt zu Umsätzen, Konten, Überweisen und Aufträgen. Wie in der Seitenleiste trägt „Überweisen“ einen Punkt, solange eine deiner Überweisungen wartet.*
 
 ## Tastenkürzel
 
@@ -107,7 +108,7 @@ von wo aus du es geöffnet hast. Die wichtigsten Kürzel:
 |---|---|
 | ++cmd+k++ | **Suchen oder springen …**: Konten, Kategorien, Umsätze und Befehle finden, wie das gleichnamige Suchfeld der Seitenleiste |
 | ++slash++ | Ins Suchfeld über den Umsätzen; es sucht nur in dieser Liste |
-| ++g++ dann ++o++ / ++u++ / ++a++ / ++r++ / ++e++ | Zur Übersicht, zu den Umsätzen, Aufträgen, Regeln, Einstellungen |
+| ++g++ dann ++o++ / ++u++ / ++"Ü"++ / ++a++ / ++r++ / ++e++ | Zur Übersicht, zu den Umsätzen, zur Überweisung, zu Aufträgen, Regeln, Einstellungen |
 | ++n++ | Neue Überweisung |
 | ++b++ | Buchung in einem Offline-Konto erfassen |
 | ++h++ | Beträge ausblenden |

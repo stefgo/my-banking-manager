@@ -52,7 +52,7 @@ liegen im Volume `mbm-data`.
 *Beim ersten Öffnen legst du den ersten Benutzer an.*
 
 1. **Name und Passwort** des ersten Benutzers, mindestens 12 Zeichen. Das Passwort verschlüsselt
-   die Datenbank. Start-Kategorien und Start-Kontengruppen kannst du hier abwählen.
+   die Datenbank. Start-Kategorien und Start-Kontogruppen kannst du hier abwählen.
 2. Den **Wiederherstellungsschlüssel** sicher aufbewahren, getrennt vom Backup. Ohne ihn und ohne
    Passwort sind die Daten verloren; auch MBM kann sie dann nicht mehr öffnen.
 3. Die **Authenticator-App** einrichten (TOTP, etwa mit einer Passwort-App oder einer
