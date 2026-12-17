@@ -6,9 +6,9 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { todayIso } from "@mbm/shared";
 import { queryClient } from "../lib/queries";
-import { ui } from "../lib/ui";
+import { getUi, ui } from "../lib/ui";
 import { account, transaction } from "../testing/fixtures";
-import { fakeApi } from "../testing/fakeApi";
+import { failure, fakeApi } from "../testing/fakeApi";
 import { renderApp } from "../testing/renderApp";
 
 const CASH = account({ id: 1, name: "Bargeld" });
@@ -78,6 +78,30 @@ describe("changing a booking made by hand", () => {
     });
 });
 
+describe("opening a booking to change", () => {
+    it("shows no form until the booking has arrived, then the one that fits it", async () => {
+        const fromBank = transaction({ id: 9, accountId: 1, amount: -4990, source: "bank", counterpartyName: "Stadtwerke" });
+        let arrive = (): void => undefined;
+        const arrived = new Promise<void>((resolve) => (arrive = resolve));
+        fakeApi({ listAccounts: [CASH], payees: [], getTransaction: async () => (await arrived, fromBank) });
+        await renderApp("/");
+        act(() => ui.open({ kind: "booking", txId: 9 }));
+        await waitFor(() => expect(getUi().dialog?.kind).toBe("booking"));
+        expect(document.querySelector(".modal-wrap")).toBeNull();
+        act(() => arrive());
+        expect(await screen.findByText("Umsatz ändern")).toBeTruthy();
+        expect(screen.queryByText("Buchung ändern")).toBeNull();
+    });
+
+    it("closes when the server no longer knows the booking", async () => {
+        fakeApi({ listAccounts: [CASH], payees: [], getTransaction: failure(404, "not_found", "Umsatz nicht gefunden") });
+        await renderApp("/");
+        act(() => ui.open({ kind: "booking", txId: 9 }));
+        await waitFor(() => expect(getUi().dialog).toBeNull());
+        expect(document.querySelector(".modal-wrap")).toBeNull();
+    });
+});
+
 describe("changing a booking from the bank", () => {
     const fromBank = transaction({ id: 9, accountId: 1, amount: -4990, source: "bank", counterpartyName: "Stadtwerke" });
 
@@ -100,7 +124,6 @@ describe("changing a booking from the bank", () => {
         await renderApp("/");
         act(() => ui.open({ kind: "booking", txId: 9 }));
         const user = userEvent.setup();
-        // Until the booking has arrived, the form for bookings by hand stands in its place
         expect(await screen.findByText("Umsatz ändern")).toBeTruthy();
         await user.clear(field("Betrag"));
         await user.click(screen.getByRole("button", { name: "Speichern" }));

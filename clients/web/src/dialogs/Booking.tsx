@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Check, RotateCcw, Scale, Tag } from "lucide-react";
 import { completeAmountInput, isClosed, isOffline, isValidIsoDate, madeInMbm, parseAmount, routes, todayIso, type Topic, type Transaction, type TxEditField } from "@mbm/shared";
 import { call } from "../lib/api";
-import { useAccounts, useAction, useCategoryIndex, useGroups, usePayees, useTxById } from "../lib/queries";
+import { useAccounts, useAction, useCategoryIndex, useGroups, usePayees, useTxLookup } from "../lib/queries";
 import { accountsInTreeOrder, categoryPath } from "../lib/tree";
 import { dateText, fmt, fmtSigned, partyName, shownParty, shownPurpose } from "../lib/format";
 import { fieldProps, focusFirstError, hasErrors, type FieldErrors } from "../lib/fields";
@@ -20,12 +20,19 @@ import { accountPickItems, useCategoryItems } from "../components/pickItems";
  * or added by MBM in amount and date, with own texts shown instead of its counterparty and purpose.
  */
 export function BookingDialog({ accountId, txId }: { accountId?: number; txId?: number }) {
-    const tx = useTxById(txId);
-    if (tx && !madeInMbm(tx.source)) return <TxDialog tx={tx} />;
-    return <ManualDialog accountId={accountId} txId={txId} />;
+    return txId === undefined ? <ManualDialog accountId={accountId} /> : <EditDialog txId={txId} />;
 }
 
-function ManualDialog({ accountId, txId }: { accountId?: number; txId?: number }) {
+/** Shows nothing until the booking has arrived, so that the form fits it from the start. */
+function EditDialog({ txId }: { txId: number }) {
+    const { tx, gone } = useTxLookup(txId);
+    useCloseDialogWhenGone(gone, GONE.tx);
+    if (!tx) return null;
+    return madeInMbm(tx.source) ? <ManualDialog key={tx.id} editTx={tx} /> : <TxDialog key={tx.id} tx={tx} />;
+}
+
+/** `editTx`: the booking entered by hand to change; without it a new one. */
+function ManualDialog({ accountId, editTx }: { accountId?: number; editTx?: Transaction }) {
     const accountsData = useAccounts().data;
     const groupsData = useGroups().data;
     // Same order as the account tree in the sidebar
@@ -35,15 +42,14 @@ function ManualDialog({ accountId, txId }: { accountId?: number; txId?: number }
     const payees = usePayees().data;
     const catItems = useCategoryItems({ none: true });
     const action = useAction();
-    const editTx = useTxById(txId);
     // The category picked here; until then the one of the booking being edited (undefined: none)
     const [picked, setPicked] = useState<{ id: number | null } | null>(null);
     const cat: number | null | undefined = picked ? picked.id : editTx?.categoryId;
-    const editing = txId !== undefined;
+    const editing = editTx !== undefined;
 
     // Without an account given, an offline one first: that is where bookings by hand belong most; a closed one last
     const startAccount = accountId && accounts.some((a) => a.id === accountId) ? accountId : (accounts.find((a) => isOffline(a) && !isClosed(a)) ?? accounts.find((a) => !isClosed(a)) ?? accounts[0])?.id;
-    const [typed, setValues] = useState<BookingValues>(() => emptyBooking(startAccount));
+    const [typed, setValues] = useState<BookingValues>(() => (editTx ? bookingValuesOf(editTx) : emptyBooking(startAccount)));
     const set = <K extends keyof BookingValues>(key: K, value: BookingValues[K]) => setValues((v) => ({ ...v, [key]: value }));
     // Opened before the accounts arrived: the start account follows them until one is picked
     const values = typed.accountId || startAccount === undefined ? typed : { ...typed, accountId: String(startAccount) };
@@ -51,13 +57,6 @@ function ManualDialog({ accountId, txId }: { accountId?: number; txId?: number }
     const [submitted, setSubmitted] = useState(false);
     const err = submitted ? checkBooking(values, editing) : {};
     const account = accounts.find((a) => String(a.id) === values.accountId);
-
-    // Fill the form once the booking to edit has arrived; once only, so a refetch keeps what was typed
-    const [filledFor, setFilledFor] = useState<number | null>(null);
-    if (editTx && filledFor !== editTx.id) {
-        setFilledFor(editTx.id);
-        setValues(bookingValuesOf(editTx));
-    }
 
     const names = useMemo(() => (payees ?? []).map((p) => p.name).slice(0, 60), [payees]);
 
@@ -84,8 +83,8 @@ function ManualDialog({ accountId, txId }: { accountId?: number; txId?: number }
         const accountName = accounts.find((a) => a.id === Number(v.accountId))?.name ?? "";
         const r = await action.run<Transaction>(
             async () => {
-                if (!editing) return call(routes.createTransaction, { params: { id: Number(v.accountId) }, body });
-                let t = await call(routes.updateTransaction, { params: { id: txId! }, body });
+                if (!editTx) return call(routes.createTransaction, { params: { id: Number(v.accountId) }, body });
+                let t = await call(routes.updateTransaction, { params: { id: editTx.id }, body });
                 // A text typed as the booking already says it, while another one was shown instead
                 for (const [field, typed] of [["counterparty", name], ["remittance", purpose]] as [TxEditField, string][]) {
                     const shown = field === "counterparty" ? shownParty(t) : shownPurpose(t);

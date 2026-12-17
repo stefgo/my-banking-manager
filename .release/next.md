@@ -58,6 +58,7 @@ Nothing inside an HTML comment is published.
   mit einem Hinweis. Bisher blieben sie unsichtbar offen, und die Tastenkürzel reagierten nicht mehr.
 - **Buchung ändern:** Lädt MBM die Buchung neu, etwa nach einer Änderung auf einem anderen Gerät, bleibt im
   Formular stehen, was du schon getippt hast. Öffnet sich **Buchung erfassen**, bevor die Konten geladen
-  sind, ist das vorgegebene Konto trotzdem gewählt.
+  sind, ist das vorgegebene Konto trotzdem gewählt. Beim Ändern eines Umsatzes erscheint nicht mehr kurz
+  das Formular für Buchungen von Hand, solange der Umsatz noch lädt.
 - **Neu und gelesen:** Einzeln geladene Umsätze zeigen die Markierung jetzt sofort, nicht erst nach dem
   nächsten Laden.
