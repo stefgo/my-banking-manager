@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseBankText } from "./bankText";
 import { CreateTransferRequest, groupIban } from "@mbm/shared";
 import { hasErrors } from "./fields";
-import { bicToSend, blzOfIban, checkTransfer, dayOptions, earliestFirstRun, emptyForm, EXEC_FIELD, executedTitle, executionChoicesOf, executionOf, executionsOf, executionText, FIRST_HISTORY_PAGE, historyItems, historyPage, historyQuery, ibanAsTyped, kindLabel, newRequestId, nextHistoryPage, nextRuns, remittanceLeft, rhythmOptions } from "./transfer";
+import { bicToSend, blzOfIban, checkTransfer, dayOptions, earliestFirstRun, emptyForm, EXEC_FIELD, executedTitle, executionChoicesOf, executionOf, executionsOf, executionText, FIRST_HISTORY_PAGE, historyItems, historyPage, historyQuery, ibanAsTyped, kindLabel, newRequestId, nextHistoryPage, nextRuns, remittanceLeft, rhythmOptions, transferWaits } from "./transfer";
 
 describe("bank text", () => {
     it("builds a tree of the allowed markup and keeps everything else as text", () => {
@@ -176,5 +176,15 @@ describe("history in pages", () => {
         const a = historyPage(rows(1, 3), { offset: 0, size: 2 });
         const b = historyPage([{ id: 2 }, { id: 3 }], { offset: 2, size: 50 });
         expect(historyItems([a, b]).map((t) => t.id)).toEqual([1, 2, 3]);
+    });
+});
+
+describe("a transfer waiting for the user", () => {
+    it("is one of their own that waits for the confirmation or the approval", () => {
+        expect(transferWaits([{ mine: true, status: "awaiting_tan" }])).toBe(true);
+        expect(transferWaits([{ mine: true, status: "awaiting_vop_confirm" }])).toBe(true);
+        expect(transferWaits([{ mine: false, status: "awaiting_tan" }])).toBe(false);
+        expect(transferWaits([{ mine: true, status: "submitting" }, { mine: true, status: "executed" }])).toBe(false);
+        expect(transferWaits([])).toBe(false);
     });
 });

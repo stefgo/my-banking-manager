@@ -40,6 +40,10 @@ Nothing inside an HTML comment is published.
   Buchung für sich klein ist. Unter **So entsteht die Prognose** steht dann „Einmaliges im Vorjahr nicht
   gezählt“ mit dem Betrag je Tag. Das gilt für Konten mit mindestens zwei Jahren Umsätzen.
 
+- **Navigation:** Wartet eine deiner Überweisungen auf Bestätigung oder Freigabe, zeigt jetzt auch die
+  Tableiste auf schmalen Bildschirmen den Punkt an **Überweisen**. Die Überweisungsseite hat das neue
+  Tastenkürzel **G Ü** und steht in der Befehlspalette unter „Gehe zu“; **N** öffnet wie bisher eine
+  neue Überweisung. Das Augensymbol in der Befehlspalette zeigt wie die Knöpfe, ob Beträge ausgeblendet sind.
 ### Behoben
 
 - **Übersicht, „seit Monatsbeginn“:** Die Änderung zählt jetzt ab dem Saldo am Ende des Vormonats. Bisher

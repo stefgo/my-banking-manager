@@ -1983,6 +1983,7 @@ label.bank-item input[type="checkbox"] { width: 16px; height: 16px; accent-color
     font-size: var(--fs-1); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--bg);
 }
 .tab-ic .rail-badge { top: -4px; right: -10px; }
+.tab-dot { position: absolute; top: -1px; right: -5px; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px var(--bg); }
 .tr-end .badge-new { margin-right: 6px; }
 .tx-name .new-dot {
     display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%;

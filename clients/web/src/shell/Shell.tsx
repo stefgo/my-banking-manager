@@ -8,6 +8,7 @@ import { useTxHome } from "../lib/useTxHome";
 import { badgeText, unreadLabel, useUnreadTotal } from "../lib/unread";
 import { useLocalSetting, writeLocalSetting } from "../lib/localSettings";
 import { usePruneViews } from "../lib/usePruneViews";
+import { useTransferWaits } from "../lib/useTransferWaits";
 import { useServerEvents } from "../lib/socket";
 import { useIdleLock } from "./idle";
 import { getUi, ui, useUi } from "../lib/ui";
@@ -231,6 +232,8 @@ function Tabbar({ path }: { path: string }) {
     // "Umsätze" returns to the last view shown
     const home = useTxHome();
     const unread = useUnreadTotal();
+    // A transfer of this user waits for the confirmation or the approval, as in the sidebar
+    const waits = useTransferWaits();
     return (
         <nav className="tabbar" aria-label="Navigation">
             {tabs.map(([to, label, icon]) => (
@@ -246,9 +249,11 @@ function Tabbar({ path }: { path: string }) {
                     <span className="tab-ic">
                         <Ic icon={icon} size={21} />
                         {to === "/transactions" && unread > 0 && <span className="rail-badge" aria-hidden="true">{badgeText(unread)}</span>}
+                        {to === "/transfer" && waits && <span className="tab-dot" aria-hidden="true" />}
                     </span>
                     <span>{label}</span>
                     {to === "/transactions" && unread > 0 && <span className="sr-only">{unreadLabel(unread)}</span>}
+                    {to === "/transfer" && waits && <span className="sr-only">wartet auf dich</span>}
                 </a>
             ))}
         </nav>

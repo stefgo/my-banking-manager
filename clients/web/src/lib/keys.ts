@@ -5,6 +5,7 @@
 export const GO_KEYS = {
     o: { to: "/" },
     u: { to: "/transactions" },
+    ü: { to: "/transfer" },
     a: { to: "/orders" },
     e: { to: "/settings" },
     r: { to: "/settings", search: { tab: "rules" } },
@@ -28,6 +29,7 @@ export const KEYS = [
     { id: "sidebar", label: "Seitenleiste ein-/ausblenden", keys: ["⌘", "B"], scope: "global" },
     { id: "goOverview", label: "Zur Übersicht", keys: ["G", "O"], scope: "global", go: "o" },
     { id: "goTransactions", label: "Zu den Umsätzen", keys: ["G", "U"], scope: "global", go: "u" },
+    { id: "goTransfer", label: "Zur Überweisung", keys: ["G", "Ü"], scope: "global", go: "ü" },
     { id: "goOrders", label: "Zu den Aufträgen", keys: ["G", "A"], scope: "global", go: "a" },
     { id: "goRules", label: "Zu den Regeln", keys: ["G", "R"], scope: "global", go: "r" },
     { id: "goSettings", label: "Zu den Einstellungen", keys: ["G", "E"], scope: "global", go: "e" },

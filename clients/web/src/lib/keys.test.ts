@@ -21,5 +21,6 @@ describe("keyboard shortcuts", () => {
 
     it("formats keys for display", () => {
         expect(keyText("goSettings")).toBe("G E");
+        expect(keyText("goTransfer")).toBe("G Ü");
     });
 });
