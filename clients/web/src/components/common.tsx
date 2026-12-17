@@ -147,7 +147,7 @@ export function Toasts({ update }: { update?: { onClose: () => void } }) {
  * Asks before something is deleted or replaced. The title is a question ending in "?" with names in
  * „…“ (except a prompt for a secret, or a notice with an action). The confirm button names the
  * action; it is red (`danger`) exactly when stored data are lost for good, and so is the menu entry
- * that opens it. `onConfirm` returns false when it failed: then the dialog stays open and the error
+ * or button that opens it. `onConfirm` returns false when it failed: then the dialog stays open and the error
  * message shows.
  */
 export function ConfirmDialog({

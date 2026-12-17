@@ -60,5 +60,7 @@ Nothing inside an HTML comment is published.
   Formular stehen, was du schon getippt hast. Öffnet sich **Buchung erfassen**, bevor die Konten geladen
   sind, ist das vorgegebene Konto trotzdem gewählt. Beim Ändern eines Umsatzes erscheint nicht mehr kurz
   das Formular für Buchungen von Hand, solange der Umsatz noch lädt.
+- **Einstellungen, Importe:** **Rückgängig**, **Entfernen** und **Löschen** sind jetzt rot, wie die übrigen
+  Knöpfe, die etwas endgültig löschen.
 - **Neu und gelesen:** Einzeln geladene Umsätze zeigen die Markierung jetzt sofort, nicht erst nach dem
   nächsten Laden.
