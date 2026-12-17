@@ -56,3 +56,6 @@ Nothing inside an HTML comment is published.
 - **Fenster ohne Inhalt:** Wird ein Konto, eine Kontogruppe, Kategorie, Karte, ein Umsatz, Auftrag oder
   eine Überweisung gelöscht, während das zugehörige Fenster oder die Details offen sind, schließen sie sich
   mit einem Hinweis. Bisher blieben sie unsichtbar offen, und die Tastenkürzel reagierten nicht mehr.
+- **Buchung ändern:** Lädt MBM die Buchung neu, etwa nach einer Änderung auf einem anderen Gerät, bleibt im
+  Formular stehen, was du schon getippt hast. Öffnet sich **Buchung erfassen**, bevor die Konten geladen
+  sind, ist das vorgegebene Konto trotzdem gewählt.

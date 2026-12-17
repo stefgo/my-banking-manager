@@ -1,14 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { useMemo, useState } from "react";
 import { Check, RotateCcw, Scale, Tag } from "lucide-react";
-import { centsToInput, completeAmountInput, isClosed, isOffline, isValidIsoDate, madeInMbm, parseAmount, routes, todayIso, type Topic, type Transaction, type TxEditField } from "@mbm/shared";
+import { completeAmountInput, isClosed, isOffline, isValidIsoDate, madeInMbm, parseAmount, routes, todayIso, type Topic, type Transaction, type TxEditField } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useGroups, usePayees, useTxById } from "../lib/queries";
 import { accountsInTreeOrder, categoryPath } from "../lib/tree";
 import { dateText, fmt, fmtSigned, partyName, shownParty, shownPurpose } from "../lib/format";
 import { fieldProps, focusFirstError, hasErrors, type FieldErrors } from "../lib/fields";
+import { bookingValuesOf, checkBooking, checkTxEdit, emptyBooking, txEditValuesOf, type BookingValues, type TxEditValues } from "../lib/bookingForm";
 import { ui } from "../lib/ui";
 import { GONE, useCloseDialogWhenGone } from "../lib/useCloseWhenGone";
 import { Button, Modal, ModalFooter } from "../components/common";
@@ -16,28 +14,6 @@ import { Field } from "../components/form";
 import { CatTile, Ic, Tile } from "../components/icons";
 import { Picker, PickerButton } from "../components/pickers";
 import { accountPickItems, useCategoryItems } from "../components/pickItems";
-
-/** The amount as typed: a new booking needs more than 0, a change may set it to 0. */
-const amountField = (zero: boolean) =>
-    z.string().refine(
-        (s) => {
-            const c = parseAmount(s);
-            return c !== null && (zero ? c >= 0 : c > 0);
-        },
-        zero ? "Bitte einen Betrag eingeben." : "Bitte einen Betrag größer als 0 eingeben.",
-    );
-
-const BookingForm = z.object({
-    accountId: z.string().min(1, "Bitte ein Konto wählen."),
-    dir: z.enum(["out", "in"]),
-    amount: amountField(false),
-    date: z.string().refine(isValidIsoDate, "Bitte ein Datum wählen."),
-    name: z.string().trim().min(1, "Bitte eine Gegenseite angeben.").max(140, "Höchstens 140 Zeichen."),
-    purpose: z.string().max(400, "Höchstens 400 Zeichen."),
-    pending: z.boolean(),
-});
-type BookingForm = z.infer<typeof BookingForm>;
-const EditBookingForm = BookingForm.extend({ amount: amountField(true) });
 
 /**
  * Books by hand, or changes a booking: one entered by hand as a whole; one from the bank, an import
@@ -67,33 +43,29 @@ function ManualDialog({ accountId, txId }: { accountId?: number; txId?: number }
 
     // Without an account given, an offline one first: that is where bookings by hand belong most; a closed one last
     const startAccount = accountId && accounts.some((a) => a.id === accountId) ? accountId : (accounts.find((a) => isOffline(a) && !isClosed(a)) ?? accounts.find((a) => !isClosed(a)) ?? accounts[0])?.id;
-    const form = useForm<BookingForm>({
-        resolver: zodResolver(txId !== undefined ? EditBookingForm : BookingForm),
-        defaultValues: { accountId: String(startAccount ?? ""), dir: "out", amount: "", date: todayIso(), name: "", purpose: "", pending: false },
-    });
-    const { register, handleSubmit, setValue, reset, formState, control } = form;
-    register("accountId");
-    const dir = useWatch({ control, name: "dir" });
-    const accountValue = useWatch({ control, name: "accountId" });
-    const account = accounts.find((a) => String(a.id) === accountValue);
+    const [typed, setValues] = useState<BookingValues>(() => emptyBooking(startAccount));
+    const set = <K extends keyof BookingValues>(key: K, value: BookingValues[K]) => setValues((v) => ({ ...v, [key]: value }));
+    // Opened before the accounts arrived: the start account follows them until one is picked
+    const values = typed.accountId || startAccount === undefined ? typed : { ...typed, accountId: String(startAccount) };
+    // Errors show from the first attempt to save on, and follow every change after it
+    const [submitted, setSubmitted] = useState(false);
+    const err = submitted ? checkBooking(values, editing) : {};
+    const account = accounts.find((a) => String(a.id) === values.accountId);
 
-    // Fill the form once the booking to edit has arrived
-    useEffect(() => {
-        if (!editTx) return;
-        reset({
-            accountId: String(editTx.accountId),
-            dir: editTx.amount < 0 ? "out" : "in",
-            amount: centsToInput(Math.abs(editTx.amount)),
-            date: editTx.bookingDate,
-            name: shownParty(editTx),
-            purpose: shownPurpose(editTx),
-            pending: editTx.status === "pending",
-        });
-    }, [editTx, reset]);
+    // Fill the form once the booking to edit has arrived; once only, so a refetch keeps what was typed
+    const [filledFor, setFilledFor] = useState<number | null>(null);
+    if (editTx && filledFor !== editTx.id) {
+        setFilledFor(editTx.id);
+        setValues(bookingValuesOf(editTx));
+    }
 
     const names = useMemo(() => (payees ?? []).map((p) => p.name).slice(0, 60), [payees]);
 
-    const submit = handleSubmit(async (v) => {
+    const submit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setSubmitted(true);
+        if (focusFirstError(checkBooking(values, editing))) return;
+        const v = values;
         const cents = parseAmount(v.amount)!;
         const amount = v.dir === "out" ? -cents : cents;
         const name = v.name.trim();
@@ -124,21 +96,19 @@ function ManualDialog({ accountId, txId }: { accountId?: number; txId?: number }
             { topics: ["accounts", "transactions", "categories"], ok: `${editing ? "Buchung geändert" : "Buchung erfasst"} · ${accountName} ${fmtSigned(amount)}` },
         );
         if (r) ui.close();
-    });
-
-    const err = formState.errors;
+    };
 
     return (
         <Modal title={editing ? "Buchung ändern" : "Buchung erfassen"} onClose={() => ui.close()} narrow>
             <form className="form-grid roomy" onSubmit={submit} noValidate>
-                <Field id="bk-acc" label="Konto" error={err.accountId?.message}>
+                <Field id="bk-acc" label="Konto" error={err["bk-acc"]}>
                     <Picker
                         items={accountItems}
-                        value={accountValue}
-                        onPick={(v) => setValue("accountId", v, { shouldValidate: formState.isSubmitted })}
+                        value={values.accountId}
+                        onPick={(v) => set("accountId", v)}
                         placeholder="Konto suchen …"
                         trigger={
-                            <PickerButton {...fieldProps("bk-acc", err.accountId?.message)} set={!!account} disabled={editing} icon={account && <Tile icon={account.icon} color={account.color} size={12} className="ti-s" />}>
+                            <PickerButton {...fieldProps("bk-acc", err["bk-acc"])} set={!!account} disabled={editing} icon={account && <Tile icon={account.icon} color={account.color} size={12} className="ti-s" />}>
                                 {account ? account.name : "Konto wählen"}
                             </PickerButton>
                         }
@@ -148,28 +118,38 @@ function ManualDialog({ accountId, txId }: { accountId?: number; txId?: number }
                     <p className="muted small">Der Kontostand der Bank bleibt; die Buchung ändert nur den Verlauf davor. Liefert die Bank dieselbe Buchung, übernimmt sie diese.</p>
                 )}
                 <div className="seg justify-self-start" role="group" aria-label="Richtung">
-                    <button type="button" aria-pressed={dir === "out"} onClick={() => setValue("dir", "out")}>Ausgabe</button>
-                    <button type="button" aria-pressed={dir === "in"} onClick={() => setValue("dir", "in")}>Eingang</button>
+                    <button type="button" aria-pressed={values.dir === "out"} onClick={() => set("dir", "out")}>Ausgabe</button>
+                    <button type="button" aria-pressed={values.dir === "in"} onClick={() => set("dir", "in")}>Eingang</button>
                 </div>
                 <div className="bk-row">
-                    <Field id="bk-amount" label="Betrag" error={err.amount?.message}>
+                    <Field id="bk-amount" label="Betrag" error={err["bk-amount"]}>
                         <div className="amount-wrap">
-                            <input className="inp" inputMode="decimal" placeholder="0,00" autoComplete="off" autoFocus {...fieldProps("bk-amount", err.amount?.message)} {...register("amount", { onBlur: (e) => setValue("amount", completeAmountInput(e.target.value)) })} />
+                            <input
+                                className="inp"
+                                inputMode="decimal"
+                                placeholder="0,00"
+                                autoComplete="off"
+                                autoFocus
+                                value={values.amount}
+                                onChange={(e) => set("amount", e.target.value)}
+                                onBlur={(e) => set("amount", completeAmountInput(e.target.value))}
+                                {...fieldProps("bk-amount", err["bk-amount"])}
+                            />
                             <span className="cur">€</span>
                         </div>
                     </Field>
-                    <Field id="bk-date" label="Datum" error={err.date?.message}>
-                        <input className="inp" type="date" {...fieldProps("bk-date", err.date?.message)} {...register("date")} />
+                    <Field id="bk-date" label="Datum" error={err["bk-date"]}>
+                        <input className="inp" type="date" value={values.date} onChange={(e) => set("date", e.target.value)} {...fieldProps("bk-date", err["bk-date"])} />
                     </Field>
                 </div>
-                <Field id="bk-name" label="Gegenseite" error={err.name?.message}>
-                    <input className="inp" list="bk-names" placeholder="z. B. Wochenmarkt" autoComplete="off" {...fieldProps("bk-name", err.name?.message)} {...register("name")} />
+                <Field id="bk-name" label="Gegenseite" error={err["bk-name"]}>
+                    <input className="inp" list="bk-names" placeholder="z. B. Wochenmarkt" autoComplete="off" value={values.name} onChange={(e) => set("name", e.target.value)} {...fieldProps("bk-name", err["bk-name"])} />
                     <datalist id="bk-names">
                         {names.map((n) => <option key={n} value={n} />)}
                     </datalist>
                 </Field>
-                <Field id="bk-purpose" label="Verwendungszweck" error={err.purpose?.message}>
-                    <input className="inp" placeholder="optional" autoComplete="off" {...fieldProps("bk-purpose", err.purpose?.message)} {...register("purpose")} />
+                <Field id="bk-purpose" label="Verwendungszweck" error={err["bk-purpose"]}>
+                    <input className="inp" placeholder="optional" autoComplete="off" value={values.purpose} onChange={(e) => set("purpose", e.target.value)} {...fieldProps("bk-purpose", err["bk-purpose"])} />
                 </Field>
                 <Field id="bk-cat" label="Kategorie">
                     <Picker
@@ -185,7 +165,7 @@ function ManualDialog({ accountId, txId }: { accountId?: number; txId?: number }
                     />
                 </Field>
                 <label className="check-row">
-                    <input type="checkbox" {...register("pending")} />
+                    <input type="checkbox" checked={values.pending} onChange={(e) => set("pending", e.target.checked)} />
                     <span>Vorgemerkt (noch nicht gebucht)</span>
                 </label>
                 <ModalFooter>
@@ -198,15 +178,6 @@ function ManualDialog({ accountId, txId }: { accountId?: number; txId?: number }
         </Modal>
     );
 }
-
-const TxForm = z.object({
-    dir: z.enum(["out", "in"]),
-    amount: amountField(true),
-    date: BookingForm.shape.date,
-    name: z.string().max(140, "Höchstens 140 Zeichen."),
-    purpose: BookingForm.shape.purpose,
-});
-type TxForm = z.infer<typeof TxForm>;
 
 const TX_TOPICS: Topic[] = ["accounts", "transactions", "categories"];
 
@@ -223,38 +194,40 @@ function TxDialog({ tx }: { tx: Transaction }) {
     const accounts = useAccounts().data ?? [];
     const original = tx.original ?? { amount: tx.amount, bookingDate: tx.bookingDate };
     const pending = tx.status === "pending";
-    const form = useForm<TxForm>({
-        resolver: zodResolver(TxForm),
-        defaultValues: { dir: tx.amount < 0 ? "out" : "in", amount: centsToInput(Math.abs(tx.amount)), date: tx.bookingDate, name: shownParty(tx), purpose: shownPurpose(tx) },
-    });
-    const { register, handleSubmit, setValue, formState, control } = form;
-    const dir = useWatch({ control, name: "dir" });
-    const err = formState.errors;
+    const [values, setValues] = useState<TxEditValues>(() => txEditValuesOf(tx));
+    const set = <K extends keyof TxEditValues>(key: K, value: TxEditValues[K]) => setValues((v) => ({ ...v, [key]: value }));
+    // Errors show from the first attempt to save on, and follow every change after it
+    const [submitted, setSubmitted] = useState(false);
+    const err = submitted ? checkTxEdit(values) : {};
     const title = shownParty(tx) || shownPurpose(tx) || "Umsatz";
     const account = accounts.find((a) => a.id === tx.accountId);
 
-    const submit = handleSubmit(async (v) => {
+    const submit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setSubmitted(true);
+        if (focusFirstError(checkTxEdit(values))) return;
+        const v = values;
         const cents = parseAmount(v.amount)!;
         const amount = v.dir === "out" ? -cents : cents;
-        const values = !pending && (amount !== tx.amount || v.date !== tx.bookingDate);
+        const changed = !pending && (amount !== tx.amount || v.date !== tx.bookingDate);
         const texts = (
             [
                 ["counterparty", v.name.trim(), shownParty(tx)],
                 ["remittance", v.purpose.trim(), shownPurpose(tx)],
             ] as [TxEditField, string, string][]
         ).filter(([, typed, shown]) => typed !== shown);
-        if (!values && texts.length === 0) return ui.close();
+        if (!changed && texts.length === 0) return ui.close();
         const r = await action.run(
             async () => {
-                if (values) await call(routes.updateTransaction, { params: { id: tx.id }, body: { amount, bookingDate: v.date } });
+                if (changed) await call(routes.updateTransaction, { params: { id: tx.id }, body: { amount, bookingDate: v.date } });
                 // An emptied field goes back to the booking's own text
                 for (const [field, typed] of texts) await call(routes.setTransactionEdit, { params: { id: tx.id, field }, body: { value: typed || null } });
                 return true;
             },
-            { topics: TX_TOPICS, ok: `Umsatz geändert · ${v.name.trim() || title} ${fmtSigned(values ? amount : tx.amount)}` },
+            { topics: TX_TOPICS, ok: `Umsatz geändert · ${v.name.trim() || title} ${fmtSigned(changed ? amount : tx.amount)}` },
         );
         if (r) ui.close();
-    });
+    };
     const restore = async () => {
         const r = await action.run<Transaction>(() => call(routes.updateTransaction, { params: { id: tx.id }, body: { amount: original.amount, bookingDate: original.bookingDate } }), {
             topics: TX_TOPICS,
@@ -271,18 +244,29 @@ function TxDialog({ tx }: { tx: Transaction }) {
                     {account ? ` · ${account.name}` : ""}
                 </p>
                 <div className="seg justify-self-start" role="group" aria-label="Richtung">
-                    <button type="button" aria-pressed={dir === "out"} disabled={pending} onClick={() => setValue("dir", "out")}>Ausgabe</button>
-                    <button type="button" aria-pressed={dir === "in"} disabled={pending} onClick={() => setValue("dir", "in")}>Eingang</button>
+                    <button type="button" aria-pressed={values.dir === "out"} disabled={pending} onClick={() => set("dir", "out")}>Ausgabe</button>
+                    <button type="button" aria-pressed={values.dir === "in"} disabled={pending} onClick={() => set("dir", "in")}>Eingang</button>
                 </div>
                 <div className="bk-row">
-                    <Field id="tx-amount" label="Betrag" error={err.amount?.message}>
+                    <Field id="tx-amount" label="Betrag" error={err["tx-amount"]}>
                         <div className="amount-wrap">
-                            <input className="inp" inputMode="decimal" placeholder="0,00" autoComplete="off" autoFocus={!pending} readOnly={pending} {...fieldProps("tx-amount", err.amount?.message)} {...register("amount", { onBlur: (e) => setValue("amount", completeAmountInput(e.target.value)) })} />
+                            <input
+                                className="inp"
+                                inputMode="decimal"
+                                placeholder="0,00"
+                                autoComplete="off"
+                                autoFocus={!pending}
+                                readOnly={pending}
+                                value={values.amount}
+                                onChange={(e) => set("amount", e.target.value)}
+                                onBlur={(e) => set("amount", completeAmountInput(e.target.value))}
+                                {...fieldProps("tx-amount", err["tx-amount"])}
+                            />
                             <span className="cur">€</span>
                         </div>
                     </Field>
-                    <Field id="tx-date" label="Datum" error={err.date?.message}>
-                        <input className="inp" type="date" readOnly={pending} {...fieldProps("tx-date", err.date?.message)} {...register("date")} />
+                    <Field id="tx-date" label="Datum" error={err["tx-date"]}>
+                        <input className="inp" type="date" readOnly={pending} value={values.date} onChange={(e) => set("date", e.target.value)} {...fieldProps("tx-date", err["tx-date"])} />
                     </Field>
                 </div>
                 <p className="muted small">
@@ -295,11 +279,11 @@ function TxDialog({ tx }: { tx: Transaction }) {
                         </>
                     )}
                 </p>
-                <Field id="tx-name" label="Gegenseite" error={err.name?.message}>
-                    <input className="inp" placeholder={partyName(tx) || "leer"} autoComplete="off" autoFocus={pending} {...fieldProps("tx-name", err.name?.message)} {...register("name")} />
+                <Field id="tx-name" label="Gegenseite" error={err["tx-name"]}>
+                    <input className="inp" placeholder={partyName(tx) || "leer"} autoComplete="off" autoFocus={pending} value={values.name} onChange={(e) => set("name", e.target.value)} {...fieldProps("tx-name", err["tx-name"])} />
                 </Field>
-                <Field id="tx-purpose" label="Verwendungszweck" error={err.purpose?.message}>
-                    <input className="inp" placeholder={tx.remittance || "leer"} autoComplete="off" {...fieldProps("tx-purpose", err.purpose?.message)} {...register("purpose")} />
+                <Field id="tx-purpose" label="Verwendungszweck" error={err["tx-purpose"]}>
+                    <input className="inp" placeholder={tx.remittance || "leer"} autoComplete="off" value={values.purpose} onChange={(e) => set("purpose", e.target.value)} {...fieldProps("tx-purpose", err["tx-purpose"])} />
                 </Field>
                 <p className="muted small">MBM zeigt Gegenseite und Zweck statt der Werte der Bank, ein leeres Feld zeigt wieder ihre.</p>
                 <ModalFooter
