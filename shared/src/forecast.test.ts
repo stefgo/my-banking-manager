@@ -294,8 +294,9 @@ describe("the forecast", () => {
         expect(forecast(input)).toEqual(forecast(input));
     });
 
-    // Measured on made-up households; the numbers are in plans and commit, here only what must hold
-    it("is closer to what comes than an unchanged balance and the mean of twelve months", () => {
+    // Measured on made-up households; the numbers are in plans and commit, here only what must hold.
+    // About 2.5 s alone; next to all other tests it takes longer, hence its own limit.
+    it("is closer to what comes than an unchanged balance and the mean of twelve months", { timeout: 20000 }, () => {
         const mean = (v: number[]) => v.reduce((s, x) => s + x, 0) / v.length;
         const errors = { forecast: [[], [], []] as number[][], unchanged: [[], [], []] as number[][], mean: [[], [], []] as number[][] };
         for (let seed = 1; seed <= 6; seed++) {

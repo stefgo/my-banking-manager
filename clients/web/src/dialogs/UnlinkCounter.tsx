@@ -2,17 +2,23 @@ import { useState } from "react";
 import { Trash2, Unlink } from "lucide-react";
 import { routes } from "@mbm/shared";
 import { call } from "../lib/api";
-import { useAccounts, useAction, useTxById } from "../lib/queries";
+import { useAccounts, useAction, useTxLookup } from "../lib/queries";
 import { counterDeleteText, counterToDelete } from "../lib/counter";
 import { dateText, fmtSigned, shownParty, shownPurpose } from "../lib/format";
 import { getUi, ui } from "../lib/ui";
+import { GONE, useCloseDialogWhenGone } from "../lib/useCloseWhenGone";
 import { Button, Modal, ModalFooter } from "../components/common";
 import { ChoiceItem, ChoiceList } from "../components/Choice";
 
 /** Takes a booking and its counter booking apart; the user decides whether one of them is deleted. */
 export function UnlinkCounterDialog({ txId }: { txId: number }) {
-    const tx = useTxById(txId);
-    const partner = useTxById(tx?.counter?.transactionId);
+    const own = useTxLookup(txId);
+    const tx = own.tx;
+    const other = useTxLookup(tx?.counter?.transactionId);
+    const partner = other.tx;
+    useCloseDialogWhenGone(own.gone, GONE.tx);
+    // The booking is there, but no longer linked (or its other side was deleted for good)
+    useCloseDialogWhenGone(!!tx && (!tx.counter || other.gone), GONE.link);
     const accounts = useAccounts().data ?? [];
     // Nothing is chosen beforehand
     const [mode, setMode] = useState<"keep" | "delete" | null>(null);

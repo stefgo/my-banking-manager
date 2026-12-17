@@ -9,6 +9,7 @@ import { useOpenTransactions } from "../lib/useOpenTransactions";
 import { useShowTx } from "../lib/useShowTx";
 import { useSuggest } from "../lib/useSuggest";
 import { ui } from "../lib/ui";
+import { GONE, useCloseDialogWhenGone } from "../lib/useCloseWhenGone";
 import { Button, Hint, Modal, ModalFooter, Switch } from "../components/common";
 import { Field } from "../components/form";
 import { Ic } from "../components/icons";
@@ -27,7 +28,9 @@ const TOPICS = ["accounts", "transactions", "funding", "activity"] as const;
  * someone confirms it (plans/herkunft-bestaetigen.md); opening the dialog alone changes nothing.
  */
 export function FundingDialog({ accountId }: { accountId: number }) {
-    const account = (useAccounts().data ?? []).find((a) => a.id === accountId);
+    const accounts = useAccounts();
+    const account = (accounts.data ?? []).find((a) => a.id === accountId);
+    useCloseDialogWhenGone(accounts.isSuccess && !account, GONE.account);
     const overview = useFundingOverview(accountId);
     const [view, setView] = useState<View>("cases");
     if (!account) return null;

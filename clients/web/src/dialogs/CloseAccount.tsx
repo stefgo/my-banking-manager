@@ -5,12 +5,15 @@ import { call } from "../lib/api";
 import { fieldProps, focusFirstError } from "../lib/fields";
 import { useAccounts, useAction } from "../lib/queries";
 import { ui } from "../lib/ui";
+import { GONE, useCloseDialogWhenGone } from "../lib/useCloseWhenGone";
 import { Amt, Button, Modal, ModalFooter } from "../components/common";
 import { Field } from "../components/form";
 
 /** Closes an account from a day on: the bookings stay, fetches and the balance end. */
 export function CloseAccountDialog({ accountId }: { accountId: number }) {
-    const account = (useAccounts().data ?? []).find((a) => a.id === accountId);
+    const accounts = useAccounts();
+    const account = (accounts.data ?? []).find((a) => a.id === accountId);
+    useCloseDialogWhenGone(accounts.isSuccess && !account, GONE.account);
     const [date, setDate] = useState(todayIso());
     const [error, setError] = useState<string | undefined>();
     const action = useAction();

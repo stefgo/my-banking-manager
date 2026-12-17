@@ -42,7 +42,7 @@ export function dayLabel(iso: string, today = todayIso()): string {
     if (iso === today) return "Heute";
     if (iso === addDaysIso(today, -1)) return "Gestern";
     const d = fromIsoDate(iso);
-    return d.getFullYear() === new Date().getFullYear() ? fDay.format(d) : fDayYear.format(d);
+    return iso.slice(0, 4) === today.slice(0, 4) ? fDay.format(d) : fDayYear.format(d);
 }
 
 /** Cents as "1.234 €" (whole euros, for chart axes), in one piece. */

@@ -170,16 +170,16 @@ function BankCard({ c }: { c: BankConnection }) {
 
     const removeAccess = () =>
         ui.confirm({
-            title: "Bankzugang entfernen",
-            text: `„${c.name}“ mit allen Anmeldungen entfernen? Die Konten bleiben als Offline-Konten mit ihren Buchungen erhalten.`,
+            title: `Bankzugang „${c.name}“ entfernen?`,
+            text: "Alle Anmeldungen bei dieser Bank werden entfernt. Die Konten bleiben als Offline-Konten mit ihren Buchungen erhalten.",
             confirm: "Entfernen",
             danger: true,
             onConfirm: () => action.succeeds(() => call(routes.deleteConnection, { params: { id: c.id }, query: { accounts: "keep" } }), { topics: ["connections", "accounts"], ok: "Bankzugang entfernt" }),
         });
     const removeLogin = () =>
         ui.confirm({
-            title: "Eigene Anmeldung entfernen",
-            text: "Deine Anmeldung bei dieser Bank entfernen? Konten und Buchungen bleiben; abrufen kannst du dann nicht mehr.",
+            title: "Eigene Anmeldung entfernen?",
+            text: "Deine Anmeldung bei dieser Bank wird entfernt. Konten und Buchungen bleiben; abrufen kannst du dann nicht mehr.",
             confirm: "Entfernen",
             danger: true,
             onConfirm: () => action.succeeds(() => call(routes.deleteLogin, { params: { id: c.id } }), { topics: ["connections"], ok: "Anmeldung entfernt" }),

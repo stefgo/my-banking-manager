@@ -7,6 +7,7 @@ import { dateText, fmt, fmtSigned, plural } from "../lib/format";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
 import { staleBalance, staleBalanceText } from "../lib/staleBalance";
 import { ui } from "../lib/ui";
+import { GONE, useCloseDialogWhenGone } from "../lib/useCloseWhenGone";
 import { Hint, Modal, ModalFooter, Switch } from "../components/common";
 import { Ic } from "../components/icons";
 import { SkeletonRows } from "../components/Skeleton";
@@ -24,7 +25,9 @@ const STATUS_NAME: Record<ReconcileSectionView["status"], string> = {
  * differences a few days apart cancelled out.
  */
 export function BankBalanceDialog({ accountId }: { accountId: number }) {
-    const account = (useAccounts().data ?? []).find((a) => a.id === accountId);
+    const accounts = useAccounts();
+    const account = (accounts.data ?? []).find((a) => a.id === accountId);
+    useCloseDialogWhenGone(accounts.isSuccess && !account, GONE.account);
     const { data, isPending, isError, error } = useReconciliation(accountId);
     const funding = (useFundingSummary().data ?? []).some((s) => s.accountId === accountId);
     const openTransactions = useOpenTransactions();

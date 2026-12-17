@@ -126,8 +126,8 @@ export const useTransactions = (q: TransactionQuery, enabled = true) =>
 /**
  * Bookings of other accounts that can be linked to this one. Asked anew for each dialog and under no
  * topic: once linked, the booking has no candidates any more and the server refuses the question.
+ * `days`: only bookings at most that many days before or after it; without it all.
  */
-/** `days`: only bookings at most that many days before or after it; without it all. */
 export const useCounterCandidates = (id: number, days: number | undefined, enabled: boolean) =>
     useQuery({
         queryKey: ["counter-candidates", id, days ?? "all"],
@@ -146,9 +146,9 @@ export const useCounterLinkSummary = () => useQuery({ queryKey: ["transactions",
 
 // ---------- Origin of payments ----------
 
-/** Accounts with decisions of the matcher, with what there is to look at. */
 /** The bank's balance against the bookings of an account; changes with the accounts (a fetch brings both). */
 export const useReconciliation = (accountId: number) => useQuery({ queryKey: ["accounts", "reconciliation", accountId], queryFn: () => call(routes.reconciliation, { params: { id: accountId } }) });
+/** Accounts with decisions of the matcher, with what there is to look at. */
 export const useFundingSummary = () => useQuery({ queryKey: ["funding", "summary"], queryFn: () => call(routes.fundingSummary) });
 export const useFundingOverview = (accountId: number) => useQuery({ queryKey: ["funding", "overview", accountId], queryFn: () => call(routes.funding, { params: { id: accountId } }) });
 export const useFundingSettings = (accountId: number) => useQuery({ queryKey: ["funding", "settings", accountId], queryFn: () => call(routes.fundingSettings, { params: { id: accountId } }) });
@@ -243,7 +243,8 @@ interface ActionOptions<T> {
 
 /**
  * Runs a change on the server, shows a toast with the result or the server's message, and
- * refreshes the given topics (the WebSocket event does that for the other clients).
+ * refreshes the given topics. The server's event reaches every client, this one too; refreshing
+ * here as well shows the change at once and without a connection, at the cost of a second fetch.
  */
 export function useAction() {
     const m = useMutation({ mutationFn: async (fn: () => Promise<unknown>) => fn() });
@@ -274,7 +275,13 @@ export function useAction() {
 }
 
 /** A booking from any loaded list; only when none has it, it is fetched on its own. */
-export function useTxById(id: number | null | undefined): Transaction | undefined {
+export const useTxById = (id: number | null | undefined): Transaction | undefined => useTxLookup(id).tx;
+
+/**
+ * Like `useTxById`, and whether the booking is gone for sure: no loaded list has it and the server
+ * does not know it (deleted bookings it still knows; gone is one deleted for good).
+ */
+export function useTxLookup(id: number | null | undefined): { tx: Transaction | undefined; gone: boolean } {
     // Read the cache again on every list change so edits show at once
     const version = useTransactionsVersion();
     const cached = useMemo(
@@ -298,7 +305,8 @@ export function useTxById(id: number | null | undefined): Transaction | undefine
         queryFn: () => call(routes.getTransaction, { params: { id: id! } }),
         enabled: id != null && !cached,
     });
-    return cached ?? one.data;
+    const gone = id != null && !cached && one.error instanceof ApiFailure && one.error.status === 404;
+    return { tx: cached ?? one.data, gone };
 }
 
 /** Counts up whenever a list of bookings got new data, which the cache lookup above cannot see. */

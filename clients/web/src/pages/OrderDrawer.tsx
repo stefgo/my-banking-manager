@@ -7,7 +7,8 @@ import { useLocalSetting } from "../lib/localSettings";
 import { INSPECTOR_QUERY, useMedia } from "../lib/media";
 import { orderKey, orderRhythm, orderWrites, snapshotOfOrder } from "../lib/orders";
 import { useAccounts, useOrders } from "../lib/queries";
-import { ui, useUi } from "../lib/ui";
+import { getUi, ui, useUi } from "../lib/ui";
+import { GONE, useCloseWhenGone } from "../lib/useCloseWhenGone";
 import { Button } from "../components/common";
 import { Ic } from "../components/icons";
 import { Tip } from "../components/Tip";
@@ -36,6 +37,8 @@ function Drawer({ orderKeyOpen, panel }: { orderKeyOpen: string; panel: boolean 
     const order = inScope ?? all;
     const accounts = useAccounts().data ?? [];
     const close = () => ui.openOrder(null);
+    // Gone for sure once the list of all orders has loaded without it (run, or deleted at the bank)
+    useCloseWhenGone(!!allOrders && !order, GONE.order, () => getUi().drawerOrder === orderKeyOpen, close);
     if (!order) return null;
 
     const account = accounts.find((a) => a.id === order.accountId);

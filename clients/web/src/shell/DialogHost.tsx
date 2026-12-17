@@ -166,6 +166,7 @@ function Palette() {
                                 <Command.Group heading="Gehe zu">
                                     <Item icon={<Ic icon={Home} size={17} />} label="Übersicht" kbd={keyText("goOverview")} onSelect={() => go("/")} />
                                     <Item icon={<Ic icon={List} size={17} />} label="Alle Umsätze" onSelect={() => go("/transactions")} />
+                                    <Item icon={<Ic icon={Send} size={17} />} label="Überweisen" kbd={keyText("goTransfer")} onSelect={() => go("/transfer")} />
                                     <Item icon={<Ic icon={Wand2} size={17} />} label="Regeln" kbd={keyText("goRules")} onSelect={() => go("/settings", { tab: "rules" })} />
                                     <Item icon={<Ic icon={CalendarDays} size={17} />} label="Aufträge" kbd={keyText("goOrders")} onSelect={() => go("/orders")} />
                                     <Item icon={<Ic icon={Settings} size={17} />} label="Einstellungen" kbd={keyText("goSettings")} onSelect={() => go("/settings")} />
@@ -209,7 +210,7 @@ function Palette() {
                                     {!narrow && (
                                         <Item icon={<Ic icon={collapsed ? PanelLeftOpen : PanelLeftClose} size={17} />} label={collapsed ? "Seitenleiste einblenden" : "Seitenleiste ausblenden"} kbd={keyText("sidebar")} onSelect={() => run(() => toggleSidebar())} />
                                     )}
-                                    <Item icon={<Ic icon={privacy ? Eye : EyeOff} size={17} />} label={privacy ? "Beträge einblenden" : "Beträge ausblenden"} kbd={keyText("privacy")} onSelect={() => run(() => ui.togglePrivacy())} />
+                                    <Item icon={<Ic icon={privacy ? EyeOff : Eye} size={17} />} label={privacy ? "Beträge einblenden" : "Beträge ausblenden"} kbd={keyText("privacy")} onSelect={() => run(() => ui.togglePrivacy())} />
                                     <Item icon={<Ic icon={LogOut} size={17} />} label="Abmelden" onSelect={() => run(() => signOut())} />
                                     <Item icon={<Ic icon={Lock} size={17} />} label="MBM für alle sperren" kbd={keyText("lock")} onSelect={() => run(() => lockServer())} />
                                     <Item icon={<Ic icon={Keyboard} size={17} />} label="Tastenkürzel anzeigen" kbd={keyText("help")} onSelect={() => run(() => ui.open({ kind: "help" }))} />

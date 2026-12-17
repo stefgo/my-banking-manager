@@ -3,7 +3,7 @@ import { Dialog as RDialog } from "radix-ui";
 import { Ban, Copy, MoreHorizontal, Pencil, RotateCcw, Tag, Trash2, Undo2, Unlink, Wand2, X } from "lucide-react";
 import { groupIban, isAutoLinked, isAutoSettled, madeInMbm, quoteTxQueryValue, returnReasonText, routes, settlementOf, type RuleEdit } from "@mbm/shared";
 import { call } from "../lib/api";
-import { useAccounts, useAction, useCategoryIndex, useGroups, useRules, useSettings, useTransferAccounts, useTxById } from "../lib/queries";
+import { useAccounts, useAction, useCategoryIndex, useGroups, useRules, useSettings, useTransferAccounts, useTxById, useTxLookup } from "../lib/queries";
 import { useStartTransfer } from "../lib/transfer";
 import { canSetSource, counterTargets, deleteText, isLinkable, originText, removeSettlementText } from "../lib/counter";
 import { firstRuleFor } from "../lib/querytarget";
@@ -13,7 +13,8 @@ import { openRuleForm, openRunRules } from "../lib/rules";
 import { copyText } from "../lib/clipboard";
 import { markTxs } from "../lib/unread";
 import { canPurge, confirmPurge, restoreTx } from "../lib/purge";
-import { ui, useUi } from "../lib/ui";
+import { getUi, ui, useUi } from "../lib/ui";
+import { GONE, useCloseWhenGone } from "../lib/useCloseWhenGone";
 import { useShowTx } from "../lib/useShowTx";
 import { useConnections } from "../lib/bank";
 import { declinedText, declinedTitle, REFUND_TITLE, refundText } from "../lib/declined";
@@ -45,7 +46,8 @@ export function TxDrawer() {
 const escapeTemplate = (s: string): string => s.replace(/[\\{}]/g, "\\$&");
 
 function Drawer({ id, panel }: { id: number; panel: boolean }) {
-    const tx = useTxById(id);
+    const { tx, gone } = useTxLookup(id);
+    useCloseWhenGone(gone, GONE.tx, () => getUi().drawerTx === id, () => ui.openTx(null));
     const accounts = useAccounts().data ?? [];
     const groups = useGroups().data ?? [];
     const { index } = useCategoryIndex();

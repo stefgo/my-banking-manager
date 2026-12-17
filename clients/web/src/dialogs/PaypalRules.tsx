@@ -4,6 +4,7 @@ import { useAccounts, usePaypalTemplates, useRules } from "../lib/queries";
 import { paidSearchPatch, templateFor } from "../lib/paypalRules";
 import { openRuleForm, openRules } from "../lib/rules";
 import { ui } from "../lib/ui";
+import { GONE, useCloseDialogWhenGone } from "../lib/useCloseWhenGone";
 import { plural } from "../lib/format";
 import { Hint, Modal, ModalFooter } from "../components/common";
 import { Ic } from "../components/icons";
@@ -36,8 +37,10 @@ const TEXTS: Record<PaypalTemplateKey, { icon: LucideIcon; title: string; text: 
  * form; saved, it is a rule like any other.
  */
 export function PaypalRulesDialog({ accountId }: { accountId: number }) {
-    const accounts = useAccounts().data ?? [];
+    const accountsQuery = useAccounts();
+    const accounts = accountsQuery.data ?? [];
     const account = accounts.find((a) => a.id === accountId);
+    useCloseDialogWhenGone(accountsQuery.isSuccess && !account, GONE.account);
     const { data, error } = usePaypalTemplates(accountId);
     const allRules = useRules().data ?? [];
     if (!account) return null;

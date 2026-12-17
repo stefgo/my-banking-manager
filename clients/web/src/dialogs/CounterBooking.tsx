@@ -2,12 +2,13 @@ import { useMemo, useState } from "react";
 import { Link2, Tag } from "lucide-react";
 import { isClosed, isOffline, routes } from "@mbm/shared";
 import { call } from "../lib/api";
-import { useAccounts, useAction, useCategoryIndex, useGroups, useTxById } from "../lib/queries";
+import { useAccounts, useAction, useCategoryIndex, useGroups, useTxLookup } from "../lib/queries";
 import { accountsInTreeOrder, categoryPath } from "../lib/tree";
 import { counterTargets } from "../lib/counter";
 import { fmtSigned } from "../lib/format";
 import { fieldProps, focusFirstError } from "../lib/fields";
 import { ui } from "../lib/ui";
+import { GONE, useCloseDialogWhenGone } from "../lib/useCloseWhenGone";
 import { Button, Modal, ModalFooter } from "../components/common";
 import { CatTile, Ic, Tile } from "../components/icons";
 import { Picker, PickerButton } from "../components/pickers";
@@ -16,7 +17,8 @@ import { accountPickItems, useCategoryItems } from "../components/pickItems";
 
 /** Books the opposite amount of a booking in an account that accepts counter bookings, with the category of both. */
 export function CounterBookingDialog({ txId }: { txId: number }) {
-    const tx = useTxById(txId);
+    const { tx, gone } = useTxLookup(txId);
+    useCloseDialogWhenGone(gone, GONE.tx);
     const accountsData = useAccounts().data;
     const { index } = useCategoryIndex();
     const catItems = useCategoryItems({ none: true });

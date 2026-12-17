@@ -125,7 +125,7 @@ export function TransferDialog({ accounts, transfers }: { accounts: TransferAcco
 /** No account to transfer from: either no own bank connection yet, or its bank does not offer transfers. */
 function NoAccounts({ hasLogin }: { hasLogin: boolean }) {
     const navigate = useNavigate();
-    if (!hasLogin) return <NoBankAccess reason="Zum Überweisen brauchst du eine Bankverbindung." />;
+    if (!hasLogin) return <NoBankAccess reason="Zum Überweisen brauchst du einen Bankzugang." />;
     return (
         <Empty
             icon={Send}

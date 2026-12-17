@@ -75,7 +75,7 @@ function OtherUserRow({ user, devices, onResetPassword }: { user: User; devices:
                         onClick={() =>
                             ui.confirmSecret({
                                 secret: "password",
-                                title: `Authenticator von ${user.name} zurücksetzen?`,
+                                title: `Authenticator von „${user.name}“ zurücksetzen?`,
                                 text: "Bei der nächsten Anmeldung wird die Authenticator-App neu eingerichtet. Laufende Sitzungen werden beendet, die Bankzugänge bleiben. Bitte bestätige mit deinem Passwort.",
                                 confirm: "Zurücksetzen",
                                 run: (password) => call(routes.resetUserTotp, { params: { id: user.id }, body: { password } }),

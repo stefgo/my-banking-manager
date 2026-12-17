@@ -4,13 +4,16 @@ import { routes } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useAction } from "../lib/queries";
 import { ui } from "../lib/ui";
+import { GONE, useCloseDialogWhenGone } from "../lib/useCloseWhenGone";
 import { plural } from "../lib/format";
 import { Button, Modal, ModalFooter } from "../components/common";
 import { ChoiceItem, ChoiceList } from "../components/Choice";
 
 /** Detaches a bank account from its bank access: keep it as an offline account, or delete it. */
 export function DetachAccountDialog({ accountId }: { accountId: number }) {
-    const account = (useAccounts().data ?? []).find((a) => a.id === accountId);
+    const accounts = useAccounts();
+    const account = (accounts.data ?? []).find((a) => a.id === accountId);
+    useCloseDialogWhenGone(accounts.isSuccess && !account, GONE.account);
     const [mode, setMode] = useState<"keep" | "delete">("keep");
     const action = useAction();
     if (!account) return null;

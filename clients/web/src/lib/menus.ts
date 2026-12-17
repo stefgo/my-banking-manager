@@ -2,7 +2,7 @@
 // the header of the transaction list. And the further actions of a booking, for its details and any
 // other place that offers them.
 
-import { Archive, ArchiveRestore, ArrowDown, ArrowLeftRight, ArrowUp, CheckCheck, CircleDot, Coins, Copy, FileUp, FolderPlus, Link2, MoveRight, NotebookPen, Palette, Pencil, Plus, Route, Scale, Send, Trash2, Wand2 } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowDown, ArrowLeftRight, ArrowUp, CheckCheck, CircleDot, Coins, Copy, FileUp, FolderPlus, Link2, MoveRight, NotebookPen, Palette, Pencil, Plus, Route, Scale, Send, Trash2, Ungroup, Wand2 } from "lucide-react";
 import { isClosed, isOffline, routes, type Account, type AccountGroup } from "@mbm/shared";
 import { call } from "./api";
 import type { useAction } from "./queries";
@@ -123,8 +123,7 @@ export function groupMenu(g: AccountGroup, action: Action, openStyle: () => void
         { separator: true },
         {
             label: "Gruppe auflösen",
-            icon: Trash2,
-            danger: true,
+            icon: Ungroup,
             run: () =>
                 ui.confirm({
                     title: `„${g.name}“ auflösen?`,

@@ -173,7 +173,7 @@ export function SetupScreen() {
                 </label>
                 <label className="check-row">
                     <input type="checkbox" checked={defaultAccountGroups} onChange={(e) => setDefaultAccountGroups(e.target.checked)} />
-                    <span>Start-Kontengruppen anlegen</span>
+                    <span>Start-Kontogruppen anlegen</span>
                 </label>
                 <Button className="btn-primary btn-lg" type="submit" busy={busy} icon={Lock} iconSize={16}>
                     {busy ? "Verschlüssele …" : "Einrichten"}

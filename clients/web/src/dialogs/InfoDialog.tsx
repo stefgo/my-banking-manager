@@ -22,6 +22,7 @@ import {
 } from "../lib/info";
 import { hintId } from "../lib/fields";
 import { ui } from "../lib/ui";
+import { GONE, useCloseDialogWhenGone } from "../lib/useCloseWhenGone";
 import { Button, Modal, ModalFooter } from "../components/common";
 import { Field } from "../components/form";
 import { Ic } from "../components/icons";
@@ -33,9 +34,12 @@ const KIND_NAMES: Record<InfoTarget, string> = { account: "Konto", group: "Konto
 export function InfoDialog({ target, id }: { target: InfoTarget; id: number }) {
     const accounts = useAccounts().data;
     const groups = useGroups().data;
-    const { index } = useCategoryIndex();
+    const { index, isSuccess: categoriesLoaded } = useCategoryIndex();
     const node =
         target === "account" ? accounts?.find((a) => a.id === id) : target === "group" ? groups?.find((g) => g.id === id) : index.byId.get(id);
+    // Gone for sure once the list of its kind has loaded without it
+    const loaded = target === "account" ? !!accounts : target === "group" ? !!groups : categoriesLoaded;
+    useCloseDialogWhenGone(loaded && !node, GONE[target]);
     if (!node) return null;
     const name = target === "category" ? categoryPath(index, id) : node.name;
     // Accounts and groups share their labels; categories have their own

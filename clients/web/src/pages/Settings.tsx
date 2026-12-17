@@ -223,7 +223,7 @@ function ImportsTab() {
                         <span className="row-actions">
                             {i.remaining > 0 && (
                                 <button
-                                    className="btn btn-sm btn-ghost"
+                                    className="btn btn-sm btn-ghost btn-danger"
                                     onClick={() =>
                                         ui.confirm({
                                             title: `Import „${i.fileName}“ rückgängig machen?`,
@@ -240,7 +240,7 @@ function ImportsTab() {
                             )}
                             {i.remaining === 0 && (
                                 <button
-                                    className="btn btn-sm btn-ghost"
+                                    className="btn btn-sm btn-ghost btn-danger"
                                     onClick={() => {
                                         const remove = () => action.succeeds(() => call(routes.undoImport, { params: { id: i.id } }), { topics: ["imports", "accounts", "transactions", "categories"], ok: "Import aus der Liste entfernt" });
                                         // Deleted bookings keep a new import of the file from bringing them back; removing them is asked first
@@ -315,7 +315,7 @@ function ImportFormatsPanel() {
                             </button>
                             {f.id !== null && (
                                 <button
-                                    className="btn btn-sm btn-ghost"
+                                    className="btn btn-sm btn-ghost btn-danger"
                                     onClick={() =>
                                         ui.confirm({
                                             title: `Format „${f.name}“ löschen?`,

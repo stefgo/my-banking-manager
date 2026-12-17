@@ -3,8 +3,8 @@ import { DropdownMenu } from "radix-ui";
 import { CalendarDays, Check, Home, Keyboard, List, Lock, LogOut, Monitor, Moon, Eye, EyeOff, PanelLeftClose, PanelLeftOpen, RefreshCw, Search, Send, Settings, Sun } from "lucide-react";
 import { isActive, startSync, useConnections, useSyncRuns } from "../lib/bank";
 import { Theme, type Me } from "@mbm/shared";
-import { saveSetting, useSettings, useTransfers } from "../lib/queries";
-import { needsUser } from "../lib/transfer";
+import { saveSetting, useSettings } from "../lib/queries";
+import { useTransferWaits } from "../lib/useTransferWaits";
 import { parseTxSearch } from "../lib/search";
 import { useTxHome } from "../lib/useTxHome";
 import { keyText } from "../lib/keys";
@@ -23,7 +23,7 @@ const THEME_ICONS = { system: Monitor, light: Sun, dark: Moon } as const;
 const NAV = [
     ["/", "Übersicht", Home, "goOverview"],
     ["/transactions", "Umsätze", List, "goTransactions"],
-    ["/transfer", "Überweisen", Send, "transfer"],
+    ["/transfer", "Überweisen", Send, "goTransfer"],
     ["/orders", "Aufträge", CalendarDays, "goOrders"],
 ] as const;
 
@@ -37,8 +37,7 @@ export function Sidebar({ me, collapsed }: { me: Me; collapsed: boolean }) {
     const search = parseTxSearch(rawSearch);
     const trees = path === "/transactions";
     const privacy = useUi((s) => s.privacy);
-    // A transfer of this user waits for the confirmation or the approval
-    const waits = (useTransfers().data ?? []).some((t) => t.mine && needsUser(t.status));
+    const waits = useTransferWaits();
     const dotFor = (to: string) => (to === "/transfer" && waits ? " has-dot" : "");
     // New bookings of all accounts, on "Umsätze"
     const unread = useUnreadTotal();

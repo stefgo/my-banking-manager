@@ -9,3 +9,7 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
+- Tastenkürzel G Ü für die Überweisungsseite, Punkt an „Überweisen“ in der Tableiste (guide/uebersicht.md, ggf. Bilder der schmalen Ansicht)
+- Einrichten: „Start-Kontengruppen“ heißt jetzt „Start-Kontogruppen“ (docs/schnellstart.md:55)
+- Leerer Zustand ohne Bank: „Noch kein Bankzugang“, Knopf „Bankzugang einrichten“ statt „Bankverbindung“; Seiten und Screenshots mit diesem Zustand prüfen (npm run screenshots)
+- Einstellungen → Importe: Rückgängig, Entfernen und Löschen sind rot (Bild einstellungen-importe, npm run screenshots)

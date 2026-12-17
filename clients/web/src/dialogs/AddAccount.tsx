@@ -6,6 +6,7 @@ import { useConnectorStatus } from "../lib/bank";
 import { useAccounts, useAction } from "../lib/queries";
 import { fieldProps, focusFirstError, hasErrors, type FieldErrors } from "../lib/fields";
 import { ui } from "../lib/ui";
+import { GONE, useCloseDialogWhenGone } from "../lib/useCloseWhenGone";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
 import { Button, Modal, ModalFooter } from "../components/common";
 import { Field } from "../components/form";
@@ -138,7 +139,9 @@ export function AddAccountDialog({ offline = false }: { offline?: boolean }) {
 
 /** Changes the balance an offline account starts from, before its first booking. */
 export function OpeningBalanceDialog({ accountId }: { accountId: number }) {
-    const account = (useAccounts().data ?? []).find((a) => a.id === accountId);
+    const accounts = useAccounts();
+    const account = (accounts.data ?? []).find((a) => a.id === accountId);
+    useCloseDialogWhenGone(accounts.isSuccess && !account, GONE.account);
     const [value, setValue] = useState(() => centsToInput(account?.openingBalance ?? 0));
     const [error, setError] = useState<string | undefined>();
     const action = useAction();

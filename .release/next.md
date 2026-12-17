@@ -39,3 +39,28 @@ Nothing inside an HTML comment is published.
   Kurzurlaub aus mehreren Buchungen oder eine Erstattung lässt die Prognose dagegen weg, auch wenn jede
   Buchung für sich klein ist. Unter **So entsteht die Prognose** steht dann „Einmaliges im Vorjahr nicht
   gezählt“ mit dem Betrag je Tag. Das gilt für Konten mit mindestens zwei Jahren Umsätzen.
+
+- **Navigation:** Wartet eine deiner Überweisungen auf Bestätigung oder Freigabe, zeigt jetzt auch die
+  Tableiste auf schmalen Bildschirmen den Punkt an **Überweisen**. Die Überweisungsseite hat das neue
+  Tastenkürzel **G Ü** und steht in der Befehlspalette unter „Gehe zu“; **N** öffnet wie bisher eine
+  neue Überweisung. Das Augensymbol in der Befehlspalette zeigt wie die Knöpfe, ob Beträge ausgeblendet sind.
+- **Einheitliche Begriffe und Rückfragen:** Es heißt überall „Bankzugang“ und „Kontogruppe“. Rückfragen
+  stellen ihre Frage im Titel; rot ist eine Rückfrage nur noch, wenn dabei Daten verloren gehen. Deshalb ist
+  **Standard wiederherstellen** auf der Übersicht jetzt rot, **Gruppe auflösen** dagegen nicht mehr.
+
+### Behoben
+
+- **Übersicht, „seit Monatsbeginn“:** Die Änderung zählt jetzt ab dem Saldo am Ende des Vormonats. Bisher
+  fehlten die Buchungen vom 1. des Monats, bei „30 Tage“ am 30. und 31. auch die vom 2. Solange der Wert
+  lädt, steht dort nichts mehr statt „+0,00 €“.
+- **Fenster ohne Inhalt:** Wird ein Konto, eine Kontogruppe, Kategorie, Karte, ein Umsatz, Auftrag oder
+  eine Überweisung gelöscht, während das zugehörige Fenster oder die Details offen sind, schließen sie sich
+  mit einem Hinweis. Bisher blieben sie unsichtbar offen, und die Tastenkürzel reagierten nicht mehr.
+- **Buchung ändern:** Lädt MBM die Buchung neu, etwa nach einer Änderung auf einem anderen Gerät, bleibt im
+  Formular stehen, was du schon getippt hast. Öffnet sich **Buchung erfassen**, bevor die Konten geladen
+  sind, ist das vorgegebene Konto trotzdem gewählt. Beim Ändern eines Umsatzes erscheint nicht mehr kurz
+  das Formular für Buchungen von Hand, solange der Umsatz noch lädt.
+- **Einstellungen, Importe:** **Rückgängig**, **Entfernen** und **Löschen** sind jetzt rot, wie die übrigen
+  Knöpfe, die etwas endgültig löschen.
+- **Neu und gelesen:** Einzeln geladene Umsätze zeigen die Markierung jetzt sofort, nicht erst nach dem
+  nächsten Laden.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { roughly, shortDay, truncatedText } from "./format";
+import { dayLabel, roughly, shortDay, truncatedText } from "./format";
 
 describe("roughly", () => {
     it("rounds to ten euros, small amounts to one", () => {
@@ -30,5 +30,17 @@ describe("truncatedText", () => {
 
     it("takes another word for what is listed", () => {
         expect(truncatedText(20000, 20001, "gelöschten Umsätzen")).toBe("Gezeigt werden die neuesten 20.000 von 20.001 gelöschten Umsätzen.");
+    });
+});
+
+describe("dayLabel", () => {
+    it("names today and yesterday", () => {
+        expect(dayLabel("2030-06-01", "2030-06-01")).toBe("Heute");
+        expect(dayLabel("2030-05-31", "2030-06-01")).toBe("Gestern");
+    });
+
+    it("adds the year when the day is not in the year of today", () => {
+        expect(dayLabel("2030-03-04", "2030-06-01")).not.toContain("2030");
+        expect(dayLabel("2026-03-04", "2030-06-01")).toContain("2026");
     });
 });

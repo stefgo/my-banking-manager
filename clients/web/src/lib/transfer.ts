@@ -57,6 +57,9 @@ export const isRunning = (s: TransferStatus): boolean => s === "submitting" || s
 /** Waits for something the user does. */
 export const needsUser = (s: TransferStatus): boolean => s === "awaiting_vop_confirm" || s === "awaiting_tan";
 
+/** Does a transfer of this user wait for the confirmation or the approval? */
+export const transferWaits = (transfers: readonly { mine: boolean; status: TransferStatus }[]): boolean => transfers.some((t) => t.mine && needsUser(t.status));
+
 // ---------- History in pages ----------
 
 /** Which entries of the history a page holds: the newest 20 first, then 50 more each time. */
