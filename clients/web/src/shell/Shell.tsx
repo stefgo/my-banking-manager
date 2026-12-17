@@ -6,7 +6,7 @@ import { ROUTE_TITLES } from "../lib/routeTitles";
 import { useProfile } from "../lib/queries";
 import { useTxHome } from "../lib/useTxHome";
 import { badgeText, unreadLabel, useUnreadTotal } from "../lib/unread";
-import { useLocalSetting, writeLocalSetting } from "../lib/localSettings";
+import { SIDEBAR_WIDTH, useLocalSetting, writeLocalSetting } from "../lib/localSettings";
 import { usePruneViews } from "../lib/usePruneViews";
 import { useTransferWaits } from "../lib/useTransferWaits";
 import { useServerEvents } from "../lib/socket";
@@ -147,7 +147,7 @@ function appMax(maxWidth: MaxWidth | undefined): string | undefined {
     return maxWidth === null ? "100%" : `${maxWidth}px`;
 }
 
-const clampWidth =(w: number) => Math.round(Math.min(440, Math.max(220, w)));
+const clampWidth = (w: number) => Math.round(Math.min(SIDEBAR_WIDTH.max, Math.max(SIDEBAR_WIDTH.min, w)));
 
 function ResizeHandle({ label, width, onDrag, onDone }: { label: string; width: number; onDrag: (w: number) => void; onDone: (w: number) => void }) {
     const [drag, setDrag] = useState(false);
@@ -158,11 +158,11 @@ function ResizeHandle({ label, width, onDrag, onDone }: { label: string; width: 
             aria-orientation="vertical"
             aria-label={label}
             aria-valuenow={width}
-            aria-valuemin={220}
-            aria-valuemax={440}
+            aria-valuemin={SIDEBAR_WIDTH.min}
+            aria-valuemax={SIDEBAR_WIDTH.max}
             tabIndex={0}
             title="Ziehen zum Ändern der Breite, Doppelklick setzt sie zurück"
-            onDoubleClick={() => onDone(272)}
+            onDoubleClick={() => onDone(SIDEBAR_WIDTH.default)}
             onKeyDown={(e) => {
                 if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
                     e.preventDefault();

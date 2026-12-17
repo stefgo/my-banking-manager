@@ -18,8 +18,11 @@ export type LinkRunDays = z.infer<typeof LinkRunDays>;
  * (an approved exception to "nothing in browser storage"). Without storage (private window,
  * blocked site data) or with a broken value the system default applies.
  */
+/** Width of the sidebar in pixels: what can be dragged, and where a double click returns to. */
+export const SIDEBAR_WIDTH = { min: 220, max: 440, default: 272 } as const;
+
 export const LOCAL_SETTINGS = {
-    sidebarWidth: { schema: z.number().int().min(220).max(440), default: 272 },
+    sidebarWidth: { schema: z.number().int().min(SIDEBAR_WIDTH.min).max(SIDEBAR_WIDTH.max), default: SIDEBAR_WIDTH.default as number },
     /** Sidebar reduced to a column of symbols (wide layout only). */
     sidebarCollapsed: { schema: z.boolean(), default: false },
     /** Account groups folded in the sidebar. */
