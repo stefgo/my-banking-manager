@@ -144,9 +144,11 @@ export function Toasts({ update }: { update?: { onClose: () => void } }) {
 }
 
 /**
- * Asks before something is deleted or replaced. The confirm button names the action; it is red
- * only for deleting and removing. `onConfirm` returns false when it failed: then the dialog stays
- * open and the error message shows.
+ * Asks before something is deleted or replaced. The title is a question ending in "?" with names in
+ * „…“ (except a prompt for a secret, or a notice with an action). The confirm button names the
+ * action; it is red (`danger`) exactly when stored data are lost for good, and so is the menu entry
+ * that opens it. `onConfirm` returns false when it failed: then the dialog stays open and the error
+ * message shows.
  */
 export function ConfirmDialog({
     title,
@@ -221,7 +223,7 @@ export function Empty({ icon = Search, title, text, action }: { icon?: LucideIco
 }
 
 /**
- * The one empty state for "no own bank connection yet", the same on every page. `reason` says why the
+ * The one empty state for "no bank access yet", the same on every page. `reason` says why the
  * page needs one; `offline` adds the way to an offline account (for pages that work without a bank).
  */
 export function NoBankAccess({ reason, offline = false }: { reason?: string; offline?: boolean }) {
@@ -230,14 +232,14 @@ export function NoBankAccess({ reason, offline = false }: { reason?: string; off
             <span className="acc-ic">
                 <Ic icon={Landmark} size={20} />
             </span>
-            <b>Noch keine Bankverbindung</b>
+            <b>Noch kein Bankzugang</b>
             <p>
                 {reason && `${reason} `}
-                Richte eine Bankverbindung ein, dann ruft MBM Salden und Umsätze bei deiner Bank ab. Bei Banken mit FinTS kannst du dann auch überweisen und Aufträge sehen.
+                Richte einen Bankzugang ein, dann ruft MBM Salden und Umsätze bei deiner Bank ab. Bei Banken mit FinTS kannst du dann auch überweisen und Aufträge sehen.
             </p>
             <div className="empty-actions">
                 <Button className="btn-primary" icon={Landmark} onClick={() => ui.open({ kind: "bankSetup" })}>
-                    Bankverbindung einrichten
+                    Bankzugang einrichten
                 </Button>
                 {offline && (
                     <Button icon={Plus} onClick={() => ui.open({ kind: "addAccount", offline: true })}>

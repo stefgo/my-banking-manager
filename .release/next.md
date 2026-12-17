@@ -44,6 +44,10 @@ Nothing inside an HTML comment is published.
   Tableiste auf schmalen Bildschirmen den Punkt an **Überweisen**. Die Überweisungsseite hat das neue
   Tastenkürzel **G Ü** und steht in der Befehlspalette unter „Gehe zu“; **N** öffnet wie bisher eine
   neue Überweisung. Das Augensymbol in der Befehlspalette zeigt wie die Knöpfe, ob Beträge ausgeblendet sind.
+- **Einheitliche Begriffe und Rückfragen:** Es heißt überall „Bankzugang“ und „Kontogruppe“. Rückfragen
+  stellen ihre Frage im Titel; rot ist eine Rückfrage nur noch, wenn dabei Daten verloren gehen. Deshalb ist
+  **Standard wiederherstellen** auf der Übersicht jetzt rot, **Gruppe auflösen** dagegen nicht mehr.
+
 ### Behoben
 
 - **Übersicht, „seit Monatsbeginn“:** Die Änderung zählt jetzt ab dem Saldo am Ende des Vormonats. Bisher

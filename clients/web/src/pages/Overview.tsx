@@ -63,11 +63,13 @@ export function OverviewPage() {
         {
             label: "Standard wiederherstellen …",
             icon: RotateCcw,
+            danger: true,
             run: () =>
                 ui.confirm({
                     title: "Standard wiederherstellen?",
                     text: "Deine Karten und ihre Einstellungen werden durch die Standard-Übersicht ersetzt. Das lässt sich nicht rückgängig machen.",
                     confirm: "Wiederherstellen",
+                    danger: true,
                     onConfirm: async () => {
                         const cs = await action.run(() => call(routes.resetCards), { ok: "Übersicht zurückgesetzt" });
                         if (cs) setCardsInCache(() => cs);
