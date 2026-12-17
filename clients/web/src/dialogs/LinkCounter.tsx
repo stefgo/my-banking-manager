@@ -3,16 +3,18 @@ import { Link2 } from "lucide-react";
 import { routes, type Transaction } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { COUNTER_DAYS, useLocalSetting, writeLocalSetting, type CounterDays } from "../lib/localSettings";
-import { useAccounts, useAction, useCounterCandidates, useTxById } from "../lib/queries";
+import { useAccounts, useAction, useCounterCandidates, useTxById, useTxLookup } from "../lib/queries";
 import { dateText, fmtSigned, shownParty, shownPurpose } from "../lib/format";
 import { ui } from "../lib/ui";
+import { GONE, useCloseDialogWhenGone } from "../lib/useCloseWhenGone";
 import { Button, Hint, Modal, ModalFooter } from "../components/common";
 import { SkeletonRows } from "../components/Skeleton";
 import { ChoiceItem, ChoiceList } from "../components/Choice";
 
 /** Links a booking to an existing one, of another account or the same. `otherId`: both were picked in the list. */
 export function LinkCounterDialog({ txId, otherId }: { txId: number; otherId?: number }) {
-    const tx = useTxById(txId);
+    const { tx, gone } = useTxLookup(txId);
+    useCloseDialogWhenGone(gone, GONE.tx);
     const given = useTxById(otherId);
     const days = useLocalSetting("counterDays");
     const candidates = useCounterCandidates(txId, days === "all" ? undefined : days, otherId === undefined);

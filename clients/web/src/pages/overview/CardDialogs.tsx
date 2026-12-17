@@ -5,6 +5,7 @@ import { call } from "../../lib/api";
 import { setCardsInCache, useAccounts, useAction, useGroups, useProfile } from "../../lib/queries";
 import { groupRows, type GroupCardConfig } from "../../lib/tree";
 import { ui } from "../../lib/ui";
+import { GONE, useCloseDialogWhenGone } from "../../lib/useCloseWhenGone";
 import { Button, Modal, ModalFooter } from "../../components/common";
 import { Ic } from "../../components/icons";
 import { Field } from "../../components/form";
@@ -60,7 +61,9 @@ export function AddCardDialog() {
 }
 
 export function CardSettingsDialog({ cardId }: { cardId: number }) {
-    const card = useProfile().data?.cards.find((c) => c.id === cardId);
+    const profile = useProfile();
+    const card = profile.data?.cards.find((c) => c.id === cardId);
+    useCloseDialogWhenGone(profile.isSuccess && !card, GONE.card);
     if (!card) return null;
     return <CardForm card={card} />;
 }

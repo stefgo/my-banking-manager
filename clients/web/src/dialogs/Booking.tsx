@@ -10,6 +10,7 @@ import { accountsInTreeOrder, categoryPath } from "../lib/tree";
 import { dateText, fmt, fmtSigned, partyName, shownParty, shownPurpose } from "../lib/format";
 import { fieldProps, focusFirstError, hasErrors, type FieldErrors } from "../lib/fields";
 import { ui } from "../lib/ui";
+import { GONE, useCloseDialogWhenGone } from "../lib/useCloseWhenGone";
 import { Button, Modal, ModalFooter } from "../components/common";
 import { Field } from "../components/form";
 import { CatTile, Ic, Tile } from "../components/icons";
@@ -321,7 +322,9 @@ function TxDialog({ tx }: { tx: Transaction }) {
 }
 
 export function ReconcileDialog({ accountId }: { accountId: number }) {
-    const account = (useAccounts().data ?? []).find((a) => a.id === accountId);
+    const accounts = useAccounts();
+    const account = (accounts.data ?? []).find((a) => a.id === accountId);
+    useCloseDialogWhenGone(accounts.isSuccess && !account, GONE.account);
     const [value, setValue] = useState("");
     const [date, setDate] = useState(todayIso());
     const [errors, setErrors] = useState<FieldErrors>({});

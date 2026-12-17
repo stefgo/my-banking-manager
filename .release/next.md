@@ -45,3 +45,6 @@ Nothing inside an HTML comment is published.
 - **Übersicht, „seit Monatsbeginn“:** Die Änderung zählt jetzt ab dem Saldo am Ende des Vormonats. Bisher
   fehlten die Buchungen vom 1. des Monats, bei „30 Tage“ am 30. und 31. auch die vom 2. Solange der Wert
   lädt, steht dort nichts mehr statt „+0,00 €“.
+- **Fenster ohne Inhalt:** Wird ein Konto, eine Kontogruppe, Kategorie, Karte, ein Umsatz, Auftrag oder
+  eine Überweisung gelöscht, während das zugehörige Fenster oder die Details offen sind, schließen sie sich
+  mit einem Hinweis. Bisher blieben sie unsichtbar offen, und die Tastenkürzel reagierten nicht mehr.

@@ -274,7 +274,13 @@ export function useAction() {
 }
 
 /** A booking from any loaded list; only when none has it, it is fetched on its own. */
-export function useTxById(id: number | null | undefined): Transaction | undefined {
+export const useTxById = (id: number | null | undefined): Transaction | undefined => useTxLookup(id).tx;
+
+/**
+ * Like `useTxById`, and whether the booking is gone for sure: no loaded list has it and the server
+ * does not know it (deleted bookings it still knows; gone is one deleted for good).
+ */
+export function useTxLookup(id: number | null | undefined): { tx: Transaction | undefined; gone: boolean } {
     // Read the cache again on every list change so edits show at once
     const version = useTransactionsVersion();
     const cached = useMemo(
@@ -298,7 +304,8 @@ export function useTxById(id: number | null | undefined): Transaction | undefine
         queryFn: () => call(routes.getTransaction, { params: { id: id! } }),
         enabled: id != null && !cached,
     });
-    return cached ?? one.data;
+    const gone = id != null && !cached && one.error instanceof ApiFailure && one.error.status === 404;
+    return { tx: cached ?? one.data, gone };
 }
 
 /** Counts up whenever a list of bookings got new data, which the cache lookup above cannot see. */

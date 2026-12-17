@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Dialog as RDialog } from "radix-ui";
 import { Copy, List, Send, Trash2, X } from "lucide-react";
 import { groupIban, routes } from "@mbm/shared";
@@ -7,7 +8,8 @@ import { dateTime, fmt } from "../lib/format";
 import { INSPECTOR_QUERY, useMedia } from "../lib/media";
 import { useAccounts, useAction, useTransfers } from "../lib/queries";
 import { executionText, isRunning, kindLabel, rhythmText, STATUS_LABEL, useStartTransfer, VOP_VIEW } from "../lib/transfer";
-import { ui, useUi } from "../lib/ui";
+import { getUi, ui, useUi } from "../lib/ui";
+import { GONE, useCloseWhenGone } from "../lib/useCloseWhenGone";
 import { useShowTx } from "../lib/useShowTx";
 import { Button } from "../components/common";
 import { Ic } from "../components/icons";
@@ -24,12 +26,18 @@ export function TransferDrawer() {
 }
 
 function Drawer({ id, panel }: { id: number; panel: boolean }) {
-    const t = (useTransfers().data ?? []).find((x) => x.id === id);
+    const history = useTransfers().data;
+    const t = (history ?? []).find((x) => x.id === id);
+    // The history loads in pages, so a transfer missing from it may only be older: gone for sure is
+    // one that was shown and then left the list
+    const [seenId, setSeenId] = useState<number | null>(null);
+    if (t && seenId !== id) setSeenId(id);
     const accounts = useAccounts().data ?? [];
     const start = useStartTransfer();
     const showTx = useShowTx();
     const action = useAction();
     const close = () => ui.openTransfer(null);
+    useCloseWhenGone(!!history && seenId === id && !t, GONE.transfer, () => getUi().drawerTransfer === id, close);
     if (!t) return null;
     const remove = () =>
         ui.confirm({

@@ -1,10 +1,11 @@
 import { Fragment, useId, useState } from "react";
 import { FUNDING_SOURCES, routes, type FundingSource, type Transaction } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
-import { useAction, useFundingCandidates, useFundingDebits, useTxById } from "../lib/queries";
+import { useAction, useFundingCandidates, useFundingDebits, useTxById, useTxLookup } from "../lib/queries";
 import { dateText, fmt, fmtSigned, plural, shownParty, shownPurpose } from "../lib/format";
 import { MIXED_NAME, MIXED_SHORT, MIXED_TEXT, SOURCE_NAME, SOURCE_SHORT, SOURCE_TEXT } from "../lib/funding";
 import { ui } from "../lib/ui";
+import { GONE, useCloseDialogWhenGone } from "../lib/useCloseWhenGone";
 import { Button, Hint, Modal, ModalFooter } from "../components/common";
 import { SkeletonRows } from "../components/Skeleton";
 import { ChoiceItem, ChoiceList } from "../components/Choice";
@@ -32,7 +33,8 @@ const choiceText = (c: SourceChoice, full: boolean): string => (c === "mixed" ? 
  */
 export function FundingSourceDialog({ txIds, skipped = 0 }: { txIds: number[]; skipped?: number }) {
     const single = txIds.length === 1;
-    const tx = useTxById(single ? txIds[0]! : null);
+    const { tx, gone } = useTxLookup(single ? txIds[0]! : null);
+    useCloseDialogWhenGone(gone, GONE.tx);
     const paidBy = useTxById(tx?.paidById ?? null);
     const debits = useFundingDebits(single ? txIds[0]! : null);
     const action = useAction();
@@ -187,7 +189,8 @@ const PICK: Record<FundingPickAs, { title: string; what: string; none: string; n
 
 /** "Andere Zahlung …", "Anderer Kauf …", "Rückzahlung …": picks the other booking of a pairing, or none. */
 export function FundingPickDialog({ txId, as }: { txId: number; as: FundingPickAs }) {
-    const tx = useTxById(txId);
+    const { tx, gone } = useTxLookup(txId);
+    useCloseDialogWhenGone(gone, GONE.tx);
     const candidates = useFundingCandidates(txId);
     const action = useAction();
     const f = tx?.funding;
