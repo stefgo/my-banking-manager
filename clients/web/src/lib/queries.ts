@@ -126,8 +126,8 @@ export const useTransactions = (q: TransactionQuery, enabled = true) =>
 /**
  * Bookings of other accounts that can be linked to this one. Asked anew for each dialog and under no
  * topic: once linked, the booking has no candidates any more and the server refuses the question.
+ * `days`: only bookings at most that many days before or after it; without it all.
  */
-/** `days`: only bookings at most that many days before or after it; without it all. */
 export const useCounterCandidates = (id: number, days: number | undefined, enabled: boolean) =>
     useQuery({
         queryKey: ["counter-candidates", id, days ?? "all"],
@@ -146,9 +146,9 @@ export const useCounterLinkSummary = () => useQuery({ queryKey: ["transactions",
 
 // ---------- Origin of payments ----------
 
-/** Accounts with decisions of the matcher, with what there is to look at. */
 /** The bank's balance against the bookings of an account; changes with the accounts (a fetch brings both). */
 export const useReconciliation = (accountId: number) => useQuery({ queryKey: ["accounts", "reconciliation", accountId], queryFn: () => call(routes.reconciliation, { params: { id: accountId } }) });
+/** Accounts with decisions of the matcher, with what there is to look at. */
 export const useFundingSummary = () => useQuery({ queryKey: ["funding", "summary"], queryFn: () => call(routes.fundingSummary) });
 export const useFundingOverview = (accountId: number) => useQuery({ queryKey: ["funding", "overview", accountId], queryFn: () => call(routes.funding, { params: { id: accountId } }) });
 export const useFundingSettings = (accountId: number) => useQuery({ queryKey: ["funding", "settings", accountId], queryFn: () => call(routes.fundingSettings, { params: { id: accountId } }) });
@@ -243,7 +243,8 @@ interface ActionOptions<T> {
 
 /**
  * Runs a change on the server, shows a toast with the result or the server's message, and
- * refreshes the given topics (the WebSocket event does that for the other clients).
+ * refreshes the given topics. The server's event reaches every client, this one too; refreshing
+ * here as well shows the change at once and without a connection, at the cost of a second fetch.
  */
 export function useAction() {
     const m = useMutation({ mutationFn: async (fn: () => Promise<unknown>) => fn() });
