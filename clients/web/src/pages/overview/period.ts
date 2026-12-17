@@ -38,3 +38,9 @@ export function periodBounds(p: Period, today = todayIso()): { from: string; to:
             return { from: addDaysIso(today, -364), to: today };
     }
 }
+
+/** The day the change "seit Monatsbeginn" counts from: the last day of the month before `today`'s. */
+export function monthBaseDay(today = todayIso()): string {
+    const [y, m] = today.split("-").map(Number) as [number, number];
+    return toIsoDate(new Date(y, m - 1, 0));
+}

@@ -39,3 +39,9 @@ Nothing inside an HTML comment is published.
   Kurzurlaub aus mehreren Buchungen oder eine Erstattung lässt die Prognose dagegen weg, auch wenn jede
   Buchung für sich klein ist. Unter **So entsteht die Prognose** steht dann „Einmaliges im Vorjahr nicht
   gezählt“ mit dem Betrag je Tag. Das gilt für Konten mit mindestens zwei Jahren Umsätzen.
+
+### Behoben
+
+- **Übersicht, „seit Monatsbeginn“:** Die Änderung zählt jetzt ab dem Saldo am Ende des Vormonats. Bisher
+  fehlten die Buchungen vom 1. des Monats, bei „30 Tage“ am 30. und 31. auch die vom 2. Solange der Wert
+  lädt, steht dort nichts mehr statt „+0,00 €“.

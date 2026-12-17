@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, Check, ChevronRight, Folder, GripVertical, List, Minus, MoveDiagonal2, Pencil, Plus, RotateCcw } from "lucide-react";
-import { CARD_LABELS, clampCardSize, routes, todayIso, toIsoDate, type AccountScope, type Card, type Transaction } from "@mbm/shared";
+import { CARD_LABELS, clampCardSize, routes, todayIso, type AccountScope, type Card, type Transaction } from "@mbm/shared";
 import { call } from "../lib/api";
 import { setCardsInCache, useAccounts, useAction, useCashflow, useCategoryIndex, useCategorySums, useForecast, useGroups, useProfile, useSeries, useTransactions, useUpcomingOrders } from "../lib/queries";
 import { accountsInScope, categorySubtree, childRows, groupRows, hasBalance, MAX_INDENT, scopeName, subtreeHasNone, sumBalance, type GroupCardConfig } from "../lib/tree";
@@ -23,7 +23,7 @@ import { TxList } from "../components/TxList";
 import { SkeletonCard, SkeletonRows } from "../components/Skeleton";
 import { MenuButton } from "../components/menu";
 import type { MenuEntry } from "../lib/menus";
-import { PERIOD_LABELS, PERIOD_LINKS, PERIOD_RANGES, periodBounds, type Period } from "./overview/period";
+import { monthBaseDay, PERIOD_LABELS, PERIOD_LINKS, PERIOD_RANGES, periodBounds, type Period } from "./overview/period";
 import { dragSize, FULL_GRID_QUERY, pxToRows, rowsToPx, sizeLabel, spanOfSix, unitSpan } from "./overview/grid";
 import { Tip } from "../components/Tip";
 
@@ -379,14 +379,15 @@ function BalanceCard({ card, fixed }: { card: Card; fixed: boolean }) {
     const total = sumBalance(ids);
     // Closed accounts alone, or none at all, have no balance
     const balance = hasBalance(ids);
-    const series = useSeries(cfg.scope, cfg.days);
     const forecast = useForecast(cfg.scope, cfg.forecast && balance).data;
     const flags = cfg.forecast && balance && forecast?.points.length ? forecastFlags(forecast) : null;
     const showForecast = () => ui.open({ kind: "forecast", scope: cfg.scope });
-    const today = todayIso();
-    const monthStart = toIsoDate(new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1, 1));
-    const before = series.data?.points.find((p) => p.date >= monthStart);
-    const delta = before ? total - before.balance : 0;
+    // The change since the month began counts from the balance at the end of the month before:
+    // points are end-of-day balances, and the card's series need not reach back that far. With a
+    // span the days do not count; a fixed value keeps 30 and 90 days on one request.
+    const baseDay = monthBaseDay();
+    const base = useSeries(cfg.scope, 30, undefined, { from: baseDay, to: baseDay }).data?.points.find((p) => p.date === baseDay);
+    const delta = base ? total - base.balance : null;
     const action = useAction();
     const open = useOpenTransactions();
     const setDays = (days: 30 | 90) => {
@@ -409,7 +410,7 @@ function BalanceCard({ card, fixed }: { card: Card; fixed: boolean }) {
             {balance ? <BigAmount cents={total} className="hero-amount" /> : accountsLoaded && <p className="hero-none">{ids.length ? "Aufgelöst" : "Keine Konten"}</p>}
             <div className="hero-sub">
                 <span className="muted">
-                    {balance && (
+                    {balance && delta !== null && (
                         <>
                             <span className={`delta ${delta >= 0 ? "" : "down"}`}>
                                 <Ic icon={delta >= 0 ? ArrowUpRight : ArrowDownRight} size={14} strokeWidth={2.2} />
