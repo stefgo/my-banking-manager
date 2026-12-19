@@ -21,6 +21,7 @@ export function account(over: Partial<Account> & Pick<Account, "id" | "name">): 
         closedOn: null,
         iban: null,
         cardNumber: null,
+        owner: null,
         currency: "EUR",
         openingBalance: 0,
         balance: 0,

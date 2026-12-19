@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ConnectorOrderRules, StandingOrderChangeable } from "@mbm/shared";
-import { transfer, transferAccount } from "../testing/fixtures";
-import { changeableOf, changedFields, defaultRhythm, draftOf, executionFor, formOf, statusTone } from "./transferForm";
+import { account, transfer, transferAccount } from "../testing/fixtures";
+import { emptyForm } from "./transfer";
+import { changeableOf, changedFields, defaultRhythm, draftOf, executionFor, formOf, rebookPayee, rebookTo, statusTone, toAccountOptions, transferToAnyone } from "./transferForm";
 import type { OrderRef } from "./ui";
 
 const TODAY = "2026-12-10";
@@ -106,5 +107,37 @@ describe("transfers in the dialog and the history", () => {
         expect(statusTone({ status: "failed" })).toBe("bad");
         expect(statusTone({ status: "unknown" })).toBe("warn");
         expect(statusTone({ status: "submitting" })).toBe("neutral");
+    });
+});
+
+describe("a rebooking", () => {
+    const GIRO_IBAN = "DE89370400440532013000";
+    const mine = [
+        account({ id: 1, name: "Girokonto", connectionId: 1, iban: GIRO_IBAN, owner: "Erika Beispiel" }),
+        account({ id: 5, name: "PayPal", connectionId: 2 }),
+        account({ id: 2, name: "Tagesgeld", connectionId: 1, iban: IBAN, owner: null }),
+        account({ id: 3, name: "Bargeld", iban: IBAN }),
+        account({ id: 4, name: "Altes Konto", connectionId: 1, iban: GIRO_IBAN, closedOn: "2026-01-01" }),
+    ];
+    const options = (fromId: string) => toAccountOptions(mine, fromId).map((a) => a.id);
+
+    it("goes to the open bank accounts with an IBAN in the order given, not the one it comes from", () => {
+        expect(options("1")).toEqual([2]);
+        expect(options("2")).toEqual([1]);
+    });
+
+    it("names the holder as the payee, else the name last used for the IBAN, else none", () => {
+        expect(rebookPayee(mine[0]!)).toEqual({ payeeName: "Erika Beispiel", payeeIban: "DE89 3704 0044 0532 0130 00", payeeBic: "" });
+        expect(rebookPayee(mine[2]!, [{ name: "Erika Gespeichert", iban: IBAN }]).payeeName).toBe("Erika Gespeichert");
+        expect(rebookPayee(mine[2]!).payeeName).toBe("");
+        expect(rebookPayee(account({ id: 6, name: "X", iban: IBAN, owner: "y".repeat(80) })).payeeName).toHaveLength(70);
+    });
+
+    it("takes the payee from the account, and a transfer to anyone starts it afresh", () => {
+        const typed = { ...emptyForm("2"), payeeName: "Erika Beispiel", payeeIban: IBAN, amount: "5" };
+        expect(transferToAnyone(typed)).toBe(typed);
+        const rebook = rebookTo(typed, mine[0]!);
+        expect(rebook).toMatchObject({ kind: "rebook", toAccountId: "1", payeeName: "Erika Beispiel", payeeIban: "DE89 3704 0044 0532 0130 00", amount: "5" });
+        expect(transferToAnyone(rebook)).toMatchObject({ kind: "transfer", toAccountId: "", payeeName: "", payeeIban: "", amount: "5" });
     });
 });

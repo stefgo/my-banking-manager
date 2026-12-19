@@ -5485,6 +5485,11 @@ paths:
                       type:
                         - string
                         - "null"
+                    owner:
+                      description: "Holder as the bank reports it (set when taken over and by each fetch); null: not known"
+                      type:
+                        - string
+                        - "null"
                     currency:
                       type: string
                       description: "Currency of the account (ISO 4217): as the bank reports it, EUR for an offline account"
@@ -5629,6 +5634,7 @@ paths:
                     - closedOn
                     - iban
                     - cardNumber
+                    - owner
                     - currency
                     - openingBalance
                     - balance
@@ -5925,6 +5931,11 @@ paths:
                     type:
                       - string
                       - "null"
+                  owner:
+                    description: "Holder as the bank reports it (set when taken over and by each fetch); null: not known"
+                    type:
+                      - string
+                      - "null"
                   currency:
                     type: string
                     description: "Currency of the account (ISO 4217): as the bank reports it, EUR for an offline account"
@@ -6069,6 +6080,7 @@ paths:
                   - closedOn
                   - iban
                   - cardNumber
+                  - owner
                   - currency
                   - openingBalance
                   - balance
@@ -6417,6 +6429,11 @@ paths:
                     type:
                       - string
                       - "null"
+                  owner:
+                    description: "Holder as the bank reports it (set when taken over and by each fetch); null: not known"
+                    type:
+                      - string
+                      - "null"
                   currency:
                     type: string
                     description: "Currency of the account (ISO 4217): as the bank reports it, EUR for an offline account"
@@ -6561,6 +6578,7 @@ paths:
                   - closedOn
                   - iban
                   - cardNumber
+                  - owner
                   - currency
                   - openingBalance
                   - balance
@@ -6794,6 +6812,11 @@ paths:
                     type:
                       - string
                       - "null"
+                  owner:
+                    description: "Holder as the bank reports it (set when taken over and by each fetch); null: not known"
+                    type:
+                      - string
+                      - "null"
                   currency:
                     type: string
                     description: "Currency of the account (ISO 4217): as the bank reports it, EUR for an offline account"
@@ -6938,6 +6961,7 @@ paths:
                   - closedOn
                   - iban
                   - cardNumber
+                  - owner
                   - currency
                   - openingBalance
                   - balance
@@ -7123,6 +7147,11 @@ paths:
                     type:
                       - string
                       - "null"
+                  owner:
+                    description: "Holder as the bank reports it (set when taken over and by each fetch); null: not known"
+                    type:
+                      - string
+                      - "null"
                   currency:
                     type: string
                     description: "Currency of the account (ISO 4217): as the bank reports it, EUR for an offline account"
@@ -7267,6 +7296,7 @@ paths:
                   - closedOn
                   - iban
                   - cardNumber
+                  - owner
                   - currency
                   - openingBalance
                   - balance

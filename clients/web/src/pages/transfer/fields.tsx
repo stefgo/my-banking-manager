@@ -1,12 +1,12 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, X } from "lucide-react";
-import { cleanIban, groupIban, ibanLength, ibanProblem, isValidIban, routes, SEPA_NAME_MAX } from "@mbm/shared";
+import { ChevronDown, Send, X } from "lucide-react";
+import { cleanIban, groupIban, ibanLength, ibanProblem, isValidIban, routes, SEPA_NAME_MAX, type Account } from "@mbm/shared";
 import { call } from "../../lib/api";
 import { fieldProps } from "../../lib/fields";
 import { useAccounts, useAction, useTransferPayees } from "../../lib/queries";
 import { blzOfIban, ibanAsTyped } from "../../lib/transfer";
-import type { PayeePick, TransferAccount } from "../../lib/transferForm";
+import { TO_ANYONE, type PayeePick, type TransferAccount } from "../../lib/transferForm";
 import { Amt } from "../../components/common";
 import { Field } from "../../components/form";
 import { Ic, Tile } from "../../components/icons";
@@ -64,35 +64,125 @@ export function FromAccountBody({ account }: { account: TransferAccount }) {
 /** The account to send from: one is just shown, up to four are tiles, more a list to pick from. */
 export function FromAccount({ accounts, value, error, onPick }: { accounts: TransferAccount[]; value: string; error?: string; onPick: (a: TransferAccount) => void }) {
     const all = useAccounts().data ?? [];
+    const options = accounts.map((a): AccountOption => {
+        const full = all.find((x) => x.id === a.id);
+        return { value: String(a.id), name: a.name, search: a.connectionName, body: <FromAccountBody account={a} />, icon: full ? <Tile icon={full.icon} color={full.color} size={12} className="ti-s" /> : undefined, hint: full ? <Amt cents={full.balance} /> : a.connectionName };
+    });
+    return <AccountChoice id="tr-acc" label="Von Konto" options={options} value={value} error={error} fixedWhenOne onPick={(v) => onPick(accounts.find((a) => String(a.id) === v)!)} />;
+}
+
+/**
+ * Where a new transfer goes: "Überweisung" to anyone (the default), or one of the own bank accounts
+ * as a rebooking. Below a chosen account its IBAN.
+ */
+export function ToAccount({ options, value, error, onAnyone, onPick }: { options: Account[]; value: string; error?: string; onAnyone: () => void; onPick: (a: Account) => void }) {
+    const anyone: AccountOption = {
+        value: TO_ANYONE,
+        name: "Überweisung",
+        search: "",
+        top: true,
+        body: (
+            <>
+                <span className="acc-ic tone k-neutral" aria-hidden="true">
+                    <Ic icon={Send} size={14} />
+                </span>
+                <span>
+                    <b>Überweisung</b>
+                    <small>An einen Empfänger deiner Wahl</small>
+                </span>
+            </>
+        ),
+        icon: <Ic icon={Send} size={14} />,
+        hint: "Empfänger und IBAN",
+    };
+    const accounts = options.map(
+        (a): AccountOption => ({
+            value: String(a.id),
+            name: a.name,
+            search: a.iban ?? "",
+            body: (
+                <>
+                    <Tile icon={a.icon} color={a.color} size={14} />
+                    <span>
+                        <b>{a.name}</b>
+                        <small>
+                            <Amt cents={a.balance} />
+                        </small>
+                    </span>
+                </>
+            ),
+            icon: <Tile icon={a.icon} color={a.color} size={12} className="ti-s" />,
+            hint: <Amt cents={a.balance} />,
+        }),
+    );
+    const current = options.find((a) => String(a.id) === value);
+    const iban = current?.iban ? cleanIban(current.iban) : "";
+    return (
+        <AccountChoice
+            id="tr-to"
+            label="An Konto"
+            options={[anyone, ...accounts]}
+            value={value}
+            error={error}
+            hint={
+                iban && (
+                    <>
+                        <span className="mono">{groupIban(iban)}</span> · <BankName iban={iban} />
+                    </>
+                )
+            }
+            onPick={(v) => {
+                if (v === TO_ANYONE) onAnyone();
+                else onPick(options.find((a) => String(a.id) === v)!);
+            }}
+        />
+    );
+}
+
+type AccountOption = { value: string; name: string; search: string; body: ReactNode; icon: ReactNode; hint: ReactNode; top?: boolean };
+
+/** Picking an account: up to four as tiles, more as a list to search; with `fixedWhenOne` a single one is just shown. */
+function AccountChoice({
+    id,
+    label,
+    options,
+    value,
+    error,
+    hint,
+    fixedWhenOne = false,
+    onPick,
+}: {
+    id: string;
+    label: string;
+    options: AccountOption[];
+    value: string;
+    error?: string | undefined;
+    hint?: ReactNode;
+    fixedWhenOne?: boolean;
+    onPick: (value: string) => void;
+}) {
     const [open, setOpen] = useState(false);
-    const body = (a: TransferAccount) => <FromAccountBody account={a} />;
-    const current = accounts.find((a) => String(a.id) === value);
+    const labelId = `${id}-label`;
+    const current = options.find((o) => o.value === value);
     let control: React.ReactNode;
-    if (accounts.length === 1) {
+    if (fixedWhenOne && options.length === 1) {
         control = (
-            <div className="from-opt from-one" id="tr-acc" aria-labelledby="tr-acc-label tr-acc" tabIndex={-1}>
-                {body(accounts[0]!)}
+            <div className="from-opt from-one" id={id} aria-labelledby={`${labelId} ${id}`} tabIndex={-1}>
+                {options[0]!.body}
             </div>
         );
-    } else if (accounts.length > FROM_TILES_MAX) {
-        const items = accounts.map((a) => {
-            const full = all.find((x) => x.id === a.id);
-            return { value: String(a.id), label: a.name, search: a.connectionName, icon: full ? <Tile icon={full.icon} color={full.color} size={12} className="ti-s" /> : undefined, hint: full ? <Amt cents={full.balance} /> : a.connectionName };
-        });
+    } else if (options.length > FROM_TILES_MAX) {
         control = (
             <Picker
                 open={open}
                 onOpenChange={setOpen}
-                items={items}
+                items={options.map((o) => ({ value: o.value, label: o.name, search: o.search, icon: o.icon, hint: o.hint, top: o.top }))}
                 value={value}
                 placeholder="Konto suchen …"
-                onPick={(v) => {
-                    const a = accounts.find((x) => String(x.id) === v);
-                    if (a) onPick(a);
-                }}
+                onPick={onPick}
                 trigger={
-                    <button type="button" className="from-opt from-pick" id="tr-acc" aria-labelledby="tr-acc-label tr-acc" aria-invalid={error ? true : undefined}>
-                        {current ? body(current) : <span className="faint">Konto wählen</span>}
+                    <button type="button" className="from-opt from-pick" id={id} aria-labelledby={`${labelId} ${id}`} aria-invalid={error ? true : undefined}>
+                        {current ? current.body : <span className="faint">Konto wählen</span>}
                         <Ic icon={ChevronDown} size={15} />
                     </button>
                 }
@@ -100,10 +190,10 @@ export function FromAccount({ accounts, value, error, onPick }: { accounts: Tran
         );
     } else {
         control = (
-            <div className="from" role="radiogroup" aria-labelledby="tr-acc-label" id="tr-acc">
-                {accounts.map((a) => (
-                    <button key={a.id} type="button" role="radio" aria-checked={String(a.id) === value} className="from-opt" onClick={() => onPick(a)}>
-                        {body(a)}
+            <div className="from" role="radiogroup" aria-labelledby={labelId} id={id} aria-invalid={error ? true : undefined}>
+                {options.map((o) => (
+                    <button key={o.value} type="button" role="radio" aria-checked={o.value === value} className="from-opt" onClick={() => onPick(o.value)}>
+                        {o.body}
                     </button>
                 ))}
             </div>
@@ -111,11 +201,11 @@ export function FromAccount({ accounts, value, error, onPick }: { accounts: Tran
     }
     return (
         <div className="field">
-            <span className="flabel" id="tr-acc-label">
-                Von Konto
+            <span className="flabel" id={labelId}>
+                {label}
             </span>
             {control}
-            {error && <p className="hint bad">{error}</p>}
+            {error ? <p className="hint bad">{error}</p> : hint ? <p className="hint">{hint}</p> : null}
         </div>
     );
 }

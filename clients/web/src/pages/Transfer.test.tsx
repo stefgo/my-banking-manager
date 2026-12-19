@@ -120,7 +120,27 @@ describe("the transfer form", () => {
         expect(sent(api)[1]!.requestId).not.toBe(sent(api)[0]!.requestId);
     });
 
-    it("takes the account picked on the page and offers no other in the form", async () => {
+    it("asks for the PIN at the check, not in the form, and sends only with it", async () => {
+        const api = fakeApi({
+            listAccounts: [account({ id: 1, name: "Girokonto", connectionId: 1 })],
+            transferAccounts: [transferAccount({ id: 1, name: "Girokonto", pinRequired: true })],
+            listPayees: { payees: [], suggestions: [] },
+            searchBanks: [],
+            createTransfer: () => transfer({ id: 7, accountId: 1 }),
+            getTransfer: (req) => transfer({ id: Number(req.params.id), accountId: 1 }),
+        });
+        const { user, form } = await fillForm();
+        expect(within(form).queryByLabelText("PIN")).toBeNull();
+        const review = await toReview(user);
+        await user.click(within(review).getByRole("button", { name: "An die Bank senden" }));
+        expect(within(review).getByLabelText("PIN").getAttribute("aria-invalid")).toBe("true");
+        expect(sent(api)).toEqual([]);
+        await user.type(within(review).getByLabelText("PIN"), "12345{Enter}");
+        await waitFor(() => expect(sent(api)).toHaveLength(1));
+        expect(api.callsOf("createTransfer")[0]!.body).toMatchObject({ pin: "12345", amount: 2500 });
+    });
+
+    it("starts from the account picked on the page and offers the others in the form", async () => {
         fakeApi({
             listAccounts: [account({ id: 1, name: "Girokonto", connectionId: 1 }), account({ id: 2, name: "Tagesgeld", connectionId: 1 })],
             transferAccounts: [GIRO, transferAccount({ id: 2, name: "Tagesgeld" })],
@@ -133,8 +153,9 @@ describe("the transfer form", () => {
         const start = await screen.findByRole("region", { name: "Neue Überweisung von" });
         await user.click(within(start).getByRole("button", { name: /Tagesgeld/ }));
         const form = await screen.findByRole("form", { name: "Überweisung erfassen" });
-        expect(within(form).getByText("Tagesgeld")).toBeTruthy();
-        expect(within(form).queryByRole("radiogroup")).toBeNull();
+        const from = within(form).getByRole("radiogroup", { name: "Von Konto" });
+        expect(within(from).getByRole("radio", { name: /Tagesgeld/ }).getAttribute("aria-checked")).toBe("true");
+        expect(within(from).getByRole("radio", { name: /Girokonto/ }).getAttribute("aria-checked")).toBe("false");
         expect(within(form).queryByText("Zuletzt")).toBeNull();
     });
 
@@ -155,7 +176,82 @@ describe("the transfer form", () => {
         const user = userEvent.setup();
         await user.click(await screen.findByRole("button", { name: "Überweisen" }));
         const form = await screen.findByRole("form", { name: "Überweisung erfassen" });
-        expect(within(form).getByText("Tagesgeld")).toBeTruthy();
-        expect(within(form).queryByRole("radiogroup")).toBeNull();
+        const from = within(form).getByRole("radiogroup", { name: "Von Konto" });
+        expect(within(from).getByRole("radio", { name: /Tagesgeld/ }).getAttribute("aria-checked")).toBe("true");
+    });
+});
+
+describe("a rebooking", () => {
+    const TAGESGELD_IBAN = "DE89370400440532013000";
+    function rebookServer(owner: string | null) {
+        return fakeApi({
+            listAccounts: [
+                account({ id: 1, name: "Girokonto", connectionId: 1, iban: "DE02120300000000202051", owner }),
+                account({ id: 4, name: "PayPal", connectionId: 2 }),
+                account({ id: 2, name: "Tagesgeld", connectionId: 1, iban: TAGESGELD_IBAN, owner }),
+                account({ id: 3, name: "Bargeld", iban: TAGESGELD_IBAN }),
+                account({ id: 5, name: "Sparbuch", connectionId: 1, iban: "DE02120300000000202051", position: 0 }),
+            ],
+            transferAccounts: [GIRO],
+            listPayees: { payees: [{ id: 1, name: "Erika Gespeichert", iban: TAGESGELD_IBAN, bic: null, lastUsedAt: null }], suggestions: [] },
+            searchBanks: [],
+            createTransfer: () => transfer({ id: 7, accountId: 1 }),
+            getTransfer: (req) => transfer({ id: Number(req.params.id), accountId: 1 }),
+        });
+    }
+
+    async function openForm() {
+        await renderApp("/transfer");
+        const user = userEvent.setup();
+        await user.click(within(await screen.findByRole("region", { name: "Neue Überweisung von" })).getAllByRole("button")[0]!);
+        const form = await screen.findByRole("form", { name: "Überweisung erfassen" });
+        return { user, form, to: within(form).getByRole("radiogroup", { name: "An Konto" }) };
+    }
+
+    it("offers the other bank accounts with an IBAN beside a transfer to anyone, which is the default", async () => {
+        rebookServer("Erika Beispiel");
+        const { to } = await openForm();
+        const radios = within(to).getAllByRole("radio");
+        // In the order of the sidebar (by position), not as the server lists them
+        expect(radios.map((r) => r.textContent?.match(/^(Überweisung|Sparbuch|Tagesgeld)/)?.[1])).toEqual(["Überweisung", "Sparbuch", "Tagesgeld"]);
+        expect(radios[0]!.getAttribute("aria-checked")).toBe("true");
+        expect(within(to).queryByRole("radio", { name: /PayPal|Bargeld|Girokonto/ })).toBeNull();
+    });
+
+    it("sends to the account picked, its holder as the payee", async () => {
+        const api = rebookServer("Erika Beispiel");
+        const { user, form, to } = await openForm();
+        await user.click(within(to).getByRole("radio", { name: /Tagesgeld/ }));
+        const rebook = await screen.findByRole("form", { name: "Umbuchung erfassen" });
+        expect(rebook).toBe(form);
+        expect(within(form).queryByLabelText("IBAN")).toBeNull();
+        expect((within(form).getByLabelText("Empfänger") as HTMLInputElement).value).toBe("Erika Beispiel");
+        await user.type(within(form).getByLabelText("Betrag"), "100");
+        await user.click(within(form).getByRole("button", { name: "Weiter zur Prüfung" }));
+        const review = await screen.findByRole("region", { name: "Umbuchung prüfen" });
+        expect(within(review).getByRole("heading", { name: "Tagesgeld" })).toBeTruthy();
+        expect(within(review).getByText("Umbuchung an")).toBeTruthy();
+        await user.click(within(review).getByRole("button", { name: "An die Bank senden" }));
+        await waitFor(() => expect(sent(api)).toHaveLength(1));
+        expect(api.callsOf("createTransfer")[0]!.body).toMatchObject({ accountId: 1, amount: 10000, payeeName: "Erika Beispiel", payeeIban: TAGESGELD_IBAN });
+    });
+
+    it("takes the name last used for the IBAN when the bank reports no holder, and goes back to a transfer to anyone", async () => {
+        rebookServer(null);
+        const { user, form, to } = await openForm();
+        await user.click(within(to).getByRole("radio", { name: /Tagesgeld/ }));
+        expect((within(form).getByLabelText("Empfänger") as HTMLInputElement).value).toBe("Erika Gespeichert");
+        await user.click(within(to).getByRole("radio", { name: /^Überweisung/ }));
+        expect((within(form).getByLabelText("Empfänger") as HTMLInputElement).value).toBe("");
+        expect(within(form).getByLabelText("IBAN")).toBeTruthy();
+    });
+
+    it("is not offered without another bank account", async () => {
+        server(() => transfer({ id: 7, accountId: 1 }));
+        await renderApp("/transfer");
+        const user = userEvent.setup();
+        await user.click(within(await screen.findByRole("region", { name: "Neue Überweisung von" })).getAllByRole("button")[0]!);
+        const form = await screen.findByRole("form", { name: "Überweisung erfassen" });
+        expect(within(form).queryByRole("radiogroup", { name: "An Konto" })).toBeNull();
     });
 });

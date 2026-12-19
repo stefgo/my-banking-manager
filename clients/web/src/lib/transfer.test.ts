@@ -22,6 +22,14 @@ describe("transfer form", () => {
         expect(Object.values(checkTransfer(ok, false)).filter(Boolean)).toEqual([]);
     });
 
+    it("checks a rebooking at the account it goes to, not at the IBAN field", () => {
+        const rebook = { ...ok, kind: "rebook" as const, payeeIban: "" };
+        expect(checkTransfer(rebook, false)).toMatchObject({ "tr-to": "Bitte das Zielkonto wählen.", "tr-iban": undefined });
+        expect(checkTransfer({ ...rebook, toAccountId: "2", payeeIban: "DE89370400440532013001" }, false)["tr-to"]).toEqual(expect.stringContaining("Prüfziffer stimmt nicht"));
+        expect(Object.values(checkTransfer({ ...ok, kind: "rebook", toAccountId: "2" }, false)).filter(Boolean)).toEqual([]);
+        expect(checkTransfer(ok, false)["tr-to"]).toBeUndefined();
+    });
+
     it("names what is missing or wrong", () => {
         const e = checkTransfer({ ...emptyForm(), payeeIban: "DE89370400440532013001", amount: "0", remittance: ["Rechnung #1", "", "", ""] }, true);
         expect(e).toMatchObject({

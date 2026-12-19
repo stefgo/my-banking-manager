@@ -117,6 +117,7 @@ export const Account = z.object({
     closedOn: IsoDate.nullable().describe("Closed account: the day from which it no longer counts in any balance and is not fetched; null: open"),
     iban: z.string().nullable(),
     cardNumber: z.string().nullable().describe("Card number of a credit card"),
+    owner: z.string().nullable().describe("Holder as the bank reports it (set when taken over and by each fetch); null: not known"),
     currency: z.string().describe("Currency of the account (ISO 4217): as the bank reports it, EUR for an offline account"),
     openingBalance: Cents.nullable().describe("Offline account: the balance before the first booking, as set by the user; null for a bank account, whose balance comes from the bank"),
     balance: Cents.describe("Current balance, pending bookings included"),

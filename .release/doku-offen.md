@@ -16,3 +16,6 @@ whether fixtures.ts or the diagrams need it. Example:
 - System → „Diese Verbindung“ (Adresse, intern/extern) (guide/einstellungen, Bild einstellungen-system)
 - Sicherheit: Schlüssel-Einträge je Passkey (PRF → HKDF), rpId = Hostname, HTTPS nötig, Passkeys fallen bei Passwort- oder Authenticator-Reset durch andere und Wiederherstellung weg (sicherheit.md, Diagramm datenbank-schluessel in figures.ts)
 - Konfiguration: passwordNetworks, passkeyRpId mit Umgebungsvariablen, Beispiel für Traefik (zwei Router, ein Hostname, trustProxy mit Proxy-Adresse, Split-DNS ohne AAAA; Grenzen: NAT-Loopback, userland-proxy, Tunnel) (konfiguration.md, operations.md)
+- Überweisen: „An Konto“ mit „Überweisung“ (vorgewählt) und den eigenen Bankkonten in Reihenfolge der Kontoübersicht, nur mit IBAN; Umbuchung mit vorbelegtem Empfänger; keine Hinweise mehr unter „Ausführung“ (guide/ueberweisen, Bilder ueberweisen*, fixtures.ts: Konten mit owner)
+- Konten: Kontoinhaber aus der Bank (accounts.owner, Migration 0056), API-Antwort GET /api/accounts mit owner (fixtures.ts)
+- Überweisen: Ausführung (Sofort/Echtzeit/Am Datum/Regelmäßig mit Datum bzw. Rhythmus) und PIN im Schritt „Prüfen“; „Von Konto“ immer als Auswahl, vorgewählt nach Einstieg (guide/ueberweisen, guide/auftraege, Bilder ueberweisen*)

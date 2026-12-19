@@ -174,6 +174,7 @@ interface AccountRow extends AccountInfoColumns {
     closed_on: string | null;
     iban: string | null;
     card_number: string | null;
+    owner: string | null;
     currency: string;
     opening_balance: number | null;
     created_at: string;
@@ -246,6 +247,7 @@ const toAccount = (r: AccountSelectRow, unproven = 0): Account => ({
     closedOn: r.closed_on,
     iban: r.iban,
     cardNumber: r.card_number,
+    owner: r.owner,
     currency: r.currency,
     openingBalance: r.opening_balance,
     balance: r.balance,

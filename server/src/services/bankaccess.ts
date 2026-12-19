@@ -533,6 +533,9 @@ export function accountIdOf(db: Db, connectionId: number, externalId: string): n
 const ICONS: Record<string, string> = { giro: "landmark", savings: "piggy-bank", credit_card: "credit-card", loan: "percent" };
 
 
+/** The holder the connector reports, trimmed; null when it reports none. */
+const ownerOf = (acc: ConnectorAccount): string | null => acc.owner.replace(/\s+/g, " ").trim() || null;
+
 /** Links the login to the account (creating it if needed) and remembers how to address it. */
 export function takeOverAccount(
     db: Db,
@@ -550,8 +553,8 @@ export function takeOverAccount(
         accountId = Number(
             db
                 .prepare(
-                    `INSERT INTO accounts (connection_id, external_id, iban, card_number, name, currency, kind, icon, color, group_id, position, created_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                    `INSERT INTO accounts (connection_id, external_id, iban, card_number, name, currency, kind, icon, color, group_id, position, created_at, owner)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 )
                 .run(
                     connectionId,
@@ -566,11 +569,15 @@ export function takeOverAccount(
                     choice.groupId,
                     nextPosition(db, choice.groupId),
                     nowIso(),
+                    ownerOf(acc),
                 ).lastInsertRowid,
         );
         acceptCountersIfPaypal(db, accountId);
-    } else if (acc.kind === "credit_card") {
-        db.prepare("UPDATE accounts SET card_number = ? WHERE id = ? AND kind = 'credit_card'").run(acc.accountNumber, accountId);
+    } else {
+        if (acc.kind === "credit_card") db.prepare("UPDATE accounts SET card_number = ? WHERE id = ? AND kind = 'credit_card'").run(acc.accountNumber, accountId);
+        // The holder as the bank reports it now; an empty one keeps what is known
+        const owner = ownerOf(acc);
+        if (owner !== null) db.prepare("UPDATE accounts SET owner = ? WHERE id = ?").run(owner, accountId);
     }
     db.prepare("DELETE FROM bank_ignored_accounts WHERE connection_id = ? AND external_id = ?").run(connectionId, acc.externalId);
     const ref = JSON.stringify({ accountNumber: acc.accountNumber, subAccount: acc.subAccount, iban: acc.iban, bic: acc.bic });

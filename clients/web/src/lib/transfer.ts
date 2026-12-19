@@ -94,8 +94,14 @@ export const VOP_VIEW: Record<VopResult, { tone: Tone; title: string } | null> =
 /** Results after which the user has to tick a box before going on. */
 export const needsSecondConfirm = (r: VopResult): boolean => r === "no_match" || r === "not_applicable" || r === "pending";
 
+/** A transfer to anyone, or a rebooking: a transfer to another own account, its IBAN the payee. */
+export type TransferKind = "transfer" | "rebook";
+
 export interface TransferForm {
+    kind: TransferKind;
     accountId: string;
+    /** `rebook`: the account to send to; "" while none is chosen. */
+    toAccountId: string;
     payeeName: string;
     payeeIban: string;
     /** Only sent for SEPA countries outside the EEA (`needsBic`). */
@@ -121,7 +127,9 @@ export interface TransferForm {
 export const emptyLines = (): string[] => Array.from({ length: REMITTANCE_LINES }, () => "");
 
 export const emptyForm = (accountId = ""): TransferForm => ({
+    kind: "transfer",
     accountId,
+    toAccountId: "",
     payeeName: "",
     payeeIban: "",
     payeeBic: "",
@@ -153,14 +161,6 @@ export interface ExecutionAccount {
 export type ExecutionChoice = TransferExecution | "instant";
 
 export const EXECUTION_LABEL: Record<ExecutionChoice, string> = { now: "Sofort", instant: "Echtzeit", date: "Am Datum", standing: "Regelmäßig" };
-
-/** One sentence below the choice: what it means for the recipient. */
-export const EXECUTION_TEXT: Record<ExecutionChoice, string> = {
-    now: "Normale SEPA-Überweisung, meist am nächsten Bankarbeitstag beim Empfänger.",
-    instant: "In wenigen Sekunden beim Empfänger, auch am Wochenende.",
-    date: "Die Bank führt sie am gewählten Tag aus.",
-    standing: "Dauerauftrag: Die Bank überweist im gewählten Rhythmus, bis du ihn änderst oder löschst.",
-};
 
 /** The form's current choice. */
 export const choiceOf = (f: { execution: TransferExecution; instant: boolean }): ExecutionChoice => (f.execution === "now" && f.instant ? "instant" : f.execution);
@@ -353,10 +353,14 @@ export function checkTransfer(f: TransferForm, pinRequired: boolean, rules?: Con
     const cents = parseAmount(f.amount);
     const iban = cleanIban(f.payeeIban);
     const name = f.payeeName.trim();
+    const ibanError = !iban ? "Bitte die IBAN eingeben." : (ibanProblem(iban) ?? undefined);
+    const rebook = f.kind === "rebook";
     return {
         "tr-acc": f.accountId ? undefined : "Bitte ein Konto wählen.",
+        // A rebooking takes the IBAN of the account chosen: a problem with it shows there
+        "tr-to": !rebook ? undefined : !f.toAccountId ? "Bitte das Zielkonto wählen." : ibanError,
         "tr-name": !name ? "Bitte den Empfänger eingeben." : name.length > SEPA_NAME_MAX ? `Höchstens ${SEPA_NAME_MAX} Zeichen.` : (sepaCharsMessage(name) ?? undefined),
-        "tr-iban": !iban ? "Bitte die IBAN eingeben." : (ibanProblem(iban) ?? undefined),
+        "tr-iban": rebook ? undefined : ibanError,
         "tr-bic": bicToSend(f) !== null && !BIC_PATTERN.test(bicToSend(f)!) ? "Die BIC hat 8 oder 11 Zeichen, die ersten 6 sind Buchstaben." : undefined,
         "tr-amount": cents === null || cents <= 0 ? "Bitte einen Betrag größer als 0 eingeben." : cents > TRANSFER_MAX_CENTS ? "Der Betrag ist zu groß." : undefined,
         "tr-purpose": remittanceProblem(f.remittance),

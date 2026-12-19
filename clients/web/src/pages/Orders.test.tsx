@@ -174,21 +174,27 @@ describe("the orders page", () => {
         await waitFor(() => expect(fetched()).toEqual({ groupId: 1 }));
     });
 
-    it("starts a new order from the one account picked, else lets the form choose", async () => {
+    it("starts a new order from the one account picked, else from the first, and offers the others; the check offers the execution", async () => {
         server();
         await renderApp("/orders");
         const user = userEvent.setup();
         await user.click(await screen.findByRole("button", { name: "Neuer Auftrag" }));
         let form = await screen.findByRole("form", { name: "Überweisung erfassen" });
-        expect(within(form).getByRole("radiogroup")).toBeTruthy();
+        expect(within(form).getByRole("radiogroup", { name: "Von Konto" })).toBeTruthy();
         await user.click(within(form).getByRole("button", { name: "Abbrechen" }));
 
         await user.click(await within(await tree()).findByRole("treeitem", { name: /Girokonto/ }));
         await waitFor(() => expect(payees()).toHaveLength(1));
         await user.click(screen.getByRole("button", { name: "Neuer Auftrag" }));
         form = await screen.findByRole("form", { name: "Überweisung erfassen" });
-        expect(within(form).queryByRole("radiogroup")).toBeNull();
-        expect(within(form).getByText("Girokonto")).toBeTruthy();
-        expect(within(form).getByRole("button", { name: "Regelmäßig" }).getAttribute("aria-pressed")).toBe("true");
+        const from = within(form).getByRole("radiogroup", { name: "Von Konto" });
+        expect(within(from).getByRole("radio", { name: /Girokonto/ }).getAttribute("aria-checked")).toBe("true");
+        expect(within(form).queryByRole("button", { name: "Regelmäßig" })).toBeNull();
+        await user.type(within(form).getByLabelText("Empfänger"), "Erika Beispiel");
+        await user.type(within(form).getByLabelText("IBAN"), "DE89370400440532013000");
+        await user.type(within(form).getByLabelText("Betrag"), "25");
+        await user.click(within(form).getByRole("button", { name: "Weiter zur Prüfung" }));
+        const review = await screen.findByRole("region", { name: "Überweisung prüfen" });
+        expect(within(review).getByRole("button", { name: "Regelmäßig" }).getAttribute("aria-pressed")).toBe("true");
     });
 });

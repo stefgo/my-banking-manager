@@ -45,7 +45,19 @@ Nothing inside an HTML comment is published.
   Die Einstellung gilt für alle Benutzer und braucht dein Passwort. Ältere Einträge löscht MBM sofort,
   danach einmal täglich und beim Entsperren.
 
+- **Umbuchung auf ein eigenes Konto:** Im Überweisungsdialog wählst du unter **An Konto**, wohin das Geld
+  geht: **Überweisung** an einen beliebigen Empfänger (wie bisher, vorgewählt) oder eines deiner anderen
+  Bankkonten, in der Reihenfolge der Kontoübersicht. Bei einem Konto entfallen Empfänger-Suche und IBAN.
+  Den Empfänger trägt MBM mit dem Kontoinhaber vor, den die Bank meldet; fehlt er, mit dem Namen, den du
+  zuletzt für diese IBAN verwendet hast. Konten ohne IBAN, etwa Kreditkarten, stehen nicht in der Liste.
+  Das geht auch als Terminüberweisung oder Dauerauftrag, etwa für eine monatliche Sparrate.
+
 ### Geändert
+
+- **Überweisung: Ausführung und PIN beim Prüfen:** Ob sofort, in Echtzeit, am Datum oder regelmäßig, und die
+  PIN, falls deine Bank sie verlangt, wählst bzw. gibst du jetzt im Schritt **Prüfen** ein, direkt vor
+  **An die Bank senden**. Das Formular davor wird dadurch kürzer. **Von Konto** zeigt immer alle Konten zur
+  Auswahl, auch wenn du die Überweisung über ein Konto gestartet hast; dieses ist dann vorgewählt.
 
 - **Freigabe in der App ohne Dialog:** Wartet ein Abruf auf eine Freigabe in der App der Bank, öffnet sich
   der Abrufdialog nicht mehr. Ein Hinweis bittet um die Freigabe, und der Knopf **Alle abrufen** trägt einen
@@ -65,3 +77,5 @@ Nothing inside an HTML comment is published.
   Einstellungen der Installation. Einträge von vorher zeigen keine Änderungen und keinen Verweis.
 - Migration 0055 ergänzt die Tabelle für Passkeys. Die Schlüsseldatei `keystore.json` erhält je Passkey
   einen eigenen Eintrag, sobald du einen anlegst; ohne Passkey bleibt sie unverändert.
+- Migration 0056 ergänzt die Konten um den Kontoinhaber, wie die Bank ihn meldet. Bestehende Bankkonten
+  erhalten ihn beim nächsten Abruf.
