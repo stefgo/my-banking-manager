@@ -39,6 +39,9 @@ Nothing inside an HTML comment is published.
   Punkt, bis sie da ist. Ein Klick darauf zeigt den Abruf, dort kannst du ihn auch abbrechen. Läuft die
   Freigabe ab oder lehnst du sie in der App ab, meldet das ein Hinweis. Braucht die Bank eine TAN zum
   Eintippen, öffnet sich der Dialog wie bisher.
+- **iPhone: App bleibt in der Bildschirmbreite:** Safari zoomte beim Antippen eines Eingabefelds, etwa der
+  Suche, in die Seite hinein und danach nicht wieder heraus; die App war dann breiter als der Bildschirm.
+  Auf Touch-Geräten haben Eingabefelder jetzt eine Schrift von 16 px, so zoomt Safari nicht mehr.
 
 ### Upgrade
 

@@ -71,6 +71,8 @@
     --fs-8: 28px;
     --fs-9: 36px;
     --fs-10: 44px;
+    /* Smallest text in a field on a touch screen: below it Safari on the iPhone zooms in on focus */
+    --fs-field-touch: 16px;
     /* Corner radii; mark is for tiny swatches, full for pills */
     --r-mark: 2px;
     --r-xs: 6px;
@@ -1990,3 +1992,11 @@ label.bank-item input[type="checkbox"] { width: 16px; height: 16px; accent-color
 .tx-name.has-link > .tx-name-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tx-name .tx-link { display: inline-flex; margin-left: 7px; color: var(--faint); }
 .tx.is-new .tx-name { font-weight: 650; }
+
+/* ---------- Touch: text fields of at least 16px ---------- */
+/* Safari on the iPhone zooms into a field below 16px when it gets focus and does not zoom out
+   again: the app is then wider than the screen. Last in the file, so it wins over the sizes above;
+   the amount fields are larger and keep theirs. */
+@media (pointer: coarse) {
+    :is(input, textarea).inp:not(.amount-wrap .inp), .search input, .q-field input { font-size: var(--fs-field-touch); }
+}
