@@ -188,6 +188,13 @@ function BankCard({ c }: { c: BankConnection }) {
     // account list), in one column; the rarer actions sit in the "…" menu of the head (own login and the access)
     // and of each account, in the column after it. A button shows only where something is to do.
     const own = psd2 ? psd2LoginActions(c, !!consent?.attn) : c.kind === "web" ? webLoginActions(c) : fintsLoginActions(c, () => setPinOpen(!pinOpen));
+    // "Alle abrufen" in the sidebar can leave the own login out, e.g. one that wants an approval in the app every time
+    const toggleFetchAll = (inFetchAll: boolean) =>
+        void action.succeeds(() => call(routes.setLoginFetchAll, { params: { id: c.id }, body: { inFetchAll } }), {
+            topics: ["connections"],
+            ok: inFetchAll ? `„${c.name}“ wieder bei „Alle abrufen“` : `„${c.name}“ nicht mehr bei „Alle abrufen“`,
+        });
+    if (login) own.menu.push(...(own.menu.length ? [{ separator: true }] : []), { label: "Bei „Alle abrufen“ mitnehmen", checked: login.inFetchAll, run: () => toggleFetchAll(!login.inFetchAll) });
     own.menu.push(
         ...(own.menu.length ? [{ separator: true }] : []),
         ...(login ? [{ label: "Eigene Anmeldung entfernen", icon: Trash2, danger: true, run: removeLogin }] : []),
@@ -215,7 +222,7 @@ function BankCard({ c }: { c: BankConnection }) {
                         <b>Deine Anmeldung {login ? login.loginHint : ""}</b>
                         <small>
                             {login
-                                ? [statusText(login.status, c.kind), fintsLogin?.tanMethod?.name, consent?.text, fintsLogin && !fintsLogin.savePin ? "PIN wird bei jedem Abruf abgefragt" : null, login.lastSyncAt ? `zuletzt abgerufen ${formatDateTime(login.lastSyncAt)}` : null, login.lastError]
+                                ? [statusText(login.status, c.kind), fintsLogin?.tanMethod?.name, consent?.text, fintsLogin && !fintsLogin.savePin ? "PIN wird bei jedem Abruf abgefragt" : null, login.inFetchAll ? null : "nicht bei „Alle abrufen“", login.lastSyncAt ? `zuletzt abgerufen ${formatDateTime(login.lastSyncAt)}` : null, login.lastError]
                                       .filter(Boolean)
                                       .join(" · ")
                                 : "Du hast hier noch keine eigene Anmeldung."}

@@ -55,6 +55,8 @@ export interface LoginRow {
     status: BankLogin["status"];
     last_sync_at: string | null;
     last_error: string | null;
+    /** 0: "Alle abrufen" leaves the login out. */
+    in_fetch_all: number;
     /** PSD2: when the latest approval ends (bank_consents); null for FinTS and without an approval. */
     consent_until: string | null;
 }
@@ -80,7 +82,7 @@ const stateAad = (loginId: number) => `bank_logins:${loginId}:state`;
 export const loginHint = (name: string): string => (name.length > 4 ? `••••${name.slice(-4)}` : "••••");
 
 function toLogin(db: Db, kind: BankConnectionKind, r: LoginRow): BankLogin {
-    const common = { id: r.id, loginHint: r.login_hint, status: r.status, lastSyncAt: r.last_sync_at, lastError: r.last_error };
+    const common = { id: r.id, loginHint: r.login_hint, status: r.status, lastSyncAt: r.last_sync_at, lastError: r.last_error, inFetchAll: r.in_fetch_all === 1 };
     if (kind === "fints") {
         return {
             ...common,

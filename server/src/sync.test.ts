@@ -672,6 +672,31 @@ describe("fetching", () => {
         expect((await api("POST", "/api/sync", { groupId: 9999 })).status).toBe(404);
     });
 
+    it("leaves a login taken out of \"Alle abrufen\" out of a fetch without a target, but not out of a targeted one", async () => {
+        const { id, ids } = await setUpAccess();
+        const group = (await api<{ id: number }>("POST", "/api/account-groups", { name: "Sparen" })).body.id;
+        t.vault.database.prepare("UPDATE accounts SET group_id = ? WHERE id = ?").run(group, ids.savings);
+        const set = await api<{ inFetchAll: boolean }>("PUT", `/api/bank-connections/${id}/login/fetch-all`, { inFetchAll: false });
+        expect(set.status).toBe(200);
+        expect(set.body.inFetchAll).toBe(false);
+        expect((await api<{ myLogin: { inFetchAll: boolean } }[]>("GET", "/api/bank-connections")).body[0]!.myLogin.inFetchAll).toBe(false);
+
+        // Without a target: nothing, also for the orders alone
+        expect((await api<Run[]>("POST", "/api/sync", {})).body).toEqual([]);
+        expect((await api<Run[]>("POST", "/api/orders/fetch", {})).body).toEqual([]);
+        // The access, a group or an account: fetched as before
+        await api("POST", "/api/sync", { groupId: group });
+        await waitFor((r) => r.length === 1 && r[0]!.status === "done");
+        expect(txsOf(ids.savings!)).toHaveLength(1);
+        await api("POST", "/api/sync", { connectionId: id });
+        await waitFor((r) => r.length === 2 && r.every((x) => x.status === "done"));
+        expect(txsOf(ids.giro!).length).toBeGreaterThan(0);
+
+        await api("PUT", `/api/bank-connections/${id}/login/fetch-all`, { inFetchAll: true });
+        expect((await api<Run[]>("POST", "/api/sync", {})).body).toHaveLength(1);
+        await waitFor((r) => r.length === 3 && r.every((x) => x.status === "done"));
+    });
+
     it("fetches the bank accounts of a list of accounts", async () => {
         const { ids } = await setUpAccess();
         const cash = (await api<{ id: number }>("POST", "/api/accounts", { name: "Bargeld", icon: "banknote", color: "green", groupId: null, openingBalance: 0 })).body.id;

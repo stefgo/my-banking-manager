@@ -11,7 +11,7 @@ import { renderApp } from "../testing/renderApp";
 
 const STATUS = { embedded: true, reachable: true, version: "0.12.0", productConfigured: true };
 
-const webLogin = (status: BankLogin["status"]): Extract<BankLogin, { kind: "web" }> => ({ id: 1, kind: "web", loginHint: "••••piel", status, lastSyncAt: null, lastError: null });
+const webLogin = (status: BankLogin["status"]): Extract<BankLogin, { kind: "web" }> => ({ id: 1, kind: "web", loginHint: "••••piel", status, lastSyncAt: null, lastError: null, inFetchAll: true });
 
 const access = (myLogin: Extract<BankLogin, { kind: "web" }> | null): BankConnection => ({
     id: 7,

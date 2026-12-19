@@ -324,6 +324,7 @@ body.resizing { cursor: col-resize; user-select: none; }
 .dot.attn { background: var(--warn); }
 a.icon-btn { text-decoration: none; position: relative; }
 .icon-btn[aria-current="page"] { color: var(--iris); background: var(--iris-soft); border-color: transparent; }
+.icon-btn.has-dot { position: relative; }
 .icon-btn.has-dot::after { content: ""; position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px var(--bg); }
 .icon-btn { width: 36px; height: 36px; border-radius: var(--r-sm); border: 1px solid var(--line-soft); background: transparent; color: var(--muted); display: grid; place-items: center; flex: none; }
 .icon-btn:hover { background: var(--surface-2); color: var(--fg); }

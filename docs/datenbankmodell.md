@@ -234,6 +234,7 @@ Die Anmeldung eines Benutzers an einem Bankzugang: Zugangsdaten, TAN-Verfahren u
 | `last_sync_at` | TEXT |  | Letzter erfolgreicher Abruf. |
 | `last_error` | TEXT |  | Letzte Fehlermeldung. |
 | `created_at` | TEXT | `NOT NULL` |  |
+| `in_fetch_all` | INTEGER | `NOT NULL` `DEFAULT 1` `CHECK 0 / 1` | 0: „Alle abrufen“ (ein Abruf ohne Ziel) lässt die Anmeldung aus, *seit 0053*. Abruf von Zugang, Gruppe oder Konto nehmen sie mit. |
 
 **Bedingungen:**
 

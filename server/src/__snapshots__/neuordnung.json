@@ -1801,6 +1801,7 @@
         "status": "setup",
         "lastSyncAt": null,
         "lastError": null,
+        "inFetchAll": true,
         "kind": "fints",
         "fints": {
           "tanMethod": null,
@@ -1828,6 +1829,7 @@
         "status": "ready",
         "lastSyncAt": null,
         "lastError": null,
+        "inFetchAll": true,
         "kind": "psd2",
         "psd2": {
           "consentUntil": "2027-02-20T00:00:00.000Z",

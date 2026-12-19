@@ -34,6 +34,7 @@ const LoginCommon = {
     status: BankLoginStatus,
     lastSyncAt: Timestamp.nullable(),
     lastError: z.string().nullable(),
+    inFetchAll: z.boolean().describe("Whether a fetch without a target (\"Alle abrufen\") takes the login along"),
 };
 
 /** A login at a FinTS access: login name and PIN, a TAN method. */
@@ -150,6 +151,7 @@ export const ChangePinRequest = z.object({ pin: z.string().min(1).max(64), saveP
 export const TanMethodOption = z.object({ id: z.string(), name: z.string(), decoupled: z.boolean(), needsMedium: z.boolean() });
 export const SetLoginResponse = z.object({ login: BankLogin, tanMethods: z.array(TanMethodOption) });
 
+export const SetLoginFetchAllRequest = z.object({ inFetchAll: z.boolean() });
 export const ChooseTanMethodRequest = z.object({ tanMethod: z.string().regex(/^9\d\d$/), tanMedium: z.string().max(32).optional() });
 
 /** Answer of a call that talks to the bank. */

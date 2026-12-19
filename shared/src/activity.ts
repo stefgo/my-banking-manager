@@ -36,6 +36,7 @@ export const ACTIVITY_LABELS = {
     bank_connection_deleted: "Bankzugang gelöscht",
     bank_login_set: "Anmeldung beim Bankzugang hinterlegt",
     bank_login_deleted: "Anmeldung beim Bankzugang gelöscht",
+    bank_login_fetch_all: "„Alle abrufen“ für Bankzugang geändert",
     counter_booking: "Gegenbuchung angelegt",
     counter_linked: "Umsätze verknüpft",
     counter_unlinked: "Verknüpfung gelöst",
