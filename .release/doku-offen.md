@@ -9,4 +9,3 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
-- VW Bank: Buchungen mit künftigem Buchungstag (Echtzeitgutschrift am Wochenende) kommen als vorgemerkt, Saldo = gebucht + vorgemerkt; „vorgemerkte Umsätze gibt es nicht“ ersetzen (guide/konten.md, „Was die VW Bank liefert“; kein Bild, keine fixtures)
