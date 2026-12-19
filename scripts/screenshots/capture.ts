@@ -250,7 +250,9 @@ const SHOTS: Shot[] = [
             await page.locator("#tr-iban").fill("DE44500105179438371294");
             await page.getByPlaceholder("0,00").fill("50,00");
             await page.locator("#tr-purpose").fill("Taschengeld");
-            await page.locator("#tr-name").blur();
+            // Rhythm and the next dates are chosen at the check
+            await page.getByRole("button", { name: "Weiter zur Prüfung" }).click();
+            await page.locator("#tr-exec").waitFor();
         },
     },
     { name: "einstellungen-konten", route: "/settings?tab=accounts", themes: ["dark"] },
@@ -432,7 +434,7 @@ type Answer = (r: Request, ctx: { theme: Theme; state: ServerState }) => unknown
 const OK = { ok: true };
 
 const ANSWERS: Partial<Record<keyof typeof routes, Answer>> = {
-    status: (_, ctx) => ({ state: ctx.state, version: VERSION, webBuild: null, webTheme: ctx.theme }),
+    status: (_, ctx) => ({ state: ctx.state, passkeys: true, passwordAllowed: true, version: VERSION, webBuild: null, webTheme: ctx.theme }),
     me: () => fx.me,
     profile: (_, ctx) => fx.profile(ctx.theme),
     clientSettings: (_, ctx) => fx.profile(ctx.theme).settings,
@@ -459,6 +461,8 @@ const ANSWERS: Partial<Record<keyof typeof routes, Answer>> = {
     upcomingOrders: (r) => fx.upcoming(r.query as Parameters<typeof fx.upcoming>[0]),
     listUsers: () => fx.users,
     listDevices: () => fx.devices,
+    listPasskeys: () => fx.passkeys,
+    connection: () => fx.connection,
     activity: (r) => (r.query.kind ? fx.activityOf(r.query.kind as ActivityRefKind, Number(r.query.ref)) : fx.activity),
     activityRefs: (r) => fx.activity.find((e) => e.id === Number(r.params.id))?.refs ?? [],
     activitySettings: () => fx.activitySettings,

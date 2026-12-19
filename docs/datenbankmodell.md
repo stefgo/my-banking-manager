@@ -20,11 +20,13 @@ dem verpackten Datenschlüssel; `blz.json`, das öffentliche BLZ-Verzeichnis, al
 unverschlüsselte Datei. Kein Passwort liegt auf der Platte. Was das für den Betrieb heißt, steht
 unter [Technische Details](operations.md#verschlüsselung).
 
-![Schlüsselkette: Passwort oder Wiederherstellungsschlüssel packen den Datenschlüssel aus keystore.json aus. Er öffnet mbm.db und liefert den Feldschlüssel für das TOTP-Geheimnis. Bankzugangsdaten versiegelt zusätzlich der Benutzerschlüssel.](assets/diagrams/datenbank-schluessel.svg)
+![Schlüsselkette: Passwort, Passkey oder Wiederherstellungsschlüssel packen den Datenschlüssel aus keystore.json aus. Er öffnet mbm.db und liefert den Feldschlüssel für das TOTP-Geheimnis. Bankzugangsdaten versiegelt zusätzlich der Benutzerschlüssel.](assets/diagrams/datenbank-schluessel.svg)
 
-Jedes Benutzerpasswort packt denselben Datenschlüssel aus und öffnet damit die ganze Datenbank.
-Bankzugangsdaten sind zusätzlich mit dem Benutzerschlüssel ihres Besitzers versiegelt (blau). Den
-öffnen nur dessen Passwort oder dessen Sitzungstoken, also nur während einer Anfrage des Besitzers.
+Jedes Benutzerpasswort und jeder Passkey packt denselben Datenschlüssel aus und öffnet damit die
+ganze Datenbank. Beim Passkey kommt der Schlüssel per HKDF aus der PRF-Ausgabe, die nur das Gerät
+liefert. Bankzugangsdaten sind zusätzlich mit dem Benutzerschlüssel ihres Besitzers versiegelt
+(blau). Den öffnen nur dessen Passwort, Passkey oder Sitzungstoken, also nur während einer Anfrage
+des Besitzers.
 Die versiegelten Spalten unten im Bild liegen selbst wieder in der verschlüsselten `mbm.db`.
 
 - **Datenbank öffnen** (`server/src/db/database.ts`): `cipher = 'sqlcipher'`, `legacy = 4`,

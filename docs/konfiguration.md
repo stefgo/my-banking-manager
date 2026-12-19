@@ -22,7 +22,9 @@ services:
 | `allowedOrigins` | `MBM_ALLOWED_ORIGINS` | leer | Weitere Adressen, unter denen du MBM öffnest (nur nötig, wenn der Proxy weder `Host` noch `X-Forwarded-Host` weitergibt) |
 | `sessionIdleMinutes` | `MBM_SESSION_IDLE_MINUTES` | `10` | Eine Browser-Sitzung ohne Eingabe sperrt sich |
 | `autoLockMinutes` | `MBM_AUTO_LOCK_MINUTES` | `10` | Der Server sperrt sich, wenn kein aktives Fenster mehr offen ist |
-| `transferConfirmMinutes` | `MBM_TRANSFER_CONFIRM_MINUTES` | `15` | Vor einer Überweisung fragt MBM das Passwort erneut, wenn es länger her ist |
+| `transferConfirmMinutes` | `MBM_TRANSFER_CONFIRM_MINUTES` | `15` | Vor einer Überweisung fragt MBM das Passwort oder den Passkey erneut, wenn es länger her ist |
+| `passwordNetworks` | `MBM_PASSWORD_NETWORKS` | leer | Adressen oder Netze, aus denen Anmelden, Entsperren und Wiederherstellen mit Passwort, Code oder Wiederherstellungsschlüssel gehen, etwa `192.168.0.0/16, 10.8.0.0/24`; von überall sonst nur mit Passkey. Leer: von überall. Siehe [Technische Details](operations.md#passwort-nur-aus-dem-heimnetz) |
+| `passkeyRpId` | `MBM_PASSKEY_RP_ID` | Hostname der Anfrage | Hostname, an den Passkeys gebunden sind. Nur setzen, wenn MBM unter mehreren Namen derselben Domain läuft; ein Wechsel macht alle Passkeys ungültig |
 | `bankDirectoryUpdate` | `MBM_BANK_DIRECTORY_UPDATE` | `true` | BLZ-Verzeichnis täglich bei der Bundesbank prüfen |
 | `connectors.enablebanking` | `MBM_ENABLEBANKING_EMBEDDED` / `MBM_ENABLEBANKING_SOCKET` | im Image `mbm-server-full` eingebaut | PSD2 über Enable Banking (PayPal und andere Banken ohne FinTS). `MBM_ENABLEBANKING_EMBEDDED=0` schaltet es ab, siehe [Technische Details](operations.md#psd2-über-enable-banking) |
 | `connectors.vwbank` | `MBM_VWBANK_EMBEDDED` / `MBM_VWBANK_SOCKET` | im Image `mbm-server-full` eingebaut | VW Bank über ihr Online-Banking, nur lesend. `MBM_VWBANK_EMBEDDED=0` schaltet es ab, siehe [Technische Details](operations.md#vw-bank-über-ihr-online-banking) |
@@ -42,6 +44,11 @@ MBM gehört ins Heimnetz hinter einen Reverse Proxy mit HTTPS. Damit das zusamme
   (Docker-Netze) oder `127.0.0.1`. Ohne diese Einstellung erkennt MBM HTTPS nicht, und das
   Sitzungscookie bekommt kein `Secure`. `true` vertraut jedem und passt nur, wenn der Port von MBM
   ausschließlich für den Proxy erreichbar ist.
+- **Mit `passwordNetworks`** gehört in `MBM_TRUST_PROXY` genau die Adresse des Proxys, kein großes
+  Netz. MBM liest die Adresse des Browsers aus `X-Forwarded-For`; ohne `trustProxy` käme jede Anfrage
+  von der Adresse des Proxys und gälte als intern. Das Log warnt beim Start, wenn
+  `passwordNetworks` ohne `trustProxy` gesetzt ist. Ob es stimmt, zeigt
+  [Einstellungen → System → Diese Verbindung](guide/einstellungen.md#system).
 - **Host weitergeben:** Caddy und Traefik tun das von selbst. Bei nginx gehört
   `proxy_set_header Host $host;` in die Konfiguration.
 - **WebSockets** unter `/api/events` durchreichen, mit einem Leerlauf-Timeout von mindestens

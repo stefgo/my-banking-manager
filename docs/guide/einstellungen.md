@@ -9,6 +9,11 @@ Bereiche, in schmalen Fenstern und am Handy wählst du sie oben im Feld **Bereic
 mit einem eigenen Kopf: sein Name, eine Zeile, worum es geht, und rechts seine Aktionen, etwa **CSV
 importieren** unter Importe.
 
+Wo MBM zum Bestätigen dein Passwort oder einen Code abfragt (Überweisung nach längerer Pause,
+Geräte-Token, Benutzer anlegen, Passwort oder Authenticator eines anderen zurücksetzen, neuer
+Wiederherstellungsschlüssel, Aufbewahrung des Protokolls), steht daneben ein Knopf mit Passkey, etwa
+**Mit Passkey bestätigen** oder **Mit Passkey erzeugen**, sobald du einen [Passkey](#passkeys) hast.
+
 | Bereich | Inhalt |
 |---|---|
 | **Konten** | Status der Kontoabfrage, Bankzugänge mit den Anmeldungen, bei PayPal-Konten die [Regeln für PayPal](konten.md#abbuchungen-von-girokonto-und-karte), Offline-Konten, BLZ-Verzeichnis. Siehe [Konten](konten.md). |
@@ -16,9 +21,9 @@ importieren** unter Importe.
 | **Importe** | Importformate anlegen und bearbeiten, alle CSV-Importe mit Rückgängig und **CSV importieren** für einen neuen Import. Siehe [CSV-Import](import.md). |
 | **Verknüpfungen** | Wie viele Umsätze verknüpft sind, und **Umsätze verknüpfen** für vorhandene. Siehe [Verknüpfungen](#verknüpfungen). |
 | **Gelöschte** | Alle gelöschten Umsätze nach Konto, mit **Wiederherstellen** und bei Importen **Endgültig löschen** |
-| **Profil** | Was nur dich betrifft: Passwort, Authenticator, deine Geräte, Darstellung |
+| **Profil** | Was nur dich betrifft: Passwort, Authenticator, Passkeys, deine Geräte, Darstellung |
 | **Benutzer** | Was andere betrifft: Benutzer anlegen und entfernen, ihnen beim Zugang helfen, ihre Geräte abmelden |
-| **System** | Was alle betrifft: Wiederherstellungsschlüssel, MBM für alle sperren |
+| **System** | Was alle betrifft: Wiederherstellungsschlüssel, MBM für alle sperren, wie der Server diese Verbindung sieht |
 | **Protokoll** | Wer wann was getan hat, bei Umsätzen mit jeder Änderung. Siehe [Protokoll](#protokoll). |
 | **Versionen** | Versionen aller Module, Zustand der Konnektoren, Laufzeit und Datenbankschema |
 
@@ -118,7 +123,7 @@ Umsätze von der Bank lassen sich nicht endgültig löschen: Der nächste Abruf 
 
 ![Einstellungen, Profil](../assets/screenshots/einstellungen-profil-dark.png)
 
-*Deine Anmeldung, deine Geräte und die Darstellung, getrennt für Browser und macOS.*
+*Deine Anmeldung mit Passwort, Authenticator und Passkeys, deine Geräte und die Darstellung, getrennt für Browser und macOS.*
 
 **Passwort ändern** und **Authenticator wechseln** bestätigst du mit deinem Passwort und einem Code
 aus der Authenticator-App. Deine Bankzugänge bleiben dabei erhalten, deine anderen Sitzungen werden
@@ -126,6 +131,35 @@ beendet. Der bisherige Authenticator gilt, bis du den neuen bestätigt hast.
 
 Hast du dein Telefon nicht zur Hand, wechselst du den Authenticator mit Passwort und
 [Wiederherstellungsschlüssel](../sicherheit.md#zugang-wiederherstellen).
+
+### Passkeys
+
+Ein **Passkey** öffnet MBM wie dein Passwort, ohne Code: ein Fingertipp oder ein Blick (Face ID,
+Touch ID, Windows Hello) oder ein Sicherheitsschlüssel. Er ersetzt Passwort und Code beim Anmelden,
+beim Entsperren und beim Bestätigen. Die Liste zeigt je Passkey den Namen, wann du ihn angelegt und
+zuletzt benutzt hast.
+
+**Passkey hinzufügen** fragt nach einem Namen (vorgeschlagen ist das Gerät, etwa „iPhone“), deinem
+Passwort und einem Code. Danach fragt dein Gerät zweimal nach: einmal zum Anlegen, einmal zum Prüfen.
+Mit dem Stift benennst du einen Passkey um, mit dem Papierkorb entfernst du ihn. Im Gerät selbst
+bleibt er, bis du ihn dort löschst.
+
+- **Lege zwei an**, etwa auf Telefon und Rechner: Geht einer verloren, kommst du mit dem anderen
+  hinein.
+- Der Passkey muss die Erweiterung **PRF** können, denn aus ihr entsteht der Schlüssel zu deinen
+  Daten. Aktuelle Geräte von Apple, Google und Microsoft, viele Passwort-Manager und
+  Sicherheitsschlüssel können es, aber nicht jeder Anbieter. Kann er es nicht, meldet MBM das beim
+  Anlegen.
+- Passkeys brauchen **HTTPS** (oder `localhost`). Sonst ist **Passkey hinzufügen** gesperrt.
+- Ein **synchronisierter** Passkey (iCloud-Schlüsselbund, Passwort-Manager) gilt auf allen Geräten,
+  die dieses Konto nutzen.
+- Ein Passkey gilt nur unter der Adresse, unter der du ihn angelegt hast. Ist
+  [`passwordNetworks`](../konfiguration.md#die-wichtigsten-einstellungen) gesetzt, legst du den ersten
+  im Heimnetz an: Von außerhalb geht die Anmeldung dann nur mit Passkey.
+
+Setzt ein anderer Benutzer dein Passwort oder deinen Authenticator zurück, oder setzt du mit dem
+Wiederherstellungsschlüssel ein neues Passwort, entfernt MBM deine Passkeys. Du legst sie danach neu
+an.
 
 **Maximale Breite** legt fest, wie breit die Seite auf einem breiten Bildschirm höchstens wird:
 Standard sind 1460 Pixel, dazu 1760, 2080 und 2400 Pixel oder die volle Breite des Fensters. Die
@@ -146,8 +180,9 @@ brauchst du für den künftigen macOS-Client. Es gilt, bis du es abmeldest.
 
 Jeder Benutzer kann weitere Benutzer anlegen und entfernen, das Passwort oder den Authenticator
 eines anderen zurücksetzen und dessen Geräte abmelden. Du bestätigst das jedes Mal mit dem Code
-deiner Authenticator-App oder deinem Passwort. Jedes Passwort öffnet die ganze Datenbank; deshalb
-sind mindestens 12 Zeichen Pflicht.
+deiner Authenticator-App oder deinem Passwort, oder mit deinem Passkey. Setzt du Passwort oder
+Authenticator eines anderen zurück, entfernt MBM auch seine Passkeys. Jedes Passwort öffnet die ganze
+Datenbank; deshalb sind mindestens 12 Zeichen Pflicht.
 
 !!! note "Passwort zurückgesetzt"
     Setzt ein anderer Benutzer dein Passwort zurück (oder du mit dem Wiederherstellungsschlüssel),
@@ -158,11 +193,18 @@ sind mindestens 12 Zeichen Pflicht.
 
 ![Einstellungen, System](../assets/screenshots/einstellungen-system-dark.png)
 
-*Der Wiederherstellungsschlüssel und die Sperre für alle.*
+*Der Wiederherstellungsschlüssel, die Sperre für alle und wie der Server diese Verbindung sieht.*
 
 Es gibt **einen Wiederherstellungsschlüssel für die ganze Installation**. Ein neuer Schlüssel macht
 den alten für alle ungültig; du bestätigst ihn mit Passwort und Code. Bewahre ihn wie den ersten
 getrennt vom Backup auf. Mehr unter [Sicherheit](../sicherheit.md).
+
+**Diese Verbindung** zeigt die Adresse, von der der Server deinen Browser sieht, und was von dort
+geht. Ist [`passwordNetworks`](../konfiguration.md#die-wichtigsten-einstellungen) nicht gesetzt,
+gehen Passwort und Code von überall. Sonst heißt es **Intern** (Passwort, Code und
+Wiederherstellungsschlüssel gehen) oder **Extern** (nur Passkey). So prüfst du den Reverse Proxy:
+einmal von zu Hause, einmal über das Mobilfunknetz. Steht dort die Adresse des Proxys statt deiner
+eigenen, stimmt `trustProxy` nicht ([Hinter dem Reverse Proxy](../konfiguration.md#hinter-dem-reverse-proxy)).
 
 ## Protokoll
 
