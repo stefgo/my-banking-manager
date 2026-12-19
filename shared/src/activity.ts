@@ -36,6 +36,7 @@ export const ACTIVITY_LABELS = {
     bank_connection_deleted: "Bankzugang gelöscht",
     bank_login_set: "Anmeldung beim Bankzugang hinterlegt",
     bank_login_deleted: "Anmeldung beim Bankzugang gelöscht",
+    bank_login_fetch_all: "„Alle abrufen“ für Bankzugang geändert",
     counter_booking: "Gegenbuchung angelegt",
     counter_linked: "Umsätze verknüpft",
     counter_unlinked: "Verknüpfung gelöst",
@@ -78,9 +79,47 @@ export const ACTIVITY_LABELS = {
     transfer_unknown: "Ausgang unbekannt",
     transfer_removed: "Aus dem Verlauf gelöscht",
     payee_deleted: "Empfänger gelöscht",
+    activity_retention: "Aufbewahrung des Protokolls geändert",
 } as const satisfies Record<string, string>;
 
 export type ActivityAction = keyof typeof ACTIVITY_LABELS;
 
 /** What a client shows for an action of the log; an unknown one (older version) as it is. */
 export const activityLabel = (action: string): string => (ACTIVITY_LABELS as Record<string, string>)[action] ?? action;
+
+// ---------- Records an entry refers to (plans/protokoll-umsatzaenderungen.md) ----------
+
+/**
+ * Kinds of records an entry of the log can name. A new kind is one more entry here and a describer in
+ * the server; the table needs no change.
+ */
+export const ACTIVITY_REF_KINDS = ["transaction", "import"] as const;
+
+/**
+ * The fields of a booking whose changes the log keeps, with their names. Values are raw: cents,
+ * `JJJJ-MM-TT`, names at the time; clients format them.
+ * - `counterpartyEdit`, `remittanceEdit`: the user's own text; null: none, false: the bank's value on purpose
+ * - `funding`: `<role>:<source or none>[:open]` (role payment, refund, repayment, entry)
+ * - `purged`: the booking was deleted for good
+ */
+export const ACTIVITY_FIELDS = {
+    bookingDate: "Buchungstag",
+    valueDate: "Wertstellung",
+    amount: "Betrag",
+    status: "Status",
+    counterparty: "Gegenseite",
+    iban: "IBAN",
+    remittance: "Verwendungszweck",
+    counterpartyEdit: "Eigene Gegenseite",
+    remittanceEdit: "Eigener Verwendungszweck",
+    category: "Kategorie",
+    counter: "Gegenbuchung",
+    paid: "Bezahlt",
+    funding: "Herkunft",
+    deleted: "Gelöscht",
+    purged: "Endgültig gelöscht",
+} as const satisfies Record<string, string>;
+export type ActivityField = keyof typeof ACTIVITY_FIELDS;
+
+/** What a client shows for a field of a change; an unknown one (newer server) as it is. */
+export const activityFieldLabel = (field: string): string => (ACTIVITY_FIELDS as Record<string, string>)[field] ?? field;

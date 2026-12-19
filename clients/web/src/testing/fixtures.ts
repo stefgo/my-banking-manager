@@ -148,5 +148,6 @@ export function startData(): Handlers {
         listConnections: [],
         connectorStatus: [],
         listTransfers: [],
+        activitySettings: { retention: null },
     };
 }

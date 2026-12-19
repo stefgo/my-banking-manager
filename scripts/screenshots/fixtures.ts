@@ -15,6 +15,13 @@ import {
     formatIsoDay,
     formatSignedCents,
     type ActivityAction,
+    type ActivityChange,
+    type ActivityEntry,
+    type ActivityRef,
+    type ActivityRefKind,
+    type ActivitySnapshot,
+    type ActivityValue,
+    ACTIVITY_REFS_INLINE,
     columnsFromFormat,
     addDaysIso,
     ibanProblem,
@@ -160,6 +167,7 @@ export const connections: BankConnection[] = [
             lastSyncAt: LAST_SYNC,
             lastError: null,
             kind: "fints",
+            inFetchAll: true,
             fints: { tanMethod: { id: "923", name: "pushTAN" }, tanMedium: "iPhone von Alex", savePin: true },
         },
         otherLogins: [{ userName: "Sam", status: "ready" }],
@@ -180,6 +188,7 @@ export const connections: BankConnection[] = [
             lastSyncAt: LAST_SYNC,
             lastError: null,
             kind: "psd2",
+            inFetchAll: true,
             psd2: { consentUntil: "2027-05-14T09:31:00.000Z", accountConsents: [{ accountId: PAYPAL, until: "2027-05-14T09:31:00.000Z" }] },
         },
         otherLogins: [],
@@ -200,6 +209,8 @@ export const connections: BankConnection[] = [
             lastSyncAt: LAST_SYNC,
             lastError: null,
             kind: "web",
+            // Asks for an approval in the app at every fetch, so Alex fetches it on its own
+            inFetchAll: false,
         },
         otherLogins: [],
         accountCount: 1,
@@ -1495,22 +1506,71 @@ export const imports = [
     { id: 1, accountId: CASH, fileName: "kassenbuch-2026.csv", importedAt: at("2026-05-02", "17:52:00"), createdByName: "Alex", rows: 48, imported: 46, skipped: 2, remaining: 45, deleted: 1 },
 ];
 
-const ACTIVITY: [string, string, ActivityAction, string | null, string | null][] = [
-    [at(TODAY, "09:28:00"), "Alex", "login", null, "Firefox auf macOS"],
-    [at(TODAY, "06:58:00"), "Alex", "unlock", null, null],
-    [at("2026-11-19", "19:12:00"), "Sam", "category_assigned", "Lebensmittel", "3 Umsätze"],
-    [at("2026-11-19", "19:05:00"), "Sam", "login", null, "Chrome auf Windows"],
-    [at("2026-11-17", "21:40:00"), "Alex", "rule_deleted", "Parkhaus", null],
-    [at("2026-11-15", "11:26:00"), "Alex", "transaction_changed", "Bargeld", `${formatIsoDay("2026-11-15")}, ${formatSignedCents(-1840)}`],
-    [at("2026-11-15", "11:20:00"), "Alex", "reconcile", "Bargeld", null],
-    [at("2026-11-14", "16:02:00"), "Alex", "counter_booking", "Bargeld", null],
-    [at("2026-11-01", "12:00:00"), "Alex", "device_created", "MacBook", null],
-    [at("2026-05-02", "17:52:00"), "Alex", "import", "Bargeld", "kassenbuch-2026.csv"],
-    [at("2026-05-02", "17:40:00"), "Alex", "user_created", "Sam", null],
-    [at("2026-05-02", "17:12:00"), "Alex", "setup", null, null],
+// Bookings the log names, with what changed; the values as the server writes them (raw, names for
+// category and account)
+const nameOfAccount = (id: number) => ACCOUNT_SEEDS.find((a) => a.id === id)!.name;
+const findTx = (account: number, date: string, name: string) => transactions.find((t) => t.accountId === account && t.bookingDate === date && t.counterpartyName === name)!;
+const txRef = (t: Transaction, changes: ActivityChange[], snapshot: Partial<ActivitySnapshot> = {}): ActivityRef => ({
+    kind: "transaction",
+    id: t.id,
+    accountId: t.accountId,
+    state: "live",
+    snapshot: { account: nameOfAccount(t.accountId), bookingDate: t.bookingDate, amount: t.amount, counterparty: t.counterpartyName, ...snapshot },
+    changes,
+});
+const change = (field: string, before: ActivityValue, after: ActivityValue): ActivityChange => ({ field, before, after });
+
+const MARKET = ["2026-10-15", "2026-10-22", "2026-10-29"].map((day) => findTx(CASH, day, "Wochenmarkt"));
+const MARKET_CHANGED = findTx(CASH, "2026-11-15", "Wochenmarkt");
+const ATM = findTx(GIRO, "2026-11-14", "Geldautomat Hauptstraße");
+const ATM_COUNTER = findTx(CASH, "2026-11-14", "Girokonto");
+const created = (t: Transaction, category: string, counter: string | null): ActivityChange[] => [
+    change("bookingDate", null, t.bookingDate),
+    change("amount", null, t.amount),
+    change("status", null, t.status),
+    change("counterparty", null, t.counterpartyName),
+    change("remittance", null, t.remittance),
+    change("category", null, category),
+    change("counter", null, counter),
 ];
 
-export const activity = ACTIVITY.map(([createdAt, userName, action, target, details], i) => ({
+const ACTIVITY: [string, string, ActivityAction, string | null, string | null, ActivityRef[]][] = [
+    [at(TODAY, "09:28:00"), "Alex", "login", null, "Firefox auf macOS", []],
+    [at(TODAY, "06:58:00"), "Alex", "unlock", null, null, []],
+    [at("2026-11-19", "19:12:00"), "Sam", "category_assigned", "Lebensmittel", "3 Umsätze", MARKET.map((t) => txRef(t, [change("category", null, "Lebensmittel")]))],
+    [at("2026-11-19", "19:05:00"), "Sam", "login", null, "Chrome auf Windows", []],
+    [at("2026-11-17", "21:40:00"), "Alex", "rule_deleted", "Parkhaus", null, []],
+    [
+        at("2026-11-15", "11:26:00"),
+        "Alex",
+        "transaction_changed",
+        "Bargeld",
+        `${formatIsoDay(MARKET_CHANGED.bookingDate)}, ${formatSignedCents(MARKET_CHANGED.amount)}`,
+        [txRef(MARKET_CHANGED, [change("amount", MARKET_CHANGED.amount + 250, MARKET_CHANGED.amount), change("remittance", "Obst", "Obst und Gemüse")])],
+    ],
+    [at("2026-11-15", "11:20:00"), "Alex", "reconcile", "Bargeld", null, []],
+    [
+        at("2026-11-14", "16:02:00"),
+        "Alex",
+        "counter_booking",
+        "Bargeld",
+        formatSignedCents(ATM_COUNTER.amount),
+        [txRef(ATM_COUNTER, created(ATM_COUNTER, "Umbuchung", nameOfAccount(GIRO))), txRef(ATM, [change("counter", null, nameOfAccount(CASH))])],
+    ],
+    [at("2026-11-01", "12:00:00"), "Alex", "device_created", "MacBook", null, []],
+    [
+        at("2026-05-02", "17:52:00"),
+        "Alex",
+        "import",
+        "Bargeld",
+        "kassenbuch-2026.csv: 46 neu, 2 schon vorhanden",
+        [{ kind: "import", id: imports[0]!.id, accountId: CASH, state: "live", snapshot: { name: imports[0]!.fileName, account: nameOfAccount(CASH) }, changes: [] }],
+    ],
+    [at("2026-05-02", "17:40:00"), "Alex", "user_created", "Sam", null, []],
+    [at("2026-05-02", "17:12:00"), "Alex", "setup", null, null, []],
+];
+
+export const activity: ActivityEntry[] = ACTIVITY.map(([createdAt, userName, action, target, details, refs], i) => ({
     id: ACTIVITY.length - i,
     createdAt,
     userId: userName === "Alex" ? 1 : 2,
@@ -1518,7 +1578,18 @@ export const activity = ACTIVITY.map(([createdAt, userName, action, target, deta
     action,
     target,
     details,
+    refCount: refs.length,
+    refs: refs.slice(0, ACTIVITY_REFS_INLINE),
 }));
+
+/** Entries that name a record, that record first (as the server answers `activity` with kind and ref). */
+export function activityOf(kind: ActivityRefKind, id: number): ActivityEntry[] {
+    return activity
+        .filter((e) => e.refs.some((r) => r.kind === kind && r.id === id))
+        .map((e) => ({ ...e, refs: [...e.refs].sort((a, b) => Number(b.kind === kind && b.id === id) - Number(a.kind === kind && a.id === id)) }));
+}
+
+export const activitySettings = { retention: null };
 
 // ---------- Profile ----------
 

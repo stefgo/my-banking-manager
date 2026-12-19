@@ -20,10 +20,12 @@ const table = (id: string, col: number, y: number, cls: string, sub: string[] = 
 
 const tables: Box[] = [
     table("activity_log", 1, Y0, "d-user", ["→ users"]),
+    table("activity_refs", 1, Y1, "d-user"),
     table("devices", 2, Y0, "d-user"),
     table("users", 3, Y0, "d-user"),
     table("user_settings", 4, Y0, "d-user"),
     table("dashboard_cards", 3, Y1, "d-user"),
+    table("instance_settings", 5, Y0, "d-misc"),
     table("import_formats", 6, Y0, "d-misc"),
     table("migrations", 6, Y1, "d-misc"),
 
@@ -71,6 +73,7 @@ const references: Edge[] = [
     { from: "user_settings", to: "users" },
     { from: "dashboard_cards", to: "users" },
     { from: "activity_log", to: "devices", style: "setnull" },
+    { from: "activity_refs", to: "activity_log" },
 
     { from: "fints_connections", to: "bank_connections" },
     { from: "psd2_connections", to: "bank_connections" },

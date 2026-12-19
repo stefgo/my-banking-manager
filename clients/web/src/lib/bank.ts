@@ -46,9 +46,14 @@ export const useIsSyncing = (accountIds: number[]): boolean =>
         },
     }).data ?? false;
 
+/** The run waits for an approval in the bank's app: nothing to type in MBM, so it waits in the background. */
+export const waitsInApp = (r: SyncRun | undefined): boolean => r?.status === "approval" && !!r.challenge?.decoupled;
+
 /**
- * Takes the runs of a "sync" event. A run that needs an approval or failed opens the fetch panel
- * (or, while another dialog is open, says so in a toast); a finished one that brought new bookings says so in a toast.
+ * Takes the runs of a "sync" event. A run that needs a TAN or failed opens the fetch panel (or,
+ * while another dialog is open, says so in a toast); a finished one that brought new bookings says
+ * so in a toast. An approval in the bank's app opens nothing: a toast asks for it, the button
+ * "Alle abrufen" shows a dot, and an approval that runs out or is refused there ends in a toast.
  */
 export function receiveSyncRuns(runs: SyncRun[]): void {
     const known = queryClient.getQueryData<SyncRun[]>(["sync"]);
@@ -58,9 +63,15 @@ export function receiveSyncRuns(runs: SyncRun[]): void {
     const before = new Map(known.map((r) => [r.id, r]));
     const changed = runs.filter((r) => before.get(r.id)?.status !== r.status);
     const failed = changed.filter((r) => r.status === "error" && r.error !== ("cancelled" satisfies ClientErrorCode));
-    if (changed.some((r) => r.status === "approval") || failed.length > 0) {
+    // Failed straight out of the wait for the app: the approval ran out or was refused there
+    const approvalFailed = failed.filter((r) => waitsInApp(before.get(r.id)));
+    const panelFailed = failed.filter((r) => !approvalFailed.includes(r));
+    // The open fetch panel shows the approval itself
+    if (currentDialog()?.kind !== "sync") for (const r of changed) if (waitsInApp(r)) ui.toast(`${r.connectionName}: Bitte in der App freigeben`, "info");
+    for (const r of approvalFailed) ui.toast(`${r.connectionName}: ${r.message ?? "Die Freigabe in der App ist abgelaufen."}`, "error");
+    if (changed.some((r) => r.status === "approval" && !waitsInApp(r)) || panelFailed.length > 0) {
         if (!currentDialog()) ui.open({ kind: "sync" });
-        else for (const r of failed) ui.toast(`${r.connectionName}: Abruf fehlgeschlagen`, "error");
+        else for (const r of panelFailed) ui.toast(`${r.connectionName}: Abruf fehlgeschlagen`, "error");
     }
     for (const r of changed) {
         // Only new bookings are worth a toast. New accounts at the bank are not named here: the
@@ -76,7 +87,7 @@ export function receiveSyncRuns(runs: SyncRun[]): void {
 }
 
 /**
- * Starts a fetch in the background; only an approval or an error opens the fetch panel. "Keine
+ * Starts a fetch in the background; only a TAN or an error opens the fetch panel. "Keine
  * eigene Anmeldung" offers to add one. `ordersOnly` fetches just the standing orders and
  * scheduled transfers.
  */

@@ -8,6 +8,9 @@ import { Throttle } from "../http/throttle.js";
 import { ensureCards } from "../services/profile.js";
 import { serverVersion } from "../version.js";
 import * as userCases from "../usecases/users.js";
+import * as activityCases from "../usecases/activity.js";
+import { countOlder, listActivity, listRefs } from "../services/activitylog.js";
+import { getInstanceSetting } from "../services/instancesettings.js";
 import { attachUserKey, forgetUserKey, rewrapForPassword, storeRewrappedKey, userKeyAtLogin, userKeyOfSession } from "../services/userkey.js";
 import {
     createDevice,
@@ -16,7 +19,6 @@ import {
     deviceToApi,
     findUserByName,
     getUserRow,
-    listActivity,
     listDevices,
     listUsers,
     logActivity,
@@ -224,7 +226,15 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         return { recoveryKey };
     });
 
-    handle(app, ctx, routes.activity, ({ db, query }) => listActivity(db, query.limit));
+    handle(app, ctx, routes.activity, ({ db, query }) => listActivity(db, query.limit, query.kind && query.ref ? { kind: query.kind, id: query.ref } : undefined));
+    handle(app, ctx, routes.activityRefs, ({ db, params }) => listRefs(db, params.id));
+    handle(app, ctx, routes.activitySettings, ({ db }) => ({ retention: getInstanceSetting(db, "activityRetention") }));
+    handle(app, ctx, routes.activityRetentionPreview, ({ db, query }) => ({ removed: countOlder(db, query.months ?? null, new Date()) }));
+    handle(app, ctx, routes.setActivitySettings, async (req) => {
+        // Shorter, it removes entries of everybody: only with the password
+        await ctx.reauth.password(req, req.body.password);
+        return req.change((c) => activityCases.setRetention(c, req.body.retention, new Date()));
+    });
 
     // ---------- Sign-in ----------
 

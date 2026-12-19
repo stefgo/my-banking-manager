@@ -5,7 +5,9 @@ import websocket from "@fastify/websocket";
 import type { FastifyBaseLogger as Logger } from "fastify";
 import { AutoLock } from "./autolock.js";
 import { systemClock, type Clock } from "./clock.js";
+import { pruneActivity } from "./services/activitylog.js";
 import { BankDirectory } from "./services/bankdirectory.js";
+import type { Db } from "./db/database.js";
 import { BankSessions } from "./services/banksessions.js";
 import { ConnectorRegistry, type EmbeddableConnector, type EmbeddedLoader } from "./connectors/client.js";
 import { SyncManager } from "./services/sync.js";
@@ -53,6 +55,20 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
     const transfers = new TransferManager({ vault, notify: events, connectors, sync, transferConfirmMinutes: config.transferConfirmMinutes, clock }, { pollMs: config.bankPollMs, log: logger });
     // Transfers that were waiting when the server stopped end as cancelled or unknown
     vault.onOpen((db) => transfers.recover(db));
+    // The log keeps its entries as long as the installation says: at each opening and once a day
+    const pruneLog = (db: Db) => {
+        if (pruneActivity(db, new Date())) events.changed("activity");
+    };
+    vault.onOpen(pruneLog);
+    const pruneDaily = setInterval(() => {
+        if (vault.state() !== "ready") return;
+        try {
+            pruneLog(vault.database);
+        } catch (err) {
+            logger.error({ err }, "activity log retention failed");
+        }
+    }, 24 * 60 * 60 * 1000);
+    pruneDaily.unref();
     const reauth = new Reauth(vault, events, (reply) => reply.clearCookie(SESSION_COOKIE, { path: "/" }));
     const autoLock = new AutoLock({ vault, events, config, sync, transfers, clock }, logger);
     vault.onLock(() => events.locked());
@@ -73,6 +89,7 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
     bankDirectory.start();
     const ctx: AppContext = { config, vault, events, autoLock, connectors, sync, transfers, bankDirectory, bankSessions, reauth, webClient: loadWebClient(config.webRoot) };
     app.addHook("onClose", async () => {
+        clearInterval(pruneDaily);
         ctx.autoLock.stop();
         ctx.bankDirectory.stop();
         await ctx.connectors.close();

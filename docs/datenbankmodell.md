@@ -68,7 +68,7 @@ Klick auf das Bild öffnet es in voller Größe.
 | Symbole und Farben | `icon` und `color` sind Namen aus `shared/src/symbols.ts` bzw. der Palette (`violet`, `teal`, `neutral` …), keine Farbwerte. |
 | Reihenfolge | `position` ordnet Geschwister in Bäumen und Listen (Gruppen, Konten, Kategorien, Regeln, Karten). |
 | Views und Trigger | Views nur zum Lesen: `transactions_full` und `live_transactions` setzen eine Buchung aus ihren zwei Zeilen zusammen; die Dienste lesen Buchungen über `bookingview.ts`, das `transactions_full` liest, `account_balances` liefert den Saldo der Konten; `counter_sides` ist eine Lesehilfe für Abfragen von Hand. Geschrieben wird immer in die Tabellen. Keine Trigger: Was ein Index nicht ausdrücken kann, sichert genau ein Modul im Server, über das jede Änderung läuft (`bookingstore.ts`, `linkstore.ts`, `fundingstore.ts`, `syncstate.ts`, …), und ein Test sucht nach anderen Schreibstellen. Baut eine Migration eine Tabelle neu, die eine View liest, legt sie die View neu an. |
-| Kennungen | `INTEGER PRIMARY KEY AUTOINCREMENT`: Die Kennung einer gelöschten Zeile kommt nie wieder, auch nicht für einen Client, der sie noch kennt. Ausnahmen: `activity_log` (dort wird nie gelöscht) und `uncategorized_slot` (feste Kennung); geprüft in `migrations.test.ts`. |
+| Kennungen | `INTEGER PRIMARY KEY AUTOINCREMENT`: Die Kennung einer gelöschten Zeile kommt nie wieder, auch nicht für einen Client, der sie noch kennt. Ausnahme: `uncategorized_slot` (feste Kennung); geprüft in `migrations.test.ts`. `activity_log` hat AUTOINCREMENT *seit 0054*, seit Einträge nach der Aufbewahrungsdauer gehen. |
 
 ## Tabellen
 
@@ -141,11 +141,13 @@ Die Karten der Übersicht eines Benutzers, auf einem Raster mit 12 Spalten.
 
 #### `activity_log`
 
-Protokoll: wer wann was getan hat. Bleibt lesbar, wenn Benutzer oder Gerät gelöscht werden.
+Protokoll: wer wann was getan hat. Bleibt lesbar, wenn Benutzer oder Gerät gelöscht werden. Einträge
+gehen nur nach der Aufbewahrungsdauer der Installation (`instance_settings`, `activityRetention`):
+beim Öffnen der Datenbank, einmal täglich und direkt nach dem Ändern der Dauer (*seit 0054*).
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
-| `id` | INTEGER | `PK` |  |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` | AUTOINCREMENT *seit 0054*. |
 | `created_at` | TEXT | `NOT NULL` |  |
 | `user_id` | INTEGER | `→ users SET NULL` |  |
 | `user_name` | TEXT |  | Name zum Zeitpunkt des Eintrags; bleibt, wenn der Benutzer gelöscht wird. |
@@ -157,6 +159,26 @@ Protokoll: wer wann was getan hat. Bleibt lesbar, wenn Benutzer oder Gerät gel�
 **Indizes:**
 
 - `activity_log_device (device_id)`
+- `activity_log_created (created_at)` für die Aufbewahrungsdauer, *seit 0054*
+
+#### `activity_refs`
+
+Die Datensätze, die ein Eintrag des Protokolls nennt, mit ihrem Stand zum Zeitpunkt und den geänderten
+Feldern vorher und nachher (`plans/protokoll-umsatzaenderungen.md`). Schreibt nur `runChange`
+(`server/src/services/change.ts`): Der Anwendungsfall nennt die Buchungen, bevor er sie ändert; verglichen
+wird am Ende, nach dem Zuordner, mit dem, was gespeichert ist. *Seit 0054.*
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `activity_id` | INTEGER | `PK` `NOT NULL` `→ activity_log CASCADE` |  |
+| `kind` | TEXT | `PK` `NOT NULL` | Art des Datensatzes: `transaction`, `import` (Liste `ACTIVITY_REF_KINDS` in shared/src/activity.ts). Kein CHECK, damit eine neue Art keinen Umbau braucht. |
+| `ref_id` | INTEGER | `PK` `NOT NULL` | Kennung des Datensatzes, ohne Fremdschlüssel: Sie bleibt, wenn der Datensatz geht. Kennungen werden nie neu vergeben. |
+| `snapshot` | TEXT | `NOT NULL` | JSON: der Datensatz zum Zeitpunkt, rohe Werte (Konto, Buchungstag, Betrag in Cent, Gegenseite; bei einem Import der Dateiname). |
+| `changes` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ field, before, after }]: geänderte Felder mit rohen Werten (`ACTIVITY_FIELDS`); eine neue Buchung mit allen Werten, eine endgültig gelöschte mit `purged`. |
+
+**Indizes:**
+
+- `activity_refs_ref (kind, ref_id)`: die Einträge zu einem Datensatz (Verlauf in den Umsatzdetails)
 
 ### Bankzugänge
 
@@ -234,6 +256,7 @@ Die Anmeldung eines Benutzers an einem Bankzugang: Zugangsdaten, TAN-Verfahren u
 | `last_sync_at` | TEXT |  | Letzter erfolgreicher Abruf. |
 | `last_error` | TEXT |  | Letzte Fehlermeldung. |
 | `created_at` | TEXT | `NOT NULL` |  |
+| `in_fetch_all` | INTEGER | `NOT NULL` `DEFAULT 1` `CHECK 0 / 1` | 0: „Alle abrufen“ (ein Abruf ohne Ziel) lässt die Anmeldung aus, *seit 0053*. Abruf von Zugang, Gruppe oder Konto nehmen sie mit. |
 
 **Bedingungen:**
 
@@ -994,6 +1017,19 @@ Liste der Empfänger für die Auswahl beim Überweisen; eine Zeile je IBAN. Ohne
 
 Tabellen ohne Fremdschlüssel.
 
+#### `instance_settings`
+
+Einstellungen der Installation, für alle Benutzer: Schlüssel und Wert wie `user_settings`. Welche es
+gibt, mit Typ und Vorgabe, steht in `INSTANCE_SETTINGS` (shared/src/settings.ts); ohne Zeile gilt die
+Vorgabe. Heute `activityRetention`: Monate, die das Protokoll seine Einträge behält, `null` unbegrenzt.
+*Seit 0054.*
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `key` | TEXT | `PK` | Name der Einstellung. |
+| `value` | TEXT | `NOT NULL` | Wert als JSON. |
+| `updated_at` | TEXT | `NOT NULL` |  |
+
 #### `import_formats`
 
 Eigene CSV-Importformate neben den mitgelieferten Vorlagen. Seit Migration 0004.
@@ -1065,6 +1101,7 @@ Die Löschregeln der Fremdschlüssel, nach dem Gelöschten geordnet. SQLite prü
 | Regel | `rule_refs` | `transaction_categories.rule_id`, `transaction_links.rule_id` | Gesetzte Kategorien und Texte bleiben, verknüpfte Paare auch. |
 | Kontogruppe | – | `accounts.group_id`, `account_groups.parent_id` | Konten stehen danach ohne Gruppe, Untergruppen auf der obersten Ebene. `deleteGroup` rückt den Inhalt vorher eine Ebene nach oben; `releaseRuleRefs` setzt ihn in den Regeln an die Stelle der Gruppe und schaltet eine Regel ohne Konto im Geltungsbereich ab. |
 | Gerät oder Sitzung | – | `activity_log.device_id` | Normal wird eine Sitzung nur widerrufen (`revoked_at`). |
+| Eintrag des Protokolls (nach der Aufbewahrungsdauer) | `activity_refs` | – | Die genannten Datensätze bleiben; `activity_refs` hat keinen Fremdschlüssel auf sie. |
 
 ## Migrationen
 
@@ -1127,6 +1164,8 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0050-funding-confirmed` | `funding_decisions` bekommt `confirmed_by` und `confirmed_at` (neu gebaut): Eine Entscheidung des Zuordners bleibt „neu“ oder „geändert“, bis jemand sie bestätigt. Die Markierungen „gesehen“ je Benutzer (`user_settings`, `fundingSeen`) entfallen ohne Übernahme. |
 | `0051-category-flow` | `categories.flow`: Kategorien zählen nach Vorzeichen, als Einnahme, als Ausgabe oder nicht (`none`). `excluded_from_stats` entfällt und wird `none`; eine Unterkategorie ohne eigene Einstellung unter einer solchen Kategorie bekommt `sign`, weil `flow` vererbt wird und der Ausschluss es nicht wurde. Alle Zahlen bleiben gleich. |
 | `0052-web-connections` | `bank_connections.connector` kennt `web` (neu gebaut, IDs und Verweise bleiben); neue Tabelle `web_connections` mit dem Online-Banking eines Zugangs. |
+| `0053-login-fetch-all` | `bank_logins.in_fetch_all`: eine Anmeldung kann bei „Alle abrufen“ ausgelassen werden. |
+| `0054-activity-refs` | `activity_log` mit AUTOINCREMENT neu gebaut (Einträge und Kennungen bleiben), Index auf `created_at`; neue Tabellen `activity_refs` (Datensätze eines Eintrags mit ihren Änderungen) und `instance_settings` (Einstellungen der Installation, zuerst die Aufbewahrungsdauer des Protokolls). |
 
 ## Diese Seite pflegen
 

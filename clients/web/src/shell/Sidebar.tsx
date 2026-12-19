@@ -128,15 +128,20 @@ export function Sidebar({ me, collapsed }: { me: Me; collapsed: boolean }) {
     );
 }
 
-/** Fetches all bank accounts the user's logins reach; a click on a running fetch shows it. */
+/**
+ * Fetches all bank accounts the user's logins reach, but those taken out of "Alle abrufen"; a click
+ * on a running fetch shows it. A dot: a fetch waits for an approval (in the bank's app, see `receiveSyncRuns`).
+ */
 function SyncAllButton({ className, size, side }: { className: string; size: number; side?: "top" | "right" }) {
     const connections = useConnections().data ?? [];
-    const running = (useSyncRuns().data ?? []).some(isActive);
-    if (!connections.some((c) => c.myLogin)) return null;
-    const label = running ? "Abruf läuft – anzeigen" : "Alle abrufen";
+    const runs = useSyncRuns().data ?? [];
+    const running = runs.some(isActive);
+    const waiting = runs.some((r) => r.status === "approval");
+    if (!connections.some((c) => c.myLogin?.inFetchAll)) return null;
+    const label = waiting ? "Wartet auf Freigabe – anzeigen" : running ? "Abruf läuft – anzeigen" : "Alle abrufen";
     return (
         <Tip label={label} side={side}>
-            <button type="button" className={className} aria-label={label} onClick={() => (running ? ui.open({ kind: "sync" }) : void startSync({}))}>
+            <button type="button" className={`${className}${waiting ? " has-dot" : ""}`} aria-label={label} onClick={() => (running ? ui.open({ kind: "sync" }) : void startSync({}))}>
                 <Ic icon={RefreshCw} size={size} className={running ? "spin" : undefined} />
             </button>
         </Tip>

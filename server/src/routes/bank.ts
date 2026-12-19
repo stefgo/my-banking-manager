@@ -189,6 +189,13 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         return { ok: true as const };
     });
 
+    handle(app, ctx, routes.setLoginFetchAll, ({ db, session, params, body, change }) => {
+        const conn = bank.requireConnection(db, params.id);
+        const row = bank.requireLogin(db, conn.id, session.userId);
+        change((c) => bankCases.setLoginFetchAll(c, row.id, conn.name, body.inFetchAll));
+        return bank.loginToApi(db, row.id);
+    });
+
     handle(app, ctx, routes.chooseTanMethod, ({ db, session, params, body, change }) => {
         requireFints(bank.requireConnection(db, params.id));
         const row = bank.requireLogin(db, params.id, session.userId);

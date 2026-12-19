@@ -61,6 +61,13 @@ export function deleteLogin(c: Change, row: bank.LoginRow, connectionName: strin
     c.touch("connections");
 }
 
+/** Whether "Alle abrufen" (a fetch without a target) takes the own login along. */
+export function setLoginFetchAll(c: Change, loginId: number, connectionName: string, inFetchAll: boolean): void {
+    c.db.prepare("UPDATE bank_logins SET in_fetch_all = ? WHERE id = ?").run(inFetchAll ? 1 : 0, loginId);
+    c.log("bank_login_fetch_all", connectionName, inFetchAll ? "Bei „Alle abrufen“ mitnehmen" : "Bei „Alle abrufen“ auslassen");
+    c.touch("connections", "activity");
+}
+
 export function chooseTanMethod(c: Change, loginId: number, method: { id: string; name: string; medium: string | null }): void {
     c.db.prepare("UPDATE bank_logins SET tan_method = ?, tan_method_name = ?, tan_medium = ? WHERE id = ?").run(method.id, method.name, method.medium, loginId);
     c.touch("connections");

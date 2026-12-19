@@ -26,6 +26,7 @@ import { CatTile, Ic, Sym } from "../components/icons";
 import { Picker, PickerButton } from "../components/pickers";
 import { useCategoryItems } from "../components/pickItems";
 import { TxOriginal } from "./TxOriginal";
+import { TxHistory } from "./TxHistory";
 import { TxTechnical } from "./TxTechnical";
 import { TxFundingRow } from "./TxFundingRow";
 import { Tip } from "../components/Tip";
@@ -349,6 +350,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                             row("Gegenbuchung", <span className="muted">{tx.counterDropped.accountId !== null ? `in „${accounts.find((a) => a.id === tx.counterDropped!.accountId)?.name ?? "Konto"}“ ` : ""}entfernt wegen Rücklastschrift</span>)}
                     </dl>
                     <TxOriginal key={tx.id} tx={tx} />
+                    <TxHistory key={`history-${tx.id}`} id={tx.id} />
                     {showTechnical && <TxTechnical key={`tech-${tx.id}`} id={tx.id} />}
                     {tx.marks.declined && (
                         <div className="offer">

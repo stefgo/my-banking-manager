@@ -33,7 +33,8 @@ export function commitImport(
     ].filter((d) => d !== null);
     // New bookings change the history before the bank's balance: the matcher looks again
     c.assessFunding(accountId);
-    c.log("import", getAccount(c.db, accountId).name, `${input.fileName}: ${details.join(", ")}`);
+    const account = getAccount(c.db, accountId).name;
+    c.log("import", account, `${input.fileName}: ${details.join(", ")}`, { others: [{ kind: "import", id: result.importId, snapshot: { name: input.fileName, account } }] });
     c.touch("accounts", "transactions", "categories", "imports", "unread");
     return result;
 }
@@ -41,8 +42,9 @@ export function commitImport(
 export function undoImport(c: Change, id: number): void {
     const r = imports.undoImport(c.db, id);
     for (const accountId of r.accountIds) c.assessFunding(accountId);
-    if (r.removed > 0) c.log("import_undone", r.fileName, `${r.removed} Buchungen entfernt`);
-    else c.log("import_removed", r.fileName);
+    const refs = { others: [{ kind: "import" as const, id, snapshot: { name: r.fileName, account: getAccount(c.db, r.accountId).name } }] };
+    if (r.removed > 0) c.log("import_undone", r.fileName, `${r.removed} Buchungen entfernt`, refs);
+    else c.log("import_removed", r.fileName, null, refs);
     c.touch("accounts", "transactions", "categories", "imports");
 }
 

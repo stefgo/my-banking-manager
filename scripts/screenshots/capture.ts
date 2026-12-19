@@ -18,7 +18,7 @@ import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type Page } from "playwright";
-import { routes, type RouteDef } from "@mbm/shared";
+import { routes, type ActivityRefKind, type RouteDef } from "@mbm/shared";
 import { serve } from "./serve.js";
 import * as fx from "./fixtures.js";
 
@@ -459,7 +459,10 @@ const ANSWERS: Partial<Record<keyof typeof routes, Answer>> = {
     upcomingOrders: (r) => fx.upcoming(r.query as Parameters<typeof fx.upcoming>[0]),
     listUsers: () => fx.users,
     listDevices: () => fx.devices,
-    activity: () => fx.activity,
+    activity: (r) => (r.query.kind ? fx.activityOf(r.query.kind as ActivityRefKind, Number(r.query.ref)) : fx.activity),
+    activityRefs: (r) => fx.activity.find((e) => e.id === Number(r.params.id))?.refs ?? [],
+    activitySettings: () => fx.activitySettings,
+    activityRetentionPreview: () => ({ removed: 0 }),
     listImports: () => fx.imports,
     listImportFormats: () => fx.importFormats,
     detectImportFormat: () => ({ format: fx.importPreview.format, formatKey: fx.importPreview.formatKey }),

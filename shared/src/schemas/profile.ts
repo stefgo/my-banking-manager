@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Id } from "./common.js";
+import { defineSettings } from "../settings.js";
 
 // ---------- Settings of the user profile ----------
 
@@ -23,26 +24,23 @@ export type MaxWidth = z.infer<typeof MaxWidth>;
 /**
  * Every setting the server keeps in the profile: its type, its fallback default and whether it is
  * kept per device class (`perClient`) or for all clients of the user. A new setting is one more
- * entry here; the database needs no change. View state a client keeps for itself (in the web
+ * entry here (`defineSettings`); the database needs no change. View state a client keeps for itself (in the web
  * client: sidebar width, folded tree nodes, balance chart, filters per account) is not part of it.
  */
-export const SETTINGS = {
+const USER_SETTINGS = defineSettings({
     theme: { perClient: true, schema: Theme, default: "dark" as const },
     hideAmountsOnStart: { perClient: true, schema: z.boolean(), default: false },
     maxWidth: { perClient: true, schema: MaxWidth, default: 1460 as MaxWidth },
     /** The booking details offer the stored values of a booking as they are (column names, raw). */
     showTechnical: { perClient: true, schema: z.boolean(), default: false },
-} as const;
+});
 
+export const SETTINGS = USER_SETTINGS.defs;
 export type SettingKey = keyof typeof SETTINGS;
-export const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[];
-export type Settings = { [K in SettingKey]: z.infer<(typeof SETTINGS)[K]["schema"]> };
-
-export const SettingsSchema = z.object(
-    Object.fromEntries(SETTING_KEYS.map((k) => [k, SETTINGS[k].schema])) as { [K in SettingKey]: (typeof SETTINGS)[K]["schema"] },
-);
-
-export const DEFAULT_SETTINGS = Object.fromEntries(SETTING_KEYS.map((k) => [k, SETTINGS[k].default])) as Settings;
+export const SETTING_KEYS = USER_SETTINGS.keys;
+export type Settings = typeof USER_SETTINGS.defaults;
+export const SettingsSchema = USER_SETTINGS.schema;
+export const DEFAULT_SETTINGS = USER_SETTINGS.defaults;
 
 /** Start values per device class that the server's configuration sets, until a user changes them. */
 export const ProfileDefaults = z.object({

@@ -176,6 +176,13 @@ export function confirmDecisions(db: Db, ids: readonly number[], userId: number 
 }
 
 /** The accounts of decisions `ids`. */
+/** The bookings of decisions `ids`: payment, refunds, repayment and the matcher's own. */
+export function bookingsOf(db: Db, ids: readonly number[]): number[] {
+    return (
+        db.prepare("SELECT DISTINCT transaction_id AS id FROM funding_decision_members WHERE decision_id IN (SELECT value FROM json_each(?)) ORDER BY rowid").all(JSON.stringify([...new Set(ids)])) as { id: number }[]
+    ).map((r) => r.id);
+}
+
 export function accountsOf(db: Db, ids: readonly number[]): number[] {
     return (db.prepare("SELECT DISTINCT account_id AS id FROM funding_decisions WHERE id IN (SELECT value FROM json_each(?))").all(JSON.stringify([...new Set(ids)])) as { id: number }[]).map((r) => r.id);
 }

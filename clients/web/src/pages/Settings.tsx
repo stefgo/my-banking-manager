@@ -1,10 +1,10 @@
 import { Children, useState, type ReactNode } from "react";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { Copy, Eye, FileUp, Link2, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
-import { activityLabel, isClosed, isOffline, routes } from "@mbm/shared";
+import { isClosed, isOffline, routes } from "@mbm/shared";
 import { SETTINGS_GROUPS, SETTINGS_TABS, type SettingsTab } from "../lib/settingsTabs";
 import { call } from "../lib/api";
-import { useAccounts, useAction, useActivity, useGroups, useImportFormats, useImports } from "../lib/queries";
+import { useAccounts, useAction, useGroups, useImportFormats, useImports } from "../lib/queries";
 import { useVersions, versionsText } from "../lib/versions";
 import { copyText } from "../lib/clipboard";
 import { dateTime, plural } from "../lib/format";
@@ -18,6 +18,7 @@ import { BankAccessCards, BankDirectoryRow, BankStatusRows } from "../components
 import { SkeletonRows } from "../components/Skeleton";
 import { Ic, Sym } from "../components/icons";
 import { RulesTab } from "./Rules";
+import { ActivityTab } from "./settings/ActivityTab";
 import { DeletedTab } from "./settings/DeletedTab";
 import { ProfileTab } from "./settings/ProfileTab";
 import { SystemTab } from "./settings/SystemTab";
@@ -338,23 +339,3 @@ function ImportFormatsPanel() {
     );
 }
 
-function ActivityTab() {
-    const activity = useActivity();
-    const entries = activity.data ?? [];
-    return (
-        <section className="panel" aria-label="Aktivitätsprotokoll">
-            {activity.isPending && <SkeletonRows rows={6} plain />}
-            <div className="row-list">
-                {entries.map((e) => (
-                    <div className="row-item" key={e.id}>
-                        <span>
-                            <b>{activityLabel(e.action)}{e.target ? ` · ${e.target}` : ""}</b>
-                            <small>{dateTime(e.createdAt)} · {e.userName ?? (e.action === "login_failed" ? "Unbekannt" : "System")}{e.details ? ` · ${e.details}` : ""}</small>
-                        </span>
-                        <span />
-                    </div>
-                ))}
-            </div>
-        </section>
-    );
-}

@@ -225,7 +225,12 @@ export class SyncManager {
             if (!isOpen(db, req.accountId)) throw accountClosed("Aufgelöste Konten werden nicht abgerufen.");
             return [{ login: row, accountIds: [req.accountId] }];
         }
-        const logins = req.connectionId !== undefined ? [bank.requireLogin(db, req.connectionId, userId)] : bank.fetchableLogins(db, userId, req.ordersOnly !== true);
+        // A fetch without a target ("Alle abrufen") leaves out the logins the user took out of it
+        const untargeted = req.groupId === undefined && req.accountIds === undefined;
+        const logins =
+            req.connectionId !== undefined
+                ? [bank.requireLogin(db, req.connectionId, userId)]
+                : bank.fetchableLogins(db, userId, req.ordersOnly !== true).filter((l) => !untargeted || l.in_fetch_all === 1);
         // A group or a list narrows each login to its accounts in it; bank accounts without an own login stay out
         let inGroup: (id: number) => boolean = () => true;
         if (req.groupId !== undefined && req.connectionId === undefined) {

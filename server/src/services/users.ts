@@ -1,4 +1,4 @@
-import type { ActivityAction, ActivityEntry, Device, User } from "@mbm/shared";
+import type { ActivityAction, Device, User } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { hashToken, newToken } from "../crypto/secrets.js";
@@ -12,27 +12,13 @@ export interface Actor {
     deviceId: number | null;
 }
 
-export function logActivity(db: Db, actor: Actor, action: ActivityAction, target: string | null = null, details: string | null = null): void {
-    db.prepare("INSERT INTO activity_log (created_at, user_id, user_name, device_id, action, target, details) VALUES (?, ?, ?, ?, ?, ?, ?)").run(
-        nowIso(),
-        actor.userId,
-        actor.userName,
-        actor.deviceId,
-        action,
-        target,
-        details,
+/** Writes an entry of the activity log and returns its id. */
+export function logActivity(db: Db, actor: Actor, action: ActivityAction, target: string | null = null, details: string | null = null): number {
+    return Number(
+        db
+            .prepare("INSERT INTO activity_log (created_at, user_id, user_name, device_id, action, target, details) VALUES (?, ?, ?, ?, ?, ?, ?)")
+            .run(nowIso(), actor.userId, actor.userName, actor.deviceId, action, target, details).lastInsertRowid,
     );
-}
-
-export function listActivity(db: Db, limit: number): ActivityEntry[] {
-    return db
-        .prepare(
-            `SELECT a.id, a.created_at AS createdAt, a.user_id AS userId, COALESCE(u.name, a.user_name) AS userName,
-                    a.action, a.target, a.details
-             FROM activity_log a LEFT JOIN users u ON u.id = a.user_id
-             ORDER BY a.id DESC LIMIT ?`,
-        )
-        .all(limit) as ActivityEntry[];
 }
 
 // ---------- Users ----------

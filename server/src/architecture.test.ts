@@ -126,6 +126,56 @@ function callsIn(file: string, names: ReadonlySet<string>): Record<string, numbe
 
 const files = sourceFiles();
 
+/**
+ * Entries of the log about bookings and imports (plans/protokoll-umsatzaenderungen.md): each names its
+ * records, so that the log shows what changed and links to it.
+ */
+const ACTIONS_WITH_RECORDS = new Set([
+    "transaction_created",
+    "transaction_changed",
+    "transaction_deleted",
+    "transaction_restored",
+    "transaction_purged",
+    "transaction_text_set",
+    "transaction_text_cleared",
+    "category_assigned",
+    "counter_booking",
+    "counter_linked",
+    "counter_unlinked",
+    "counter_links",
+    "paid_released",
+    "funding_source",
+    "funding_sources",
+    "funding_repayment",
+    "funding_refund",
+    "funding_retry",
+    "funding_confirmed",
+    "rules_applied",
+    "import",
+    "import_undone",
+    "import_removed",
+]);
+
+/**
+ * Calls `c.log("<action>", …)` of these actions without what the entry names (an object, or `refs`);
+ * an action passed on in a variable counts as one of them.
+ */
+function logsWithoutRecords(file: string): string[] {
+    const out: string[] = [];
+    const visit = (node: ts.Node) => {
+        if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === "log") {
+            const [action, ...rest] = node.arguments;
+            if (action && (ts.isIdentifier(action) || (ts.isStringLiteral(action) && ACTIONS_WITH_RECORDS.has(action.text)))) {
+                const named = rest.some((a) => ts.isObjectLiteralExpression(a) || (ts.isIdentifier(a) && a.text === "refs"));
+                if (!named) out.push(`${file}: ${action.getText()}`);
+            }
+        }
+        ts.forEachChild(node, visit);
+    };
+    visit(parse(file));
+    return out;
+}
+
 describe("architecture of the server", () => {
     it("has no import cycles at run time", () => {
         expect(runtimeCycles(files)).toEqual([]);
@@ -160,6 +210,13 @@ describe("architecture of the server", () => {
             if (Object.keys(counts).length) found[f] = counts;
         }
         expect(found).toEqual(known);
+    });
+
+    it("lets every entry about bookings and imports name its records", () => {
+        expect(files.filter((f) => f.startsWith("usecases/")).flatMap(logsWithoutRecords)).toEqual([]);
+        // And the list knows each of them: a renamed action would slip through
+        const logged = new Set(files.filter((f) => f.startsWith("usecases/")).flatMap((f) => [...readFileSync(path.join(SRC, f), "utf8").matchAll(/"([a-z_]+)"/g)].map((m) => m[1]!)));
+        expect([...ACTIONS_WITH_RECORDS].filter((a) => !logged.has(a))).toEqual([]);
     });
 
     it("leaves the topics to the use cases: routes announce none themselves beyond the known calls", () => {

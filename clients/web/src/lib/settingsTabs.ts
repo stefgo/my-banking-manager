@@ -9,7 +9,7 @@ export const SETTINGS_TABS = [
     { id: "profile", label: "Profil", group: "me", description: "Anmeldung, Geräte und Darstellung" },
     { id: "users", label: "Benutzer", group: "admin", description: "Wer MBM nutzen darf" },
     { id: "system", label: "System", group: "admin", description: "Wiederherstellungsschlüssel und Sperren für alle" },
-    { id: "activity", label: "Protokoll", group: "admin", description: "Die letzten 200 Einträge" },
+    { id: "activity", label: "Protokoll", group: "admin", description: "Wer wann was geändert hat; die letzten 200 Einträge" },
     { id: "versions", label: "Versionen", group: "admin", description: "Versionen von Server, Konnektoren und Client" },
 ] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number]["id"];

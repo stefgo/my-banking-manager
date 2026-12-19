@@ -1,5 +1,6 @@
 // What goes into the activity log (plans/vertikale-analyse.md, V5): every deletion, and bookings the
-// user enters or changes by hand. Names and days, never texts of rules or of bookings.
+// user enters or changes by hand. Target and details hold names and days; what changed, with the
+// texts and values, is in the records of an entry (activityrefs.test.ts).
 
 import { ACTIVITY_LABELS, BUILTIN_IMPORT_FORMATS, formatIsoDay, formatSignedCents, type Account, type ImportFormat, type Transaction } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
