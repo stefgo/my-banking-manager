@@ -372,18 +372,6 @@ describe("password only from internal networks", () => {
         expect(viaProxy.json()).toMatchObject({ passwordAllowed: true });
     });
 
-    it("needs the proxy's header as well, when one is configured", async () => {
-        t = await createTestApp({ passwordNetworks: ["192.168.178.0/24"], internalHeader: "X-MBM-Network: internal" });
-        const without = await t.app.inject({ url: "/api/status", remoteAddress: INSIDE });
-        expect(without.json()).toMatchObject({ passwordAllowed: false });
-        const wrong = await t.app.inject({ url: "/api/status", remoteAddress: INSIDE, headers: { "x-mbm-network": "public" } });
-        expect(wrong.json()).toMatchObject({ passwordAllowed: false });
-        const right = await t.app.inject({ url: "/api/status", remoteAddress: INSIDE, headers: { "x-mbm-network": "internal" } });
-        expect(right.json()).toMatchObject({ passwordAllowed: true });
-        const outside = await t.app.inject({ url: "/api/status", remoteAddress: OUTSIDE, headers: { "x-mbm-network": "internal" } });
-        expect(outside.json()).toMatchObject({ passwordAllowed: false });
-    });
-
     it("knows IPv6 networks", async () => {
         t = await createTestApp({ passwordNetworks: ["fd00::/8"] });
         expect((await t.app.inject({ url: "/api/status", remoteAddress: "fd12:3456::1" })).json()).toMatchObject({ passwordAllowed: true });

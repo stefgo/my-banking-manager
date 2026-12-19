@@ -45,14 +45,6 @@ const ConfigSchema = z.object({
      * everywhere else only a passkey signs in. Empty: no restriction.
      */
     passwordNetworks: z.array(Network).default([]),
-    /**
-     * A header the reverse proxy sets only for internal requests, e.g. "X-MBM-Network: internal".
-     * When set, a request counts as internal only with it (and an address in passwordNetworks).
-     */
-    internalHeader: z
-        .string()
-        .regex(/^[A-Za-z0-9-]+:\s*\S.*$/, "Name: Wert, z. B. X-MBM-Network: internal")
-        .optional(),
     /** Relying party id of passkeys; empty = the host name MBM is called by. */
     passkeyRpId: z.string().regex(/^[a-z0-9.-]+$/i).optional(),
     /** Session cookie only over HTTPS. "auto" decides per request. */
@@ -104,7 +96,6 @@ export function loadConfig(env = process.env, cwd = process.cwd()): Config {
     if (env.MBM_BANK_DIRECTORY_UPDATE) fromEnv.bankDirectoryUpdate = env.MBM_BANK_DIRECTORY_UPDATE !== "false";
     if (env.MBM_TRUST_PROXY) fromEnv.trustProxy = env.MBM_TRUST_PROXY === "true" ? true : env.MBM_TRUST_PROXY === "false" ? false : env.MBM_TRUST_PROXY;
     if (env.MBM_PASSWORD_NETWORKS) fromEnv.passwordNetworks = env.MBM_PASSWORD_NETWORKS.split(",").map((s) => s.trim()).filter(Boolean);
-    if (env.MBM_INTERNAL_HEADER) fromEnv.internalHeader = env.MBM_INTERNAL_HEADER;
     if (env.MBM_PASSKEY_RP_ID) fromEnv.passkeyRpId = env.MBM_PASSKEY_RP_ID;
     if (env.MBM_ALLOWED_ORIGINS) fromEnv.allowedOrigins = env.MBM_ALLOWED_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean);
     // Per connector: MBM_<NAME>_EMBEDDED=1 or MBM_<NAME>_SOCKET=<path>; they take precedence over config.yaml

@@ -40,34 +40,24 @@ export function networks(list: readonly string[]): Networks {
     };
 }
 
-/** The proxy's header for internal requests, from "Name: value". */
-function parseHeader(spec: string | undefined): { name: string; value: string } | null {
-    if (!spec) return null;
-    const i = spec.indexOf(":");
-    return { name: spec.slice(0, i).trim().toLowerCase(), value: spec.slice(i + 1).trim() };
-}
-
 export interface Connection {
     /** `passwordNetworks` is set. */
     restricted: boolean;
-    /** Address in `passwordNetworks` and, if configured, the proxy's header present. */
+    /** Address in `passwordNetworks`. */
     internal: boolean;
     address: string;
 }
 
 export class NetworkPolicy {
     private readonly nets: Networks;
-    private readonly header: { name: string; value: string } | null;
 
-    constructor(config: Pick<Config, "passwordNetworks" | "internalHeader">) {
+    constructor(config: Pick<Config, "passwordNetworks">) {
         this.nets = networks(config.passwordNetworks);
-        this.header = parseHeader(config.internalHeader);
     }
 
     connection(request: FastifyRequest): Connection {
         const address = plainAddress(request.ip);
-        const headerOk = !this.header || request.headers[this.header.name] === this.header.value;
-        return { restricted: this.nets.restricted, internal: this.nets.contains(address) && headerOk, address };
+        return { restricted: this.nets.restricted, internal: this.nets.contains(address), address };
     }
 
     /** Password, TOTP and recovery key are allowed for this request. */

@@ -38,8 +38,7 @@ Nothing inside an HTML comment is published.
 - **Passwort nur aus dem Heimnetz:** Mit `passwordNetworks` (bzw. `MBM_PASSWORD_NETWORKS`) nennst du
   die Netze, aus denen Passwort und Wiederherstellungsschlüssel gelten, etwa `192.168.0.0/16`. Von
   außerhalb geht die Anmeldung dann nur mit einem Passkey; Geräte-Tokens gelten weiter. Hinter einem Proxy
-  braucht das `trustProxy`; alternativ markiert der Proxy interne Anfragen mit einem eigenen Header
-  (`internalHeader`). Unter **Einstellungen → System → Diese Verbindung** siehst du, wie MBM deine
+  braucht das `trustProxy` mit der Adresse des Proxys. Unter **Einstellungen → System → Diese Verbindung** siehst du, wie MBM deine
   Verbindung einordnet. Ohne Einstellung ändert sich nichts.
 - **Aufbewahrung des Protokolls einstellbar:** Unter **Einstellungen → Protokoll** legst du fest, wie lange
   das Protokoll seine Einträge behält: 3 oder 6 Monate, 1, 2, 5 oder 10 Jahre oder unbegrenzt (wie bisher).
