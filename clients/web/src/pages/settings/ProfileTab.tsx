@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { KeyRound, ShieldCheck, Smartphone } from "lucide-react";
-import { CLIENT_LABELS, ClientKind, MAX_WIDTHS, routes, SETTINGS, Theme, type MaxWidth, type Me } from "@mbm/shared";
+import { CLIENT_LABELS, ClientKind, MAX_WIDTHS, routes, SETTINGS, Theme, type MaxWidth, type Me, type PasskeyAssertion } from "@mbm/shared";
 import { call } from "../../lib/api";
 import { showSecretError } from "../../lib/accessForm";
 import { codeProblem, fieldProps, focusFirstError, type FieldErrors } from "../../lib/fields";
@@ -12,12 +12,15 @@ import { SkeletonRows } from "../../components/Skeleton";
 import { Ic } from "../../components/icons";
 import { ChangePasswordDialog, ChangeTotpDialog } from "./AccessDialogs";
 import { DeviceRows } from "./DeviceRows";
+import { PasskeysPanel } from "./PasskeysPanel";
+import { PasskeyConfirmButton } from "../../components/PasskeyConfirm";
 
 /** Everything that concerns only the signed-in user. */
 export function ProfileTab() {
     return (
         <>
             <SignInPanel />
+            <PasskeysPanel />
             <MyDevicesPanel />
             <AppearancePanels />
         </>
@@ -71,6 +74,18 @@ function MyDevicesPanel() {
     const [name, setName] = useState("");
     const [code, setCode] = useState("");
     const [errors, setErrors] = useState<FieldErrors>({});
+    const createToken = async (proof: { code: string } | { passkey: PasskeyAssertion }) => {
+        const r = await action.run(() => call(routes.createDevice, { body: { name: name.trim(), ...proof } }), {
+            topics: ["devices"],
+            onError: (err) => showSecretError(err, setErrors, { code: { id: "dev-code", clear: () => setCode("") } }),
+        });
+        if (r) {
+            setToken(r.token);
+            setName("");
+            setCode("");
+        }
+    };
+    const nameProblem = () => (name.trim() ? undefined : "Bitte einen Namen für das Gerät eingeben.");
     return (
         <section className="panel">
             <div className="panel-head">
@@ -96,28 +111,30 @@ function MyDevicesPanel() {
                     noValidate
                     onSubmit={async (e) => {
                         e.preventDefault();
-                        const next: FieldErrors = {
-                            "dev-name": name.trim() ? undefined : "Bitte einen Namen für das Gerät eingeben.",
-                            "dev-code": codeProblem(code),
-                        };
+                        const next: FieldErrors = { "dev-name": nameProblem(), "dev-code": codeProblem(code) };
                         setErrors(next);
                         if (focusFirstError(next)) return;
-                        const r = await action.run(() => call(routes.createDevice, { body: { name: name.trim(), code } }), {
-                            topics: ["devices"],
-                            onError: (err) => showSecretError(err, setErrors, { code: { id: "dev-code", clear: () => setCode("") } }),
-                        });
-                        if (r) {
-                            setToken(r.token);
-                            setName("");
-                            setCode("");
-                        }
+                        await createToken({ code });
                     }}
                 >
                     <Field id="dev-name" label="Gerätename" error={errors["dev-name"]}>
                         <input className="inp inp-sm" placeholder="z. B. MacBook Pro" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} {...fieldProps("dev-name", errors["dev-name"])} />
                     </Field>
                     <CodeInput id="dev-code" label="Dein Code aus der Authenticator-App" value={code} onChange={setCode} error={errors["dev-code"]} autoFocus={false} />
-                    <Button className="btn-sm justify-self-start" type="submit" busy={action.pending}>Token erzeugen</Button>
+                    <span className="row-actions justify-self-start">
+                        <Button className="btn-sm" type="submit" busy={action.pending}>Token erzeugen</Button>
+                        <PasskeyConfirmButton
+                            busy={action.pending}
+                            label="Mit Passkey erzeugen"
+                            onError={(m) => setErrors({ "dev-code": m })}
+                            onProof={async (proof) => {
+                                const next: FieldErrors = { "dev-name": nameProblem() };
+                                setErrors(next);
+                                if (focusFirstError(next)) return;
+                                await createToken(proof);
+                            }}
+                        />
+                    </span>
                 </form>
             )}
         </section>

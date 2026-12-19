@@ -1,8 +1,19 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { isIP } from "node:net";
 import { parse } from "yaml";
 import { ProfileDefaults } from "@mbm/shared";
 import { z } from "zod";
+
+/** An address or a network in CIDR notation, IPv4 or IPv6. */
+const Network = z.string().refine((s) => {
+    const [address, prefix, ...rest] = s.trim().split("/");
+    const family = isIP(address ?? "");
+    if (!family || rest.length) return false;
+    if (prefix === undefined) return true;
+    const bits = Number(prefix);
+    return /^\d+$/.test(prefix) && bits <= (family === 4 ? 32 : 128);
+}, "keine Adresse und kein Netz (z. B. 192.168.178.0/24)");
 
 /** A connector on its Unix socket, or embedded in the server's process. Never both. */
 const ConnectorConfig = z.union([z.strictObject({ socket: z.string().min(1) }), z.strictObject({ embedded: z.literal(true) })]);
@@ -29,6 +40,21 @@ const ConfigSchema = z.object({
     allowedOrigins: z
         .array(z.string().url().refine((u) => /^https?:$/.test(new URL(u).protocol), "nur http:// oder https://"))
         .default([]),
+    /**
+     * Networks from which password, TOTP and recovery key are allowed (plans/passkeys-prf.md); from
+     * everywhere else only a passkey signs in. Empty: no restriction.
+     */
+    passwordNetworks: z.array(Network).default([]),
+    /**
+     * A header the reverse proxy sets only for internal requests, e.g. "X-MBM-Network: internal".
+     * When set, a request counts as internal only with it (and an address in passwordNetworks).
+     */
+    internalHeader: z
+        .string()
+        .regex(/^[A-Za-z0-9-]+:\s*\S.*$/, "Name: Wert, z. B. X-MBM-Network: internal")
+        .optional(),
+    /** Relying party id of passkeys; empty = the host name MBM is called by. */
+    passkeyRpId: z.string().regex(/^[a-z0-9.-]+$/i).optional(),
     /** Session cookie only over HTTPS. "auto" decides per request. */
     secureCookies: z.union([z.boolean(), z.literal("auto")]).default("auto"),
     /** A browser session ends after this many days without use. */
@@ -77,6 +103,9 @@ export function loadConfig(env = process.env, cwd = process.cwd()): Config {
     if (env.MBM_TRANSFER_CONFIRM_MINUTES) fromEnv.transferConfirmMinutes = Number(env.MBM_TRANSFER_CONFIRM_MINUTES);
     if (env.MBM_BANK_DIRECTORY_UPDATE) fromEnv.bankDirectoryUpdate = env.MBM_BANK_DIRECTORY_UPDATE !== "false";
     if (env.MBM_TRUST_PROXY) fromEnv.trustProxy = env.MBM_TRUST_PROXY === "true" ? true : env.MBM_TRUST_PROXY === "false" ? false : env.MBM_TRUST_PROXY;
+    if (env.MBM_PASSWORD_NETWORKS) fromEnv.passwordNetworks = env.MBM_PASSWORD_NETWORKS.split(",").map((s) => s.trim()).filter(Boolean);
+    if (env.MBM_INTERNAL_HEADER) fromEnv.internalHeader = env.MBM_INTERNAL_HEADER;
+    if (env.MBM_PASSKEY_RP_ID) fromEnv.passkeyRpId = env.MBM_PASSKEY_RP_ID;
     if (env.MBM_ALLOWED_ORIGINS) fromEnv.allowedOrigins = env.MBM_ALLOWED_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean);
     // Per connector: MBM_<NAME>_EMBEDDED=1 or MBM_<NAME>_SOCKET=<path>; they take precedence over config.yaml
     const connectors: Record<string, unknown> = { ...((fromFile as { connectors?: object }).connectors ?? {}) };

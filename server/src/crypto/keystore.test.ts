@@ -74,3 +74,42 @@ describe("key store", () => {
         expect(() => ks.check()).toThrow(OldKeyStoreError);
     });
 });
+
+describe("passkey slots (plans/passkeys-prf.md)", () => {
+    const prf = Buffer.alloc(32, 7);
+    const info = { credentialId: "cred-1", userId: 1, publicKey: "pk", rpId: "localhost" };
+
+    it("reads a key store without passkeys, and its PRF input stays the same until the first one", async () => {
+        await ks.create({ userId: 1, name: "Anna", password: "annas passwort" });
+        expect(JSON.parse(readFileSync(file, "utf8"))).not.toHaveProperty("passkeys");
+        expect(ks.hasPasskeys()).toBe(false);
+        expect(ks.passkey("cred-1")).toBeNull();
+        expect(ks.prfSalt()).toBe(ks.prfSalt());
+        const created = ks.ensurePrfSalt();
+        expect(ks.prfSalt()).toBe(created);
+        expect(ks.ensurePrfSalt()).toBe(created);
+    });
+
+    it("unwraps the data key only with the passkey's PRF output, and forgets it with its user", async () => {
+        const { dataKey } = await ks.create({ userId: 1, name: "Anna", password: "annas passwort" });
+        ks.ensurePrfSalt();
+        ks.addPasskey(dataKey, info, prf);
+        expect(ks.passkey("cred-1")).toEqual(info);
+        expect(ks.unlockWithPasskey("cred-1", prf)).toEqual({ dataKey, userId: 1 });
+        expect(() => ks.unlockWithPasskey("cred-1", Buffer.alloc(32, 8))).toThrow(WrongSecretError);
+        expect(() => ks.unlockWithPasskey("cred-2", prf)).toThrow(WrongSecretError);
+        // A new password leaves the passkey alone; removing the user does not
+        await ks.setUser(dataKey, 1, "Anna", "neues passwort");
+        expect(ks.passkeyIds(1)).toEqual(["cred-1"]);
+        ks.removeUser(1);
+        expect(ks.hasPasskeys()).toBe(false);
+    });
+
+    it("keeps an unknown field that a newer version wrote", async () => {
+        await ks.create({ userId: 1, name: "Anna", password: "annas passwort" });
+        const content = JSON.parse(readFileSync(file, "utf8"));
+        writeFileSync(file, JSON.stringify({ ...content, later: true }));
+        ks.ensurePrfSalt();
+        expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ later: true });
+    });
+});

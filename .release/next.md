@@ -27,6 +27,20 @@ Nothing inside an HTML comment is published.
   Stand von damals. Ein Import verweist auf die Importe.
 - **Protokoll in den Umsatzdetails:** Der aufklappbare Abschnitt **Protokoll** in den Details eines Umsatzes
   zeigt alle Einträge zu diesem Umsatz, jeweils mit dem, was sich daran geändert hat.
+- **Anmelden mit Passkey:** Unter **Einstellungen → Profil → Passkeys** legst du nach Passwort und Code
+  einen Passkey an, etwa mit Face ID, Touch ID, Windows Hello, einem Passwort-Manager oder einem
+  Sicherheitsschlüssel. Er ersetzt beim Anmelden Passwort und Code und entsperrt auch einen gesperrten
+  Server. Der Passkey muss die Erweiterung PRF beherrschen: Aus ihr leitet MBM einen eigenen Schlüssel für
+  deine Daten ab, wie aus dem Passwort. Auch Bestätigungen, etwa für Überweisungen, ein Geräte-Token oder
+  einen neuen Benutzer, gehen mit dem Passkey statt Passwort oder Code. Lege am besten zwei an. Passkeys
+  brauchen HTTPS (oder `localhost`). Setzt jemand anderes dein Passwort oder deinen Authenticator zurück
+  oder nutzt du den Wiederherstellungsschlüssel, entfernt MBM deine Passkeys.
+- **Passwort nur aus dem Heimnetz:** Mit `passwordNetworks` (bzw. `MBM_PASSWORD_NETWORKS`) nennst du
+  die Netze, aus denen Passwort und Wiederherstellungsschlüssel gelten, etwa `192.168.0.0/16`. Von
+  außerhalb geht die Anmeldung dann nur mit einem Passkey; Geräte-Tokens gelten weiter. Hinter einem Proxy
+  braucht das `trustProxy`; alternativ markiert der Proxy interne Anfragen mit einem eigenen Header
+  (`internalHeader`). Unter **Einstellungen → System → Diese Verbindung** siehst du, wie MBM deine
+  Verbindung einordnet. Ohne Einstellung ändert sich nichts.
 - **Aufbewahrung des Protokolls einstellbar:** Unter **Einstellungen → Protokoll** legst du fest, wie lange
   das Protokoll seine Einträge behält: 3 oder 6 Monate, 1, 2, 5 oder 10 Jahre oder unbegrenzt (wie bisher).
   Die Einstellung gilt für alle Benutzer und braucht dein Passwort. Ältere Einträge löscht MBM sofort,
@@ -50,3 +64,5 @@ Nothing inside an HTML comment is published.
 - Migration 0054 baut das Protokoll neu auf, damit eine Kennung nach dem Löschen alter Einträge nie
   wiederkommt; alle Einträge bleiben. Neu sind die Tabellen für die Umsätze eines Eintrags und für
   Einstellungen der Installation. Einträge von vorher zeigen keine Änderungen und keinen Verweis.
+- Migration 0055 ergänzt die Tabelle für Passkeys. Die Schlüsseldatei `keystore.json` erhält je Passkey
+  einen eigenen Eintrag, sobald du einen anlegst; ohne Passkey bleibt sie unverändert.

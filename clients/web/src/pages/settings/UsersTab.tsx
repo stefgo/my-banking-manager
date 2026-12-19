@@ -1,7 +1,7 @@
 import { Fragment, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowRight, ChevronDown, Trash2 } from "lucide-react";
-import { routes, type Device, type Me, type User } from "@mbm/shared";
+import { routes, type Device, type Me, type PasskeyAssertion, type User } from "@mbm/shared";
 import { call } from "../../lib/api";
 import { PASSWORD_HINT, passwordProblem, showSecretError } from "../../lib/accessForm";
 import { dateTime, plural } from "../../lib/format";
@@ -14,6 +14,7 @@ import { SkeletonRows } from "../../components/Skeleton";
 import { Ic } from "../../components/icons";
 import { ResetPasswordDialog } from "./AccessDialogs";
 import { DeviceRows } from "./DeviceRows";
+import { PasskeyConfirmButton } from "../../components/PasskeyConfirm";
 
 /** The users of this installation. What concerns the signed-in user is in the profile. */
 export function UsersTab() {
@@ -76,9 +77,9 @@ function OtherUserRow({ user, devices, onResetPassword }: { user: User; devices:
                             ui.confirmSecret({
                                 secret: "password",
                                 title: `Authenticator von „${user.name}“ zurücksetzen?`,
-                                text: "Bei der nächsten Anmeldung wird die Authenticator-App neu eingerichtet. Laufende Sitzungen werden beendet, die Bankzugänge bleiben. Bitte bestätige mit deinem Passwort.",
+                                text: "Bei der nächsten Anmeldung wird die Authenticator-App neu eingerichtet. Laufende Sitzungen werden beendet, die Passkeys entfernt, die Bankzugänge bleiben. Bitte bestätige mit deinem Passwort.",
                                 confirm: "Zurücksetzen",
-                                run: (password) => call(routes.resetUserTotp, { params: { id: user.id }, body: { password } }),
+                                run: (proof) => call(routes.resetUserTotp, { params: { id: user.id }, body: proof }),
                                 onDone: () => {
                                     invalidate("users", "devices");
                                     ui.toast("Authenticator zurückgesetzt");
@@ -98,7 +99,7 @@ function OtherUserRow({ user, devices, onResetPassword }: { user: User; devices:
                                 text: "Der Benutzer und sein Profil werden gelöscht, seine Geräte abgemeldet. Konten und Umsätze bleiben. Das lässt sich nicht rückgängig machen.",
                                 confirm: "Entfernen",
                                 danger: true,
-                                run: (code) => call(routes.deleteUser, { params: { id: user.id }, body: { code } }),
+                                run: (proof) => call(routes.deleteUser, { params: { id: user.id }, body: proof }),
                                 onDone: () => {
                                     invalidate("users", "devices");
                                     ui.toast("Benutzer entfernt");
@@ -125,21 +126,27 @@ export function NewUserDialog({ onClose }: { onClose: () => void }) {
     const [code, setCode] = useState("");
     const [errors, setErrors] = useState<FieldErrors>({});
     const action = useAction();
-    const submit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        const next: FieldErrors = {
-            "nu-name": name.trim() ? undefined : "Bitte einen Namen eingeben.",
-            "nu-pw": passwordProblem(pw),
-            "nu-code": codeProblem(code),
-        };
-        setErrors(next);
-        if (focusFirstError(next)) return;
-        const r = await action.run(() => call(routes.createUser, { body: { name: name.trim(), password: pw, code } }), {
+    const fieldsProblems = (): FieldErrors => ({ "nu-name": name.trim() ? undefined : "Bitte einen Namen eingeben.", "nu-pw": passwordProblem(pw) });
+    const create = async (proof: { code: string } | { passkey: PasskeyAssertion }) => {
+        const r = await action.run(() => call(routes.createUser, { body: { name: name.trim(), password: pw, ...proof } }), {
             topics: ["users"],
             ok: (u) => `${u.name} angelegt`,
             onError: (err) => showSecretError(err, setErrors, { code: { id: "nu-code", clear: () => setCode("") } }),
         });
         if (r) onClose();
+    };
+    const submit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        const next: FieldErrors = { ...fieldsProblems(), "nu-code": codeProblem(code) };
+        setErrors(next);
+        if (focusFirstError(next)) return;
+        await create({ code });
+    };
+    const withPasskey = async (proof: { passkey: PasskeyAssertion }) => {
+        const next = fieldsProblems();
+        setErrors(next);
+        if (focusFirstError(next)) return;
+        await create(proof);
     };
     return (
         <Modal title="Benutzer hinzufügen" onClose={onClose} narrow>
@@ -152,6 +159,7 @@ export function NewUserDialog({ onClose }: { onClose: () => void }) {
                 </Field>
                 <p className="hint">Die Authenticator-App richtet der neue Benutzer bei seiner ersten Anmeldung ein.</p>
                 <CodeInput id="nu-code" label="Dein Code aus der Authenticator-App" value={code} onChange={setCode} error={errors["nu-code"]} autoFocus={false} />
+                <PasskeyConfirmButton busy={action.pending} onProof={withPasskey} onError={(m) => setErrors({ "nu-code": m })} label="Mit Passkey statt Code bestätigen" />
                 <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={onClose}>Abbrechen</button>
                     <Button className="btn-primary" type="submit" busy={action.pending}>Anlegen</Button>

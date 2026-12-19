@@ -17,12 +17,15 @@ import { CLOSE_LOCKED, CLOSE_SESSION_LOCKED, CLOSE_SIGNED_OUT, EventHub } from "
 import { AppError } from "./errors.js";
 import { httpStatus } from "./http/errors.js";
 import { registerOriginCheck } from "./http/origin.js";
+import { NetworkPolicy } from "./http/network.js";
+import { WebAuthn } from "./crypto/webauthn.js";
 import { Reauth } from "./http/reauth.js";
 import { loadWebClient } from "./http/webclient.js";
 import { SESSION_COOKIE, sessionOf, type AppContext } from "./http/route.js";
 import { registerBankRoutes } from "./routes/bank.js";
 import { registerDataRoutes } from "./routes/data.js";
 import { registerFundingRoutes } from "./routes/funding.js";
+import { registerPasskeyRoutes } from "./routes/passkeys.js";
 import { registerSystemRoutes } from "./routes/system.js";
 import { registerTransferRoutes } from "./routes/transfers.js";
 import type { Vault } from "./vault.js";
@@ -69,7 +72,9 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
         }
     }, 24 * 60 * 60 * 1000);
     pruneDaily.unref();
-    const reauth = new Reauth(vault, events, (reply) => reply.clearCookie(SESSION_COOKIE, { path: "/" }));
+    const webauthn = new WebAuthn(() => clock.now());
+    const network = new NetworkPolicy(config);
+    const reauth = new Reauth(vault, events, (reply) => reply.clearCookie(SESSION_COOKIE, { path: "/" }), { webauthn, config });
     const autoLock = new AutoLock({ vault, events, config, sync, transfers, clock }, logger);
     vault.onLock(() => events.locked());
     // Nothing of the bank stays in memory while the server is locked
@@ -87,7 +92,7 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
         onChange: () => events.changed("bankDirectory"),
     });
     bankDirectory.start();
-    const ctx: AppContext = { config, vault, events, autoLock, connectors, sync, transfers, bankDirectory, bankSessions, reauth, webClient: loadWebClient(config.webRoot) };
+    const ctx: AppContext = { config, vault, events, autoLock, connectors, sync, transfers, bankDirectory, bankSessions, reauth, webauthn, network, webClient: loadWebClient(config.webRoot) };
     app.addHook("onClose", async () => {
         clearInterval(pruneDaily);
         ctx.autoLock.stop();
@@ -127,6 +132,7 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
     });
 
     registerSystemRoutes(app, ctx);
+    registerPasskeyRoutes(app, ctx);
     registerDataRoutes(app, ctx);
     registerFundingRoutes(app, ctx);
     registerBankRoutes(app, ctx);

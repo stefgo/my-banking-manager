@@ -1,12 +1,15 @@
 // Screens before the app: set up, sign in (with TOTP set-up), locked, way back in.
-// One password does it all: it signs in, opens a locked session and opens the locked database.
+// One password does it all: it signs in, opens a locked session and opens the locked database. A
+// passkey does the same without a code (plans/passkeys-prf.md); from outside the networks the server
+// allows the password from, only the passkey is offered.
 
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Check, KeyRound, Lock, LogOut, ShieldCheck } from "lucide-react";
+import { Check, FingerprintPattern, KeyRound, Lock, LogOut, ShieldCheck } from "lucide-react";
 import { routes, type Me } from "@mbm/shared";
 import { ApiFailure, call, errorText } from "../lib/api";
 import { MIN_PASSWORD, PASSWORD_HINT } from "../lib/accessForm";
-import { queryClient } from "../lib/queries";
+import { queryClient, useStatus } from "../lib/queries";
+import { passkeyErrorText, passkeysSupported, signInWithPasskey } from "../lib/passkey";
 import { codeProblem, fieldProps, focusFirstError, type FieldErrors } from "../lib/fields";
 import { Hint, Button } from "../components/common";
 import { CodeInput, Field } from "../components/form";
@@ -212,6 +215,9 @@ export function LoginScreen({ lockedAs, serverLocked = false }: { lockedAs?: Me;
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
     const name = lockedAs?.name ?? typedName;
+    const status = useStatus().data;
+    const passwordAllowed = status?.passwordAllowed ?? true;
+    const passkeyReady = passkeysSupported() && !!status?.passkeys;
 
     const restart = () => {
         setStep("password");
@@ -284,6 +290,22 @@ export function LoginScreen({ lockedAs, serverLocked = false }: { lockedAs?: Me;
             setError(errorText(err));
             if (step === "code") setCode("");
             else if (step === "password") setPw("");
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const passkeyLogin = async () => {
+        setError("");
+        setBusy(true);
+        try {
+            const r = await signInWithPasskey();
+            if (r.status === "ok") {
+                await signedIn(r.user);
+                restart();
+            }
+        } catch (err) {
+            setError(passkeyErrorText(err) ?? errorText(err));
         } finally {
             setBusy(false);
         }
@@ -366,7 +388,7 @@ export function LoginScreen({ lockedAs, serverLocked = false }: { lockedAs?: Me;
             "Gib den aktuellen Code aus deiner Authenticator-App ein."
         ) : lockedAs ? (
             <>
-                Angemeldet als <b>{lockedAs.name}</b>. Gib dein Passwort ein, um weiterzumachen.
+                Angemeldet als <b>{lockedAs.name}</b>. {passwordAllowed ? "Gib dein Passwort ein, um weiterzumachen." : "Entsperre mit deinem Passkey, um weiterzumachen."}
             </>
         ) : serverLocked ? (
             "Deine Daten sind verschlüsselt gespeichert. Melde dich an, um sie zu entsperren."
@@ -379,28 +401,50 @@ export function LoginScreen({ lockedAs, serverLocked = false }: { lockedAs?: Me;
 
     return (
         <Screen title={title} text={text} foot={foot}>
-            <form onSubmit={submit} noValidate>
-                {step === "password" ? (
-                    <>
-                        {nameInput}
-                        <Field id="lg-pw" label="Passwort" error={fieldErrors["lg-pw"]}>
-                            <input className="inp" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus={!!lockedAs} {...fieldProps("lg-pw", fieldErrors["lg-pw"])} />
-                        </Field>
-                    </>
-                ) : (
-                    <CodeInput value={code} onChange={setCode} error={fieldErrors.code} />
-                )}
-                <Button className="btn-primary btn-lg" type="submit" busy={busy} icon={locked ? Lock : undefined} iconSize={16}>
-                    {busy ? "Prüfe …" : locked ? "Entsperren" : step === "password" ? "Weiter" : "Anmelden"}
-                </Button>
-                {error && <Hint tone="bad">{error}</Hint>}
-            </form>
+            {step === "password" && passkeyReady && (
+                <>
+                    <Button className={`passkey-btn btn-lg ${passwordAllowed ? "" : "btn-primary"}`} busy={busy} icon={FingerprintPattern} iconSize={16} onClick={() => void passkeyLogin()}>
+                        {locked ? "Mit Passkey entsperren" : "Mit Passkey anmelden"}
+                    </Button>
+                    {passwordAllowed && <p className="lock-or faint small">oder mit Passwort</p>}
+                </>
+            )}
+            {step === "password" && !passwordAllowed && (
+                <>
+                    <Hint>
+                        {passkeyReady
+                            ? "Von außerhalb meldest du dich mit einem Passkey an."
+                            : passkeysSupported()
+                              ? "Von außerhalb geht die Anmeldung nur mit einem Passkey. Richte ihn im Heimnetz unter Einstellungen → Profil ein."
+                              : "Von außerhalb geht die Anmeldung nur mit einem Passkey. Dieser Browser kann keinen."}
+                    </Hint>
+                    {error && <Hint tone="bad">{error}</Hint>}
+                </>
+            )}
+            {(step !== "password" || passwordAllowed) && (
+                <form onSubmit={submit} noValidate>
+                    {step === "password" ? (
+                        <>
+                            {nameInput}
+                            <Field id="lg-pw" label="Passwort" error={fieldErrors["lg-pw"]}>
+                                <input className="inp" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus={!!lockedAs} {...fieldProps("lg-pw", fieldErrors["lg-pw"])} />
+                            </Field>
+                        </>
+                    ) : (
+                        <CodeInput value={code} onChange={setCode} error={fieldErrors.code} />
+                    )}
+                    <Button className="btn-primary btn-lg" type="submit" busy={busy} icon={locked ? Lock : undefined} iconSize={16}>
+                        {busy ? "Prüfe …" : locked ? "Entsperren" : step === "password" ? "Weiter" : "Anmelden"}
+                    </Button>
+                    {error && <Hint tone="bad">{error}</Hint>}
+                </form>
+            )}
             {step === "code" && (
                 <button type="button" className="link" onClick={restart}>
                     Zurück
                 </button>
             )}
-            {step === "password" && (
+            {step === "password" && passwordAllowed && (
                 <button type="button" className="link" onClick={() => { restart(); setStep("recover"); }}>
                     <Ic icon={KeyRound} size={14} />
                     Zugang wiederherstellen

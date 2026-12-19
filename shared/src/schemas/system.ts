@@ -19,6 +19,10 @@ export type ServerState = z.infer<typeof ServerState>;
 
 export const StatusResponse = z.object({
     state: ServerState,
+    /** Some user has a passkey: the sign-in shows "Mit Passkey anmelden". */
+    passkeys: z.boolean(),
+    /** Password, TOTP and recovery key are allowed for this connection (passwordNetworks). */
+    passwordAllowed: z.boolean(),
     version: z.string(),
     /** Build of the web client the server delivers (null without one); a window with another reloads. */
     webBuild: z.string().nullable(),
@@ -84,19 +88,125 @@ export const RecoverTotpRequest = z.object({
     password: z.string().min(1).max(1024),
 });
 
-export const NewRecoveryKeyRequest = z.object({ password: z.string().min(1), code: TotpCode.describe("Code of the signed-in user") });
+// ---------- Passkeys (plans/passkeys-prf.md) ----------
 
-/** Changing the own second factor: the password, and the current code or, without the phone, the recovery key. */
+const Base64Url = z.string().max(16_384).regex(/^[A-Za-z0-9_-]*$/, "base64url");
+const CredentialId = Base64Url.min(1).max(1024);
+/** The PRF output of a passkey: 32 bytes, base64url. */
+const Prf = Base64Url.length(43).describe("PRF output of the passkey, 32 bytes base64url");
+const ExtensionResults = z.record(z.string(), z.unknown()).default({});
+
+/** A WebAuthn sign-in (`PublicKeyCredential` with an assertion), its binary fields base64url. */
+export const PasskeyAssertion = z.object({
+    id: CredentialId,
+    rawId: CredentialId,
+    type: z.literal("public-key"),
+    response: z.object({
+        clientDataJSON: Base64Url,
+        authenticatorData: Base64Url,
+        signature: Base64Url,
+        userHandle: Base64Url.optional(),
+    }),
+    clientExtensionResults: ExtensionResults,
+    authenticatorAttachment: z.string().max(40).optional(),
+});
+export type PasskeyAssertion = z.infer<typeof PasskeyAssertion>;
+
+/** A WebAuthn registration (`PublicKeyCredential` with an attestation), its binary fields base64url. */
+export const PasskeyRegistration = z.object({
+    id: CredentialId,
+    rawId: CredentialId,
+    type: z.literal("public-key"),
+    response: z.object({
+        clientDataJSON: Base64Url,
+        attestationObject: Base64Url,
+        transports: z.array(z.string().max(40)).max(10).optional(),
+    }),
+    clientExtensionResults: ExtensionResults,
+    authenticatorAttachment: z.string().max(40).optional(),
+});
+export type PasskeyRegistration = z.infer<typeof PasskeyRegistration>;
+
+/** For `navigator.credentials.get()`: sign in or unlock with any passkey of this installation. */
+export const PasskeyLoginOptions = z.object({
+    challenge: Base64Url,
+    rpId: z.string(),
+    prfSalt: Base64Url.describe("Input of the PRF extension (eval.first)"),
+    timeout: z.number().int(),
+});
+export type PasskeyLoginOptions = z.infer<typeof PasskeyLoginOptions>;
+
+export const PasskeyLoginRequest = z.object({
+    assertion: PasskeyAssertion,
+    prf: Prf,
+    client: z.enum(["web", "macos"]).default("web"),
+    deviceName: z.string().trim().max(80).optional(),
+});
+
+/** Adding a passkey opens the database like a new password: password and code. */
+export const PasskeyRegisterOptionsRequest = z.object({ password: z.string().min(1).max(1024), code: TotpCode.describe("Code of the signed-in user") });
+
+/** For `navigator.credentials.create()` and the sign-in right after it, which brings the PRF output. */
+export const PasskeyRegisterOptions = z.object({
+    challenge: Base64Url.describe("For create()"),
+    proveChallenge: Base64Url.describe("For the get() right after it"),
+    rp: z.object({ id: z.string(), name: z.string() }),
+    user: z.object({ id: Base64Url, name: z.string(), displayName: z.string() }),
+    prfSalt: Base64Url,
+    excludeCredentials: z.array(CredentialId).describe("The user's passkeys: an authenticator that has one refuses"),
+    timeout: z.number().int(),
+});
+export type PasskeyRegisterOptions = z.infer<typeof PasskeyRegisterOptions>;
+
+export const AddPasskeyRequest = z.object({ name: Name, registration: PasskeyRegistration, assertion: PasskeyAssertion.describe("Answer to proveChallenge"), prf: Prf });
+
+export const Passkey = z.object({
+    id: Id,
+    name: z.string(),
+    createdAt: Timestamp,
+    lastUsedAt: Timestamp.nullable(),
+    /** Opens the user's bank logins; false after the password was set by someone else. */
+    userKey: z.boolean(),
+});
+export type Passkey = z.infer<typeof Passkey>;
+
+export const RenamePasskeyRequest = z.object({ name: Name });
+
+/** For confirming a step in a session with one of the own passkeys. */
+export const PasskeyChallenge = z.object({ challenge: Base64Url, rpId: z.string(), allowCredentials: z.array(CredentialId), timeout: z.number().int() });
+export type PasskeyChallenge = z.infer<typeof PasskeyChallenge>;
+
+/** A passkey of the signed-in user in place of code and/or password (answer to passkeyChallenge). */
+export const PasskeyProof = z.object({ passkey: PasskeyAssertion });
+const ConfirmPassword = z.string().min(1).max(1024);
+/** The current code from the authenticator app, or a passkey. */
+export const CodeProof = z.union([z.object({ code: TotpCode.describe("Code of the signed-in user") }), PasskeyProof]);
+/** The password, or a passkey. */
+export const PasswordProof = z.union([z.object({ password: ConfirmPassword.describe("Password of the signed-in user") }), PasskeyProof]);
+/** Password and code, or a passkey. */
+export const PasswordCodeProof = z.union([z.object({ password: ConfirmPassword, code: TotpCode }), PasskeyProof]);
+
+/** How the server sees this connection: for checking proxy and passwordNetworks. */
+export const Connection = z.object({
+    restricted: z.boolean().describe("passwordNetworks is set"),
+    internal: z.boolean().describe("Password, TOTP and recovery key are allowed from here"),
+    address: z.string().describe("The client address the server sees"),
+});
+
+export const NewRecoveryKeyRequest = PasswordCodeProof;
+
+/** Changing the own second factor: the password, and the current code or, without the phone, the recovery key; or a passkey. */
 export const StartTotpChangeRequest = z.union([
     z.object({ password: z.string().min(1).max(1024), code: TotpCode }),
     z.object({ password: z.string().min(1).max(1024), recoveryKey: RecoveryKey }),
+    PasskeyProof,
 ]);
 export const ConfirmTotpChangeRequest = z.object({ setupToken: z.string().min(1), code: TotpCode.describe("First code of the new secret") });
 
-/** Confirms a sensitive step with the signed-in user's current code from the authenticator app. */
-export const ConfirmCodeRequest = z.object({ code: TotpCode });
-/** Confirms a step with the signed-in user's password. */
-export const ConfirmPasswordRequest = z.object({ password: z.string().min(1).max(512) });
+/** Confirms a sensitive step with the signed-in user's current code from the authenticator app, or a passkey. */
+export const ConfirmCodeRequest = CodeProof;
+/** Confirms a step with the signed-in user's password, or a passkey. */
+export const ConfirmPasswordRequest = PasswordProof;
 export const RecoveryKeyResponse = z.object({ recoveryKey: z.string().describe("Shown once") });
 
 // ---------- Users and sign-in ----------
@@ -148,9 +258,9 @@ export const User = z.object({
 });
 export type User = z.infer<typeof User>;
 
-export const CreateUserRequest = z.object({ name: Name, password: Password, code: TotpCode.describe("Code of the signed-in user") });
+export const CreateUserRequest = z.object({ name: Name, password: Password }).and(CodeProof);
 export const ChangePasswordRequest = z.object({ current: z.string().min(1), next: Password, code: TotpCode.describe("Code of the signed-in user") });
-export const SetPasswordRequest = z.object({ password: Password, code: TotpCode.describe("Code of the signed-in user") });
+export const SetPasswordRequest = z.object({ password: Password }).and(CodeProof);
 
 export const Device = z.object({
     id: Id,
@@ -163,7 +273,7 @@ export const Device = z.object({
 });
 export type Device = z.infer<typeof Device>;
 
-export const CreateDeviceRequest = z.object({ name: Name, code: TotpCode.describe("Code of the signed-in user") });
+export const CreateDeviceRequest = z.object({ name: Name }).and(CodeProof);
 export const CreateDeviceResponse = z.object({ device: Device, token: z.string().describe("Shown once") });
 
 export const ActivityRefKind = z.enum(ACTIVITY_REF_KINDS);
@@ -215,6 +325,6 @@ export const ActivityQuery = z
 
 export const ActivitySettings = z.object({ retention: ActivityRetention });
 export type ActivitySettings = z.infer<typeof ActivitySettings>;
-export const SetActivitySettingsRequest = z.object({ retention: ActivityRetention, password: z.string().min(1) });
+export const SetActivitySettingsRequest = z.object({ retention: ActivityRetention }).and(PasswordProof);
 export const ActivityRetentionQuery = z.object({ months: z.coerce.number().int().positive().optional().describe("Without: for good") });
 export const ActivityRetentionPreview = z.object({ removed: z.number().int().describe("Entries a retention of this many months removes now") });

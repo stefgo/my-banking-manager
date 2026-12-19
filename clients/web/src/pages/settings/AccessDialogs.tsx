@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Check, KeyRound } from "lucide-react";
-import { routes } from "@mbm/shared";
+import { routes, type PasskeyAssertion } from "@mbm/shared";
 import { ApiFailure, call } from "../../lib/api";
 import { PASSWORD_HINT, passwordProblem, showSecretError } from "../../lib/accessForm";
 import { codeProblem, fieldProps, focusFirstError, type FieldErrors } from "../../lib/fields";
@@ -8,6 +8,7 @@ import { useAction } from "../../lib/queries";
 import { Button, Modal, ModalFooter } from "../../components/common";
 import { CodeInput, Field } from "../../components/form";
 import { QrCode } from "../../components/QrCode";
+import { PasskeyConfirmButton } from "../../components/PasskeyConfirm";
 
 const required = (value: string, message: string) => (value ? undefined : message);
 
@@ -84,6 +85,10 @@ function TotpProofForm({ onStarted, onClose }: { onStarted: (setup: TotpSetup) =
     const [recoveryKey, setRecoveryKey] = useState("");
     const [errors, setErrors] = useState<FieldErrors>({});
     const action = useAction();
+    const withPasskey = async (proof: { passkey: PasskeyAssertion }) => {
+        const r = await action.run(() => call(routes.startTotpChange, { body: proof }));
+        if (r) onStarted(r);
+    };
     const submit = async (e: React.FormEvent) => {
         e.preventDefault();
         const problems: FieldErrors = {
@@ -126,6 +131,7 @@ function TotpProofForm({ onStarted, onClose }: { onStarted: (setup: TotpSetup) =
                 <KeyRound size={14} aria-hidden="true" />
                 {withKey ? "Doch mit dem Code bestätigen" : "Telefon nicht zur Hand? Mit Wiederherstellungsschlüssel"}
             </button>
+            <PasskeyConfirmButton busy={action.pending} onProof={withPasskey} onError={(m) => setErrors({ "tc-pw": m })} label="Stattdessen mit Passkey bestätigen" />
             <ModalFooter>
                 <button type="button" className="btn btn-ghost" onClick={onClose}>Abbrechen</button>
                 <Button className="btn-primary" type="submit" busy={action.pending}>Weiter</Button>
@@ -180,28 +186,38 @@ export function ResetPasswordDialog({ user, onClose }: { user: { id: number; nam
     const [code, setCode] = useState("");
     const [errors, setErrors] = useState<FieldErrors>({});
     const action = useAction();
-    const submit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        const next: FieldErrors = { "sp-pw": passwordProblem(pw), "sp-code": codeProblem(code) };
-        setErrors(next);
-        if (focusFirstError(next)) return;
-        const r = await action.run(() => call(routes.setUserPassword, { params: { id: user.id }, body: { password: pw, code } }), {
+    const send = async (proof: { code: string } | { passkey: PasskeyAssertion }) => {
+        const r = await action.run(() => call(routes.setUserPassword, { params: { id: user.id }, body: { password: pw, ...proof } }), {
             topics: ["devices"],
             ok: "Passwort zurückgesetzt",
             onError: (err) => showSecretError(err, setErrors, { code: { id: "sp-code", clear: () => setCode("") } }),
         });
         if (r) onClose();
     };
+    const submit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        const next: FieldErrors = { "sp-pw": passwordProblem(pw), "sp-code": codeProblem(code) };
+        setErrors(next);
+        if (focusFirstError(next)) return;
+        await send({ code });
+    };
+    const withPasskey = async (proof: { passkey: PasskeyAssertion }) => {
+        const next: FieldErrors = { "sp-pw": passwordProblem(pw) };
+        setErrors(next);
+        if (focusFirstError(next)) return;
+        await send(proof);
+    };
     return (
         <Modal title={`Passwort von ${user.name} zurücksetzen`} onClose={onClose} narrow>
             <form className="form-grid" onSubmit={submit} noValidate>
                 <p className="muted">
-                    {user.name} wird überall abgemeldet und muss Anmeldename und PIN der eigenen Bankzugänge neu eingeben. Konten und Umsätze bleiben.
+                    {user.name} wird überall abgemeldet und muss Anmeldename und PIN der eigenen Bankzugänge neu eingeben. Die Passkeys von {user.name} werden entfernt. Konten und Umsätze bleiben.
                 </p>
                 <Field id="sp-pw" label="Neues Passwort" error={errors["sp-pw"]} hint={PASSWORD_HINT}>
                     <input className="inp" type="password" autoComplete="new-password" autoFocus value={pw} onChange={(e) => setPw(e.target.value)} {...fieldProps("sp-pw", errors["sp-pw"], true)} />
                 </Field>
                 <CodeInput id="sp-code" label="Dein Code aus der Authenticator-App" value={code} onChange={setCode} error={errors["sp-code"]} autoFocus={false} />
+                <PasskeyConfirmButton busy={action.pending} onProof={withPasskey} onError={(m) => setErrors({ "sp-code": m })} label="Mit Passkey statt Code bestätigen" />
                 <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={onClose}>Abbrechen</button>
                     <Button className="btn-danger" type="submit" busy={action.pending}>Zurücksetzen</Button>

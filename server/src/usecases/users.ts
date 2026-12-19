@@ -3,6 +3,7 @@
 
 import { hashToken } from "../crypto/secrets.js";
 import type { Change } from "../services/change.js";
+import { deleteUserPasskeys } from "../services/passkeys.js";
 import { attachUserKey } from "../services/userkey.js";
 import { createDevice as insertDevice, requireUser, revokeDevice as revoke, revokeUserDevices, setTotp } from "../services/users.js";
 
@@ -19,8 +20,11 @@ export function resetTotp(c: Change, userId: number): void {
     const user = requireUser(c.db, userId);
     setTotp(c.db, user.id, null, null);
     for (const id of revokeUserDevices(c.db, user.id)) c.signOutDevice(id);
+    // A passkey replaces password and code: whoever lost the second factor may have lost it with it.
+    // Its slots in the keystore went before this change (Vault.removeUserPasskeys)
+    deleteUserPasskeys(c.db, user.id);
     c.log("totp_reset", user.name);
-    c.touch("users", "devices");
+    c.touch("users", "devices", "passkeys");
 }
 
 /** A device of the signed-in user; it gets the user key of the session that creates it, if any. */

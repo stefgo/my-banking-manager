@@ -2,9 +2,15 @@
 // Kept in memory only; nothing goes to browser storage.
 
 import { useSyncExternalStore } from "react";
-import type { AccountScope, ConnectorRecurrence, OrderSnapshot, TransferExecution } from "@mbm/shared";
+import type { AccountScope, ConnectorRecurrence, OrderSnapshot, PasskeyAssertion, TransferExecution } from "@mbm/shared";
 import type { InfoTarget } from "./info";
 import { pruneViews, type AllNodes, type TxViewKey } from "./search";
+
+/** A passkey in place of code or password (answer to passkeyChallenge). */
+export type PasskeyProofBody = { passkey: PasskeyAssertion };
+
+/** Omit for each member of a union on its own, so `secret` and `run` stay paired. */
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 export type Dialog =
     /** The origin of payments of an account (plans/herkunft-zuordner.md). */
@@ -41,19 +47,21 @@ export type Dialog =
     | { kind: "forecast"; scope: AccountScope }
     | { kind: "info"; target: InfoTarget; id: number }
     /**
-     * A step confirmed with the code from the authenticator app or the password: `run` gets the
-     * entry. A failure shows at the field and the dialog stays open; `onDone` runs once it worked.
+     * A step confirmed with the code from the authenticator app or the password, or a passkey in
+     * place of either: `run` gets the proof as the request body takes it. A failure shows at the
+     * field and the dialog stays open; `onDone` runs once it worked.
      */
-    | {
+    | ({
           kind: "confirmSecret";
-          secret: "code" | "password";
           title: string;
           text: string;
           confirm: string;
           danger?: boolean;
-          run: (secret: string) => Promise<unknown>;
           onDone?: () => void;
-      }
+      } & (
+          | { secret: "code"; run: (proof: { code: string } | PasskeyProofBody) => Promise<unknown> }
+          | { secret: "password"; run: (proof: { password: string } | PasskeyProofBody) => Promise<unknown> }
+      ))
     | {
           kind: "confirm";
           title: string;
@@ -344,7 +352,9 @@ export const ui = {
     confirm(opts: Omit<Extract<Dialog, { kind: "confirm" }>, "kind">) {
         set({ dialog: { kind: "confirm", ...opts } });
     },
-    confirmSecret(opts: Omit<Extract<Dialog, { kind: "confirmSecret" }>, "kind">) {
-        set({ dialog: { kind: "confirmSecret", ...opts } });
+    confirmSecret(opts: ConfirmSecretOptions) {
+        set({ dialog: { kind: "confirmSecret", ...opts } as Dialog });
     },
 };
+
+export type ConfirmSecretOptions = DistributiveOmit<Extract<Dialog, { kind: "confirmSecret" }>, "kind">;

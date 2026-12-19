@@ -28,8 +28,8 @@ function Retention() {
                 (preview.removed ? ` ${plural(preview.removed, "älterer Eintrag wird", "ältere Einträge werden")} sofort gelöscht. Das lässt sich nicht rückgängig machen.` : ""),
             confirm: preview.removed ? "Ändern und löschen" : "Ändern",
             danger: preview.removed > 0,
-            run: async (password) => {
-                await call(routes.setActivitySettings, { body: { retention: next, password } });
+            run: async (proof) => {
+                await call(routes.setActivitySettings, { body: { retention: next, ...proof } });
                 invalidate("activity");
             },
             onDone: () => ui.toast("Aufbewahrung geändert"),

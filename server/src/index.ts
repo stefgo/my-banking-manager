@@ -23,6 +23,10 @@ const { app } = await buildApp(config, vault, logger);
 
 await app.listen({ host: config.host, port: config.port });
 logger.info(`My Banking Manager on port ${config.port}, ${vault.state() === "setup" ? "not set up yet" : vault.state()}`);
+// Behind a proxy without trustProxy every request comes from the proxy's address and would count as internal
+if (config.passwordNetworks.length && config.trustProxy === false) {
+    logger.warn("passwordNetworks is set, trustProxy is not: behind a reverse proxy every request counts as coming from its address. Set trustProxy (MBM_TRUST_PROXY) to the proxy's address.");
+}
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
     process.on(signal, async () => {

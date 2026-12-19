@@ -1,12 +1,12 @@
 // Holds what exists only while the server is unlocked: the open database, the data key and the
-// field key. A user's password opens it; there is no separate passphrase.
+// field key. A user's password or passkey opens it; there is no separate passphrase.
 
 import { chmodSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import type { FastifyBaseLogger as Logger } from "fastify";
 import type { ServerState } from "@mbm/shared";
 import type { Config } from "./config.js";
-import { KeyStore, NameTakenError, STRONG_KDF, WrongSecretError, type KdfParams, type UserRef } from "./crypto/keystore.js";
+import { KeyStore, NameTakenError, STRONG_KDF, WrongSecretError, type KdfParams, type PasskeyInfo, type UserRef } from "./crypto/keystore.js";
 import { FieldCipher } from "./crypto/secrets.js";
 import { migrate, openDatabase, type Db } from "./db/database.js";
 import { seedDefaults, type SeedOptions } from "./db/seed.js";
@@ -192,9 +192,18 @@ export class Vault {
      * right password without the second factor leaves it locked.
      */
     attempt<T>(who: UserRef, password: string, fn: (a: Attempt) => { keep: boolean; value: T }): Promise<T> {
+        return this.attemptWith(() => this.keystore.unlockWithPassword(who, password), fn);
+    }
+
+    /** Like `attempt`, with a passkey's PRF output (its signature is checked before). */
+    attemptWithPasskey<T>(credentialId: string, prf: Buffer, fn: (a: Attempt) => { keep: boolean; value: T }): Promise<T> {
+        return this.attemptWith(async () => this.keystore.unlockWithPasskey(credentialId, prf), fn);
+    }
+
+    private attemptWith<T>(unwrap: () => Promise<{ dataKey: Buffer; userId: number }>, fn: (a: Attempt) => { keep: boolean; value: T }): Promise<T> {
         return this.exclusive(async () => {
             if (!this.keystore.exists()) throw new AppError("conflict", "not_set_up", "MBM ist noch nicht eingerichtet.");
-            const { dataKey, userId } = await this.keystore.unlockWithPassword(who, password);
+            const { dataKey, userId } = await unwrap();
             if (this.opened) {
                 dataKey.fill(0);
                 return fn({ db: this.opened.db, fields: this.opened.cipher, userId, wasLocked: false }).value;
@@ -275,6 +284,8 @@ export class Vault {
                 const user = findUser(opened.db);
                 if (!user) throw new AppError("not_found", "not_found", "Diesen Benutzer gibt es nicht.");
                 await Vault.withKeyCopy(opened.dataKey, (key) => this.keystore.setUser(key, user.id, user.name, password));
+                // Whoever lost the password starts over: the passkeys go as well (plans/passkeys-prf.md)
+                this.keystore.removeUserPasskeys(user.id);
                 then?.(opened.db, user);
                 if (fresh) {
                     this.opened = fresh;
@@ -297,12 +308,13 @@ export class Vault {
      */
     setUserPassword<U extends { id: number; name: string }>(
         password: string,
-        steps: { user: (db: Db) => U; then?: (db: Db, user: U) => void; undo?: (db: Db, user: U) => void },
+        steps: { user: (db: Db) => U; then?: (db: Db, user: U) => void; undo?: (db: Db, user: U) => void; dropPasskeys?: boolean },
     ): Promise<U> {
         return this.write(async (o) => {
             const user = steps.user(o.db);
             try {
                 await Vault.withKeyCopy(o.dataKey, (key) => this.keystore.setUser(key, user.id, user.name, password));
+                if (steps.dropPasskeys) this.keystore.removeUserPasskeys(user.id);
             } catch (err) {
                 steps.undo?.(o.db, user);
                 if (err instanceof NameTakenError) throw conflict(`Es gibt schon einen Benutzer „${user.name}“.`, "name_taken");
@@ -319,6 +331,69 @@ export class Vault {
             this.keystore.removeUser(userId);
             then?.(o.db);
         });
+    }
+
+    // ---------- Passkeys ----------
+
+    hasPasskeys(): boolean {
+        return this.keystore.hasPasskeys();
+    }
+
+    /** The public part of a passkey's slot, also while locked; null for an unknown one. */
+    passkey(credentialId: string): PasskeyInfo | null {
+        return this.keystore.passkey(credentialId);
+    }
+
+    passkeyIds(userId: number): string[] {
+        return this.keystore.passkeyIds(userId);
+    }
+
+    /** The PRF input of the installation (while locked a stand-in, if there are no passkeys). */
+    prfSalt(): string {
+        return this.keystore.prfSalt();
+    }
+
+    userHandle(userId: number): string {
+        return this.keystore.userHandle(userId);
+    }
+
+    /** The PRF input, created before the first passkey; needs the open server. */
+    ensurePrfSalt(): Promise<string> {
+        return this.write(async () => this.keystore.ensurePrfSalt());
+    }
+
+    /**
+     * A new slot for a passkey; `then` writes its row. If that fails, the slot goes again, so a
+     * passkey never opens the database without the user seeing it.
+     */
+    addPasskey<T>(info: PasskeyInfo, prf: Buffer, then: (db: Db) => T): Promise<T> {
+        return this.write(async (o) => {
+            await Vault.withKeyCopy(o.dataKey, async (key) => this.keystore.addPasskey(key, info, prf));
+            try {
+                return then(o.db);
+            } catch (err) {
+                this.keystore.removePasskeys([info.credentialId]);
+                throw err;
+            }
+        });
+    }
+
+    /** The slots go first: a removed passkey must never open the database again. */
+    removePasskeys(credentialIds: readonly string[], then?: (db: Db) => void): Promise<void> {
+        return this.write(async (o) => {
+            this.keystore.removePasskeys(credentialIds);
+            then?.(o.db);
+        });
+    }
+
+    /** All passkey slots of a user, before their rows go (the slots first, as in `removePasskeys`). */
+    removeUserPasskeys(userId: number): Promise<void> {
+        return this.write(async () => this.keystore.removeUserPasskeys(userId));
+    }
+
+    /** A slot without its row (the passkey was removed meanwhile): it goes, also while locked. */
+    dropPasskeySlot(credentialId: string): Promise<void> {
+        return this.exclusive(async () => this.keystore.removePasskeys([credentialId]));
     }
 
     /** Returns the new recovery key; `then` runs on the database right after. */

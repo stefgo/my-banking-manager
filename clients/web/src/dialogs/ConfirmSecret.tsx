@@ -2,27 +2,28 @@ import { useState } from "react";
 import { KeyRound, ShieldCheck } from "lucide-react";
 import { errorText } from "../lib/api";
 import { codeProblem, fieldProps } from "../lib/fields";
-import { ui, type Dialog } from "../lib/ui";
+import { ui, type ConfirmSecretOptions } from "../lib/ui";
 import { Button, Modal, ModalFooter } from "../components/common";
 import { CodeInput, Field } from "../components/form";
+import { PasskeyConfirmButton } from "../components/PasskeyConfirm";
 
-type Props = Omit<Extract<Dialog, { kind: "confirmSecret" }>, "kind">;
+type Props = ConfirmSecretOptions;
 
 /**
- * Confirms a step with the code from the authenticator app or the password. A wrong entry shows
- * at the field and the dialog stays open; the fifth wrong one signs the session out (server).
+ * Confirms a step with the code from the authenticator app or the password, or with a passkey in
+ * place of either. A wrong entry shows at the field and the dialog stays open; the fifth wrong one
+ * signs the session out (server).
  */
-export function ConfirmSecretDialog({ secret, title, text, confirm, danger, run, onDone }: Props) {
+export function ConfirmSecretDialog(props: Props) {
+    const { secret, title, text, confirm, danger, onDone } = props;
+    const run = props.run as (proof: object) => Promise<unknown>;
     const [value, setValue] = useState("");
     const [error, setError] = useState<string | undefined>();
     const [busy, setBusy] = useState(false);
-    const submit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        const problem = secret === "code" ? codeProblem(value) : value ? undefined : "Bitte das Passwort eingeben.";
-        if (problem) return setError(problem);
+    const finish = async (proof: object) => {
         setBusy(true);
         try {
-            await run(value);
+            await run(proof);
             ui.close();
             onDone?.();
         } catch (err) {
@@ -31,6 +32,12 @@ export function ConfirmSecretDialog({ secret, title, text, confirm, danger, run,
         } finally {
             setBusy(false);
         }
+    };
+    const submit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        const problem = secret === "code" ? codeProblem(value) : value ? undefined : "Bitte das Passwort eingeben.";
+        if (problem) return setError(problem);
+        await finish(secret === "code" ? { code: value } : { password: value });
     };
     return (
         <Modal title={title} onClose={() => ui.close()} narrow>
@@ -51,6 +58,7 @@ export function ConfirmSecretDialog({ secret, title, text, confirm, danger, run,
                         />
                     </Field>
                 )}
+                <PasskeyConfirmButton busy={busy} onProof={(proof) => finish(proof)} onError={setError} />
                 <ModalFooter>
                     <button type="button" className="btn btn-ghost" onClick={() => ui.close()}>Abbrechen</button>
                     <Button className={danger ? "btn-danger" : "btn-primary"} type="submit" busy={busy} icon={secret === "code" ? ShieldCheck : KeyRound}>

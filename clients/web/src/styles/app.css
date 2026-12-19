@@ -1241,6 +1241,8 @@ a.mini { text-decoration: none; }
 .lock-card { width: min(400px, 100%); display: grid; justify-items: center; text-align: center; gap: 14px; }
 .lock-card h2 { font-size: var(--fs-7); font-weight: 600; letter-spacing: -0.02em; margin-top: 8px; }
 .lock-card form { display: grid; gap: 10px; width: 100%; margin-top: 8px; }
+.lock-card .passkey-btn { width: 100%; justify-content: center; margin-top: 8px; }
+.lock-card .lock-or { margin-bottom: -10px; }
 .toasts { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 16px); transform: translateX(-50%); z-index: 99; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
 .toast { display: flex; align-items: center; gap: 10px; max-width: min(440px, calc(100vw - 32px)); padding: 10px 14px; border-radius: var(--r-md); background: var(--surface-3); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: var(--fs-4); animation: pop 0.2s cubic-bezier(.2,.8,.2,1); }
 .toast { pointer-events: auto; padding-right: 6px; }
