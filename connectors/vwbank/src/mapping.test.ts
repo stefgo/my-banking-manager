@@ -2,9 +2,9 @@ import { ConnectorAccount, ConnectorBalance, ConnectorTransaction } from "@mbm/s
 import { describe, expect, it } from "vitest";
 import { berlinDay, berlinMidnight } from "./berlin.js";
 import { VwBankError } from "./http.js";
-import { connectorAccount, connectorBalance, connectorTransaction, connectorTransactions, decimalToCents, noteText, ownerNames } from "./mapping.js";
+import { connectorAccount, connectorBalance, connectorTransaction, connectorTransactions, decimalToCents, futureBookings, NO_FUTURE, noteText, ownerNames } from "./mapping.js";
 import type { VwCashflow } from "./schemas.js";
-import { callMoneyAccount, savingAccount } from "./testing/index.js";
+import { callMoneyAccount, fakeBooking, savingAccount } from "./testing/index.js";
 
 describe("days in Berlin", () => {
     it.each([
@@ -161,5 +161,35 @@ describe("bookings", () => {
 
     it("leave out what lies before the start", () => {
         expect(connectorTransactions(callMoneyAccount().cashflow, "EUR", "2026-12-01").map((t) => t.bookingDate)).toEqual(["2026-12-01", "2026-12-02"]);
+    });
+});
+
+describe("bookings dated after today", () => {
+    // An instant credit on Saturday 2026-12-19, dated Monday: in the balance at once (probe 2026-12-19)
+    const account = { ...callMoneyAccount().account, Balance: "5112.34" };
+    const credit = fakeBooking({ PostingDate: "2026-12-20T23:00:00.0000000Z", ValueDate: "2026-12-18T23:00:00.0000000Z", CreditAmount: "100.00", TransactionTypeDescription: "Gutschrift Echtzeit" });
+    const answer = (list: VwCashflow[], end: string) => ({ StartBalance: "", EndBalance: end, CashflowList: list });
+
+    it("come as pending with their sum where the balance holds them", () => {
+        const f = futureBookings(answer([credit], "5112.34"), account, "2026-12-19");
+        expect(f.sum).toBe(10000);
+        expect(f.transactions.map((t) => [t.bookingDate, t.valueDate, t.amount, t.status])).toEqual([["2026-12-21", "2026-12-19", 10000, "pending"]]);
+    });
+
+    it("stay out where the balance does not hold them, or none lies after today", () => {
+        expect(futureBookings(answer([credit], "5212.34"), account, "2026-12-19")).toBe(NO_FUTURE);
+        expect(futureBookings(answer([credit], ""), account, "2026-12-19")).toBe(NO_FUTURE);
+        expect(futureBookings(answer([credit], "5112.34"), account, "2026-12-21")).toBe(NO_FUTURE);
+        expect(futureBookings(answer([], ""), account, "2026-12-19")).toBe(NO_FUTURE);
+    });
+
+    it("are taken out of the booked balance and named as pending", () => {
+        const f = futureBookings(answer([credit], "5112.34"), account, "2026-12-19");
+        expect(connectorBalance(account, "2026-12-19", f)).toMatchObject({ booked: 501234, pending: 10000 });
+        expect(connectorBalance(account, "2026-12-19")).toMatchObject({ booked: 511234, pending: null });
+    });
+
+    it("leave out of a period what lies after its end", () => {
+        expect(connectorTransactions([credit], "EUR", "2026-12-01", "2026-12-19")).toEqual([]);
     });
 });

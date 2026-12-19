@@ -21,6 +21,8 @@ export interface FakeVwOptions {
     accounts?: FakeVwAccount[];
     /** HTTP status for a wrong password (default 401). */
     refusedStatus?: number;
+    /** The bank's today (default 2026-12-16). */
+    today?: string;
 }
 
 export interface RecordedCall {
@@ -42,7 +44,7 @@ const NO_ACCOUNT = { Iban: "", Bic: "", AccountNumber: "", BankCode: "", Account
 const note = (id: number, type: "Standard" | "EndToEndReference", text: string) => ({ Id: String(id), Type: type, Text: text, TypeDescription: type === "Standard" ? "" : "End-to-End-Referenz" });
 
 /** A booking in the form of the bank: days as UTC instants with seven decimals, the other side empty. */
-const booking = (b: Partial<VwCashflow> & Pick<VwCashflow, "PostingDate">): VwCashflow => ({
+export const fakeBooking = (b: Partial<VwCashflow> & Pick<VwCashflow, "PostingDate">): VwCashflow => ({
     Id: "1",
     DocumentNumber: "1",
     ValueDate: b.PostingDate,
@@ -79,13 +81,13 @@ const account = (a: Partial<VwAccount> & Pick<VwAccount, "Category" | "AccountNu
 export const callMoneyAccount = (): FakeVwAccount => ({
     account: account({ Category: "CallMoneyAccount", AccountNumber: "0001234567", Iban: "DE02120300000000202051", ProductName: "Tagesgeld Plus", Balance: "5012.34" }),
     cashflow: [
-        booking({
+        fakeBooking({
             PostingDate: "2026-11-30T23:00:00.0000000Z",
             CreditAmount: "12.34",
             TransactionTypeDescription: "Habenzinsen",
             PaymentNotes: [note(1, "Standard", "Zinsen November")],
         }),
-        booking({
+        fakeBooking({
             PostingDate: "2026-07-14T22:00:00.0000000Z",
             CreditAmount: "1000.00",
             TransactionTypeDescription: "Gutschrift Echtzeit",
@@ -93,7 +95,7 @@ export const callMoneyAccount = (): FakeVwAccount => ({
             PaymentNotes: [note(2, "Standard", "Sparen"), note(3, "EndToEndReference", "E2E-SPAREN-07")],
             PaymentMethod: "Sepa",
         }),
-        booking({
+        fakeBooking({
             PostingDate: "2026-12-01T23:00:00.0000000Z",
             DebitAmount: "250.5",
             TransactionTypeDescription: "Belastung",
@@ -122,6 +124,7 @@ export function fakeVwBank(o: FakeVwOptions = {}) {
     const userName = o.userName ?? FAKE_USER;
     const password = o.password ?? FAKE_PASSWORD;
     const accounts = o.accounts ?? [callMoneyAccount(), savingAccount()];
+    const today = o.today ?? "2026-12-16";
     const calls: RecordedCall[] = [];
     const logins = new Map<string, { state: ApprovalState; token: string }>(); // request key → login
     const sessions = new Set<string>(); // session tokens
@@ -204,17 +207,22 @@ export function fakeVwBank(o: FakeVwOptions = {}) {
                 const from = dayOf(body?.dateFrom);
                 const to = dayOf(body?.dateTo);
                 if (!account || !from || !to) return json(400, { Message: "Bad request" });
-                const list = account.cashflow.filter((t) => {
-                    const d = berlinDay(t.PostingDate) ?? "";
-                    return d >= from && d <= to;
-                });
+                const dayOfBooking = (t: VwCashflow) => berlinDay(t.PostingDate) ?? "";
+                const list = account.cashflow.filter((t) => dayOfBooking(t) >= from && dayOfBooking(t) <= to);
+                // As the probe of 2026-12-19 found: the balance of the list holds the bookings dated
+                // after today; the end balance is the one at the end of the period; a period without
+                // bookings has no start and end balance; the flag names bookings after today in the answer.
+                const cents = (v: unknown) => Math.round(Number(v || 0) * 100);
+                const sum = (ts: VwCashflow[]) => ts.reduce((s, t) => s + cents(t.CreditAmount) - cents(t.DebitAmount), 0);
+                const end = cents(account.account.Balance) - sum(account.cashflow.filter((t) => dayOfBooking(t) > to));
+                const decimal = (c: number) => (c / 100).toFixed(2);
                 return json(200, {
                     Status: "Success",
-                    DateToday: "2026-12-15T23:00:00.0000000Z",
+                    DateToday: `${today}T00:00:00`,
                     BalanceCurrency: "EUR",
-                    StartBalance: "0.00",
-                    EndBalance: account.account.Balance,
-                    HasFuturePostingItems: false,
+                    StartBalance: list.length ? decimal(end - sum(list)) : "",
+                    EndBalance: list.length ? decimal(end) : "",
+                    HasFuturePostingItems: list.some((t) => dayOfBooking(t) > today),
                     CashflowList: list.map((t, i) => ({ ...t, Id: String(i + 1) })),
                 });
             }

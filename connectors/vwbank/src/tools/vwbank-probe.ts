@@ -3,7 +3,9 @@
 // signs out. Shows only the form of the answers (fields, kinds, lengths; values only for codes such
 // as Category or PaymentNotes[].Type) and whether the connector can read them. Of the sign-in and of
 // every refused answer it shows header names, cookie names with their scope and the form of the body
-// (diagnose.ts). Writes nothing to disk; user name and password are asked for and held in memory only.
+// (diagnose.ts). Per account it also asks for periods into the future and shows how far ahead the
+// bank's bookings lie and which balance holds them (plans/vwbank-kuenftige-buchungen.md, Schritt 0).
+// Writes nothing to disk; user name and password are asked for and held in memory only.
 //
 //   npm run vwbank-probe
 //
@@ -133,6 +135,73 @@ function analyse(answer: Cashflow, currency: string, from: string): void {
     }
 }
 
+/** Days from today on, in Berlin: 0 today, 1 tomorrow, -1 yesterday. */
+const fromToday = (day: string) => -daysAgo(day);
+const daysAhead = (n: number) => berlinDay(new Date(Date.now() + n * 86_400_000).toISOString())!;
+
+/** A day the bank sent, relative to today ("+2", "0", "-1"), with its time of day; never the date itself. */
+function relativeDay(value: unknown): string {
+    if (value === undefined) return "absent";
+    if (typeof value !== "string") return typeof value;
+    const day = berlinDay(value);
+    if (!day) return value === "" ? "empty" : "not a date";
+    const n = fromToday(day);
+    return `${n > 0 ? "+" : ""}${n} (${/T.*$/.exec(value)?.[0] ?? "no time"})`;
+}
+
+const flagOf = (v: unknown): string => (typeof v === "boolean" ? String(v) : v === undefined ? "absent" : typeof v);
+const yesNo = (a: number | null, b: number | null): string => (a === null || b === null ? "not readable" : a === b ? "yes" : "no");
+const centsOf = (t: { CreditAmount?: unknown; DebitAmount?: unknown }) => (decimalToCents((t.CreditAmount ?? null) as string | null) ?? 0) - (decimalToCents((t.DebitAmount ?? null) as string | null) ?? 0);
+
+function counted(values: string[]): string {
+    const m = new Map<string, number>();
+    for (const v of values) m.set(v, (m.get(v) ?? 0) + 1);
+    return [...m].map(([k, n]) => `${k} ×${n}`).join(", ") || "–";
+}
+
+/**
+ * What the bank holds after today (plans/vwbank-kuenftige-buchungen.md, Schritt 0): whether it takes
+ * a period into the future, how far ahead its bookings lie, and which of its balances holds them.
+ * Only flags, counts, days relative to today and yes/no; no amount, no name, no date.
+ */
+async function future(http: BankHttp, a: VwAccount, upToToday: Cashflow): Promise<void> {
+    console.log("\n  Future bookings");
+    console.log(`  Up to today: HasFuturePostingItems ${flagOf(upToToday.HasFuturePostingItems)}, DateToday ${relativeDay(upToToday.DateToday)}`);
+    const todayList = upToToday.CashflowList.filter((t) => berlinDay(t.PostingDate) === today());
+    console.log(`  Up to today: bookings dated today ${todayList.length}, dated after today ${upToToday.CashflowList.filter((t) => (berlinDay(t.PostingDate) ?? "") > today()).length}`);
+    const balance = decimalToCents(a.Balance ?? null);
+    const endToday = decimalToCents(upToToday.EndBalance ?? null);
+    console.log(`  Balance (account list) = EndBalance up to today: ${yesNo(balance, endToday)}`);
+    for (const ahead of [7, 30, 365]) {
+        console.log(`\n  From today to today +${ahead}`);
+        const answer = await cashflow(http, a.AccountNumber, today(), daysAhead(ahead));
+        if (!answer) continue;
+        const list = answer.CashflowList;
+        const later = list.filter((t) => (berlinDay(t.PostingDate) ?? "") > today());
+        const sumLater = later.reduce((s, t) => s + centsOf(t), 0);
+        const start = decimalToCents(answer.StartBalance ?? null);
+        const end = decimalToCents(answer.EndBalance ?? null);
+        console.log(`    taken: ${list.length} bookings, ${list.length - later.length} dated today, ${later.length} dated after today`);
+        console.log(`    HasFuturePostingItems ${flagOf(answer.HasFuturePostingItems)}, DateToday ${relativeDay(answer.DateToday)}`);
+        if (later.length) {
+            console.log(`    PostingDate of those after today: ${counted(later.map((t) => relativeDay(t.PostingDate)))}`);
+            console.log(`    ValueDate of those after today:   ${counted(later.map((t) => relativeDay(t.ValueDate)))}`);
+            console.log(`    Side: ${counted(later.map((t) => (centsOf(t) > 0 ? "credit" : centsOf(t) < 0 ? "debit" : "none")))}`);
+            console.log(`    Kind: ${counted(later.map((t) => (typeof t.TransactionTypeDescription === "string" && t.TransactionTypeDescription.length <= 40 ? t.TransactionTypeDescription : "(long or absent)")))}`);
+        }
+        console.log(`    StartBalance + bookings = EndBalance: ${start === null || end === null ? "not readable" : yesNo(start + list.reduce((s, t) => s + centsOf(t), 0), end)}`);
+        console.log(`    Balance = EndBalance of this period: ${yesNo(balance, end)}`);
+        console.log(`    Balance = EndBalance up to today + bookings after today: ${endToday === null ? "not readable" : yesNo(balance, endToday + sumLater)}`);
+        console.log(`    EndBalance up to today = EndBalance of this period − bookings after today: ${end === null ? "not readable" : yesNo(endToday, end - sumLater)}`);
+        try {
+            connectorTransactions(list, connectorAccount(a).currency, today());
+            console.log("    Connector reads them: yes");
+        } catch (e) {
+            console.log(`    Connector cannot read them: ${describe(e)}`);
+        }
+    }
+}
+
 async function probe(): Promise<void> {
     console.log("VW Bank probe: shows only the form of the answers. Check the output before passing it on.\n");
     const { userName, password } = await credentials();
@@ -192,6 +261,7 @@ async function probe(): Promise<void> {
             if (!answer) continue;
             console.log(`  ${windowDays} days: ${answer.CashflowList.length} bookings`);
             analyse(answer, currency, from);
+            await future(http, a, answer);
         }
     } finally {
         if (open) console.log(`\nSigned out: ${(await logout(http)) ? "yes" : "no (the session ends at the bank on its own)"}`);

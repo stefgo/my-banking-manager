@@ -3,8 +3,8 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createEmbeddedConnector } from "@mbm/connector-vwbank/embedded";
-import { FAKE_PASSWORD, FAKE_USER, fakeVwBank, type FakeVwBank } from "@mbm/connector-vwbank/testing";
-import type { BankConnection, BankLogin, OfferedAccount, SyncRun } from "@mbm/shared";
+import { FAKE_PASSWORD, FAKE_USER, fakeBooking, fakeVwBank, type FakeVwBank } from "@mbm/connector-vwbank/testing";
+import type { Account, BankConnection, BankLogin, OfferedAccount, SyncRun } from "@mbm/shared";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
 type Api = Awaited<ReturnType<typeof setUpSignedIn>>["api"];
@@ -15,12 +15,15 @@ const login = { userName: FAKE_USER, password: FAKE_PASSWORD };
 let t: TestApp;
 let vw: FakeVwBank;
 let api: Api;
+/** The connector's clock. */
+let now = NOW;
 
 beforeEach(async () => {
+    now = NOW;
     vw = fakeVwBank();
     t = await createTestApp(
         { connectors: { vwbank: { embedded: true } }, bankPollMs: 50 },
-        { loadEmbeddedConnectors: { vwbank: () => createEmbeddedConnector({}, { fetch: vw.fetch, now: () => NOW, pollMs: 0 }) } },
+        { loadEmbeddedConnectors: { vwbank: () => createEmbeddedConnector({}, { fetch: vw.fetch, now: () => now, pollMs: 0 }) } },
     );
     ({ api } = await setUpSignedIn(t));
 });
@@ -145,6 +148,45 @@ describe("web access", () => {
         // Again: the same bookings are not taken over twice
         const [again] = await sync();
         expect(again).toMatchObject({ status: "done", newTransactions: 0 });
+    });
+
+    it("takes a booking dated after today as pending, without counting it twice, and as booked on its day", async () => {
+        const id = await access();
+        const [tagesgeld] = await takeOverAll(id);
+        await sync();
+        // Saturday: an instant credit, in the balance at once, dated Monday (plans/vwbank-kuenftige-buchungen.md)
+        now = Date.parse("2026-12-19T12:00:00Z");
+        const account = vw.accounts[0]!;
+        account.account.Balance = "5112.34";
+        account.account.DateOfAccountBalance = "2026-12-18T23:00:00.0000000Z";
+        account.cashflow.push(
+            fakeBooking({
+                PostingDate: "2026-12-20T23:00:00.0000000Z",
+                ValueDate: "2026-12-18T23:00:00.0000000Z",
+                CreditAmount: "100.00",
+                TransactionTypeDescription: "Gutschrift Echtzeit",
+                ReferenceAccount: { Iban: "DE89370400440532013000", Bic: "COBADEFFXXX", AccountNumber: "", BankCode: "", AccountHolder: "Alex Beispiel" },
+                PaymentMethod: "Sepa",
+            }),
+        );
+        const db = t.vault.database;
+        const credit = () => db.prepare("SELECT id, status FROM transactions_full WHERE account_id = ? AND amount = 10000 AND deleted_at IS NULL").all(tagesgeld) as { id: number; status: string }[];
+        const shown = async () => (await api<Account[]>("GET", "/api/accounts")).body.find((a) => a.id === tagesgeld)!;
+        const point = () => db.prepare("SELECT day, amount FROM balance_points WHERE account_id = ? ORDER BY fetched_at DESC, day DESC LIMIT 1").get(tagesgeld);
+
+        expect((await sync())[0]).toMatchObject({ status: "done" });
+        const [pending] = credit();
+        expect(pending).toMatchObject({ status: "pending" });
+        expect(point()).toEqual({ day: "2026-12-19", amount: 501_234 });
+        expect(await shown()).toMatchObject({ balance: 511_234, pendingSum: 10_000, pendingCount: 1 });
+
+        // Monday: booked
+        now = Date.parse("2026-12-21T10:00:00Z");
+        account.account.DateOfAccountBalance = "2026-12-20T23:00:00.0000000Z";
+        expect((await sync())[0]).toMatchObject({ status: "done" });
+        expect(credit()).toEqual([{ id: pending!.id, status: "booked" }]);
+        expect(point()).toEqual({ day: "2026-12-21", amount: 511_234 });
+        expect(await shown()).toMatchObject({ balance: 511_234, pendingSum: 0, pendingCount: 0 });
     });
 
     it("takes part in fetching all, but not in fetching the orders alone; no transfers from it", async () => {

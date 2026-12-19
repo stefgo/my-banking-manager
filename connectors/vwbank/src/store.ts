@@ -8,6 +8,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { WebLogin } from "@mbm/shared";
 import type { BankHttp } from "./http.js";
 import { logout, type PendingLogin } from "./login.js";
+import type { FutureBookings } from "./mapping.js";
 import type { VwAccount } from "./schemas.js";
 
 /** An open session at the bank. */
@@ -17,6 +18,8 @@ export interface OpenSession {
     http: BankHttp;
     /** The account list of the session, fetched once. */
     accounts: VwAccount[] | null;
+    /** The bookings dated after today per account number, fetched once: balances and bookings both need them. */
+    future: Map<string, FutureBookings>;
     usedAt: number;
 }
 
@@ -99,7 +102,7 @@ export class Store {
     }
 
     openSession(login: string, http: BankHttp): OpenSession {
-        const s: OpenSession = { key: randomBytes(24).toString("base64url"), login, http, accounts: null, usedAt: this.o.now() };
+        const s: OpenSession = { key: randomBytes(24).toString("base64url"), login, http, accounts: null, future: new Map(), usedAt: this.o.now() };
         this.sessions.set(s.key, s);
         return s;
     }

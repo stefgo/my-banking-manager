@@ -38,3 +38,10 @@ export function berlinMidnight(day: string): string {
     }
     throw new Error("No midnight in Berlin");
 }
+
+/** The day `n` days after `day` (JJJJ-MM-TT), by the calendar. */
+export function addDays(day: string, n: number): string {
+    const m = DAY.exec(day);
+    if (!m) throw new Error("Not a day");
+    return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + n)).toISOString().slice(0, 10);
+}

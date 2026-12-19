@@ -19,9 +19,17 @@ export async function fetchAccounts(http: BankHttp): Promise<VwAccount[]> {
 }
 
 /**
+ * How far ahead the connector asks for bookings the bank dated after today: an instant credit on a
+ * weekend counts in the balance at once but is dated the next working day (probe 2026-12-19;
+ * plans/vwbank-kuenftige-buchungen.md, D1).
+ */
+export const LOOKAHEAD_DAYS = 30;
+
+/**
  * The bookings of one account from `from` to `to` (days JJJJ-MM-TT, both included). The days go as
  * the UTC instant of their midnight in Berlin, as the bank sends its own. It takes up to 365 days
- * back; 730 it refuses at DateFrom (probe 2026-12-16).
+ * back; 730 it refuses at DateFrom (probe 2026-12-16). Days ahead it takes as well, up to 365 (probe
+ * 2026-12-19). For a period without bookings it sends no readable start and end balance.
  */
 export async function fetchCashflow(http: BankHttp, accountNumber: string, from: string, to: string): Promise<CashflowAnswer> {
     const res = await http.request(CASHFLOW, { body: { accountNumber, dateFrom: berlinMidnight(from), dateTo: berlinMidnight(to) } });
