@@ -12,6 +12,8 @@ export const Topic = z.enum([
     "importFormats",
     "users",
     "devices",
+    /** The passkeys of a user. */
+    "passkeys",
     "activity",
     "connections",
     "orders",

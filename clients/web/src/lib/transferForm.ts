@@ -11,6 +11,7 @@ import {
     SEPA_NAME_MAX,
     splitRemittance,
     toIsoDate,
+    type Account,
     type ConnectorRecurrence,
     type StandingOrderChangeable,
     type Transfer,
@@ -29,7 +30,7 @@ export type PayeePick = { name: string; iban: string; bic: string | null };
 
 /** The ID of each form field, so an error can be shown at it and focused. */
 export const FIELD_ID: Record<keyof TransferForm, string> = {
-    accountId: "tr-acc", payeeName: "tr-name", payeeIban: "tr-iban", payeeBic: "tr-bic", amount: "tr-amount", remittance: "tr-purpose", instant: "tr-instant", pin: "tr-pin",
+    kind: "tr-kind", toAccountId: "tr-to", accountId: "tr-acc", payeeName: "tr-name", payeeIban: "tr-iban", payeeBic: "tr-bic", amount: "tr-amount", remittance: "tr-purpose", instant: "tr-instant", pin: "tr-pin",
     execution: "tr-exec", date: EXEC_FIELD.date, unit: EXEC_FIELD.rhythm, every: EXEC_FIELD.rhythm, executionDay: EXEC_FIELD.rhythm, firstDate: EXEC_FIELD.first, lastDate: EXEC_FIELD.last,
 };
 
@@ -69,6 +70,29 @@ export function formOf(d: TransferDraft | null, accounts: TransferAccount[], tod
         ...(r ? { unit: r.unit, every: r.every, executionDay: r.executionDay, firstDate: r.firstDate, lastDate: r.lastDate ?? "" } : defaultRhythm(account, today)),
     };
 }
+
+/** The value of "Überweisung" where a new transfer goes: to anyone, not to an own account. */
+export const TO_ANYONE = "transfer";
+
+/** The bank accounts a rebooking can go to, in the order given (that of the sidebar): open, with an IBAN, not the one it comes from. */
+export const toAccountOptions = (accounts: readonly Account[], fromId: string): Account[] =>
+    accounts.filter((a) => a.connectionId !== null && a.closedOn === null && a.iban !== null && String(a.id) !== fromId);
+
+/**
+ * The payee of a rebooking: the account's IBAN, its holder as the bank reports it, else the name
+ * last used for that IBAN (a saved payee), else none, to be entered.
+ */
+export function rebookPayee(to: Account, payees: readonly { name: string; iban: string }[] = []): Pick<TransferForm, "payeeName" | "payeeIban" | "payeeBic"> {
+    const iban = cleanIban(to.iban ?? "");
+    const name = to.owner ?? payees.find((p) => cleanIban(p.iban) === iban)?.name ?? "";
+    return { payeeName: name.slice(0, SEPA_NAME_MAX), payeeIban: groupIban(iban), payeeBic: "" };
+}
+
+/** The form as a rebooking to `to`, its payee taken from the account. */
+export const rebookTo = (f: TransferForm, to: Account, payees?: readonly { name: string; iban: string }[]): TransferForm => ({ ...f, kind: "rebook", toAccountId: String(to.id), ...rebookPayee(to, payees) });
+
+/** The form as a transfer to anyone: a payee taken from an own account goes. */
+export const transferToAnyone = (f: TransferForm): TransferForm => (f.kind === "transfer" ? f : { ...f, kind: "transfer", toAccountId: "", payeeName: "", payeeIban: "", payeeBic: "" });
 
 /** The order as it was, in the fields of the form: to tell what a change touches. */
 export function changedFields(f: TransferForm, prev: OrderRef["previous"]): { label: string; before: string; after: string }[] {

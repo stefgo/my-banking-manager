@@ -98,6 +98,14 @@ export const users = [
     { id: 2, name: "Sam", totpActive: true, createdAt: at("2026-05-02", "17:40:00"), lastLoginAt: at("2026-11-19", "19:05:00") },
 ];
 
+export const passkeys = [
+    { id: 1, name: "MacBook", createdAt: at("2026-11-02", "18:20:00"), lastUsedAt: at(TODAY, "09:28:00"), userKey: true },
+    { id: 2, name: "iPhone", createdAt: at("2026-11-02", "18:24:00"), lastUsedAt: null, userKey: true },
+];
+
+/** How the server sees the browser: from the home network, with passwordNetworks set. */
+export const connection = { restricted: true, internal: true, address: "192.168.1.20" };
+
 export const devices = [
     { id: 1, userId: 1, name: "Firefox auf macOS", kind: "web", createdAt: at("2026-10-30", "18:02:00"), lastSeenAt: at(TODAY, "09:28:00"), current: true },
     { id: 2, userId: 1, name: "Safari auf iPhone", kind: "web", createdAt: at("2026-09-14", "07:45:00"), lastSeenAt: at("2026-11-19", "07:51:00"), current: false },
@@ -800,6 +808,8 @@ export const accounts: Account[] = ACCOUNT_SEEDS.map((s) => {
         closedOn: null,
         iban: s.iban,
         cardNumber: s.cardNumber,
+        // The holder the bank reports; offline accounts have none
+        owner: s.connectionId === null ? null : s.id === GIRO ? "Alex und Sam Beispiel" : "Alex Beispiel",
         currency: "EUR",
         openingBalance: s.connectionId === null ? s.start : null,
         balance: s.start + sumOf(own),

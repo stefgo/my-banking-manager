@@ -45,7 +45,7 @@ export function TransferPage() {
                 <div className="split-side">
                     <h1 className="sr-only">Überweisung</h1>
                     {list.length > 0 && (
-                        <StartAccounts label="Neue Überweisung von" accounts={list} onPick={(a) => ui.newTransfer({ accountId: a.id, fixedAccount: true })}>
+                        <StartAccounts label="Neue Überweisung von" accounts={list} onPick={(a) => ui.newTransfer({ accountId: a.id })}>
                             {waitingId !== null && (
                                 <Button className="btn-primary btn-sm" icon={Send} iconSize={14} onClick={() => ui.showTransferForm(true)}>
                                     Laufende Überweisung

@@ -17,6 +17,8 @@ import type { Vault } from "../vault.js";
 import type { EventHub } from "./events.js";
 import { AppError } from "../errors.js";
 import type { Reauth } from "./reauth.js";
+import type { NetworkPolicy } from "./network.js";
+import type { WebAuthn } from "../crypto/webauthn.js";
 import type { WebClient } from "./webclient.js";
 
 export const SESSION_COOKIE = "mbm_session";
@@ -32,8 +34,12 @@ export interface AppContext {
     bankDirectory: BankDirectory;
     /** What setting up a bank access keeps between two requests; emptied when the server locks. */
     bankSessions: BankSessions;
-    /** Confirmation of sensitive steps with code or password; counts wrong ones per session. */
+    /** Confirmation of sensitive steps with code, password or passkey; counts wrong ones per session. */
     reauth: Reauth;
+    /** Challenges and checks of passkeys. */
+    webauthn: WebAuthn;
+    /** Whether a request may use password, TOTP and recovery key (passwordNetworks). */
+    network: NetworkPolicy;
     /** The built web client, if this server delivers one. */
     webClient: WebClient | null;
 }

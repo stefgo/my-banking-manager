@@ -67,12 +67,12 @@ export function OrdersPage() {
         </Button>
     );
 
-    // A new order: from the one account picked if it takes new orders, else from the first that does, to choose in the form
+    // A new order: from the one account picked if it takes new orders, else from the first that does; the form offers the others
     const creatable = (data?.accounts ?? []).filter((a) => a.createScheduled || a.createStanding);
     const one = creatable.find((a) => a.accountId === singleAccount(scope));
     const newOrder = () => {
         const a = one ?? creatable.find((x) => x.createStanding) ?? creatable[0];
-        ui.newTransfer({ accountId: a?.accountId, fixedAccount: !!one, execution: a?.createStanding ? "standing" : "date" });
+        ui.newTransfer({ accountId: a?.accountId, execution: a?.createStanding ? "standing" : "date" });
     };
 
     const picked = scope !== "all";

@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0051-category-flow`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0055-passkeys`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -20,11 +20,13 @@ dem verpackten Datenschlüssel; `blz.json`, das öffentliche BLZ-Verzeichnis, al
 unverschlüsselte Datei. Kein Passwort liegt auf der Platte. Was das für den Betrieb heißt, steht
 unter [Technische Details](operations.md#verschlüsselung).
 
-![Schlüsselkette: Passwort oder Wiederherstellungsschlüssel packen den Datenschlüssel aus keystore.json aus. Er öffnet mbm.db und liefert den Feldschlüssel für das TOTP-Geheimnis. Bankzugangsdaten versiegelt zusätzlich der Benutzerschlüssel.](assets/diagrams/datenbank-schluessel.svg)
+![Schlüsselkette: Passwort, Passkey oder Wiederherstellungsschlüssel packen den Datenschlüssel aus keystore.json aus. Er öffnet mbm.db und liefert den Feldschlüssel für das TOTP-Geheimnis. Bankzugangsdaten versiegelt zusätzlich der Benutzerschlüssel.](assets/diagrams/datenbank-schluessel.svg)
 
-Jedes Benutzerpasswort packt denselben Datenschlüssel aus und öffnet damit die ganze Datenbank.
-Bankzugangsdaten sind zusätzlich mit dem Benutzerschlüssel ihres Besitzers versiegelt (blau). Den
-öffnen nur dessen Passwort oder dessen Sitzungstoken, also nur während einer Anfrage des Besitzers.
+Jedes Benutzerpasswort und jeder Passkey packt denselben Datenschlüssel aus und öffnet damit die
+ganze Datenbank. Beim Passkey kommt der Schlüssel per HKDF aus der PRF-Ausgabe, die nur das Gerät
+liefert. Bankzugangsdaten sind zusätzlich mit dem Benutzerschlüssel ihres Besitzers versiegelt
+(blau). Den öffnen nur dessen Passwort, Passkey oder Sitzungstoken, also nur während einer Anfrage
+des Besitzers.
 Die versiegelten Spalten unten im Bild liegen selbst wieder in der verschlüsselten `mbm.db`.
 
 - **Datenbank öffnen** (`server/src/db/database.ts`): `cipher = 'sqlcipher'`, `legacy = 4`,
@@ -110,7 +112,25 @@ Sitzungen: eine Anmeldung im Browser (web) oder ein eingerichtetes Gerät (devic
 | `revoked_at` | TEXT |  | Gesetzt: abgemeldet oder widerrufen; das Token gilt nicht mehr. |
 | `idle_locked_at` | TEXT |  | Gesetzt, solange die Sitzung nach Inaktivität gesperrt ist. |
 | `sealed_user_key` | TEXT |  | Benutzerschlüssel, versiegelt mit einem Schlüssel aus dem Token (HKDF). So kann der Server Bankzugangsdaten nur während einer Anfrage des Besitzers öffnen. |
-| `password_at` | TEXT |  | Letzte Passworteingabe; eine Überweisung fragt nach einer Weile erneut. |
+| `password_at` | TEXT |  | Letzte Eingabe von Passwort oder Passkey; eine Überweisung fragt nach einer Weile erneut. |
+
+#### `passkeys`
+
+Die Passkeys eines Benutzers, wie er sie sieht (`plans/passkeys-prf.md`). Was die Datenbank öffnet, liegt in keystore.json: Credential-ID, öffentlicher Schlüssel und der Datenschlüssel, verpackt mit einem Schlüssel aus der PRF-Ausgabe des Passkeys. Ein Platz ohne Zeile hier öffnet nichts; die Anmeldung entfernt ihn. *Seit 0055.*
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
+| `user_id` | INTEGER | `NOT NULL` `→ users CASCADE` | Besitzer. |
+| `credential_id` | TEXT | `NOT NULL` `UNIQUE` | Credential-ID (base64url), dieselbe wie im Platz in keystore.json. |
+| `name` | TEXT | `NOT NULL` | Anzeigename, etwa »iPhone«. |
+| `sealed_user_key` | TEXT |  | Benutzerschlüssel, versiegelt mit einem Schlüssel aus der PRF-Ausgabe (HKDF + AES-256-GCM, Format uk1.iv.tag.daten). NULL, wenn ein anderer das Passwort gesetzt hat; dann verlangen die Bankanmeldungen ihre Zugangsdaten neu. |
+| `created_at` | TEXT | `NOT NULL` |  |
+| `last_used_at` | TEXT |  | Letzte Anmeldung mit diesem Passkey. |
+
+**Indizes:**
+
+- `passkeys_user (user_id)`
 
 #### `user_settings`
 
@@ -343,6 +363,7 @@ Ein Konto: Girokonto, Sparkonto, Kreditkarte, Darlehen, PayPal oder ein selbst g
 | `closed_on` | TEXT |  | Aufgelöst: der Tag, ab dem das Konto nicht mehr zählt und nicht mehr abgerufen wird; NULL: offen. *Seit 0019.* |
 | `info_dates` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, date, amount }]: eigene Termine, nach Datum sortiert; amount in Cent oder NULL. *Seit 0025.* |
 | `accepts_counters` | INTEGER | `NOT NULL` `DEFAULT 0` | 1: MBM darf in diesem Bankkonto Gegenbuchungen anlegen (von Hand oder per Regel); setzt nur der Server, bei Konten eines PayPal-Zugangs (seit 0028). Offline-Konten dürfen es immer. *Seit 0027.* |
+| `owner` | TEXT |  | Kontoinhaber, wie die Bank ihn meldet; setzt das Übernehmen und jeder Abruf. Vorbelegung des Empfängers bei einer Umbuchung. NULL: unbekannt (Offline-Konto oder seither nicht abgerufen). *Seit 0056.* |
 
 **Bedingungen:**
 
@@ -1091,7 +1112,7 @@ Die Löschregeln der Fremdschlüssel, nach dem Gelöschten geordnet. SQLite prü
 
 | Gelöscht wird | Geht mit (CASCADE) | Verweis wird geleert (SET NULL) | Hinweis |
 | --- | --- | --- | --- |
-| Benutzer | `devices`, `user_settings`, `dashboard_cards`, `bank_logins` (und deren `bank_login_accounts` und `bank_consents`), `transaction_unread` | `imports.user_id`, `transactions.created_by`, `funding_decisions.user_id`, `activity_log.user_id`, `transfers.created_by` | Namen bleiben in `activity_log.user_name` und `transfers.created_by_name`. |
+| Benutzer | `devices`, `passkeys`, `user_settings`, `dashboard_cards`, `bank_logins` (und deren `bank_login_accounts` und `bank_consents`), `transaction_unread` | `imports.user_id`, `transactions.created_by`, `funding_decisions.user_id`, `activity_log.user_id`, `transfers.created_by` | Namen bleiben in `activity_log.user_name` und `transfers.created_by_name`. |
 | Bankzugang | `fints_connections`, `psd2_connections` oder `web_connections`, `bank_logins` (und deren `bank_consents`), `bank_ignored_accounts` | – | Gesperrt, solange Konten daran hängen: `deleteConnection` löst sie vorher (dann Offline-Konten) oder löscht sie. |
 | Konto | `transactions` mit allem, was daran hängt, `transaction_records`, `account_sync_state`, `imports`, `balance_points`, `funding_decisions` (mit Beteiligten und Verworfenem), `funding_settings`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers` | `transactions.counter_dropped_account_id` | Vorher löst `releaseRuleRefs` die Regeln: Das Konto geht aus ihrem Geltungsbereich, „Gegenbuchung anlegen“ dorthin entfällt. Ohne Aktion oder ohne Konto im Geltungsbereich wird eine Regel abgeschaltet. |
 | Buchung, endgültig | ihr Datensatz in `transaction_records` (durch `deleteBookings`, nicht durch eine Löschregel), `transaction_categories`, `transaction_edits`, `transaction_unread`, ihre `transaction_links`, ihre Zeilen in `funding_decision_members` und `funding_rejections` | `transfers.transaction_id` | Buchungen von Bank und Import löscht MBM nur weich (`deleted_at`); endgültig die von Hand angelegten und, auf Wunsch, weich gelöschte Import-Buchungen. |
@@ -1166,6 +1187,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0052-web-connections` | `bank_connections.connector` kennt `web` (neu gebaut, IDs und Verweise bleiben); neue Tabelle `web_connections` mit dem Online-Banking eines Zugangs. |
 | `0053-login-fetch-all` | `bank_logins.in_fetch_all`: eine Anmeldung kann bei „Alle abrufen“ ausgelassen werden. |
 | `0054-activity-refs` | `activity_log` mit AUTOINCREMENT neu gebaut (Einträge und Kennungen bleiben), Index auf `created_at`; neue Tabellen `activity_refs` (Datensätze eines Eintrags mit ihren Änderungen) und `instance_settings` (Einstellungen der Installation, zuerst die Aufbewahrungsdauer des Protokolls). |
+| `0055-passkeys` | Neue Tabelle `passkeys`: die Passkeys eines Benutzers mit Namen und dem Benutzerschlüssel, versiegelt mit der PRF-Ausgabe. Ihre Schlüsselplätze liegen in keystore.json (optionales Feld `passkeys`, Version bleibt 2). |
 
 ## Diese Seite pflegen
 

@@ -95,6 +95,16 @@ describe("taking over accounts", () => {
         expect(body.find((a) => a.id === ids.giro)).toMatchObject({ cardNumber: null });
     });
 
+    it("keeps the holder the bank reports, refreshes it at each fetch and keeps it when the bank reports none", async () => {
+        const { ids } = await setUpAccess();
+        const owners = async () => Object.fromEntries((await api<{ id: number; owner: string | null }[]>("GET", "/api/accounts")).body.map((a) => [a.id, a.owner]));
+        expect((await owners())[ids.giro!]).toBe("Anna");
+        accountsAtBank = [{ ...GIRO, owner: "  Anna   Muster " }, { ...SAVINGS, owner: "" }, CARD, NEW];
+        await api("POST", "/api/sync", {});
+        await waitFor((r) => r[0]?.status === "done");
+        expect(await owners()).toMatchObject({ [ids.giro!]: "Anna Muster", [ids.savings!]: "Anna" });
+    });
+
     it("keeps kind and card number of a credit card detached from its access", async () => {
         const { ids } = await setUpAccess();
         expect((await api("POST", `/api/accounts/${ids.card}/detach`, { mode: "keep" })).status).toBe(200);

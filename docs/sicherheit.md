@@ -37,9 +37,12 @@ Wichtigste in Kürze; alle Einzelheiten stehen unter [Technische Details](operat
 
 - Die **ganze Datenbank** ist verschlüsselt (SQLite3 Multiple Ciphers, AES-256).
 - Der Schlüssel liegt **nur im Arbeitsspeicher**, solange MBM entsperrt ist. Auf der Platte liegt
-  er nur verpackt: einmal je Benutzerpasswort und einmal mit dem Wiederherstellungsschlüssel.
+  er nur verpackt: einmal je Benutzerpasswort, einmal mit dem Wiederherstellungsschlüssel und einmal
+  je Passkey. Den Schlüssel für einen Passkey leitet MBM (HKDF) aus der Antwort ab, die nur dieser
+  Passkey auf deinem Gerät geben kann (Erweiterung PRF). Der Passkey selbst verlässt das Gerät nie.
 - **Anmeldename und PIN deiner Bank** sind zusätzlich mit einem Schlüssel verschlüsselt, den nur
-  deine eigene Anmeldung öffnet. Mit „PIN nicht speichern“ liegt die PIN nirgends.
+  deine eigene Anmeldung öffnet, mit deinem Passwort oder deinem Passkey. Mit „PIN nicht speichern“
+  liegt die PIN nirgends.
 - Diesen **Schlüssel deiner Anmeldung** holt MBM für jede Anfrage neu und überschreibt ihn danach
   mit Nullen. Ein Abruf oder eine Überweisung, die länger läuft als die Anfrage, hält eine eigene
   Kopie und löscht sie, sobald sie fertig ist.
@@ -52,29 +55,39 @@ Wichtigste in Kürze; alle Einzelheiten stehen unter [Technische Details](operat
 !!! warning "Jedes Passwort öffnet die ganze Datenbank"
     Das schwächste Passwort aller Benutzer bestimmt, wie gut ein gestohlenes Backup geschützt
     ist. Deshalb verlangt MBM mindestens 12 Zeichen. Die Authenticator-App schützt die Anmeldung,
-    nicht die Verschlüsselung auf der Platte.
+    nicht die Verschlüsselung auf der Platte. Ein Passkey schwächt den Schutz nicht: Ohne das Gerät
+    lässt sich sein Schlüssel nicht berechnen.
 
 ## Anmelden
 
 - Jeder Benutzer hat ein **Passwort** und eine **Authenticator-App** (TOTP).
+- Dazu kann jeder **Passkeys** anlegen ([Einstellungen → Profil](guide/einstellungen.md#passkeys)). Ein
+  Passkey ersetzt Passwort und Code beim Anmelden, beim Entsperren und beim Bestätigen. Er gilt nur
+  unter dem Hostnamen, unter dem er angelegt wurde, und braucht HTTPS.
+- Mit [`passwordNetworks`](konfiguration.md#die-wichtigsten-einstellungen) gehen Anmelden, Entsperren
+  und Wiederherstellen mit Passwort, Code oder Wiederherstellungsschlüssel nur aus den genannten
+  Netzen, etwa dem Heimnetz und dem VPN. Von außerhalb geht die Anmeldung dann nur mit Passkey;
+  Geräte-Tokens gelten weiter. Wer das Passwort kennt, kommt von außen also nicht hinein.
 - Nach fünf Fehlversuchen wartet die Anmeldung, jedes Mal doppelt so lange.
 - **Folgenreiche Schritte** bestätigst du jedes Mal selbst: Benutzer anlegen oder entfernen, das
   Passwort eines anderen zurücksetzen und Geräte-Tokens erzeugen mit einem Code aus der
-  Authenticator-App; den Authenticator eines anderen zurücksetzen mit deinem Passwort.
-- Dein **eigenes Passwort**, deinen **eigenen Authenticator** und den
-  **Wiederherstellungsschlüssel** änderst du nur mit Passwort und Code. Ohne Telefon ersetzt der
+  Authenticator-App; den Authenticator eines anderen zurücksetzen mit deinem Passwort. Statt Code
+  oder Passwort geht jeweils auch dein Passkey.
+- Dein **eigenes Passwort** änderst du nur mit Passwort und Code, deinen **eigenen Authenticator**
+  und den **Wiederherstellungsschlüssel** mit Passwort und Code oder mit deinem Passkey. Ohne Telefon ersetzt der
   Wiederherstellungsschlüssel beim Wechsel des Authenticators den Code.
-- Vor einer **Überweisung** fragt MBM das Passwort erneut, wenn die letzte Eingabe länger her ist.
+- Vor einer **Überweisung** fragt MBM das Passwort oder den Passkey erneut, wenn die letzte Eingabe
+  länger her ist.
   Freigegeben wird jede Überweisung ohnehin in der Banking-App.
 
 ## Sperren
 
 | Wann | Was passiert | Weiter mit |
 |---|---|---|
-| Nach jedem **Neustart** | MBM ist gesperrt, die Datenbank zu | Name und Passwort |
-| **10 Minuten** ohne Eingabe in einem Fenster | Dieses Fenster sperrt sich | Passwort |
-| **10 Minuten** ohne offenes, aktives Fenster | Der Server sperrt sich und vergisst den Schlüssel | Passwort |
-| **Sperren** von Hand (++l++ oder *Einstellungen → System*) | MBM ist für alle gesperrt | Passwort |
+| Nach jedem **Neustart** | MBM ist gesperrt, die Datenbank zu | Passkey oder Name und Passwort |
+| **10 Minuten** ohne Eingabe in einem Fenster | Dieses Fenster sperrt sich | Passwort oder Passkey |
+| **10 Minuten** ohne offenes, aktives Fenster | Der Server sperrt sich und vergisst den Schlüssel | Passwort oder Passkey |
+| **Sperren** von Hand (++l++ oder *Einstellungen → System*) | MBM ist für alle gesperrt | Passwort oder Passkey |
 
 Die Zeiten stellst du unter [Konfiguration](konfiguration.md) ein. Solange ein Abruf oder eine
 Überweisung auf eine Freigabe wartet, warten die automatischen Sperren. Sperrst du von Hand, bricht ein
@@ -91,7 +104,13 @@ Kommst du nicht mehr hinein, wählst du auf dem Anmeldebildschirm **Zugang wiede
 | **Beides** | Name, Wiederherstellungsschlüssel, neues Passwort | Neue Authenticator-App einrichten | Anmeldename und PIN neu eingeben |
 
 Dein bisheriger Authenticator gilt, bis du den neuen bestätigt hast. Ist MBM offen, kann dir auch
-ein anderer Benutzer helfen und dein Passwort oder deinen Authenticator zurücksetzen.
+ein anderer Benutzer helfen und dein Passwort oder deinen Authenticator zurücksetzen. Ist
+`passwordNetworks` gesetzt, geht das Wiederherstellen nur aus diesen Netzen.
+
+Hast du noch einen [Passkey](guide/einstellungen.md#passkeys), kommst du damit ohne Passwort und
+Telefon hinein. Setzt ein anderer Benutzer dein Passwort oder deinen Authenticator zurück, oder setzt
+du mit dem Wiederherstellungsschlüssel ein neues Passwort, entfernt MBM alle deine Passkeys: Wer das
+alte Passwort hatte, könnte einen angelegt haben. Du legst sie danach neu an.
 
 !!! warning "Der Schlüssel ersetzt Passwort und Telefon"
     Wer Benutzername und Wiederherstellungsschlüssel hat, kommt ohne Telefon in MBM hinein. Deine

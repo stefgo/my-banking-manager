@@ -784,6 +784,10 @@ paths:
                       - setup
                       - locked
                       - ready
+                  passkeys:
+                    type: boolean
+                  passwordAllowed:
+                    type: boolean
                   version:
                     type: string
                   webBuild:
@@ -798,6 +802,8 @@ paths:
                       - light
                 required:
                   - state
+                  - passkeys
+                  - passwordAllowed
                   - version
                   - webBuild
                   - webTheme
@@ -1031,7 +1037,7 @@ paths:
   /api/system/recovery-key:
     post:
       operationId: newRecoveryKey
-      summary: Replace the recovery key of the installation; confirmed with the signed-in user's password and TOTP code
+      summary: Replace the recovery key of the installation; confirmed with the signed-in user's password and TOTP code, or a passkey
       tags:
         - System
       security:
@@ -1042,18 +1048,76 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                password:
-                  type: string
-                  minLength: 1
-                code:
-                  type: string
-                  pattern: ^\d{6}$
-                  description: Code of the signed-in user
-              required:
-                - password
-                - code
+              anyOf:
+                - type: object
+                  properties:
+                    password:
+                      type: string
+                      minLength: 1
+                      maxLength: 1024
+                    code:
+                      type: string
+                      pattern: ^\d{6}$
+                  required:
+                    - password
+                    - code
+                - type: object
+                  properties:
+                    passkey:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        rawId:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        type:
+                          type: string
+                          const: public-key
+                        response:
+                          type: object
+                          properties:
+                            clientDataJSON:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            authenticatorData:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            signature:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            userHandle:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                          required:
+                            - clientDataJSON
+                            - authenticatorData
+                            - signature
+                        clientExtensionResults:
+                          default: {}
+                          type: object
+                          propertyNames:
+                            type: string
+                          additionalProperties: {}
+                        authenticatorAttachment:
+                          type: string
+                          maxLength: 40
+                      required:
+                        - id
+                        - rawId
+                        - type
+                        - response
+                  required:
+                    - passkey
       responses:
         "200":
           description: OK
@@ -1067,6 +1131,43 @@ paths:
                     description: Shown once
                 required:
                   - recoveryKey
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/system/connection:
+    get:
+      operationId: connection
+      summary: "How the server sees this connection: address and whether password and TOTP are allowed from it (passwordNetworks)"
+      tags:
+        - System
+      security:
+        - session: []
+        - device: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  restricted:
+                    type: boolean
+                    description: passwordNetworks is set
+                  internal:
+                    type: boolean
+                    description: Password, TOTP and recovery key are allowed from here
+                  address:
+                    type: string
+                    description: The client address the server sees
+                required:
+                  - restricted
+                  - internal
+                  - address
                 additionalProperties: false
         default:
           description: Error
@@ -1469,7 +1570,7 @@ paths:
                 $ref: "#/components/schemas/ApiError"
     put:
       operationId: setActivitySettings
-      summary: Change how long the activity log keeps its entries; confirmed with the password. Older entries go at once
+      summary: Change how long the activity log keeps its entries; confirmed with the password or a passkey. Older entries go at once
       tags:
         - System
       security:
@@ -1480,29 +1581,105 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                retention:
-                  anyOf:
-                    - type: number
-                      const: 3
-                    - type: number
-                      const: 6
-                    - type: number
-                      const: 12
-                    - type: number
-                      const: 24
-                    - type: number
-                      const: 60
-                    - type: number
-                      const: 120
-                    - type: "null"
-                password:
-                  type: string
-                  minLength: 1
-              required:
-                - retention
-                - password
+              anyOf:
+                - type: object
+                  properties:
+                    retention:
+                      anyOf:
+                        - type: number
+                          const: 3
+                        - type: number
+                          const: 6
+                        - type: number
+                          const: 12
+                        - type: number
+                          const: 24
+                        - type: number
+                          const: 60
+                        - type: number
+                          const: 120
+                        - type: "null"
+                    password:
+                      type: string
+                      minLength: 1
+                      maxLength: 1024
+                      description: Password of the signed-in user
+                  required:
+                    - retention
+                    - password
+                - type: object
+                  properties:
+                    retention:
+                      anyOf:
+                        - type: number
+                          const: 3
+                        - type: number
+                          const: 6
+                        - type: number
+                          const: 12
+                        - type: number
+                          const: 24
+                        - type: number
+                          const: 60
+                        - type: number
+                          const: 120
+                        - type: "null"
+                    passkey:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        rawId:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        type:
+                          type: string
+                          const: public-key
+                        response:
+                          type: object
+                          properties:
+                            clientDataJSON:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            authenticatorData:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            signature:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            userHandle:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                          required:
+                            - clientDataJSON
+                            - authenticatorData
+                            - signature
+                        clientExtensionResults:
+                          default: {}
+                          type: object
+                          propertyNames:
+                            type: string
+                          additionalProperties: {}
+                        authenticatorAttachment:
+                          type: string
+                          maxLength: 40
+                      required:
+                        - id
+                        - rawId
+                        - type
+                        - response
+                  required:
+                    - retention
+                    - passkey
       responses:
         "200":
           description: OK
@@ -1679,6 +1856,254 @@ paths:
                       - uri
                       - status
                     additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/auth/passkey/options:
+    post:
+      operationId: passkeyLoginOptions
+      summary: Challenge and PRF input for signing in or unlocking with a passkey
+      tags:
+        - Auth
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  challenge:
+                    type: string
+                    maxLength: 16384
+                    pattern: ^[A-Za-z0-9_-]*$
+                  rpId:
+                    type: string
+                  prfSalt:
+                    type: string
+                    maxLength: 16384
+                    pattern: ^[A-Za-z0-9_-]*$
+                    description: Input of the PRF extension (eval.first)
+                  timeout:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                required:
+                  - challenge
+                  - rpId
+                  - prfSalt
+                  - timeout
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/auth/passkey/login:
+    post:
+      operationId: passkeyLogin
+      summary: Sign in with a passkey (its PRF output opens a locked database); also unlocks a locked session. No TOTP code
+      tags:
+        - Auth
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                assertion:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      minLength: 1
+                      maxLength: 1024
+                      pattern: ^[A-Za-z0-9_-]*$
+                    rawId:
+                      type: string
+                      minLength: 1
+                      maxLength: 1024
+                      pattern: ^[A-Za-z0-9_-]*$
+                    type:
+                      type: string
+                      const: public-key
+                    response:
+                      type: object
+                      properties:
+                        clientDataJSON:
+                          type: string
+                          maxLength: 16384
+                          pattern: ^[A-Za-z0-9_-]*$
+                        authenticatorData:
+                          type: string
+                          maxLength: 16384
+                          pattern: ^[A-Za-z0-9_-]*$
+                        signature:
+                          type: string
+                          maxLength: 16384
+                          pattern: ^[A-Za-z0-9_-]*$
+                        userHandle:
+                          type: string
+                          maxLength: 16384
+                          pattern: ^[A-Za-z0-9_-]*$
+                      required:
+                        - clientDataJSON
+                        - authenticatorData
+                        - signature
+                    clientExtensionResults:
+                      default: {}
+                      type: object
+                      propertyNames:
+                        type: string
+                      additionalProperties: {}
+                    authenticatorAttachment:
+                      type: string
+                      maxLength: 40
+                  required:
+                    - id
+                    - rawId
+                    - type
+                    - response
+                prf:
+                  type: string
+                  minLength: 43
+                  maxLength: 43
+                  pattern: ^[A-Za-z0-9_-]*$
+                  description: PRF output of the passkey, 32 bytes base64url
+                client:
+                  default: web
+                  type: string
+                  enum:
+                    - web
+                    - macos
+                deviceName:
+                  type: string
+                  maxLength: 80
+              required:
+                - assertion
+                - prf
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      status:
+                        type: string
+                        const: ok
+                      user:
+                        type: object
+                        properties:
+                          id:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          name:
+                            type: string
+                          deviceId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          sessionLocked:
+                            type: boolean
+                          sessionIdleMinutes:
+                            type: integer
+                            minimum: 0
+                            maximum: 9007199254740991
+                        required:
+                          - id
+                          - name
+                          - deviceId
+                          - sessionLocked
+                          - sessionIdleMinutes
+                        additionalProperties: false
+                      token:
+                        type: string
+                    required:
+                      - status
+                      - user
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      status:
+                        type: string
+                        const: code_required
+                    required:
+                      - status
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      setupToken:
+                        type: string
+                      secret:
+                        type: string
+                      uri:
+                        type: string
+                      status:
+                        type: string
+                        const: totp_setup
+                    required:
+                      - setupToken
+                      - secret
+                      - uri
+                      - status
+                    additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/auth/passkey/challenge:
+    post:
+      operationId: passkeyChallenge
+      summary: Challenge for confirming a step with one of the own passkeys
+      tags:
+        - Auth
+      security:
+        - session: []
+        - device: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  challenge:
+                    type: string
+                    maxLength: 16384
+                    pattern: ^[A-Za-z0-9_-]*$
+                  rpId:
+                    type: string
+                  allowCredentials:
+                    type: array
+                    items:
+                      type: string
+                      minLength: 1
+                      maxLength: 1024
+                      pattern: ^[A-Za-z0-9_-]*$
+                  timeout:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                required:
+                  - challenge
+                  - rpId
+                  - allowCredentials
+                  - timeout
+                additionalProperties: false
         default:
           description: Error
           content:
@@ -1950,7 +2375,7 @@ paths:
   /api/auth/totp/change:
     post:
       operationId: startTotpChange
-      summary: Start replacing the own second factor; confirmed with the password and the TOTP code or recovery key
+      summary: Start replacing the own second factor; confirmed with the password and the TOTP code or recovery key, or a passkey
       tags:
         - Auth
       security:
@@ -1987,6 +2412,63 @@ paths:
                   required:
                     - password
                     - recoveryKey
+                - type: object
+                  properties:
+                    passkey:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        rawId:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        type:
+                          type: string
+                          const: public-key
+                        response:
+                          type: object
+                          properties:
+                            clientDataJSON:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            authenticatorData:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            signature:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            userHandle:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                          required:
+                            - clientDataJSON
+                            - authenticatorData
+                            - signature
+                        clientExtensionResults:
+                          default: {}
+                          type: object
+                          propertyNames:
+                            type: string
+                          additionalProperties: {}
+                        authenticatorAttachment:
+                          type: string
+                          maxLength: 40
+                      required:
+                        - id
+                        - rawId
+                        - type
+                        - response
+                  required:
+                    - passkey
       responses:
         "200":
           description: OK
@@ -2108,7 +2590,7 @@ paths:
                 $ref: "#/components/schemas/ApiError"
     post:
       operationId: createUser
-      summary: Add a user; TOTP is set up at the first sign-in. Confirmed with the signed-in user's TOTP code
+      summary: Add a user; TOTP is set up at the first sign-in. Confirmed with the signed-in user's TOTP code or a passkey
       tags:
         - Users
       security:
@@ -2119,24 +2601,92 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                name:
-                  type: string
-                  minLength: 1
-                  maxLength: 80
-                password:
-                  type: string
-                  minLength: 12
-                  maxLength: 1024
-                code:
-                  type: string
-                  pattern: ^\d{6}$
-                  description: Code of the signed-in user
-              required:
-                - name
-                - password
-                - code
+              anyOf:
+                - type: object
+                  properties:
+                    name:
+                      type: string
+                      minLength: 1
+                      maxLength: 80
+                    password:
+                      type: string
+                      minLength: 12
+                      maxLength: 1024
+                    code:
+                      type: string
+                      pattern: ^\d{6}$
+                      description: Code of the signed-in user
+                  required:
+                    - name
+                    - password
+                    - code
+                - type: object
+                  properties:
+                    name:
+                      type: string
+                      minLength: 1
+                      maxLength: 80
+                    password:
+                      type: string
+                      minLength: 12
+                      maxLength: 1024
+                    passkey:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        rawId:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        type:
+                          type: string
+                          const: public-key
+                        response:
+                          type: object
+                          properties:
+                            clientDataJSON:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            authenticatorData:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            signature:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            userHandle:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                          required:
+                            - clientDataJSON
+                            - authenticatorData
+                            - signature
+                        clientExtensionResults:
+                          default: {}
+                          type: object
+                          propertyNames:
+                            type: string
+                          additionalProperties: {}
+                        authenticatorAttachment:
+                          type: string
+                          maxLength: 40
+                      required:
+                        - id
+                        - rawId
+                        - type
+                        - response
+                  required:
+                    - name
+                    - password
+                    - passkey
       responses:
         "200":
           description: OK
@@ -2177,7 +2727,7 @@ paths:
   /api/users/{id}:
     delete:
       operationId: deleteUser
-      summary: Remove a user and sign out all their devices; confirmed with the signed-in user's TOTP code
+      summary: Remove a user and sign out all their devices; confirmed with the signed-in user's TOTP code or a passkey. Their passkeys go
       tags:
         - Users
       security:
@@ -2196,13 +2746,72 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                code:
-                  type: string
-                  pattern: ^\d{6}$
-              required:
-                - code
+              anyOf:
+                - type: object
+                  properties:
+                    code:
+                      type: string
+                      pattern: ^\d{6}$
+                      description: Code of the signed-in user
+                  required:
+                    - code
+                - type: object
+                  properties:
+                    passkey:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        rawId:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        type:
+                          type: string
+                          const: public-key
+                        response:
+                          type: object
+                          properties:
+                            clientDataJSON:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            authenticatorData:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            signature:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            userHandle:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                          required:
+                            - clientDataJSON
+                            - authenticatorData
+                            - signature
+                        clientExtensionResults:
+                          default: {}
+                          type: object
+                          propertyNames:
+                            type: string
+                          additionalProperties: {}
+                        authenticatorAttachment:
+                          type: string
+                          maxLength: 40
+                      required:
+                        - id
+                        - rawId
+                        - type
+                        - response
+                  required:
+                    - passkey
       responses:
         "200":
           description: OK
@@ -2226,7 +2835,7 @@ paths:
   /api/users/{id}/password:
     post:
       operationId: setUserPassword
-      summary: Reset another user's password; their bank logins need the credentials again. Confirmed with the signed-in user's TOTP code. Refused for the own user
+      summary: Reset another user's password; their bank logins need the credentials again. Confirmed with the signed-in user's TOTP code or a passkey. Their passkeys go. Refused for the own user
       tags:
         - Users
       security:
@@ -2245,19 +2854,82 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                password:
-                  type: string
-                  minLength: 12
-                  maxLength: 1024
-                code:
-                  type: string
-                  pattern: ^\d{6}$
-                  description: Code of the signed-in user
-              required:
-                - password
-                - code
+              anyOf:
+                - type: object
+                  properties:
+                    password:
+                      type: string
+                      minLength: 12
+                      maxLength: 1024
+                    code:
+                      type: string
+                      pattern: ^\d{6}$
+                      description: Code of the signed-in user
+                  required:
+                    - password
+                    - code
+                - type: object
+                  properties:
+                    password:
+                      type: string
+                      minLength: 12
+                      maxLength: 1024
+                    passkey:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        rawId:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        type:
+                          type: string
+                          const: public-key
+                        response:
+                          type: object
+                          properties:
+                            clientDataJSON:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            authenticatorData:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            signature:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            userHandle:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                          required:
+                            - clientDataJSON
+                            - authenticatorData
+                            - signature
+                        clientExtensionResults:
+                          default: {}
+                          type: object
+                          propertyNames:
+                            type: string
+                          additionalProperties: {}
+                        authenticatorAttachment:
+                          type: string
+                          maxLength: 40
+                      required:
+                        - id
+                        - rawId
+                        - type
+                        - response
+                  required:
+                    - password
+                    - passkey
       responses:
         "200":
           description: OK
@@ -2281,7 +2953,7 @@ paths:
   /api/users/{id}/reset-totp:
     post:
       operationId: resetUserTotp
-      summary: Another user sets up TOTP again at their next sign-in; confirmed with the signed-in user's password. Refused for the own user
+      summary: Another user sets up TOTP again at their next sign-in; their passkeys are removed. Confirmed with the signed-in user's password or a passkey. Refused for the own user
       tags:
         - Users
       security:
@@ -2300,14 +2972,73 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                password:
-                  type: string
-                  minLength: 1
-                  maxLength: 512
-              required:
-                - password
+              anyOf:
+                - type: object
+                  properties:
+                    password:
+                      type: string
+                      minLength: 1
+                      maxLength: 1024
+                      description: Password of the signed-in user
+                  required:
+                    - password
+                - type: object
+                  properties:
+                    passkey:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        rawId:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        type:
+                          type: string
+                          const: public-key
+                        response:
+                          type: object
+                          properties:
+                            clientDataJSON:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            authenticatorData:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            signature:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            userHandle:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                          required:
+                            - clientDataJSON
+                            - authenticatorData
+                            - signature
+                        clientExtensionResults:
+                          default: {}
+                          type: object
+                          propertyNames:
+                            type: string
+                          additionalProperties: {}
+                        authenticatorAttachment:
+                          type: string
+                          maxLength: 40
+                      required:
+                        - id
+                        - rawId
+                        - type
+                        - response
+                  required:
+                    - passkey
       responses:
         "200":
           description: OK
@@ -2389,7 +3120,7 @@ paths:
                 $ref: "#/components/schemas/ApiError"
     post:
       operationId: createDevice
-      summary: Create a device token (macOS client); confirmed with the signed-in user's TOTP code
+      summary: Create a device token (macOS client); confirmed with the signed-in user's TOTP code or a passkey
       tags:
         - Users
       security:
@@ -2400,19 +3131,82 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                name:
-                  type: string
-                  minLength: 1
-                  maxLength: 80
-                code:
-                  type: string
-                  pattern: ^\d{6}$
-                  description: Code of the signed-in user
-              required:
-                - name
-                - code
+              anyOf:
+                - type: object
+                  properties:
+                    name:
+                      type: string
+                      minLength: 1
+                      maxLength: 80
+                    code:
+                      type: string
+                      pattern: ^\d{6}$
+                      description: Code of the signed-in user
+                  required:
+                    - name
+                    - code
+                - type: object
+                  properties:
+                    name:
+                      type: string
+                      minLength: 1
+                      maxLength: 80
+                    passkey:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        rawId:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        type:
+                          type: string
+                          const: public-key
+                        response:
+                          type: object
+                          properties:
+                            clientDataJSON:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            authenticatorData:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            signature:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            userHandle:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                          required:
+                            - clientDataJSON
+                            - authenticatorData
+                            - signature
+                        clientExtensionResults:
+                          default: {}
+                          type: object
+                          propertyNames:
+                            type: string
+                          additionalProperties: {}
+                        authenticatorAttachment:
+                          type: string
+                          maxLength: 40
+                      required:
+                        - id
+                        - rawId
+                        - type
+                        - response
+                  required:
+                    - name
+                    - passkey
       responses:
         "200":
           description: OK
@@ -2477,6 +3271,431 @@ paths:
       summary: Sign out a device
       tags:
         - Users
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                required:
+                  - ok
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/profile/passkeys:
+    get:
+      operationId: listPasskeys
+      summary: The signed-in user's passkeys
+      tags:
+        - Profile
+      security:
+        - session: []
+        - device: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                    name:
+                      type: string
+                    createdAt:
+                      type: string
+                      description: ISO 8601 date and time
+                    lastUsedAt:
+                      anyOf:
+                        - type: string
+                          description: ISO 8601 date and time
+                        - type: "null"
+                    userKey:
+                      type: boolean
+                  required:
+                    - id
+                    - name
+                    - createdAt
+                    - lastUsedAt
+                    - userKey
+                  additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    post:
+      operationId: addPasskey
+      summary: "Add a passkey: the registration and a sign-in with it, which brings the PRF output"
+      tags:
+        - Profile
+      security:
+        - session: []
+        - device: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                registration:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      minLength: 1
+                      maxLength: 1024
+                      pattern: ^[A-Za-z0-9_-]*$
+                    rawId:
+                      type: string
+                      minLength: 1
+                      maxLength: 1024
+                      pattern: ^[A-Za-z0-9_-]*$
+                    type:
+                      type: string
+                      const: public-key
+                    response:
+                      type: object
+                      properties:
+                        clientDataJSON:
+                          type: string
+                          maxLength: 16384
+                          pattern: ^[A-Za-z0-9_-]*$
+                        attestationObject:
+                          type: string
+                          maxLength: 16384
+                          pattern: ^[A-Za-z0-9_-]*$
+                        transports:
+                          maxItems: 10
+                          type: array
+                          items:
+                            type: string
+                            maxLength: 40
+                      required:
+                        - clientDataJSON
+                        - attestationObject
+                    clientExtensionResults:
+                      default: {}
+                      type: object
+                      propertyNames:
+                        type: string
+                      additionalProperties: {}
+                    authenticatorAttachment:
+                      type: string
+                      maxLength: 40
+                  required:
+                    - id
+                    - rawId
+                    - type
+                    - response
+                assertion:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      minLength: 1
+                      maxLength: 1024
+                      pattern: ^[A-Za-z0-9_-]*$
+                    rawId:
+                      type: string
+                      minLength: 1
+                      maxLength: 1024
+                      pattern: ^[A-Za-z0-9_-]*$
+                    type:
+                      type: string
+                      const: public-key
+                    response:
+                      type: object
+                      properties:
+                        clientDataJSON:
+                          type: string
+                          maxLength: 16384
+                          pattern: ^[A-Za-z0-9_-]*$
+                        authenticatorData:
+                          type: string
+                          maxLength: 16384
+                          pattern: ^[A-Za-z0-9_-]*$
+                        signature:
+                          type: string
+                          maxLength: 16384
+                          pattern: ^[A-Za-z0-9_-]*$
+                        userHandle:
+                          type: string
+                          maxLength: 16384
+                          pattern: ^[A-Za-z0-9_-]*$
+                      required:
+                        - clientDataJSON
+                        - authenticatorData
+                        - signature
+                    clientExtensionResults:
+                      default: {}
+                      type: object
+                      propertyNames:
+                        type: string
+                      additionalProperties: {}
+                    authenticatorAttachment:
+                      type: string
+                      maxLength: 40
+                  required:
+                    - id
+                    - rawId
+                    - type
+                    - response
+                  description: Answer to proveChallenge
+                prf:
+                  type: string
+                  minLength: 43
+                  maxLength: 43
+                  pattern: ^[A-Za-z0-9_-]*$
+                  description: PRF output of the passkey, 32 bytes base64url
+              required:
+                - name
+                - registration
+                - assertion
+                - prf
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                  name:
+                    type: string
+                  createdAt:
+                    type: string
+                    description: ISO 8601 date and time
+                  lastUsedAt:
+                    anyOf:
+                      - type: string
+                        description: ISO 8601 date and time
+                      - type: "null"
+                  userKey:
+                    type: boolean
+                required:
+                  - id
+                  - name
+                  - createdAt
+                  - lastUsedAt
+                  - userKey
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/profile/passkeys/options:
+    post:
+      operationId: passkeyRegisterOptions
+      summary: Options for adding a passkey; confirmed with password and TOTP code
+      tags:
+        - Profile
+      security:
+        - session: []
+        - device: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password:
+                  type: string
+                  minLength: 1
+                  maxLength: 1024
+                code:
+                  type: string
+                  pattern: ^\d{6}$
+                  description: Code of the signed-in user
+              required:
+                - password
+                - code
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  challenge:
+                    type: string
+                    maxLength: 16384
+                    pattern: ^[A-Za-z0-9_-]*$
+                    description: For create()
+                  proveChallenge:
+                    type: string
+                    maxLength: 16384
+                    pattern: ^[A-Za-z0-9_-]*$
+                    description: For the get() right after it
+                  rp:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      name:
+                        type: string
+                    required:
+                      - id
+                      - name
+                    additionalProperties: false
+                  user:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        maxLength: 16384
+                        pattern: ^[A-Za-z0-9_-]*$
+                      name:
+                        type: string
+                      displayName:
+                        type: string
+                    required:
+                      - id
+                      - name
+                      - displayName
+                    additionalProperties: false
+                  prfSalt:
+                    type: string
+                    maxLength: 16384
+                    pattern: ^[A-Za-z0-9_-]*$
+                  excludeCredentials:
+                    type: array
+                    items:
+                      type: string
+                      minLength: 1
+                      maxLength: 1024
+                      pattern: ^[A-Za-z0-9_-]*$
+                    description: "The user's passkeys: an authenticator that has one refuses"
+                  timeout:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                required:
+                  - challenge
+                  - proveChallenge
+                  - rp
+                  - user
+                  - prfSalt
+                  - excludeCredentials
+                  - timeout
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/profile/passkeys/{id}:
+    patch:
+      operationId: renamePasskey
+      summary: Rename an own passkey
+      tags:
+        - Profile
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+              required:
+                - name
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                  name:
+                    type: string
+                  createdAt:
+                    type: string
+                    description: ISO 8601 date and time
+                  lastUsedAt:
+                    anyOf:
+                      - type: string
+                        description: ISO 8601 date and time
+                      - type: "null"
+                  userKey:
+                    type: boolean
+                required:
+                  - id
+                  - name
+                  - createdAt
+                  - lastUsedAt
+                  - userKey
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    delete:
+      operationId: deletePasskey
+      summary: "Remove an own passkey: it opens nothing any more"
+      tags:
+        - Profile
       security:
         - session: []
         - device: []
@@ -4266,6 +5485,11 @@ paths:
                       type:
                         - string
                         - "null"
+                    owner:
+                      description: "Holder as the bank reports it (set when taken over and by each fetch); null: not known"
+                      type:
+                        - string
+                        - "null"
                     currency:
                       type: string
                       description: "Currency of the account (ISO 4217): as the bank reports it, EUR for an offline account"
@@ -4410,6 +5634,7 @@ paths:
                     - closedOn
                     - iban
                     - cardNumber
+                    - owner
                     - currency
                     - openingBalance
                     - balance
@@ -4706,6 +5931,11 @@ paths:
                     type:
                       - string
                       - "null"
+                  owner:
+                    description: "Holder as the bank reports it (set when taken over and by each fetch); null: not known"
+                    type:
+                      - string
+                      - "null"
                   currency:
                     type: string
                     description: "Currency of the account (ISO 4217): as the bank reports it, EUR for an offline account"
@@ -4850,6 +6080,7 @@ paths:
                   - closedOn
                   - iban
                   - cardNumber
+                  - owner
                   - currency
                   - openingBalance
                   - balance
@@ -5198,6 +6429,11 @@ paths:
                     type:
                       - string
                       - "null"
+                  owner:
+                    description: "Holder as the bank reports it (set when taken over and by each fetch); null: not known"
+                    type:
+                      - string
+                      - "null"
                   currency:
                     type: string
                     description: "Currency of the account (ISO 4217): as the bank reports it, EUR for an offline account"
@@ -5342,6 +6578,7 @@ paths:
                   - closedOn
                   - iban
                   - cardNumber
+                  - owner
                   - currency
                   - openingBalance
                   - balance
@@ -5575,6 +6812,11 @@ paths:
                     type:
                       - string
                       - "null"
+                  owner:
+                    description: "Holder as the bank reports it (set when taken over and by each fetch); null: not known"
+                    type:
+                      - string
+                      - "null"
                   currency:
                     type: string
                     description: "Currency of the account (ISO 4217): as the bank reports it, EUR for an offline account"
@@ -5719,6 +6961,7 @@ paths:
                   - closedOn
                   - iban
                   - cardNumber
+                  - owner
                   - currency
                   - openingBalance
                   - balance
@@ -5904,6 +7147,11 @@ paths:
                     type:
                       - string
                       - "null"
+                  owner:
+                    description: "Holder as the bank reports it (set when taken over and by each fetch); null: not known"
+                    type:
+                      - string
+                      - "null"
                   currency:
                     type: string
                     description: "Currency of the account (ISO 4217): as the bank reports it, EUR for an offline account"
@@ -6048,6 +7296,7 @@ paths:
                   - closedOn
                   - iban
                   - cardNumber
+                  - owner
                   - currency
                   - openingBalance
                   - balance
@@ -29194,7 +30443,7 @@ paths:
   /api/session/password:
     post:
       operationId: confirmPassword
-      summary: Enter the password again for this session (asked before a transfer after a while)
+      summary: Enter the password (or use a passkey) again for this session (asked before a transfer after a while)
       tags:
         - Transfers
       security:
@@ -29205,14 +30454,73 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              properties:
-                password:
-                  type: string
-                  minLength: 1
-                  maxLength: 512
-              required:
-                - password
+              anyOf:
+                - type: object
+                  properties:
+                    password:
+                      type: string
+                      minLength: 1
+                      maxLength: 1024
+                      description: Password of the signed-in user
+                  required:
+                    - password
+                - type: object
+                  properties:
+                    passkey:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        rawId:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        type:
+                          type: string
+                          const: public-key
+                        response:
+                          type: object
+                          properties:
+                            clientDataJSON:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            authenticatorData:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            signature:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            userHandle:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                          required:
+                            - clientDataJSON
+                            - authenticatorData
+                            - signature
+                        clientExtensionResults:
+                          default: {}
+                          type: object
+                          propertyNames:
+                            type: string
+                          additionalProperties: {}
+                        authenticatorAttachment:
+                          type: string
+                          maxLength: 40
+                      required:
+                        - id
+                        - rawId
+                        - type
+                        - response
+                  required:
+                    - passkey
       responses:
         "200":
           description: OK

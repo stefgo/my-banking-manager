@@ -36,13 +36,18 @@ Symbol ⇆, ebenso die Karte „Demnächst“ der [Übersicht](uebersicht.md).
 ## Neuer Auftrag
 
 **Neuer Auftrag** öffnet denselben Dialog wie [Überweisen](ueberweisen.md), mit der Ausführung
-**Regelmäßig**, wenn deine Bank Daueraufträge annimmt, sonst **Am Datum**. Für eine einmalige Zahlung
-an einem bestimmten Tag wählst du **Am Datum**. Ist im Kontenbaum genau ein Konto gewählt, das neue
-Aufträge annimmt, steht dieses Konto fest; sonst wählst du es im Dialog.
+**Regelmäßig**, wenn deine Bank Daueraufträge annimmt, sonst **Am Datum**. Ist im Kontenbaum genau ein
+Konto gewählt, das neue Aufträge annimmt, ist dieses Konto vorgewählt; unter **Von Konto** wählst du
+ein anderes. Unter **An Konto** wird daraus mit einem deiner Konten eine
+[Umbuchung](ueberweisen.md#umbuchung), etwa als monatliche Sparrate.
 
-![Ein neuer Dauerauftrag mit Turnus, Ausführungstag und den nächsten Terminen](../assets/screenshots/auftrag-neu-dark.png)
+Empfänger, Betrag und Zweck erfasst du wie bei einer Überweisung. Wann die Bank ausführt, wählst du
+im Schritt **Prüfen**: Für eine einmalige Zahlung an einem bestimmten Tag **Am Datum**, für einen
+Dauerauftrag **Regelmäßig**.
 
-*Turnus und Ausführungstag bietet MBM nur so an, wie deine Bank sie erlaubt. Darunter stehen die nächsten Termine.*
+![Ein neuer Dauerauftrag im Schritt Prüfen mit Turnus, Ausführungstag und den nächsten Terminen](../assets/screenshots/auftrag-neu-dark.png)
+
+*Im Schritt Prüfen: Turnus und Ausführungstag bietet MBM nur so an, wie deine Bank sie erlaubt. Darunter stehen die nächsten Termine.*
 
 - **Regelmäßig (Dauerauftrag):** Turnus (monatlich, alle 2 Monate, vierteljährlich, halbjährlich,
   jährlich; wöchentlich nur, wenn deine Bank es anbietet), Ausführungstag (1. bis 30. oder
@@ -53,13 +58,14 @@ Aufträge annimmt, steht dieses Konto fest; sonst wählst du es im Dialog.
   Feiertag, nennt MBM den Bankarbeitstag, an dem die Bank voraussichtlich ausführt.
 - **Echtzeit** ist eine Überweisung, die in Sekunden ankommt; als Auftrag gibt es sie nicht.
 
-Dann geht es wie bei einer Überweisung weiter: **Prüfen** mit Empfängerüberprüfung, wo deine Bank
-sie verlangt, und **Freigeben** in der Banking-App.
+Mit dem Senden folgt die Empfängerüberprüfung, wo deine Bank sie verlangt, und dann **Freigeben** in
+der Banking-App.
 
 ## Ändern
 
 In den Details eines Auftrags öffnet **Ändern** den Dialog mit allen Angaben des Auftrags. Das
-Konto bleibt fest. Ändern kannst du nur, was deine Bank erlaubt; was sie sperrt, steht als Text da
+Konto bleibt fest. Turnus, Ausführungstag und Termine stehen wie beim neuen Auftrag im Schritt
+**Prüfen**. Ändern kannst du nur, was deine Bank erlaubt; was sie sperrt, steht als Text da
 (bei Sparkassen etwa der Wechsel zwischen monatlich und wöchentlich). Vor dem Senden zeigt MBM
 jedes geänderte Feld mit dem alten und dem neuen Wert.
 

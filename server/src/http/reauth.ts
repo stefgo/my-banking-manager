@@ -1,13 +1,19 @@
-// Confirmation of sensitive steps by the signed-in user: the current TOTP code or the password.
+// Confirmation of sensitive steps by the signed-in user: the current TOTP code, the password, or one
+// of the own passkeys in place of either or both (plans/passkeys-prf.md).
 // Wrong codes and passwords of a session count together, also wrong passwords when unlocking
 // it; the fifth signs the session out. The counters live in memory only.
 
-import type { FastifyReply } from "fastify";
+import type { FastifyReply, FastifyRequest } from "fastify";
+import type { PasskeyAssertion } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { verifyTotp, type FieldCipher } from "../crypto/secrets.js";
 import { logActivity, requireUser, revokeDevice, setTotpLastStep, type Actor } from "../services/users.js";
+import type { Config } from "../config.js";
+import type { WebAuthn } from "../crypto/webauthn.js";
+import { passkeyByCredential } from "../services/passkeys.js";
 import type { Vault } from "../vault.js";
 import type { EventHub } from "./events.js";
+import { expectedFor } from "./network.js";
 import { AppError } from "../errors.js";
 
 /** Wrong codes or passwords of a session; the fifth signs it out. */
@@ -19,8 +25,11 @@ export interface ReauthRequest {
     fields: FieldCipher;
     session: { userId: number; userName: string; deviceId: number };
     actor: Actor;
+    request: FastifyRequest;
     reply: FastifyReply;
 }
+
+type Proof<T> = T | { passkey: PasskeyAssertion };
 
 export class Reauth {
     private readonly failures = new Map<number, number>();
@@ -29,6 +38,7 @@ export class Reauth {
         private readonly vault: Vault,
         private readonly events: EventHub,
         private readonly clearSession: (reply: FastifyReply) => void,
+        private readonly passkeys: { webauthn: WebAuthn; config: Pick<Config, "passkeyRpId" | "allowedOrigins"> },
     ) {}
 
     /**
@@ -105,5 +115,47 @@ export class Reauth {
         this.events.changed("activity");
         this.countFailure(db, session, req.reply);
         throw new AppError("unauthorized", "wrong_code", "Der Code stimmt nicht. Bitte den aktuellen Code aus der App eingeben.");
+    }
+
+    /**
+     * Checks one of the signed-in user's passkeys (answer to passkeyChallenge); throws 401
+     * `wrong_passkey` (or `signed_out`). An expired challenge does not count as a failure.
+     */
+    async passkey(req: ReauthRequest, assertion: PasskeyAssertion): Promise<void> {
+        const slot = this.vault.passkey(assertion.id);
+        try {
+            if (!slot || slot.userId !== req.session.userId || !passkeyByCredential(req.db, assertion.id)) {
+                throw new AppError("unauthorized", "wrong_passkey", "Der Passkey wurde nicht erkannt.");
+            }
+            await this.passkeys.webauthn.assertion(assertion, slot, "confirm", req.session.deviceId, expectedFor(req.request, this.passkeys.config));
+        } catch (err) {
+            if (err instanceof AppError && err.code === "wrong_passkey") {
+                const db = this.vault.database;
+                logActivity(db, req.actor, "reauth_failed", "Passkey");
+                this.events.changed("activity");
+                this.countFailure(db, req.session, req.reply);
+            }
+            throw err;
+        }
+        this.succeeded(req.session.deviceId);
+    }
+
+    /** The code, or a passkey. */
+    async codeOrPasskey(req: ReauthRequest, proof: Proof<{ code: string }>): Promise<void> {
+        if ("passkey" in proof) return this.passkey(req, proof.passkey);
+        this.code(req, proof.code);
+    }
+
+    /** The password, or a passkey. */
+    async passwordOrPasskey(req: ReauthRequest, proof: Proof<{ password: string }>, message?: string): Promise<void> {
+        if ("passkey" in proof) return this.passkey(req, proof.passkey);
+        await this.password(req, proof.password, message);
+    }
+
+    /** Password and code (the password first: a wrong one must not use up the code), or a passkey. */
+    async passwordCodeOrPasskey(req: ReauthRequest, proof: Proof<{ password: string; code: string }>): Promise<void> {
+        if ("passkey" in proof) return this.passkey(req, proof.passkey);
+        await this.password(req, proof.password);
+        this.code(req, proof.code);
     }
 }

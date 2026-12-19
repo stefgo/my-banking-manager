@@ -71,6 +71,8 @@
     --fs-8: 28px;
     --fs-9: 36px;
     --fs-10: 44px;
+    /* Smallest text in a field on a touch screen: below it Safari on the iPhone zooms in on focus */
+    --fs-field-touch: 16px;
     /* Corner radii; mark is for tiny swatches, full for pills */
     --r-mark: 2px;
     --r-xs: 6px;
@@ -1239,6 +1241,8 @@ a.mini { text-decoration: none; }
 .lock-card { width: min(400px, 100%); display: grid; justify-items: center; text-align: center; gap: 14px; }
 .lock-card h2 { font-size: var(--fs-7); font-weight: 600; letter-spacing: -0.02em; margin-top: 8px; }
 .lock-card form { display: grid; gap: 10px; width: 100%; margin-top: 8px; }
+.lock-card .passkey-btn { width: 100%; justify-content: center; margin-top: 8px; }
+.lock-card .lock-or { margin-bottom: -10px; }
 .toasts { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 16px); transform: translateX(-50%); z-index: 99; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
 .toast { display: flex; align-items: center; gap: 10px; max-width: min(440px, calc(100vw - 32px)); padding: 10px 14px; border-radius: var(--r-md); background: var(--surface-3); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: var(--fs-4); animation: pop 0.2s cubic-bezier(.2,.8,.2,1); }
 .toast { pointer-events: auto; padding-right: 6px; }
@@ -1990,3 +1994,11 @@ label.bank-item input[type="checkbox"] { width: 16px; height: 16px; accent-color
 .tx-name.has-link > .tx-name-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tx-name .tx-link { display: inline-flex; margin-left: 7px; color: var(--faint); }
 .tx.is-new .tx-name { font-weight: 650; }
+
+/* ---------- Touch: text fields of at least 16px ---------- */
+/* Safari on the iPhone zooms into a field below 16px when it gets focus and does not zoom out
+   again: the app is then wider than the screen. Last in the file, so it wins over the sizes above;
+   the amount fields are larger and keep theirs. */
+@media (pointer: coarse) {
+    :is(input, textarea).inp:not(.amount-wrap .inp), .search input, .q-field input { font-size: var(--fs-field-touch); }
+}

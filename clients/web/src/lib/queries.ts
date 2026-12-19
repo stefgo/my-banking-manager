@@ -45,6 +45,8 @@ const TOPIC_KEYS: Record<Topic, string[][]> = {
     importFormats: [["import-formats"]],
     users: [["users"]],
     devices: [["devices"]],
+    // The sign-in shows the passkey button once there is one
+    passkeys: [["passkeys"], ["status"]],
     activity: [["activity"]],
     connections: [["connections"], ["transfers", "accounts"]],
     // The forecast counts on orders and on transfers that are not booked yet
@@ -81,6 +83,9 @@ export const useRules = (opts: { fresh?: boolean } = {}) =>
     useQuery({ queryKey: ["rules"], queryFn: () => call(routes.listRules), refetchOnMount: opts.fresh ? "always" : true });
 export const useUsers = () => useQuery({ queryKey: ["users"], queryFn: () => call(routes.listUsers) });
 export const useDevices = () => useQuery({ queryKey: ["devices"], queryFn: () => call(routes.listDevices) });
+export const usePasskeys = (enabled = true) => useQuery({ queryKey: ["passkeys"], queryFn: () => call(routes.listPasskeys), enabled });
+/** How the server sees this connection (address, internal or not); asked fresh each time. */
+export const useConnection = () => useQuery({ queryKey: ["connection"], queryFn: () => call(routes.connection), staleTime: 0 });
 export const useActivity = () => useQuery({ queryKey: ["activity"], queryFn: () => call(routes.activity, { query: { limit: 200 } }) });
 /** All records an entry of the log names; loaded only once `enabled`. */
 export const useActivityRefs = (id: number, enabled: boolean) => useQuery({ queryKey: ["activity", "refs", id], queryFn: () => call(routes.activityRefs, { params: { id } }), enabled });

@@ -21,6 +21,7 @@ export function account(over: Partial<Account> & Pick<Account, "id" | "name">): 
         closedOn: null,
         iban: null,
         cardNumber: null,
+        owner: null,
         currency: "EUR",
         openingBalance: 0,
         balance: 0,
@@ -137,7 +138,7 @@ export function transfer(over: Partial<Transfer> & Pick<Transfer, "id" | "accoun
 /** What a signed-in user with nothing stored yet gets from the server. */
 export function startData(): Handlers {
     return {
-        status: { state: "ready", version: "0.0.0-test", webBuild: null, webTheme: "dark" },
+        status: { state: "ready", passkeys: false, passwordAllowed: true, version: "0.0.0-test", webBuild: null, webTheme: "dark" },
         me: { id: 1, name: "Testperson", deviceId: 1, sessionLocked: false, sessionIdleMinutes: 0 },
         profile: { settings: DEFAULT_SETTINGS, cards: [] },
         listAccounts: [],

@@ -1,7 +1,8 @@
 // The user key seals a user's bank logins (credentials and connector state). On disk it lies
 // only wrapped: with the user's password (scrypt) and per session with a key from the session
-// token (HKDF; the server keeps only the token's hash). So the server can unseal a bank login only
-// while its owner makes a request; neither another user nor the unlocked server alone can.
+// token (HKDF; the server keeps only the token's hash), and per passkey with a key from its PRF
+// output (HKDF). So the server can unseal a bank login only while its owner makes a request;
+// neither another user nor the unlocked server alone can.
 
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 import { scrypt, type KdfParams } from "../crypto/keystore.js";
@@ -29,6 +30,8 @@ function decrypt(key: Buffer, sealed: string, aad: string): Buffer {
 const passwordAad = (userId: number) => `mbm-user-key-v1:password:${userId}`;
 const deviceAad = (deviceId: number) => `mbm-user-key-v1:device:${deviceId}`;
 const tokenKey = (token: string): Buffer => Buffer.from(hkdfSync("sha256", Buffer.from(token), Buffer.alloc(0), Buffer.from("mbm-user-key-v1:token"), 32));
+const passkeyAad = (credentialId: string) => `mbm-user-key-v1:passkey:${credentialId}`;
+const prfKey = (prf: Buffer, credentialId: string): Buffer => Buffer.from(hkdfSync("sha256", prf, Buffer.alloc(0), Buffer.from(`mbm-user-key-v1:passkey-kek:${credentialId}`), 32));
 
 async function sealWithPassword(userKey: Buffer, password: string, userId: number, kdf: KdfParams): Promise<string> {
     const salt = randomBytes(16);
@@ -65,6 +68,23 @@ export async function userKeyAtLogin(db: Db, userId: number, password: string, k
 /** Wraps the user key for a session or device token. */
 export function attachUserKey(db: Db, deviceId: number, token: string, userKey: Buffer): void {
     db.prepare("UPDATE devices SET sealed_user_key = ? WHERE id = ?").run(`${VERSION}.${encrypt(tokenKey(token), userKey, deviceAad(deviceId))}`, deviceId);
+}
+
+/** Wraps the user key for a passkey, with a key from its PRF output. */
+export function sealForPasskey(userKey: Buffer, prf: Buffer, credentialId: string): string {
+    return `${VERSION}.${encrypt(prfKey(prf, credentialId), userKey, passkeyAad(credentialId))}`;
+}
+
+/** The user key a passkey opens; null if it has none (lost with a password set by someone else). */
+export function userKeyOfPasskey(db: Db, credentialId: string, prf: Buffer): Buffer | null {
+    const row = db.prepare("SELECT sealed_user_key FROM passkeys WHERE credential_id = ?").get(credentialId) as { sealed_user_key: string | null } | undefined;
+    const sealed = row?.sealed_user_key;
+    if (!sealed?.startsWith(`${VERSION}.`)) return null;
+    try {
+        return decrypt(prfKey(prf, credentialId), sealed.slice(VERSION.length + 1), passkeyAad(credentialId));
+    } catch {
+        return null;
+    }
 }
 
 /** The user key of a request; null if this session has none (signed in before M4). */
@@ -119,6 +139,7 @@ export function storeRewrappedKey(db: Db, r: RewrappedUserKey): void {
 export function forgetUserKey(db: Db, userId: number): void {
     db.prepare("UPDATE users SET sealed_user_key = NULL WHERE id = ?").run(userId);
     db.prepare("UPDATE devices SET sealed_user_key = NULL WHERE user_id = ?").run(userId);
+    db.prepare("UPDATE passkeys SET sealed_user_key = NULL WHERE user_id = ?").run(userId);
     db.prepare("UPDATE bank_logins SET sealed_credentials = NULL, sealed_connector_state = NULL, status = 'credentials_lost' WHERE user_id = ?").run(userId);
 }
 

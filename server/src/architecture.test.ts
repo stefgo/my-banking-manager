@@ -198,10 +198,12 @@ describe("architecture of the server", () => {
 
     it("leaves transactions, the activity log and the matcher out of the routes beyond the known calls", () => {
         // Use cases with change() take these steps (usecases/). Left: sign-in, set-up, recovery, the
-        // second factor, the key store and locking in routes/system.ts, which run with the vault
-        // (often inside its callbacks, while the database may be opened or locked by the step itself).
+        // second factor, the key store and locking in routes/system.ts, and adding and removing a
+        // passkey in routes/passkeys.ts, which run with the vault (often inside its callbacks, while
+        // the database may be opened or locked by the step itself).
         const known: Record<string, Record<string, number>> = {
-            "routes/system.ts": { logActivity: 18 },
+            "routes/system.ts": { logActivity: 21 },
+            "routes/passkeys.ts": { logActivity: 2 },
         };
         const names = new Set(["transaction", "logActivity", "runAccountFunding"]);
         const found: Record<string, Record<string, number>> = {};
@@ -220,9 +222,10 @@ describe("architecture of the server", () => {
     });
 
     it("leaves the topics to the use cases: routes announce none themselves beyond the known calls", () => {
-        // Left: the steps with the vault in routes/system.ts (see above)
+        // Left: the steps with the vault in routes/system.ts and routes/passkeys.ts (see above)
         const known: Record<string, Record<string, number>> = {
-            "routes/system.ts": { changed: 13 },
+            "routes/system.ts": { changed: 15 },
+            "routes/passkeys.ts": { changed: 2, changedForUser: 2 },
         };
         const names = new Set(["changed", "changedForUser", "profileChanged"]);
         const found: Record<string, Record<string, number>> = {};

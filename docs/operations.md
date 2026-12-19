@@ -90,7 +90,7 @@ setzt diese Werte zurück.
 
 ## Anmeldung
 
-Jeder Benutzer hat Passwort und TOTP. Browser bekommen ein HttpOnly-Cookie (SameSite=Strict, über
+Jeder Benutzer hat Passwort und TOTP, dazu auf Wunsch Passkeys. Browser bekommen ein HttpOnly-Cookie (SameSite=Strict, über
 HTTPS mit `Secure`), das nach 30 Tagen ohne Nutzung abläuft. Geräte-Tokens für den macOS-Client
 erzeugst du unter *Einstellungen → Profil*; sie gelten, bis sie abgemeldet werden. Nach fünf
 Fehlversuchen wartet die Anmeldung, jedes Mal doppelt so lange; das gilt auch, solange der Server
@@ -101,14 +101,16 @@ dauerhaften Zugang zu verschaffen. Der angemeldete Benutzer bestätigt jedes Mal
 
 | Schritt | Bestätigung |
 |---|---|
-| Geräte-Token erzeugen | Code aus der eigenen Authenticator-App |
-| Benutzer hinzufügen | Code aus der eigenen Authenticator-App |
-| Passwort eines anderen Benutzers zurücksetzen | Code aus der eigenen Authenticator-App |
-| Benutzer entfernen | Code aus der eigenen Authenticator-App |
-| Authenticator eines anderen Benutzers zurücksetzen | eigenes Passwort |
+| Geräte-Token erzeugen | Code aus der eigenen Authenticator-App oder eigener Passkey |
+| Benutzer hinzufügen | Code aus der eigenen Authenticator-App oder eigener Passkey |
+| Passwort eines anderen Benutzers zurücksetzen | Code aus der eigenen Authenticator-App oder eigener Passkey |
+| Benutzer entfernen | Code aus der eigenen Authenticator-App oder eigener Passkey |
+| Authenticator eines anderen Benutzers zurücksetzen | eigenes Passwort oder eigener Passkey |
+| Aufbewahrung des Protokolls ändern | eigenes Passwort oder eigener Passkey |
 | Eigenes Passwort ändern | bisheriges Passwort und Code |
-| Eigenen Authenticator wechseln | Passwort und Code, ohne Telefon Passwort und Wiederherstellungsschlüssel |
-| Neuer Wiederherstellungsschlüssel | Passwort und Code |
+| Eigenen Authenticator wechseln | Passwort und Code, ohne Telefon Passwort und Wiederherstellungsschlüssel, oder eigener Passkey |
+| Neuer Wiederherstellungsschlüssel | Passwort und Code oder eigener Passkey |
+| Passkey hinzufügen | Passwort und Code |
 
 Eine Übernahme eines anderen Benutzers (Authenticator zurücksetzen und Passwort setzen) braucht
 damit beide Faktoren. Die Routen für andere Benutzer lehnen das eigene Konto ab (409 `self`), weil
@@ -117,6 +119,17 @@ ersetzt, ohne dass die Sitzung endet: Der neue gilt ab seiner Bestätigung, ande
 dann. Ein Code gilt nur einmal; direkt nach der Anmeldung wartet man also bis zum nächsten Code.
 Ein neues Geräte-Token gilt nicht als „Passwort gerade eingegeben“: Vor seiner ersten Überweisung
 fragt MBM das Passwort ab.
+
+**Passkeys.** Ein Passkey (WebAuthn) ersetzt Passwort und Code beim Anmelden, Entsperren und
+Bestätigen. Er braucht die Erweiterung PRF: Das Gerät liefert zu jedem Passkey ein festes Geheimnis,
+aus dem der Server per HKDF einen Schlüssel ableitet. Damit ist in `keystore.json` je Passkey der
+Datenschlüssel verpackt, in der Tabelle `passkeys` der Schlüssel der Bank-Anmeldungen dieses
+Benutzers. Ein Passkey kann so auch einen gesperrten Server entsperren. Beim Anlegen fragt das Gerät
+zweimal: einmal zum Erzeugen, einmal für das PRF-Geheimnis. Passkeys gehören zu einem Hostnamen
+(`rpId`, Standard: der Hostname der Anfrage, sonst `passkeyRpId`) und brauchen HTTPS oder
+`localhost`. Setzt ein anderer Benutzer Passwort oder Authenticator zurück oder setzt der
+Wiederherstellungsschlüssel ein neues Passwort, entfernt der Server die Passkeys des Benutzers
+samt ihren Einträgen in `keystore.json`.
 
 **Fehlversuche je Sitzung.** Falsche Codes, Passwörter und Wiederherstellungsschlüssel einer
 angemeldeten Sitzung zählen zusammen: beim Entsperren, bei den Bestätigungen oben und vor einer
@@ -201,6 +214,53 @@ und das Fenster zählt für die automatische Sperre nicht mehr als offen.
 Die Konnektoren haben keinen Port. Mit `mbm-server-full` laufen sie im Prozess des Servers, mit
 `mbm-server`, `mbm-fints`, `mbm-enablebanking` und `mbm-vwbank` als eigene Container hinter je einem Unix-Socket
 (siehe unten).
+
+### Passwort nur aus dem Heimnetz
+
+Mit `passwordNetworks` (`MBM_PASSWORD_NETWORKS`) gehen Anmelden, Entsperren und Wiederherstellen mit
+Passwort, Code oder Wiederherstellungsschlüssel nur von Adressen in diesen Netzen. Von überall sonst
+antwortet der Server mit 403 `password_not_allowed`, und der Anmeldebildschirm zeigt nur den Passkey.
+Eine schon offene Sitzung bestätigt Schritte weiter wie gewohnt. Geräte-Tokens gelten von überall.
+
+Entscheidend ist die Adresse, die der Server sieht. Hinter dem Reverse Proxy ist das die aus
+`X-Forwarded-For`, also gehört `trustProxy` auf genau die Adresse des Proxys. Ein Beispiel mit
+Traefik, MBM unter einem Hostnamen innen wie außen, das Heimnetz `192.168.0.0/16` und ein VPN
+`10.8.0.0/24`:
+
+```yaml
+# compose.yaml, Ausschnitt
+services:
+  mbm:
+    environment:
+      MBM_TRUST_PROXY: "172.20.0.2"             # Traefik im Docker-Netz (feste ipv4_address)
+      MBM_PASSWORD_NETWORKS: "192.168.0.0/16,10.8.0.0/24"
+    labels:
+      traefik.http.routers.mbm.rule: Host(`mbm.example.org`)
+      traefik.http.routers.mbm.entrypoints: websecure
+      traefik.http.services.mbm.loadbalancer.server.port: "3040"
+```
+
+Von außen kommt die Anfrage über die öffentliche Adresse und den Router; von innen löst ein
+**Split-DNS** (etwa im Router oder in Pi-hole) `mbm.example.org` auf die interne Adresse des
+Proxys auf, sodass die Anfrage mit der Adresse aus dem Heimnetz ankommt. Für den Namen innen keinen
+AAAA-Eintrag mit öffentlicher IPv6 anlegen, sonst gehen Geräte mit IPv6 außen herum und gelten als
+extern. Hat Traefik getrennte Entrypoints für innen und außen, legst du zwei Router mit derselben
+Host-Regel an, je einen pro Entrypoint, beide auf denselben Service. Ob eine Anfrage intern ist,
+entscheidet trotzdem MBM anhand der Adresse.
+
+Grenzen, bei denen alles als intern oder alles als extern gilt:
+
+- **NAT-Loopback:** Ruft ein Gerät im Heimnetz die öffentliche Adresse auf, sieht der Proxy oft die
+  Adresse des Routers. Split-DNS vermeidet das.
+- **Docker mit `userland-proxy`:** Ein veröffentlichter Port kann jede Anfrage mit der Adresse des
+  Docker-Gateways ankommen lassen. Dann sieht Traefik keine echten Adressen; `network_mode: host`
+  für Traefik oder `"userland-proxy": false` im Docker-Daemon helfen.
+- **Tunnel** (etwa ein Dienst, der den Server ohne offenen Port erreichbar macht) ersetzen die
+  Absenderadresse durch die ihres Endpunkts. Endet der Tunnel im Heimnetz, gilt jede Anfrage als
+  intern.
+
+Ob es stimmt, zeigt *Einstellungen → System → Diese Verbindung*: einmal von zu Hause (intern),
+einmal über das Mobilfunknetz (extern), jeweils mit deiner eigenen Adresse statt der des Proxys.
 
 ## Verbindung und Fehler im Web-Client
 

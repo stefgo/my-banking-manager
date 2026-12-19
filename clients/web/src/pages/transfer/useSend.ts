@@ -26,7 +26,7 @@ export function useSend(onSent: (id: number) => void) {
                     title: "Passwort bestätigen",
                     text: `Deine letzte Passworteingabe ist eine Weile her. Bitte bestätige vor ${purpose}, dass du es bist.`,
                     confirm: "Bestätigen",
-                    run: (password) => call(routes.confirmPassword, { body: { password } }),
+                    run: (proof) => call(routes.confirmPassword, { body: proof }),
                     onDone: () => void send(fn, purpose),
                 });
             } else {

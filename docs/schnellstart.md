@@ -63,11 +63,17 @@ liegen im Volume `mbm-data`.
 ## 3. Nach einem Neustart
 
 Nach jedem Neustart von Container oder Rechner ist MBM **gesperrt**. Der Schlüssel der Datenbank
-liegt nur im Arbeitsspeicher; das erste Anmelden mit einem Passwort entsperrt MBM wieder.
+liegt nur im Arbeitsspeicher; das erste Anmelden mit einem Passwort entsperrt MBM wieder. Hat ein
+Benutzer einen [Passkey](guide/einstellungen.md#passkeys) angelegt und kann der Browser es, steht
+darüber **Mit Passkey entsperren** (beim normalen Anmelden **Mit Passkey anmelden**). Ein Passkey
+ersetzt Passwort und Code.
 
 ![Der Anmeldebildschirm eines gesperrten MBM](assets/screenshots/anmelden-dark.png)
 
-*Gesperrt: Name und Passwort entsperren MBM.*
+*Gesperrt: ein Passkey oder Name und Passwort entsperren MBM.*
+
+Ist [`passwordNetworks`](konfiguration.md#die-wichtigsten-einstellungen) gesetzt, gilt das Passwort
+nur aus diesen Netzen. Von außerhalb zeigt der Bildschirm dann nur den Passkey und einen Hinweis dazu.
 
 ## Wie geht es weiter?
 

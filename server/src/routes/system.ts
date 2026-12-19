@@ -11,7 +11,10 @@ import * as userCases from "../usecases/users.js";
 import * as activityCases from "../usecases/activity.js";
 import { countOlder, listActivity, listRefs } from "../services/activitylog.js";
 import { getInstanceSetting } from "../services/instancesettings.js";
-import { attachUserKey, forgetUserKey, rewrapForPassword, storeRewrappedKey, userKeyAtLogin, userKeyOfSession } from "../services/userkey.js";
+import { attachUserKey, forgetUserKey, rewrapForPassword, storeRewrappedKey, userKeyAtLogin, userKeyOfPasskey, userKeyOfSession } from "../services/userkey.js";
+import { deleteUserPasskeys, markPasskeyUsed, passkeyByCredential } from "../services/passkeys.js";
+import { prfBytes } from "../crypto/webauthn.js";
+import { expectedFor, rpIdOf } from "../http/network.js";
 import {
     createDevice,
     createUser,
@@ -96,7 +99,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         return { setupToken, secret, uri: totpUri(secret, user.name) };
     }
 
-    const { vault, events, config, autoLock, reauth } = ctx;
+    const { vault, events, config, autoLock, reauth, network, webauthn } = ctx;
 
     const meOf = (userId: number, name: string, deviceId: number, sessionLocked = false) => ({
         id: userId,
@@ -106,14 +109,14 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         sessionIdleMinutes: config.sessionIdleMinutes,
     });
 
-    const signIn = (request: FastifyRequest, reply: FastifyReply, user: UserRow, client: "web" | "macos", deviceName: string | undefined, userKey: Buffer | null) => {
+    const signIn = (request: FastifyRequest, reply: FastifyReply, user: UserRow, client: "web" | "macos", deviceName: string | undefined, userKey: Buffer | null, via: string | null = null) => {
         const db = vault.database;
         const kind = client === "web" ? "web" : "device";
         const name = deviceName || (client === "web" ? browserName(request.headers["user-agent"]) : "macOS");
         const { device, token } = createDevice(db, user.id, name, kind);
         if (userKey) attachUserKey(db, device.id, token, userKey);
         ensureCards(db, user.id);
-        logActivity(db, { userId: user.id, userName: user.name, deviceId: device.id }, "login", name);
+        logActivity(db, { userId: user.id, userName: user.name, deviceId: device.id }, "login", name, via);
         events.changed("devices", "activity");
         if (client === "web") {
             reply.setCookie(SESSION_COOKIE, token, {
@@ -130,8 +133,10 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
 
     // ---------- System ----------
 
-    handle(app, ctx, routes.status, () => ({
+    handle(app, ctx, routes.status, ({ request }) => ({
         state: vault.state(),
+        passkeys: vault.hasPasskeys(),
+        passwordAllowed: network.passwordAllowed(request),
         version: serverVersion(),
         webBuild: ctx.webClient?.build ?? null,
         webTheme: config.profileDefaults.web.theme,
@@ -152,7 +157,10 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         };
     });
 
-    handle(app, ctx, routes.setup, async ({ body }) => {
+    handle(app, ctx, routes.connection, ({ request }) => network.connection(request));
+
+    handle(app, ctx, routes.setup, async ({ body, request }) => {
+        network.requirePasswordAllowed(request);
         let userId = 0;
         const seed = { categories: body.defaultCategories, accountGroups: body.defaultAccountGroups };
         const recoveryKey = await vault.setup(body.name, body.password, seed, (db) => (userId = createUser(db, body.name).id));
@@ -165,6 +173,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
     });
 
     handle(app, ctx, routes.recover, async ({ body, request }) => {
+        network.requirePasswordAllowed(request);
         const user = await withRecoveryThrottle(request, () =>
             vault.recover(
                 body.recoveryKey,
@@ -174,11 +183,13 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
                     // Whoever knew the old password is out; the user signs in again with the second factor
                     for (const id of revokeUserDevices(db, user.id)) events.signOutDevice(id);
                     forgetUserKey(db, user.id);
+                    // Their slots went with the new password (Vault.recover)
+                    deleteUserPasskeys(db, user.id);
                     logActivity(db, { userId: user.id, userName: user.name, deviceId: null }, "password_recovered", null, "mit Wiederherstellungsschlüssel");
                 },
             ),
         );
-        events.changed("devices", "activity");
+        events.changed("devices", "passkeys", "activity");
         if (!body.resetTotp) return { ok: true as const };
         // The phone is gone as well: a new secret, which replaces the old one once confirmed
         const userKey = await userKeyAtLogin(vault.database, user.id, body.password, vault.kdf);
@@ -187,6 +198,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
 
     // Phone lost, password known: the bank logins stay, because the password still opens the user key
     handle(app, ctx, routes.recoverTotp, async ({ body, request }) => {
+        network.requirePasswordAllowed(request);
         // One answer for all three, so a try does not tell which of them was right
         const wrong = () => new AppError("unauthorized", "wrong_secret", "Name, Passwort oder Wiederherstellungsschlüssel stimmt nicht.");
         const user = await withRecoveryThrottle(request, async () => {
@@ -218,9 +230,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
 
     handle(app, ctx, routes.newRecoveryKey, async (req) => {
         const { body, actor } = req;
-        // The password first: a wrong one must not use up the code
-        await reauth.password(req, body.password);
-        reauth.code(req, body.code);
+        await reauth.passwordCodeOrPasskey(req, body);
         const recoveryKey = await vault.replaceRecoveryKey((db) => logActivity(db, actor, "recovery_key_replaced"));
         events.changed("activity");
         return { recoveryKey };
@@ -231,8 +241,8 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
     handle(app, ctx, routes.activitySettings, ({ db }) => ({ retention: getInstanceSetting(db, "activityRetention") }));
     handle(app, ctx, routes.activityRetentionPreview, ({ db, query }) => ({ removed: countOlder(db, query.months ?? null, new Date()) }));
     handle(app, ctx, routes.setActivitySettings, async (req) => {
-        // Shorter, it removes entries of everybody: only with the password
-        await ctx.reauth.password(req, req.body.password);
+        // Shorter, it removes entries of everybody: only with the password or a passkey
+        await ctx.reauth.passwordOrPasskey(req, req.body);
         return req.change((c) => activityCases.setRetention(c, req.body.retention, new Date()));
     });
 
@@ -264,6 +274,15 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
     // Whoever still holds a session of this user needs no code; everybody else needs the second
     // factor, and without it a locked database stays locked.
     handle(app, ctx, routes.login, async ({ body, request, reply }) => {
+        if (!network.passwordAllowed(request)) {
+            if (vault.state() === "ready") {
+                const db = vault.database;
+                const user = findUserByName(db, body.name);
+                logActivity(db, { userId: user?.id ?? null, userName: user?.name ?? null, deviceId: null }, "login_failed", "Passwort von außerhalb");
+                events.changed("activity");
+            }
+            network.requirePasswordAllowed(request);
+        }
         const key = throttleKey(request, body.name);
         const release = throttle.begin(key);
         let outcome: LoginOutcome;
@@ -306,18 +325,97 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         throttle.succeed(key);
         if (outcome.kind === "signed_in") return signIn(request, reply, user, body.client, body.deviceName, userKey);
 
-        const { session } = outcome;
+        return resume(request, user, outcome.session, userKey);
+    });
+
+    /** The existing session of this user goes on: unlocked, its count of failures reset. */
+    const resume = (request: FastifyRequest, user: UserRow, session: Session, userKey: Buffer | null, via: string | null = null) => {
+        const db = vault.database;
         const token = tokenOf(request);
-        if (token) attachUserKey(db, session.deviceId, token, userKey);
+        // Without a key (passkey of a user whose password was set by someone else) the session keeps its own
+        if (token && userKey) attachUserKey(db, session.deviceId, token, userKey);
         reauth.succeeded(session.deviceId);
         markPasswordEntered(db, session.deviceId);
         autoLock.unlockSession(session.deviceId);
-        if (session.idleLocked) logActivity(db, { userId: user.id, userName: user.name, deviceId: session.deviceId }, "session_unlocked");
+        if (session.idleLocked) logActivity(db, { userId: user.id, userName: user.name, deviceId: session.deviceId }, "session_unlocked", null, via);
         events.changed("activity");
         return { status: "ok" as const, user: meOf(user.id, user.name, session.deviceId) };
+    };
+
+    // ---------- Passkeys (plans/passkeys-prf.md) ----------
+
+    const PASSKEY_TIMEOUT_MS = 2 * 60_000;
+
+    handle(app, ctx, routes.passkeyLoginOptions, ({ request }) => {
+        if (vault.state() === "setup") throw new AppError("conflict", "not_set_up", "MBM ist noch nicht eingerichtet.");
+        return { challenge: webauthn.challenge("login"), rpId: rpIdOf(request, config), prfSalt: vault.prfSalt(), timeout: PASSKEY_TIMEOUT_MS };
     });
 
+    type PasskeyOutcome = { kind: "resumed"; user: UserRow; session: Session; wasLocked: boolean } | { kind: "signed_in"; user: UserRow; wasLocked: boolean } | { kind: "gone" };
+
+    // A passkey stands for both factors (possession and the user's verification on the device): no
+    // code. Its signature is checked first, with the public key from the key store; then its PRF
+    // output opens the database, and the user key, if the passkey holds one.
+    handle(app, ctx, routes.passkeyLogin, async ({ body, request, reply }) => {
+        const key = `${request.ip}|passkey`;
+        const release = throttle.begin(key);
+        const credentialId = body.assertion.id;
+        const slot = vault.passkey(credentialId);
+        let outcome: PasskeyOutcome;
+        try {
+            if (!slot) throw new AppError("unauthorized", "wrong_passkey", "Der Passkey wurde nicht erkannt.");
+            await webauthn.assertion(body.assertion, slot, "login", null, expectedFor(request, config));
+            outcome = await vault.attemptWithPasskey<PasskeyOutcome>(credentialId, prfBytes(body.prf), ({ db, userId, wasLocked }) => {
+                const row = passkeyByCredential(db, credentialId);
+                const user = getUserRow(db, userId);
+                if (!row || row.user_id !== userId || !user) return { keep: false, value: { kind: "gone" } };
+                const token = tokenOf(request);
+                const session = token ? resolveToken(db, token, config.sessionDays) : null;
+                if (session && session.userId === user.id) return { keep: true, value: { kind: "resumed", user, session, wasLocked } };
+                return { keep: true, value: { kind: "signed_in", user, wasLocked } };
+            });
+        } catch (err) {
+            const wrong = err instanceof WrongSecretError || (err instanceof AppError && err.code === "wrong_passkey");
+            if (!wrong) throw err;
+            throttle.fail(key);
+            if (vault.state() === "ready") {
+                const db = vault.database;
+                const user = slot ? getUserRow(db, slot.userId) : undefined;
+                logActivity(db, { userId: user?.id ?? null, userName: user?.name ?? null, deviceId: null }, "login_failed", "Passkey");
+                events.changed("activity");
+            }
+            throw new AppError("unauthorized", "wrong_passkey", "Der Passkey wurde nicht erkannt.");
+        } finally {
+            release();
+        }
+        if (outcome.kind === "gone") {
+            // Removed meanwhile, or its user is gone: the slot must not open the database any more
+            await vault.dropPasskeySlot(credentialId);
+            throw new AppError("unauthorized", "passkey_unknown", "Dieser Passkey gehört zu keinem Benutzer mehr.");
+        }
+        throttle.succeed(key);
+        const db = vault.database;
+        const { user } = outcome;
+        const userKey = userKeyOfPasskey(db, credentialId, prfBytes(body.prf));
+        try {
+            markPasskeyUsed(db, credentialId);
+            if (outcome.wasLocked) logActivity(db, { userId: user.id, userName: user.name, deviceId: null }, "unlock", null, "Passkey");
+            if (outcome.kind === "signed_in") return signIn(request, reply, user, body.client, body.deviceName, userKey, "Passkey");
+            return resume(request, user, outcome.session, userKey, "Passkey");
+        } finally {
+            userKey?.fill(0);
+        }
+    });
+
+    handle(app, ctx, routes.passkeyChallenge, ({ request, session }) => ({
+        challenge: webauthn.challenge("confirm", session.deviceId),
+        rpId: rpIdOf(request, config),
+        allowCredentials: vault.passkeyIds(session.userId),
+        timeout: PASSKEY_TIMEOUT_MS,
+    }));
+
     handle(app, ctx, routes.confirmTotp, ({ db, fields, body, request, reply }) => {
+        network.requirePasswordAllowed(request);
         const pending = pendingTotp.get(body.setupToken);
         // A change started in a session is no way to sign in
         if (!pending || pending.expires < Date.now() || pending.deviceId !== null) throw new AppError("unauthorized", "setup_expired", "Die Einrichtung ist abgelaufen. Bitte noch einmal anmelden.");
@@ -342,9 +440,12 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
     // stands in for the code. The old secret stays valid until the new one is confirmed.
     handle(app, ctx, routes.startTotpChange, async (req) => {
         const { body, session } = req;
-        await reauth.password(req, body.password);
-        if ("code" in body) reauth.code(req, body.code);
-        else await withRecoveryThrottle(req.request, () => reauth.recoveryKey(req, body.recoveryKey));
+        if ("passkey" in body) await reauth.passkey(req, body.passkey);
+        else {
+            await reauth.password(req, body.password);
+            if ("code" in body) reauth.code(req, body.code);
+            else await withRecoveryThrottle(req.request, () => reauth.recoveryKey(req, body.recoveryKey));
+        }
         return startTotpSetup(requireUser(req.db, session.userId), null, { deviceId: session.deviceId });
     });
 
@@ -407,7 +508,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         const { db, actor, body } = req;
         // A name in use costs no code
         if (findUserByName(db, body.name)) throw conflict(`Es gibt schon einen Benutzer „${body.name}“.`, "name_taken");
-        reauth.code(req, body.code);
+        await reauth.codeOrPasskey(req, body);
         const user = await vault.setUserPassword(body.password, {
             user: (db) => createUser(db, body.name),
             then: (db, u) => logActivity(db, actor, "user_created", u.name),
@@ -422,8 +523,8 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         const { db, session, actor, params, body } = req;
         if (params.id === session.userId) throw conflict("Du kannst dich nicht selbst entfernen.", "self");
         const user = requireDeletableUser(db, params.id);
-        reauth.code(req, body.code);
-        // The slot goes first: a removed user's password must never open the database again
+        await reauth.codeOrPasskey(req, body);
+        // The slots go first: a removed user's password and passkeys must never open the database again
         await vault.removeUser(user.id, (open) => {
             deleteUser(open, user.id);
             logActivity(open, actor, "user_deleted", user.name);
@@ -439,17 +540,20 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         // This way drops the bank logins; the own password is changed in the profile, which keeps them
         if (params.id === session.userId) throw conflict("Dein eigenes Passwort änderst du im Profil.", "self");
         requireUser(db, params.id);
-        reauth.code(req, body.code);
+        await reauth.codeOrPasskey(req, body);
         await vault.setUserPassword(body.password, {
             user: (db) => requireUser(db, params.id),
+            // Whoever had the old password may have added a passkey: they go as well
+            dropPasskeys: true,
             then: (db, user) => {
                 for (const id of revokeUserDevices(db, user.id)) events.signOutDevice(id);
                 // Nobody else may open this user's bank logins: the key goes, the PIN is asked for again
                 forgetUserKey(db, user.id);
+                deleteUserPasskeys(db, user.id);
                 logActivity(db, actor, "password_set", user.name);
             },
         });
-        events.changed("devices", "activity");
+        events.changed("devices", "passkeys", "activity");
         return { ok: true as const };
     });
 
@@ -457,7 +561,9 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         const { session, params, body } = req;
         if (params.id === session.userId) throw conflict("Deinen eigenen Authenticator wechselst du im Profil.", "self");
         requireUser(req.db, params.id);
-        await reauth.password(req, body.password);
+        await reauth.passwordOrPasskey(req, body);
+        // The slots go first: the user's passkeys must never open the database again
+        await vault.removeUserPasskeys(params.id);
         // A change opens the database anew: it may have been locked while the password was checked
         req.change((c) => userCases.resetTotp(c, params.id));
         return { ok: true as const };
@@ -465,9 +571,9 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
 
     handle(app, ctx, routes.listDevices, ({ db, session }) => listDevices(db, session.deviceId));
 
-    handle(app, ctx, routes.createDevice, (req) => {
+    handle(app, ctx, routes.createDevice, async (req) => {
         const { db, session, body, request } = req;
-        reauth.code(req, body.code);
+        await reauth.codeOrPasskey(req, body);
         // The device token gets the user key of the session that created it
         const current = tokenOf(request);
         const userKey = current ? userKeyOfSession(db, session.deviceId, current) : null;

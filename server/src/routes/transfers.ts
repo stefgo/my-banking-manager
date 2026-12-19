@@ -43,7 +43,7 @@ export function registerTransferRoutes(app: FastifyInstance, ctx: AppContext): v
 
     handle(app, ctx, routes.confirmPassword, async (req) => {
         // A wrong password counts against this session; the fifth signs it out
-        await ctx.reauth.password(req, req.body.password);
+        await ctx.reauth.passwordOrPasskey(req, req.body);
         markPasswordEntered(ctx.vault.database, req.session.deviceId);
         return { ok: true as const };
     });

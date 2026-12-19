@@ -1,19 +1,20 @@
 import { useRef, useState } from "react";
 import { AlertTriangle, ArrowLeft, Send, ShieldCheck, Trash2 } from "lucide-react";
-import { completeAmountInput, cleanIban, groupIban, joinRemittance, needsBic, parseAmount, routes, SEPA_NAME_MAX, addDaysIso, todayIso } from "@mbm/shared";
+import { completeAmountInput, cleanIban, groupIban, joinRemittance, needsBic, parseAmount, routes, SEPA_NAME_MAX, addDaysIso, todayIso, type Account } from "@mbm/shared";
 import { call } from "../../lib/api";
 import { fieldProps, focusFirstError, hasErrors, type FieldErrors } from "../../lib/fields";
 import { dateText, fmt } from "../../lib/format";
-import { useAccounts } from "../../lib/queries";
-import { bicToSend, checkTransfer, choiceOf, EXECUTION_LABEL, EXECUTION_TEXT, executionChoicesOf, executionOf, executionText, kindLabel, recurrenceOfForm, remittanceLeft, type TransferForm } from "../../lib/transfer";
-import { changeableOf, changedFields, defaultRhythm, executionFor, FIELD_ID, formOf, type PayeePick, type TransferAccount } from "../../lib/transferForm";
+import { useAccounts, useGroups, useTransferPayees } from "../../lib/queries";
+import { accountsInTreeOrder } from "../../lib/tree";
+import { bicToSend, checkTransfer, choiceOf, EXEC_FIELD, EXECUTION_LABEL, executionChoicesOf, executionOf, executionText, kindLabel, recurrenceOfForm, remittanceLeft, type TransferForm } from "../../lib/transfer";
+import { changeableOf, changedFields, defaultRhythm, executionFor, FIELD_ID, formOf, rebookTo, TO_ANYONE, toAccountOptions, transferToAnyone, type PayeePick, type TransferAccount } from "../../lib/transferForm";
 import { ui, type OrderRef, type TransferDraft } from "../../lib/ui";
 import { Button, ModalFooter } from "../../components/common";
 import { Field } from "../../components/form";
 import { Ic } from "../../components/icons";
 import { useSend } from "./useSend";
 import { Row, TransferSteps } from "./parts";
-import { BankName, FromAccount, IbanField, Locked, PayeeField } from "./fields";
+import { BankName, FromAccount, IbanField, Locked, PayeeField, ToAccount } from "./fields";
 import { ExecutionFields } from "./ExecutionFields";
 import { RemittanceLines } from "./RemittanceLines";
 
@@ -21,7 +22,9 @@ type ComposerProps = { draft: TransferDraft | null; accounts: TransferAccount[];
 
 /**
  * A new transfer or order, or the change of one: entering it, then checking it before it goes to
- * the bank. A draft marked for review that passes the checks starts at the check.
+ * the bank, with when it is executed (and the PIN) chosen at the check. A new one goes to anyone (a
+ * transfer) or to another own bank account (a rebooking, its IBAN the payee). A draft marked for
+ * review that passes the checks starts at the check.
  */
 export function Composer({ draft, accounts, onSent, onCancel }: ComposerProps) {
     const [form, setForm] = useState<TransferForm>(() => formOf(draft, accounts));
@@ -32,22 +35,37 @@ export function Composer({ draft, accounts, onSent, onCancel }: ComposerProps) {
     const [step, setStep] = useState<"edit" | "review">(() => (draft?.review && !hasErrors(check(formOf(draft, accounts))) ? "review" : "edit"));
     const [errors, setErrors] = useState<FieldErrors>({});
     const { send: sendWith, sending } = useSend(onSent);
-    const accountName = useAccounts().data?.find((a) => String(a.id) === form.accountId)?.name ?? "";
+    const all = useAccounts().data ?? [];
+    const groups = useGroups().data ?? [];
+    const payees = useTransferPayees().data?.payees;
+    const accountName = all.find((a) => String(a.id) === form.accountId)?.name ?? "";
+    // A change keeps its payee; a new one may go to another own bank account, as the sidebar lists them
+    const targets = change ? [] : toAccountOptions(accountsInTreeOrder(groups, all), form.accountId);
+    const toAccount = form.kind === "rebook" ? all.find((a) => String(a.id) === form.toAccountId) : undefined;
 
+    // The form checks what was entered; the check step its execution and PIN
     const review = (e: React.FormEvent) => {
         e.preventDefault();
-        const next = check(form);
+        const next = entryErrors(check(form));
         setErrors(next);
         if (focusFirstError(next)) return;
-        if (change && changedFields(form, change.previous).length === 0) {
-            ui.toast("Es ist nichts geändert.", "info");
-            return;
-        }
         setForm((f) => ({ ...f, payeeIban: groupIban(f.payeeIban), payeeName: f.payeeName.trim(), payeeBic: f.payeeBic.trim().toUpperCase(), remittance: f.remittance.map((l) => l.trim()) }));
         setStep("review");
     };
 
     const send = () => {
+        const all = check(form);
+        if (hasErrors(entryErrors(all))) {
+            setErrors(entryErrors(all));
+            setStep("edit");
+            return;
+        }
+        setErrors(all);
+        if (focusFirstError(all)) return;
+        if (change && changedFields(form, change.previous).length === 0) {
+            ui.toast("Es ist nichts geändert.", "info");
+            return;
+        }
         const fields = { payeeName: form.payeeName.trim(), payeeIban: cleanIban(form.payeeIban), payeeBic: bicToSend(form), amount: parseAmount(form.amount)!, remittance: joinRemittance(form.remittance), ...(account?.pinRequired ? { pin: form.pin } : {}) };
         if (change) {
             const execution = executionOf(form);
@@ -58,24 +76,62 @@ export function Composer({ draft, accounts, onSent, onCancel }: ComposerProps) {
     };
 
     if (step === "review") {
-        return <ReviewStep form={form} account={account} accountName={accountName} change={change} sending={sending} onBack={() => setStep("edit")} onSend={() => void send()} />;
+        return (
+            <ReviewStep
+                form={form}
+                setForm={setForm}
+                errors={errors}
+                setErrors={setErrors}
+                account={account}
+                accountName={accountName}
+                toAccount={toAccount}
+                change={change}
+                sending={sending}
+                onBack={() => setStep("edit")}
+                onSend={() => void send()}
+            />
+        );
     }
-    return <EditStep form={form} setForm={setForm} errors={errors} setErrors={setErrors} accounts={accounts} account={account} accountName={accountName} change={change} fixedAccount={!!draft?.fixedAccount} onSubmit={review} onCancel={onCancel} />;
+    return (
+        <EditStep
+            form={form}
+            setForm={setForm}
+            errors={errors}
+            setErrors={setErrors}
+            accounts={accounts}
+            account={account}
+            accountName={accountName}
+            targets={targets}
+            payees={payees}
+            change={change}
+            onSubmit={review}
+            onCancel={onCancel}
+        />
+    );
 }
 
 /** The check before sending: what goes to the bank, and for a change what it touches. */
 function ReviewStep({
     form,
+    setForm,
+    errors,
+    setErrors,
     account,
     accountName,
+    toAccount,
     change,
     sending,
     onBack,
     onSend,
 }: {
     form: TransferForm;
+    setForm: React.Dispatch<React.SetStateAction<TransferForm>>;
+    errors: FieldErrors;
+    setErrors: React.Dispatch<React.SetStateAction<FieldErrors>>;
     account: TransferAccount | undefined;
     accountName: string;
+    /** A rebooking: the account it goes to. */
+    toAccount: Account | undefined;
     change: OrderRef | undefined;
     sending: boolean;
     onBack: () => void;
@@ -83,12 +139,19 @@ function ReviewStep({
 }) {
     const remittance = joinRemittance(form.remittance);
     const bic = bicToSend(form);
+    const rebook = form.kind === "rebook";
+    const what = change
+        ? kindLabel({ execution: form.execution, action: "change", instant: false })
+        : rebook && form.execution === "now" && !form.instant
+          ? "Umbuchung"
+          : kindLabel({ execution: form.execution, action: "create", instant: form.instant });
+    const withExecution = hasExecutionBox(account, change);
     return (
-        <section className="panel tf-main" aria-label="Überweisung prüfen">
+        <section className="panel tf-main" aria-label={rebook ? "Umbuchung prüfen" : "Überweisung prüfen"}>
             <TransferSteps at={1} />
             <div>
-                <span className="label">{change ? kindLabel({ execution: form.execution, action: "change", instant: false }) : kindLabel({ execution: form.execution, action: "create", instant: form.instant })} an</span>
-                <h2 className="tf-payee">{form.payeeName}</h2>
+                <span className="label">{what} an</span>
+                <h2 className="tf-payee">{rebook ? (toAccount?.name ?? form.payeeName) : form.payeeName}</h2>
             </div>
             <div className="r-amount review-amount amt">{fmt(parseAmount(form.amount)!)}</div>
             {change && (
@@ -107,13 +170,15 @@ function ReviewStep({
                 </dl>
             )}
             <dl className="d-list">
+                {rebook && <Row k="Empfänger" v={form.payeeName} />}
                 <Row k="IBAN" v={<span className="mono iban">{groupIban(form.payeeIban)}</span>} />
                 {bic && <Row k="BIC" v={<span className="mono">{bic}</span>} />}
                 <Row k="Bank" v={<BankName iban={form.payeeIban} />} />
                 <Row k="Von Konto" v={account?.name ?? accountName} />
                 <Row k="Verwendungszweck" v={remittance || <span className="faint">ohne</span>} />
-                <Row k="Ausführung" v={executionText({ execution: form.execution, instant: form.instant, executionDate: form.date || null, recurrence: form.execution === "standing" ? recurrenceOfForm(form) : null })} />
+                {!withExecution && <Row k="Ausführung" v={executionText({ execution: form.execution, instant: form.instant, executionDate: form.date || null, recurrence: form.execution === "standing" ? recurrenceOfForm(form) : null })} />}
             </dl>
+            {withExecution && <ExecutionBox form={form} setForm={setForm} errors={errors} setErrors={setErrors} account={account} change={change} onEnter={onSend} />}
             {change && <p className="muted small">Die Bank bekommt den vollständigen Auftrag mit den Änderungen. Sie gelten ab der nächsten Ausführung.</p>}
             <div className="note">
                 <Ic icon={ShieldCheck} size={16} />
@@ -130,7 +195,7 @@ function ReviewStep({
                     </Button>
                 }
             >
-                <Button icon={Send} className="btn-primary" busy={sending} onClick={onSend} autoFocus>
+                <Button icon={Send} className="btn-primary" busy={sending} onClick={onSend} autoFocus={!account?.pinRequired}>
                     An die Bank senden
                 </Button>
             </ModalFooter>
@@ -147,8 +212,9 @@ function EditStep({
     accounts,
     account,
     accountName,
+    targets,
+    payees,
     change,
-    fixedAccount,
     onSubmit,
     onCancel,
 }: {
@@ -159,9 +225,10 @@ function EditStep({
     accounts: TransferAccount[];
     account: TransferAccount | undefined;
     accountName: string;
+    /** The own bank accounts a new transfer can go to as a rebooking. */
+    targets: Account[];
+    payees: readonly { name: string; iban: string }[] | undefined;
     change: OrderRef | undefined;
-    /** The account was picked on the transfer page: shown, not offered again. */
-    fixedAccount: boolean;
     onSubmit: (e: React.FormEvent) => void;
     onCancel: () => void;
 }) {
@@ -183,31 +250,50 @@ function EditStep({
             const execution = executionFor(a, f.execution);
             // Another bank may allow other rhythms: start from its first one
             const rhythm = a.orderRules?.standing === account?.orderRules?.standing ? {} : defaultRhythm(a);
-            return { ...f, ...rhythm, accountId: String(a.id), execution, instant: execution === "now" && a.instant && (f.instant || !a.transfer), pin: "" };
+            // A rebooking cannot go to the account it comes from: it becomes a transfer to anyone
+            const to = f.kind === "rebook" && f.toAccountId === String(a.id) ? transferToAnyone(f) : f;
+            return { ...to, ...rhythm, accountId: String(a.id), execution, instant: execution === "now" && a.instant && (f.instant || !a.transfer), pin: "" };
         });
+    const pickTarget = (a: Account) => {
+        setForm((f) => rebookTo(f, a, payees));
+        setErrors((e) => ({ ...e, "tr-to": undefined, "tr-name": undefined, "tr-iban": undefined, "tr-bic": undefined }));
+        requestAnimationFrame(() => amountRef.current?.focus());
+    };
+    const pickAnyone = () => {
+        setForm(transferToAnyone);
+        setErrors((e) => ({ ...e, "tr-to": undefined, "tr-name": undefined }));
+    };
+    const rebook = form.kind === "rebook";
+    const nameLeft = SEPA_NAME_MAX - form.payeeName.length;
     return (
-        <form className="panel tf-main tf-edit" aria-label={change ? "Auftrag ändern" : "Überweisung erfassen"} onSubmit={onSubmit} noValidate>
+        <form className="panel tf-main tf-edit" aria-label={change ? "Auftrag ändern" : rebook ? "Umbuchung erfassen" : "Überweisung erfassen"} onSubmit={onSubmit} noValidate>
             <TransferSteps at={0} />
             {change ? (
                 <div className="tf-change-head">
                     <span className="label">{kindLabel({ execution: form.execution, action: "change", instant: false })}</span>
                     <b>von {account?.name ?? accountName}</b>
                 </div>
-            ) : fixedAccount ? (
-                <div className="tf-change-head">
-                    <span className="label">Von Konto</span>
-                    <b>{account?.name ?? accountName}</b>
-                </div>
             ) : (
                 <FromAccount accounts={accounts} value={form.accountId} error={errors["tr-acc"]} onPick={pickAccount} />
             )}
-            {can && !can.payeeName ? (
-                <Locked label="Empfänger" value={form.payeeName} />
+            {targets.length > 0 && <ToAccount options={targets} value={rebook ? form.toAccountId : TO_ANYONE} error={errors["tr-to"]} onAnyone={pickAnyone} onPick={pickTarget} />}
+            {rebook ? (
+                <>
+                    <Field id="tr-name" label="Empfänger" error={errors["tr-name"]} hint={nameLeft < 15 ? `Noch ${nameLeft} Zeichen` : undefined}>
+                        <input className="inp" placeholder="Kontoinhaber" autoComplete="off" maxLength={SEPA_NAME_MAX} value={form.payeeName} onChange={(e) => set("payeeName", e.target.value)} {...fieldProps("tr-name", errors["tr-name"])} />
+                    </Field>
+                </>
             ) : (
-                <PayeeField name={form.payeeName} error={errors["tr-name"]} onName={(v) => set("payeeName", v)} onPick={takePayee} />
+                <>
+                    {can && !can.payeeName ? (
+                        <Locked label="Empfänger" value={form.payeeName} />
+                    ) : (
+                        <PayeeField name={form.payeeName} error={errors["tr-name"]} onName={(v) => set("payeeName", v)} onPick={takePayee} />
+                    )}
+                    {can && !can.payeeAccount ? <Locked label="IBAN" value={groupIban(form.payeeIban)} mono /> : <IbanField value={form.payeeIban} error={errors["tr-iban"]} onChange={(v) => set("payeeIban", v)} />}
+                </>
             )}
-            {can && !can.payeeAccount ? <Locked label="IBAN" value={groupIban(form.payeeIban)} mono /> : <IbanField value={form.payeeIban} error={errors["tr-iban"]} onChange={(v) => set("payeeIban", v)} />}
-            {needsBic(cleanIban(form.payeeIban)) && (
+            {!rebook && needsBic(cleanIban(form.payeeIban)) && (
                 <Field id="tr-bic" label="BIC (optional)" error={errors["tr-bic"]} hint="Für Überweisungen in dieses Land verlangen manche Banken die BIC.">
                     <input
                         className="inp mono tf-bic"
@@ -241,48 +327,6 @@ function EditStep({
                     <RemittanceLines lines={form.remittance} error={errors["tr-purpose"]} hasHint={remLeft < 30} onChange={(v) => set("remittance", v)} />
                 </Field>
             )}
-            {(account?.pinRequired || executionChoicesOf(account).length > 1 || change) && (
-                <div className="exec">
-                    {!change && executionChoicesOf(account).length > 1 && (
-                        <div className="field">
-                            <span className="flabel" id="tr-exec-label">
-                                Ausführung
-                            </span>
-                            <div className="seg tf-exec" role="group" aria-labelledby="tr-exec-label" aria-describedby="tr-exec-hint" id="tr-exec">
-                                {executionChoicesOf(account).map((x) => (
-                                    <button
-                                        key={x}
-                                        type="button"
-                                        aria-pressed={choiceOf(form) === x}
-                                        onClick={() => setForm((f) => ({ ...f, execution: x === "instant" ? "now" : x, instant: x === "instant" }))}
-                                    >
-                                        {EXECUTION_LABEL[x]}
-                                    </button>
-                                ))}
-                            </div>
-                            <p className="hint" id="tr-exec-hint">
-                                {EXECUTION_TEXT[choiceOf(form)]}
-                            </p>
-                        </div>
-                    )}
-                    {form.execution !== "now" && account?.orderRules && (
-                        <ExecutionFields
-                            form={form}
-                            setForm={setForm}
-                            errors={errors}
-                            onClear={(...ids) => setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !ids.includes(k))))}
-                            account={account}
-                            change={change}
-                            can={can}
-                        />
-                    )}
-                    {account?.pinRequired && (
-                        <Field id="tr-pin" label="PIN" error={errors["tr-pin"]} hint={`Die PIN ist nicht gespeichert und gilt nur für ${form.execution === "now" ? "diese Überweisung" : "diesen Auftrag"}.`}>
-                            <input className="inp" type="password" autoComplete="off" value={form.pin} onChange={(e) => set("pin", e.target.value)} {...fieldProps("tr-pin", errors["tr-pin"], true)} />
-                        </Field>
-                    )}
-                </div>
-            )}
             <ModalFooter>
                 <Button className="btn-ghost" onClick={onCancel}>
                     Abbrechen
@@ -292,6 +336,78 @@ function EditStep({
                 </Button>
             </ModalFooter>
         </form>
+    );
+}
+
+/** The fields of the execution and the PIN, all chosen at the check. */
+const EXECUTION_IDS = new Set<string>(["tr-exec", "tr-pin", ...Object.values(EXEC_FIELD)]);
+
+/** The errors of what the form enters: all but those of the execution and the PIN. */
+const entryErrors = (errors: FieldErrors): FieldErrors => Object.fromEntries(Object.entries(errors).filter(([k]) => !EXECUTION_IDS.has(k)));
+
+/** The check shows the execution as fields when there is something to choose or the PIN to enter. */
+const hasExecutionBox = (account: TransferAccount | undefined, change: OrderRef | undefined): boolean => !!account?.pinRequired || executionChoicesOf(account).length > 1 || !!change;
+
+/** When the bank executes it (now, on a date, regularly) and the PIN, at the check before sending. */
+function ExecutionBox({
+    form,
+    setForm,
+    errors,
+    setErrors,
+    account,
+    change,
+    onEnter,
+}: {
+    form: TransferForm;
+    setForm: React.Dispatch<React.SetStateAction<TransferForm>>;
+    errors: FieldErrors;
+    setErrors: React.Dispatch<React.SetStateAction<FieldErrors>>;
+    account: TransferAccount | undefined;
+    change: OrderRef | undefined;
+    onEnter: () => void;
+}) {
+    const can = changeableOf(change, account);
+    const choices = executionChoicesOf(account);
+    const clear = (...ids: string[]) => setErrors((e) => Object.fromEntries(Object.entries(e).filter(([k]) => !ids.includes(k))));
+    return (
+        <div className="exec">
+            {!change && choices.length > 1 && (
+                <div className="field">
+                    <span className="flabel" id="tr-exec-label">
+                        Ausführung
+                    </span>
+                    <div className="seg tf-exec" role="group" aria-labelledby="tr-exec-label" id="tr-exec">
+                        {choices.map((x) => (
+                            <button key={x} type="button" aria-pressed={choiceOf(form) === x} onClick={() => setForm((f) => ({ ...f, execution: x === "instant" ? "now" : x, instant: x === "instant" }))}>
+                                {EXECUTION_LABEL[x]}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            )}
+            {form.execution !== "now" && account?.orderRules && <ExecutionFields form={form} setForm={setForm} errors={errors} onClear={clear} account={account} change={change} can={can} />}
+            {account?.pinRequired && (
+                <Field id="tr-pin" label="PIN" error={errors["tr-pin"]} hint={`Die PIN ist nicht gespeichert und gilt nur für ${form.execution === "now" ? "diese Überweisung" : "diesen Auftrag"}.`}>
+                    <input
+                        className="inp"
+                        type="password"
+                        autoComplete="off"
+                        autoFocus
+                        value={form.pin}
+                        onChange={(e) => {
+                            setForm((f) => ({ ...f, pin: e.target.value }));
+                            clear("tr-pin");
+                        }}
+                        onKeyDown={(e) => {
+                            if (e.key !== "Enter") return;
+                            e.preventDefault();
+                            onEnter();
+                        }}
+                        {...fieldProps("tr-pin", errors["tr-pin"], true)}
+                    />
+                </Field>
+            )}
+        </div>
     );
 }
 
