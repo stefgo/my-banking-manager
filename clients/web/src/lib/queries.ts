@@ -82,6 +82,12 @@ export const useRules = (opts: { fresh?: boolean } = {}) =>
 export const useUsers = () => useQuery({ queryKey: ["users"], queryFn: () => call(routes.listUsers) });
 export const useDevices = () => useQuery({ queryKey: ["devices"], queryFn: () => call(routes.listDevices) });
 export const useActivity = () => useQuery({ queryKey: ["activity"], queryFn: () => call(routes.activity, { query: { limit: 200 } }) });
+/** All records an entry of the log names; loaded only once `enabled`. */
+export const useActivityRefs = (id: number, enabled: boolean) => useQuery({ queryKey: ["activity", "refs", id], queryFn: () => call(routes.activityRefs, { params: { id } }), enabled });
+/** The entries of the log that name a booking, newest first; loaded only once `enabled`. */
+export const useTxActivity = (id: number, enabled: boolean) =>
+    useQuery({ queryKey: ["activity", "transaction", id], queryFn: () => call(routes.activity, { query: { limit: 100, kind: "transaction", ref: id } }), enabled });
+export const useActivitySettings = () => useQuery({ queryKey: ["activity", "settings"], queryFn: () => call(routes.activitySettings) });
 export const useImports = () => useQuery({ queryKey: ["imports"], queryFn: () => call(routes.listImports) });
 export const useImportFormats = () => useQuery({ queryKey: ["import-formats"], queryFn: () => call(routes.listImportFormats) });
 export const usePayees = () => useQuery({ queryKey: ["payees"], queryFn: () => call(routes.payees, { query: {} }) });

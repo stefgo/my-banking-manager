@@ -18,6 +18,20 @@ Nothing inside an HTML comment is published.
   links lässt den Zugang dann weg. Über seinen eigenen Knopf, eine Kontogruppe oder ein einzelnes Konto
   rufst du ihn weiter ab. Die Anmeldung zeigt dann „nicht bei ‚Alle abrufen‘“.
 
+- **Protokoll zeigt, was sich an Umsätzen geändert hat:** Unter **Einstellungen → Protokoll** steht bei jedem
+  Eintrag zu Umsätzen jeder betroffene Umsatz mit den geänderten Feldern, alt und neu, etwa „Betrag
+  −40,00 € → −45,00 €“ oder „Kategorie – → Lebensmittel“. Das gilt für Umsätze von Hand, eigene Texte,
+  Kategorien, Gegenbuchungen und Verknüpfungen, die Herkunft von Zahlungen und **Regeln anwenden**.
+  Folgeänderungen stehen mit dabei, etwa die Gegenbuchung, die dem Betrag folgt. Ein Klick auf den Umsatz
+  öffnet ihn in der Umsatzliste mit seinen Details. Ein endgültig gelöschter Umsatz bleibt lesbar, mit dem
+  Stand von damals. Ein Import verweist auf die Importe.
+- **Protokoll in den Umsatzdetails:** Der aufklappbare Abschnitt **Protokoll** in den Details eines Umsatzes
+  zeigt alle Einträge zu diesem Umsatz, jeweils mit dem, was sich daran geändert hat.
+- **Aufbewahrung des Protokolls einstellbar:** Unter **Einstellungen → Protokoll** legst du fest, wie lange
+  das Protokoll seine Einträge behält: 3 oder 6 Monate, 1, 2, 5 oder 10 Jahre oder unbegrenzt (wie bisher).
+  Die Einstellung gilt für alle Benutzer und braucht dein Passwort. Ältere Einträge löscht MBM sofort,
+  danach einmal täglich und beim Entsperren.
+
 ### Geändert
 
 - **Freigabe in der App ohne Dialog:** Wartet ein Abruf auf eine Freigabe in der App der Bank, öffnet sich
@@ -30,3 +44,6 @@ Nothing inside an HTML comment is published.
 
 - Migration 0053 ergänzt die Bankanmeldungen um die Einstellung für „Alle abrufen“. Alle bestehenden
   Anmeldungen bleiben dabei.
+- Migration 0054 baut das Protokoll neu auf, damit eine Kennung nach dem Löschen alter Einträge nie
+  wiederkommt; alle Einträge bleiben. Neu sind die Tabellen für die Umsätze eines Eintrags und für
+  Einstellungen der Installation. Einträge von vorher zeigen keine Änderungen und keinen Verweis.

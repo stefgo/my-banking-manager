@@ -368,8 +368,11 @@ export interface ApplyLinks extends LinkSelection {
     deviations: { key: string; selected: boolean }[];
 }
 
-/** Links the chosen pairs of a checked plan; call inside a transaction. Returns their number and bookings. */
-export function commitCounterLinks(db: Db, input: ApplyLinks): { linked: number; ids: number[] } {
+/**
+ * Links the chosen pairs of a checked plan; call inside a transaction. Returns their number and
+ * bookings; `beforeWrite` hears of the bookings before anything is written.
+ */
+export function commitCounterLinks(db: Db, input: ApplyLinks, beforeWrite?: (ids: number[]) => void): { linked: number; ids: number[] } {
     const plan = planCounterLinks(db, input);
     if (plan.planHash !== input.planHash) throw conflict("Die Umsätze haben sich seit der Prüfung geändert. Bitte prüfe sie erneut.", "link_plan_stale");
     const choice = new Map(input.deviations.map((d) => [d.key, d.selected]));
@@ -381,6 +384,7 @@ export function commitCounterLinks(db: Db, input: ApplyLinks): { linked: number;
         if (used.has(id)) throw badRequest("Ein Umsatz steht in mehreren gewählten Paaren.");
         used.add(id);
     }
+    beforeWrite?.([...used]);
     for (const p of pairs) linkBookings(db, p.out.transactionId, p.in.transactionId, "auto");
     return { linked: pairs.length, ids: [...used] };
 }

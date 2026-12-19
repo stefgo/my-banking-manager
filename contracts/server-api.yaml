@@ -1149,7 +1149,7 @@ paths:
   /api/activity:
     get:
       operationId: activity
-      summary: Activity log
+      summary: Activity log, newest first; with kind and ref only the entries that name that record
       tags:
         - System
       security:
@@ -1164,6 +1164,22 @@ paths:
             type: integer
             minimum: 1
             maximum: 500
+        - name: kind
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - transaction
+              - import
+        - name: ref
+          in: query
+          required: false
+          schema:
+            description: "With kind: only entries that name this record"
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
       responses:
         "200":
           description: OK
@@ -1201,6 +1217,91 @@ paths:
                       type:
                         - string
                         - "null"
+                    refCount:
+                      type: integer
+                      minimum: -9007199254740991
+                      maximum: 9007199254740991
+                      description: Records the entry names
+                    refs:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          kind:
+                            type: string
+                            enum:
+                              - transaction
+                              - import
+                          id:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          accountId:
+                            anyOf:
+                              - type: integer
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                              - type: "null"
+                            description: Account of a booking or import, while it exists
+                          state:
+                            type: string
+                            enum:
+                              - live
+                              - deleted
+                              - gone
+                            description: "deleted: a booking the user deleted; gone: the record no longer exists"
+                          snapshot:
+                            type: object
+                            properties:
+                              account:
+                                type: string
+                              bookingDate:
+                                type: string
+                              amount:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              counterparty:
+                                type: string
+                              name:
+                                description: Name of a record other than a booking, e.g. the file of an import
+                                type: string
+                            additionalProperties: false
+                            description: The record as it was at the time of the entry, raw values
+                          changes:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                field:
+                                  type: string
+                                  description: See ACTIVITY_FIELDS
+                                before:
+                                  type:
+                                    - string
+                                    - number
+                                    - boolean
+                                    - "null"
+                                after:
+                                  type:
+                                    - string
+                                    - number
+                                    - boolean
+                                    - "null"
+                              required:
+                                - field
+                                - before
+                                - after
+                              additionalProperties: false
+                        required:
+                          - kind
+                          - id
+                          - accountId
+                          - state
+                          - snapshot
+                          - changes
+                        additionalProperties: false
+                      description: The first 5 of them; all through activityRefs
                   required:
                     - id
                     - createdAt
@@ -1209,7 +1310,265 @@ paths:
                     - action
                     - target
                     - details
+                    - refCount
+                    - refs
                   additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/activity/{id}/refs:
+    get:
+      operationId: activityRefs
+      summary: All records an entry of the activity log names, with their changes
+      tags:
+        - System
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    kind:
+                      type: string
+                      enum:
+                        - transaction
+                        - import
+                    id:
+                      type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                    accountId:
+                      anyOf:
+                        - type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        - type: "null"
+                      description: Account of a booking or import, while it exists
+                    state:
+                      type: string
+                      enum:
+                        - live
+                        - deleted
+                        - gone
+                      description: "deleted: a booking the user deleted; gone: the record no longer exists"
+                    snapshot:
+                      type: object
+                      properties:
+                        account:
+                          type: string
+                        bookingDate:
+                          type: string
+                        amount:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        counterparty:
+                          type: string
+                        name:
+                          description: Name of a record other than a booking, e.g. the file of an import
+                          type: string
+                      additionalProperties: false
+                      description: The record as it was at the time of the entry, raw values
+                    changes:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          field:
+                            type: string
+                            description: See ACTIVITY_FIELDS
+                          before:
+                            type:
+                              - string
+                              - number
+                              - boolean
+                              - "null"
+                          after:
+                            type:
+                              - string
+                              - number
+                              - boolean
+                              - "null"
+                        required:
+                          - field
+                          - before
+                          - after
+                        additionalProperties: false
+                  required:
+                    - kind
+                    - id
+                    - accountId
+                    - state
+                    - snapshot
+                    - changes
+                  additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/activity/settings:
+    get:
+      operationId: activitySettings
+      summary: How long the activity log keeps its entries
+      tags:
+        - System
+      security:
+        - session: []
+        - device: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  retention:
+                    anyOf:
+                      - type: number
+                        const: 3
+                      - type: number
+                        const: 6
+                      - type: number
+                        const: 12
+                      - type: number
+                        const: 24
+                      - type: number
+                        const: 60
+                      - type: number
+                        const: 120
+                      - type: "null"
+                required:
+                  - retention
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    put:
+      operationId: setActivitySettings
+      summary: Change how long the activity log keeps its entries; confirmed with the password. Older entries go at once
+      tags:
+        - System
+      security:
+        - session: []
+        - device: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                retention:
+                  anyOf:
+                    - type: number
+                      const: 3
+                    - type: number
+                      const: 6
+                    - type: number
+                      const: 12
+                    - type: number
+                      const: 24
+                    - type: number
+                      const: 60
+                    - type: number
+                      const: 120
+                    - type: "null"
+                password:
+                  type: string
+                  minLength: 1
+              required:
+                - retention
+                - password
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  retention:
+                    anyOf:
+                      - type: number
+                        const: 3
+                      - type: number
+                        const: 6
+                      - type: number
+                        const: 12
+                      - type: number
+                        const: 24
+                      - type: number
+                        const: 60
+                      - type: number
+                        const: 120
+                      - type: "null"
+                required:
+                  - retention
+                additionalProperties: false
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/activity/retention-preview:
+    get:
+      operationId: activityRetentionPreview
+      summary: How many entries a retention would remove now
+      tags:
+        - System
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: months
+          in: query
+          required: false
+          schema:
+            description: "Without: for good"
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  removed:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: Entries a retention of this many months removes now
+                required:
+                  - removed
+                additionalProperties: false
         default:
           description: Error
           content:

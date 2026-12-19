@@ -271,12 +271,24 @@ export interface ApplyInput {
 }
 
 /** Writes the chosen changes of a checked plan; call inside a transaction. */
-export function commitRuleRun(db: Db, input: ApplyInput): number {
+/** Hears of the bookings of a run: those it changes, before it does, and the counter bookings it makes. */
+export interface RunTracker {
+    before(ids: number[]): void;
+    made(ids: number[]): void;
+}
+
+export function commitRuleRun(db: Db, input: ApplyInput, track?: RunTracker): number {
     const plan = planRuleRun(db, input.ruleId, input.mode);
     if (plan.planHash !== input.planHash) throw conflict("Das Ergebnis hat sich seit der Prüfung geändert. Bitte prüfe es erneut.", "rule_plan_stale");
     const choice = new Map(input.deviations.map((d) => [`${d.key}\u0000${d.field}`, d.selected]));
     const known = new Set(plan.items.flatMap((i) => i.changes.map((c) => `${i.key}\u0000${c.field}`)));
     for (const key of choice.keys()) if (!known.has(key)) throw badRequest("Die Auswahl passt nicht zur Prüfung.");
+    const chosen = plan.items
+        .map((item) => ({ item, changes: item.changes.filter((c) => choice.get(`${item.key}\u0000${c.field}`) ?? c.selected) }))
+        .filter((x) => x.changes.length > 0);
+    // An ambiguous link offers nothing to choose
+    if (chosen.some((x) => x.changes.some((c) => c.kind === "ambiguous"))) throw badRequest("Die Auswahl passt nicht zur Prüfung.");
+    track?.before(chosen.flatMap(({ item, changes }) => [item.transactionId, ...changes.filter((c) => c.field === "counter" && c.kind !== "create").map((c) => Number(c.after))]));
     const writeEdit = db.prepare(
         `INSERT INTO transaction_edits (transaction_id, field, value, source) VALUES (?, ?, ?, 'rule')
          ON CONFLICT (transaction_id, field) DO UPDATE SET value = excluded.value, source = 'rule'`,
@@ -284,15 +296,9 @@ export function commitRuleRun(db: Db, input: ApplyInput): number {
     const dropEdit = db.prepare("DELETE FROM transaction_edits WHERE transaction_id = ? AND field = ?");
     const dropCategory = db.prepare("DELETE FROM transaction_categories WHERE transaction_id = ?");
     const addCategory = db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) VALUES (?, ?, ?, 'rule', ?)");
-    let changed = 0;
-    for (const item of plan.items) {
-        let wrote = false;
-        for (const c of item.changes) {
-            if (!(choice.get(`${item.key}\u0000${c.field}`) ?? c.selected)) continue;
-            // An ambiguous link offers nothing to choose
-            if (c.kind === "ambiguous") throw badRequest("Die Auswahl passt nicht zur Prüfung.");
-            wrote = true;
-            if (c.field === "counter" && c.kind === "create") createCounterByRule(db, item.transactionId, Number(c.after), item.ruleId!, plan.createCategories.get(item.transactionId) ?? null);
+    for (const { item, changes } of chosen) {
+        for (const c of changes) {
+            if (c.field === "counter" && c.kind === "create") track?.made([createCounterByRule(db, item.transactionId, Number(c.after), item.ruleId!, plan.createCategories.get(item.transactionId) ?? null)]);
             else if (c.field === "counter") linkBookings(db, item.transactionId, Number(c.after), item.ruleId !== null ? "rule" : "auto", item.ruleId);
             else if (c.field === "category") {
                 dropCategory.run(item.transactionId);
@@ -300,7 +306,6 @@ export function commitRuleRun(db: Db, input: ApplyInput): number {
             } else if (c.kind === "reset") dropEdit.run(item.transactionId, c.field);
             else writeEdit.run(item.transactionId, c.field, c.after);
         }
-        if (wrote) changed++;
     }
-    return changed;
+    return chosen.length;
 }

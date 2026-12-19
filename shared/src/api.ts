@@ -48,7 +48,11 @@ export const routes = {
     lock: r({ method: "POST", path: "/api/lock", summary: "Lock the database until a user enters their password", tag: "System", access: "user", response: Ok }),
     newRecoveryKey: r({ method: "POST", path: "/api/system/recovery-key", summary: "Replace the recovery key of the installation; confirmed with the signed-in user's password and TOTP code", tag: "System", access: "user", body: S.NewRecoveryKeyRequest, response: S.RecoveryKeyResponse }),
     versions: r({ method: "GET", path: "/api/system/versions", summary: "Versions of server, web client, connectors, runtime and database schema", tag: "System", access: "user", response: S.VersionsResponse }),
-    activity: r({ method: "GET", path: "/api/activity", summary: "Activity log", tag: "System", access: "user", query: S.ActivityQuery, response: List(S.ActivityEntry) }),
+    activity: r({ method: "GET", path: "/api/activity", summary: "Activity log, newest first; with kind and ref only the entries that name that record", tag: "System", access: "user", query: S.ActivityQuery, response: List(S.ActivityEntry) }),
+    activityRefs: r({ method: "GET", path: "/api/activity/:id/refs", summary: "All records an entry of the activity log names, with their changes", tag: "System", access: "user", params: IdParam, response: List(S.ActivityRef) }),
+    activitySettings: r({ method: "GET", path: "/api/activity/settings", summary: "How long the activity log keeps its entries", tag: "System", access: "user", response: S.ActivitySettings }),
+    setActivitySettings: r({ method: "PUT", path: "/api/activity/settings", summary: "Change how long the activity log keeps its entries; confirmed with the password. Older entries go at once", tag: "System", access: "user", body: S.SetActivitySettingsRequest, response: S.ActivitySettings }),
+    activityRetentionPreview: r({ method: "GET", path: "/api/activity/retention-preview", summary: "How many entries a retention would remove now", tag: "System", access: "user", query: S.ActivityRetentionQuery, response: S.ActivityRetentionPreview }),
 
     // ---------- Sign-in ----------
     login: r({ method: "POST", path: "/api/auth/login", summary: "Sign in with name, password and TOTP code. Also opens a locked database and a locked session; a session of the same user needs no code", tag: "Auth", access: "none", body: S.LoginRequest, response: S.LoginResponse }),

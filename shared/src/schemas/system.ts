@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { Id, Name, Timestamp } from "./common.js";
+import { Cents, Id, IsoDate, Name, Timestamp } from "./common.js";
+import { ACTIVITY_REF_KINDS } from "../activity.js";
+import { ActivityRetention } from "../settings.js";
+
+/** Records an entry of the activity log brings along in the list. */
+export const ACTIVITY_REFS_INLINE = 5;
 import { ConnectorStatus } from "./bankaccess.js";
 import { Theme } from "./profile.js";
 import { PASSWORD_MIN } from "../limits.js";
@@ -161,6 +166,33 @@ export type Device = z.infer<typeof Device>;
 export const CreateDeviceRequest = z.object({ name: Name, code: TotpCode.describe("Code of the signed-in user") });
 export const CreateDeviceResponse = z.object({ device: Device, token: z.string().describe("Shown once") });
 
+export const ActivityRefKind = z.enum(ACTIVITY_REF_KINDS);
+export type ActivityRefKind = z.infer<typeof ActivityRefKind>;
+export const ActivityValue = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+export type ActivityValue = z.infer<typeof ActivityValue>;
+export const ActivityChange = z.object({ field: z.string().describe("See ACTIVITY_FIELDS"), before: ActivityValue, after: ActivityValue });
+export type ActivityChange = z.infer<typeof ActivityChange>;
+export const ActivitySnapshot = z
+    .object({
+        account: z.string().optional(),
+        bookingDate: IsoDate.optional(),
+        amount: Cents.optional(),
+        counterparty: z.string().optional(),
+        name: z.string().optional().describe("Name of a record other than a booking, e.g. the file of an import"),
+    })
+    .describe("The record as it was at the time of the entry, raw values");
+export type ActivitySnapshot = z.infer<typeof ActivitySnapshot>;
+
+export const ActivityRef = z.object({
+    kind: ActivityRefKind,
+    id: Id,
+    accountId: Id.nullable().describe("Account of a booking or import, while it exists"),
+    state: z.enum(["live", "deleted", "gone"]).describe("deleted: a booking the user deleted; gone: the record no longer exists"),
+    snapshot: ActivitySnapshot,
+    changes: z.array(ActivityChange),
+});
+export type ActivityRef = z.infer<typeof ActivityRef>;
+
 export const ActivityEntry = z.object({
     id: Id,
     createdAt: Timestamp,
@@ -169,6 +201,20 @@ export const ActivityEntry = z.object({
     action: z.string(),
     target: z.string().nullable(),
     details: z.string().nullable(),
+    refCount: z.number().int().describe("Records the entry names"),
+    refs: z.array(ActivityRef).describe(`The first ${ACTIVITY_REFS_INLINE} of them; all through activityRefs`),
 });
 export type ActivityEntry = z.infer<typeof ActivityEntry>;
-export const ActivityQuery = z.object({ limit: z.coerce.number().int().min(1).max(500).default(100) });
+export const ActivityQuery = z
+    .object({
+        limit: z.coerce.number().int().min(1).max(500).default(100),
+        kind: ActivityRefKind.optional(),
+        ref: z.coerce.number().int().positive().optional().describe("With kind: only entries that name this record"),
+    })
+    .refine((q) => (q.kind === undefined) === (q.ref === undefined), { message: "kind und ref nur zusammen" });
+
+export const ActivitySettings = z.object({ retention: ActivityRetention });
+export type ActivitySettings = z.infer<typeof ActivitySettings>;
+export const SetActivitySettingsRequest = z.object({ retention: ActivityRetention, password: z.string().min(1) });
+export const ActivityRetentionQuery = z.object({ months: z.coerce.number().int().positive().optional().describe("Without: for good") });
+export const ActivityRetentionPreview = z.object({ removed: z.number().int().describe("Entries a retention of this many months removes now") });

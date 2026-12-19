@@ -11,3 +11,6 @@ whether fixtures.ts or the diagrams need it. Example:
 -->
 - Bankzugänge: Menüpunkt „Bei ‚Alle abrufen‘ mitnehmen“ und Statuszeile „nicht bei ‚Alle abrufen‘“ (guide/einstellungen.md; guide/konten.md, VW-Bank-Abschnitt um Zeile 444; fixtures.ts: `inFetchAll` an den Anmeldungen)
 - Abruf: Freigabe in der App ohne Dialog, Hinweis und Punkt am Knopf „Alle abrufen“, Ablauf als Hinweis (guide/konten.md, Abschnitt Abruf/Freigabe)
+- Protokoll: Änderungen je Umsatz mit Verweis, „Alle … Datensätze zeigen“, Einstellung „Einträge aufbewahren“ mit Passwort (guide/einstellungen.md, Abschnitt Protokoll; Bild des Reiters Protokoll; fixtures.ts: `activity` mit `refCount`/`refs`, `activitySettings`)
+- Umsatzdetails: aufklappbarer Abschnitt „Protokoll“ (guide/umsaetze.md, Abschnitt Details; fixtures.ts: `activity` mit `kind`/`ref`)
+- Datenbankmodell: Übersichtsbild hat `activity_refs` und `instance_settings` schon (für den Test nötig); Bild ansehen, `datenbank-schluessel.svg` prüfen

@@ -47,6 +47,7 @@ import { fundingExternal } from "./0049-funding-external.js";
 import { fundingConfirmed } from "./0050-funding-confirmed.js";
 import { categoryFlow } from "./0051-category-flow.js";
 import { webConnections } from "./0052-web-connections.js";
+import { activityRefs } from "./0054-activity-refs.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -725,7 +726,6 @@ describe("0020-stable-ids", () => {
     const REBUILT = ["users", "devices", "dashboard_cards", "bank_connections", "bank_logins", "sync_runs", "account_groups", "accounts", "imports", "categories", "rules", "standing_orders", "scheduled_transfers", "transfers", "payees"];
     // Tables with an id that may stay without AUTOINCREMENT
     const REUSABLE = new Set([
-        "activity_log", // rows never go
         "uncategorized_slot", // one row with a fixed id
     ]);
 
@@ -2361,5 +2361,47 @@ describe("0052-web-connections", () => {
         `);
         expect(db.prepare("SELECT (SELECT count(*) FROM web_connections) AS site, (SELECT count(*) FROM bank_logins WHERE connection_id = 6) AS logins").get()).toEqual({ site: 0, logins: 0 });
         expect(db.prepare("SELECT count(*) AS n FROM bank_logins WHERE connection_id = 1").get()).toEqual({ n: 1 });
+    });
+});
+
+describe("0054-activity-refs", () => {
+    let db: Database.Database;
+
+    beforeEach(() => {
+        db = before(activityRefs);
+        db.exec(`
+            INSERT INTO users (id, name, created_at) VALUES (1, 'Anna', '${T0}');
+            INSERT INTO devices (id, user_id, name, kind, token_hash, created_at) VALUES (4, 1, 'Mac', 'web', 'h', '${T0}');
+            INSERT INTO activity_log (id, created_at, user_id, user_name, device_id, action, target, details) VALUES
+                (1, '${T0}', 1, 'Anna', 4, 'login', 'Anna', NULL),
+                (7, '${T0}', NULL, NULL, NULL, 'sync', 'Sparkasse', '3 neue Umsätze');
+            DELETE FROM activity_log WHERE id = 7;
+            INSERT INTO activity_log (id, created_at, action) VALUES (5, '${T0}', 'lock');
+        `);
+        applyMigration(db, activityRefs);
+    });
+    afterEach(() => db.close());
+
+    it("keeps every entry with its id and counts on from the highest", () => {
+        expect(db.prepare("SELECT id, user_id, user_name, device_id, action, target, details FROM activity_log ORDER BY id").all()).toEqual([
+            { id: 1, user_id: 1, user_name: "Anna", device_id: 4, action: "login", target: "Anna", details: null },
+            { id: 5, user_id: null, user_name: null, device_id: null, action: "lock", target: null, details: null },
+        ]);
+        db.exec("DELETE FROM activity_log WHERE id = 5");
+        expect(db.prepare(`INSERT INTO activity_log (created_at, action) VALUES ('${T0}', 'x')`).run().lastInsertRowid).toBe(6);
+        expect(db.pragma("foreign_key_check")).toEqual([]);
+    });
+
+    it("lets the records of an entry go with it, and a record once per entry", () => {
+        db.exec(`INSERT INTO activity_refs (activity_id, kind, ref_id, snapshot) VALUES (1, 'transaction', 42, '{}'), (1, 'import', 42, '{}')`);
+        expect(() => db.exec(`INSERT INTO activity_refs (activity_id, kind, ref_id, snapshot) VALUES (1, 'transaction', 42, '{}')`)).toThrow(/UNIQUE/);
+        expect(db.prepare("SELECT changes FROM activity_refs WHERE kind = 'transaction'").get()).toEqual({ changes: "[]" });
+        db.exec("DELETE FROM activity_log WHERE id = 1");
+        expect(db.prepare("SELECT count(*) AS n FROM activity_refs").get()).toEqual({ n: 0 });
+    });
+
+    it("keeps entries when user and device go", () => {
+        db.exec("DELETE FROM users WHERE id = 1");
+        expect(db.prepare("SELECT user_id, user_name, device_id FROM activity_log WHERE id = 1").get()).toEqual({ user_id: null, user_name: "Anna", device_id: null });
     });
 });

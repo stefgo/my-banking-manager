@@ -17,7 +17,10 @@ const touched = (c: Change) => c.touch("accounts", "transactions", "funding");
 export function confirm(c: Change, ids: number[]): { confirmed: number } {
     const confirmed = fundingstore.confirmDecisions(c.db, ids, c.actor.userId, (id) => badRequest(`Die Zuordnung ${id} ist nicht zu bestätigen.`, "not_confirmable"));
     if (confirmed) {
-        c.log("funding_confirmed", null, `${confirmed} ${confirmed === 1 ? "Zuordnung" : "Zuordnungen"}`);
+        // The bookings stay as they are: the entry names them all
+        const bookings = fundingstore.bookingsOf(c.db, ids);
+        c.watch(bookings);
+        c.log("funding_confirmed", null, `${confirmed} ${confirmed === 1 ? "Zuordnung" : "Zuordnungen"}`, { bookings, unchanged: true });
         // The examples of learning change with a confirmation (E2): the matcher looks again
         for (const accountId of fundingstore.accountsOf(c.db, ids)) c.assessFunding(accountId);
         c.touch("funding");
@@ -26,35 +29,44 @@ export function confirm(c: Change, ids: number[]): { confirmed: number } {
 }
 
 export function setSource(c: Change, paymentId: number, source: FundingSource, counterId: number | undefined): void {
+    const ids = [paymentId, ...(counterId !== undefined ? [counterId] : [])];
+    c.watch(ids);
     funding.setFundingSource(c.db, paymentId, source, c.actor.userId, counterId);
-    c.log("funding_source", ...bookingLabelOf(c.db, paymentId));
+    c.log("funding_source", ...bookingLabelOf(c.db, paymentId), { bookings: ids });
     touched(c);
 }
 
 export function setSources(c: Change, ids: number[], source: FundingSource) {
+    c.watch(ids);
     const result = funding.setFundingSources(c.db, ids, source, c.actor.userId);
     if (result.set) {
-        c.log("funding_sources", null, `${result.set} ${result.set === 1 ? "Zahlung" : "Zahlungen"}`);
+        c.log("funding_sources", null, `${result.set} ${result.set === 1 ? "Zahlung" : "Zahlungen"}`, { bookings: ids });
         touched(c);
     }
     return result;
 }
 
 export function setRepayment(c: Change, id: number, otherId: number | null): void {
+    const ids = [id, ...(otherId !== null ? [otherId] : [])];
+    c.watch(ids);
     funding.setFundingRepayment(c.db, id, otherId, c.actor.userId);
-    c.log("funding_repayment", ...bookingLabelOf(c.db, id));
+    c.log("funding_repayment", ...bookingLabelOf(c.db, id), { bookings: ids });
     touched(c);
 }
 
 export function setRefund(c: Change, refundId: number, paymentId: number | null): void {
+    const ids = [refundId, ...(paymentId !== null ? [paymentId] : [])];
+    c.watch(ids);
     funding.setFundingRefund(c.db, refundId, paymentId, c.actor.userId);
-    c.log("funding_refund", ...bookingLabelOf(c.db, refundId));
+    c.log("funding_refund", ...bookingLabelOf(c.db, refundId), { bookings: ids });
     touched(c);
 }
 
 export function retry(c: Change, id: number): void {
+    const bookings = fundingstore.bookingsOf(c.db, [id]);
+    c.watch(bookings);
     const accountId = funding.retryFunding(c.db, id);
-    c.log("funding_retry", accounts.getAccount(c.db, accountId).name);
+    c.log("funding_retry", accounts.getAccount(c.db, accountId).name, null, { bookings });
     touched(c);
 }
 

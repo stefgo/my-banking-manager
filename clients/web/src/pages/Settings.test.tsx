@@ -26,7 +26,7 @@ describe("the settings page", () => {
         fakeApi({ activity: [] });
         await renderApp("/settings?tab=activity");
         const head = await tabHead("Protokoll");
-        expect(within(head).getByText("Die letzten 200 Einträge")).toBeTruthy();
+        expect(within(head).getByText("Wer wann was geändert hat; die letzten 200 Einträge")).toBeTruthy();
         expect(within(head).queryByRole("button")).toBeNull();
     });
 });
