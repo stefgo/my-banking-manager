@@ -38,7 +38,13 @@ für dieses Konto und bei „Weitere Konten bei der Bank“ für die **Kontenlis
 ändern** und **Neu einrichten …**, bei PSD2 die [Freigaben](#freigabe-erneuern) und die Zugangsdaten,
 bei der VW Bank **Zugangsdaten ändern …**,
 dazu **Eigene Anmeldung entfernen** und **Bankzugang entfernen**. Jedes Konto hat sein eigenes Menü
-„…“. Ein Knopf erscheint nur, wenn etwas zu tun ist, etwa „Anmeldung hinzufügen“ oder „Freigabe
+„…“.
+
+Mit **Bei „Alle abrufen“ mitnehmen** im Menü „…“ nimmst du einen Bankzugang für deine Anmeldung aus
+dem Knopf **Alle abrufen** unten links heraus, etwa einen, der bei jedem Abruf eine Freigabe
+verlangt. Deine Anmeldung zeigt dann „nicht bei ‚Alle abrufen‘“. Über das Abruf-Symbol des
+Bankzugangs, eine Kontogruppe oder ein einzelnes Konto rufst du ihn weiter ab. Ist keiner deiner
+Bankzugänge mehr dabei, verschwindet der Knopf. Ein Knopf erscheint nur, wenn etwas zu tun ist, etwa „Anmeldung hinzufügen“ oder „Freigabe
 erneuern“.
 
 ![Einstellungen, Konten: Status, Bankzugang mit Anmeldungen und Konten, Offline-Konten](../assets/screenshots/einstellungen-konten-dark.png)
@@ -444,7 +450,9 @@ neuen.
 **Jeder Abruf braucht eine Freigabe in der App**, auch „Alle abrufen“ unten links: MBM meldet sich
 bei jedem Abruf neu an und behält keine Sitzung. Eine Freigabe reicht für den ganzen Abruf, alle Konten der VW Bank eingeschlossen.
 Danach meldet MBM sich gleich wieder ab. Lässt du die Freigabe verfallen oder lehnst du sie ab, endet
-dieser Abruf mit einem Hinweis; die anderen Banken ruft MBM trotzdem ab.
+dieser Abruf mit einem Hinweis; die anderen Banken ruft MBM trotzdem ab. Stört dich die Freigabe
+bei „Alle abrufen“, nimm die VW Bank mit **Bei „Alle abrufen“ mitnehmen** im Menü „…“ des
+Bankzugangs heraus ([Bankzugang einrichten](#bankzugang-einrichten)) und ruf sie gezielt ab.
 
 Was die VW Bank liefert:
 
@@ -492,8 +500,8 @@ liefert, bleibt er belegt. Hat ein Abruf keinen Saldo gebracht, steht oben im Di
 
 MBM ruft **nur ab, wenn du es auslöst**: im Kopf eines Kontos, einer Gruppe oder mit dem Knopf
 unten links für alle Konten, unter **Einstellungen → Konten** auch mit dem Abruf-Symbol eines Bankzugangs
-oder eines Kontos. Verlangt die Bank eine Freigabe, zeigt MBM ihren Text, und du gibst
-den Abruf in der Banking-App frei. Neue Umsätze bekommen ihre Kategorie über die
+oder eines Kontos. Bankzugänge, die du aus „Alle abrufen“ herausgenommen hast, lässt der Knopf unten
+links weg. Neue Umsätze bekommen ihre Kategorie über die
 [Regeln](kategorien-regeln.md) und sind als [neu](umsaetze.md#neue-umsätze) markiert. Umsätze zwischen deinen
 Konten [verknüpft](umsaetze.md#automatisch-beim-abruf) MBM, wenn die Zuordnung sicher ist. Zusammen mit
 den Umsätzen holt MBM auch die [Aufträge](auftraege.md).
@@ -511,6 +519,17 @@ vier Abrufe am Tag.
 
 Bei der [VW Bank](#vw-bank-nur-umsätze) braucht jeder Abruf eine Freigabe in der App, auch der Abruf
 aller Konten. Der erste Abruf eines Kontos reicht dort 365 Tage zurück.
+
+### Freigabe beim Abruf
+
+Verlangt die Bank eine **Freigabe in ihrer App**, öffnet sich kein Dialog. Ein Hinweis bittet um die
+Freigabe, und der Knopf **Alle abrufen** unten links trägt einen Punkt, bis sie da ist. Gib den Abruf
+in der Banking-App frei, MBM macht dann von selbst weiter. Ein Klick auf den Knopf zeigt den Abruf
+mit dem Text der Bank; dort kannst du ihn auch abbrechen. Läuft die Freigabe ab oder lehnst du sie in
+der App ab, meldet das ein Hinweis, der stehen bleibt, bis du ihn schließt.
+
+Braucht die Bank eine **TAN zum Eintippen**, etwa aus einem TAN-Generator, öffnet sich der
+Abrufdialog, und du gibst die TAN dort ein.
 
 Solange ein Abruf läuft, dreht sich in der Kontenliste ein Symbol neben jedem Konto, das gerade
 aktualisiert wird. Liegt das Konto in einer zugeklappten Gruppe, steht das Symbol an der Gruppe.

@@ -131,6 +131,12 @@ zurück. Einen eigenen Text setzt du mit [Bearbeiten](#buchungen-erfassen-änder
 Überweisungen nutzen immer Name, IBAN und Zweck der Bank. Die Suche findet angepasste und originale
 Werte.
 
+**Protokoll** klappt alle Einträge des [Protokolls](einstellungen.md#protokoll) zu diesem Umsatz auf,
+die neuesten oben: wer wann was getan hat und was sich dabei an diesem Umsatz geändert hat, etwa
+„Betrag −40,00 € → −45,00 €“. Betraf ein Eintrag weitere Umsätze, etwa die Gegenbuchung oder alle
+Umsätze bei „Regeln anwenden“, steht ihre Zahl dabei. Abrufe und Importe stehen dort nicht, sie
+nennen im Protokoll keine einzelnen Umsätze.
+
 Ein Umsatz **ohne IBAN** ist normal und zählt wie jeder andere. Das betrifft etwa Entgelte, Zinsen,
 Bargeld und manche Kartenzahlungen. Nennt die Bank stattdessen eine Kontonummer oder BLZ, stehen sie
 in den Details. „Überweisen an …“ gibt es nur mit IBAN. Fasst die Bank mehrere Zahlungen in einer
@@ -207,8 +213,8 @@ Alles andere bleibt, wie die Bank es geliefert hat.
 Den Betrag darfst du unvollständig eingeben: Aus „1“ wird beim Verlassen des Felds „1,00“, aus „1,1“
 „1,10“. Eine neue Buchung braucht einen Betrag über 0, eine bestehende kannst du auf 0,00 setzen.
 
-Das [Protokoll](einstellungen.md#protokoll) hält Erfassen und Ändern fest, eigene Texte mit dem Feld
-(Gegenseite oder Verwendungszweck), aber ohne den Text selbst. Gehört der Umsatz zu einer Zahlung
+Das [Protokoll](einstellungen.md#protokoll) hält Erfassen und Ändern fest, mit jedem geänderten
+Feld, altem und neuem Wert, eigene Texte eingeschlossen. Gehört der Umsatz zu einer Zahlung
 mit [Herkunft](#herkunft-in-den-details), schätzt MBM die Herkunft nach jeder Änderung sofort neu ein.
 
 **Löschen** unter **Weitere** geht bei jedem Umsatz. Eine Buchung, die du selbst erfasst hast, ist danach weg. Alle

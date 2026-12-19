@@ -19,7 +19,7 @@ importieren** unter Importe.
 | **Profil** | Was nur dich betrifft: Passwort, Authenticator, deine Geräte, Darstellung |
 | **Benutzer** | Was andere betrifft: Benutzer anlegen und entfernen, ihnen beim Zugang helfen, ihre Geräte abmelden |
 | **System** | Was alle betrifft: Wiederherstellungsschlüssel, MBM für alle sperren |
-| **Protokoll** | Wer wann was getan hat |
+| **Protokoll** | Wer wann was getan hat, bei Umsätzen mit jeder Änderung. Siehe [Protokoll](#protokoll). |
 | **Versionen** | Versionen aller Module, Zustand der Konnektoren, Laufzeit und Datenbankschema |
 
 ## Verknüpfungen
@@ -168,16 +168,43 @@ getrennt vom Backup auf. Mehr unter [Sicherheit](../sicherheit.md).
 
 ![Einstellungen, Protokoll](../assets/screenshots/einstellungen-protokoll-dark.png)
 
-*Anmeldungen, Entsperren, angelegte Benutzer und Geräte, Importe und mehr, mit Zeit und Benutzer.*
+*Die letzten 200 Einträge mit Zeit und Benutzer, bei Umsätzen mit jeder Änderung; oben die
+Aufbewahrung.*
 
-Auch fehlgeschlagene Anmeldungen und Bestätigungen stehen hier. Dazu kommt jedes Löschen: von
-Konten, Bankzugängen, Kategorien, Regeln, Kontogruppen, Importformaten, Umsätzen, gespeicherten
-Empfängern und Einträgen im Verlauf der Überweisungen. Was du von Hand an Umsätzen tust, steht
-ebenfalls hier: erfassen, ändern, eigene Texte, Kategorien zuweisen, verknüpfen und lösen.
+Hier stehen Anmeldungen, Entsperren, angelegte Benutzer und Geräte, Importe und mehr. Auch
+fehlgeschlagene Anmeldungen und Bestätigungen stehen hier. Dazu kommt jedes Löschen: von Konten,
+Bankzugängen, Kategorien, Regeln, Kontogruppen, Importformaten, Umsätzen, gespeicherten Empfängern
+und Einträgen im Verlauf der Überweisungen. Die Karten der Übersicht zählen als Ansicht und
+erscheinen nicht.
 
-Ein Eintrag nennt, was betroffen ist: ein Konto, eine Kategorie, eine Regel mit ihrem Namen, einen
-Umsatz mit Konto, Tag und Betrag. Texte von Umsätzen und Regeln, Suchen und IBANs stehen nicht im
-Protokoll. Die Karten der Übersicht zählen als Ansicht und erscheinen nicht.
+### Änderungen an Umsätzen
+
+Was an Umsätzen geschieht, kannst du hier nachvollziehen: erfassen, ändern, löschen,
+wiederherstellen und endgültig löschen, eigene Texte, Kategorien, Gegenbuchungen und Verknüpfungen,
+Herkunft von Zahlungen und **Regeln anwenden**. Unter dem Eintrag steht jeder betroffene Umsatz mit
+Konto, Tag, Betrag und Gegenseite, darunter jedes geänderte Feld mit altem und neuem Wert, etwa
+„Kategorie: – → Lebensmittel“. Ein neu erfasster Umsatz zeigt alle seine Werte. Was eine Änderung
+nach sich zieht, steht mit dabei: Änderst du den Betrag einer Buchung mit Gegenbuchung, steht auch
+die Gegenbuchung im Eintrag.
+
+Ein Klick auf einen Umsatz öffnet ihn in der Liste seines Kontos mit den Details. Ein gelöschter
+Umsatz trägt den Vermerk **gelöscht** und öffnet nur die Details; ein endgültig gelöschter bleibt
+lesbar, aber ohne Link. Nennt ein Eintrag mehr als fünf Umsätze, zeigt **Alle … Datensätze zeigen**
+den Rest. Bei **Regeln anwenden** stehen nur die Umsätze, die sich dabei geändert haben.
+
+Ein CSV-Import verweist auf den Import unter **Importe**. Abrufe von der Bank nennen keine einzelnen
+Umsätze. Suchen, Texte von Regeln und Geheimnisse stehen nie im Protokoll. Ältere Einträge aus der
+Zeit vor dieser Funktion haben keine Änderungen, sie nennen nur, was betroffen war.
+
+Alle Einträge zu einem Umsatz siehst du auch in seinen [Details](umsaetze.md#details-eines-umsatzes).
+
+### Aufbewahrung
+
+Unter **Einträge aufbewahren** legst du fest, wie lange MBM das Protokoll behält: 3 oder 6 Monate,
+1, 2, 5 oder 10 Jahre, oder **unbegrenzt** (Vorgabe). Die Einstellung gilt für alle Benutzer; jeder
+darf sie ändern, aber nur mit seinem Passwort. Vorher nennt MBM, wie viele Einträge dabei sofort
+gelöscht werden. Danach räumt MBM beim Entsperren und einmal am Tag auf. Die Änderung steht selbst
+im Protokoll.
 
 ## Versionen
 

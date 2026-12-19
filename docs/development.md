@@ -334,7 +334,14 @@ routes/ → usecases/ → services/ → db/
   (`server/src/services/change.ts`) und meldet darüber, was er tut:
     - `c.touch(...)`: Themen für alle Clients; `c.touchOwn(...)` nur für die anderen Geräte des Benutzers;
       `c.touchProfile()` für das Profil.
-    - `c.log(...)`: ein Eintrag im Protokoll, in derselben Transaktion; meldet `activity`.
+    - `c.log(action, target, details, refs)`: ein Eintrag im Protokoll, in derselben Transaktion;
+      meldet `activity`. `refs` nennt die Datensätze des Eintrags (Tabelle `activity_refs`):
+      Buchungen und andere, etwa einen Import. `"watched"` nimmt alle beobachteten Buchungen.
+    - `c.watch(ids)` vor dem Ändern und `c.made(ids)` für neu angelegte Buchungen: Am Ende, nach dem
+      Zuordner, vergleicht `Change` deren Stand mit dem vorher, so wie der Nutzer ihn sieht
+      (`getTransactions`), und schreibt die geänderten Felder zum Eintrag. Verbundene Buchungen
+      (Gegenbuchung, Herkunft) kommen eine Stufe tief mit. `architecture.test.ts` prüft, dass jeder
+      Eintrag über Buchungen und Importe seine Datensätze nennt.
     - `c.assessFunding(accountId)`: Der Zuordner der Herkunft läuft am Ende einmal für dieses Konto.
     - `c.signOutDevice(id)`: Die Verbindungen des Geräts enden nach dem Commit.
 - **`services/`** liest und schreibt die Daten. Ein Dienst kennt weder Anwendungsfälle noch Routen.
