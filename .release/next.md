@@ -68,6 +68,11 @@ Nothing inside an HTML comment is published.
   Suche, in die Seite hinein und danach nicht wieder heraus; die App war dann breiter als der Bildschirm.
   Auf Touch-Geräten haben Eingabefelder jetzt eine Schrift von 16 px, so zoomt Safari nicht mehr.
 
+- **VW Bank: künftige Buchungen sofort als vorgemerkt:** Eine Gutschrift, die die VW Bank sofort im
+  Saldo zeigt, aber erst zum nächsten Geschäftstag bucht (etwa eine Echtzeitüberweisung am Wochenende),
+  fehlte bis zu diesem Tag in der Umsatzliste. Jetzt erscheint sie beim Abruf gleich als vorgemerkt und am
+  Buchungstag als gebucht; Kategorie und eigene Texte bleiben dabei erhalten. Der Kontostand bleibt der der Bank.
+
 ### Upgrade
 
 - Migration 0053 ergänzt die Bankanmeldungen um die Einstellung für „Alle abrufen“. Alle bestehenden

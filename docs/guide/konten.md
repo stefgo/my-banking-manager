@@ -457,9 +457,13 @@ Bankzugangs heraus ([Bankzugang einrichten](#bankzugang-einrichten)) und ruf sie
 Was die VW Bank liefert:
 
 - **Umsätze** der letzten 365 Tage, weiter zurück gibt die Bank nichts heraus. Den Verwendungszweck,
-  die Gegenseite mit IBAN und die Ende-zu-Ende-Referenz übernimmt MBM wie bei FinTS; vorgemerkte
-  Umsätze gibt es nicht.
-- **Saldo** aus der Kontenliste, mit dem Tag, für den die Bank ihn nennt.
+  die Gegenseite mit IBAN und die Ende-zu-Ende-Referenz übernimmt MBM wie bei FinTS.
+- **Vorgemerkte Umsätze:** Manche Gutschriften schreibt die VW Bank sofort gut, bucht sie aber erst
+  zum nächsten Geschäftstag, etwa eine Echtzeitüberweisung am Wochenende. Solche Umsätze mit einem
+  Buchungstag in den nächsten 30 Tagen zeigt MBM gleich als vorgemerkt. Am Buchungstag werden sie
+  gebucht und behalten Kategorie und eigene Texte.
+- **Saldo** aus der Kontenliste, mit dem Tag, für den die Bank ihn nennt. Er enthält die vorgemerkten
+  Umsätze schon; MBM zählt sie nicht doppelt.
 
 Ändert die VW Bank ihr Online-Banking so, dass MBM eine Antwort nicht mehr versteht, bricht der Abruf
 ab, ohne etwas zu übernehmen. Die Meldung nennt die Stelle, die nicht passt (Aufruf und Feld, nie einen

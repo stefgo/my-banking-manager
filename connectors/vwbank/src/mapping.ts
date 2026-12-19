@@ -4,7 +4,7 @@
 import type { ConnectorAccount, ConnectorAccountCapabilities, ConnectorBalance, ConnectorTransaction } from "@mbm/shared";
 import { berlinDay } from "./berlin.js";
 import { VwBankError } from "./http.js";
-import type { VwAccount, VwCashflow, VwPaymentNote } from "./schemas.js";
+import type { CashflowAnswer, VwAccount, VwCashflow, VwPaymentNote } from "./schemas.js";
 
 const text = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 const orNull = (v: unknown): string | null => text(v) || null;
@@ -85,16 +85,20 @@ export function connectorAccount(a: VwAccount): ConnectorAccount {
 
 // ---------- Balances ----------
 
-export function connectorBalance(a: VwAccount, today: string): ConnectorBalance | null {
-    const booked = decimalToCents(a.Balance);
-    if (booked === null) return null;
+/**
+ * The balance of the account list. It holds the bookings dated after today already (`future`);
+ * MBM counts pending bookings on top of the booked balance, so they are taken out of it here.
+ */
+export function connectorBalance(a: VwAccount, today: string, future: FutureBookings = NO_FUTURE): ConnectorBalance | null {
+    const balance = decimalToCents(a.Balance);
+    if (balance === null) return null;
     const account = connectorAccount(a);
     return {
         externalId: account.externalId,
-        booked,
+        booked: balance - future.sum,
         currency: account.currency,
         date: berlinDay(a.DateOfAccountBalance) ?? today,
-        pending: null,
+        pending: future.transactions.length ? future.sum : null,
         available: null,
         creditLine: null,
     };
@@ -159,7 +163,31 @@ export function connectorTransaction(t: VwCashflow, currency: string): Connector
     };
 }
 
-/** All bookings of one answer from `from` on (the bank may send a day more than asked for). */
-export function connectorTransactions(list: readonly VwCashflow[], currency: string, from?: string): ConnectorTransaction[] {
-    return list.map((t) => connectorTransaction(t, currency)).filter((t) => !from || t.bookingDate >= from);
+/** All bookings of one answer from `from` up to `to` (the bank may send a day more than asked for). */
+export function connectorTransactions(list: readonly VwCashflow[], currency: string, from?: string, to?: string): ConnectorTransaction[] {
+    return list.map((t) => connectorTransaction(t, currency)).filter((t) => (!from || t.bookingDate >= from) && (!to || t.bookingDate <= to));
+}
+
+// ---------- Future bookings ----------
+
+/** The bookings the bank dated after today, as pending, and their sum in cents. */
+export interface FutureBookings {
+    transactions: ConnectorTransaction[];
+    sum: number;
+}
+
+export const NO_FUTURE: FutureBookings = Object.freeze({ transactions: [], sum: 0 });
+
+/**
+ * The bookings of `answer` (a period after `today`) as pending (plans/vwbank-kuenftige-buchungen.md).
+ * The bank counts them in the balance of the account list at once (probe 2026-12-19: an instant
+ * credit on a Saturday, dated Monday). They are taken only where the end balance of the period is
+ * that balance, so that they are in it; else they stay out, as before, and come once booked.
+ */
+export function futureBookings(answer: CashflowAnswer, a: VwAccount, today: string): FutureBookings {
+    const later = connectorTransactions(answer.CashflowList, connectorAccount(a).currency).filter((t) => t.bookingDate > today);
+    if (!later.length) return NO_FUTURE;
+    const balance = decimalToCents(a.Balance);
+    if (balance === null || decimalToCents(answer.EndBalance) !== balance) return NO_FUTURE;
+    return { transactions: later.map((t) => ({ ...t, status: "pending" as const })), sum: later.reduce((s, t) => s + t.amount, 0) };
 }

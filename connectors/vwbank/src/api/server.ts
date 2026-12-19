@@ -9,11 +9,11 @@
 import Fastify, { type FastifyInstance, type FastifyReply } from "fastify";
 import { z } from "zod";
 import { connectorRoutes, type ConnectorAccountRef, type ConnectorChallenge, type ConnectorError, type ConnectorRouteDef, type ConnectorRoutes, type WebLogin } from "@mbm/shared";
-import { fetchAccounts, fetchCashflow } from "../bank.js";
-import { berlinDay } from "../berlin.js";
+import { fetchAccounts, fetchCashflow, LOOKAHEAD_DAYS } from "../bank.js";
+import { addDays, berlinDay } from "../berlin.js";
 import { createHttp, ForbiddenCallError, VwBankError } from "../http.js";
 import { checkApproval, completeLogin, startLogin } from "../login.js";
-import { connectorAccount, connectorBalance, connectorTransactions } from "../mapping.js";
+import { connectorAccount, connectorBalance, connectorTransactions, futureBookings, type FutureBookings } from "../mapping.js";
 import type { VwAccount } from "../schemas.js";
 import { loginId, Store, type Action, type OpenSession, type PendingOperation } from "../store.js";
 
@@ -120,6 +120,15 @@ export function buildApi(o: ApiOptions): { app: FastifyInstance; store: Store } 
         if (!found) throw new ApiError(422, { error: "not_supported", message: "Die VW Bank führt dieses Konto nicht (mehr) für diesen Zugang." });
         return found;
     };
+    /** The bookings the bank dated after today (plans/vwbank-kuenftige-buchungen.md), once per session and account. */
+    const futureOf = async (s: OpenSession, a: VwAccount): Promise<FutureBookings> => {
+        const known = s.future.get(a.AccountNumber);
+        if (known) return known;
+        const day = today();
+        const future = futureBookings(await fetchCashflow(s.http, a.AccountNumber, addDays(day, 1), addDays(day, LOOKAHEAD_DAYS)), a, day);
+        s.future.set(a.AccountNumber, future);
+        return future;
+    };
 
     route("info", async () => ({ name: "vwbank", version: o.version, productConfigured: true, capabilities: ["accounts", "balances", "transactions", "web"], sites: ["vwbank"] }));
 
@@ -129,7 +138,8 @@ export function buildApi(o: ApiOptions): { app: FastifyInstance; store: Store } 
         inSession(body.login, async (s) => {
             const balances = [];
             for (const ref of body.accounts) {
-                const b = connectorBalance(await accountOf(s, ref), today());
+                const account = await accountOf(s, ref);
+                const b = connectorBalance(account, today(), await futureOf(s, account));
                 if (b) balances.push(b);
             }
             return { balances };
@@ -144,7 +154,10 @@ export function buildApi(o: ApiOptions): { app: FastifyInstance; store: Store } 
             const to = body.to && body.to < today() ? body.to : today();
             if (from > to) return { transactions: [] };
             const answer = await fetchCashflow(s.http, account.AccountNumber, from, to);
-            return { transactions: connectorTransactions(answer.CashflowList, connectorAccount(account).currency, from) };
+            const booked = connectorTransactions(answer.CashflowList, connectorAccount(account).currency, from, to);
+            // Bookings dated after today come as pending, whatever the start: they are matched anew at every fetch.
+            const pending = to === today() ? (await futureOf(s, account)).transactions : [];
+            return { transactions: [...booked, ...pending] };
         }),
     );
 

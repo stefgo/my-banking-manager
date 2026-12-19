@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { ConnectorAccount, ConnectorError, ConnectorTransaction } from "@mbm/shared";
 import { ALLOWED } from "../http.js";
-import { FAKE_PASSWORD, FAKE_USER, fakeVwBank, type FakeVwBank } from "../testing/index.js";
+import { FAKE_PASSWORD, FAKE_USER, fakeBooking, fakeVwBank, type FakeVwBank } from "../testing/index.js";
 import { buildApi } from "./server.js";
 
 const login = { userName: FAKE_USER, password: FAKE_PASSWORD };
@@ -98,13 +98,19 @@ describe("a fetch run", () => {
         expect(checks()).toBe(2);
     });
 
-    it("reaches back at most 365 days", async () => {
+    it("reaches back at most 365 days, and 30 days ahead for bookings dated after today", async () => {
         const { bank, post, signIn } = setup();
         const state = await signIn();
+        const cashflowCalls = () => bank.calls.filter((c) => c.path === "/CashFlowService/cashflow/list/get").map((c) => c.body);
         await post("/v1/web/transactions", { site, login: { ...login, state }, account: TAGESGELD, from: "2020-01-01" });
-        expect(bank.calls.at(-1)!.body).toMatchObject({ dateFrom: "2025-12-15T23:00:00.000Z", dateTo: "2026-12-15T23:00:00.000Z" });
+        expect(cashflowCalls()).toEqual([
+            { accountNumber: TAGESGELD.accountNumber, dateFrom: "2025-12-15T23:00:00.000Z", dateTo: "2026-12-15T23:00:00.000Z" },
+            { accountNumber: TAGESGELD.accountNumber, dateFrom: "2026-12-16T23:00:00.000Z", dateTo: "2027-01-14T23:00:00.000Z" },
+        ]);
+        // The days ahead once per session
         await post("/v1/web/transactions", { site, login: { ...login, state }, account: TAGESGELD });
-        expect(bank.calls.at(-1)!.body).toMatchObject({ dateFrom: "2025-12-15T23:00:00.000Z" });
+        expect(cashflowCalls()).toHaveLength(3);
+        expect(cashflowCalls()[2]).toMatchObject({ dateFrom: "2025-12-15T23:00:00.000Z" });
     });
 
     it("refuses an account the access does not reach", async () => {
@@ -112,6 +118,43 @@ describe("a fetch run", () => {
         const state = await signIn();
         const res = await post("/v1/web/transactions", { site, login: { ...login, state }, account: { accountNumber: "999" } });
         expect([res.status, res.body.error]).toEqual([422, "not_supported"]);
+    });
+});
+
+describe("bookings dated after today", () => {
+    /** An instant credit today (2026-12-16) the bank dates two days ahead; its balance holds it at once. */
+    function futureCredit(bank: FakeVwBank): void {
+        const tagesgeld = bank.accounts[0]!;
+        tagesgeld.account.Balance = "5112.34";
+        tagesgeld.cashflow.push(
+            fakeBooking({
+                PostingDate: "2026-12-17T23:00:00.0000000Z",
+                ValueDate: "2026-12-15T23:00:00.0000000Z",
+                CreditAmount: "100.00",
+                TransactionTypeDescription: "Gutschrift Echtzeit",
+                ReferenceAccount: { Iban: "DE89370400440532013000", Bic: "COBADEFFXXX", AccountNumber: "", BankCode: "", AccountHolder: "Alex Beispiel" },
+                PaymentMethod: "Sepa",
+            }),
+        );
+    }
+
+    it("come as pending, whatever the start; the booked balance leaves them out", async () => {
+        const { bank, post, signIn } = setup();
+        futureCredit(bank);
+        const state = await signIn();
+        const balances = await post("/v1/web/balances", { site, login: { ...login, state }, accounts: [TAGESGELD, FESTGELD] });
+        expect(balances.body).toMatchObject({ data: { balances: [{ booked: 501234, pending: 10000 }, { booked: 1000000, pending: null }] } });
+        const txs = await post("/v1/web/transactions", { site, login: { ...login, state }, account: TAGESGELD, from: "2026-12-10" });
+        const list = ConnectorTransaction.array().parse((txs.body.data as { transactions: unknown }).transactions);
+        expect(list.map((t) => [t.bookingDate, t.valueDate, t.amount, t.status])).toEqual([["2026-12-18", "2026-12-16", 10000, "pending"]]);
+    });
+
+    it("do not come for a period that ends before today", async () => {
+        const { bank, post, signIn } = setup();
+        futureCredit(bank);
+        const state = await signIn();
+        const txs = await post("/v1/web/transactions", { site, login: { ...login, state }, account: TAGESGELD, from: "2026-11-01", to: "2026-12-10" });
+        expect((txs.body.data as { transactions: { status: string }[] }).transactions.map((t) => t.status)).toEqual(["booked", "booked"]);
     });
 });
 
@@ -138,8 +181,8 @@ describe("the session", () => {
         const { bank, post, signIn } = setup();
         const state = await signIn();
         bank.endSessions();
-        // Balances come from the account list of the session; the bookings ask the bank.
-        expect((await post("/v1/web/balances", { site, login: { ...login, state }, accounts: [TAGESGELD] })).body.status).toBe("done");
+        // Balances ask the bank for the bookings dated after today, as do the bookings.
+        expect((await post("/v1/web/balances", { site, login: { ...login, state }, accounts: [TAGESGELD] })).body.status).toBe("approval");
         expect((await post("/v1/web/transactions", { site, login: { ...login, state }, account: TAGESGELD })).body.status).toBe("approval");
     });
 
