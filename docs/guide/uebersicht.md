@@ -76,7 +76,9 @@ ihre Untergruppen auf.
 
 **Karte hinzufügen** und **Anordnen** stehen unter den Karten. Das Menü `…` einer Karte stellt
 Konto, Zeitraum, Anzahl und Titel ein. Beim Anordnen ziehst du Karten an ihren Platz und änderst
-Breite und Höhe. „Standard wiederherstellen“ setzt die Übersicht zurück.
+Breite und Höhe. Eine Karte rückt in eine frühere Lücke, wenn sie hineinpasst. Die Karten stehen
+dadurch dicht, ihre Reihenfolge auf dem Bildschirm kann aber von der beim Anordnen abweichen.
+„Standard wiederherstellen“ setzt die Übersicht zurück.
 
 ## Beträge ausblenden
 

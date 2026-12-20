@@ -51,9 +51,9 @@ Das Skript gibt einen Kopplungslink `mbm://pair?…` aus. Im Simulator wählst d
 eingeben“ und trägst `http://127.0.0.1:3041` und den Token aus dem Link ein, oder du meldest dich mit
 Anna und dem ausgegebenen Passwort an. Für Face ID im Simulator: Features → Face ID → Enrolled.
 
-Ohne Tippen im Simulator: Debug-Builds lesen beim Start zwei Umgebungsvariablen (in Release-Builds fehlt
+Ohne Tippen im Simulator: Debug-Builds lesen beim Start drei Umgebungsvariablen (in Release-Builds fehlt
 der Code dafür). `MBM_PAIR` koppelt mit einem Link, `MBM_TAB` wählt den Tab (`overview`,
-`accounts`):
+`accounts`), `MBM_ACCOUNT` öffnet im Tab „Konten“ die Umsätze des Kontos mit dieser ID:
 
 ```bash
 xcrun simctl install booted <DerivedData>/Build/Products/Debug-iphonesimulator/MBM.app
@@ -65,14 +65,20 @@ SIMCTL_CHILD_MBM_PAIR='mbm://pair?…' SIMCTL_CHILD_MBM_TAB=accounts xcrun simct
 ## Bilder für die Doku
 
 Die Bilder `docs/assets/screenshots/ios-*-dark.png` entstehen im Simulator (iPhone 17, dunkel) gegen
-`npm run dev:apple-server`, der im Modus für den Simulator mehr erfundene Daten anlegt als für die Tests:
+`npm run dev:apple-server`, der im Modus für den Simulator mehr erfundene Daten anlegt als für die Tests.
+Am besten in einem eigenen Simulator, dann bleibt die Kopplung deines Entwicklungs-Simulators unberührt:
 
 ```bash
-xcrun simctl status_bar booted override --time 9:41 --batteryState charged --batteryLevel 100
+xcrun simctl status_bar booted override --time 9:41 --batteryState charged --batteryLevel 100 \
+    --cellularMode active --cellularBars 4 --wifiBars 3 --dataNetwork wifi
 SIMCTL_CHILD_MBM_TAB=accounts xcrun simctl launch booted local.mbm.ios
+xcrun simctl spawn booted notifyutil -p com.apple.BiometricKit_Sim.pearl.match   # Face ID, sobald gesperrt
 xcrun simctl io booted screenshot konten.png
 sips --resampleWidth 780 konten.png --out docs/assets/screenshots/ios-konten-dark.png
 ```
+
+`ios-uebersicht` entsteht mit `MBM_TAB=overview`, `ios-umsaetze` mit `MBM_TAB=accounts MBM_ACCOUNT=2`
+(Haushaltskasse).
 
 ## Tests
 

@@ -13,7 +13,7 @@
 
 </div>
 
-*Übersicht, Konten und Umsätze in der App, mit erfundenen Daten.*
+*Übersicht, Konten und die Umsätze eines Kontos in der App, mit erfundenen Daten.*
 
 Die App spricht nur mit deinem MBM-Server. Sie speichert keine Bankdaten: Im Schlüsselbund des iPhones
 liegen nur die Adresse deines Servers, das Geräte-Token und dein Benutzername, geschützt mit Face ID.
@@ -23,9 +23,9 @@ Alles andere hält sie im Arbeitsspeicher, solange sie offen ist.
 
 | Bereich | Inhalt |
 |---|---|
-| **Übersicht** | Die Karten deiner [Übersicht](uebersicht.md), so wie du sie im Web-Client eingerichtet hast |
-| **Konten** | Der Kontenbaum mit Gruppen und Salden. Ein Tipp öffnet die Umsätze eines Kontos oder einer Gruppe, ein Wisch nach rechts ruft ein Konto ab. |
-| **Umsätze** | Nach Tagen mit Tagessumme. Das Suchfeld oben sucht wie im Web-Client, auch mit Angaben wie `betrag:>100` (siehe [Suche](umsaetze.md)). Unter **Filter** wählst du den Zeitraum und **Nur vorgemerkte**. Ein Wisch nach rechts markiert einen Umsatz als gelesen oder neu, ein Tipp zeigt die Details; dort ordnest du eine Kategorie zu. |
+| **Übersicht** | Die Karten deiner [Übersicht](uebersicht.md) mit ihren Einstellungen aus dem Web-Client: mehrere Konten und Gruppen in einer Karte, der Filter der Kontogruppen und auf der Saldokarte die Prognose mit Legende. Die Karten stehen untereinander. |
+| **Konten** | Jede Gruppe ist ein eigener Abschnitt mit ihrem Pfad (etwa „Privat › Alltag“) und ihrem Saldo, darunter ihre Konten. Konten ohne Gruppe stehen unter **Ohne Gruppe**. Ein Tipp auf eine Gruppe oder ein Konto öffnet die Umsätze, ein Wisch nach rechts ruft ein Konto ab. Die Zahl am Tab zeigt, wie viele Umsätze du noch nicht gelesen hast. |
+| **Umsätze** eines Kontos oder einer Gruppe | Oben Saldo und Verlauf, darunter die Umsätze nach Tagen mit Tagessumme. Das Suchfeld oben sucht wie im Web-Client, auch mit Angaben wie `betrag:>100` (siehe [Suche](umsaetze.md)). Unter **Filter** wählst du den Zeitraum und **Nur vorgemerkte**. Ein Wisch nach rechts markiert einen Umsatz als gelesen oder neu, ein Tipp zeigt die Details; dort ordnest du eine Kategorie zu. |
 
 Oben links blendet das **Auge** alle Beträge aus. Rechts daneben startet **Abrufen** den Abruf aller
 Konten; während er läuft, steht über der Tableiste „Wird abgerufen …“. Verlangt die Bank eine Freigabe,
@@ -57,6 +57,11 @@ Beim ersten Start fragt die App, mit welchem Server sie sich verbinden soll. Daf
 3. **Mit Passwort anmelden:** Server-Adresse, Name, Passwort und den Code aus der Authenticator-App
    eingeben. MBM legt dann für das iPhone ein eigenes Geräte-Token an.
 
+Nach dem Scan zeigt die App die Server-Adresse aus dem QR-Code und koppelt erst, wenn du bestätigst.
+Erreicht das iPhone diese Adresse nicht, etwa weil der Web-Client über eine Adresse im Heimnetz oder
+`localhost` läuft, tippst du auf **Adresse ändern** und gibst die Adresse ein, unter der das iPhone den
+Server erreicht. Unterwegs ist das die öffentliche HTTPS-Adresse deines Servers.
+
 Das Token steht danach im Web-Client unter **Meine Geräte**. Dort meldest du das iPhone auch wieder ab,
 etwa wenn es verloren geht.
 
@@ -76,3 +81,16 @@ Schlüsselbund.
 
 Passkeys gehen in der App nicht, weil sie ohne Apple-Entwicklerprogramm nicht eingerichtet werden
 können. Die App entsperrst du mit Face ID, die Sitzung mit deinem Passwort.
+
+### Mit Face ID entsperren
+
+Damit du bei **Sitzung gesperrt** und **Server gesperrt** nicht jedes Mal das Passwort tippst, kann die App
+es im Schlüsselbund des iPhones ablegen, nur mit Face ID lesbar. Du schaltest **Mit Face ID entsperren**
+unter **Gerät und Verbindung**, beim Anmelden mit Passwort oder auf der Sperrseite ein. Danach öffnet
+Face ID Sitzung und Server ohne Tippen; klappt das einmal nicht, steht auf der Sperrseite der Knopf
+**Mit Face ID entsperren**. Verlangt der Server beim Entsperren einen Code aus der Authenticator-App,
+entsperrst du wie bisher mit Passwort und Code.
+
+Hast du das Passwort im Web-Client geändert oder Face ID auf dem iPhone neu eingerichtet, passt das
+abgelegte Passwort nicht mehr. Die App fragt dann einmal nach dem neuen Passwort. Schaltest du die
+Funktion aus oder entkoppelst du das iPhone, löscht die App das Passwort aus dem Schlüsselbund.
