@@ -155,18 +155,23 @@ struct TreeRow: View {
     var indent = 0
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             SymbolTile(icon: icon, color: color)
+            // The name gets the full width; balance and unread count have their own line at the end
             VStack(alignment: .leading, spacing: 2) {
-                Text(name).lineLimit(1)
+                Text(name).lineLimit(2)
                 if let detail {
-                    Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
-            }
-            Spacer(minLength: 8)
-            UnreadBadge(count: unread)
-            if let balance {
-                AmountText(cents: balance, currency: currency, colored: false)
+                if balance != nil || unread > 0 {
+                    HStack(spacing: 8) {
+                        Spacer(minLength: 8)
+                        UnreadBadge(count: unread)
+                        if let balance {
+                            AmountText(cents: balance, currency: currency, colored: false).fixedSize()
+                        }
+                    }
+                }
             }
         }
         .padding(.leading, CGFloat(max(indent, 0)) * 20)
