@@ -133,6 +133,9 @@ public enum Palette {
     /** Income and expenses (--pos, --neg). */
     public static let positive = dynamic(light: 0x0C7F50, dark: 0x3DDC97)
     public static let negative = dynamic(light: 0xD22C3D, dark: 0xFF6B7A)
+    /** Axis labels and grid lines of charts (--faint, --line). */
+    public static let faint = dynamic(light: 0x6A6E80, dark: 0x7D8399)
+    public static let line = dynamic(light: 0xE2E2EA, dark: 0x262A37)
 
     static func dynamic(light: UInt32, dark: UInt32) -> Color {
         #if canImport(UIKit)

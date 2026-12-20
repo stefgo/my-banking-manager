@@ -188,23 +188,24 @@ struct BalanceChart: View {
         }
         .chartYScale(domain: .automatic(includesZero: false))
         // As the web client: days below, whole euros on the right, no ticks or axis lines.
+        // Fixed colours: hierarchical styles like .secondary take on the tint of the marks in a chart.
         .chartXAxis {
             AxisMarks(values: .automatic(desiredCount: 4)) { value in
                 AxisValueLabel {
                     if let date = value.as(Date.self) { Text(Day.axis(date)) }
                 }
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.faint)
             }
         }
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
-                AxisGridLine().foregroundStyle(.quaternary)
+                AxisGridLine().foregroundStyle(Palette.line)
                 AxisValueLabel {
                     if let euros = value.as(Double.self) { Text(Money.short(Int((euros * 100).rounded()))) }
                 }
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.faint)
             }
         }
         .accessibilityLabel("Saldoverlauf")
