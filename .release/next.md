@@ -19,7 +19,8 @@ Nothing inside an HTML comment is published.
 - **App für iPhone und iPad (Vorschau):** Eine eigene App zeigt Übersicht, Konten und Umsätze, sucht mit
   derselben Suchsyntax wie der Web-Client, ordnet Kategorien zu und ruft Konten ab. Du koppelst sie mit
   dem QR-Code, den der Web-Client unter **Einstellungen → Profil → Geräte-Token** zeigt, oder meldest dich
-  in der App mit Passwort und Code an. Face ID schützt den Zugang, Bankdaten speichert die App nicht. Die
+  in der App mit Passwort und Code an. Nach dem Scan zeigt die App die Server-Adresse aus dem QR-Code und koppelt
+  erst, wenn du bestätigst. Erreicht das iPhone diese Adresse nicht, änderst du sie unter **Adresse ändern**. Face ID schützt den Zugang, Bankdaten speichert die App nicht. Die
   App baust du selbst mit Xcode (`clients/apple/README.md`); Überweisungen kommen in einem späteren
   Schritt.
 
