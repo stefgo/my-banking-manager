@@ -201,3 +201,26 @@ struct ForecastTests {
         #expect(!forecast(nil).continues(nil))
     }
 }
+
+@Suite("Password behind Face ID")
+struct PasswordUnlockTests {
+    static let credentials = Credentials(server: URL(string: "https://mbm.example.de")!, token: "t", userName: "Anna")
+
+    @MainActor @Test func forgettingTheDeviceDeletesThePassword() {
+        let store = MemoryStore(Self.credentials, password: "geheim")
+        let session = AppSession(store: store, deviceName: "Test")
+        session.start()
+        #expect(session.passwordUnlock)
+        session.forget()
+        #expect(!store.hasPassword())
+        #expect(!session.passwordUnlock)
+        #expect(session.phase == .unpaired)
+    }
+
+    @Test func passwordOnlyWhenAskedFor() async throws {
+        let store = MemoryStore(Self.credentials, password: "geheim")
+        #expect(try await store.open(reason: "", withPassword: false)?.password == nil)
+        #expect(try await store.open(reason: "", withPassword: true)?.password == "geheim")
+        #expect(try await store.load(reason: "") == Self.credentials)
+    }
+}

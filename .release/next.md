@@ -25,6 +25,10 @@ Nothing inside an HTML comment is published.
   erst, wenn du bestätigst. Erreicht das iPhone diese Adresse nicht, änderst du sie unter **Adresse ändern**. Face ID schützt den Zugang, Bankdaten speichert die App nicht. Die
   App baust du selbst mit Xcode (`clients/apple/README.md`); Überweisungen kommen in einem späteren
   Schritt.
+- **iPhone-App: Mit Face ID entsperren:** Auf Wunsch legt die App dein Passwort im Schlüsselbund des
+  iPhones ab, nur mit Face ID lesbar. Ist die Sitzung oder der Server gesperrt, öffnet Face ID beides
+  dann ohne Tippen. Du schaltest es unter **Gerät**, beim Anmelden oder auf der Sperrseite ein. Hast du
+  das Passwort im Web-Client geändert oder Face ID neu eingerichtet, fragt die App einmal neu.
 
 ### Geändert
 

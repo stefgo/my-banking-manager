@@ -197,6 +197,7 @@ struct SignInView: View {
     @State private var password = ""
     @State private var code = ""
     @State private var needsCode = false
+    @State private var remember = false
     @State private var error: String?
     @State private var busy = false
 
@@ -209,7 +210,7 @@ struct SignInView: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
             }
-            Section("Anmeldung") {
+            Section {
                 TextField("Name", text: $name)
                     .textContentType(.username)
                     .textInputAutocapitalization(.never)
@@ -220,6 +221,15 @@ struct SignInView: View {
                     TextField("Code aus der Authenticator-App", text: $code)
                         .keyboardType(.numberPad)
                         .textContentType(.oneTimeCode)
+                }
+                if session.biometryAvailable {
+                    Toggle("Mit Face ID entsperren", isOn: $remember)
+                }
+            } header: {
+                Text("Anmeldung")
+            } footer: {
+                if remember {
+                    Text("Das Passwort bleibt nur auf diesem iPhone, im Schlüsselbund, und nur Face ID gibt es frei. Damit öffnet die App auch eine gesperrte Sitzung und einen gesperrten Server.")
                 }
             }
             Section {
@@ -245,7 +255,7 @@ struct SignInView: View {
         busy = true
         defer { busy = false }
         do {
-            let outcome = try await session.signIn(server: url, name: name.trimmingCharacters(in: .whitespaces), password: password, code: needsCode ? code : nil)
+            let outcome = try await session.signIn(server: url, name: name.trimmingCharacters(in: .whitespaces), password: password, code: needsCode ? code : nil, remember: remember)
             if outcome == .codeRequired { needsCode = true }
         } catch {
             self.error = error.localizedDescription
