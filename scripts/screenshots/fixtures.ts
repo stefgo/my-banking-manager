@@ -7,7 +7,7 @@
 // the chart, the group sums and the cashflow card agree with each other the way they do in MBM.
 //
 // The clock is fixed: TODAY is the day the screenshots show, and every date below is relative to
-// it. capture.ts freezes the browser's clock to FIXED_NOW, so "Heute" and "seit Monatsbeginn" stay
+// it. capture.ts freezes the browser's clock to FIXED_NOW, so "Heute" and "seit 30 Tagen" stay
 // the same from run to run.
 
 import {
@@ -819,9 +819,9 @@ export const accounts: Account[] = ACCOUNT_SEEDS.map((s) => {
         createdAt: at("2026-05-02", "17:30:00"),
         info:
             s.id === GIRO
-                ? { attributes: [{ key: "Kontoinhaber", value: "Alex und Sam Beispiel" }], notes: "", dates: [{ key: "Kontoführung", date: "2026-12-30", amount: -1290 }] }
+                ? { attributes: [{ key: "Kontoinhaber", value: "Alex und Sam Beispiel" }], notes: "", dates: [{ key: "Kontoführung", date: "2026-12-30", amount: -1290, balance: false }] }
                 : s.id === SAVINGS
-                  ? { ...NO_ACCOUNT_INFO, dates: [{ key: "Zinsaktion endet", date: "2027-01-31", amount: null }] }
+                  ? { ...NO_ACCOUNT_INFO, dates: [{ key: "Zinsaktion endet", date: "2027-01-31", amount: null, balance: true }] }
                   : NO_ACCOUNT_INFO,
         // Offline accounts, and PayPal: the server lets its accounts take counter bookings
         acceptsCounters: s.connectionId === null || s.id === PAYPAL,

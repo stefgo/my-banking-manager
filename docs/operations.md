@@ -125,7 +125,11 @@ Bestätigen. Er braucht die Erweiterung PRF: Das Gerät liefert zu jedem Passkey
 aus dem der Server per HKDF einen Schlüssel ableitet. Damit ist in `keystore.json` je Passkey der
 Datenschlüssel verpackt, in der Tabelle `passkeys` der Schlüssel der Bank-Anmeldungen dieses
 Benutzers. Ein Passkey kann so auch einen gesperrten Server entsperren. Beim Anlegen fragt das Gerät
-zweimal: einmal zum Erzeugen, einmal für das PRF-Geheimnis. Passkeys gehören zu einem Hostnamen
+zweimal: einmal zum Erzeugen, einmal für das PRF-Geheimnis. Nicht jeder Passwort-Manager beherrscht
+PRF. Fehlt sie, hat das Gerät den Passkey schon gespeichert, der Server aber nicht: Der Client sagt
+das, nennt Browser, Schlüsselbund, Smartphone oder Sicherheitsschlüssel als Ort für einen neuen und
+bittet, den unbrauchbaren dort zu löschen, wo er gespeichert wurde. Wählt jemand diesen beim Anmelden,
+verweist der Client auf die Liste unter **Einstellungen → Profil → Passkeys**. Passkeys gehören zu einem Hostnamen
 (`rpId`, Standard: der Hostname der Anfrage, sonst `passkeyRpId`) und brauchen HTTPS oder
 `localhost`. Setzt ein anderer Benutzer Passwort oder Authenticator zurück oder setzt der
 Wiederherstellungsschlüssel ein neues Passwort, entfernt der Server die Passkeys des Benutzers
