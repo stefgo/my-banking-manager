@@ -1665,7 +1665,7 @@ body { margin: 0; }
  * Overview: 12 columns; a fixed-height card is --h tall (rows of 56 px plus the 20 px gaps). The real
  * rows are 4 px; each card spans its height plus the gap below (set from overview/grid.ts).
  */
-.card-grid { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: 4px; gap: 0 20px; align-items: start; }
+.card-grid { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: 4px; grid-auto-flow: row dense; gap: 0 20px; align-items: start; }
 .card-cell { position: relative; grid-column: span var(--w, 4); min-width: 0; }
 .card-cell.fixed { height: var(--h); }
 .card-cell.fixed > section { height: 100%; display: flex; flex-direction: column; overflow: hidden; }

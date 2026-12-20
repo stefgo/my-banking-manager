@@ -39,3 +39,6 @@ Nothing inside an HTML comment is published.
   Eingabe wie ein Browser. Weiter geht es mit dem Passwort.
 - **Profil: Geräteklasse iOS:** Unter **Einstellungen → Profil** stellst du Darstellung und „Beträge beim
   Start ausblenden“ für die iOS-App getrennt ein. In der Konfiguration gibt es dafür `profileDefaults.ios`.
+- **Übersicht ohne Lücken:** Eine Karte rückt in eine frühere Lücke, wenn sie dort hineinpasst. Die
+  Karten stehen dadurch dichter, ihre Reihenfolge auf dem Bildschirm kann aber von der beim Anordnen
+  abweichen.

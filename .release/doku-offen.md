@@ -18,3 +18,4 @@ whether fixtures.ts or the diagrams need it. Example:
 - iOS-App: Kontenliste ohne „Alle Konten“; jede Gruppe ein eigener Abschnitt mit Pfad („Privat › Alltag“) und Saldo, Konten ohne Einrückung (guide/ios-app.md, Bild ios-konten)
 - iOS-App: Schalter „Mit Face ID entsperren“ (Gerät, Anmelden, Sperrseite), Passwort im Schlüsselbund nur mit Face ID; Sperrseite mit Knopf „Mit Face ID entsperren“ (guide/ios-app.md, Abschnitt Sperren und Sicherheit)
 - iOS-App: Karten „Demnächst“ und „Termine“ zweizeilig wie „Kontogruppen“ (Titel oben, darunter Datum · Konto bzw. Besitzer und Betrag), Texte brechen um statt abgeschnitten zu werden (Bild ios-uebersicht)
+- Übersicht: Karten füllen frühere Lücken (grid-auto-flow dense), sichtbare Reihenfolge kann von der gespeicherten abweichen (guide/uebersicht.md, Abschnitt Anordnen; Bild uebersicht)
