@@ -1,7 +1,10 @@
 import MBMCore
 import SwiftUI
 
-/** Periods of the list; the server's search syntax does the rest (field `datum:` and more). */
+/**
+ Periods of the list; the server's search syntax does the rest (field `datum:` and more). The raw values
+ are ranges of the server (TxRange), so that the balance chart asks for the same days.
+ */
 enum ListPeriod: String, CaseIterable, Identifiable {
     case days30 = "30", days90 = "90", year = "365", all
 
@@ -12,6 +15,14 @@ enum ListPeriod: String, CaseIterable, Identifiable {
         case .days90: "Letzte 90 Tage"
         case .year: "Letzte 12 Monate"
         case .all: "Alle"
+        }
+    }
+
+    /** Over twelve months and more, the balance chart shows months instead of days. */
+    var grouping: SeriesGrouping {
+        switch self {
+        case .days30, .days90: .day
+        case .year, .all: .month
         }
     }
 
@@ -136,7 +147,7 @@ struct TransactionsView: View {
                 AmountText(cents: session.data.balance(of: scope), colored: false)
                     .font(.largeTitle.bold())
                 if points.count > 1 && !session.amountsHidden {
-                    BalanceBars(points: points).frame(height: 140)
+                    BalanceBars(points: points, grouping: period.grouping).frame(height: 140)
                 }
             }
             .padding(.vertical, 4)
@@ -151,7 +162,8 @@ struct TransactionsView: View {
             if case .all = scope {
                 page = try await list
             } else {
-                async let series = service.series(scope: scope, days: 90)
+                // The chart spans the same days as the list: the values of ListPeriod are ranges of the server
+                async let series = service.series(scope: scope, range: period.rawValue)
                 page = try await list
                 points = try await series
             }

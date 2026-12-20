@@ -11,3 +11,4 @@ whether fixtures.ts or the diagrams need it. Example:
 -->
 - iOS-App: IBAN steht im Konto unter dem Kontonamen, über dem Saldo (Bild ios-umsaetze-dark, falls es ein Konto zeigt)
 - iOS-App: Umsätze eines Kontos oder einer Gruppe zeigen den Saldoverlauf als Balken (Bild ios-umsaetze-dark)
+- iOS-App: Saldo-Balken in den Umsätzen haben eine Mindestbreite, lassen sich seitlich scrollen und folgen dem Zeitraum der Liste, bei 12 Monaten und Alle je Monat (Bild ios-umsaetze-dark)

@@ -127,6 +127,15 @@ public final class MBMService: Sendable {
         try await run { try await client.series(query: .init(scope: scope.query, days: days)).ok.body.json.points }
     }
 
+    /**
+     Balances of the days of a range of the server (`30`, `90`, `365`, `all` from the first booking, as
+     well as `month`, `last`, `year`, `lastYear`), up to the newest booking. An unknown range falls back
+     to the last 30 days, the default of the server.
+     */
+    public func series(scope: AccountScope, range: String) async throws -> [SeriesPoint] {
+        try await run { try await client.series(query: .init(scope: scope.query, range: .init(rawValue: range))).ok.body.json.points }
+    }
+
     /** Balances of the days from `from` to `to`, both included. */
     public func series(scope: AccountScope, from: String, to: String) async throws -> [SeriesPoint] {
         try await run { try await client.series(query: .init(scope: scope.query, from: from, to: to)).ok.body.json.points }

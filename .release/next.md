@@ -18,7 +18,10 @@ Nothing inside an HTML comment is published.
   Freigabe verlangt, ruft MBM nicht von selbst ab.
 - **App für iPhone und iPad (Vorschau):** Eine eigene App zeigt Übersicht, Konten und Umsätze, sucht mit
   derselben Suchsyntax wie der Web-Client, ordnet Kategorien zu und ruft Konten ab. Der Saldoverlauf zeigt Datum und
-  Beträge an den Achsen, in den Umsätzen eines oder mehrerer Konten als Balken wie im Web-Client. Die Übersicht übernimmt die Einstellungen der Karten aus dem Web-Client, auch
+  Beträge an den Achsen, in den Umsätzen eines oder mehrerer Konten als Balken wie im Web-Client. Passen nicht alle Tage auf den
+  Bildschirm, wischst du seitlich zu den älteren. Die Balken umfassen denselben Zeitraum wie die Liste; bei
+  **Letzte 12 Monate** und **Alle** steht ein Balken je Monat für den Durchschnitt seiner Tagessalden, ein
+  angeschnittener Monat blasser. Die Übersicht übernimmt die Einstellungen der Karten aus dem Web-Client, auch
   mehrere Konten und Gruppen in einer Karte und die Prognose auf der Saldokarte. Du koppelst sie mit
   dem QR-Code, den der Web-Client unter **Einstellungen → Profil → Geräte-Token** zeigt, oder meldest dich
   in der App mit Passwort und Code an. Nach dem Scan zeigt die App die Server-Adresse aus dem QR-Code und koppelt

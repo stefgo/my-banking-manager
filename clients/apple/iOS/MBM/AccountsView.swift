@@ -173,33 +173,79 @@ struct TreeRow: View {
 }
 
 /**
- Daily balance of a scope as bars standing on zero, for the head of a bookings list (web client:
- BalanceChart, style „bar“): from iris on the left to glacier on the right, negative days in red.
+ Balance of a scope as bars standing on zero, for the head of a bookings list (web client: BalanceChart,
+ style „bar“): one bar per day, or per month the average of its daily balances, a month cut by the
+ range paler. From iris on the left to glacier on the right, negative bars in red.
+ A bar is at least `minBar` wide: when the bars do not fit, the chart scrolls sideways and starts at
+ the newest one, while the axis of the euros stays in place.
  */
 struct BalanceBars: View {
     let points: [SeriesPoint]
+    var grouping: SeriesGrouping = .day
 
+    /** Narrowest and widest bar, and its share of its day or month: the rest is the gap to the next bar. */
+    private static let minBar: CGFloat = 10
+    private static let maxBar: CGFloat = 32
+    private static let barRatio: CGFloat = 2.0 / 3.0
+    private static let day: TimeInterval = 24 * 60 * 60
+
+    /** Room the labels of the euros take on the right, beside the plot area. */
+    private static let axisWidth: CGFloat = 48
+
+    private var unit: Calendar.Component { grouping == .month ? .month : .day }
+
+    /**
+     The width comes from the GeometryReader before the chart is built: Swift Charts takes scrolling, the
+     visible bars and the scroll position only as they are when the chart first appears. For the same
+     reason a chart of other bars (another period or grouping) is a new one, which starts at the newest bar.
+     */
     var body: some View {
-        let last = max(points.count - 1, 1)
+        let bars = grouping.bars(points)
+        GeometryReader { geometry in
+            let plot = geometry.size.width - Self.axisWidth
+            let visible = visibleBars(bars.count, plot: plot)
+            chart(bars, visible: visible, slot: plot / CGFloat(max(visible, 1)))
+        }
+        .id("\(grouping)|\(bars.first?.date ?? "")|\(bars.count)")
+    }
+
+    /** Bars that fit side by side with a width of at least `minBar`. */
+    private func visibleBars(_ count: Int, plot: CGFloat) -> Int {
+        guard plot > 0 else { return count }
+        return min(count, max(1, Int(plot * Self.barRatio / Self.minBar)))
+    }
+
+    /** `slot` is the room of one bar in the plot area: a few bars do not grow wider than `maxBar`. */
+    @ViewBuilder private func chart(_ bars: [BalanceBar], visible: Int, slot: CGFloat) -> some View {
+        let last = max(bars.count - 1, 1)
+        let scrolls = visible < bars.count
+        // The leading edge of the first view: so far back that the newest bar is the last one in sight
+        let newest = bars.last.flatMap { Day.date($0.date) } ?? .now
+        let start = Day.shifted(newest, by: -(visible - 1), unit)
+        // A month is as long as its days; the domain in sight counts the average month
+        let length = Double(visible) * Self.day * (grouping == .month ? 365.2425 / 12 : 1)
+        let width: MarkDimension = slot * Self.barRatio > Self.maxBar ? .fixed(Self.maxBar) : .ratio(Self.barRatio)
         Chart {
-            ForEach(Array(points.enumerated()), id: \.element.date) { index, point in
-                BarMark(x: .value("Tag", Day.date(point.date) ?? .now, unit: .day), y: .value("Saldo", Double(point.balance) / 100))
-                    .foregroundStyle(point.balance < 0 ? Palette.negative : Palette.iris.mix(with: Palette.glacier, by: Double(index) / Double(last)))
-                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 1.5, topTrailingRadius: 1.5))
+            ForEach(Array(bars.enumerated()), id: \.element.date) { index, bar in
+                BarMark(
+                    x: .value(grouping == .month ? "Monat" : "Tag", Day.date(bar.date) ?? .now, unit: unit),
+                    y: .value("Saldo", Double(bar.balance) / 100),
+                    width: width
+                )
+                .foregroundStyle(bar.balance < 0 ? Palette.negative : Palette.iris.mix(with: Palette.glacier, by: Double(index) / Double(last)))
+                .opacity(bar.partial ? 0.5 : 1)
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 2.5, topTrailingRadius: 2.5))
             }
         }
-        // Bars stand on zero: the scale always holds it
+        .chartScrollableAxes(scrolls ? .horizontal : [])
+        .chartXVisibleDomain(length: length)
+        .chartScrollPosition(initialX: start)
+        // Scrolling stops at the start of a day or month, so that no bar is cut off at the edge
+        .chartScrollTargetBehavior(.valueAligned(matching: grouping == .month ? DateComponents(day: 1, hour: 0) : DateComponents(hour: 0)))
+        // Bars stand on zero: the scale always holds it, over all bars and not only those in sight
         .chartYScale(domain: .automatic(includesZero: true))
-        // As BalanceChart: days below, whole euros on the right, no ticks or axis lines
-        .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 4)) { value in
-                AxisValueLabel {
-                    if let date = value.as(Date.self) { Text(Day.axis(date)) }
-                }
-                .font(.caption2)
-                .foregroundStyle(Palette.faint)
-            }
-        }
+        // As BalanceChart: dates below, whole euros on the right, no ticks or axis lines
+        .chartXAxis { xAxis(bars) }
         .chartYAxis {
             AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
                 AxisGridLine().foregroundStyle(Palette.line)
@@ -211,6 +257,32 @@ struct BalanceBars: View {
             }
         }
         .accessibilityLabel("Saldoverlauf")
+    }
+
+    /**
+     Days are named at the start of each week, months at the start of each quarter (web client: January,
+     April, July, October), so that the labels stay put while scrolling; without a quarter in the range,
+     every month.
+     */
+    @AxisContentBuilder private func xAxis(_ bars: [BalanceBar]) -> some AxisContent {
+        if grouping == .month {
+            let quarters = bars.filter { ["01", "04", "07", "10"].contains($0.date.dropFirst(5).prefix(2)) }
+            AxisMarks(values: (quarters.isEmpty ? bars : quarters).compactMap { Day.date($0.date) }) { value in
+                AxisValueLabel {
+                    if let date = value.as(Date.self) { Text(Day.monthAxis(date)) }
+                }
+                .font(.caption2)
+                .foregroundStyle(Palette.faint)
+            }
+        } else {
+            AxisMarks(values: .stride(by: .weekOfYear)) { value in
+                AxisValueLabel {
+                    if let date = value.as(Date.self) { Text(Day.axis(date)) }
+                }
+                .font(.caption2)
+                .foregroundStyle(Palette.faint)
+            }
+        }
     }
 }
 

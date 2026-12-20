@@ -25,6 +25,27 @@ struct FormattingTests {
         #expect(Day.monthStart("2026-12-20") == "2026-12-01")
         #expect(Day.short("2026-12-20") == "20.12.2026")
         #expect(Day.axis(try #require(Day.date("2026-10-25"))) == "25. Okt.")
+        #expect(Day.monthAxis(try #require(Day.date("2026-10-01"))) == "Okt. 26")
+        #expect(Day.monthEnd("2026-02-10") == "2026-02-28")
+        #expect(Day.monthEnd("2028-02-01") == "2028-02-29")
+        #expect(Day.monthEnd("2026-12-31") == "2026-12-31")
+    }
+
+    @Test func monthsAverageTheirDays() {
+        // A cut January, a whole February, a cut March
+        var points: [(date: String, balance: Int)] = [("2026-01-30", 100), ("2026-01-31", 201)]
+        var day = "2026-02-01"
+        while day < "2026-03-01" {
+            points.append((day, day < "2026-02-15" ? 1_000 : -1_000))
+            day = Day.adding(days: 1, to: day)
+        }
+        points.append(("2026-03-01", 5))
+        #expect(SeriesGrouping.months(points) == [
+            BalanceBar(date: "2026-01-01", balance: 151, partial: true),
+            BalanceBar(date: "2026-02-01", balance: 0, partial: false),
+            BalanceBar(date: "2026-03-01", balance: 5, partial: true),
+        ])
+        #expect(SeriesGrouping.months([]).isEmpty)
     }
 
     @Test func iban() {
