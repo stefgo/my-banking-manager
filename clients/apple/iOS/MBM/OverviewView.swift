@@ -359,13 +359,10 @@ private struct UpcomingCard: View {
                 Text("In den nächsten \(days) Tagen steht nichts an.").foregroundStyle(.secondary)
             }
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.payeeName).lineLimit(1)
-                        Text("\(Day.title(item.date)) · \(session.data.account(item.accountId)?.name ?? "")")
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    Spacer()
+                CardEntryRow(
+                    title: item.payeeName,
+                    detail: "\(Day.title(item.date)) · \(session.data.account(item.accountId)?.name ?? "")"
+                ) {
                     AmountText(cents: -item.amount)
                 }
             }
@@ -431,15 +428,38 @@ private struct DatesCard: View {
                 Text("Keine Termine in den nächsten \(days) Tagen.").foregroundStyle(.secondary)
             }
             ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(entry.key).lineLimit(1)
-                        Text("\(Day.short(entry.date)) · \(entry.owner)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    Spacer()
+                CardEntryRow(title: entry.key, detail: "\(Day.short(entry.date)) · \(entry.owner)") {
                     if let value = entry.value { AmountText(cents: value, colored: false) }
                 }
             }
         }
+    }
+}
+
+/**
+ An entry of the cards "Demnächst" and "Termine", laid out as the rows of "Kontogruppen": the title on
+ its own line, below it the detail and the amount. Title and detail wrap and are never cut off.
+ */
+private struct CardEntryRow<Trailing: View>: View {
+    let title: String
+    let detail: String
+    @ViewBuilder let trailing: () -> Trailing
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                trailing()
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
