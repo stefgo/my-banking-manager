@@ -9,4 +9,3 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
-- Überweisung: ausgeführte Überweisung ruft das Konto gleich ab, wenn der Zugang bei „Alle abrufen“ mitgeht (guide/ueberweisen.md, Hinweis in guide/konten.md bei „Bei „Alle abrufen“ mitnehmen“; kein Bild, keine fixtures.ts)

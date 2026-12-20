@@ -42,6 +42,11 @@ Ein Klick auf einen Eintrag öffnet seine Details. Bei einem abgeschlossenen Ein
    zeigt MBM den Namen, den die Bank kennt, und du entscheidest, ob du trotzdem überweist.
 3. **Freigeben:** Du gibst die Überweisung in deiner Banking-App frei.
 
+Hat die Bank eine Überweisung mit **Sofort** oder **Echtzeit** ausgeführt, ruft MBM das Konto gleich
+danach ab, für den neuen Saldo und die Buchung. Das gilt nur für Bankzugänge, die bei **Alle abrufen**
+mitgehen; einen Zugang, den du [daraus herausgenommen](konten.md#bankzugang-einrichten) hast, etwa weil
+er bei jedem Abruf eine Freigabe verlangt, ruft MBM nicht von selbst ab.
+
 Liegt die letzte Passworteingabe länger zurück (Standard 15 Minuten), fragt MBM vorher noch
 einmal dein Passwort oder deinen [Passkey](einstellungen.md#passkeys) ab. Die eigentliche Sicherung
 bleibt die Freigabe in der Banking-App.
