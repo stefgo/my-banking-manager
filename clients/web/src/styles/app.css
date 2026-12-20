@@ -1053,9 +1053,6 @@ a.mini { text-decoration: none; }
 .info-dates li.past { opacity: 0.55; }
 .info-dday { color: var(--faint); font-variant-numeric: tabular-nums; }
 .info-dkey { overflow-wrap: anywhere; }
-/* A date showing the current balance in place of a fixed amount */
-.info-bal { display: inline-flex; gap: 6px; align-items: baseline; white-space: nowrap; }
-.info-bal-label { color: var(--faint); font-size: var(--fs-2); font-weight: 400; }
 .info-note { display: grid; gap: 8px; align-content: start; min-width: 0; }
 .info-note p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-4); line-height: 1.55; max-height: 18em; overflow-y: auto; }
 .info-form { display: grid; gap: 18px; }

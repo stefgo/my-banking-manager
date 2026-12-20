@@ -57,8 +57,8 @@ Nothing inside an HTML comment is published.
 - **Termine mit aktuellem Saldo:** In den Infos eines Kontos oder einer Kontogruppe kann ein Termin statt
   eines festen Betrags den aktuellen Saldo zeigen, etwa „Zinsbindung endet – Saldo“. Schalte dafür im
   Dialog **Infos** beim Termin das Geldbörsen-Symbol neben dem Betrag ein. Angezeigt wird immer der Saldo
-  von heute, im Infos-Feld der Umsatzliste und in der Karte **Termine** der Übersicht, mit dem Zusatz
-  „Saldo“. Bei einer Kontogruppe ist es die Summe ihrer offenen Konten samt Untergruppen.
+  von heute, wie ein Betrag, im Infos-Feld der Umsatzliste und in der Karte **Termine** der Übersicht. Bei
+  einer Kontogruppe ist es die Summe ihrer offenen Konten samt Untergruppen.
 
 ### Geändert
 

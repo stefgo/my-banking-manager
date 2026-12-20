@@ -100,23 +100,11 @@ function InfoDates({ dates, balance }: { dates: InfoDate[]; balance: number | nu
                     <li key={i} className={d.date < today ? "past" : undefined}>
                         <span className="info-dday">{dateText(d.date)}</span>
                         <span className="info-dkey">{d.key}</span>
-                        <DateAmount date={d} value={dateValue(d, balance)} />
+                        {/* The amount or the current balance, signed like amounts elsewhere */}
+                        {dateValue(d, balance) !== null && <Amt cents={dateValue(d, balance)!} signed />}
                     </li>
                 ))}
             </ul>
         </div>
     );
-}
-
-/** What a date shows: its amount, signed, or the current balance (`value`) marked as such; else an empty cell. */
-export function DateAmount({ date, value, className = "" }: { date: InfoDate; value: number | null; className?: string }) {
-    if (date.balance) {
-        return (
-            <span className={`info-bal ${className}`}>
-                <span className="info-bal-label">Saldo</span>
-                {value !== null ? <Amt cents={value} /> : <span className="faint">–</span>}
-            </span>
-        );
-    }
-    return value !== null ? <Amt cents={value} signed className={className} /> : <span />;
 }
