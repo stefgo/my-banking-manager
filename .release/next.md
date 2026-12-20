@@ -66,6 +66,9 @@ Nothing inside an HTML comment is published.
   PIN, falls deine Bank sie verlangt, wählst bzw. gibst du jetzt im Schritt **Prüfen** ein, direkt vor
   **An die Bank senden**. Das Formular davor wird dadurch kürzer. **Von Konto** zeigt immer alle Konten zur
   Auswahl, auch wenn du die Überweisung über ein Konto gestartet hast; dieses ist dann vorgewählt.
+- **Überweisung: Schritte bleiben stehen:** Passt der Überweisungsdialog nicht ganz auf den Bildschirm,
+  scrollt nur noch sein Inhalt. Die Schritte **Erfassen – Prüfen – Freigeben** und der Knopf zum Schließen
+  bleiben oben sichtbar.
 
 - **Freigabe in der App ohne Dialog:** Wartet ein Abruf auf eine Freigabe in der App der Bank, öffnet sich
   der Abrufdialog nicht mehr. Ein Hinweis bittet um die Freigabe, und der Knopf **Alle abrufen** trägt einen

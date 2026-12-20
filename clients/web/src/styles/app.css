@@ -624,12 +624,14 @@ button.av:hover { box-shadow: inset 0 0 0 1px var(--c); }
 .step-link { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; color: inherit; background: transparent; font: inherit; cursor: pointer; }
 .step-link:hover { color: var(--fg); }
 .step-sep { width: 24px; height: 1px; background: var(--line); }
-/* The transfer dialog: the form without its own card, the close button in the corner */
-.modal.tf-modal { width: min(540px, 100%); }
+/* The transfer dialog: the form without its own card, the close button in the corner. Only the
+   content scrolls: the steps stay on top, the close button in its corner */
+.modal.tf-modal { width: min(540px, 100%); display: flex; flex-direction: column; overflow-y: hidden; }
 .tf-modal > .panel { border: 0; border-radius: 0; background: transparent; }
-.tf-close { position: absolute; top: 14px; right: 14px; z-index: 1; }
-.tf-modal .steps { padding-inline: 36px; }
-.tf-main { display: grid; gap: 20px; padding: 22px; }
+.tf-modal > .tf-main { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: 0; }
+.tf-close { position: absolute; top: 14px; right: 14px; z-index: 2; }
+.tf-modal > .tf-main > .steps { position: sticky; top: 0; z-index: 1; margin-inline: calc(-1 * var(--tf-px)); padding: var(--tf-py) calc(var(--tf-px) + 36px) 10px; margin-bottom: -10px; background: var(--surface); }
+.tf-main { --tf-py: 22px; --tf-px: 22px; display: grid; gap: 20px; padding: var(--tf-py) var(--tf-px); }
 .field { display: grid; gap: 7px; min-width: 0; align-content: start; }
 .field > .hint, .hint.lead { flex-wrap: nowrap; align-items: flex-start; }
 .field > .hint .ic, .hint.lead .ic { flex: none; margin-top: 1px; }
@@ -712,7 +714,7 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 .switch-row b { font-weight: 500; display: flex; align-items: center; gap: 6px; }
 .switch-row small { display: block; color: var(--muted); font-size: var(--fs-2); margin-top: 2px; }
 /* The entry form, tighter than review and status */
-.tf-edit { gap: 14px; padding: 18px 20px; }
+.tf-edit { --tf-py: 18px; --tf-px: 20px; gap: 14px; }
 .tf-edit .field { gap: 5px; }
 .tf-edit .inp { height: 40px; font-size: var(--fs-5); border-radius: var(--r-sm); }
 .tf-edit .inp.mono { font-size: var(--fs-4); }
@@ -1318,7 +1320,8 @@ a.mini { text-decoration: none; }
     .hero { padding: 18px 16px 12px; border-radius: var(--r-lg); }
     .panel { padding: 16px 14px; }
     .list-panel { --lp-y: 6px; --lp-x: 4px; padding: var(--lp-y) var(--lp-x); }
-    .tf-main, .review { padding: 18px 14px; }
+    .tf-main { --tf-py: 18px; --tf-px: 14px; }
+    .review { padding: 18px 14px; }
     .from { grid-template-columns: 1fr; }
     .stats { grid-template-columns: 1fr 1fr; }
     .d-list, .tx-tech .d-list { grid-template-columns: minmax(0, 1fr); }
