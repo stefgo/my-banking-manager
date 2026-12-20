@@ -52,12 +52,12 @@ eingeben“ und trägst `http://127.0.0.1:3041` und den Token aus dem Link ein, 
 Anna und dem ausgegebenen Passwort an. Für Face ID im Simulator: Features → Face ID → Enrolled.
 
 Ohne Tippen im Simulator: Debug-Builds lesen beim Start zwei Umgebungsvariablen (in Release-Builds fehlt
-der Code dafür). `MBM_PAIR` koppelt mit einem Link, `MBM_TAB` wählt den Tab (`overview`, `accounts`,
-`transactions`):
+der Code dafür). `MBM_PAIR` koppelt mit einem Link, `MBM_TAB` wählt den Tab (`overview`,
+`accounts`):
 
 ```bash
 xcrun simctl install booted <DerivedData>/Build/Products/Debug-iphonesimulator/MBM.app
-SIMCTL_CHILD_MBM_PAIR='mbm://pair?…' SIMCTL_CHILD_MBM_TAB=transactions xcrun simctl launch booted local.mbm.ios
+SIMCTL_CHILD_MBM_PAIR='mbm://pair?…' SIMCTL_CHILD_MBM_TAB=accounts xcrun simctl launch booted local.mbm.ios
 ```
 
 `local.mbm.ios` ist die Bundle-ID ohne `Signing.local.xcconfig`; mit ihr gilt die dort eingetragene.

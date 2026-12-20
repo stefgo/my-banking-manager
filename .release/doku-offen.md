@@ -14,3 +14,4 @@ whether fixtures.ts or the diagrams need it. Example:
 - iOS-App: Karte „Kontogruppen“ zweizeilig (Name oben, darunter Anzahl Konten und Saldo), Untergruppen kleiner und höchstens zwei Stufen eingerückt (Bild ios-uebersicht)
 - iOS-App: Übersichtskarten mit den Einstellungen aus dem Web-Client (mehrere Konten und Gruppen, Titel aus der Auswahl, Kontogruppen-Filter, Termine mit Untergruppen), Saldokarte mit Prognose und Legende (guide/ios-app.md, Bild ios-uebersicht)
 - iOS-App: Umsatzzeile mit Kategorie vorn, Kontoname klein unter dem Betrag (Bild ios-umsaetze, ios-uebersicht falls Umsätze sichtbar)
+- iOS-App: Tab „Umsätze“ entfällt, alle Umsätze über Konten → Alle Konten; Zahl der ungelesenen Umsätze jetzt am Tab „Konten“ (guide/ios-app.md, Tabelle der Tabs; Bild ios-umsaetze über Konten aufnehmen, clients/apple/README.md)
