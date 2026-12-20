@@ -8,6 +8,10 @@ import SwiftUI
  */
 struct AccountsView: View {
     @Environment(AppSession.self) private var session
+    #if DEBUG
+    @State private var launchScope: AccountScope?
+    @State private var launched = false
+    #endif
 
     var body: some View {
         let data = session.data
@@ -30,6 +34,16 @@ struct AccountsView: View {
         .navigationDestination(for: AccountScope.self) { scope in
             TransactionsView(scope: scope)
         }
+        #if DEBUG
+        // Debug builds only: MBM_ACCOUNT (an account id) opens that account's bookings once at
+        // launch, for the screenshots in the docs
+        .navigationDestination(item: $launchScope) { TransactionsView(scope: $0) }
+        .onAppear {
+            guard !launched else { return }
+            launched = true
+            if let id = ProcessInfo.processInfo.environment["MBM_ACCOUNT"].flatMap({ Int($0) }) { launchScope = .account(id) }
+        }
+        #endif
         .refreshable { await session.data.refresh() }
     }
 
