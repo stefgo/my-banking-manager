@@ -113,6 +113,7 @@ struct TransactionsView: View {
         case .all: "Umsätze"
         case let .account(id): session.data.account(id)?.name ?? "Konto"
         case let .group(id): session.data.group(id)?.name ?? "Gruppe"
+        case .several: session.data.name(of: scope)
         }
     }
 
@@ -134,7 +135,7 @@ struct TransactionsView: View {
                         .foregroundStyle(.secondary)
                 }
                 if points.count > 1 && !session.amountsHidden {
-                    BalanceChart(points: points).frame(height: 90)
+                    BalanceChart(points: points).frame(height: 140)
                 }
             }
             .padding(.vertical, 4)
@@ -187,8 +188,9 @@ struct TransactionRow: View {
 
     var body: some View {
         let category = session.data.category(tx.categoryId)
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             SymbolTile(icon: category?.icon.rawValue ?? "tag", color: category == nil ? "neutral" : session.data.colorKey(ofCategory: tx.categoryId), size: 32)
+            // Name and purpose get the full width; the amount has its own line at the end
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     if tx.unread {
@@ -196,15 +198,17 @@ struct TransactionRow: View {
                     }
                     Text(tx.shownParty.isEmpty ? tx.bookingText : tx.shownParty)
                         .fontWeight(tx.unread ? .semibold : .regular)
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
-                Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 2) {
-                AmountText(cents: tx.amount)
-                if tx.isPending {
-                    Text("vorgemerkt").font(.caption2).foregroundStyle(.secondary)
+                if !subtitle.isEmpty {
+                    Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    if !footnote.isEmpty {
+                        Text(footnote).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+                    }
+                    Spacer(minLength: 8)
+                    AmountText(cents: tx.amount).fixedSize()
                 }
             }
         }
@@ -213,9 +217,16 @@ struct TransactionRow: View {
 
     private var subtitle: String {
         var parts: [String] = []
-        if showAccount, let account = session.data.account(tx.accountId) { parts.append(account.name) }
         if let category = session.data.category(tx.categoryId) { parts.append(category.name) }
         if !tx.shownPurpose.isEmpty { parts.append(tx.shownPurpose) }
+        return parts.joined(separator: " · ")
+    }
+
+    /// Account and pending state, left of the amount in the last line
+    private var footnote: String {
+        var parts: [String] = []
+        if showAccount, let account = session.data.account(tx.accountId) { parts.append(account.name) }
+        if tx.isPending { parts.append("vorgemerkt") }
         return parts.joined(separator: " · ")
     }
 }

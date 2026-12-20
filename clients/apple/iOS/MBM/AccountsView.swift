@@ -2,19 +2,27 @@ import Charts
 import MBMCore
 import SwiftUI
 
-/** The group tree with balances, as the web client's sidebar; a row opens the bookings. */
+/**
+ The group tree with balances; a row opens the bookings. Every group is a section of its own, named
+ by its path ("Privat › Sparen"), so that the accounts keep the full width at any depth.
+ */
 struct AccountsView: View {
     @Environment(AppSession.self) private var session
+    #if DEBUG
+    @State private var launchScope: AccountScope?
+    @State private var launched = false
+    #endif
 
     var body: some View {
         let data = session.data
         List {
-            Section {
-                NavigationLink(value: AccountScope.all) {
-                    TreeRow(icon: "layers", color: "neutral", name: "Alle Konten", balance: data.balance(of: .all), unread: data.unreadTotal)
+            ForEach(Self.sections(data), id: \.group.treeKey) { section in
+                Section {
+                    ForEach(data.accounts(inGroup: section.group.id), id: \.treeKey) { AccountRow(account: $0) }
+                } header: {
+                    GroupHeader(group: section.group, path: section.path)
                 }
             }
-            GroupRows(parent: nil, depth: 0)
             let loose = data.accounts(inGroup: nil)
             if !loose.isEmpty {
                 Section("Ohne Gruppe") {
@@ -26,7 +34,30 @@ struct AccountsView: View {
         .navigationDestination(for: AccountScope.self) { scope in
             TransactionsView(scope: scope)
         }
+        #if DEBUG
+        // Debug builds only: MBM_ACCOUNT (an account id) opens that account's bookings once at
+        // launch, for the screenshots in the docs
+        .navigationDestination(item: $launchScope) { TransactionsView(scope: $0) }
+        .onAppear {
+            guard !launched else { return }
+            launched = true
+            if let id = ProcessInfo.processInfo.environment["MBM_ACCOUNT"].flatMap({ Int($0) }) { launchScope = .account(id) }
+        }
+        #endif
         .refreshable { await session.data.refresh() }
+    }
+
+    /** All groups in tree order, each with the names from the top group down to it. */
+    private static func sections(_ data: BankData) -> [(group: AccountGroup, path: [String])] {
+        var out: [(group: AccountGroup, path: [String])] = []
+        func walk(_ parent: Int?, _ path: [String]) {
+            for group in data.childGroups(of: parent) {
+                out.append((group, path + [group.name]))
+                walk(group.id, path + [group.name])
+            }
+        }
+        walk(nil, [])
+        return out
     }
 }
 
@@ -40,67 +71,34 @@ private extension Account {
     var treeKey: String { "account-\(id)" }
 }
 
-private struct GroupRows: View {
+/**
+ Head of a group's section; it opens the bookings of the whole group. The groups above it come small
+ on a line of their own, the group's name and balance below: both wrap and are never cut off.
+ */
+private struct GroupHeader: View {
     @Environment(AppSession.self) private var session
-    let parent: Int?
-    let depth: Int
+    let group: AccountGroup
+    let path: [String]
 
     var body: some View {
-        let data = session.data
-        ForEach(data.childGroups(of: parent), id: \.treeKey) { group in
-            if depth == 0 {
-                Section {
-                    GroupContent(group: group, depth: depth)
-                } header: {
-                    NavigationLink(value: AccountScope.group(group.id)) {
-                        HStack {
-                            Label(group.name, systemImage: Symbols.name(group.icon.rawValue))
-                            Spacer()
-                            AmountText(cents: data.balance(of: .group(group.id)), colored: false)
-                        }
-                        .font(.subheadline.weight(.semibold))
-                    }
+        NavigationLink(value: AccountScope.group(group.id)) {
+            VStack(alignment: .leading, spacing: 2) {
+                if path.count > 1 {
+                    Text(path.dropLast().joined(separator: " › "))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-            } else {
-                SubgroupRow(group: group, depth: depth)
+                HStack(alignment: .firstTextBaseline) {
+                    Label(group.name, systemImage: Symbols.name(group.icon.rawValue))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    AmountText(cents: session.data.balance(of: .group(group.id)), colored: false)
+                        .fixedSize()
+                }
+                .font(.subheadline.weight(.semibold))
             }
         }
-    }
-}
-
-/**
- * A group below the top level, always open as in the web client's sidebar: its row opens the whole
- * group, its accounts follow indented.
- */
-private struct SubgroupRow: View {
-    @Environment(AppSession.self) private var session
-    let group: AccountGroup
-    let depth: Int
-
-    var body: some View {
-        let data = session.data
-        NavigationLink(value: AccountScope.group(group.id)) {
-            TreeRow(
-                icon: group.icon.rawValue,
-                color: group.color.rawValue,
-                name: group.name,
-                balance: data.balance(of: .group(group.id)),
-                unread: data.unreadCount(in: .group(group.id)),
-                indent: depth - 1
-            )
-        }
-        GroupContent(group: group, depth: depth)
-    }
-}
-
-private struct GroupContent: View {
-    @Environment(AppSession.self) private var session
-    let group: AccountGroup
-    let depth: Int
-
-    var body: some View {
-        GroupRows(parent: group.id, depth: depth + 1)
-        ForEach(session.data.accounts(inGroup: group.id), id: \.treeKey) { AccountRow(account: $0, indent: depth) }
     }
 }
 
@@ -108,7 +106,6 @@ private struct AccountRow: View {
     @Environment(AppSession.self) private var session
     @State private var error: String?
     let account: Account
-    var indent = 0
 
     var body: some View {
         NavigationLink(value: AccountScope.account(account.id)) {
@@ -119,8 +116,7 @@ private struct AccountRow: View {
                 balance: account.isClosed ? nil : account.balance,
                 unread: session.data.unread[account.id] ?? 0,
                 detail: detail,
-                currency: account.currency,
-                indent: indent
+                currency: account.currency
             )
         }
         .swipeActions(edge: .leading) {
@@ -152,43 +148,101 @@ struct TreeRow: View {
     var unread = 0
     var detail: String? = nil
     var currency = "EUR"
-    var indent = 0
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             SymbolTile(icon: icon, color: color)
+            // The name gets the full width; balance and unread count have their own line at the end
             VStack(alignment: .leading, spacing: 2) {
-                Text(name).lineLimit(1)
+                Text(name).lineLimit(2)
                 if let detail {
-                    Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                }
+                if balance != nil || unread > 0 {
+                    HStack(spacing: 8) {
+                        Spacer(minLength: 8)
+                        UnreadBadge(count: unread)
+                        if let balance {
+                            AmountText(cents: balance, currency: currency, colored: false).fixedSize()
+                        }
+                    }
                 }
             }
-            Spacer(minLength: 8)
-            UnreadBadge(count: unread)
-            if let balance {
-                AmountText(cents: balance, currency: currency, colored: false)
-            }
         }
-        .padding(.leading, CGFloat(max(indent, 0)) * 20)
     }
 }
 
-/** Daily balance of a scope as a line, for the head of a bookings list and the balance card. */
+/**
+ Daily balance of a scope as a line, for the head of a bookings list and the balance card. With a
+ forecast that starts where the line ends, a dashed line continues it over the next 30 days, and a
+ line marks today (web client: BalanceChart).
+ */
 struct BalanceChart: View {
     let points: [SeriesPoint]
+    var forecast: Forecast? = nil
+
+    private static let fill = LinearGradient(colors: [Palette.iris.opacity(0.25), Palette.iris.opacity(0.02)], startPoint: .top, endPoint: .bottom)
+
+    /** The forecast's line: from the last day of the past on, so that both lines meet. */
+    private var expected: [Forecast.Point] {
+        guard let forecast, let last = points.last, forecast.continues((last.date, last.balance)) else { return [] }
+        return [.init(date: last.date, balance: last.balance)] + forecast.points
+    }
 
     var body: some View {
-        Chart(points, id: \.date) { point in
-            AreaMark(x: .value("Tag", Day.date(point.date) ?? .now), y: .value("Saldo", Double(point.balance) / 100))
-                .foregroundStyle(LinearGradient(colors: [Palette.iris.opacity(0.25), Palette.iris.opacity(0.02)], startPoint: .top, endPoint: .bottom))
-                .interpolationMethod(.monotone)
-            LineMark(x: .value("Tag", Day.date(point.date) ?? .now), y: .value("Saldo", Double(point.balance) / 100))
-                .foregroundStyle(Palette.iris)
-                .interpolationMethod(.monotone)
+        let expected = expected
+        Chart {
+            ForEach(points, id: \.date) { point in
+                AreaMark(x: .value("Tag", Day.date(point.date) ?? .now), y: .value("Saldo", Double(point.balance) / 100), series: .value("Reihe", "Verlauf"), stacking: .unstacked)
+                    .foregroundStyle(Self.fill)
+                    .interpolationMethod(.monotone)
+                LineMark(x: .value("Tag", Day.date(point.date) ?? .now), y: .value("Saldo", Double(point.balance) / 100), series: .value("Reihe", "Verlauf"))
+                    .foregroundStyle(Palette.iris)
+                    .interpolationMethod(.monotone)
+            }
+            ForEach(expected, id: \.date) { point in
+                AreaMark(x: .value("Tag", Day.date(point.date) ?? .now), y: .value("Saldo", Double(point.balance) / 100), series: .value("Reihe", "Prognose"), stacking: .unstacked)
+                    .foregroundStyle(Self.fill)
+                    .opacity(0.45)
+                    .interpolationMethod(.monotone)
+                LineMark(x: .value("Tag", Day.date(point.date) ?? .now), y: .value("Saldo", Double(point.balance) / 100), series: .value("Reihe", "Prognose"))
+                    .foregroundStyle(Palette.iris)
+                    .lineStyle(StrokeStyle(lineWidth: 2, dash: [6, 5]))
+                    .interpolationMethod(.monotone)
+            }
+            if let today = expected.first {
+                RuleMark(x: .value("Tag", Day.date(today.date) ?? .now))
+                    .foregroundStyle(Palette.faint.opacity(0.6))
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+                    .annotation(position: .top, spacing: 2, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                        Text("Heute").font(.caption2.weight(.medium)).foregroundStyle(Palette.muted)
+                    }
+            }
         }
         .chartYScale(domain: .automatic(includesZero: false))
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
+        // As the web client: days below, whole euros on the right, no ticks or axis lines.
+        // Fixed colours: hierarchical styles like .secondary take on the tint of the marks in a chart.
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 4)) { value in
+                AxisValueLabel {
+                    if let date = value.as(Date.self) { Text(Day.axis(date)) }
+                }
+                .font(.caption2)
+                .foregroundStyle(Palette.faint)
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
+                AxisGridLine().foregroundStyle(Palette.line)
+                AxisValueLabel {
+                    if let euros = value.as(Double.self) { Text(Money.short(Int((euros * 100).rounded()))) }
+                }
+                .font(.caption2)
+                .foregroundStyle(Palette.faint)
+            }
+        }
+        // Room above the plot for „Heute“
+        .padding(.top, expected.isEmpty ? 0 : 16)
         .accessibilityLabel("Saldoverlauf")
     }
 }

@@ -21,17 +21,13 @@ struct MainView: View {
                         .toolbar { MainToolbar(showSync: $showSync, showDevice: $showDevice) }
                 }
             }
-            Tab("Umsätze", systemImage: "list.bullet.rectangle", value: "transactions") {
-                NavigationStack {
-                    TransactionsView(scope: .all)
-                        .toolbar { MainToolbar(showSync: $showSync, showDevice: $showDevice) }
-                }
-            }
             .badge(session.data.unreadTotal)
         }
         .tabBarMinimizeBehavior(.onScrollDown)
+        // A scene saved while the former "transactions" tab was open would select no tab
+        .onAppear { if !["overview", "accounts"].contains(tab) { tab = "accounts" } }
         #if DEBUG
-        // Debug builds only: MBM_TAB (overview, accounts, transactions) picks the tab at launch,
+        // Debug builds only: MBM_TAB (overview, accounts) picks the tab at launch,
         // for looking at the simulator from the command line
         .onAppear { if let start = ProcessInfo.processInfo.environment["MBM_TAB"] { tab = start } }
         #endif

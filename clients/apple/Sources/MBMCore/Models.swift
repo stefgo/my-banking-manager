@@ -59,28 +59,53 @@ extension Account {
     public var isClosed: Bool { closedOn != nil }
 }
 
-/** Accounts, groups or all, as the server writes them in `scope` (shared/src/schemas/profile.ts, AccountScope). */
+/**
+ Accounts, groups or all, as the server writes them in `scope` (shared/src/schemas/profile.ts,
+ AccountScope; shared/src/scope.ts): "all", "group:3", "account:7", or several as "group:3,account:7".
+ A group stands for everything in it and below it.
+ */
 public enum AccountScope: Hashable, Sendable {
     case all
     case account(Int)
     case group(Int)
+    /** Several accounts and groups, each an `.account` or a `.group`. */
+    case several([AccountScope])
 
     public var query: String {
         switch self {
         case .all: "all"
         case let .account(id): "account:\(id)"
         case let .group(id): "group:\(id)"
+        case let .several(parts): parts.map(\.query).joined(separator: ",")
         }
     }
 
-    /** A single account or group; a list of several is read as all, which the app does not offer. */
-    public init(query: String) {
-        let parts = query.split(separator: ":")
-        if parts.count == 2, let id = Int(parts[1]) {
-            if parts[0] == "account" { self = .account(id); return }
-            if parts[0] == "group" { self = .group(id); return }
+    /** The accounts and groups of the choice; none for all (web client: scopeParts). */
+    public var parts: [AccountScope] {
+        switch self {
+        case .all: []
+        case .account, .group: [self]
+        case let .several(parts): parts
         }
-        self = .all
+    }
+
+    /** What the server wrote; anything it would not write is read as all. */
+    public init(query: String) {
+        var parts: [AccountScope] = []
+        for item in query.split(separator: ",") {
+            let pair = item.split(separator: ":")
+            guard pair.count == 2, let id = Int(pair[1]) else { self = .all; return }
+            switch pair[0] {
+            case "account": parts.append(.account(id))
+            case "group": parts.append(.group(id))
+            default: self = .all; return
+            }
+        }
+        switch parts.count {
+        case 0: self = .all
+        case 1: self = parts[0]
+        default: self = .several(parts)
+        }
     }
 }
 

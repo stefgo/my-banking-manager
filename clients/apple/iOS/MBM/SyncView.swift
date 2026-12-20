@@ -124,11 +124,12 @@ private struct RunRow: View {
     }
 }
 
-/** This device: user, server, connection; lock the app or unpair it. */
+/** This device: user, server, connection; Face ID for the password; lock the app or unpair it. */
 struct DeviceView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var confirmUnpair = false
+    @State private var askPassword = false
 
     var body: some View {
         NavigationStack {
@@ -137,11 +138,24 @@ struct DeviceView: View {
                     LabeledContent("Benutzer", value: session.userName ?? "–")
                     LabeledContent("Server", value: session.serverHost ?? "–")
                     LabeledContent("Verbindung") {
-                        Label(session.connected ? "Live" : "Unterbrochen", systemImage: session.connected ? "dot.radiowaves.left.and.right" : "wifi.slash")
+                        // Text with an inline symbol, not Label: a Label gets the taller icon row of the list.
+                        Text("\(Image(systemName: session.connected ? "dot.radiowaves.left.and.right" : "wifi.slash")) \(session.connected ? "Live" : "Unterbrochen")")
                             .foregroundStyle(session.connected ? Palette.positive : .secondary)
                     }
                     if let minutes = session.me?.sessionIdleMinutes, minutes > 0 {
                         LabeledContent("Sperre nach", value: "\(minutes) Minuten ohne Eingabe")
+                    }
+                }
+                if session.biometryAvailable || session.passwordUnlock {
+                    Section {
+                        Toggle("Mit Face ID entsperren", isOn: Binding(
+                            get: { session.passwordUnlock },
+                            set: { on in
+                                if on { askPassword = true } else { session.disablePasswordUnlock() }
+                            }
+                        ))
+                    } footer: {
+                        Text("Face ID öffnet dann auch eine gesperrte Sitzung und einen gesperrten Server. Das Passwort bleibt nur auf diesem iPhone, im Schlüsselbund, und nur Face ID gibt es frei.")
                     }
                 }
                 Section {
@@ -163,12 +177,68 @@ struct DeviceView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
             }
+            .sheet(isPresented: $askPassword) { PasswordUnlockSheet() }
             .confirmationDialog("Dieses iPhone abmelden?", isPresented: $confirmUnpair, titleVisibility: .visible) {
                 Button("Entkoppeln", role: .destructive) {
                     dismiss()
                     Task { await session.unpair() }
                 }
             }
+        }
+    }
+}
+
+/** Asks once for the password, checks it with the server and keeps it behind Face ID. */
+private struct PasswordUnlockSheet: View {
+    @Environment(AppSession.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var password = ""
+    @State private var error: String?
+    @State private var busy = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    LabeledContent("Benutzer", value: session.userName ?? "–")
+                    SecureField("Passwort", text: $password)
+                        .textContentType(.password)
+                        .focused($focused)
+                        .onSubmit { Task { await enable() } }
+                } footer: {
+                    Text("MBM prüft das Passwort beim Server und legt es dann im Schlüsselbund dieses iPhones ab, nur mit Face ID lesbar.")
+                }
+            }
+            .navigationTitle("Mit Face ID entsperren")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    if busy {
+                        ProgressView()
+                    } else {
+                        Button("Einschalten") { Task { await enable() } }
+                            .disabled(password.isEmpty)
+                    }
+                }
+            }
+            .errorAlert($error)
+            .onAppear { focused = true }
+        }
+        .presentationDetents([.medium])
+    }
+
+    private func enable() async {
+        guard !password.isEmpty else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            try await session.enablePasswordUnlock(password: password)
+            dismiss()
+        } catch {
+            password = ""
+            self.error = error.localizedDescription
         }
     }
 }

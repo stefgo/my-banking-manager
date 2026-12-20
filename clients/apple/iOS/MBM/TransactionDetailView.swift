@@ -29,9 +29,14 @@ struct TransactionDetailView: View {
                     Button {
                         pickCategory = true
                     } label: {
-                        LabeledContent("Kategorie") {
+                        // A plain row: LabeledContent with a Label inside a button grows the row far beyond its content
+                        HStack(spacing: 8) {
+                            Text("Kategorie")
+                            Spacer(minLength: 8)
                             if let category = session.data.category(tx.categoryId) {
-                                Label(category.name, systemImage: Symbols.name(category.icon.rawValue))
+                                Image(systemName: Symbols.name(category.icon.rawValue))
+                                    .foregroundStyle(Palette.color(session.data.colorKey(ofCategory: category.id)))
+                                Text(category.name)
                                     .foregroundStyle(Palette.color(session.data.colorKey(ofCategory: category.id)))
                             } else {
                                 Text("Ohne Kategorie").foregroundStyle(.secondary)
@@ -81,6 +86,8 @@ struct TransactionDetailView: View {
                 ProgressView().frame(maxWidth: .infinity)
             }
         }
+        // The grouped list leaves a tall gap above the first section; pull the amount card up
+        .contentMargins(.top, 8, for: .scrollContent)
         .navigationTitle("Umsatz")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $pickCategory) {

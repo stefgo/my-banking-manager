@@ -1,5 +1,6 @@
 // Sign-in, locks and connection of the app (plans/ios-app.md): pairing with a device token, the
-// app lock with Face ID, the session and server locks of the server, the event connection.
+// app lock with Face ID, the session and server locks of the server, the event connection. On request
+// a password behind Face ID opens those locks without typing (plans/ios-face-id-passwort.md).
 
 import Foundation
 import Observation
@@ -41,7 +42,14 @@ public final class AppSession {
     /** Datenschutz-Knopf: all amounts as dots. */
     public var amountsHidden = false
 
+    /** A password is stored behind Face ID and opens a locked session or a locked server. */
+    public private(set) var passwordUnlock = false
+    /** For the lock screen: why the stored password did not open it (changed, Face ID changed). */
+    public private(set) var unlockNotice: String?
+
     public var userName: String? { me?.name ?? credentials?.userName }
+    /** Whether Face ID is set up, so that the password can be kept behind it. */
+    public var biometryAvailable: Bool { store.biometryAvailable() }
     public var serverHost: String? { credentials?.server.host() }
     public var service: MBMService? { serviceRef }
 
@@ -54,6 +62,10 @@ public final class AppSession {
     @ObservationIgnored private var backgroundSince: Date?
     @ObservationIgnored private var appliedStartSettings = false
     @ObservationIgnored private var lastActivity = Date.distantPast
+    /** The password Face ID gave with the token: used once while connecting, then forgotten. */
+    @ObservationIgnored private var pendingPassword: String?
+    /** Face ID was just asked for the password: the lock screen does not ask again right away. */
+    @ObservationIgnored private var passwordTried = false
 
     public init(store: CredentialStore, deviceName: String) {
         self.store = store
@@ -64,18 +76,27 @@ public final class AppSession {
     // ---------- Start and app lock ----------
 
     public func start() {
+        passwordUnlock = store.hasPassword()
         phase = store.exists() ? .appLocked : .unpaired
     }
 
-    /** Face ID (or the device passcode) opens the stored credentials; then the app connects. */
+    /**
+     * Face ID (or the device passcode) opens the stored credentials, and with one prompt the stored
+     * password as well; then the app connects.
+     */
     public func unlockApp() async {
         do {
-            guard let stored = try await store.load(reason: "MBM entsperren") else {
+            passwordUnlock = store.hasPassword()
+            guard let opened = try await store.open(reason: "MBM entsperren", withPassword: passwordUnlock) else {
                 phase = .unpaired
                 return
             }
-            credentials = stored
+            credentials = opened.credentials
+            passwordTried = passwordUnlock
+            pendingPassword = opened.password
+            if opened.passwordInvalid { passwordLost("Face ID hat sich geändert. Gib das Passwort einmal neu ein, um wieder mit Face ID zu entsperren.") }
             await connect()
+            pendingPassword = nil
         } catch CredentialError.cancelled {
             phase = .appLocked
         } catch {
@@ -92,6 +113,10 @@ public final class AppSession {
         credentials = nil
         me = nil
         appliedStartSettings = false
+        pendingPassword = nil
+        passwordTried = false
+        unlockNotice = nil
+        passwordUnlock = store.hasPassword()
         phase = store.exists() ? .appLocked : .unpaired
     }
 
@@ -111,7 +136,7 @@ public final class AppSession {
      * Signs in with name, password and code: the server gives the app a device token of its own
      * (client `ios`). For a new installation, or after the device was signed out.
      */
-    public func signIn(server: URL, name: String, password: String, code: String?) async throws -> UnlockOutcome {
+    public func signIn(server: URL, name: String, password: String, code: String?, remember: Bool = false) async throws -> UnlockOutcome {
         let service = MBMService(server: server, token: nil)
         switch try await service.login(name: name, password: password, code: code, deviceName: deviceName) {
         case .codeRequired: return .codeRequired
@@ -121,20 +146,34 @@ public final class AppSession {
             let stored = Credentials(server: server, token: token, userName: me.name)
             try store.save(stored)
             credentials = stored
+            if remember { try rememberPassword(password) }
             await connect()
             return .done
         }
     }
 
-    /** Opens a locked session or a locked server with the password of the signed-in user. */
-    public func unlock(password: String, code: String? = nil) async throws -> UnlockOutcome {
-        guard let credentials, let name = userName else {
+    /**
+     * Opens a locked session or a locked server with the password of the signed-in user. With
+     * `remember` the password is kept behind Face ID afterwards.
+     */
+    public func unlock(password: String, code: String? = nil, remember: Bool = false) async throws -> UnlockOutcome {
+        guard credentials != nil, userName != nil else {
             phase = .unpaired
             return .done
         }
+        guard try await checkPassword(password, code: code) else { return .codeRequired }
+        unlockNotice = nil
+        if remember { try rememberPassword(password) }
+        await connect()
+        return .done
+    }
+
+    /** Sends the password with this device's token; false: the server wants the TOTP code. */
+    private func checkPassword(_ password: String, code: String?) async throws -> Bool {
+        guard let credentials, let name = userName else { throw CredentialError.cancelled }
         let service = MBMService(server: credentials.server, token: credentials.token)
         switch try await service.login(name: name, password: password, code: code, deviceName: deviceName) {
-        case .codeRequired: return .codeRequired
+        case .codeRequired: return false
         case .totpSetup: throw APIError.server(status: 409, code: "totp_setup", message: "Richte zuerst im Web-Client den zweiten Faktor ein.")
         case let .ok(_, token):
             if let token {
@@ -144,9 +183,81 @@ public final class AppSession {
                 try store.save(renewed)
                 self.credentials = renewed
             }
-            await connect()
-            return .done
+            return true
         }
+    }
+
+    // ---------- Password behind Face ID ----------
+
+    /** Checks the password with the server and keeps it behind Face ID. */
+    public func enablePasswordUnlock(password: String) async throws {
+        guard try await checkPassword(password, code: nil) else {
+            throw APIError.server(status: 409, code: "code_required", message: "Der Server verlangt einen Code. Melde dich mit Passwort und Code neu an.")
+        }
+        try rememberPassword(password)
+    }
+
+    public func disablePasswordUnlock() {
+        try? store.deletePassword()
+        passwordUnlock = false
+    }
+
+    private func rememberPassword(_ password: String) throws {
+        try store.savePassword(password)
+        passwordUnlock = true
+        unlockNotice = nil
+    }
+
+    private func passwordLost(_ notice: String) {
+        try? store.deletePassword()
+        passwordUnlock = false
+        unlockNotice = notice
+    }
+
+    /**
+     * The lock screen's Face ID: reads the stored password and opens the lock with it. With `auto`
+     * (the screen just appeared) nothing happens when the unlock of the app has just tried it.
+     */
+    public func unlockWithStoredPassword(auto: Bool = false) async {
+        guard passwordUnlock, phase == .sessionLocked || phase == .serverLocked else { return }
+        if auto, passwordTried { return }
+        passwordTried = true
+        do {
+            guard let password = try await store.loadPassword(reason: "MBM entsperren") else {
+                passwordLost("Face ID hat sich geändert. Gib das Passwort einmal neu ein, um wieder mit Face ID zu entsperren.")
+                return
+            }
+            await openLock(with: password)
+        } catch CredentialError.cancelled {
+            return
+        } catch {
+            unlockNotice = error.localizedDescription
+        }
+    }
+
+    /**
+     * One try with the stored password; true when the lock is open. A wrong password (changed in
+     * the web client) is deleted at once, so that it never counts towards the server's limit of
+     * failures, after which it signs the device out.
+     */
+    @discardableResult
+    private func openLock(with password: String) async -> Bool {
+        let lock = phase
+        do {
+            guard try await checkPassword(password, code: nil) else {
+                phase = lock
+                return false
+            }
+            unlockNotice = nil
+            await connect()
+            return true
+        } catch let APIError.server(_, code, _) where code == "wrong_login" {
+            passwordLost("Das gespeicherte Passwort stimmt nicht mehr. Bitte gib es neu ein.")
+        } catch {
+            unlockNotice = error.localizedDescription
+        }
+        phase = lock
+        return false
     }
 
     /** Signs this device out at the server and forgets the token. */
@@ -154,6 +265,7 @@ public final class AppSession {
         if let service = serviceRef { try? await service.logout() }
         stopEvents()
         try? store.delete()
+        try? store.deletePassword()
         credentials = nil
         lockApp()
         phase = .unpaired
@@ -162,6 +274,7 @@ public final class AppSession {
     /** Forgets the token without asking the server (the device is signed out there anyway). */
     public func forget() {
         try? store.delete()
+        try? store.deletePassword()
         lockApp()
         phase = .unpaired
     }
@@ -195,21 +308,33 @@ public final class AppSession {
             }
             if status.state == .locked {
                 phase = .serverLocked
+                await openWithPendingPassword()
                 return
             }
             let me = try await service.me()
             self.me = me
             if me.sessionLocked {
                 phase = .sessionLocked
+                await openWithPendingPassword()
                 return
             }
             await data.reloadAll()
             applyStartSettings()
-            if case .connecting = phase { phase = .ready }
+            if case .connecting = phase {
+                phase = .ready
+                passwordTried = false
+            }
             listen(credentials)
         } catch {
             handle(error)
         }
+    }
+
+    /** The password from the unlock of the app, once: opens the lock it just ran into. */
+    private func openWithPendingPassword() async {
+        guard let password = pendingPassword else { return }
+        pendingPassword = nil
+        await openLock(with: password)
     }
 
     private func applyStartSettings() {

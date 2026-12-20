@@ -17,11 +17,18 @@ Nothing inside an HTML comment is published.
   mitgenommen werden. Einen Zugang, den du daraus herausgenommen hast, etwa weil er bei jedem Abruf eine
   Freigabe verlangt, ruft MBM nicht von selbst ab.
 - **App für iPhone und iPad (Vorschau):** Eine eigene App zeigt Übersicht, Konten und Umsätze, sucht mit
-  derselben Suchsyntax wie der Web-Client, ordnet Kategorien zu und ruft Konten ab. Du koppelst sie mit
+  derselben Suchsyntax wie der Web-Client, ordnet Kategorien zu und ruft Konten ab. Der Saldoverlauf zeigt Datum und
+  Beträge an den Achsen. Die Übersicht übernimmt die Einstellungen der Karten aus dem Web-Client, auch
+  mehrere Konten und Gruppen in einer Karte und die Prognose auf der Saldokarte. Du koppelst sie mit
   dem QR-Code, den der Web-Client unter **Einstellungen → Profil → Geräte-Token** zeigt, oder meldest dich
-  in der App mit Passwort und Code an. Face ID schützt den Zugang, Bankdaten speichert die App nicht. Die
+  in der App mit Passwort und Code an. Nach dem Scan zeigt die App die Server-Adresse aus dem QR-Code und koppelt
+  erst, wenn du bestätigst. Erreicht das iPhone diese Adresse nicht, änderst du sie unter **Adresse ändern**. Face ID schützt den Zugang, Bankdaten speichert die App nicht. Die
   App baust du selbst mit Xcode (`clients/apple/README.md`); Überweisungen kommen in einem späteren
   Schritt.
+- **iPhone-App: Mit Face ID entsperren:** Auf Wunsch legt die App dein Passwort im Schlüsselbund des
+  iPhones ab, nur mit Face ID lesbar. Ist die Sitzung oder der Server gesperrt, öffnet Face ID beides
+  dann ohne Tippen. Du schaltest es unter **Gerät**, beim Anmelden oder auf der Sperrseite ein. Hast du
+  das Passwort im Web-Client geändert oder Face ID neu eingerichtet, fragt die App einmal neu.
 
 ### Geändert
 
@@ -32,3 +39,6 @@ Nothing inside an HTML comment is published.
   Eingabe wie ein Browser. Weiter geht es mit dem Passwort.
 - **Profil: Geräteklasse iOS:** Unter **Einstellungen → Profil** stellst du Darstellung und „Beträge beim
   Start ausblenden“ für die iOS-App getrennt ein. In der Konfiguration gibt es dafür `profileDefaults.ios`.
+- **Übersicht ohne Lücken:** Eine Karte rückt in eine frühere Lücke, wenn sie dort hineinpasst. Die
+  Karten stehen dadurch dichter, ihre Reihenfolge auf dem Bildschirm kann aber von der beim Anordnen
+  abweichen.

@@ -56,6 +56,11 @@
     "vitest": "^5.1.0",
     "yaml": "^2.9.1"
   },
+  "overrides": {
+    "@rushstack/node-core-library": {
+      "semver": "^7.8.6"
+    }
+  },
   "allowScripts": {
     "better-sqlite3-multiple-ciphers": false,
     "esbuild": false,

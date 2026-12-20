@@ -22,6 +22,21 @@ public enum Money {
         return "\(sign)\(text) \(symbol(currency))"
     }
 
+    private static let whole: NumberFormatter = {
+        let f = NumberFormatter()
+        f.locale = Locale(identifier: "de_DE")
+        f.numberStyle = .decimal
+        f.maximumFractionDigits = 0
+        return f
+    }()
+
+    /** Whole euros for a chart axis: `-123456` → `−1.235 €`. */
+    public static func short(_ cents: Int, currency: String = "EUR") -> String {
+        let euros = (Double(cents.magnitude) / 100).rounded()
+        let text = whole.string(from: NSNumber(value: euros)) ?? "0"
+        return "\(cents < 0 && euros > 0 ? "−" : "")\(text) \(symbol(currency))"
+    }
+
     public static func symbol(_ currency: String) -> String {
         currency == "EUR" ? "€" : currency
     }
@@ -70,6 +85,16 @@ public enum Day {
         f.timeZone = calendar.timeZone
         f.dateFormat = day.prefix(4) == today.prefix(4) ? "EE, d. MMM" : "EE, d. MMM yyyy"
         return f.string(from: d)
+    }
+
+    /** A day on a chart axis: „25. Okt.“ */
+    public static func axis(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.calendar = calendar
+        f.locale = calendar.locale
+        f.timeZone = calendar.timeZone
+        f.dateFormat = "d. MMM"
+        return f.string(from: date)
     }
 
     /** `2026-12-14` → `14.12.2026` */

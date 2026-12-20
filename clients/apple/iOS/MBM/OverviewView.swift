@@ -37,7 +37,26 @@ extension OverviewCard {
         return nil
     }
     func bool(_ key: String) -> Bool? { value(key) as? Bool }
+    /** A list of ids; nil when the value is null or missing. */
+    func ints(_ key: String) -> [Int]? {
+        guard let list = value(key) as? [(any Sendable)?] else { return nil }
+        return list.compactMap { item in (item as? Int) ?? (item as? Double).map { Int($0) } }
+    }
     var scope: AccountScope { AccountScope(query: string("scope") ?? "all") }
+
+    /** The own title; an empty one counts as none. */
+    var ownTitle: String? { title.flatMap { $0.isEmpty ? nil : $0 } }
+
+    /** Settings of the card "Kontogruppen". */
+    var groupConfig: GroupCardConfig {
+        GroupCardConfig(
+            groupIds: ints("groupIds"),
+            rootGroupId: int("rootGroupId"),
+            depth: int("depth") ?? 3,
+            empty: string("empty").flatMap(GroupFilter.init) ?? .show,
+            closed: string("closed").flatMap(GroupFilter.init) ?? .show
+        )
+    }
 
     var defaultTitle: String {
         switch _type {
@@ -73,7 +92,7 @@ private struct CardView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(card.title ?? card.defaultTitle)
+            Text(title)
                 .font(.headline)
             switch card._type {
             case .balance: BalanceCard(card: card)
@@ -89,6 +108,24 @@ private struct CardView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassEffect(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
+
+    /** The own title, else what the web client shows in its place. */
+    private var title: String {
+        if let own = card.ownTitle { return own }
+        switch card._type {
+        case .balance: return session.data.name(of: card.scope)
+        case .groups: return groupsRoot(of: card, in: session.data).flatMap { session.data.group($0)?.name } ?? card.defaultTitle
+        default: return card.defaultTitle
+        }
+    }
+}
+
+/** The group the card "Kontogruppen" starts from; none with a list of its own or when it is gone. */
+@MainActor
+private func groupsRoot(of card: OverviewCard, in data: BankData) -> Int? {
+    let config = card.groupConfig
+    guard config.groupIds == nil, let id = config.rootGroupId, data.group(id) != nil else { return nil }
+    return id
 }
 
 /** Loads what a card shows, again whenever bookings may have changed. */
@@ -120,28 +157,88 @@ private struct CardLoader<Value: Sendable, Content: View>: View {
     }
 }
 
+/** What the balance card loads: the line, the balance before its first day, the forecast. */
+private struct BalanceCardData: Sendable {
+    let points: [SeriesPoint]
+    let base: Int?
+    let forecast: Forecast?
+}
+
 private struct BalanceCard: View {
     @Environment(AppSession.self) private var session
     let card: OverviewCard
 
     var body: some View {
         let scope = card.scope
-        let days = card.int("days") ?? 30
-        CardLoader(key: "balance:\(scope.query):\(days)", load: { try await $0.series(scope: scope, days: days) }) { points in
+        let days = card.int("days") == 90 ? 90 : 30
+        let accounts = session.data.accounts(in: scope)
+        // Closed accounts alone, or none at all, have no balance
+        let hasBalance = AccountTree.hasBalance(accounts)
+        let withForecast = (card.bool("forecast") ?? true) && hasBalance
+        // The change counts from the balance at the end of the day before the chart's first day
+        let baseDay = Day.adding(days: -days, to: Day.today())
+        CardLoader(key: "balance:\(scope.query):\(days):\(withForecast):\(baseDay)", load: { service in
+            async let points = service.series(scope: scope, days: days)
+            async let base = service.series(scope: scope, from: baseDay, to: baseDay)
+            async let forecast = Self.forecast(service, scope: scope, wanted: withForecast)
+            return BalanceCardData(points: try await points, base: try await base.first { $0.date == baseDay }?.balance, forecast: await forecast)
+        }) { data in
+            let total = AccountTree.sumBalance(accounts)
+            // Only a forecast with days ahead says anything
+            let forecast = data.forecast.flatMap { $0.points.isEmpty ? nil : $0 }
             VStack(alignment: .leading, spacing: 6) {
-                AmountText(cents: session.data.balance(of: scope), colored: false)
-                    .font(.title.bold())
-                if let first = points.first, let last = points.last {
-                    HStack(spacing: 4) {
-                        AmountText(cents: last.balance - first.balance, signed: true).font(.subheadline)
-                        Text("seit \(days) Tagen").font(.subheadline).foregroundStyle(.secondary)
+                if hasBalance {
+                    AmountText(cents: total, colored: false)
+                        .font(.title.bold())
+                    if let base = data.base {
+                        HStack(spacing: 4) {
+                            AmountText(cents: total - base, signed: true).font(.subheadline)
+                            Text("seit \(days) Tagen").font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                } else if session.data.loaded {
+                    Text(accounts.isEmpty ? "Keine Konten" : "Aufgelöst").font(.title3).foregroundStyle(.secondary)
+                }
+                if !accounts.isEmpty && data.points.count > 1 && !session.amountsHidden {
+                    BalanceChart(points: data.points, forecast: forecast).frame(height: 150)
+                    HStack(spacing: 14) {
+                        LegendLine(label: "Verlauf", dashed: false)
+                        if let forecast {
+                            LegendLine(label: forecast.withoutRest ? "Prognose ohne Alltag" : "Prognose", dashed: true)
+                        }
                     }
                 }
-                if points.count > 1 && !session.amountsHidden {
-                    BalanceChart(points: points).frame(height: 110)
+                if let stale = forecast?.stale {
+                    Text("Letzter Abruf am \(Day.short(stale))").font(.footnote).foregroundStyle(.secondary)
                 }
             }
         }
+    }
+
+    /** The forecast, if the card shows one; without it when it fails, as the web client. */
+    private static func forecast(_ service: MBMService, scope: AccountScope, wanted: Bool) async -> Forecast? {
+        guard wanted else { return nil }
+        return try? await service.forecast(scope: scope)
+    }
+}
+
+/** A line of the chart's legend: solid for the past, dashed for the forecast. */
+private struct LegendLine: View {
+    let label: String
+    let dashed: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Path { path in
+                path.move(to: CGPoint(x: 0, y: 1))
+                path.addLine(to: CGPoint(x: 16, y: 1))
+            }
+            .stroke(Palette.iris, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: dashed ? [4, 3] : []))
+            .frame(width: 16, height: 2)
+            Text(label)
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
     }
 }
 
@@ -173,27 +270,60 @@ private struct GroupsCard: View {
     let card: OverviewCard
 
     var body: some View {
-        let root = card.int("rootGroupId")
-        let maxDepth = card.int("depth") ?? 3
-        let rows = flatten(parent: root, depth: 0, maxDepth: maxDepth)
-        VStack(spacing: 10) {
+        var config = card.groupConfig
+        let root = groupsRoot(of: card, in: session.data)
+        config.rootGroupId = root
+        let rows = AccountTree.groupRows(groups: session.data.groups, accounts: session.data.accounts, config: config)
+        return VStack(alignment: .leading, spacing: 12) {
+            // Not before the accounts are there: until then every group would count as empty
+            if rows.isEmpty && session.data.loaded {
+                Text(AccountTree.noGroupsText(groups: session.data.groups, config: config, root: root)).foregroundStyle(.secondary)
+            }
             ForEach(rows, id: \.group.id) { row in
-                HStack(spacing: 10) {
-                    SymbolTile(icon: row.group.icon.rawValue, color: row.group.color.rawValue, size: 28)
-                    Text(row.group.name).lineLimit(1)
-                    Spacer()
-                    AmountText(cents: session.data.balance(of: .group(row.group.id)), colored: false)
-                }
-                .padding(.leading, CGFloat(row.depth) * 16)
+                GroupRow(group: row.group, accounts: row.accounts, depth: row.depth)
             }
         }
     }
+}
 
-    private func flatten(parent: Int?, depth: Int, maxDepth: Int) -> [(group: AccountGroup, depth: Int)] {
-        guard depth < maxDepth else { return [] }
-        return session.data.childGroups(of: parent).flatMap { group in
-            [(group, depth)] + flatten(parent: group.id, depth: depth + 1, maxDepth: maxDepth)
+/**
+ Two lines, so that name and balance never compete for the width of a phone: the name on its own
+ line, below it the number of accounts and the balance. Subgroups are indented a little, at most
+ two steps deep (web client: MAX_INDENT), and use a smaller tile.
+ */
+private struct GroupRow: View {
+    @Environment(AppSession.self) private var session
+    let group: AccountGroup
+    /** Accounts of the group and its subgroups. */
+    let accounts: [Account]
+    let depth: Int
+
+    private static let maxIndent = 2
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            SymbolTile(icon: group.icon.rawValue, color: group.color.rawValue, size: depth == 0 ? 32 : 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(group.name)
+                    .font(depth == 0 ? .body.weight(.semibold) : .body)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(accounts.count == 1 ? "1 Konto" : "\(accounts.count) Konten")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    AmountText(cents: AccountTree.sumBalance(accounts), colored: false)
+                        .font(depth == 0 ? .body.weight(.semibold) : .subheadline)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .layoutPriority(1)
+                }
+            }
         }
+        .padding(.leading, CGFloat(min(depth, Self.maxIndent)) * 14)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -229,13 +359,10 @@ private struct UpcomingCard: View {
                 Text("In den nächsten \(days) Tagen steht nichts an.").foregroundStyle(.secondary)
             }
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.payeeName).lineLimit(1)
-                        Text("\(Day.title(item.date)) · \(session.data.account(item.accountId)?.name ?? "")")
-                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    Spacer()
+                CardEntryRow(
+                    title: item.payeeName,
+                    detail: "\(Day.title(item.date)) · \(session.data.account(item.accountId)?.name ?? "")"
+                ) {
                     AmountText(cents: -item.amount)
                 }
             }
@@ -281,55 +408,58 @@ private struct CategoryCard: View {
     }
 }
 
-/** Dates from the own information of accounts and groups, the next ones first. */
+/** Dates from the own information of accounts and groups, the next ones first (web client: comingDates). */
 private struct DatesCard: View {
     @Environment(AppSession.self) private var session
     let card: OverviewCard
 
-    private struct Entry: Identifiable {
-        let id = UUID()
-        let label: String
-        let owner: String
-        let date: String
-        let amount: Int?
-    }
-
     var body: some View {
-        let entries = collect()
+        let days = card.int("days") ?? 90
+        let entries = AccountTree.comingDates(
+            scope: card.scope,
+            groups: session.data.groups,
+            accounts: session.data.accounts,
+            from: Day.today(),
+            days: days,
+            count: card.int("count") ?? 5
+        )
         VStack(alignment: .leading, spacing: 10) {
             if entries.isEmpty {
-                Text("Keine Termine in den nächsten \(card.int("days") ?? 90) Tagen.").foregroundStyle(.secondary)
+                Text("Keine Termine in den nächsten \(days) Tagen.").foregroundStyle(.secondary)
             }
-            ForEach(entries) { entry in
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(entry.label).lineLimit(1)
-                        Text("\(Day.short(entry.date)) · \(entry.owner)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    Spacer()
-                    if let amount = entry.amount { AmountText(cents: amount, colored: false) }
+            ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
+                CardEntryRow(title: entry.key, detail: "\(Day.short(entry.date)) · \(entry.owner)") {
+                    if let value = entry.value { AmountText(cents: value, colored: false) }
                 }
             }
         }
     }
+}
 
-    private func collect() -> [Entry] {
-        let today = Day.today()
-        let until = Day.adding(days: card.int("days") ?? 90, to: today)
-        let scope = card.scope
-        let accounts = session.data.accounts(in: scope)
-        let accountIds = Set(accounts.map(\.id))
-        var out: [Entry] = []
-        for account in session.data.accounts where accountIds.contains(account.id) {
-            for d in account.info.dates where d.date >= today && d.date <= until {
-                out.append(Entry(label: d.key, owner: account.name, date: d.date, amount: d.balance == true ? account.balance : d.amount))
+/**
+ An entry of the cards "Demnächst" and "Termine", laid out as the rows of "Kontogruppen": the title on
+ its own line, below it the detail and the amount. Title and detail wrap and are never cut off.
+ */
+private struct CardEntryRow<Trailing: View>: View {
+    let title: String
+    let detail: String
+    @ViewBuilder let trailing: () -> Trailing
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                trailing()
+                    .lineLimit(1)
+                    .fixedSize()
             }
         }
-        for group in session.data.groups where scope == .all || scope == .group(group.id) {
-            for d in group.info.dates where d.date >= today && d.date <= until {
-                out.append(Entry(label: d.key, owner: group.name, date: d.date, amount: d.balance == true ? session.data.balance(of: .group(group.id)) : d.amount))
-            }
-        }
-        return Array(out.sorted { $0.date < $1.date }.prefix(card.int("count") ?? 5))
+        .accessibilityElement(children: .combine)
     }
 }

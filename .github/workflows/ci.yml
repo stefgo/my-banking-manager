@@ -6,9 +6,27 @@ name: Check Code
 on:
     # main and dev are covered by build.yml, which calls this workflow itself -- listing them here
     # too would run the checks twice for every push.
+    #
+    # Nothing here checks the Apple client (Swift, `npm run test:apple` needs Xcode) or the
+    # documentation (docs.yml does), so a change to those alone runs nothing. Except the two files
+    # server/src/db/schemaDocs.test.ts reads: later patterns override earlier ones, so they are
+    # listed again after the exclusions. workflow_call ignores these filters -- build.yml and
+    # release.yml always get the full checks. The path lists are duplicated on purpose (docs.yml).
     push:
         branches-ignore: ["main", "dev"]
+        paths:
+            - "**"
+            - "!clients/apple/**"
+            - "!docs/**"
+            - "docs/datenbankmodell.md"
+            - "docs/assets/diagrams/datenbank-tabellen.svg"
     pull_request:
+        paths:
+            - "**"
+            - "!clients/apple/**"
+            - "!docs/**"
+            - "docs/datenbankmodell.md"
+            - "docs/assets/diagrams/datenbank-tabellen.svg"
     workflow_call:
 
 # Three pushes in a row to a topic branch make the first two runs pointless. github.workflow is

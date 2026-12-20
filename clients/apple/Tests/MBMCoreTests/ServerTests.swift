@@ -12,6 +12,15 @@ enum TestServer {
     static var token: String? { env["MBM_TEST_TOKEN"] }
     static var password: String? { env["MBM_TEST_PASSWORD"] }
     static var available: Bool { url != nil && token != nil }
+
+    /** A route the app's client leaves out (locking), with the test token. */
+    static func post(_ path: String) async throws {
+        var request = URLRequest(url: url!.appending(path: path))
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(token!)", forHTTPHeaderField: "Authorization")
+        let (_, response) = try await URLSession.shared.data(for: request)
+        #expect((response as? HTTPURLResponse)?.statusCode == 200)
+    }
 }
 
 @Suite("Server API", .enabled(if: TestServer.available), .serialized)
@@ -67,6 +76,11 @@ struct ServerTests {
         let from = Day.adding(days: -60, to: today)
         let points = try await service.series(scope: .all, days: 30)
         #expect(!points.isEmpty)
+        let base = Day.adding(days: -30, to: today)
+        #expect(try await service.series(scope: .all, from: base, to: base).map(\.date) == [base])
+        let forecast = try await service.forecast(scope: .all)
+        #expect(forecast.start.date == today)
+        #expect(forecast.continues((points.last!.date, points.last!.balance)))
         let flow = try await service.cashflow(scope: .all, from: from, to: today)
         #expect(flow.expenses == -(1_250 + 4_200))
         #expect(flow.income == 2_000)
@@ -123,5 +137,57 @@ struct ServerTests {
         let session = AppSession(store: store, deviceName: "iPhone Test")
         // Without a code a new session needs the second factor
         #expect(try await session.signIn(server: TestServer.url!, name: "Anna", password: TestServer.password!, code: nil) == .codeRequired)
+    }
+
+    /// The password behind Face ID opens the locked database with the unlock of the app, no typing.
+    @MainActor @Test func storedPasswordOpensLockedServer() async throws {
+        try await TestServer.post("/api/lock")
+        let credentials = Credentials(server: TestServer.url!, token: TestServer.token!, userName: "Anna")
+        let store = MemoryStore(credentials, password: TestServer.password!)
+        let session = AppSession(store: store, deviceName: "Test")
+        session.start()
+        #expect(session.passwordUnlock)
+        await session.unlockApp()
+        #expect(session.phase == .ready)
+        #expect(store.hasPassword())
+    }
+
+    /// A stored password that no longer fits is sent once and deleted; the lock screen stays.
+    @MainActor @Test func wrongStoredPasswordIsDeleted() async throws {
+        try await TestServer.post("/api/auth/session/lock")
+        let credentials = Credentials(server: TestServer.url!, token: TestServer.token!, userName: "Anna")
+        let store = MemoryStore(credentials, password: "nicht-mehr-richtig")
+        let session = AppSession(store: store, deviceName: "Test")
+        session.start()
+        await session.unlockApp()
+        #expect(session.phase == .sessionLocked)
+        #expect(!store.hasPassword())
+        #expect(!session.passwordUnlock)
+        #expect(session.unlockNotice != nil)
+        // The lock screen's Face ID has nothing left to try
+        await session.unlockWithStoredPassword(auto: true)
+        #expect(session.phase == .sessionLocked)
+        // Typed once more, with the switch on: open, and kept again
+        #expect(try await session.unlock(password: TestServer.password!, remember: true) == .done)
+        #expect(session.phase == .ready)
+        #expect(session.unlockNotice == nil)
+        #expect(store.hasPassword())
+    }
+
+    /// Switching it on checks the password with the server first.
+    @MainActor @Test func enableChecksThePassword() async throws {
+        let credentials = Credentials(server: TestServer.url!, token: TestServer.token!, userName: "Anna")
+        let store = MemoryStore(credentials)
+        let session = AppSession(store: store, deviceName: "Test")
+        session.start()
+        await session.unlockApp()
+        #expect(session.phase == .ready)
+        await #expect(throws: APIError.self) { try await session.enablePasswordUnlock(password: "falsch") }
+        #expect(!store.hasPassword())
+        try await session.enablePasswordUnlock(password: TestServer.password!)
+        #expect(store.hasPassword())
+        #expect(session.passwordUnlock)
+        session.disablePasswordUnlock()
+        #expect(!store.hasPassword())
     }
 }

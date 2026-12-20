@@ -1,7 +1,10 @@
 import MBMCore
 import SwiftUI
 
-/** Locked session or locked server: the password opens it, as in the web client. */
+/**
+ * Locked session or locked server: the password opens it, as in the web client. With a password kept
+ * behind Face ID, Face ID opens it (plans/ios-face-id-passwort.md).
+ */
 struct UnlockView: View {
     enum Kind { case session, server }
 
@@ -12,6 +15,7 @@ struct UnlockView: View {
     @State private var needsCode = false
     @State private var error: String?
     @State private var busy = false
+    @State private var remember = false
     @State private var confirmForget = false
     @FocusState private var focused: Bool
 
@@ -29,6 +33,13 @@ struct UnlockView: View {
                         .frame(maxWidth: .infinity)
                         .listRowBackground(Color.clear)
                 }
+                if session.passwordUnlock {
+                    Section {
+                        Button("Mit Face ID entsperren", systemImage: "faceid") {
+                            Task { await session.unlockWithStoredPassword() }
+                        }
+                    }
+                }
                 Section {
                     LabeledContent("Benutzer", value: session.userName ?? "–")
                     SecureField("Passwort", text: $password)
@@ -39,6 +50,15 @@ struct UnlockView: View {
                         TextField("Code aus der Authenticator-App", text: $code)
                             .keyboardType(.numberPad)
                             .textContentType(.oneTimeCode)
+                    }
+                    if !session.passwordUnlock, session.biometryAvailable {
+                        Toggle("Mit Face ID entsperren", isOn: $remember)
+                    }
+                } footer: {
+                    if let notice = session.unlockNotice {
+                        Text(notice).foregroundStyle(Palette.negative)
+                    } else if remember {
+                        Text("Das Passwort bleibt nur auf diesem iPhone, im Schlüsselbund, und nur Face ID gibt es frei.")
                     }
                 }
                 Section {
@@ -57,7 +77,8 @@ struct UnlockView: View {
             .confirmationDialog("Dieses iPhone abmelden und Token löschen?", isPresented: $confirmForget, titleVisibility: .visible) {
                 Button("Entkoppeln", role: .destructive) { Task { await session.unpair() } }
             }
-            .onAppear { focused = true }
+            .onAppear { focused = !session.passwordUnlock }
+            .task { await session.unlockWithStoredPassword(auto: true) }
         }
     }
 
@@ -66,7 +87,7 @@ struct UnlockView: View {
         busy = true
         defer { busy = false }
         do {
-            let outcome = try await session.unlock(password: password, code: needsCode ? code : nil)
+            let outcome = try await session.unlock(password: password, code: needsCode ? code : nil, remember: remember)
             if outcome == .codeRequired {
                 needsCode = true
             } else {

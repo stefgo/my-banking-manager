@@ -21,10 +21,14 @@ on:
         # fires -- semantic-release pushes the tag over GITHUB_TOKEN, and such a push creates no
         # workflow run. The filter covers a tag pushed by hand.
         tags: ["v*.*.*"]
-        # A commit that only touches documentation changes nothing inside the images. Path
-        # filters apply to branch pushes only -- neither a tag nor workflow_dispatch is affected.
+        # A commit that only touches documentation (pages, screenshots, diagrams) or the Apple
+        # client changes nothing inside the images: the Dockerfiles copy the npm workspaces alone.
+        # A commit that also touches anything else still builds. Path filters apply to branch
+        # pushes only -- neither a tag nor workflow_dispatch is affected.
         paths-ignore:
             - "**.md"
+            - "docs/**"
+            - "clients/apple/**"
     workflow_dispatch: # Manual trigger in the Actions tab, for any branch or tag
 
 # A second push to the same branch makes the older build pointless. Tag builds are never
