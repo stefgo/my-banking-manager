@@ -52,7 +52,7 @@ Drei Werte in `config.yaml` (oder als Umgebungsvariable), alle in Minuten, `0` s
 
 | Wert | Standard | Wirkung |
 |---|---|---|
-| `sessionIdleMinutes` (`MBM_SESSION_IDLE_MINUTES`) | 10 | Eine Browser-Sitzung ohne Eingabe sperrt sich. Weiter geht es mit dem Passwort; nach fünf Fehlversuchen am offenen Server wird sie abgemeldet. |
+| `sessionIdleMinutes` (`MBM_SESSION_IDLE_MINUTES`) | 10 | Eine Sitzung ohne Eingabe sperrt sich, im Browser wie mit einem Geräte-Token (iOS-App). Weiter geht es mit dem Passwort; nach fünf Fehlversuchen am offenen Server wird sie abgemeldet. |
 | `autoLockMinutes` (`MBM_AUTO_LOCK_MINUTES`) | 10 | Ist kein angemeldeter, nicht gesperrter Client mehr verbunden, sperrt sich der Server und vergisst den Datenschlüssel. |
 | `transferConfirmMinutes` (`MBM_TRANSFER_CONFIRM_MINUTES`) | 15 | Vor einer Überweisung fragt MBM das Passwort noch einmal ab, wenn die letzte Passworteingabe dieser Sitzung (Anmelden oder Entsperren) länger her ist. Die eigentliche Sicherung bleibt die Freigabe in der Banking-App. |
 
@@ -65,7 +65,8 @@ Ablauf nach fünf Minuten).
 ## Startwerte des Profils
 
 Unter *Einstellungen → Profil* stellt jeder Benutzer Darstellung, „Beträge beim Start
-ausblenden“ und „Maximale Breite“ getrennt für die Geräteklassen **Browser** und **macOS** ein. Bis er das tut, gelten
+ausblenden“ und „Maximale Breite“ getrennt für die Geräteklassen **Browser**, **iOS** und **macOS** ein (die
+maximale Breite nicht für iOS). Bis er das tut, gelten
 die Werte aus `config.yaml`:
 
 ```yaml
@@ -78,6 +79,9 @@ profileDefaults:
     theme: dark
     hideAmountsOnStart: false
     maxWidth: 1460
+  ios:
+    theme: dark
+    hideAmountsOnStart: false
 ```
 
 `profileDefaults.web.theme` bestimmt auch die Darstellung des Anmeldebildschirms.
@@ -91,8 +95,12 @@ setzt diese Werte zurück.
 ## Anmeldung
 
 Jeder Benutzer hat Passwort und TOTP, dazu auf Wunsch Passkeys. Browser bekommen ein HttpOnly-Cookie (SameSite=Strict, über
-HTTPS mit `Secure`), das nach 30 Tagen ohne Nutzung abläuft. Geräte-Tokens für den macOS-Client
-erzeugst du unter *Einstellungen → Profil*; sie gelten, bis sie abgemeldet werden. Nach fünf
+HTTPS mit `Secure`), das nach 30 Tagen ohne Nutzung abläuft. Geräte-Tokens für die Apps (iOS, später
+macOS) erzeugst du unter *Einstellungen → Profil*; sie gelten, bis sie abgemeldet werden. Die App schickt
+sie als `Authorization: Bearer` und legt sie im Schlüsselbund des Geräts ab, geschützt mit Face ID. Der
+QR-Code zum Koppeln enthält `mbm://pair?server=…&token=…`. Wie Browser-Sitzungen sperren sich
+Geräte-Tokens nach `sessionIdleMinutes` ohne Eingabe; die App meldet Eingaben höchstens einmal pro
+Minute über den WebSocket. Nach fünf
 Fehlversuchen wartet die Anmeldung, jedes Mal doppelt so lange; das gilt auch, solange der Server
 gesperrt ist. Jede Passwortprüfung rechnet scrypt mit 128 MiB, der Server prüft sie nacheinander.
 
@@ -202,7 +210,7 @@ nicht, und bei `secureCookies: auto` fehlt dem Sitzungscookie das `Secure`-Flag.
 die eine andere Seite derselben Site auslöst: eine andere Subdomain (`wiki.home.example` neben
 `mbm.home.example`) oder ein anderer Port desselben Rechners. Deshalb lehnt der Server jede
 ändernde Anfrage und den WebSocket ab (403 `foreign_origin`), wenn der Browser einen `Origin`
-mitschickt, der nicht MBMs eigene Adresse ist. Ohne `Origin` (macOS-Client, Skripte) geht die
+mitschickt, der nicht MBMs eigene Adresse ist. Ohne `Origin` (Apps, Skripte) geht die
 Anfrage durch. Die eigene Adresse liest der Server aus dem `Host`-Header, hinter einem
 vertrauten Proxy (`trustProxy`) aus `X-Forwarded-Host`. Der Proxy muss also eins von beiden
 weitergeben. Caddy und Traefik tun das von selbst. Bei nginx gehört

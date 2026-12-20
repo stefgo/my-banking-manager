@@ -38,7 +38,37 @@ for (const booking of [
 ]) {
     await must("booking", api("POST", `/api/accounts/${cash.id}/transactions`, booking));
 }
+if (!run) await addShowcase();
 const { token } = await must("device", api<{ token: string }>("POST", "/api/devices", { name: "iPhone (Test)", code: confirmCode(t, secret) }));
+
+/**
+ * For the simulator only (the Swift tests count on the three bookings above): two more offline
+ * accounts in the default groups, more bookings, and categories, so the screens look as in use.
+ */
+async function addShowcase() {
+    const groups = await must("groups", api<{ id: number; name: string }[]>("GET", "/api/account-groups"));
+    const group = (name: string) => groups.find((g) => g.name === name)?.id ?? null;
+    const { items: categories } = await must("categories", api<{ items: { id: number; name: string }[] }>("GET", "/api/categories"));
+    const category = (name: string) => categories.find((c) => c.name === name)?.id ?? null;
+    const add = async (accountId: number, booking: Record<string, unknown>, categoryName?: string) => {
+        const tx = await must("booking", api<{ id: number }>("POST", `/api/accounts/${accountId}/transactions`, booking));
+        const categoryId = categoryName ? category(categoryName) : null;
+        if (categoryId !== null) await must("category", api("PUT", "/api/transactions/category", { ids: [tx.id], categoryId }));
+    };
+    const household = await must(
+        "account",
+        api<{ id: number }>("POST", "/api/accounts", { name: "Haushaltskasse", icon: "wallet", color: "blue", groupId: group("Alltag"), openingBalance: 40_000 }),
+    );
+    const savings = await must(
+        "account",
+        api<{ id: number }>("POST", "/api/accounts", { name: "Spardose", icon: "piggy-bank", color: "violet", groupId: group("Rücklagen"), openingBalance: 125_000 }),
+    );
+    await add(household.id, { bookingDate: day(0), amount: -2_380, counterpartyName: "Wochenmarkt", remittance: "Obst und Gemüse" }, "Supermarkt");
+    await add(household.id, { bookingDate: day(-1), amount: -6_490, counterpartyName: "Tankstelle Beispiel", remittance: "Tanken" }, "Tanken");
+    await add(household.id, { bookingDate: day(-3), amount: -899, counterpartyName: "Streamingdienst", remittance: "Monatsabo" }, "Streaming & Musik");
+    await add(household.id, { bookingDate: day(-5), amount: 30_000, counterpartyName: "Haushaltsgeld", remittance: "Dezember" }, "Haushaltsbeitrag");
+    await add(savings.id, { bookingDate: day(-4), amount: 5_000, counterpartyName: "Sparrate", remittance: "Dezember" });
+}
 
 await t.app.listen({ host: "127.0.0.1", port });
 const address = t.app.server.address();

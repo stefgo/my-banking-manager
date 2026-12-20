@@ -123,7 +123,7 @@ Umsätze von der Bank lassen sich nicht endgültig löschen: Der nächste Abruf 
 
 ![Einstellungen, Profil](../assets/screenshots/einstellungen-profil-dark.png)
 
-*Deine Anmeldung mit Passwort, Authenticator und Passkeys, deine Geräte und die Darstellung, getrennt für Browser und macOS.*
+*Deine Anmeldung mit Passwort, Authenticator und Passkeys, deine Geräte und die Darstellung, getrennt für Browser, iOS und macOS.*
 
 **Passwort ändern** und **Authenticator wechseln** bestätigst du mit deinem Passwort und einem Code
 aus der Authenticator-App. Deine Bankzugänge bleiben dabei erhalten, deine anderen Sitzungen werden
@@ -172,7 +172,12 @@ den Abschnitt „Technische Werte“ ein. Der Schalter ist anfangs aus und gilt 
 Geräteklasse.
 
 Unter **Meine Geräte** stehen deine angemeldeten Browser und Geräte-Tokens. Ein **Geräte-Token**
-brauchst du für den künftigen macOS-Client. Es gilt, bis du es abmeldest.
+brauchst du für die [App für iPhone und iPad](ios-app.md) und den künftigen macOS-Client. Es gilt, bis du
+es abmeldest. Nach dem Erzeugen zeigt MBM das Token und einen QR-Code: Den scannst du in der iOS-App, und
+sie ist mit deinem Server gekoppelt. Das Token steht nur dieses eine Mal da.
+
+Browser und Apps sperren sich nach einer Weile ohne Eingabe (Standard: 10 Minuten, siehe
+[Sperren](../sicherheit.md#sperren)). Dein Passwort öffnet sie wieder.
 
 ## Benutzer
 

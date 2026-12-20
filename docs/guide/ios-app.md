@@ -1,0 +1,78 @@
+# App für iPhone und iPad
+
+!!! note "Vorschau"
+    Die App ist neu und zeigt deine Daten an. Überweisen, Aufträge und Buchungen von Hand folgen
+    später; bis dahin machst du das im Web-Client. Einrichtung, Bankzugänge, Regeln und Einstellungen
+    bleiben im Web-Client.
+
+<div class="grid" markdown>
+
+![Die Übersicht in der App](../assets/screenshots/ios-uebersicht-dark.png){ width="240" }
+![Die Konten in der App](../assets/screenshots/ios-konten-dark.png){ width="240" }
+![Die Umsätze in der App](../assets/screenshots/ios-umsaetze-dark.png){ width="240" }
+
+</div>
+
+*Übersicht, Konten und Umsätze in der App, mit erfundenen Daten.*
+
+Die App spricht nur mit deinem MBM-Server. Sie speichert keine Bankdaten: Im Schlüsselbund des iPhones
+liegen nur die Adresse deines Servers, das Geräte-Token und dein Benutzername, geschützt mit Face ID.
+Alles andere hält sie im Arbeitsspeicher, solange sie offen ist.
+
+## Was die App kann
+
+| Bereich | Inhalt |
+|---|---|
+| **Übersicht** | Die Karten deiner [Übersicht](uebersicht.md), so wie du sie im Web-Client eingerichtet hast |
+| **Konten** | Der Kontenbaum mit Gruppen und Salden. Ein Tipp öffnet die Umsätze eines Kontos oder einer Gruppe, ein Wisch nach rechts ruft ein Konto ab. |
+| **Umsätze** | Nach Tagen mit Tagessumme. Das Suchfeld oben sucht wie im Web-Client, auch mit Angaben wie `betrag:>100` (siehe [Suche](umsaetze.md)). Unter **Filter** wählst du den Zeitraum und **Nur vorgemerkte**. Ein Wisch nach rechts markiert einen Umsatz als gelesen oder neu, ein Tipp zeigt die Details; dort ordnest du eine Kategorie zu. |
+
+Oben links blendet das **Auge** alle Beträge aus. Rechts daneben startet **Abrufen** den Abruf aller
+Konten; während er läuft, steht über der Tableiste „Wird abgerufen …“. Verlangt die Bank eine Freigabe,
+steht dort „Bitte in der TAN-App freigeben“. Wechselst du dafür in die App deiner Bank und kommst
+innerhalb einer Minute zurück, geht es ohne Face ID weiter. Neue Umsätze erscheinen von selbst, wie im
+Web-Client.
+
+Darstellung und **Beträge beim Start ausblenden** stellst du im Web-Client unter
+[Einstellungen → Profil](einstellungen.md#profil) für die Geräteklasse **iOS** ein.
+
+## Installieren
+
+Die App steht nicht im App Store. Du baust sie selbst mit Xcode auf einem Mac und spielst sie über das
+Kabel auf dein iPhone. Eine kostenlose Apple-ID genügt; die App läuft damit sieben Tage, danach spielst
+du sie aus Xcode erneut auf. Die Anleitung steht in
+[clients/apple/README.md](https://github.com/stefgo/my-banking-manager/blob/main/clients/apple/README.md).
+
+Das iPhone muss deinen Server erreichen, über **HTTPS**. Ohne HTTPS geht es nur im Heimnetz, mit einer
+lokalen Adresse wie `http://192.168.1.10:3040`.
+
+## Koppeln
+
+Beim ersten Start fragt die App, mit welchem Server sie sich verbinden soll. Dafür gibt es drei Wege:
+
+1. **QR-Code scannen:** Im Web-Client unter [Einstellungen → Profil](einstellungen.md#profil) ein
+   Geräte-Token erzeugen, etwa mit dem Namen „iPhone“. MBM zeigt dazu einen QR-Code, den du in der App
+   scannst.
+2. **Adresse und Token eingeben:** Dasselbe von Hand, falls die Kamera nicht geht.
+3. **Mit Passwort anmelden:** Server-Adresse, Name, Passwort und den Code aus der Authenticator-App
+   eingeben. MBM legt dann für das iPhone ein eigenes Geräte-Token an.
+
+Das Token steht danach im Web-Client unter **Meine Geräte**. Dort meldest du das iPhone auch wieder ab,
+etwa wenn es verloren geht.
+
+## Sperren
+
+| Wann | Was die App zeigt | Weiter mit |
+|---|---|---|
+| Beim Start und nach mehr als einer Minute im Hintergrund | **MBM ist gesperrt** | Face ID oder Gerätecode |
+| **10 Minuten** ohne Eingabe (wie im Browser) | **Sitzung gesperrt** | Passwort, bei Bedarf Code |
+| Der Server ist gesperrt, etwa nach einem Neustart | **Server gesperrt** | Passwort, bei Bedarf Code |
+| Das Gerät wurde im Web-Client abgemeldet | **Gerät abgemeldet** | **Neu koppeln** |
+
+Im App-Umschalter zeigt die App nur ein Schloss, nie deine Daten. Unter dem Symbol oben rechts
+(**Gerät und Verbindung**) sperrst du die App von Hand (**App sperren**) oder entkoppelst das iPhone
+(**Gerät entkoppeln**): Dann meldet es sich beim Server ab und löscht Adresse und Token aus dem
+Schlüsselbund.
+
+Passkeys gehen in der App nicht, weil sie ohne Apple-Entwicklerprogramm nicht eingerichtet werden
+können. Die App entsperrst du mit Face ID, die Sitzung mit deinem Passwort.

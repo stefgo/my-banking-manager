@@ -10,6 +10,7 @@
 | `connectors/enablebanking` | Enable-Banking-Konnektor (PSD2, nur lesend), siehe „Enable Banking lokal“ |
 | `connectors/vwbank` | VW-Bank-Konnektor (Online-Banking der Volkswagen Bank, nur lesend), siehe „VW Bank lokal“ |
 | `clients/web` | React 19, Vite, TanStack Router/Query/Virtual, Tailwind 4 (nur Utilities), Radix, cmdk, Recharts, React Hook Form |
+| `clients/apple` | Swift-Paket `MBMCore` (API-Client aus dem Vertrag, Sitzung, Schlüsselbund, Ereignisse) und die iOS-App in `iOS/` (SwiftUI), siehe „Apps für iOS“ |
 
 ## VS Code
 
@@ -310,10 +311,36 @@ Sitzung zu (nur `me`, Abmelden und Sitzung sperren). `login` hat den Zugriff `no
   Eingaben werden gegen die Schemas geprüft; außerhalb von Produktion auch die Antwort.
 - Der Web-Client ruft ausschließlich `call(routes.x, { params, query, body })` auf (`clients/web/src/lib/api.ts`).
 - `npm run contracts` schreibt daraus `contracts/server-api.yaml`; CI prüft mit `contracts:check`,
-  dass die Datei aktuell ist.
+  dass die Datei aktuell ist. Zwei Schreibweisen dort sind für den Swift-Generator der App gewählt:
+  Felder, die `null` sein dürfen, stehen als `type: [T, "null"]` (nicht `anyOf` mit `null`), und Konto,
+  Gruppe, Umsatz, Kategorie, Abruf und `Me` sind benannte Schemas unter `components` (`.meta({ id })` im
+  Zod-Schema), damit Swift je einen Typ statt einer Kopie je Route bekommt.
 
 Eine neue Route ist damit: Schema und Eintrag in `api.ts`, Handler im Server, Aufruf im Client,
 `npm run contracts`.
+
+## Apps für iOS
+
+`clients/apple` ist ein Swift-Paket mit dem Kern `MBMCore`, den später auch eine macOS-App nutzt, und
+der iOS-App in `iOS/` (Xcode-Projekt mit synchronisiertem Ordner). Den API-Client erzeugt
+`swift-openapi-generator` beim Bauen aus `contracts/server-api.yaml`; welche Routen er enthält, steht in
+`Sources/MBMCore/openapi-generator-config.yaml`. Eine neue Route für die App: `operationId` dort
+eintragen und `MBMService` ergänzen.
+
+- **Anmeldung:** Die App schickt ein Geräte-Token als `Authorization: Bearer`, ohne `Origin`. Gekoppelt
+  wird über `mbm://pair?server=…&token=…` (`shared/src/pairing.ts`), das der Web-Client als QR-Code
+  zeigt, oder mit `login` und `client: "ios"`.
+- **Speicher:** Nur Server, Token und Benutzername im Schlüsselbund (`.userPresence`, nur dieses
+  Gerät). `URLSession` ohne Cache und Cookies; Bankdaten nur im Arbeitsspeicher.
+- **Sperren:** `423 session_locked`, `423 locked` und `401 signed_out` führen zu eigenen Bildschirmen.
+  Eingaben meldet die App höchstens einmal pro Minute als `{"type":"active"}` über den WebSocket.
+- **Tests:** `npm run test:apple` startet einen Server mit temporärem Datenverzeichnis und erfundenen
+  Daten (`scripts/apple-test-server.ts`) und führt `swift test` gegen ihn aus. `npm run dev:apple-server`
+  lässt ihn für den Simulator laufen; Debug-Builds koppeln über die Umgebungsvariable `MBM_PAIR`.
+- **Signatur:** Team-ID und Bundle-ID stehen in `iOS/Signing.local.xcconfig`, die nicht im Repository
+  liegt (Vorlage `Signing.local.example.xcconfig`).
+
+Bauen, Installieren und Bilder für die Doku: [clients/apple/README.md](https://github.com/stefgo/my-banking-manager/blob/main/clients/apple/README.md).
 
 ## Ereignisse
 

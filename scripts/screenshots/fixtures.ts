@@ -111,6 +111,7 @@ export const devices = [
     { id: 2, userId: 1, name: "Safari auf iPhone", kind: "web", createdAt: at("2026-09-14", "07:45:00"), lastSeenAt: at("2026-11-19", "07:51:00"), current: false },
     { id: 3, userId: 2, name: "Chrome auf Windows", kind: "web", createdAt: at("2026-08-03", "20:10:00"), lastSeenAt: at("2026-11-19", "19:05:00"), current: false },
     { id: 4, userId: 1, name: "MacBook", kind: "device", createdAt: at("2026-11-01", "12:00:00"), lastSeenAt: at(TODAY, "08:15:00"), current: false },
+    { id: 5, userId: 1, name: "iPhone", kind: "device", createdAt: at("2026-11-12", "18:30:00"), lastSeenAt: at(TODAY, "07:40:00"), current: false },
 ];
 
 // ---------- Account groups and accounts ----------

@@ -60,6 +60,20 @@ xcrun simctl install booted <DerivedData>/Build/Products/Debug-iphonesimulator/M
 SIMCTL_CHILD_MBM_PAIR='mbm://pair?…' SIMCTL_CHILD_MBM_TAB=transactions xcrun simctl launch booted local.mbm.ios
 ```
 
+`local.mbm.ios` ist die Bundle-ID ohne `Signing.local.xcconfig`; mit ihr gilt die dort eingetragene.
+
+## Bilder für die Doku
+
+Die Bilder `docs/assets/screenshots/ios-*-dark.png` entstehen im Simulator (iPhone 17, dunkel) gegen
+`npm run dev:apple-server`, der im Modus für den Simulator mehr erfundene Daten anlegt als für die Tests:
+
+```bash
+xcrun simctl status_bar booted override --time 9:41 --batteryState charged --batteryLevel 100
+SIMCTL_CHILD_MBM_TAB=accounts xcrun simctl launch booted local.mbm.ios
+xcrun simctl io booted screenshot konten.png
+sips --resampleWidth 780 konten.png --out docs/assets/screenshots/ios-konten-dark.png
+```
+
 ## Tests
 
 ```bash
