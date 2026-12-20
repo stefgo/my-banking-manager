@@ -16,9 +16,19 @@ Nothing inside an HTML comment is published.
   gleich danach ab, für den neuen Saldo und die Buchung. Das gilt für Bankzugänge, die bei **Alle abrufen**
   mitgenommen werden. Einen Zugang, den du daraus herausgenommen hast, etwa weil er bei jedem Abruf eine
   Freigabe verlangt, ruft MBM nicht von selbst ab.
+- **App für iPhone und iPad (Vorschau):** Eine eigene App zeigt Übersicht, Konten und Umsätze, sucht mit
+  derselben Suchsyntax wie der Web-Client, ordnet Kategorien zu und ruft Konten ab. Du koppelst sie mit
+  dem QR-Code, den der Web-Client unter **Einstellungen → Profil → Geräte-Token** zeigt, oder meldest dich
+  in der App mit Passwort und Code an. Face ID schützt den Zugang, Bankdaten speichert die App nicht. Die
+  App baust du selbst mit Xcode (`clients/apple/README.md`); Überweisungen kommen in einem späteren
+  Schritt.
 
 ### Geändert
 
 - **Überweisung: Schritte bleiben stehen:** Passt der Überweisungsdialog nicht ganz auf den Bildschirm,
   scrollt nur noch sein Inhalt. Die Schritte **Erfassen – Prüfen – Freigeben** und der Knopf zum Schließen
   bleiben oben sichtbar.
+- **Sitzungssperre gilt auch für Apps:** Geräte-Tokens sperren sich nach der eingestellten Zeit ohne
+  Eingabe wie ein Browser. Weiter geht es mit dem Passwort.
+- **Profil: Geräteklasse iOS:** Unter **Einstellungen → Profil** stellst du Darstellung und „Beträge beim
+  Start ausblenden“ für die iOS-App getrennt ein. In der Konfiguration gibt es dafür `profileDefaults.ios`.

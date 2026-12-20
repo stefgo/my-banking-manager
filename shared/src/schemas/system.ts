@@ -6,7 +6,7 @@ import { ActivityRetention } from "../settings.js";
 /** Records an entry of the activity log brings along in the list. */
 export const ACTIVITY_REFS_INLINE = 5;
 import { ConnectorStatus } from "./bankaccess.js";
-import { Theme } from "./profile.js";
+import { ClientKind, Theme } from "./profile.js";
 import { PASSWORD_MIN } from "../limits.js";
 
 /**
@@ -139,7 +139,7 @@ export type PasskeyLoginOptions = z.infer<typeof PasskeyLoginOptions>;
 export const PasskeyLoginRequest = z.object({
     assertion: PasskeyAssertion,
     prf: Prf,
-    client: z.enum(["web", "macos"]).default("web"),
+    client: ClientKind.default("web"),
     deviceName: z.string().trim().max(80).optional(),
 });
 
@@ -219,14 +219,14 @@ export const Me = z.object({
     sessionLocked: z.boolean(),
     /** Minutes without input until the session locks (from config.yaml); 0 = never. */
     sessionIdleMinutes: z.number().int().min(0),
-});
+}).meta({ id: "Me" });
 export type Me = z.infer<typeof Me>;
 
 export const LoginRequest = z.object({
     name: z.string().trim().min(1),
     password: z.string().min(1),
     code: TotpCode.optional(),
-    client: z.enum(["web", "macos"]).default("web"),
+    client: ClientKind.default("web"),
     deviceName: z.string().trim().max(80).optional(),
 });
 
@@ -245,7 +245,7 @@ export const LoginResponse = z.discriminatedUnion("status", [
 export const TotpConfirmRequest = z.object({
     setupToken: z.string().min(1),
     code: TotpCode,
-    client: z.enum(["web", "macos"]).default("web"),
+    client: ClientKind.default("web"),
     deviceName: z.string().trim().max(80).optional(),
 });
 

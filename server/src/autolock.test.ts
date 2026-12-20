@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { WebSocket } from "ws";
-import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { confirmCode, createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
 const MINUTE = 60_000;
 const PASSWORD = "sehr-geheimes-passwort";
@@ -80,6 +80,25 @@ describe("session lock after inactivity", () => {
         const again = await connect(session);
         await settle();
         expect(again.closed()).toBe(4403);
+    });
+
+    it("locks a device token of the iOS app like a browser session and opens it with the password", async () => {
+        const { secret } = await setUpSignedIn(t);
+        const login = await t.app.inject({ method: "POST", url: "/api/auth/login", payload: { name: "Anna", password: PASSWORD, code: confirmCode(t, secret), client: "ios" } });
+        const { token, user } = login.json() as { token: string; user: { deviceId: number } };
+        expect(token).toBeTruthy();
+        const device = t.vault.database.prepare("SELECT kind, name FROM devices WHERE id = ?").get(user.deviceId);
+        expect(device).toEqual({ kind: "device", name: "iOS" });
+        const bearer = async (method: "GET" | "POST", url: string, payload?: object) => {
+            const res = await t.app.inject({ method, url, payload, headers: { authorization: `Bearer ${token}` } });
+            return { status: res.statusCode, body: res.json() as Record<string, unknown> };
+        };
+        expect((await bearer("GET", "/api/accounts")).status).toBe(200);
+        now += 11 * MINUTE + 1;
+        expect(await bearer("GET", "/api/accounts")).toMatchObject({ status: 423, body: { error: "session_locked" } });
+        // The same token goes on with the password alone
+        expect((await bearer("POST", "/api/auth/login", { name: "Anna", password: PASSWORD, client: "ios" })).body).toMatchObject({ status: "ok" });
+        expect((await bearer("GET", "/api/accounts")).status).toBe(200);
     });
 
     it("does not lock sessions when the time is 0", async () => {

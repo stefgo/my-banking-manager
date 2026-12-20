@@ -134,12 +134,13 @@ Die Passkeys eines Benutzers, wie er sie sieht (`plans/passkeys-prf.md`). Was di
 
 #### `user_settings`
 
-Einstellungen als Schlüssel und Wert, je Benutzer und Geltungsbereich (alle Clients, nur Web, nur macOS).
+Einstellungen als Schlüssel und Wert, je Benutzer und Geltungsbereich (alle Clients, nur Web, nur macOS,
+nur iOS; `ios` seit 0057).
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
 | `user_id` | INTEGER | `PK` `→ users CASCADE` |  |
-| `scope` | TEXT | `PK` `CHECK all / web / macos` | Für welche Clients die Einstellung gilt. |
+| `scope` | TEXT | `PK` `CHECK all / web / macos / ios` | Für welche Clients die Einstellung gilt. |
 | `key` | TEXT | `PK` | Name der Einstellung. |
 | `value` | TEXT | `NOT NULL` | Wert als JSON. |
 | `updated_at` | TEXT | `NOT NULL` |  |

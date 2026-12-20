@@ -1,0 +1,161 @@
+import Charts
+import MBMCore
+import SwiftUI
+
+/** The group tree with balances, as the web client's sidebar; a row opens the bookings. */
+struct AccountsView: View {
+    @Environment(AppSession.self) private var session
+
+    var body: some View {
+        let data = session.data
+        List {
+            Section {
+                NavigationLink(value: AccountScope.all) {
+                    TreeRow(icon: "layers", color: "neutral", name: "Alle Konten", balance: data.balance(of: .all), unread: data.unreadTotal)
+                }
+            }
+            GroupRows(parent: nil, depth: 0)
+            let loose = data.accounts(inGroup: nil)
+            if !loose.isEmpty {
+                Section("Ohne Gruppe") {
+                    ForEach(loose) { AccountRow(account: $0) }
+                }
+            }
+        }
+        .navigationTitle("Konten")
+        .navigationDestination(for: AccountScope.self) { scope in
+            TransactionsView(scope: scope)
+        }
+        .refreshable { await session.data.refresh() }
+    }
+}
+
+private struct GroupRows: View {
+    @Environment(AppSession.self) private var session
+    let parent: Int?
+    let depth: Int
+
+    var body: some View {
+        let data = session.data
+        ForEach(data.childGroups(of: parent)) { group in
+            if depth == 0 {
+                Section {
+                    GroupContent(group: group, depth: depth)
+                } header: {
+                    NavigationLink(value: AccountScope.group(group.id)) {
+                        HStack {
+                            Label(group.name, systemImage: Symbols.name(group.icon.rawValue))
+                            Spacer()
+                            AmountText(cents: data.balance(of: .group(group.id)), colored: false)
+                        }
+                        .font(.subheadline.weight(.semibold))
+                    }
+                }
+            } else {
+                DisclosureGroup {
+                    GroupContent(group: group, depth: depth)
+                } label: {
+                    NavigationLink(value: AccountScope.group(group.id)) {
+                        TreeRow(icon: group.icon.rawValue, color: group.color.rawValue, name: group.name, balance: data.balance(of: .group(group.id)), unread: data.unreadCount(in: .group(group.id)))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct GroupContent: View {
+    @Environment(AppSession.self) private var session
+    let group: AccountGroup
+    let depth: Int
+
+    var body: some View {
+        GroupRows(parent: group.id, depth: depth + 1)
+        ForEach(session.data.accounts(inGroup: group.id)) { AccountRow(account: $0) }
+    }
+}
+
+private struct AccountRow: View {
+    @Environment(AppSession.self) private var session
+    @State private var error: String?
+    let account: Account
+
+    var body: some View {
+        NavigationLink(value: AccountScope.account(account.id)) {
+            TreeRow(
+                icon: account.icon.rawValue,
+                color: account.color.rawValue,
+                name: account.name,
+                balance: account.isClosed ? nil : account.balance,
+                unread: session.data.unread[account.id] ?? 0,
+                detail: detail,
+                currency: account.currency
+            )
+        }
+        .swipeActions(edge: .leading) {
+            if !account.isOffline && !account.isClosed {
+                Button {
+                    Task { error = await session.perform { _ = try await $0.startSync(.account(account.id)) } }
+                } label: {
+                    Label("Abrufen", systemImage: "arrow.triangle.2.circlepath")
+                }
+                .tint(Palette.iris)
+            }
+        }
+        .errorAlert($error)
+    }
+
+    private var detail: String? {
+        if account.isClosed, let day = account.closedOn { return "Aufgelöst am \(Day.short(day))" }
+        if account.isOffline { return "Offline-Konto" }
+        if let fetched = account.fetchedAt { return "Abgerufen \(Timestamp.format(fetched))" }
+        return nil
+    }
+}
+
+struct TreeRow: View {
+    let icon: String
+    let color: String?
+    let name: String
+    let balance: Int?
+    var unread = 0
+    var detail: String? = nil
+    var currency = "EUR"
+
+    var body: some View {
+        HStack(spacing: 12) {
+            SymbolTile(icon: icon, color: color)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name).lineLimit(1)
+                if let detail {
+                    Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 8)
+            UnreadBadge(count: unread)
+            if let balance {
+                AmountText(cents: balance, currency: currency, colored: false)
+            }
+        }
+    }
+}
+
+/** Daily balance of a scope as a line, for the head of a bookings list and the balance card. */
+struct BalanceChart: View {
+    let points: [SeriesPoint]
+
+    var body: some View {
+        Chart(points, id: \.date) { point in
+            AreaMark(x: .value("Tag", Day.date(point.date) ?? .now), y: .value("Saldo", Double(point.balance) / 100))
+                .foregroundStyle(LinearGradient(colors: [Palette.iris.opacity(0.25), Palette.iris.opacity(0.02)], startPoint: .top, endPoint: .bottom))
+                .interpolationMethod(.monotone)
+            LineMark(x: .value("Tag", Day.date(point.date) ?? .now), y: .value("Saldo", Double(point.balance) / 100))
+                .foregroundStyle(Palette.iris)
+                .interpolationMethod(.monotone)
+        }
+        .chartYScale(domain: .automatic(includesZero: false))
+        .chartXAxis(.hidden)
+        .chartYAxis(.hidden)
+        .accessibilityLabel("Saldoverlauf")
+    }
+}

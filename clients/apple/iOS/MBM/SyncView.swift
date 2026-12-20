@@ -1,0 +1,174 @@
+import MBMCore
+import SwiftUI
+
+/** A strip above the tab bar while a fetch runs or waits for the approval. */
+struct SyncAccessory: View {
+    @Environment(AppSession.self) private var session
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 10) {
+                if session.data.syncRuns.contains(where: \.needsAttention) {
+                    Image(systemName: "iphone.radiowaves.left.and.right").foregroundStyle(Palette.iris)
+                        .symbolEffect(.pulse)
+                    Text("Bitte in der TAN-App freigeben").lineLimit(1)
+                } else {
+                    ProgressView()
+                    Text("Wird abgerufen …")
+                }
+                Spacer()
+            }
+            .padding(.horizontal)
+        }
+        .tint(.primary)
+    }
+}
+
+/** Fetch from the banks: all, or what runs now with its state, TAN and errors. */
+struct SyncView: View {
+    @Environment(AppSession.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var error: String?
+    @State private var tans: [String: String] = [:]
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Button {
+                        Task { error = await session.perform { _ = try await $0.startSync(.all) } }
+                    } label: {
+                        Label("Alle abrufen", systemImage: "arrow.triangle.2.circlepath")
+                    }
+                    .disabled(session.data.runningSync)
+                } footer: {
+                    Text("Holt Salden und Umsätze aller Konten, die deine Bank-Anmeldungen erreichen und für „Alle abrufen“ eingestellt sind. Einzelne Konten rufst du in der Kontenliste mit einem Wisch nach rechts ab.")
+                }
+                if !session.data.syncRuns.isEmpty {
+                    Section("Abrufe") {
+                        ForEach(session.data.syncRuns) { run in
+                            RunRow(run: run, tan: binding(run.id)) {
+                                Task { error = await session.perform { _ = try await $0.syncTan(runId: run.id, tan: tans[run.id] ?? "") } }
+                            } cancel: {
+                                Task { error = await session.perform { try await $0.cancelSync(runId: run.id) } }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Abrufen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+            }
+            .errorAlert($error)
+        }
+    }
+
+    private func binding(_ id: String) -> Binding<String> {
+        Binding(get: { tans[id] ?? "" }, set: { tans[id] = $0 })
+    }
+}
+
+private struct RunRow: View {
+    let run: SyncRun
+    @Binding var tan: String
+    let submit: () -> Void
+    let cancel: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(run.connectionName).font(.headline)
+                Spacer()
+                status
+            }
+            if let challenge = run.challenge, run.status == .approval {
+                Text(challenge.text).font(.callout)
+                if challenge.decoupled {
+                    Label("Wartet auf die Freigabe in der App deiner Bank", systemImage: "iphone.radiowaves.left.and.right")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .symbolEffect(.pulse)
+                } else {
+                    HStack {
+                        TextField("TAN", text: $tan)
+                            .textContentType(.oneTimeCode)
+                            .textInputAutocapitalization(.never)
+                        Button("Senden", action: submit).disabled(tan.isEmpty)
+                    }
+                }
+            }
+            if run.status == .done {
+                Text(run.newTransactions == 1 ? "1 neuer Umsatz" : "\(run.newTransactions) neue Umsätze")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if let message = run.message ?? run.ordersMessage, run.status == .error || run.ordersMessage != nil {
+                Text(message).font(.footnote).foregroundStyle(run.status == .error ? Palette.negative : .secondary)
+            }
+            if run.isActive {
+                Button("Abbrechen", role: .destructive, action: cancel).font(.footnote)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    @ViewBuilder private var status: some View {
+        switch run.status {
+        case .running: ProgressView()
+        case .approval: Image(systemName: "hand.raised").foregroundStyle(Palette.iris)
+        case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.positive)
+        case .error: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Palette.negative)
+        }
+    }
+}
+
+/** This device: user, server, connection; lock the app or unpair it. */
+struct DeviceView: View {
+    @Environment(AppSession.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmUnpair = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    LabeledContent("Benutzer", value: session.userName ?? "–")
+                    LabeledContent("Server", value: session.serverHost ?? "–")
+                    LabeledContent("Verbindung") {
+                        Label(session.connected ? "Live" : "Unterbrochen", systemImage: session.connected ? "dot.radiowaves.left.and.right" : "wifi.slash")
+                            .foregroundStyle(session.connected ? Palette.positive : .secondary)
+                    }
+                    if let minutes = session.me?.sessionIdleMinutes, minutes > 0 {
+                        LabeledContent("Sperre nach", value: "\(minutes) Minuten ohne Eingabe")
+                    }
+                }
+                Section {
+                    Button("App sperren", systemImage: "lock") {
+                        dismiss()
+                        session.lockApp()
+                    }
+                } footer: {
+                    Text("Einrichtung, Bankzugänge, Regeln und Einstellungen findest du im Web-Client.")
+                }
+                Section {
+                    Button("Gerät entkoppeln", systemImage: "iphone.slash", role: .destructive) { confirmUnpair = true }
+                } footer: {
+                    Text("Meldet dieses iPhone beim Server ab und löscht Adresse und Token aus dem Schlüsselbund.")
+                }
+            }
+            .navigationTitle("Gerät")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
+            }
+            .confirmationDialog("Dieses iPhone abmelden?", isPresented: $confirmUnpair, titleVisibility: .visible) {
+                Button("Entkoppeln", role: .destructive) {
+                    dismiss()
+                    Task { await session.unpair() }
+                }
+            }
+        }
+    }
+}

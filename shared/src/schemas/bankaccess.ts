@@ -310,7 +310,7 @@ export const SyncRun = z.object({
     message: z.string().nullable(),
     startedAt: Timestamp,
     finishedAt: Timestamp.nullable(),
-});
+}).meta({ id: "SyncRun" });
 export type SyncRun = z.infer<typeof SyncRun>;
 
 export const SyncRunParam = z.object({ id: z.string().uuid() });

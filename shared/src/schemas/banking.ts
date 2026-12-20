@@ -72,7 +72,7 @@ export const AccountGroup = z.object({
     color: ColorKey,
     position: z.number().int(),
     info: AccountInfo,
-});
+}).meta({ id: "AccountGroup" });
 export type AccountGroup = z.infer<typeof AccountGroup>;
 
 export const CreateGroupRequest = z.object({
@@ -140,7 +140,7 @@ export const Account = z.object({
     fundingActive: z.boolean().describe("The matcher works on the account (open, bank balance, switched on, with a decision or a gap in the reconciliation): the origin of its payments can be set"),
     fetchedAt: Timestamp.nullable().describe("Last successful fetch of the bookings from the bank; null for an offline account and one not fetched since it was attached"),
     bankBalance: AccountBankBalance.nullable().describe("The bank's newest balance and what was booked since; null for an offline account, a closed one and one the bank gave no balance for"),
-});
+}).meta({ id: "Account" });
 export type Account = z.infer<typeof Account>;
 
 export const ReconcileSectionView = z
@@ -338,7 +338,7 @@ export const Transaction = z.object({
         .nullable()
         .describe("The bank's (or the file's) amount and booking date once the user changed one of them; amount and bookingDate hold the values that count. null: unchanged"),
     deletedAt: Timestamp.nullable().describe("Deleted by the user: kept so that no fetch brings it back, left out of lists and figures; null for others"),
-});
+}).meta({ id: "Transaction" });
 export type Transaction = z.infer<typeof Transaction>;
 
 type PairSide = { accountId: number; counter: Pick<TxCounter, "accountId" | "made"> | null };
@@ -658,7 +658,7 @@ export const Category = z.object({
     effectiveFlow: CategoryFlow.describe("How it counts: its own setting or the nearest ancestor's, else by sign"),
     count: z.number().int().describe("Bookings in this category itself"),
     info: Info,
-});
+}).meta({ id: "Category" });
 export type Category = z.infer<typeof Category>;
 
 /** Where "Ohne Kategorie" sits in the tree; its bookings belong to `parentId` like a subcategory's. */

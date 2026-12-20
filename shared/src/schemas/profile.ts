@@ -4,11 +4,11 @@ import { defineSettings } from "../settings.js";
 
 // ---------- Settings of the user profile ----------
 
-export const ClientKind = z.enum(["web", "macos"]);
+export const ClientKind = z.enum(["web", "macos", "ios"]);
 export type ClientKind = z.infer<typeof ClientKind>;
 
 /** Device classes as the UI names them. */
-export const CLIENT_LABELS: Record<ClientKind, string> = { web: "Browser", macos: "macOS" };
+export const CLIENT_LABELS: Record<ClientKind, string> = { web: "Browser", macos: "macOS", ios: "iOS" };
 
 export const TxRange = z.enum(["month", "last", "year", "lastYear", "30", "90", "365", "all"]);
 export type TxRange = z.infer<typeof TxRange>;

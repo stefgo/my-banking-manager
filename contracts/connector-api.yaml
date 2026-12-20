@@ -565,17 +565,17 @@ paths:
                                   type: string
                                   maxLength: 30
                                 iban:
+                                  type:
+                                    - string
+                                    - "null"
+                                  maxLength: 34
                                   default: null
-                                  anyOf:
-                                    - type: string
-                                      maxLength: 34
-                                    - type: "null"
                                 bic:
+                                  type:
+                                    - string
+                                    - "null"
+                                  maxLength: 11
                                   default: null
-                                  anyOf:
-                                    - type: string
-                                      maxLength: 11
-                                    - type: "null"
                                 externalId:
                                   type: string
                                 name:
@@ -638,174 +638,174 @@ paths:
                                       default: false
                                       type: boolean
                                     orderRules:
-                                      default: null
-                                      anyOf:
-                                        - type: object
+                                      type:
+                                        - object
+                                        - "null"
+                                      properties:
+                                        scheduled:
+                                          type:
+                                            - object
+                                            - "null"
                                           properties:
-                                            scheduled:
-                                              anyOf:
-                                                - type: object
-                                                  properties:
-                                                    minDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                    maxDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                  required:
-                                                    - minDays
-                                                    - maxDays
-                                                  additionalProperties: false
-                                                - type: "null"
-                                            scheduledChange:
-                                              anyOf:
-                                                - type: object
-                                                  properties:
-                                                    minDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                    maxDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                  required:
-                                                    - minDays
-                                                    - maxDays
-                                                  additionalProperties: false
-                                                - type: "null"
-                                            standing:
-                                              anyOf:
-                                                - type: object
-                                                  properties:
-                                                    minDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                    maxDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                    months:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                    monthDays:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                    weeks:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                    weekDays:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                  required:
-                                                    - minDays
-                                                    - maxDays
-                                                    - months
-                                                    - monthDays
-                                                    - weeks
-                                                    - weekDays
-                                                  additionalProperties: false
-                                                - type: "null"
-                                            standingChange:
-                                              anyOf:
-                                                - type: object
-                                                  properties:
-                                                    minDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                    maxDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                    months:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                    monthDays:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                    weeks:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                    weekDays:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                    changeable:
-                                                      type: object
-                                                      properties:
-                                                        payeeAccount:
-                                                          type: boolean
-                                                        payeeName:
-                                                          type: boolean
-                                                        amount:
-                                                          type: boolean
-                                                        remittance:
-                                                          type: boolean
-                                                        firstDate:
-                                                          type: boolean
-                                                        unit:
-                                                          type: boolean
-                                                        every:
-                                                          type: boolean
-                                                        executionDay:
-                                                          type: boolean
-                                                        lastDate:
-                                                          type: boolean
-                                                      required:
-                                                        - payeeAccount
-                                                        - payeeName
-                                                        - amount
-                                                        - remittance
-                                                        - firstDate
-                                                        - unit
-                                                        - every
-                                                        - executionDay
-                                                        - lastDate
-                                                      additionalProperties: false
-                                                  required:
-                                                    - minDays
-                                                    - maxDays
-                                                    - months
-                                                    - monthDays
-                                                    - weeks
-                                                    - weekDays
-                                                    - changeable
-                                                  additionalProperties: false
-                                                - type: "null"
+                                            minDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            maxDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
                                           required:
-                                            - scheduled
-                                            - scheduledChange
-                                            - standing
-                                            - standingChange
+                                            - minDays
+                                            - maxDays
                                           additionalProperties: false
-                                        - type: "null"
+                                        scheduledChange:
+                                          type:
+                                            - object
+                                            - "null"
+                                          properties:
+                                            minDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            maxDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                          required:
+                                            - minDays
+                                            - maxDays
+                                          additionalProperties: false
+                                        standing:
+                                          type:
+                                            - object
+                                            - "null"
+                                          properties:
+                                            minDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            maxDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            months:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                            monthDays:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                            weeks:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                            weekDays:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                          required:
+                                            - minDays
+                                            - maxDays
+                                            - months
+                                            - monthDays
+                                            - weeks
+                                            - weekDays
+                                          additionalProperties: false
+                                        standingChange:
+                                          type:
+                                            - object
+                                            - "null"
+                                          properties:
+                                            minDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            maxDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            months:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                            monthDays:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                            weeks:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                            weekDays:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                            changeable:
+                                              type: object
+                                              properties:
+                                                payeeAccount:
+                                                  type: boolean
+                                                payeeName:
+                                                  type: boolean
+                                                amount:
+                                                  type: boolean
+                                                remittance:
+                                                  type: boolean
+                                                firstDate:
+                                                  type: boolean
+                                                unit:
+                                                  type: boolean
+                                                every:
+                                                  type: boolean
+                                                executionDay:
+                                                  type: boolean
+                                                lastDate:
+                                                  type: boolean
+                                              required:
+                                                - payeeAccount
+                                                - payeeName
+                                                - amount
+                                                - remittance
+                                                - firstDate
+                                                - unit
+                                                - every
+                                                - executionDay
+                                                - lastDate
+                                              additionalProperties: false
+                                          required:
+                                            - minDays
+                                            - maxDays
+                                            - months
+                                            - monthDays
+                                            - weeks
+                                            - weekDays
+                                            - changeable
+                                          additionalProperties: false
+                                      required:
+                                        - scheduled
+                                        - scheduledChange
+                                        - standing
+                                        - standingChange
+                                      additionalProperties: false
+                                      default: null
                                     restatesBookings:
                                       default: false
                                       type: boolean
@@ -1066,17 +1066,17 @@ paths:
                         type: string
                         maxLength: 30
                       iban:
+                        type:
+                          - string
+                          - "null"
+                        maxLength: 34
                         default: null
-                        anyOf:
-                          - type: string
-                            maxLength: 34
-                          - type: "null"
                       bic:
+                        type:
+                          - string
+                          - "null"
+                        maxLength: 11
                         default: null
-                        anyOf:
-                          - type: string
-                            maxLength: 11
-                          - type: "null"
                     required:
                       - accountNumber
               required:
@@ -1116,23 +1116,23 @@ paths:
                                     - string
                                     - "null"
                                 pending:
-                                  anyOf:
-                                    - type: integer
-                                      minimum: -9007199254740991
-                                      maximum: 9007199254740991
-                                    - type: "null"
+                                  type:
+                                    - integer
+                                    - "null"
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
                                 available:
-                                  anyOf:
-                                    - type: integer
-                                      minimum: -9007199254740991
-                                      maximum: 9007199254740991
-                                    - type: "null"
+                                  type:
+                                    - integer
+                                    - "null"
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
                                 creditLine:
-                                  anyOf:
-                                    - type: integer
-                                      minimum: -9007199254740991
-                                      maximum: 9007199254740991
-                                    - type: "null"
+                                  type:
+                                    - integer
+                                    - "null"
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
                               required:
                                 - externalId
                                 - booked
@@ -1283,17 +1283,17 @@ paths:
                       type: string
                       maxLength: 30
                     iban:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 34
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 34
-                        - type: "null"
                     bic:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 11
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 11
-                        - type: "null"
                   required:
                     - accountNumber
                 from:
@@ -1392,83 +1392,85 @@ paths:
                                   default: ""
                                   type: string
                                 replaces:
+                                  type:
+                                    - object
+                                    - "null"
+                                  properties:
+                                    counterpartyIban:
+                                      type:
+                                        - string
+                                        - "null"
+                                    remittance:
+                                      type: string
+                                    endToEndId:
+                                      type:
+                                        - string
+                                        - "null"
+                                  required:
+                                    - counterpartyIban
+                                    - remittance
+                                    - endToEndId
+                                  additionalProperties: false
                                   default: null
-                                  anyOf:
-                                    - type: object
-                                      properties:
-                                        counterpartyIban:
-                                          type:
-                                            - string
-                                            - "null"
-                                        remittance:
-                                          type: string
-                                        endToEndId:
-                                          type:
-                                            - string
-                                            - "null"
-                                      required:
-                                        - counterpartyIban
-                                        - remittance
-                                        - endToEndId
-                                      additionalProperties: false
-                                    - type: "null"
                                 transfer:
+                                  type:
+                                    - string
+                                    - "null"
                                   default: null
-                                  anyOf:
-                                    - type: string
-                                      enum:
-                                        - repayment
-                                        - credit
-                                        - payout
-                                        - refund
-                                    - type: "null"
+                                  enum:
+                                    - repayment
+                                    - credit
+                                    - payout
+                                    - refund
+                                    - null
                                 declined:
+                                  type:
+                                    - string
+                                    - "null"
                                   default: null
-                                  anyOf:
-                                    - type: string
-                                      enum:
-                                        - rejected
-                                        - cancelled
-                                    - type: "null"
+                                  enum:
+                                    - rejected
+                                    - cancelled
+                                    - null
                                 refund:
                                   default: false
                                   type: boolean
                                 voided:
+                                  type:
+                                    - object
+                                    - "null"
+                                  properties:
+                                    date:
+                                      type: string
+                                    status:
+                                      type: string
+                                      enum:
+                                        - rejected
+                                        - cancelled
+                                  required:
+                                    - date
+                                    - status
+                                  additionalProperties: false
                                   default: null
-                                  anyOf:
-                                    - type: object
-                                      properties:
-                                        date:
-                                          type: string
-                                        status:
-                                          type: string
-                                          enum:
-                                            - rejected
-                                            - cancelled
-                                      required:
-                                        - date
-                                        - status
-                                      additionalProperties: false
-                                    - type: "null"
                                 raw:
+                                  type:
+                                    - object
+                                    - "null"
+                                  properties:
+                                    format:
+                                      type: string
+                                      enum:
+                                        - enablebanking
+                                        - mt940
+                                        - camt
+                                        - kku
+                                        - vwbank
+                                    data: {}
+                                  required:
+                                    - format
+                                    - data
+                                  additionalProperties: false
                                   default: null
-                                  anyOf:
-                                    - type: object
-                                      properties:
-                                        format:
-                                          type: string
-                                          enum:
-                                            - enablebanking
-                                            - mt940
-                                            - camt
-                                            - kku
-                                            - vwbank
-                                        data: {}
-                                      required:
-                                        - format
-                                        - data
-                                      additionalProperties: false
-                                    - type: "null"
                               required:
                                 - bookingDate
                                 - valueDate
@@ -1638,17 +1640,17 @@ paths:
                       type: string
                       maxLength: 30
                     iban:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 34
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 34
-                        - type: "null"
                     bic:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 11
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 11
-                        - type: "null"
                   required:
                     - accountNumber
                 from:
@@ -1747,83 +1749,85 @@ paths:
                                   default: ""
                                   type: string
                                 replaces:
+                                  type:
+                                    - object
+                                    - "null"
+                                  properties:
+                                    counterpartyIban:
+                                      type:
+                                        - string
+                                        - "null"
+                                    remittance:
+                                      type: string
+                                    endToEndId:
+                                      type:
+                                        - string
+                                        - "null"
+                                  required:
+                                    - counterpartyIban
+                                    - remittance
+                                    - endToEndId
+                                  additionalProperties: false
                                   default: null
-                                  anyOf:
-                                    - type: object
-                                      properties:
-                                        counterpartyIban:
-                                          type:
-                                            - string
-                                            - "null"
-                                        remittance:
-                                          type: string
-                                        endToEndId:
-                                          type:
-                                            - string
-                                            - "null"
-                                      required:
-                                        - counterpartyIban
-                                        - remittance
-                                        - endToEndId
-                                      additionalProperties: false
-                                    - type: "null"
                                 transfer:
+                                  type:
+                                    - string
+                                    - "null"
                                   default: null
-                                  anyOf:
-                                    - type: string
-                                      enum:
-                                        - repayment
-                                        - credit
-                                        - payout
-                                        - refund
-                                    - type: "null"
+                                  enum:
+                                    - repayment
+                                    - credit
+                                    - payout
+                                    - refund
+                                    - null
                                 declined:
+                                  type:
+                                    - string
+                                    - "null"
                                   default: null
-                                  anyOf:
-                                    - type: string
-                                      enum:
-                                        - rejected
-                                        - cancelled
-                                    - type: "null"
+                                  enum:
+                                    - rejected
+                                    - cancelled
+                                    - null
                                 refund:
                                   default: false
                                   type: boolean
                                 voided:
+                                  type:
+                                    - object
+                                    - "null"
+                                  properties:
+                                    date:
+                                      type: string
+                                    status:
+                                      type: string
+                                      enum:
+                                        - rejected
+                                        - cancelled
+                                  required:
+                                    - date
+                                    - status
+                                  additionalProperties: false
                                   default: null
-                                  anyOf:
-                                    - type: object
-                                      properties:
-                                        date:
-                                          type: string
-                                        status:
-                                          type: string
-                                          enum:
-                                            - rejected
-                                            - cancelled
-                                      required:
-                                        - date
-                                        - status
-                                      additionalProperties: false
-                                    - type: "null"
                                 raw:
+                                  type:
+                                    - object
+                                    - "null"
+                                  properties:
+                                    format:
+                                      type: string
+                                      enum:
+                                        - enablebanking
+                                        - mt940
+                                        - camt
+                                        - kku
+                                        - vwbank
+                                    data: {}
+                                  required:
+                                    - format
+                                    - data
+                                  additionalProperties: false
                                   default: null
-                                  anyOf:
-                                    - type: object
-                                      properties:
-                                        format:
-                                          type: string
-                                          enum:
-                                            - enablebanking
-                                            - mt940
-                                            - camt
-                                            - kku
-                                            - vwbank
-                                        data: {}
-                                      required:
-                                        - format
-                                        - data
-                                      additionalProperties: false
-                                    - type: "null"
                               required:
                                 - bookingDate
                                 - valueDate
@@ -1853,49 +1857,49 @@ paths:
                                 - raw
                               additionalProperties: false
                           balance:
-                            anyOf:
-                              - type: object
-                                properties:
-                                  externalId:
-                                    type: string
-                                  booked:
-                                    type: integer
-                                    minimum: -9007199254740991
-                                    maximum: 9007199254740991
-                                  currency:
-                                    type: string
-                                  date:
-                                    type:
-                                      - string
-                                      - "null"
-                                  pending:
-                                    anyOf:
-                                      - type: integer
-                                        minimum: -9007199254740991
-                                        maximum: 9007199254740991
-                                      - type: "null"
-                                  available:
-                                    anyOf:
-                                      - type: integer
-                                        minimum: -9007199254740991
-                                        maximum: 9007199254740991
-                                      - type: "null"
-                                  creditLine:
-                                    anyOf:
-                                      - type: integer
-                                        minimum: -9007199254740991
-                                        maximum: 9007199254740991
-                                      - type: "null"
-                                required:
-                                  - externalId
-                                  - booked
-                                  - currency
-                                  - date
-                                  - pending
-                                  - available
-                                  - creditLine
-                                additionalProperties: false
-                              - type: "null"
+                            type:
+                              - object
+                              - "null"
+                            properties:
+                              externalId:
+                                type: string
+                              booked:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              currency:
+                                type: string
+                              date:
+                                type:
+                                  - string
+                                  - "null"
+                              pending:
+                                type:
+                                  - integer
+                                  - "null"
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              available:
+                                type:
+                                  - integer
+                                  - "null"
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              creditLine:
+                                type:
+                                  - integer
+                                  - "null"
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                            required:
+                              - externalId
+                              - booked
+                              - currency
+                              - date
+                              - pending
+                              - available
+                              - creditLine
+                            additionalProperties: false
                         required:
                           - transactions
                           - balance
@@ -2038,17 +2042,17 @@ paths:
                       type: string
                       maxLength: 30
                     iban:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 34
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 34
-                        - type: "null"
                     bic:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 11
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 11
-                        - type: "null"
                   required:
                     - accountNumber
               required:
@@ -2284,17 +2288,17 @@ paths:
                       type: string
                       maxLength: 30
                     iban:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 34
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 34
-                        - type: "null"
                     bic:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 11
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 11
-                        - type: "null"
                   required:
                     - accountNumber
               required:
@@ -2509,17 +2513,17 @@ paths:
                       type: string
                       maxLength: 30
                     iban:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 34
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 34
-                        - type: "null"
                     bic:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 11
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 11
-                        - type: "null"
                   required:
                     - accountNumber
                 transfer:
@@ -2533,10 +2537,10 @@ paths:
                       type: string
                       pattern: ^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$
                     payeeBic:
-                      anyOf:
-                        - type: string
-                          pattern: ^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$
-                        - type: "null"
+                      type:
+                        - string
+                        - "null"
+                      pattern: ^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$
                     amount:
                       type: integer
                       minimum: -9007199254740991
@@ -2806,17 +2810,17 @@ paths:
                       type: string
                       maxLength: 30
                     iban:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 34
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 34
-                        - type: "null"
                     bic:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 11
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 11
-                        - type: "null"
                   required:
                     - accountNumber
                 order:
@@ -2830,10 +2834,10 @@ paths:
                       type: string
                       pattern: ^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$
                     payeeBic:
-                      anyOf:
-                        - type: string
-                          pattern: ^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$
-                        - type: "null"
+                      type:
+                        - string
+                        - "null"
+                      pattern: ^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$
                     amount:
                       type: integer
                       minimum: -9007199254740991
@@ -3102,17 +3106,17 @@ paths:
                       type: string
                       maxLength: 30
                     iban:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 34
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 34
-                        - type: "null"
                     bic:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 11
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 11
-                        - type: "null"
                   required:
                     - accountNumber
                 expected:
@@ -3151,10 +3155,10 @@ paths:
                       type: string
                       pattern: ^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$
                     payeeBic:
-                      anyOf:
-                        - type: string
-                          pattern: ^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$
-                        - type: "null"
+                      type:
+                        - string
+                        - "null"
+                      pattern: ^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$
                     amount:
                       type: integer
                       minimum: -9007199254740991
@@ -3424,17 +3428,17 @@ paths:
                       type: string
                       maxLength: 30
                     iban:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 34
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 34
-                        - type: "null"
                     bic:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 11
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 11
-                        - type: "null"
                   required:
                     - accountNumber
                 expected:
@@ -3667,17 +3671,17 @@ paths:
                       type: string
                       maxLength: 30
                     iban:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 34
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 34
-                        - type: "null"
                     bic:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 11
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 11
-                        - type: "null"
                   required:
                     - accountNumber
                 order:
@@ -3691,10 +3695,10 @@ paths:
                       type: string
                       pattern: ^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$
                     payeeBic:
-                      anyOf:
-                        - type: string
-                          pattern: ^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$
-                        - type: "null"
+                      type:
+                        - string
+                        - "null"
+                      pattern: ^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$
                     amount:
                       type: integer
                       minimum: -9007199254740991
@@ -3989,17 +3993,17 @@ paths:
                       type: string
                       maxLength: 30
                     iban:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 34
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 34
-                        - type: "null"
                     bic:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 11
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 11
-                        - type: "null"
                   required:
                     - accountNumber
                 expected:
@@ -4059,10 +4063,10 @@ paths:
                       type: string
                       pattern: ^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$
                     payeeBic:
-                      anyOf:
-                        - type: string
-                          pattern: ^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$
-                        - type: "null"
+                      type:
+                        - string
+                        - "null"
+                      pattern: ^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$
                     amount:
                       type: integer
                       minimum: -9007199254740991
@@ -4358,17 +4362,17 @@ paths:
                       type: string
                       maxLength: 30
                     iban:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 34
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 34
-                        - type: "null"
                     bic:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 11
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 11
-                        - type: "null"
                   required:
                     - accountNumber
                 expected:
@@ -5263,17 +5267,17 @@ paths:
                           type: string
                           maxLength: 30
                         iban:
+                          type:
+                            - string
+                            - "null"
+                          maxLength: 34
                           default: null
-                          anyOf:
-                            - type: string
-                              maxLength: 34
-                            - type: "null"
                         bic:
+                          type:
+                            - string
+                            - "null"
+                          maxLength: 11
                           default: null
-                          anyOf:
-                            - type: string
-                              maxLength: 11
-                            - type: "null"
                         externalId:
                           type: string
                         name:
@@ -5336,174 +5340,174 @@ paths:
                               default: false
                               type: boolean
                             orderRules:
-                              default: null
-                              anyOf:
-                                - type: object
+                              type:
+                                - object
+                                - "null"
+                              properties:
+                                scheduled:
+                                  type:
+                                    - object
+                                    - "null"
                                   properties:
-                                    scheduled:
-                                      anyOf:
-                                        - type: object
-                                          properties:
-                                            minDays:
-                                              type: integer
-                                              minimum: 0
-                                              maximum: 9007199254740991
-                                            maxDays:
-                                              type: integer
-                                              minimum: 0
-                                              maximum: 9007199254740991
-                                          required:
-                                            - minDays
-                                            - maxDays
-                                          additionalProperties: false
-                                        - type: "null"
-                                    scheduledChange:
-                                      anyOf:
-                                        - type: object
-                                          properties:
-                                            minDays:
-                                              type: integer
-                                              minimum: 0
-                                              maximum: 9007199254740991
-                                            maxDays:
-                                              type: integer
-                                              minimum: 0
-                                              maximum: 9007199254740991
-                                          required:
-                                            - minDays
-                                            - maxDays
-                                          additionalProperties: false
-                                        - type: "null"
-                                    standing:
-                                      anyOf:
-                                        - type: object
-                                          properties:
-                                            minDays:
-                                              type: integer
-                                              minimum: 0
-                                              maximum: 9007199254740991
-                                            maxDays:
-                                              type: integer
-                                              minimum: 0
-                                              maximum: 9007199254740991
-                                            months:
-                                              type: array
-                                              items:
-                                                type: integer
-                                                minimum: -9007199254740991
-                                                maximum: 9007199254740991
-                                            monthDays:
-                                              type: array
-                                              items:
-                                                type: integer
-                                                minimum: -9007199254740991
-                                                maximum: 9007199254740991
-                                            weeks:
-                                              type: array
-                                              items:
-                                                type: integer
-                                                minimum: -9007199254740991
-                                                maximum: 9007199254740991
-                                            weekDays:
-                                              type: array
-                                              items:
-                                                type: integer
-                                                minimum: -9007199254740991
-                                                maximum: 9007199254740991
-                                          required:
-                                            - minDays
-                                            - maxDays
-                                            - months
-                                            - monthDays
-                                            - weeks
-                                            - weekDays
-                                          additionalProperties: false
-                                        - type: "null"
-                                    standingChange:
-                                      anyOf:
-                                        - type: object
-                                          properties:
-                                            minDays:
-                                              type: integer
-                                              minimum: 0
-                                              maximum: 9007199254740991
-                                            maxDays:
-                                              type: integer
-                                              minimum: 0
-                                              maximum: 9007199254740991
-                                            months:
-                                              type: array
-                                              items:
-                                                type: integer
-                                                minimum: -9007199254740991
-                                                maximum: 9007199254740991
-                                            monthDays:
-                                              type: array
-                                              items:
-                                                type: integer
-                                                minimum: -9007199254740991
-                                                maximum: 9007199254740991
-                                            weeks:
-                                              type: array
-                                              items:
-                                                type: integer
-                                                minimum: -9007199254740991
-                                                maximum: 9007199254740991
-                                            weekDays:
-                                              type: array
-                                              items:
-                                                type: integer
-                                                minimum: -9007199254740991
-                                                maximum: 9007199254740991
-                                            changeable:
-                                              type: object
-                                              properties:
-                                                payeeAccount:
-                                                  type: boolean
-                                                payeeName:
-                                                  type: boolean
-                                                amount:
-                                                  type: boolean
-                                                remittance:
-                                                  type: boolean
-                                                firstDate:
-                                                  type: boolean
-                                                unit:
-                                                  type: boolean
-                                                every:
-                                                  type: boolean
-                                                executionDay:
-                                                  type: boolean
-                                                lastDate:
-                                                  type: boolean
-                                              required:
-                                                - payeeAccount
-                                                - payeeName
-                                                - amount
-                                                - remittance
-                                                - firstDate
-                                                - unit
-                                                - every
-                                                - executionDay
-                                                - lastDate
-                                              additionalProperties: false
-                                          required:
-                                            - minDays
-                                            - maxDays
-                                            - months
-                                            - monthDays
-                                            - weeks
-                                            - weekDays
-                                            - changeable
-                                          additionalProperties: false
-                                        - type: "null"
+                                    minDays:
+                                      type: integer
+                                      minimum: 0
+                                      maximum: 9007199254740991
+                                    maxDays:
+                                      type: integer
+                                      minimum: 0
+                                      maximum: 9007199254740991
                                   required:
-                                    - scheduled
-                                    - scheduledChange
-                                    - standing
-                                    - standingChange
+                                    - minDays
+                                    - maxDays
                                   additionalProperties: false
-                                - type: "null"
+                                scheduledChange:
+                                  type:
+                                    - object
+                                    - "null"
+                                  properties:
+                                    minDays:
+                                      type: integer
+                                      minimum: 0
+                                      maximum: 9007199254740991
+                                    maxDays:
+                                      type: integer
+                                      minimum: 0
+                                      maximum: 9007199254740991
+                                  required:
+                                    - minDays
+                                    - maxDays
+                                  additionalProperties: false
+                                standing:
+                                  type:
+                                    - object
+                                    - "null"
+                                  properties:
+                                    minDays:
+                                      type: integer
+                                      minimum: 0
+                                      maximum: 9007199254740991
+                                    maxDays:
+                                      type: integer
+                                      minimum: 0
+                                      maximum: 9007199254740991
+                                    months:
+                                      type: array
+                                      items:
+                                        type: integer
+                                        minimum: -9007199254740991
+                                        maximum: 9007199254740991
+                                    monthDays:
+                                      type: array
+                                      items:
+                                        type: integer
+                                        minimum: -9007199254740991
+                                        maximum: 9007199254740991
+                                    weeks:
+                                      type: array
+                                      items:
+                                        type: integer
+                                        minimum: -9007199254740991
+                                        maximum: 9007199254740991
+                                    weekDays:
+                                      type: array
+                                      items:
+                                        type: integer
+                                        minimum: -9007199254740991
+                                        maximum: 9007199254740991
+                                  required:
+                                    - minDays
+                                    - maxDays
+                                    - months
+                                    - monthDays
+                                    - weeks
+                                    - weekDays
+                                  additionalProperties: false
+                                standingChange:
+                                  type:
+                                    - object
+                                    - "null"
+                                  properties:
+                                    minDays:
+                                      type: integer
+                                      minimum: 0
+                                      maximum: 9007199254740991
+                                    maxDays:
+                                      type: integer
+                                      minimum: 0
+                                      maximum: 9007199254740991
+                                    months:
+                                      type: array
+                                      items:
+                                        type: integer
+                                        minimum: -9007199254740991
+                                        maximum: 9007199254740991
+                                    monthDays:
+                                      type: array
+                                      items:
+                                        type: integer
+                                        minimum: -9007199254740991
+                                        maximum: 9007199254740991
+                                    weeks:
+                                      type: array
+                                      items:
+                                        type: integer
+                                        minimum: -9007199254740991
+                                        maximum: 9007199254740991
+                                    weekDays:
+                                      type: array
+                                      items:
+                                        type: integer
+                                        minimum: -9007199254740991
+                                        maximum: 9007199254740991
+                                    changeable:
+                                      type: object
+                                      properties:
+                                        payeeAccount:
+                                          type: boolean
+                                        payeeName:
+                                          type: boolean
+                                        amount:
+                                          type: boolean
+                                        remittance:
+                                          type: boolean
+                                        firstDate:
+                                          type: boolean
+                                        unit:
+                                          type: boolean
+                                        every:
+                                          type: boolean
+                                        executionDay:
+                                          type: boolean
+                                        lastDate:
+                                          type: boolean
+                                      required:
+                                        - payeeAccount
+                                        - payeeName
+                                        - amount
+                                        - remittance
+                                        - firstDate
+                                        - unit
+                                        - every
+                                        - executionDay
+                                        - lastDate
+                                      additionalProperties: false
+                                  required:
+                                    - minDays
+                                    - maxDays
+                                    - months
+                                    - monthDays
+                                    - weeks
+                                    - weekDays
+                                    - changeable
+                                  additionalProperties: false
+                              required:
+                                - scheduled
+                                - scheduledChange
+                                - standing
+                                - standingChange
+                              additionalProperties: false
+                              default: null
                             restatesBookings:
                               default: false
                               type: boolean
@@ -5763,17 +5767,17 @@ paths:
                                   type: string
                                   maxLength: 30
                                 iban:
+                                  type:
+                                    - string
+                                    - "null"
+                                  maxLength: 34
                                   default: null
-                                  anyOf:
-                                    - type: string
-                                      maxLength: 34
-                                    - type: "null"
                                 bic:
+                                  type:
+                                    - string
+                                    - "null"
+                                  maxLength: 11
                                   default: null
-                                  anyOf:
-                                    - type: string
-                                      maxLength: 11
-                                    - type: "null"
                                 externalId:
                                   type: string
                                 name:
@@ -5836,174 +5840,174 @@ paths:
                                       default: false
                                       type: boolean
                                     orderRules:
-                                      default: null
-                                      anyOf:
-                                        - type: object
+                                      type:
+                                        - object
+                                        - "null"
+                                      properties:
+                                        scheduled:
+                                          type:
+                                            - object
+                                            - "null"
                                           properties:
-                                            scheduled:
-                                              anyOf:
-                                                - type: object
-                                                  properties:
-                                                    minDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                    maxDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                  required:
-                                                    - minDays
-                                                    - maxDays
-                                                  additionalProperties: false
-                                                - type: "null"
-                                            scheduledChange:
-                                              anyOf:
-                                                - type: object
-                                                  properties:
-                                                    minDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                    maxDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                  required:
-                                                    - minDays
-                                                    - maxDays
-                                                  additionalProperties: false
-                                                - type: "null"
-                                            standing:
-                                              anyOf:
-                                                - type: object
-                                                  properties:
-                                                    minDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                    maxDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                    months:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                    monthDays:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                    weeks:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                    weekDays:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                  required:
-                                                    - minDays
-                                                    - maxDays
-                                                    - months
-                                                    - monthDays
-                                                    - weeks
-                                                    - weekDays
-                                                  additionalProperties: false
-                                                - type: "null"
-                                            standingChange:
-                                              anyOf:
-                                                - type: object
-                                                  properties:
-                                                    minDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                    maxDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                    months:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                    monthDays:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                    weeks:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                    weekDays:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                    changeable:
-                                                      type: object
-                                                      properties:
-                                                        payeeAccount:
-                                                          type: boolean
-                                                        payeeName:
-                                                          type: boolean
-                                                        amount:
-                                                          type: boolean
-                                                        remittance:
-                                                          type: boolean
-                                                        firstDate:
-                                                          type: boolean
-                                                        unit:
-                                                          type: boolean
-                                                        every:
-                                                          type: boolean
-                                                        executionDay:
-                                                          type: boolean
-                                                        lastDate:
-                                                          type: boolean
-                                                      required:
-                                                        - payeeAccount
-                                                        - payeeName
-                                                        - amount
-                                                        - remittance
-                                                        - firstDate
-                                                        - unit
-                                                        - every
-                                                        - executionDay
-                                                        - lastDate
-                                                      additionalProperties: false
-                                                  required:
-                                                    - minDays
-                                                    - maxDays
-                                                    - months
-                                                    - monthDays
-                                                    - weeks
-                                                    - weekDays
-                                                    - changeable
-                                                  additionalProperties: false
-                                                - type: "null"
+                                            minDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            maxDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
                                           required:
-                                            - scheduled
-                                            - scheduledChange
-                                            - standing
-                                            - standingChange
+                                            - minDays
+                                            - maxDays
                                           additionalProperties: false
-                                        - type: "null"
+                                        scheduledChange:
+                                          type:
+                                            - object
+                                            - "null"
+                                          properties:
+                                            minDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            maxDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                          required:
+                                            - minDays
+                                            - maxDays
+                                          additionalProperties: false
+                                        standing:
+                                          type:
+                                            - object
+                                            - "null"
+                                          properties:
+                                            minDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            maxDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            months:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                            monthDays:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                            weeks:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                            weekDays:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                          required:
+                                            - minDays
+                                            - maxDays
+                                            - months
+                                            - monthDays
+                                            - weeks
+                                            - weekDays
+                                          additionalProperties: false
+                                        standingChange:
+                                          type:
+                                            - object
+                                            - "null"
+                                          properties:
+                                            minDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            maxDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            months:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                            monthDays:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                            weeks:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                            weekDays:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                            changeable:
+                                              type: object
+                                              properties:
+                                                payeeAccount:
+                                                  type: boolean
+                                                payeeName:
+                                                  type: boolean
+                                                amount:
+                                                  type: boolean
+                                                remittance:
+                                                  type: boolean
+                                                firstDate:
+                                                  type: boolean
+                                                unit:
+                                                  type: boolean
+                                                every:
+                                                  type: boolean
+                                                executionDay:
+                                                  type: boolean
+                                                lastDate:
+                                                  type: boolean
+                                              required:
+                                                - payeeAccount
+                                                - payeeName
+                                                - amount
+                                                - remittance
+                                                - firstDate
+                                                - unit
+                                                - every
+                                                - executionDay
+                                                - lastDate
+                                              additionalProperties: false
+                                          required:
+                                            - minDays
+                                            - maxDays
+                                            - months
+                                            - monthDays
+                                            - weeks
+                                            - weekDays
+                                            - changeable
+                                          additionalProperties: false
+                                      required:
+                                        - scheduled
+                                        - scheduledChange
+                                        - standing
+                                        - standingChange
+                                      additionalProperties: false
+                                      default: null
                                     restatesBookings:
                                       default: false
                                       type: boolean
@@ -6266,17 +6270,17 @@ paths:
                         type: string
                         maxLength: 30
                       iban:
+                        type:
+                          - string
+                          - "null"
+                        maxLength: 34
                         default: null
-                        anyOf:
-                          - type: string
-                            maxLength: 34
-                          - type: "null"
                       bic:
+                        type:
+                          - string
+                          - "null"
+                        maxLength: 11
                         default: null
-                        anyOf:
-                          - type: string
-                            maxLength: 11
-                          - type: "null"
                     required:
                       - accountNumber
               required:
@@ -6316,23 +6320,23 @@ paths:
                                     - string
                                     - "null"
                                 pending:
-                                  anyOf:
-                                    - type: integer
-                                      minimum: -9007199254740991
-                                      maximum: 9007199254740991
-                                    - type: "null"
+                                  type:
+                                    - integer
+                                    - "null"
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
                                 available:
-                                  anyOf:
-                                    - type: integer
-                                      minimum: -9007199254740991
-                                      maximum: 9007199254740991
-                                    - type: "null"
+                                  type:
+                                    - integer
+                                    - "null"
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
                                 creditLine:
-                                  anyOf:
-                                    - type: integer
-                                      minimum: -9007199254740991
-                                      maximum: 9007199254740991
-                                    - type: "null"
+                                  type:
+                                    - integer
+                                    - "null"
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
                               required:
                                 - externalId
                                 - booked
@@ -6485,17 +6489,17 @@ paths:
                       type: string
                       maxLength: 30
                     iban:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 34
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 34
-                        - type: "null"
                     bic:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 11
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 11
-                        - type: "null"
                   required:
                     - accountNumber
                 from:
@@ -6592,83 +6596,85 @@ paths:
                                   default: ""
                                   type: string
                                 replaces:
+                                  type:
+                                    - object
+                                    - "null"
+                                  properties:
+                                    counterpartyIban:
+                                      type:
+                                        - string
+                                        - "null"
+                                    remittance:
+                                      type: string
+                                    endToEndId:
+                                      type:
+                                        - string
+                                        - "null"
+                                  required:
+                                    - counterpartyIban
+                                    - remittance
+                                    - endToEndId
+                                  additionalProperties: false
                                   default: null
-                                  anyOf:
-                                    - type: object
-                                      properties:
-                                        counterpartyIban:
-                                          type:
-                                            - string
-                                            - "null"
-                                        remittance:
-                                          type: string
-                                        endToEndId:
-                                          type:
-                                            - string
-                                            - "null"
-                                      required:
-                                        - counterpartyIban
-                                        - remittance
-                                        - endToEndId
-                                      additionalProperties: false
-                                    - type: "null"
                                 transfer:
+                                  type:
+                                    - string
+                                    - "null"
                                   default: null
-                                  anyOf:
-                                    - type: string
-                                      enum:
-                                        - repayment
-                                        - credit
-                                        - payout
-                                        - refund
-                                    - type: "null"
+                                  enum:
+                                    - repayment
+                                    - credit
+                                    - payout
+                                    - refund
+                                    - null
                                 declined:
+                                  type:
+                                    - string
+                                    - "null"
                                   default: null
-                                  anyOf:
-                                    - type: string
-                                      enum:
-                                        - rejected
-                                        - cancelled
-                                    - type: "null"
+                                  enum:
+                                    - rejected
+                                    - cancelled
+                                    - null
                                 refund:
                                   default: false
                                   type: boolean
                                 voided:
+                                  type:
+                                    - object
+                                    - "null"
+                                  properties:
+                                    date:
+                                      type: string
+                                    status:
+                                      type: string
+                                      enum:
+                                        - rejected
+                                        - cancelled
+                                  required:
+                                    - date
+                                    - status
+                                  additionalProperties: false
                                   default: null
-                                  anyOf:
-                                    - type: object
-                                      properties:
-                                        date:
-                                          type: string
-                                        status:
-                                          type: string
-                                          enum:
-                                            - rejected
-                                            - cancelled
-                                      required:
-                                        - date
-                                        - status
-                                      additionalProperties: false
-                                    - type: "null"
                                 raw:
+                                  type:
+                                    - object
+                                    - "null"
+                                  properties:
+                                    format:
+                                      type: string
+                                      enum:
+                                        - enablebanking
+                                        - mt940
+                                        - camt
+                                        - kku
+                                        - vwbank
+                                    data: {}
+                                  required:
+                                    - format
+                                    - data
+                                  additionalProperties: false
                                   default: null
-                                  anyOf:
-                                    - type: object
-                                      properties:
-                                        format:
-                                          type: string
-                                          enum:
-                                            - enablebanking
-                                            - mt940
-                                            - camt
-                                            - kku
-                                            - vwbank
-                                        data: {}
-                                      required:
-                                        - format
-                                        - data
-                                      additionalProperties: false
-                                    - type: "null"
                               required:
                                 - bookingDate
                                 - valueDate
@@ -6846,17 +6852,17 @@ paths:
                                   type: string
                                   maxLength: 30
                                 iban:
+                                  type:
+                                    - string
+                                    - "null"
+                                  maxLength: 34
                                   default: null
-                                  anyOf:
-                                    - type: string
-                                      maxLength: 34
-                                    - type: "null"
                                 bic:
+                                  type:
+                                    - string
+                                    - "null"
+                                  maxLength: 11
                                   default: null
-                                  anyOf:
-                                    - type: string
-                                      maxLength: 11
-                                    - type: "null"
                                 externalId:
                                   type: string
                                 name:
@@ -6919,174 +6925,174 @@ paths:
                                       default: false
                                       type: boolean
                                     orderRules:
-                                      default: null
-                                      anyOf:
-                                        - type: object
+                                      type:
+                                        - object
+                                        - "null"
+                                      properties:
+                                        scheduled:
+                                          type:
+                                            - object
+                                            - "null"
                                           properties:
-                                            scheduled:
-                                              anyOf:
-                                                - type: object
-                                                  properties:
-                                                    minDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                    maxDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                  required:
-                                                    - minDays
-                                                    - maxDays
-                                                  additionalProperties: false
-                                                - type: "null"
-                                            scheduledChange:
-                                              anyOf:
-                                                - type: object
-                                                  properties:
-                                                    minDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                    maxDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                  required:
-                                                    - minDays
-                                                    - maxDays
-                                                  additionalProperties: false
-                                                - type: "null"
-                                            standing:
-                                              anyOf:
-                                                - type: object
-                                                  properties:
-                                                    minDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                    maxDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                    months:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                    monthDays:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                    weeks:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                    weekDays:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                  required:
-                                                    - minDays
-                                                    - maxDays
-                                                    - months
-                                                    - monthDays
-                                                    - weeks
-                                                    - weekDays
-                                                  additionalProperties: false
-                                                - type: "null"
-                                            standingChange:
-                                              anyOf:
-                                                - type: object
-                                                  properties:
-                                                    minDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                    maxDays:
-                                                      type: integer
-                                                      minimum: 0
-                                                      maximum: 9007199254740991
-                                                    months:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                    monthDays:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                    weeks:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                    weekDays:
-                                                      type: array
-                                                      items:
-                                                        type: integer
-                                                        minimum: -9007199254740991
-                                                        maximum: 9007199254740991
-                                                    changeable:
-                                                      type: object
-                                                      properties:
-                                                        payeeAccount:
-                                                          type: boolean
-                                                        payeeName:
-                                                          type: boolean
-                                                        amount:
-                                                          type: boolean
-                                                        remittance:
-                                                          type: boolean
-                                                        firstDate:
-                                                          type: boolean
-                                                        unit:
-                                                          type: boolean
-                                                        every:
-                                                          type: boolean
-                                                        executionDay:
-                                                          type: boolean
-                                                        lastDate:
-                                                          type: boolean
-                                                      required:
-                                                        - payeeAccount
-                                                        - payeeName
-                                                        - amount
-                                                        - remittance
-                                                        - firstDate
-                                                        - unit
-                                                        - every
-                                                        - executionDay
-                                                        - lastDate
-                                                      additionalProperties: false
-                                                  required:
-                                                    - minDays
-                                                    - maxDays
-                                                    - months
-                                                    - monthDays
-                                                    - weeks
-                                                    - weekDays
-                                                    - changeable
-                                                  additionalProperties: false
-                                                - type: "null"
+                                            minDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            maxDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
                                           required:
-                                            - scheduled
-                                            - scheduledChange
-                                            - standing
-                                            - standingChange
+                                            - minDays
+                                            - maxDays
                                           additionalProperties: false
-                                        - type: "null"
+                                        scheduledChange:
+                                          type:
+                                            - object
+                                            - "null"
+                                          properties:
+                                            minDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            maxDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                          required:
+                                            - minDays
+                                            - maxDays
+                                          additionalProperties: false
+                                        standing:
+                                          type:
+                                            - object
+                                            - "null"
+                                          properties:
+                                            minDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            maxDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            months:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                            monthDays:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                            weeks:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                            weekDays:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                          required:
+                                            - minDays
+                                            - maxDays
+                                            - months
+                                            - monthDays
+                                            - weeks
+                                            - weekDays
+                                          additionalProperties: false
+                                        standingChange:
+                                          type:
+                                            - object
+                                            - "null"
+                                          properties:
+                                            minDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            maxDays:
+                                              type: integer
+                                              minimum: 0
+                                              maximum: 9007199254740991
+                                            months:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                            monthDays:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                            weeks:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                            weekDays:
+                                              type: array
+                                              items:
+                                                type: integer
+                                                minimum: -9007199254740991
+                                                maximum: 9007199254740991
+                                            changeable:
+                                              type: object
+                                              properties:
+                                                payeeAccount:
+                                                  type: boolean
+                                                payeeName:
+                                                  type: boolean
+                                                amount:
+                                                  type: boolean
+                                                remittance:
+                                                  type: boolean
+                                                firstDate:
+                                                  type: boolean
+                                                unit:
+                                                  type: boolean
+                                                every:
+                                                  type: boolean
+                                                executionDay:
+                                                  type: boolean
+                                                lastDate:
+                                                  type: boolean
+                                              required:
+                                                - payeeAccount
+                                                - payeeName
+                                                - amount
+                                                - remittance
+                                                - firstDate
+                                                - unit
+                                                - every
+                                                - executionDay
+                                                - lastDate
+                                              additionalProperties: false
+                                          required:
+                                            - minDays
+                                            - maxDays
+                                            - months
+                                            - monthDays
+                                            - weeks
+                                            - weekDays
+                                            - changeable
+                                          additionalProperties: false
+                                      required:
+                                        - scheduled
+                                        - scheduledChange
+                                        - standing
+                                        - standingChange
+                                      additionalProperties: false
+                                      default: null
                                     restatesBookings:
                                       default: false
                                       type: boolean
@@ -7329,17 +7335,17 @@ paths:
                         type: string
                         maxLength: 30
                       iban:
+                        type:
+                          - string
+                          - "null"
+                        maxLength: 34
                         default: null
-                        anyOf:
-                          - type: string
-                            maxLength: 34
-                          - type: "null"
                       bic:
+                        type:
+                          - string
+                          - "null"
+                        maxLength: 11
                         default: null
-                        anyOf:
-                          - type: string
-                            maxLength: 11
-                          - type: "null"
                     required:
                       - accountNumber
               required:
@@ -7379,23 +7385,23 @@ paths:
                                     - string
                                     - "null"
                                 pending:
-                                  anyOf:
-                                    - type: integer
-                                      minimum: -9007199254740991
-                                      maximum: 9007199254740991
-                                    - type: "null"
+                                  type:
+                                    - integer
+                                    - "null"
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
                                 available:
-                                  anyOf:
-                                    - type: integer
-                                      minimum: -9007199254740991
-                                      maximum: 9007199254740991
-                                    - type: "null"
+                                  type:
+                                    - integer
+                                    - "null"
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
                                 creditLine:
-                                  anyOf:
-                                    - type: integer
-                                      minimum: -9007199254740991
-                                      maximum: 9007199254740991
-                                    - type: "null"
+                                  type:
+                                    - integer
+                                    - "null"
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
                               required:
                                 - externalId
                                 - booked
@@ -7528,17 +7534,17 @@ paths:
                       type: string
                       maxLength: 30
                     iban:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 34
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 34
-                        - type: "null"
                     bic:
+                      type:
+                        - string
+                        - "null"
+                      maxLength: 11
                       default: null
-                      anyOf:
-                        - type: string
-                          maxLength: 11
-                        - type: "null"
                   required:
                     - accountNumber
                 from:
@@ -7637,83 +7643,85 @@ paths:
                                   default: ""
                                   type: string
                                 replaces:
+                                  type:
+                                    - object
+                                    - "null"
+                                  properties:
+                                    counterpartyIban:
+                                      type:
+                                        - string
+                                        - "null"
+                                    remittance:
+                                      type: string
+                                    endToEndId:
+                                      type:
+                                        - string
+                                        - "null"
+                                  required:
+                                    - counterpartyIban
+                                    - remittance
+                                    - endToEndId
+                                  additionalProperties: false
                                   default: null
-                                  anyOf:
-                                    - type: object
-                                      properties:
-                                        counterpartyIban:
-                                          type:
-                                            - string
-                                            - "null"
-                                        remittance:
-                                          type: string
-                                        endToEndId:
-                                          type:
-                                            - string
-                                            - "null"
-                                      required:
-                                        - counterpartyIban
-                                        - remittance
-                                        - endToEndId
-                                      additionalProperties: false
-                                    - type: "null"
                                 transfer:
+                                  type:
+                                    - string
+                                    - "null"
                                   default: null
-                                  anyOf:
-                                    - type: string
-                                      enum:
-                                        - repayment
-                                        - credit
-                                        - payout
-                                        - refund
-                                    - type: "null"
+                                  enum:
+                                    - repayment
+                                    - credit
+                                    - payout
+                                    - refund
+                                    - null
                                 declined:
+                                  type:
+                                    - string
+                                    - "null"
                                   default: null
-                                  anyOf:
-                                    - type: string
-                                      enum:
-                                        - rejected
-                                        - cancelled
-                                    - type: "null"
+                                  enum:
+                                    - rejected
+                                    - cancelled
+                                    - null
                                 refund:
                                   default: false
                                   type: boolean
                                 voided:
+                                  type:
+                                    - object
+                                    - "null"
+                                  properties:
+                                    date:
+                                      type: string
+                                    status:
+                                      type: string
+                                      enum:
+                                        - rejected
+                                        - cancelled
+                                  required:
+                                    - date
+                                    - status
+                                  additionalProperties: false
                                   default: null
-                                  anyOf:
-                                    - type: object
-                                      properties:
-                                        date:
-                                          type: string
-                                        status:
-                                          type: string
-                                          enum:
-                                            - rejected
-                                            - cancelled
-                                      required:
-                                        - date
-                                        - status
-                                      additionalProperties: false
-                                    - type: "null"
                                 raw:
+                                  type:
+                                    - object
+                                    - "null"
+                                  properties:
+                                    format:
+                                      type: string
+                                      enum:
+                                        - enablebanking
+                                        - mt940
+                                        - camt
+                                        - kku
+                                        - vwbank
+                                    data: {}
+                                  required:
+                                    - format
+                                    - data
+                                  additionalProperties: false
                                   default: null
-                                  anyOf:
-                                    - type: object
-                                      properties:
-                                        format:
-                                          type: string
-                                          enum:
-                                            - enablebanking
-                                            - mt940
-                                            - camt
-                                            - kku
-                                            - vwbank
-                                        data: {}
-                                      required:
-                                        - format
-                                        - data
-                                      additionalProperties: false
-                                    - type: "null"
                               required:
                                 - bookingDate
                                 - valueDate
