@@ -78,7 +78,7 @@ describe("signing in with a passkey", () => {
         });
         await renderApp("/");
         await userEvent.click(await screen.findByRole("button", { name: "Mit Passkey anmelden" }));
-        expect(await screen.findByText(/keine PRF-Erweiterung/)).toBeTruthy();
+        expect(await screen.findByText(/keine PRF-Erweiterung\).*Wähle einen Passkey, der unter Einstellungen/)).toBeTruthy();
         expect(api.callsOf("passkeyLogin")).toHaveLength(0);
     });
 
@@ -166,7 +166,7 @@ describe("the own passkeys in the profile", () => {
         await userEvent.type(within(dialog).getByLabelText("Dein Passwort"), "geheim");
         await userEvent.type(within(dialog).getByLabelText("Dein Code aus der Authenticator-App"), "123456");
         await userEvent.click(within(dialog).getByRole("button", { name: "Passkey anlegen" }));
-        expect(await within(dialog).findByText(/keine PRF-Erweiterung/)).toBeTruthy();
+        expect(await within(dialog).findByText(/keine PRF-Erweiterung\).*Sicherheitsschlüssel an\..*Lösche ihn dort/)).toBeTruthy();
         expect(api.callsOf("addPasskey")).toHaveLength(0);
     });
 

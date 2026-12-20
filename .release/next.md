@@ -31,8 +31,10 @@ Nothing inside an HTML comment is published.
   einen Passkey an, etwa mit Face ID, Touch ID, Windows Hello, einem Passwort-Manager oder einem
   Sicherheitsschlüssel. Er ersetzt beim Anmelden Passwort und Code und entsperrt auch einen gesperrten
   Server. Der Passkey muss die Erweiterung PRF beherrschen: Aus ihr leitet MBM einen eigenen Schlüssel für
-  deine Daten ab, wie aus dem Passwort. Auch Bestätigungen, etwa für Überweisungen, ein Geräte-Token oder
-  einen neuen Benutzer, gehen mit dem Passkey statt Passwort oder Code. Lege am besten zwei an. Passkeys
+  deine Daten ab, wie aus dem Passwort. Nicht jeder Passwort-Manager kann das. Dann sagt MBM es gleich beim
+  Anlegen, und du legst den Passkey etwa im Browser, im Schlüsselbund oder auf dem Smartphone an. Auch
+  Bestätigungen, etwa für Überweisungen, ein Geräte-Token oder einen neuen Benutzer, gehen mit dem Passkey
+  statt Passwort oder Code. Lege am besten zwei an. Passkeys
   brauchen HTTPS (oder `localhost`). Setzt jemand anderes dein Passwort oder deinen Authenticator zurück
   oder nutzt du den Wiederherstellungsschlüssel, entfernt MBM deine Passkeys.
 - **Passwort nur aus dem Heimnetz:** Mit `passwordNetworks` (bzw. `MBM_PASSWORD_NETWORKS`) nennst du

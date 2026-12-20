@@ -9,3 +9,5 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
+
+- Passkeys: ausführlicherer Fehlertext ohne PRF (Hinweis auf Passwort-Manager, wo stattdessen anlegen, angelegten löschen); in operations.md bei Passkeys erwähnen, dass nicht jeder Passwort-Manager PRF kann (kein Bild)
