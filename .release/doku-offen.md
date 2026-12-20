@@ -14,5 +14,6 @@ whether fixtures.ts or the diagrams need it. Example:
 - iOS-App: Karte „Kontogruppen“ zweizeilig (Name oben, darunter Anzahl Konten und Saldo), Untergruppen kleiner und höchstens zwei Stufen eingerückt (Bild ios-uebersicht)
 - iOS-App: Übersichtskarten mit den Einstellungen aus dem Web-Client (mehrere Konten und Gruppen, Titel aus der Auswahl, Kontogruppen-Filter, Termine mit Untergruppen), Saldokarte mit Prognose und Legende (guide/ios-app.md, Bild ios-uebersicht)
 - iOS-App: Umsatz- und Kontozeile mit Betrag bzw. Saldo in eigener letzter Zeile, Name und Verwendungszweck in voller Breite, Kontoname links neben dem Betrag (Bilder ios-umsaetze, ios-konten, ios-uebersicht falls Umsätze sichtbar)
-- iOS-App: Tab „Umsätze“ entfällt, alle Umsätze über Konten → Alle Konten; Zahl der ungelesenen Umsätze jetzt am Tab „Konten“ (guide/ios-app.md, Tabelle der Tabs; Bild ios-umsaetze über Konten aufnehmen, clients/apple/README.md)
+- iOS-App: Tab „Umsätze“ entfällt, Umsätze nur noch je Konto oder Gruppe über den Tab „Konten“; Zahl der ungelesenen Umsätze jetzt am Tab „Konten“ (guide/ios-app.md, Tabelle der Tabs; Bild ios-umsaetze über Konten aufnehmen, clients/apple/README.md)
+- iOS-App: Kontenliste ohne „Alle Konten“; jede Gruppe ein eigener Abschnitt mit Pfad („Privat › Alltag“) und Saldo, Konten ohne Einrückung (guide/ios-app.md, Bild ios-konten)
 - iOS-App: Schalter „Mit Face ID entsperren“ (Gerät, Anmelden, Sperrseite), Passwort im Schlüsselbund nur mit Face ID; Sperrseite mit Knopf „Mit Face ID entsperren“ (guide/ios-app.md, Abschnitt Sperren und Sicherheit)
