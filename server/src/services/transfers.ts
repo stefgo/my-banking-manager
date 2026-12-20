@@ -13,7 +13,8 @@
 //
 // Nothing is ever sent twice on its own: when it is unclear whether the bank executed a transfer,
 // it ends as "unknown" and the user checks the bookings. A fetch that brings the booking (found by
-// the end-to-end ID) turns "unknown" into "executed".
+// the end-to-end ID) turns "unknown" into "executed". An executed transfer fetches its account
+// again right away, if the login is one that "Alle abrufen" takes along.
 //
 // Orders run the same way: a scheduled transfer (execution "date") or a standing order
 // ("standing") that is created, changed or deleted (`action`). Afterwards the orders of the
@@ -684,6 +685,7 @@ export class TransferManager {
         }
         // The bank is the source: its list of orders shows what happened
         if (run.execution !== "now" && (final.status === "executed" || final.status === "unknown" || orderChanged)) this.fetchOrdersAfter(run, run.execution);
+        if (run.execution === "now" && final.status === "executed") this.fetchAccountAfter(run);
         run.key.fill(0);
         run.pin = undefined;
         this.deps.notify.changed("transfers", "payees", "activity", "orders");
@@ -699,6 +701,20 @@ export class TransferManager {
             this.deps.sync.start(db, { id: run.userId, name: run.userName }, run.key, { accountId: run.accountId, ordersOnly: true, ...(run.pin ? { pins: { [String(run.connectionId)]: run.pin } } : {}) });
         } catch {
             // the list shows the old state until the next fetch; the result says what the bank answered
+        }
+    }
+
+    /**
+     * Fetches the account again after an executed transfer, for its new balance and booking; only
+     * for a login that "Alle abrufen" takes along: one left out of it may want an approval each time.
+     */
+    private fetchAccountAfter(run: Run): void {
+        try {
+            const db = this.deps.vault.database;
+            if (bank.loginById(db, run.loginId).in_fetch_all !== 1) return;
+            this.deps.sync.start(db, { id: run.userId, name: run.userName }, run.key, { accountId: run.accountId, ...(run.pin ? { pins: { [String(run.connectionId)]: run.pin } } : {}) });
+        } catch {
+            // the account shows the old state until the next fetch
         }
     }
 

@@ -152,6 +152,32 @@ describe("transfers", () => {
         expect(activity.body.map((a) => a.action)).toEqual(expect.arrayContaining(["transfer_submitted", "transfer_executed"]));
     });
 
+    it("fetches the account after an executed transfer, unless the login stays out of \"Alle abrufen\"", async () => {
+        const { giro } = await setUpAccess();
+        const { body: [conn] } = await api<{ id: number }[]>("GET", "/api/bank-connections");
+        fc.on("transfer", () => DONE);
+        fc.on("balances", () => ({ status: "done", data: { balances: [] }, state: "S2" }));
+        fc.on("transactions", () => ({ status: "done", data: { transactions: [] }, state: "S3" }));
+        type Run = { status: string; accountIds: number[]; ordersOnly: boolean };
+        const runs = async () => (await api<Run[]>("GET", "/api/sync")).body;
+        const settled = async () => {
+            for (let i = 0; i < 300 && (await runs()).some((r) => r.status === "running"); i++) await sleep(10);
+        };
+
+        const first = await api<T>("POST", "/api/transfers", request(giro));
+        await waitFor(first.body.id, (x) => x.status === "executed");
+        await settled();
+        expect(await runs()).toMatchObject([{ status: "done", accountIds: [giro], ordersOnly: false }]);
+        expect(calls("transactions").map((c) => (c.body.account as { iban: string }).iban)).toEqual([GIRO.iban]);
+
+        await api("PUT", `/api/bank-connections/${conn!.id}/login/fetch-all`, { inFetchAll: false });
+        const second = await api<T>("POST", "/api/transfers", request(giro));
+        await waitFor(second.body.id, (x) => x.status === "executed");
+        await sleep(50);
+        expect(await runs()).toHaveLength(1);
+        expect(calls("transactions")).toHaveLength(1);
+    });
+
     it("waits for the confirmation of a differing name, then goes on to the approval", async () => {
         const { giro } = await setUpAccess();
         fc.on("transfer", () => ({ status: "confirm", operationId: "00000000-0000-4000-8000-000000000002", vop: CLOSE }));

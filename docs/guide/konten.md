@@ -43,7 +43,8 @@ dazu **Eigene Anmeldung entfernen** und **Bankzugang entfernen**. Jedes Konto ha
 Mit **Bei „Alle abrufen“ mitnehmen** im Menü „…“ nimmst du einen Bankzugang für deine Anmeldung aus
 dem Knopf **Alle abrufen** unten links heraus, etwa einen, der bei jedem Abruf eine Freigabe
 verlangt. Deine Anmeldung zeigt dann „nicht bei ‚Alle abrufen‘“. Über das Abruf-Symbol des
-Bankzugangs, eine Kontogruppe oder ein einzelnes Konto rufst du ihn weiter ab. Ist keiner deiner
+Bankzugangs, eine Kontogruppe oder ein einzelnes Konto rufst du ihn weiter ab. Nach einer
+ausgeführten [Überweisung](ueberweisen.md) ruft MBM das Konto eines solchen Zugangs nicht von selbst ab. Ist keiner deiner
 Bankzugänge mehr dabei, verschwindet der Knopf. Ein Knopf erscheint nur, wenn etwas zu tun ist, etwa „Anmeldung hinzufügen“ oder „Freigabe
 erneuern“.
 
