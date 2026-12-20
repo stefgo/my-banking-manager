@@ -208,17 +208,8 @@ private struct BalanceCard: View {
                         }
                     }
                 }
-                if let forecast {
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 4) {
-                            Text(forecast.lowestLabel)
-                            Text(session.amountsHidden ? Money.hiddenText : forecast.lowestAmount).monospacedDigit()
-                        }
-                        if let stale = forecast.stale {
-                            Text("Letzter Abruf am \(Day.short(stale))").foregroundStyle(.secondary)
-                        }
-                    }
-                    .font(.footnote)
+                if let stale = forecast?.stale {
+                    Text("Letzter Abruf am \(Day.short(stale))").font(.footnote).foregroundStyle(.secondary)
                 }
             }
         }

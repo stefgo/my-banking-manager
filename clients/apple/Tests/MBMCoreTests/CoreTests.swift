@@ -13,10 +13,6 @@ struct FormattingTests {
         #expect(Money.short(-123_456) == "−1.235 €")
         #expect(Money.short(-40) == "0 €")
         #expect(Money.short(250_000_00) == "250.000 €")
-        #expect(Money.roughly(87_449) == "870 €")
-        #expect(Money.roughly(9_950) == "100 €")
-        #expect(Money.roughly(-9_949) == "−99 €")
-        #expect(Money.roughly(-87_500) == "−870 €")
     }
 
     @Test func days() throws {
@@ -29,8 +25,6 @@ struct FormattingTests {
         #expect(Day.monthStart("2026-12-20") == "2026-12-01")
         #expect(Day.short("2026-12-20") == "20.12.2026")
         #expect(Day.axis(try #require(Day.date("2026-10-25"))) == "25. Okt.")
-        #expect(Day.shortDay("2027-01-05", today: "2027-01-02") == "05.01.")
-        #expect(Day.shortDay("2027-01-05", today: "2026-12-20") == "05.01.2027")
     }
 
     @Test func iban() {
@@ -196,17 +190,8 @@ struct TreeTests {
 struct ForecastTests {
     let start = Forecast.Point(date: "2026-12-20", balance: 500_00)
 
-    @Test func lowest() {
-        let today = Forecast(start: start, points: [.init(date: "2026-12-21", balance: 600_00)], lowest: start, asOf: nil, withoutRest: false)
-        #expect(today.lowestLabel == "Tiefster Stand heute,")
-        #expect(today.lowestAmount == "500,00 €")
-        let later = Forecast(start: start, points: [], lowest: .init(date: "2027-01-05", balance: 87_449), asOf: nil, withoutRest: false)
-        #expect(later.lowestLabel == "Tiefster Stand am 05.01.2027 ca.")
-        #expect(later.lowestAmount == "870 €")
-    }
-
     @Test func staleAndContinued() {
-        let forecast = { (asOf: String?) in Forecast(start: start, points: [.init(date: "2026-12-21", balance: 1)], lowest: start, asOf: asOf, withoutRest: false) }
+        let forecast = { (asOf: String?) in Forecast(start: start, points: [.init(date: "2026-12-21", balance: 1)], asOf: asOf, withoutRest: false) }
         #expect(forecast("2026-12-17").stale == nil)
         #expect(forecast("2026-12-16").stale == "2026-12-16")
         #expect(forecast(nil).stale == nil)

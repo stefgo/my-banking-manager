@@ -138,7 +138,6 @@ public final class MBMService: Sendable {
         return Forecast(
             start: .init(date: f.start.date, balance: f.start.balance),
             points: f.points.map { .init(date: $0.date, balance: $0.balance) },
-            lowest: .init(date: f.lowest.date, balance: f.lowest.balance),
             asOf: f.asOf,
             // A rest that is zero is one, too: then no account is missing
             withoutRest: !f.rest.missing.isEmpty && f.rest.mean == 0 && f.rest.perDay == 0
