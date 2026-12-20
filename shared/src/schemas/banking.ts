@@ -35,12 +35,21 @@ export const Info = z.object({
 });
 export type Info = z.infer<typeof Info>;
 
-/** A dated entry of an account or a group: "Zinsbindung endet – 30.06.2027 – 1.250,00 €". */
-export const InfoDate = z.object({
-    key: z.string().trim().min(1, "Bitte eine Bezeichnung eingeben").max(INFO_LIMITS.key, `Bezeichnung: höchstens ${INFO_LIMITS.key} Zeichen`),
-    date: IsoDate,
-    amount: Cents.nullable().describe("Optional amount in cents, signed"),
-});
+/**
+ * A dated entry of an account or a group: "Zinsbindung endet – 30.06.2027 – 1.250,00 €", or with the
+ * current balance of the account or group in place of a fixed amount.
+ */
+export const InfoDate = z
+    .object({
+        key: z.string().trim().min(1, "Bitte eine Bezeichnung eingeben").max(INFO_LIMITS.key, `Bezeichnung: höchstens ${INFO_LIMITS.key} Zeichen`),
+        date: IsoDate,
+        amount: Cents.nullable().describe("Optional fixed amount in cents, signed; null with `balance`"),
+        balance: z
+            .boolean()
+            .default(false)
+            .describe("Shows the current balance of the account or group (that of its open accounts, subgroups included) in place of a fixed amount"),
+    })
+    .refine((d) => !d.balance || d.amount === null, { message: "Saldo oder Betrag, nicht beides", path: ["amount"] });
 export type InfoDate = z.infer<typeof InfoDate>;
 
 /** Own information of accounts and groups: that of categories plus dates. */

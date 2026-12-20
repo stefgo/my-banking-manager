@@ -12,3 +12,4 @@ whether fixtures.ts or the diagrams need it. Example:
 
 - Passkeys: ausführlicherer Fehlertext ohne PRF (Hinweis auf Passwort-Manager, wo stattdessen anlegen, angelegten löschen); in operations.md bei Passkeys erwähnen, dass nicht jeder Passwort-Manager PRF kann (kein Bild)
 - Übersicht: Saldo-Karte zeigt die Änderung „seit 30/90 Tagen“ statt „seit Monatsbeginn“ (guide/uebersicht.md, Kommentar in fixtures.ts; Bild uebersicht neu aufnehmen)
+- Infos: Termine können statt eines Betrags den aktuellen Saldo zeigen (Umschalter im Dialog Infos, „Saldo“ im Infos-Feld und in der Karte Termine); guide/konten.md und guide/uebersicht.md, in fixtures.ts einen Termin mit balance: true und allen Terminen balance ergänzen, Bilder mit Infos und Termine-Karte neu aufnehmen

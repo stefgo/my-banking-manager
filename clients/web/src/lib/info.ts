@@ -2,7 +2,7 @@
 // and categories: the rows of the edit dialog, what goes back to the server, and the coming dates.
 
 import { addDaysIso, centsToInput, isClosed, isValidIsoDate, parseAmount, scopeParts, type Account, type AccountGroup, type AccountScope, type Info, type InfoDate } from "@mbm/shared";
-import { accountsInScope, groupSubtree } from "./tree";
+import { accountsInScope, groupSubtree, hasBalance, sumBalance } from "./tree";
 
 export type InfoTarget = "account" | "group" | "category";
 
@@ -71,17 +71,18 @@ export function labelSuggestions(infos: Info[], taken: string[]): string[] {
 
 // ---------- Dates ----------
 
-/** A date row of the edit dialog; the amount as typed. */
+/** A date row of the edit dialog; the amount as typed, or the current balance in its place. */
 export interface DateRow {
     id: number;
     key: string;
     date: string;
     amount: string;
+    balance: boolean;
 }
 
-export const newDateRow = (key = "", date = "", amount = ""): DateRow => ({ id: nextId++, key, date, amount });
+export const newDateRow = (key = "", date = "", amount = "", balance = false): DateRow => ({ id: nextId++, key, date, amount, balance });
 
-export const dateRowsOf = (dates: InfoDate[]): DateRow[] => dates.map((d) => newDateRow(d.key, d.date, d.amount === null ? "" : centsToInput(d.amount)));
+export const dateRowsOf = (dates: InfoDate[]): DateRow[] => dates.map((d) => newDateRow(d.key, d.date, d.amount === null ? "" : centsToInput(d.amount), d.balance));
 
 /** The field of a date row an error belongs to, and its text. */
 export interface DateRowError {
@@ -91,20 +92,21 @@ export interface DateRowError {
 
 /**
  * What the dialog saves of the dates: empty rows are dropped, the rest needs a label and a date and,
- * if given, an amount that reads as one; sorted by date (rows of one day keep their order).
+ * if given, an amount that reads as one; a row with the balance has no amount. Sorted by date (rows
+ * of one day keep their order).
  */
 export function datesFromRows(rows: DateRow[]): { dates: InfoDate[]; errors: Record<number, DateRowError> } {
     const errors: Record<number, DateRowError> = {};
     const dates: InfoDate[] = [];
     for (const r of rows) {
         const key = r.key.trim();
-        const amountText = r.amount.trim();
-        if (!key && !r.date && !amountText) continue;
+        const amountText = r.balance ? "" : r.amount.trim();
+        if (!key && !r.date && !amountText && !r.balance) continue;
         const amount = amountText ? parseAmount(amountText) : null;
         if (!key) errors[r.id] = { field: "key", message: "Bitte eine Bezeichnung eingeben." };
         else if (!isValidIsoDate(r.date)) errors[r.id] = { field: "date", message: "Bitte ein Datum eingeben." };
         else if (amountText && amount === null) errors[r.id] = { field: "amount", message: "Bitte einen Betrag wie 1.234,56 eingeben." };
-        else dates.push({ key, date: r.date, amount });
+        else dates.push({ key, date: r.date, amount, balance: r.balance });
     }
     return { dates: dates.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)), errors };
 }
@@ -121,10 +123,24 @@ export function dateLabelSuggestions(infos: AnyInfo[]): string[] {
     return [...out.values()].sort((a, b) => a.localeCompare(b, "de"));
 }
 
-/** A date with the account or group it belongs to. */
+/** A date with the account or group it belongs to and what it shows: its amount, or the balance of today. */
 export interface ComingDate extends InfoDate {
     owner: { kind: "account" | "group"; id: number; name: string };
+    value: number | null;
 }
+
+/**
+ * The current balance of an account or a group, the one dates with `balance` show: that of the
+ * account, or the sum of the open accounts of the group and its subgroups; null for a closed account
+ * and a group without an open account.
+ */
+export function currentBalance(owner: { kind: "account" | "group"; id: number }, groups: AccountGroup[], accounts: Account[]): number | null {
+    const of = owner.kind === "account" ? accounts.filter((a) => a.id === owner.id) : accountsInScope(`group:${owner.id}`, groups, accounts);
+    return hasBalance(of) ? sumBalance(of) : null;
+}
+
+/** What a date shows: its amount, the balance given, or nothing. */
+export const dateValue = (d: InfoDate, balance: number | null): number | null => (d.balance ? balance : d.amount);
 
 /**
  * Dates from `from` on, within `days` days, of the accounts and groups in `scope`: all of them;
@@ -142,9 +158,10 @@ export function comingDates(scope: AccountScope, groups: AccountGroup[], account
     ];
     const out: ComingDate[] = [];
     for (const o of owners) {
-        for (const d of o.dates) {
-            if (d.date >= from && d.date <= to) out.push({ ...d, owner: { kind: o.kind, id: o.id, name: o.name } });
-        }
+        const coming = o.dates.filter((d) => d.date >= from && d.date <= to);
+        if (coming.length === 0) continue;
+        const balance = coming.some((d) => d.balance) ? currentBalance(o, groups, accounts) : null;
+        for (const d of coming) out.push({ ...d, owner: { kind: o.kind, id: o.id, name: o.name }, value: dateValue(d, balance) });
     }
     // A stable sort keeps groups before accounts on the same day
     return out.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).slice(0, count);

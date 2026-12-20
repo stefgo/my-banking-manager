@@ -4500,11 +4500,16 @@ paths:
                                     minimum: -9007199254740991
                                     maximum: 9007199254740991
                                   - type: "null"
-                                description: Optional amount in cents, signed
+                                description: Optional fixed amount in cents, signed; null with `balance`
+                              balance:
+                                default: false
+                                description: Shows the current balance of the account or group (that of its open accounts, subgroups included) in place of a fixed amount
+                                type: boolean
                             required:
                               - key
                               - date
                               - amount
+                              - balance
                             additionalProperties: false
                       required:
                         - attributes
@@ -4811,11 +4816,16 @@ paths:
                                   minimum: -9007199254740991
                                   maximum: 9007199254740991
                                 - type: "null"
-                              description: Optional amount in cents, signed
+                              description: Optional fixed amount in cents, signed; null with `balance`
+                            balance:
+                              default: false
+                              description: Shows the current balance of the account or group (that of its open accounts, subgroups included) in place of a fixed amount
+                              type: boolean
                           required:
                             - key
                             - date
                             - amount
+                            - balance
                           additionalProperties: false
                     required:
                       - attributes
@@ -5003,7 +5013,11 @@ paths:
                                 minimum: -9007199254740991
                                 maximum: 9007199254740991
                               - type: "null"
-                            description: Optional amount in cents, signed
+                            description: Optional fixed amount in cents, signed; null with `balance`
+                          balance:
+                            default: false
+                            description: Shows the current balance of the account or group (that of its open accounts, subgroups included) in place of a fixed amount
+                            type: boolean
                         required:
                           - key
                           - date
@@ -5173,11 +5187,16 @@ paths:
                                   minimum: -9007199254740991
                                   maximum: 9007199254740991
                                 - type: "null"
-                              description: Optional amount in cents, signed
+                              description: Optional fixed amount in cents, signed; null with `balance`
+                            balance:
+                              default: false
+                              description: Shows the current balance of the account or group (that of its open accounts, subgroups included) in place of a fixed amount
+                              type: boolean
                           required:
                             - key
                             - date
                             - amount
+                            - balance
                           additionalProperties: false
                     required:
                       - attributes
@@ -5565,11 +5584,16 @@ paths:
                                     minimum: -9007199254740991
                                     maximum: 9007199254740991
                                   - type: "null"
-                                description: Optional amount in cents, signed
+                                description: Optional fixed amount in cents, signed; null with `balance`
+                              balance:
+                                default: false
+                                description: Shows the current balance of the account or group (that of its open accounts, subgroups included) in place of a fixed amount
+                                type: boolean
                             required:
                               - key
                               - date
                               - amount
+                              - balance
                             additionalProperties: false
                       required:
                         - attributes
@@ -6011,11 +6035,16 @@ paths:
                                   minimum: -9007199254740991
                                   maximum: 9007199254740991
                                 - type: "null"
-                              description: Optional amount in cents, signed
+                              description: Optional fixed amount in cents, signed; null with `balance`
+                            balance:
+                              default: false
+                              description: Shows the current balance of the account or group (that of its open accounts, subgroups included) in place of a fixed amount
+                              type: boolean
                           required:
                             - key
                             - date
                             - amount
+                            - balance
                           additionalProperties: false
                     required:
                       - attributes
@@ -6273,7 +6302,11 @@ paths:
                                 minimum: -9007199254740991
                                 maximum: 9007199254740991
                               - type: "null"
-                            description: Optional amount in cents, signed
+                            description: Optional fixed amount in cents, signed; null with `balance`
+                          balance:
+                            default: false
+                            description: Shows the current balance of the account or group (that of its open accounts, subgroups included) in place of a fixed amount
+                            type: boolean
                         required:
                           - key
                           - date
@@ -6509,11 +6542,16 @@ paths:
                                   minimum: -9007199254740991
                                   maximum: 9007199254740991
                                 - type: "null"
-                              description: Optional amount in cents, signed
+                              description: Optional fixed amount in cents, signed; null with `balance`
+                            balance:
+                              default: false
+                              description: Shows the current balance of the account or group (that of its open accounts, subgroups included) in place of a fixed amount
+                              type: boolean
                           required:
                             - key
                             - date
                             - amount
+                            - balance
                           additionalProperties: false
                     required:
                       - attributes
@@ -6892,11 +6930,16 @@ paths:
                                   minimum: -9007199254740991
                                   maximum: 9007199254740991
                                 - type: "null"
-                              description: Optional amount in cents, signed
+                              description: Optional fixed amount in cents, signed; null with `balance`
+                            balance:
+                              default: false
+                              description: Shows the current balance of the account or group (that of its open accounts, subgroups included) in place of a fixed amount
+                              type: boolean
                           required:
                             - key
                             - date
                             - amount
+                            - balance
                           additionalProperties: false
                     required:
                       - attributes
@@ -7227,11 +7270,16 @@ paths:
                                   minimum: -9007199254740991
                                   maximum: 9007199254740991
                                 - type: "null"
-                              description: Optional amount in cents, signed
+                              description: Optional fixed amount in cents, signed; null with `balance`
+                            balance:
+                              default: false
+                              description: Shows the current balance of the account or group (that of its open accounts, subgroups included) in place of a fixed amount
+                              type: boolean
                           required:
                             - key
                             - date
                             - amount
+                            - balance
                           additionalProperties: false
                     required:
                       - attributes

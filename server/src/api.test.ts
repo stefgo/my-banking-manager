@@ -522,9 +522,9 @@ describe("own information", () => {
             { key: "Zinszahlung", date: "2026-12-31", amount: -125000 },
         ];
         const sorted = [
-            { key: "Zinszahlung", date: "2026-12-31", amount: -125000 },
-            { key: "Zinszahlung", date: "2027-03-31", amount: -125000 },
-            { key: "Zinsbindung endet", date: "2027-06-30", amount: null },
+            { key: "Zinszahlung", date: "2026-12-31", amount: -125000, balance: false },
+            { key: "Zinszahlung", date: "2027-03-31", amount: -125000, balance: false },
+            { key: "Zinsbindung endet", date: "2027-06-30", amount: null, balance: false },
         ];
         for (const url of [`/api/account-groups/${group.id}`, `/api/accounts/${cash.id}`]) {
             const res = await api<{ info: { dates: unknown } }>("PATCH", url, { info: { ...none, dates } });
@@ -549,6 +549,22 @@ describe("own information", () => {
         expect((await patch([{ key: "Ende", date: "2027-01-01" }])).status).toBe(400);
         expect((await patch(Array.from({ length: 51 }, () => ({ key: "Rate", date: "2027-01-01", amount: null })))).status).toBe(400);
         expect((await patch(Array.from({ length: 50 }, () => ({ key: "Rate", date: "2027-01-01", amount: -100 })))).status).toBe(200);
+    });
+
+    it("keeps dates with the current balance in place of an amount, and reads older ones as fixed", async () => {
+        const { api } = await setUpSignedIn(t);
+        const cash = (await api<Account>("POST", "/api/accounts", { name: "Tagesgeld" })).body;
+        const patch = (d: object[]) => api<Account>("PATCH", `/api/accounts/${cash.id}`, { info: { ...none, dates: d } });
+        const res = await patch([{ key: "Zinsbindung endet", date: "2027-06-30", amount: null, balance: true }]);
+        expect(res.status).toBe(200);
+        expect(res.body.info.dates).toEqual([{ key: "Zinsbindung endet", date: "2027-06-30", amount: null, balance: true }]);
+        expect((await api<Account[]>("GET", "/api/accounts")).body.find((a) => a.id === cash.id)!.info.dates[0]!.balance).toBe(true);
+        // The balance or an amount, not both
+        expect((await patch([{ key: "Ende", date: "2027-01-01", amount: 100, balance: true }])).status).toBe(400);
+
+        // Dates stored before the flag existed have a fixed amount or none
+        t.vault.database.prepare("UPDATE accounts SET info_dates = ? WHERE id = ?").run(JSON.stringify([{ key: "Rate", date: "2027-01-01", amount: -100 }]), cash.id);
+        expect((await api<Account[]>("GET", "/api/accounts")).body.find((a) => a.id === cash.id)!.info.dates).toEqual([{ key: "Rate", date: "2027-01-01", amount: -100, balance: false }]);
     });
 
     it("rejects duplicate labels, a value without a label and texts over the limits", async () => {

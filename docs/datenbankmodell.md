@@ -361,7 +361,7 @@ Ein Konto: Girokonto, Sparkonto, Kreditkarte, Darlehen, PayPal oder ein selbst g
 | `info_attributes` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, value }]: eigene Angaben, z. B. Vertragsnummer. |
 | `info_notes` | TEXT | `NOT NULL` `DEFAULT ''` | Freie Notizen. |
 | `closed_on` | TEXT |  | Aufgelöst: der Tag, ab dem das Konto nicht mehr zählt und nicht mehr abgerufen wird; NULL: offen. *Seit 0019.* |
-| `info_dates` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, date, amount }]: eigene Termine, nach Datum sortiert; amount in Cent oder NULL. *Seit 0025.* |
+| `info_dates` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, date, amount, balance }]: eigene Termine, nach Datum sortiert; amount in Cent oder NULL; balance: statt eines Betrags den aktuellen Saldo zeigen (fehlt bei älteren Einträgen: false). *Seit 0025.* |
 | `accepts_counters` | INTEGER | `NOT NULL` `DEFAULT 0` | 1: MBM darf in diesem Bankkonto Gegenbuchungen anlegen (von Hand oder per Regel); setzt nur der Server, bei Konten eines PayPal-Zugangs (seit 0028). Offline-Konten dürfen es immer. *Seit 0027.* |
 | `owner` | TEXT |  | Kontoinhaber, wie die Bank ihn meldet; setzt das Übernehmen und jeder Abruf. Vorbelegung des Empfängers bei einer Umbuchung. NULL: unbekannt (Offline-Konto oder seither nicht abgerufen). *Seit 0056.* |
 
@@ -401,7 +401,7 @@ Baum der Kontogruppen in der Seitenleiste, beliebig tief.
 | `position` | INTEGER | `NOT NULL` | Reihenfolge unter Geschwistern. |
 | `info_attributes` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, value }]. |
 | `info_notes` | TEXT | `NOT NULL` `DEFAULT ''` |  |
-| `info_dates` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, date, amount }], wie bei `accounts`. *Seit 0025.* |
+| `info_dates` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, date, amount, balance }], wie bei `accounts`; der Saldo ist der der offenen Konten samt Untergruppen. *Seit 0025.* |
 
 #### `balance_points`
 

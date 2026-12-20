@@ -26,6 +26,7 @@ import type { MenuEntry } from "../lib/menus";
 import { changeBaseDay, PERIOD_LABELS, PERIOD_LINKS, PERIOD_RANGES, periodBounds, type Period } from "./overview/period";
 import { dragSize, FULL_GRID_QUERY, pxToRows, rowsToPx, sizeLabel, spanOfSix, unitSpan } from "./overview/grid";
 import { Tip } from "../components/Tip";
+import { DateAmount } from "../components/InfoPanel";
 
 interface Size {
     width: number;
@@ -710,7 +711,7 @@ function DatesCard({ card }: { card: Card }) {
                                             <span>{d.owner.name}</span>
                                         </small>
                                     </span>
-                                    {d.amount !== null ? <Amt cents={d.amount} signed className="up-amt" /> : <span />}
+                                    <DateAmount date={d} value={d.value} className="up-amt" />
                                 </button>
                             );
                         })}

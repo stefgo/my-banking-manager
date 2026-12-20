@@ -54,6 +54,12 @@ Nothing inside an HTML comment is published.
   zuletzt für diese IBAN verwendet hast. Konten ohne IBAN, etwa Kreditkarten, stehen nicht in der Liste.
   Das geht auch als Terminüberweisung oder Dauerauftrag, etwa für eine monatliche Sparrate.
 
+- **Termine mit aktuellem Saldo:** In den Infos eines Kontos oder einer Kontogruppe kann ein Termin statt
+  eines festen Betrags den aktuellen Saldo zeigen, etwa „Zinsbindung endet – Saldo“. Schalte dafür im
+  Dialog **Infos** beim Termin das Geldbörsen-Symbol neben dem Betrag ein. Angezeigt wird immer der Saldo
+  von heute, im Infos-Feld der Umsatzliste und in der Karte **Termine** der Übersicht, mit dem Zusatz
+  „Saldo“. Bei einer Kontogruppe ist es die Summe ihrer offenen Konten samt Untergruppen.
+
 ### Geändert
 
 - **Überweisung: Ausführung und PIN beim Prüfen:** Ob sofort, in Echtzeit, am Datum oder regelmäßig, und die

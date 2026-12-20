@@ -17,7 +17,11 @@ export interface AccountInfoColumns extends InfoColumns {
     info_dates: string;
 }
 
-export const readAccountInfo = (r: AccountInfoColumns): AccountInfo => ({ ...readInfo(r), dates: JSON.parse(r.info_dates) as InfoDate[] });
+/** Dates stored before `balance` existed carry a fixed amount or none. */
+export const readAccountInfo = (r: AccountInfoColumns): AccountInfo => ({
+    ...readInfo(r),
+    dates: (JSON.parse(r.info_dates) as (Omit<InfoDate, "balance"> & { balance?: boolean })[]).map((d) => ({ ...d, balance: d.balance ?? false })),
+});
 
 /** Dates are kept sorted by date; the same day keeps the given order. */
 export const sortDates = (dates: InfoDate[]): InfoDate[] => [...dates].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
@@ -25,5 +29,5 @@ export const sortDates = (dates: InfoDate[]): InfoDate[] => [...dates].sort((a, 
 /** Column values for an update of an account or a group: attributes, notes, dates. */
 export const accountInfoValues = (row: AccountInfoColumns, info: AccountInfo | undefined): [string, string, string] =>
     info
-        ? [...infoValues(row, info), JSON.stringify(sortDates(info.dates).map(({ key, date, amount }) => ({ key, date, amount })))]
+        ? [...infoValues(row, info), JSON.stringify(sortDates(info.dates).map(({ key, date, amount, balance }) => ({ key, date, amount, balance })))]
         : [row.info_attributes, row.info_notes, row.info_dates];

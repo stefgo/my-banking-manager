@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Account, AccountGroup, InfoDate } from "@mbm/shared";
-import { comingDates, dateLabelSuggestions, dateRowsOf, datesFromRows, hasInfo, infoFromRows, labelSuggestions, moveRow, newDateRow, newRow } from "./info";
+import { comingDates, currentBalance, dateLabelSuggestions, dateRowsOf, datesFromRows, hasInfo, infoFromRows, labelSuggestions, moveRow, newDateRow, newRow } from "./info";
 
 describe("info rows", () => {
     it("drops empty rows, trims, and keeps the order", () => {
@@ -51,10 +51,17 @@ describe("date rows", () => {
         const { dates, errors } = datesFromRows(rows);
         expect(errors).toEqual({});
         expect(dates).toEqual([
-            { key: "Rate", date: "2027-01-15", amount: -125050 },
-            { key: "Bonus", date: "2027-01-15", amount: 1000 },
-            { key: "Zinsbindung", date: "2027-06-30", amount: null },
+            { key: "Rate", date: "2027-01-15", amount: -125050, balance: false },
+            { key: "Bonus", date: "2027-01-15", amount: 1000, balance: false },
+            { key: "Zinsbindung", date: "2027-06-30", amount: null, balance: false },
         ]);
+    });
+
+    it("keeps a row with the balance, without the amount typed before", () => {
+        const { dates, errors } = datesFromRows([newDateRow("Zinsbindung", "2027-06-30", "zehn", true), newDateRow("", "", "", true)]);
+        expect(dates).toEqual([{ key: "Zinsbindung", date: "2027-06-30", amount: null, balance: true }]);
+        // A row with the balance alone still wants a label and a date
+        expect(Object.values(errors).map((e) => e.field)).toEqual(["key"]);
     });
 
     it("flags a missing label, a missing date and an amount that is none", () => {
@@ -67,17 +74,28 @@ describe("date rows", () => {
     });
 
     it("turns stored dates into rows and back", () => {
-        const dates: InfoDate[] = [{ key: "Rate", date: "2027-01-15", amount: -125050 }, { key: "Ende", date: "2027-06-30", amount: null }];
+        const dates: InfoDate[] = [
+            { key: "Rate", date: "2027-01-15", amount: -125050, balance: false },
+            { key: "Ende", date: "2027-06-30", amount: null, balance: false },
+            { key: "Saldo", date: "2027-07-01", amount: null, balance: true },
+        ];
         const rows = dateRowsOf(dates);
-        expect(rows.map((r) => r.amount)).toEqual(["-1.250,50", ""]);
+        expect(rows.map((r) => [r.amount, r.balance])).toEqual([["-1.250,50", false], ["", false], ["", true]]);
         expect(datesFromRows(rows).dates).toEqual(dates);
     });
 
     it("counts dates as information and suggests their labels once each", () => {
-        expect(hasInfo({ attributes: [], notes: "", dates: [{ key: "Ende", date: "2027-01-01", amount: null }] })).toBe(true);
+        expect(hasInfo({ attributes: [], notes: "", dates: [{ key: "Ende", date: "2027-01-01", amount: null, balance: false }] })).toBe(true);
         const infos = [
-            { attributes: [], notes: "", dates: [{ key: "Zinszahlung", date: "2027-01-01", amount: null }] },
-            { attributes: [], notes: "", dates: [{ key: "zinszahlung", date: "2027-02-01", amount: null }, { key: "Ablauf", date: "2027-03-01", amount: null }] },
+            { attributes: [], notes: "", dates: [{ key: "Zinszahlung", date: "2027-01-01", amount: null, balance: false }] },
+            {
+                attributes: [],
+                notes: "",
+                dates: [
+                    { key: "zinszahlung", date: "2027-02-01", amount: null, balance: false },
+                    { key: "Ablauf", date: "2027-03-01", amount: null, balance: true },
+                ],
+            },
             { attributes: [], notes: "" },
         ];
         expect(dateLabelSuggestions(infos)).toEqual(["Ablauf", "Zinszahlung"]);
@@ -85,10 +103,10 @@ describe("date rows", () => {
 });
 
 describe("coming dates", () => {
-    const d = (key: string, date: string): InfoDate => ({ key, date, amount: null });
+    const d = (key: string, date: string, balance = false): InfoDate => ({ key, date, amount: null, balance });
     const group = (id: number, parentId: number | null, dates: InfoDate[]): AccountGroup => ({ id, parentId, name: `G${id}`, icon: "folder", color: "neutral", position: id, info: { attributes: [], notes: "", dates } });
-    const account = (id: number, groupId: number | null, dates: InfoDate[], closedOn: string | null = null) =>
-        ({ id, groupId, name: `A${id}`, closedOn, info: { attributes: [], notes: "", dates } }) as unknown as Account;
+    const account = (id: number, groupId: number | null, dates: InfoDate[], closedOn: string | null = null, balance = 0) =>
+        ({ id, groupId, name: `A${id}`, closedOn, balance, info: { attributes: [], notes: "", dates } }) as unknown as Account;
     const groups = [group(1, null, [d("G1", "2026-12-10")]), group(2, 1, [d("G2", "2026-12-05")]), group(3, null, [d("G3", "2026-12-06")])];
     const accounts = [
         account(10, 2, [d("A10 vorbei", "2026-12-03"), d("A10", "2026-12-05"), d("A10 später", "2027-03-01")]),
@@ -106,11 +124,25 @@ describe("coming dates", () => {
     it("takes a group with its subgroups and their accounts, or one account", () => {
         expect(keys(comingDates("group:1", groups, accounts, "2026-12-04", 30, 10))).toEqual(["G2", "A10", "G1"]);
         expect(keys(comingDates("group:2", groups, accounts, "2026-12-04", 30, 10))).toEqual(["G2", "A10"]);
-        expect(comingDates("account:11", groups, accounts, "2026-12-04", 30, 10)).toEqual([{ key: "A11", date: "2026-12-04", amount: null, owner: { kind: "account", id: 11, name: "A11" } }]);
+        expect(comingDates("account:11", groups, accounts, "2026-12-04", 30, 10)).toEqual([{ key: "A11", date: "2026-12-04", amount: null, balance: false, owner: { kind: "account", id: 11, name: "A11" }, value: null }]);
         expect(comingDates("account:12", groups, accounts, "2026-12-04", 30, 10)).toEqual([]);
     });
 
     it("takes several groups and accounts", () => {
         expect(keys(comingDates("group:2,account:11", groups, accounts, "2026-12-04", 30, 10))).toEqual(["A11", "G2", "A10"]);
+    });
+
+    it("shows the balance of today in place of an amount: of the account, or of the open accounts of the group and its subgroups", () => {
+        const fixed: InfoDate = { key: "Rate", date: "2026-12-05", amount: -5000, balance: false };
+        const gs = [group(1, null, [d("G1", "2026-12-05", true)]), group(2, 1, []), group(3, null, [d("G3", "2026-12-05", true)])];
+        const as = [
+            account(10, 1, [d("A10", "2026-12-05", true), fixed], null, 100000),
+            account(11, 2, [], null, 25000),
+            account(12, 2, [d("A12", "2026-12-05", true)], "2026-11-01", 999),
+        ];
+        const values = Object.fromEntries(comingDates("all", gs, as, "2026-12-04", 30, 10).map((x) => [x.key, x.value]));
+        expect(values).toEqual({ G1: 125000, G3: null, A10: 100000, Rate: -5000 });
+        expect(currentBalance({ kind: "account", id: 12 }, gs, as)).toBeNull();
+        expect(currentBalance({ kind: "group", id: 2 }, gs, as)).toBe(25000);
     });
 });
