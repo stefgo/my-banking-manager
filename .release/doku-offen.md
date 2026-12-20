@@ -11,3 +11,4 @@ whether fixtures.ts or the diagrams need it. Example:
 -->
 - iOS-App: Nach dem QR-Scan Adresse bestätigen, „Adresse ändern“ bei nicht erreichbarem Server; Hinweis zur öffentlichen Adresse (guide/ios-app.md, Koppeln)
 - iOS-App: Saldodiagramm mit Achsen (Datum unten, Euro rechts) und etwas höher (Bilder ios-uebersicht, ios-umsaetze)
+- iOS-App: Karte „Kontogruppen“ zweizeilig (Name oben, darunter Anzahl Konten und Saldo), Untergruppen kleiner und höchstens zwei Stufen eingerückt (Bild ios-uebersicht)

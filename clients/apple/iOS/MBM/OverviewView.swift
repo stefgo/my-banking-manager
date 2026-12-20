@@ -176,15 +176,9 @@ private struct GroupsCard: View {
         let root = card.int("rootGroupId")
         let maxDepth = card.int("depth") ?? 3
         let rows = flatten(parent: root, depth: 0, maxDepth: maxDepth)
-        VStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             ForEach(rows, id: \.group.id) { row in
-                HStack(spacing: 10) {
-                    SymbolTile(icon: row.group.icon.rawValue, color: row.group.color.rawValue, size: 28)
-                    Text(row.group.name).lineLimit(1)
-                    Spacer()
-                    AmountText(cents: session.data.balance(of: .group(row.group.id)), colored: false)
-                }
-                .padding(.leading, CGFloat(row.depth) * 16)
+                GroupRow(group: row.group, depth: row.depth)
             }
         }
     }
@@ -194,6 +188,46 @@ private struct GroupsCard: View {
         return session.data.childGroups(of: parent).flatMap { group in
             [(group, depth)] + flatten(parent: group.id, depth: depth + 1, maxDepth: maxDepth)
         }
+    }
+}
+
+/**
+ Two lines, so that name and balance never compete for the width of a phone: the name on its own
+ line, below it the number of accounts and the balance. Subgroups are indented a little, at most
+ two steps deep (web client: MAX_INDENT), and use a smaller tile.
+ */
+private struct GroupRow: View {
+    @Environment(AppSession.self) private var session
+    let group: AccountGroup
+    let depth: Int
+
+    private static let maxIndent = 2
+
+    var body: some View {
+        let accounts = session.data.accounts(in: .group(group.id))
+        HStack(alignment: .top, spacing: 10) {
+            SymbolTile(icon: group.icon.rawValue, color: group.color.rawValue, size: depth == 0 ? 32 : 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(group.name)
+                    .font(depth == 0 ? .body.weight(.semibold) : .body)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(accounts.count == 1 ? "1 Konto" : "\(accounts.count) Konten")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    AmountText(cents: session.data.balance(of: .group(group.id)), colored: false)
+                        .font(depth == 0 ? .body.weight(.semibold) : .subheadline)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .layoutPriority(1)
+                }
+            }
+        }
+        .padding(.leading, CGFloat(min(depth, Self.maxIndent)) * 14)
+        .accessibilityElement(children: .combine)
     }
 }
 
