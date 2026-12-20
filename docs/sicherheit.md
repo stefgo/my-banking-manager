@@ -85,7 +85,7 @@ Wichtigste in Kürze; alle Einzelheiten stehen unter [Technische Details](operat
 | Wann | Was passiert | Weiter mit |
 |---|---|---|
 | Nach jedem **Neustart** | MBM ist gesperrt, die Datenbank zu | Passkey oder Name und Passwort |
-| **10 Minuten** ohne Eingabe in einem Fenster | Dieses Fenster sperrt sich | Passwort oder Passkey |
+| **10 Minuten** ohne Eingabe in einem Fenster oder in der App | Dieses Fenster oder die App sperrt sich | Passwort oder Passkey (in der App: Passwort) |
 | **10 Minuten** ohne offenes, aktives Fenster | Der Server sperrt sich und vergisst den Schlüssel | Passwort oder Passkey |
 | **Sperren** von Hand (++l++ oder *Einstellungen → System*) | MBM ist für alle gesperrt | Passwort oder Passkey |
 

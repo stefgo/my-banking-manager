@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { routes } from "@mbm/shared";
+import { CLIENT_LABELS, routes, type ClientKind } from "@mbm/shared";
 import { WrongSecretError } from "../crypto/keystore.js";
 import { newToken, newTotpSecret, totpUri, verifyTotp } from "../crypto/secrets.js";
 import { conflict, AppError } from "../errors.js";
@@ -109,10 +109,10 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         sessionIdleMinutes: config.sessionIdleMinutes,
     });
 
-    const signIn = (request: FastifyRequest, reply: FastifyReply, user: UserRow, client: "web" | "macos", deviceName: string | undefined, userKey: Buffer | null, via: string | null = null) => {
+    const signIn = (request: FastifyRequest, reply: FastifyReply, user: UserRow, client: ClientKind, deviceName: string | undefined, userKey: Buffer | null, via: string | null = null) => {
         const db = vault.database;
         const kind = client === "web" ? "web" : "device";
-        const name = deviceName || (client === "web" ? browserName(request.headers["user-agent"]) : "macOS");
+        const name = deviceName || (client === "web" ? browserName(request.headers["user-agent"]) : CLIENT_LABELS[client]);
         const { device, token } = createDevice(db, user.id, name, kind);
         if (userKey) attachUserKey(db, device.id, token, userKey);
         ensureCards(db, user.id);

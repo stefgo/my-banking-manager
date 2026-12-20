@@ -100,6 +100,7 @@ nav:
           - Überweisen: guide/ueberweisen.md
           - Aufträge: guide/auftraege.md
           - Einstellungen: guide/einstellungen.md
+          - App für iPhone und iPad: guide/ios-app.md
     - Betrieb:
           - Updates und Backup: updates.md
           - Sicherheit: sicherheit.md

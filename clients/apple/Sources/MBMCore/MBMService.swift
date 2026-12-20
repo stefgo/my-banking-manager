@@ -1,0 +1,214 @@
+// The server API as the apps use it: the generated client with the device token, without any
+// cache on disk (ephemeral URLSession), and with the server's error answers as APIError.
+
+import Foundation
+import HTTPTypes
+import OpenAPIRuntime
+import OpenAPIURLSession
+
+public enum LoginResult: Sendable, Equatable {
+    /** Signed in or unlocked; `token` is set when the server started a new session for the app. */
+    case ok(Me, token: String?)
+    /** Password right, the TOTP code is missing. */
+    case codeRequired
+    /** The user has no second factor yet: that is set up in the web client. */
+    case totpSetup
+}
+
+/** What a fetch from the banks takes: all accounts the own logins reach, one account or one group. */
+public enum SyncTarget: Sendable, Hashable {
+    case all
+    case account(Int)
+    case group(Int)
+}
+
+public final class MBMService: Sendable {
+    public let server: URL
+    private let client: Client
+
+    /** `token` nil: only routes without sign-in (status, login). */
+    public init(server: URL, token: String?) {
+        self.server = server
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.timeoutIntervalForRequest = 30
+        let transport = URLSessionTransport(configuration: .init(session: URLSession(configuration: configuration)))
+        client = Client(serverURL: server, transport: transport, middlewares: [ServerMiddleware(token: token)])
+    }
+
+    // ---------- Sign-in ----------
+
+    public func status() async throws -> ServerStatus {
+        try await run { try await client.status().ok.body.json }
+    }
+
+    public func me() async throws -> Me {
+        try await run { try await client.me().ok.body.json }
+    }
+
+    /** Signs in or unlocks with the password; with the token of this device the session goes on without a code. */
+    public func login(name: String, password: String, code: String?, deviceName: String) async throws -> LoginResult {
+        let body = Operations.Login.Input.Body.JsonPayload(name: name, password: password, code: code, client: .ios, deviceName: deviceName)
+        let answer = try await run { try await client.login(body: .json(body)).ok.body.json }
+        switch answer {
+        case let .case1(ok): return .ok(ok.user, token: ok.token)
+        case .case2: return .codeRequired
+        case .case3: return .totpSetup
+        }
+    }
+
+    public func logout() async throws {
+        _ = try await run { try await client.logout().ok }
+    }
+
+    // ---------- Profile, accounts and categories ----------
+
+    public func profile() async throws -> Profile {
+        try await run { try await client.profile(query: .init(client: .ios)).ok.body.json }
+    }
+
+    public func groups() async throws -> [AccountGroup] {
+        try await run { try await client.listGroups().ok.body.json }
+    }
+
+    public func accounts() async throws -> [Account] {
+        try await run { try await client.listAccounts().ok.body.json }
+    }
+
+    public func categories() async throws -> CategoryList {
+        try await run { try await client.listCategories().ok.body.json }
+    }
+
+    // ---------- Bookings ----------
+
+    /** Bookings of a scope, newest first; `search` in the search syntax of the web client. */
+    public func transactions(scope: AccountScope = .all, search: String? = nil, from: String? = nil, to: String? = nil, categoryId: Int? = nil, pendingOnly: Bool = false, limit: Int = 500) async throws -> TransactionPage {
+        let query = Operations.ListTransactions.Input.Query(
+            scope: scope.query,
+            from: from,
+            to: to,
+            q: search?.isEmpty == false ? search : nil,
+            category: categoryId.map(String.init),
+            pending: pendingOnly ? ._true : nil,
+            limit: limit
+        )
+        return try await run { try await client.listTransactions(query: query).ok.body.json }
+    }
+
+    public func transaction(id: Int) async throws -> Transaction {
+        try await run { try await client.getTransaction(path: .init(id: id)).ok.body.json }
+    }
+
+    public func unread() async throws -> UnreadCounts {
+        try await run { try await client.unreadCounts().ok.body.json }
+    }
+
+    /** Marks bookings as read, or as new again with `unread`. */
+    public func mark(ids: [Int], unread: Bool = false) async throws {
+        _ = try await run { try await client.markRead(body: .json(.init(ids: ids, unread: unread))).ok }
+    }
+
+    /** Marks all bookings of a scope as read. */
+    public func markAllRead(scope: AccountScope) async throws {
+        _ = try await run { try await client.markRead(body: .json(.init(scope: scope.query))).ok }
+    }
+
+    /** `categoryId` nil takes the category away. */
+    public func assignCategory(ids: [Int], categoryId: Int?) async throws {
+        _ = try await run { try await client.assignCategory(body: .json(.init(ids: ids, categoryId: categoryId))).ok }
+    }
+
+    // ---------- Figures ----------
+
+    public func series(scope: AccountScope, days: Int) async throws -> [SeriesPoint] {
+        try await run { try await client.series(query: .init(scope: scope.query, days: days)).ok.body.json.points }
+    }
+
+    public func cashflow(scope: AccountScope, from: String, to: String) async throws -> Cashflow {
+        try await run { try await client.cashflow(query: .init(scope: scope.query, from: from, to: to)).ok.body.json }
+    }
+
+    public func categorySums(scope: AccountScope, from: String, to: String) async throws -> [CategorySum] {
+        try await run { try await client.categorySums(query: .init(scope: scope.query, from: from, to: to)).ok.body.json.sums }
+    }
+
+    public func upcoming(scope: AccountScope, days: Int, count: Int) async throws -> [UpcomingOrder] {
+        try await run { try await client.upcomingOrders(query: .init(scope: scope.query, days: days, count: count)).ok.body.json.items }
+    }
+
+    // ---------- Fetch from the banks ----------
+
+    public func startSync(_ target: SyncTarget) async throws -> [SyncRun] {
+        let body: Operations.StartSync.Input.Body.JsonPayload = switch target {
+        case .all: .init()
+        case let .account(id): .init(accountId: id)
+        case let .group(id): .init(groupId: id)
+        }
+        return try await run { try await client.startSync(body: .json(body)).ok.body.json }
+    }
+
+    public func syncRuns() async throws -> [SyncRun] {
+        try await run { try await client.listSync().ok.body.json }
+    }
+
+    public func syncTan(runId: String, tan: String) async throws -> SyncRun {
+        try await run { try await client.syncTan(path: .init(id: runId), body: .json(.init(tan: tan))).ok.body.json }
+    }
+
+    public func cancelSync(runId: String) async throws {
+        _ = try await run { try await client.cancelSync(path: .init(id: runId)).ok }
+    }
+
+    // ---------- Errors ----------
+
+    /** Runs a call and gives its error as APIError where the server or the network caused it. */
+    private func run<T>(_ call: () async throws -> T) async throws -> T {
+        do {
+            return try await call()
+        } catch let error as ClientError {
+            if let api = error.underlyingError as? APIError { throw api }
+            if let url = error.underlyingError as? URLError { throw APIError.unreachable(url.localizedDescription) }
+            throw APIError.unreachable(error.underlyingError.localizedDescription)
+        }
+    }
+}
+
+/** Adds the device token; turns an error answer into APIError before the generated code sees it. */
+struct ServerMiddleware: ClientMiddleware {
+    let token: String?
+
+    func intercept(
+        _ request: HTTPRequest,
+        body: HTTPBody?,
+        baseURL: URL,
+        operationID: String,
+        next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        var request = request
+        var body = body
+        if let token { request.headerFields[.authorization] = "Bearer \(token)" }
+        if let keys = Self.requiredNullKeys[operationID], let original = body {
+            let data = try await Data(collecting: original, upTo: 1024 * 1024)
+            let filled = Self.fillNulls(data, keys: keys)
+            request.headerFields[.contentLength] = String(filled.count)
+            body = HTTPBody(filled)
+        }
+        let (response, responseBody) = try await next(request, body, baseURL)
+        guard response.status.code >= 400 else { return (response, responseBody) }
+        let data: Data? = if let responseBody { try? await Data(collecting: responseBody, upTo: 64 * 1024) } else { nil }
+        throw APIError.from(status: response.status.code, body: data) ?? APIError.server(status: response.status.code, code: "http", message: "Fehler \(response.status.code)")
+    }
+
+    /// Request fields the server requires but that may be null. The generated encoder leaves a nil
+    /// out entirely, so they are put back as an explicit null here.
+    static let requiredNullKeys: [String: [String]] = ["assignCategory": ["categoryId"]]
+
+    static func fillNulls(_ data: Data, keys: [String]) -> Data {
+        guard var object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return data }
+        for key in keys where object[key] == nil { object[key] = NSNull() }
+        return (try? JSONSerialization.data(withJSONObject: object)) ?? data
+    }
+}

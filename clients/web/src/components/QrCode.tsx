@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 
-export function QrCode({ uri }: { uri: string }) {
+export function QrCode({ uri, label = "QR-Code für die Authenticator-App" }: { uri: string; label?: string }) {
     const [svg, setSvg] = useState("");
     useEffect(() => {
         let alive = true;
@@ -10,6 +10,6 @@ export function QrCode({ uri }: { uri: string }) {
             alive = false;
         };
     }, [uri]);
-    // The SVG is generated locally from the otpauth URI; it never leaves the browser
-    return <div className="qr" role="img" aria-label="QR-Code für die Authenticator-App" dangerouslySetInnerHTML={{ __html: svg }} />;
+    // The SVG is generated locally from the URI; it never leaves the browser
+    return <div className="qr" role="img" aria-label={label} dangerouslySetInnerHTML={{ __html: svg }} />;
 }

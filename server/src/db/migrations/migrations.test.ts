@@ -48,6 +48,7 @@ import { fundingConfirmed } from "./0050-funding-confirmed.js";
 import { categoryFlow } from "./0051-category-flow.js";
 import { webConnections } from "./0052-web-connections.js";
 import { activityRefs } from "./0054-activity-refs.js";
+import { settingsIos } from "./0057-settings-ios.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -2403,5 +2404,38 @@ describe("0054-activity-refs", () => {
     it("keeps entries when user and device go", () => {
         db.exec("DELETE FROM users WHERE id = 1");
         expect(db.prepare("SELECT user_id, user_name, device_id FROM activity_log WHERE id = 1").get()).toEqual({ user_id: null, user_name: "Anna", device_id: null });
+    });
+});
+
+describe("0057-settings-ios", () => {
+    let db: Database.Database;
+
+    beforeEach(() => {
+        db = before(settingsIos);
+        db.exec(`
+            INSERT INTO users (id, name, created_at) VALUES (1, 'Anna', '${T0}'), (2, 'Ben', '${T0}');
+            INSERT INTO user_settings (user_id, scope, key, value, updated_at) VALUES
+                (1, 'web', 'theme', '"light"', '${T0}'),
+                (1, 'macos', 'theme', '"dark"', '${T0}'),
+                (2, 'all', 'other', '1', '${T0}');
+        `);
+        applyMigration(db, settingsIos);
+    });
+    afterEach(() => db.close());
+
+    it("keeps every setting and takes the scope 'ios'", () => {
+        expect(db.prepare("SELECT user_id AS user, scope, key, value FROM user_settings ORDER BY user_id, scope").all()).toEqual([
+            { user: 1, scope: "macos", key: "theme", value: '"dark"' },
+            { user: 1, scope: "web", key: "theme", value: '"light"' },
+            { user: 2, scope: "all", key: "other", value: "1" },
+        ]);
+        db.exec(`INSERT INTO user_settings (user_id, scope, key, value, updated_at) VALUES (1, 'ios', 'theme', '"system"', '${T0}')`);
+        expect(() => db.exec(`INSERT INTO user_settings (user_id, scope, key, value, updated_at) VALUES (1, 'android', 'theme', '"x"', '${T0}')`)).toThrow(/CHECK/);
+        expect(db.pragma("foreign_key_check")).toEqual([]);
+    });
+
+    it("lets the settings go with their user", () => {
+        db.exec("DELETE FROM users WHERE id = 1");
+        expect(db.prepare("SELECT user_id AS user FROM user_settings").all()).toEqual([{ user: 2 }]);
     });
 });

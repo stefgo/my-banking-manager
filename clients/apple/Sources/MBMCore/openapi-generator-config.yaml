@@ -1,0 +1,29 @@
+# Generates only what the apps use (plans/ios-app.md, Stufe 1). A further route: add its operationId.
+generate:
+  - types
+  - client
+accessModifier: public
+namingStrategy: idiomatic
+filter:
+  operations:
+    - status
+    - login
+    - logout
+    - me
+    - profile
+    - listGroups
+    - listAccounts
+    - listTransactions
+    - getTransaction
+    - markRead
+    - unreadCounts
+    - assignCategory
+    - listCategories
+    - series
+    - cashflow
+    - categorySums
+    - upcomingOrders
+    - startSync
+    - listSync
+    - syncTan
+    - cancelSync

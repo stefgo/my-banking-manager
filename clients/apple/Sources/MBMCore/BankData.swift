@@ -1,0 +1,147 @@
+// What the app shows of accounts, groups, categories, new bookings and fetch runs: in memory only,
+// loaded after sign-in and again for the topics the server reports as changed. Nothing on disk.
+
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+public final class BankData {
+    public private(set) var accounts: [Account] = []
+    public private(set) var groups: [AccountGroup] = []
+    public private(set) var categories: [Category] = []
+    public private(set) var uncategorizedCount = 0
+    public private(set) var unread: [Int: Int] = [:]
+    public private(set) var unreadTotal = 0
+    public private(set) var profile: Profile?
+    public private(set) var syncRuns: [SyncRun] = []
+    /** Counts up whenever bookings may have changed; lists of bookings load again then. */
+    public private(set) var revision = 0
+    public private(set) var loaded = false
+
+    @ObservationIgnored var service: MBMService?
+    @ObservationIgnored var onError: ((Error) -> Void)?
+
+    public init() {}
+
+    // ---------- Loading ----------
+
+    /** Pull to refresh: everything again. */
+    public func refresh() async {
+        await reloadAll()
+    }
+
+    func reloadAll() async {
+        await reload(Set(Topic.allCases), profile: true, runs: true)
+        loaded = true
+    }
+
+    func reload(_ topics: Set<Topic>, profile reloadProfile: Bool = false, runs: Bool = false) async {
+        guard let service else { return }
+        do {
+            async let accounts = topics.contains(.accounts) ? service.accounts() : nil
+            async let groups = topics.contains(.groups) ? service.groups() : nil
+            async let categories = topics.contains(.categories) ? service.categories() : nil
+            async let unread = topics.contains(.unread) || topics.contains(.transactions) ? service.unread() : nil
+            async let profile = reloadProfile ? service.profile() : nil
+            async let syncRuns = runs ? service.syncRuns() : nil
+            if let a = try await accounts { self.accounts = a }
+            if let g = try await groups { self.groups = g }
+            if let c = try await categories {
+                self.categories = c.items
+                uncategorizedCount = c.uncategorized
+            }
+            if let u = try await unread {
+                self.unread = Dictionary(uniqueKeysWithValues: u.accounts.map { ($0.accountId, $0.count) })
+                unreadTotal = u.total
+            }
+            if let p = try await profile { self.profile = p }
+            if let r = try await syncRuns { self.syncRuns = r }
+            if !topics.isDisjoint(with: [.transactions, .unread, .categories, .accounts, .orders]) { revision += 1 }
+        } catch {
+            onError?(error)
+        }
+    }
+
+    func setRuns(_ runs: [SyncRun]) {
+        syncRuns = runs
+    }
+
+    func clear() {
+        accounts = []
+        groups = []
+        categories = []
+        uncategorizedCount = 0
+        unread = [:]
+        unreadTotal = 0
+        profile = nil
+        syncRuns = []
+        loaded = false
+    }
+
+    // ---------- Reading ----------
+
+    public func account(_ id: Int) -> Account? { accounts.first { $0.id == id } }
+    public func group(_ id: Int) -> AccountGroup? { groups.first { $0.id == id } }
+    public func category(_ id: Int?) -> Category? { id.flatMap { id in categories.first { $0.id == id } } }
+
+    public func childGroups(of parent: Int?) -> [AccountGroup] {
+        groups.filter { $0.parentId == parent }.sorted { $0.position < $1.position }
+    }
+
+    public func accounts(inGroup group: Int?) -> [Account] {
+        accounts.filter { $0.groupId == group }.sorted { $0.position < $1.position }
+    }
+
+    /** The accounts of a scope, those of subgroups included (web client: accountsInScope). */
+    public func accounts(in scope: AccountScope) -> [Account] {
+        switch scope {
+        case .all: return accounts
+        case let .account(id): return accounts.filter { $0.id == id }
+        case let .group(id):
+            var ids: Set<Int> = [id]
+            var queue = [id]
+            while let next = queue.popLast() {
+                for child in groups where child.parentId == next && !ids.contains(child.id) {
+                    ids.insert(child.id)
+                    queue.append(child.id)
+                }
+            }
+            return accounts.filter { $0.groupId.map(ids.contains) ?? false }
+        }
+    }
+
+    /** Sum of the balances; a closed account counts 0 (web client: sumBalance). */
+    public func balance(of scope: AccountScope) -> Int {
+        accounts(in: scope).reduce(0) { $0 + ($1.isClosed ? 0 : $1.balance) }
+    }
+
+    public func unreadCount(in scope: AccountScope) -> Int {
+        accounts(in: scope).reduce(0) { $0 + (unread[$1.id] ?? 0) }
+    }
+
+    /** Categories in tree order, each with its depth, for a picker. */
+    public func categoryTree() -> [(category: Category, depth: Int)] {
+        var out: [(Category, Int)] = []
+        func add(_ parent: Int?, _ depth: Int) {
+            for c in categories.filter({ $0.parentId == parent }).sorted(by: { $0.position < $1.position }) {
+                out.append((c, depth))
+                add(c.id, depth + 1)
+            }
+        }
+        add(nil, 0)
+        return out
+    }
+
+    /** The colour of a category: its own, else the nearest ancestor's (subcategories have none). */
+    public func colorKey(ofCategory id: Int?) -> String? {
+        var current = category(id)
+        while let c = current {
+            if let color = c.color { return color.rawValue }
+            current = category(c.parentId)
+        }
+        return nil
+    }
+
+    public var runningSync: Bool { syncRuns.contains { $0.status == .running || $0.status == .approval } }
+}

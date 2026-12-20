@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { KeyRound, ShieldCheck, Smartphone } from "lucide-react";
-import { CLIENT_LABELS, ClientKind, MAX_WIDTHS, routes, SETTINGS, Theme, type MaxWidth, type Me, type PasskeyAssertion } from "@mbm/shared";
+import { CLIENT_LABELS, ClientKind, MAX_WIDTHS, pairUri, routes, SETTINGS, Theme, type MaxWidth, type Me, type PasskeyAssertion } from "@mbm/shared";
 import { call } from "../../lib/api";
 import { showSecretError } from "../../lib/accessForm";
 import { codeProblem, fieldProps, focusFirstError, type FieldErrors } from "../../lib/fields";
@@ -14,6 +14,7 @@ import { ChangePasswordDialog, ChangeTotpDialog } from "./AccessDialogs";
 import { DeviceRows } from "./DeviceRows";
 import { PasskeysPanel } from "./PasskeysPanel";
 import { PasskeyConfirmButton } from "../../components/PasskeyConfirm";
+import { QrCode } from "../../components/QrCode";
 
 /** Everything that concerns only the signed-in user. */
 export function ProfileTab() {
@@ -91,18 +92,23 @@ function MyDevicesPanel() {
             <div className="panel-head">
                 <h3>Meine Geräte</h3>
                 <span className="muted small">
-                    {idleMinutes > 0 ? `Browser sperren sich nach ${idleMinutes} Minuten ohne Eingabe` : "Browser sperren sich nicht bei Inaktivität"}
+                    {idleMinutes > 0 ? `Browser und Apps sperren sich nach ${idleMinutes} Minuten ohne Eingabe` : "Browser und Apps sperren sich nicht bei Inaktivität"}
                 </span>
             </div>
             {devicesQuery.isPending && <SkeletonRows rows={2} plain />}
             <DeviceRows devices={devices} />
             <div className="panel-head mt-[18px]">
-                <h3>Geräte-Token für den macOS-Client</h3>
+                <h3>Geräte-Token für die Apps (iOS, macOS)</h3>
             </div>
             {token ? (
                 <div className="form-grid">
+                    <QrCode uri={pairUri(window.location.origin, token)} label="QR-Code zum Koppeln der iOS-App" />
                     <div className="recovery">{token}</div>
-                    <p className="hint"><Ic icon={ShieldCheck} size={14} />Nur jetzt sichtbar. Trage es im macOS-Client ein; dort liegt es im Schlüsselbund.</p>
+                    <p className="hint">
+                        <Ic icon={ShieldCheck} size={14} />
+                        Nur jetzt sichtbar und wie ein Passwort zu behandeln. Scanne den Code mit der iOS-App oder trage das Token im
+                        macOS-Client ein; dort liegt es im Schlüsselbund.
+                    </p>
                     <button className="btn btn-sm justify-self-start" onClick={() => setToken(null)}>Fertig</button>
                 </div>
             ) : (
@@ -118,7 +124,7 @@ function MyDevicesPanel() {
                     }}
                 >
                     <Field id="dev-name" label="Gerätename" error={errors["dev-name"]}>
-                        <input className="inp inp-sm" placeholder="z. B. MacBook Pro" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} {...fieldProps("dev-name", errors["dev-name"])} />
+                        <input className="inp inp-sm" placeholder="z. B. iPhone" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} {...fieldProps("dev-name", errors["dev-name"])} />
                     </Field>
                     <CodeInput id="dev-code" label="Dein Code aus der Authenticator-App" value={code} onChange={setCode} error={errors["dev-code"]} autoFocus={false} />
                     <span className="row-actions justify-self-start">
@@ -170,7 +176,7 @@ function AppearancePanels() {
                 <div className="panel-head">
                     <h3>Nur für {label}</h3>
                     <span className="muted small">
-                        {client === "web" ? "gilt in jedem Browser, in dem du dich anmeldest" : "gilt im macOS-Client, nicht in diesem Browser"}
+                        {client === "web" ? "gilt in jedem Browser, in dem du dich anmeldest" : `gilt in der App für ${label}, nicht in diesem Browser`}
                     </span>
                 </div>
                 {s ? (
@@ -209,19 +215,21 @@ function AppearancePanels() {
                                 onChange={(v) => void saveSetting("showTechnical", v, client)}
                             />
                         </div>
-                        <div className="switch-row">
-                            <span>
-                                <b>Maximale Breite</b>
-                                <small>Wie breit die Seite auf einem breiten Bildschirm höchstens wird</small>
-                            </span>
-                            <div className="seg" role="group" aria-label={`Maximale Breite ${label}`}>
-                                {MAX_WIDTHS.map((w) => (
-                                    <button key={String(w)} aria-pressed={s.maxWidth === w} onClick={() => void saveSetting("maxWidth", w, client)}>
-                                        {maxWidthLabel(w)}
-                                    </button>
-                                ))}
+                        {client !== "ios" && (
+                            <div className="switch-row">
+                                <span>
+                                    <b>Maximale Breite</b>
+                                    <small>Wie breit die Seite auf einem breiten Bildschirm höchstens wird</small>
+                                </span>
+                                <div className="seg" role="group" aria-label={`Maximale Breite ${label}`}>
+                                    {MAX_WIDTHS.map((w) => (
+                                        <button key={String(w)} aria-pressed={s.maxWidth === w} onClick={() => void saveSetting("maxWidth", w, client)}>
+                                            {maxWidthLabel(w)}
+                                        </button>
+                                    ))}
+                                </div>
                             </div>
-                        </div>
+                        )}
                     </div>
                 ) : (
                     <div aria-busy="true" className="min-h-20" />

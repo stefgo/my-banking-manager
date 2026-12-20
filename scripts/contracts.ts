@@ -23,8 +23,38 @@ const toComponentRefs = (node: unknown): unknown => {
     );
 };
 
+const isNull = (n: unknown) => typeof n === "object" && n !== null && Object.keys(n).length === 1 && (n as Json).type === "null";
+
+/**
+ * Writes `anyOf: [X, {type: "null"}]` (what Zod gives for `.nullable()`) as X with
+ * `type: [T, "null"]`: the same schema, in the form OpenAPI 3.1 tools read as nullable (the Swift
+ * generator drops such a property otherwise, plans/ios-app.md). Several constants of one type
+ * become an enum with null. A $ref or a mix of types stays as it is.
+ */
+const nullableAsTypeList = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(nullableAsTypeList);
+    if (typeof node !== "object" || node === null) return node;
+    const n = Object.fromEntries(Object.entries(node).map(([k, v]) => [k, nullableAsTypeList(v)])) as Json;
+    const alts = n.anyOf as Json[] | undefined;
+    if (!Array.isArray(alts) || alts.filter(isNull).length !== 1) return n;
+    const others = alts.filter((a) => !isNull(a));
+    const type = others[0]?.type;
+    if (typeof type !== "string" || others.some((o) => o.type !== type || "$ref" in o)) return n;
+    const { anyOf: _, ...outer } = n;
+    if (others.length === 1) {
+        const { const: constant, enum: values, ...rest } = others[0]!;
+        const merged: Json = { ...rest, ...outer, type: [type, "null"] };
+        if (constant !== undefined) merged.enum = [constant, null];
+        else if (Array.isArray(values)) merged.enum = [...values, null];
+        return merged;
+    }
+    // Several alternatives of one type: only constants can be merged without changing the schema
+    if (!others.every((o) => "const" in o && Object.keys(o).every((k) => k === "type" || k === "const"))) return n;
+    return { ...outer, type: [type, "null"], enum: [...others.map((o) => o.const), null] };
+};
+
 const schema = (s: z.ZodType, io: "input" | "output"): Json => {
-    const json = z.toJSONSchema(s, { io, unrepresentable: "any", target: "draft-2020-12" }) as Json;
+    const json = nullableAsTypeList(z.toJSONSchema(s, { io, unrepresentable: "any", target: "draft-2020-12" })) as Json;
     delete json.$schema;
     for (const [id, def] of Object.entries((json.$defs ?? {}) as Json)) {
         const component = toComponentRefs(def);

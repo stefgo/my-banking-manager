@@ -1,0 +1,221 @@
+import MBMCore
+import SwiftUI
+
+/** Periods of the list; the server's search syntax does the rest (field `datum:` and more). */
+enum ListPeriod: String, CaseIterable, Identifiable {
+    case days30 = "30", days90 = "90", year = "365", all
+
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .days30: "Letzte 30 Tage"
+        case .days90: "Letzte 90 Tage"
+        case .year: "Letzte 12 Monate"
+        case .all: "Alle"
+        }
+    }
+
+    var from: String? {
+        switch self {
+        case .days30: Day.adding(days: -29, to: Day.today())
+        case .days90: Day.adding(days: -89, to: Day.today())
+        case .year: Day.adding(days: -364, to: Day.today())
+        case .all: nil
+        }
+    }
+}
+
+/** Bookings of a scope, newest first, a head per day with its sum (web client: Umsätze). */
+struct TransactionsView: View {
+    @Environment(AppSession.self) private var session
+    let scope: AccountScope
+    @AppStorage("listPeriod") private var period: ListPeriod = .days90
+    @State private var search = ""
+    @State private var pendingOnly = false
+    @State private var page: TransactionPage?
+    @State private var points: [SeriesPoint] = []
+    @State private var error: String?
+    @State private var loading = false
+
+    var body: some View {
+        List {
+            if case .all = scope {} else { header }
+            if let page {
+                if page.items.isEmpty {
+                    ContentUnavailableView(search.isEmpty ? "Keine Umsätze" : "Keine Treffer", systemImage: "tray", description: Text(search.isEmpty ? "Im gewählten Zeitraum gibt es keine Buchungen." : "Ändere die Suche oder den Zeitraum."))
+                        .listRowBackground(Color.clear)
+                }
+                ForEach(days(page.items), id: \.day) { group in
+                    Section {
+                        ForEach(group.items) { tx in
+                            NavigationLink(value: tx.id) { TransactionRow(tx: tx, showAccount: showsAccount) }
+                                .swipeActions(edge: .leading) {
+                                    Button {
+                                        Task { await mark(tx, unread: !tx.unread) }
+                                    } label: {
+                                        Label(tx.unread ? "Gelesen" : "Neu", systemImage: tx.unread ? "envelope.open" : "envelope.badge")
+                                    }
+                                    .tint(Palette.iris)
+                                }
+                        }
+                    } header: {
+                        HStack {
+                            Text(Day.title(group.day))
+                            Spacer()
+                            AmountText(cents: group.sum, colored: false).font(.caption)
+                        }
+                    }
+                }
+                if page.truncated {
+                    Text("Gezeigt werden die neuesten \(page.items.count) von \(page.count) Umsätzen.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            } else if loading {
+                ProgressView().frame(maxWidth: .infinity)
+            }
+        }
+        .navigationTitle(title)
+        .navigationDestination(for: Int.self) { TransactionDetailView(id: $0) }
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Suchen, z. B. betrag:>100")
+        .onSubmit(of: .search) { Task { await load() } }
+        .onChange(of: search) { _, text in if text.isEmpty { Task { await load() } } }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Picker("Zeitraum", selection: $period) {
+                        ForEach(ListPeriod.allCases) { Text($0.label).tag($0) }
+                    }
+                    Toggle("Nur vorgemerkte", isOn: $pendingOnly)
+                    if unreadHere > 0 {
+                        Button("Alle als gelesen markieren", systemImage: "envelope.open") { Task { await markAllRead() } }
+                    }
+                } label: {
+                    Image(systemName: "line.3.horizontal.decrease.circle")
+                }
+                .accessibilityLabel("Filter")
+            }
+        }
+        .refreshable { await load() }
+        .task(id: LoadKey(scope: scope, period: period, pendingOnly: pendingOnly, revision: session.data.revision)) { await load() }
+        .errorAlert($error)
+    }
+
+    private struct LoadKey: Equatable {
+        let scope: AccountScope
+        let period: ListPeriod
+        let pendingOnly: Bool
+        let revision: Int
+    }
+
+    private var title: String {
+        switch scope {
+        case .all: "Umsätze"
+        case let .account(id): session.data.account(id)?.name ?? "Konto"
+        case let .group(id): session.data.group(id)?.name ?? "Gruppe"
+        }
+    }
+
+    private var showsAccount: Bool {
+        if case .account = scope { return false }
+        return true
+    }
+
+    private var unreadHere: Int { session.data.unreadCount(in: scope) }
+
+    @ViewBuilder private var header: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 6) {
+                AmountText(cents: session.data.balance(of: scope), colored: false)
+                    .font(.largeTitle.bold())
+                if case let .account(id) = scope, let account = session.data.account(id) {
+                    Text(account.iban.map(formatIban) ?? (account.isOffline ? "Offline-Konto" : ""))
+                        .font(.footnote.monospaced())
+                        .foregroundStyle(.secondary)
+                }
+                if points.count > 1 && !session.amountsHidden {
+                    BalanceChart(points: points).frame(height: 90)
+                }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
+    private func load() async {
+        loading = true
+        defer { loading = false }
+        error = await session.perform { service in
+            async let list = service.transactions(scope: scope, search: search, from: period.from, pendingOnly: pendingOnly)
+            if case .all = scope {
+                page = try await list
+            } else {
+                async let series = service.series(scope: scope, days: 90)
+                page = try await list
+                points = try await series
+            }
+        }
+    }
+
+    private func mark(_ tx: Transaction, unread: Bool) async {
+        error = await session.perform { try await $0.mark(ids: [tx.id], unread: unread) }
+        await load()
+    }
+
+    private func markAllRead() async {
+        error = await session.perform { try await $0.markAllRead(scope: scope) }
+        await load()
+    }
+
+    private func days(_ items: [Transaction]) -> [(day: String, sum: Int, items: [Transaction])] {
+        var out: [(day: String, sum: Int, items: [Transaction])] = []
+        for tx in items {
+            if out.last?.day == tx.bookingDate {
+                out[out.count - 1].items.append(tx)
+                out[out.count - 1].sum += tx.amount
+            } else {
+                out.append((tx.bookingDate, tx.amount, [tx]))
+            }
+        }
+        return out
+    }
+}
+
+struct TransactionRow: View {
+    @Environment(AppSession.self) private var session
+    let tx: Transaction
+    var showAccount = true
+
+    var body: some View {
+        let category = session.data.category(tx.categoryId)
+        HStack(spacing: 12) {
+            SymbolTile(icon: category?.icon.rawValue ?? "tag", color: category == nil ? "neutral" : session.data.colorKey(ofCategory: tx.categoryId), size: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    if tx.unread {
+                        Circle().fill(Palette.iris).frame(width: 7, height: 7).accessibilityLabel("Neu")
+                    }
+                    Text(tx.shownParty.isEmpty ? tx.bookingText : tx.shownParty)
+                        .fontWeight(tx.unread ? .semibold : .regular)
+                        .lineLimit(1)
+                }
+                Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 2) {
+                AmountText(cents: tx.amount)
+                if tx.isPending {
+                    Text("vorgemerkt").font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .opacity(tx.isPending ? 0.75 : 1)
+    }
+
+    private var subtitle: String {
+        var parts: [String] = []
+        if showAccount, let account = session.data.account(tx.accountId) { parts.append(account.name) }
+        if let category = session.data.category(tx.categoryId) { parts.append(category.name) }
+        if !tx.shownPurpose.isEmpty { parts.append(tx.shownPurpose) }
+        return parts.joined(separator: " · ")
+    }
+}

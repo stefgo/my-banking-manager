@@ -59,7 +59,7 @@ const ConfigSchema = z.object({
     transferConfirmMinutes: z.number().int().min(0).max(1440).default(15),
     /** Start values of the profile per device class, until a user changes them. */
     profileDefaults: z
-        .object({ web: ProfileDefaults.prefault({}), macos: ProfileDefaults.prefault({}) })
+        .object({ web: ProfileDefaults.prefault({}), macos: ProfileDefaults.prefault({}), ios: ProfileDefaults.prefault({}) })
         .prefault({}),
     logLevel: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
     /**

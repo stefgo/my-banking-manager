@@ -30,8 +30,9 @@ Maßgeblich für das Design ist der Web-Client selbst. Antworten an den Nutzer a
 
 `shared` (Zod-Schemas, Routenliste `src/api.ts`, Ereignisse, CSV, Symbole), `server` (Fastify 5,
 better-sqlite3-multiple-ciphers, Umzug, Pino), `clients/web` (React 19, Vite, TanStack, Radix,
-Tailwind 4 nur Utilities, Design-CSS in `src/styles/app.css`), `contracts`
-(erzeugte OpenAPI-Datei). Details: `docs/development.md`.
+Tailwind 4 nur Utilities, Design-CSS in `src/styles/app.css`), `clients/apple` (Swift-Paket
+`MBMCore` mit API-Client aus `contracts/server-api.yaml`, iOS-App in `iOS/`, `clients/apple/README.md`),
+`contracts` (erzeugte OpenAPI-Datei). Details: `docs/development.md`.
 
 ## Befehle
 
@@ -41,6 +42,7 @@ npm test                         # Vitest: shared, server, web
 npm run typecheck && npm run lint
 npm run contracts                # nach jeder Änderung an shared/src/api.ts oder den Schemas
 npm run screenshots              # Bilder in docs/assets/screenshots/ (scripts/screenshots/README.md)
+npm run test:apple               # swift test für MBMCore gegen einen Testserver (braucht Xcode)
 ```
 
 ## Muster

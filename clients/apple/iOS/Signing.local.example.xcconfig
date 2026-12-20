@@ -1,0 +1,5 @@
+// Copy to Signing.local.xcconfig. DEVELOPMENT_TEAM: Xcode → Settings → Accounts → your Apple ID
+// → Team ID (also for a free Apple ID, "Personal Team"). The bundle id must be unique for your team.
+
+DEVELOPMENT_TEAM = ABCDE12345
+PRODUCT_BUNDLE_IDENTIFIER = de.example.mbm

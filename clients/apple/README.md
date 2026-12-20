@@ -1,0 +1,89 @@
+# Apps für iOS (und später macOS)
+
+- `Package.swift`, `Sources/MBMCore`: der gemeinsame Kern. Er enthält den API-Client, der beim Bauen aus
+  `contracts/server-api.yaml` entsteht (`swift-openapi-generator`), dazu Anmeldung mit Geräte-Token,
+  Schlüsselbund, Ereignisse und Formatierung.
+- `iOS/`: die App für iPhone und iPad (SwiftUI, ab iOS 26.1). Plan und Umfang stehen in `plans/ios-app.md`.
+
+Die App speichert keine Bankdaten. Im Schlüsselbund liegen nur Server-Adresse, Geräte-Token und Benutzername,
+geschützt mit Face ID. Alles andere hält sie im Arbeitsspeicher.
+
+## Voraussetzungen
+
+- Xcode 26 oder neuer, Lizenz bestätigt (`sudo xcodebuild -license accept`)
+- eine Apple-ID in Xcode (Xcode → Einstellungen → Accounts). Mit einer kostenlosen Apple-ID läuft die App
+  sieben Tage, danach installierst du sie aus Xcode neu.
+
+## Signatur einrichten
+
+```bash
+cp iOS/Signing.local.example.xcconfig iOS/Signing.local.xcconfig
+```
+
+Trage dort deine Team-ID und eine eigene Bundle-ID ein. Die Datei steht nicht im Repository.
+
+## Bauen und starten
+
+```bash
+open iOS/MBM.xcodeproj              # Ziel „MBM“, Gerät oder Simulator wählen, ⌘R
+```
+
+Beim ersten Bauen fragt Xcode, ob es dem Plugin „OpenAPIGenerator“ vertrauen soll („Trust & Enable“). Es
+erzeugt den API-Client aus dem Vertrag. Auf der Kommandozeile gibst du dafür `-skipPackagePluginValidation`
+mit:
+
+```bash
+xcodebuild -project iOS/MBM.xcodeproj -scheme MBM -destination 'platform=iOS Simulator,name=iPhone 17' \
+    -skipPackagePluginValidation build
+```
+
+Auf dem iPhone: Beim ersten Start fragt iOS nach dem Entwicklermodus (Einstellungen → Datenschutz &
+Sicherheit → Entwicklermodus). Danach unter Einstellungen → Allgemein → VPN & Geräteverwaltung deinem
+Entwicklerzertifikat vertrauen.
+
+## Mit einem Testserver im Simulator
+
+```bash
+npm run dev:apple-server            # echter Server, temporäres Datenverzeichnis, erfundene Daten
+```
+
+Das Skript gibt einen Kopplungslink `mbm://pair?…` aus. Im Simulator wählst du „Adresse und Token
+eingeben“ und trägst `http://127.0.0.1:3041` und den Token aus dem Link ein, oder du meldest dich mit
+Anna und dem ausgegebenen Passwort an. Für Face ID im Simulator: Features → Face ID → Enrolled.
+
+Ohne Tippen im Simulator: Debug-Builds lesen beim Start zwei Umgebungsvariablen (in Release-Builds fehlt
+der Code dafür). `MBM_PAIR` koppelt mit einem Link, `MBM_TAB` wählt den Tab (`overview`, `accounts`,
+`transactions`):
+
+```bash
+xcrun simctl install booted <DerivedData>/Build/Products/Debug-iphonesimulator/MBM.app
+SIMCTL_CHILD_MBM_PAIR='mbm://pair?…' SIMCTL_CHILD_MBM_TAB=transactions xcrun simctl launch booted local.mbm.ios
+```
+
+`local.mbm.ios` ist die Bundle-ID ohne `Signing.local.xcconfig`; mit ihr gilt die dort eingetragene.
+
+## Bilder für die Doku
+
+Die Bilder `docs/assets/screenshots/ios-*-dark.png` entstehen im Simulator (iPhone 17, dunkel) gegen
+`npm run dev:apple-server`, der im Modus für den Simulator mehr erfundene Daten anlegt als für die Tests:
+
+```bash
+xcrun simctl status_bar booted override --time 9:41 --batteryState charged --batteryLevel 100
+SIMCTL_CHILD_MBM_TAB=accounts xcrun simctl launch booted local.mbm.ios
+xcrun simctl io booted screenshot konten.png
+sips --resampleWidth 780 konten.png --out docs/assets/screenshots/ios-konten-dark.png
+```
+
+## Tests
+
+```bash
+npm run test:apple                  # startet den Testserver und führt swift test gegen ihn aus
+swift test                          # nur die Tests ohne Server (in clients/apple)
+```
+
+Die Tests laufen nie gegen eine echte Installation oder eine echte Bank.
+
+## Neue Route in der App
+
+Trage die `operationId` aus `shared/src/api.ts` in `Sources/MBMCore/openapi-generator-config.yaml` ein und
+ergänze `MBMService`. Nach Änderungen an Schemas läuft wie immer `npm run contracts`.

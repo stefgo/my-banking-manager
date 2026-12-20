@@ -221,6 +221,7 @@ describe("profile", () => {
         expect(p.body.settings).toEqual({ theme: "dark", hideAmountsOnStart: false, maxWidth: 1460, showTechnical: false });
         await api("PUT", "/api/profile/settings/theme?client=web", { value: "light" });
         await api("PUT", "/api/profile/settings/hideAmountsOnStart?client=macos", { value: true });
+        await api("PUT", "/api/profile/settings/theme?client=ios", { value: "system" });
         await api("PUT", "/api/profile/settings/maxWidth?client=web", { value: null });
         expect((await api("PUT", "/api/profile/settings/theme?client=web", { value: "blue" })).status).toBe(400);
         // Only the offered widths
@@ -229,6 +230,8 @@ describe("profile", () => {
         const mac = await api<Record<string, unknown>>("GET", "/api/profile/settings?client=macos");
         expect(web.body.settings).toEqual({ theme: "light", hideAmountsOnStart: false, maxWidth: null, showTechnical: false });
         expect(mac.body).toEqual({ theme: "dark", hideAmountsOnStart: true, maxWidth: 1460, showTechnical: false });
+        const ios = await api<Record<string, unknown>>("GET", "/api/profile/settings?client=ios");
+        expect(ios.body).toEqual({ theme: "system", hideAmountsOnStart: false, maxWidth: 1460, showTechnical: false });
     });
 
     it("no longer keeps what the browser stores itself", async () => {
@@ -1646,7 +1649,7 @@ describe("profile defaults from the configuration", () => {
     it("start each device class with its configured values and style the sign-in screen", async () => {
         await t.close();
         t = await createTestApp({
-            profileDefaults: { web: { theme: "light", hideAmountsOnStart: true, maxWidth: 2080 }, macos: { theme: "system", hideAmountsOnStart: false, maxWidth: null } },
+            profileDefaults: { web: { theme: "light", hideAmountsOnStart: true, maxWidth: 2080 }, macos: { theme: "system", hideAmountsOnStart: false, maxWidth: null }, ios: { theme: "light", hideAmountsOnStart: true, maxWidth: 1460 } },
         });
         expect((await t.app.inject({ url: "/api/status" })).json()).toMatchObject({ webTheme: "light" });
         const { api } = await setUpSignedIn(t);
@@ -1654,6 +1657,7 @@ describe("profile defaults from the configuration", () => {
         const mac = await api<Record<string, unknown>>("GET", "/api/profile/settings?client=macos");
         expect(web.body.settings).toMatchObject({ theme: "light", hideAmountsOnStart: true, maxWidth: 2080 });
         expect(mac.body).toMatchObject({ theme: "system", hideAmountsOnStart: false, maxWidth: null });
+        expect((await api<Record<string, unknown>>("GET", "/api/profile/settings?client=ios")).body).toMatchObject({ theme: "light", hideAmountsOnStart: true });
         await api("PUT", "/api/profile/settings/theme?client=web", { value: "dark" });
         expect((await api<{ settings: Record<string, unknown> }>("GET", "/api/profile?client=web")).body.settings.theme).toBe("dark");
     });

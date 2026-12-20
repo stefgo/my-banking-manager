@@ -64,9 +64,10 @@ export class AutoLock {
     /**
      * Whether the idle time of the session ran out; locks nothing. The caller locks it with
      * lockSession. Only notes the first request since start or unlock: the time counts from then.
+     * Browsers and device tokens (apps) alike: Face ID in the app does not replace it (plans/ios-app.md).
      */
     idleExpired(session: Session): boolean {
-        if (session.kind !== "web" || this.idleMs === 0) return false;
+        if (this.idleMs === 0) return false;
         const last = this.lastActive.get(session.deviceId);
         if (last === undefined) {
             this.lastActive.set(session.deviceId, this.deps.clock.now());
@@ -109,7 +110,7 @@ export class AutoLock {
             if (state === "gone") events.signOutDevice(c.deviceId);
             else if (state === "idle_locked") events.sessionLocked(c.deviceId);
             // A session whose user waits for a fetch or a transfer (or its approval) does not lock meanwhile
-            else if (c.kind === "web" && this.idleMs > 0 && !this.deps.sync.active(c.userId) && !this.deps.transfers.active(c.userId)) {
+            else if (this.idleMs > 0 && !this.deps.sync.active(c.userId) && !this.deps.transfers.active(c.userId)) {
                 const last = this.lastActive.get(c.deviceId);
                 if (last === undefined) this.lastActive.set(c.deviceId, now);
                 else if (now - last > this.idleMs + REPORT_INTERVAL_MS) this.lockSession(c.deviceId);

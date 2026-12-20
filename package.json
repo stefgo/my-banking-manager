@@ -35,6 +35,8 @@
     "contracts:check": "tsx --conditions=development scripts/contracts.ts --check",
     "blz": "tsx scripts/blz.ts",
     "screenshots": "tsx --conditions=development scripts/screenshots/capture.ts",
+    "test:apple": "tsx --conditions=development scripts/apple-test-server.ts --run",
+    "dev:apple-server": "tsx --conditions=development scripts/apple-test-server.ts",
     "diagrams": "tsx scripts/diagrams/build.ts",
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true"
   },

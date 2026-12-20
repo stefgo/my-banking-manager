@@ -20,7 +20,7 @@ services:
 |---|---|---|---|
 | `trustProxy` | `MBM_TRUST_PROXY` | `false` | Adresse oder Netz des Reverse Proxys, dessen `X-Forwarded-*` gilt |
 | `allowedOrigins` | `MBM_ALLOWED_ORIGINS` | leer | Weitere Adressen, unter denen du MBM öffnest (nur nötig, wenn der Proxy weder `Host` noch `X-Forwarded-Host` weitergibt) |
-| `sessionIdleMinutes` | `MBM_SESSION_IDLE_MINUTES` | `10` | Eine Browser-Sitzung ohne Eingabe sperrt sich |
+| `sessionIdleMinutes` | `MBM_SESSION_IDLE_MINUTES` | `10` | Eine Sitzung ohne Eingabe sperrt sich, im Browser und in den Apps |
 | `autoLockMinutes` | `MBM_AUTO_LOCK_MINUTES` | `10` | Der Server sperrt sich, wenn kein aktives Fenster mehr offen ist |
 | `transferConfirmMinutes` | `MBM_TRANSFER_CONFIRM_MINUTES` | `15` | Vor einer Überweisung fragt MBM das Passwort oder den Passkey erneut, wenn es länger her ist |
 | `passwordNetworks` | `MBM_PASSWORD_NETWORKS` | leer | Adressen oder Netze, aus denen Anmelden, Entsperren und Wiederherstellen mit Passwort, Code oder Wiederherstellungsschlüssel gehen, etwa `192.168.0.0/16, 10.8.0.0/24`; von überall sonst nur mit Passkey. Leer: von überall. Siehe [Technische Details](operations.md#passwort-nur-aus-dem-heimnetz) |
@@ -109,6 +109,9 @@ profileDefaults:
     theme: dark
     hideAmountsOnStart: false
     maxWidth: 1460
+  ios:                       # App für iPhone und iPad; maxWidth gilt dort nicht
+    theme: dark
+    hideAmountsOnStart: false
 ```
 
 ## Diagnose des Konnektors

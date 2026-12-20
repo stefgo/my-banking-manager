@@ -55,6 +55,7 @@ import { loginFetchAll } from "./0053-login-fetch-all.js";
 import { activityRefs } from "./0054-activity-refs.js";
 import { passkeys } from "./0055-passkeys.js";
 import { accountOwner } from "./0056-account-owner.js";
+import { settingsIos } from "./0057-settings-ios.js";
 
 export interface Migration {
     name: string;
@@ -72,7 +73,7 @@ export const migrations: Migration[] = [initial, unread, bookingDetails, importF
     foreignKeyIndexes, bookingGuards, accountKind, transferChecks, psd2Connections, paypalFunding, bookingEdits, psd2AccountConsents, accountClosed, stableIds, ruleGroups, counterCreated, counterAuto, dropCounterDefault,
     infoDates, ruleLink, ruleCreate, paypalFromRules, balanceHistory, voidedHint, declinedPayments, transactionMarks, refundSettlements, fundingDecisions, fundingNeverCredit, rulePaid, fundingCreditFromGap,
     accountSyncState, bankAccess, fundingMembers, transactionLinks, ruleDefinitions, transactionRecords, balancePoints, transactionViews, connectorKind, transferOrders, unusedColumns, fundingExternal, fundingConfirmed, categoryFlow,
-    webConnections, loginFetchAll, activityRefs, passkeys, accountOwner];
+    webConnections, loginFetchAll, activityRefs, passkeys, accountOwner, settingsIos];
 
 /** Runs one migration inside a transaction. */
 export function applyMigration(db: Database.Database, m: Migration): void {
