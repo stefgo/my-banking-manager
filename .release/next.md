@@ -53,6 +53,10 @@ Nothing inside an HTML comment is published.
   Den Empfänger trägt MBM mit dem Kontoinhaber vor, den die Bank meldet; fehlt er, mit dem Namen, den du
   zuletzt für diese IBAN verwendet hast. Konten ohne IBAN, etwa Kreditkarten, stehen nicht in der Liste.
   Das geht auch als Terminüberweisung oder Dauerauftrag, etwa für eine monatliche Sparrate.
+- **Konto nach der Überweisung abrufen:** Hat die Bank eine Überweisung ausgeführt, ruft MBM das Konto
+  gleich danach ab, für den neuen Saldo und die Buchung. Das gilt für Bankzugänge, die bei **Alle abrufen**
+  mitgenommen werden. Einen Zugang, den du daraus herausgenommen hast, etwa weil er bei jedem Abruf eine
+  Freigabe verlangt, ruft MBM nicht von selbst ab.
 
 - **Termine mit aktuellem Saldo:** In den Infos eines Kontos oder einer Kontogruppe kann ein Termin statt
   eines festen Betrags den aktuellen Saldo zeigen, etwa „Zinsbindung endet – Saldo“. Schalte dafür im
