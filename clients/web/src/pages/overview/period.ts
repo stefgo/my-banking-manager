@@ -39,8 +39,10 @@ export function periodBounds(p: Period, today = todayIso()): { from: string; to:
     }
 }
 
-/** The day the change "seit Monatsbeginn" counts from: the last day of the month before `today`'s. */
-export function monthBaseDay(today = todayIso()): string {
-    const [y, m] = today.split("-").map(Number) as [number, number];
-    return toIsoDate(new Date(y, m - 1, 0));
+/**
+ * The day the change "seit 30 Tagen" (or 90) counts from: the day before the first day of the balance card's chart,
+ * so that the change holds the bookings of exactly those days, as "Letzte 30 Tage" in the transaction list.
+ */
+export function changeBaseDay(days: number, today = todayIso()): string {
+    return addDaysIso(today, -days);
 }

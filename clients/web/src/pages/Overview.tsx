@@ -23,7 +23,7 @@ import { TxList } from "../components/TxList";
 import { SkeletonCard, SkeletonRows } from "../components/Skeleton";
 import { MenuButton } from "../components/menu";
 import type { MenuEntry } from "../lib/menus";
-import { monthBaseDay, PERIOD_LABELS, PERIOD_LINKS, PERIOD_RANGES, periodBounds, type Period } from "./overview/period";
+import { changeBaseDay, PERIOD_LABELS, PERIOD_LINKS, PERIOD_RANGES, periodBounds, type Period } from "./overview/period";
 import { dragSize, FULL_GRID_QUERY, pxToRows, rowsToPx, sizeLabel, spanOfSix, unitSpan } from "./overview/grid";
 import { Tip } from "../components/Tip";
 
@@ -384,10 +384,10 @@ function BalanceCard({ card, fixed }: { card: Card; fixed: boolean }) {
     const forecast = useForecast(cfg.scope, cfg.forecast && balance).data;
     const flags = cfg.forecast && balance && forecast?.points.length ? forecastFlags(forecast) : null;
     const showForecast = () => ui.open({ kind: "forecast", scope: cfg.scope });
-    // The change since the month began counts from the balance at the end of the month before:
-    // points are end-of-day balances, and the card's series need not reach back that far. With a
-    // span the days do not count; a fixed value keeps 30 and 90 days on one request.
-    const baseDay = monthBaseDay();
+    // The change over the chart's 30 or 90 days counts from the balance at the end of the day before
+    // its first: points are end-of-day balances, and the chart's series starts a day later. With a
+    // span the days do not count; a fixed value keeps one key per day.
+    const baseDay = changeBaseDay(cfg.days);
     const base = useSeries(cfg.scope, 30, undefined, { from: baseDay, to: baseDay }).data?.points.find((p) => p.date === baseDay);
     const delta = base ? total - base.balance : null;
     const action = useAction();
@@ -418,7 +418,7 @@ function BalanceCard({ card, fixed }: { card: Card; fixed: boolean }) {
                                 <Ic icon={delta >= 0 ? ArrowUpRight : ArrowDownRight} size={14} strokeWidth={2.2} />
                                 <Amt cents={delta} signed />
                             </span>
-                            &nbsp; seit Monatsbeginn
+                            &nbsp; seit {cfg.days} Tagen
                         </>
                     )}
                 </span>
@@ -710,7 +710,8 @@ function DatesCard({ card }: { card: Card }) {
                                             <span>{d.owner.name}</span>
                                         </small>
                                     </span>
-                                    {d.amount !== null ? <Amt cents={d.amount} signed className="up-amt" /> : <span />}
+                                    {/* The amount or the current balance, both signed like the other cards */}
+                                    {d.value !== null ? <Amt cents={d.value} signed className="up-amt" /> : <span />}
                                 </button>
                             );
                         })}

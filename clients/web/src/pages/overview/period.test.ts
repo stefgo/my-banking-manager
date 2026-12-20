@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { monthBaseDay, PERIOD_LABELS, PERIOD_RANGES, type Period } from "./period";
+import { changeBaseDay, PERIOD_LABELS, PERIOD_RANGES, type Period } from "./period";
 import { RANGE_LABELS } from "../../lib/search";
 
 describe("period of a card", () => {
@@ -13,16 +13,14 @@ describe("period of a card", () => {
     });
 });
 
-describe("start of the change since the month began", () => {
-    it("is the last day of the month before", () => {
-        expect(monthBaseDay("2026-12-18")).toBe("2026-11-30");
-        expect(monthBaseDay("2026-12-01")).toBe("2026-11-30");
-        expect(monthBaseDay("2026-12-31")).toBe("2026-11-30");
+describe("start of the change on the balance card", () => {
+    it("is the day before the first day of the chart", () => {
+        expect(changeBaseDay(30, "2026-12-18")).toBe("2026-11-18");
+        expect(changeBaseDay(90, "2026-12-18")).toBe("2026-09-19");
     });
 
-    it("knows the end of February and of the year before", () => {
-        expect(monthBaseDay("2026-03-05")).toBe("2026-02-28");
-        expect(monthBaseDay("2028-03-01")).toBe("2028-02-29");
-        expect(monthBaseDay("2027-01-10")).toBe("2026-12-31");
+    it("crosses the end of February and of the year", () => {
+        expect(changeBaseDay(30, "2028-03-10")).toBe("2028-02-09");
+        expect(changeBaseDay(30, "2027-01-10")).toBe("2026-12-11");
     });
 });

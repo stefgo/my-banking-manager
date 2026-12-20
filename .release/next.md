@@ -31,8 +31,10 @@ Nothing inside an HTML comment is published.
   einen Passkey an, etwa mit Face ID, Touch ID, Windows Hello, einem Passwort-Manager oder einem
   Sicherheitsschlüssel. Er ersetzt beim Anmelden Passwort und Code und entsperrt auch einen gesperrten
   Server. Der Passkey muss die Erweiterung PRF beherrschen: Aus ihr leitet MBM einen eigenen Schlüssel für
-  deine Daten ab, wie aus dem Passwort. Auch Bestätigungen, etwa für Überweisungen, ein Geräte-Token oder
-  einen neuen Benutzer, gehen mit dem Passkey statt Passwort oder Code. Lege am besten zwei an. Passkeys
+  deine Daten ab, wie aus dem Passwort. Nicht jeder Passwort-Manager kann das. Dann sagt MBM es gleich beim
+  Anlegen, und du legst den Passkey etwa im Browser, im Schlüsselbund oder auf dem Smartphone an. Auch
+  Bestätigungen, etwa für Überweisungen, ein Geräte-Token oder einen neuen Benutzer, gehen mit dem Passkey
+  statt Passwort oder Code. Lege am besten zwei an. Passkeys
   brauchen HTTPS (oder `localhost`). Setzt jemand anderes dein Passwort oder deinen Authenticator zurück
   oder nutzt du den Wiederherstellungsschlüssel, entfernt MBM deine Passkeys.
 - **Passwort nur aus dem Heimnetz:** Mit `passwordNetworks` (bzw. `MBM_PASSWORD_NETWORKS`) nennst du
@@ -52,6 +54,12 @@ Nothing inside an HTML comment is published.
   zuletzt für diese IBAN verwendet hast. Konten ohne IBAN, etwa Kreditkarten, stehen nicht in der Liste.
   Das geht auch als Terminüberweisung oder Dauerauftrag, etwa für eine monatliche Sparrate.
 
+- **Termine mit aktuellem Saldo:** In den Infos eines Kontos oder einer Kontogruppe kann ein Termin statt
+  eines festen Betrags den aktuellen Saldo zeigen, etwa „Zinsbindung endet – Saldo“. Schalte dafür im
+  Dialog **Infos** beim Termin das Geldbörsen-Symbol neben dem Betrag ein. Angezeigt wird immer der Saldo
+  von heute, wie ein Betrag, im Infos-Feld der Umsatzliste und in der Karte **Termine** der Übersicht. Bei
+  einer Kontogruppe ist es die Summe ihrer offenen Konten samt Untergruppen.
+
 ### Geändert
 
 - **Überweisung: Ausführung und PIN beim Prüfen:** Ob sofort, in Echtzeit, am Datum oder regelmäßig, und die
@@ -67,6 +75,11 @@ Nothing inside an HTML comment is published.
 - **iPhone: App bleibt in der Bildschirmbreite:** Safari zoomte beim Antippen eines Eingabefelds, etwa der
   Suche, in die Seite hinein und danach nicht wieder heraus; die App war dann breiter als der Bildschirm.
   Auf Touch-Geräten haben Eingabefelder jetzt eine Schrift von 16 px, so zoomt Safari nicht mehr.
+
+- **Saldo-Karte: Änderung über den gewählten Zeitraum:** Die Karte **Saldo mit Verlauf** zeigt die Änderung
+  des Saldos jetzt über den Zeitraum des Verlaufs, „seit 30 Tagen“ oder „seit 90 Tagen“, je nach Einstellung
+  der Karte, statt „seit Monatsbeginn“. Sie zählt die Umsätze derselben Tage wie „Letzte 30 Tage“ bzw.
+  „Letzte 90 Tage“ in der Umsatzliste.
 
 - **VW Bank: künftige Buchungen sofort als vorgemerkt:** Eine Gutschrift, die die VW Bank sofort im
   Saldo zeigt, aber erst zum nächsten Geschäftstag bucht (etwa eine Echtzeitüberweisung am Wochenende),

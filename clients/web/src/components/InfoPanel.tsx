@@ -2,7 +2,7 @@ import { Copy, NotebookPen, NotebookText } from "lucide-react";
 import { todayIso, type InfoDate } from "@mbm/shared";
 import { copyText } from "../lib/clipboard";
 import { dateText } from "../lib/format";
-import { hasInfo, type AnyInfo } from "../lib/info";
+import { dateValue, hasInfo, type AnyInfo } from "../lib/info";
 import { Amt } from "./common";
 import { Ic } from "./icons";
 import { Tip } from "./Tip";
@@ -26,8 +26,11 @@ export function InfoToggle({ info, open, onToggle }: { info: AnyInfo; open: bool
     );
 }
 
-/** The label/value pairs, the dates and the note of an account, a group or a category. */
-export function InfoPanel({ info, onEdit }: { info: AnyInfo; onEdit: () => void }) {
+/**
+ * The label/value pairs, the dates and the note of an account, a group or a category; `balance` is
+ * the current balance of the account or group, which dates with `balance` show.
+ */
+export function InfoPanel({ info, balance = null, onEdit }: { info: AnyInfo; balance?: number | null; onEdit: () => void }) {
     if (!hasInfo(info)) {
         return (
             <div className="info-panel info-empty">
@@ -66,7 +69,7 @@ export function InfoPanel({ info, onEdit }: { info: AnyInfo; onEdit: () => void 
                                 ))}
                             </dl>
                         )}
-                        {dates.length > 0 && <InfoDates dates={dates} />}
+                        {dates.length > 0 && <InfoDates dates={dates} balance={balance} />}
                     </div>
                 )}
                 {notes && (
@@ -87,7 +90,7 @@ export function InfoPanel({ info, onEdit }: { info: AnyInfo; onEdit: () => void 
 }
 
 /** The dates, past ones dimmed. */
-function InfoDates({ dates }: { dates: InfoDate[] }) {
+function InfoDates({ dates, balance }: { dates: InfoDate[]; balance: number | null }) {
     const today = todayIso();
     return (
         <div className="info-dates">
@@ -97,7 +100,8 @@ function InfoDates({ dates }: { dates: InfoDate[] }) {
                     <li key={i} className={d.date < today ? "past" : undefined}>
                         <span className="info-dday">{dateText(d.date)}</span>
                         <span className="info-dkey">{d.key}</span>
-                        {d.amount !== null && <Amt cents={d.amount} signed />}
+                        {/* The amount or the current balance, signed like amounts elsewhere */}
+                        {dateValue(d, balance) !== null && <Amt cents={dateValue(d, balance)!} signed />}
                     </li>
                 ))}
             </ul>

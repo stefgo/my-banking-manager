@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Check, GripVertical, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, GripVertical, Plus, Wallet, X } from "lucide-react";
 import { completeAmountInput, INFO_LIMITS, routes } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useGroups } from "../lib/queries";
@@ -274,7 +274,7 @@ function InfoForm({ target, id, name, info, others }: { target: InfoTarget; id: 
     );
 }
 
-/** One date in the dialog: label, day, optional amount. */
+/** One date in the dialog: label, day, optional amount or the current balance in its place. */
 function DateRowEdit({
     row: r,
     n,
@@ -319,10 +319,11 @@ function DateRowEdit({
                 id={`info-damount-${r.id}`}
                 className="inp inp-sm info-damount"
                 inputMode="decimal"
-                placeholder="Betrag"
-                aria-label={`Betrag von Termin ${n}, optional`}
+                placeholder={r.balance ? "Saldo" : "Betrag"}
+                aria-label={r.balance ? `Betrag von Termin ${n}: aktueller Saldo` : `Betrag von Termin ${n}, optional`}
                 autoComplete="off"
-                value={r.amount}
+                disabled={r.balance}
+                value={r.balance ? "" : r.amount}
                 onChange={(e) => onChange({ amount: e.target.value })}
                 onBlur={(e) => {
                     const done = completeAmountInput(e.target.value);
@@ -331,6 +332,17 @@ function DateRowEdit({
                 {...bad("amount")}
             />
             <span className="info-ebtns">
+                <Tip label={r.balance ? "Festen Betrag eingeben" : "Aktuellen Saldo zeigen"}>
+                    <button
+                        type="button"
+                        className="mini"
+                        aria-label={`Aktuellen Saldo statt Betrag zeigen, Termin ${n}`}
+                        aria-pressed={r.balance}
+                        onClick={() => onChange(r.balance ? { balance: false } : { balance: true, amount: "" })}
+                    >
+                        <Ic icon={Wallet} size={14} />
+                    </button>
+                </Tip>
                 <Tip label="Termin entfernen">
                     <button type="button" className="mini" aria-label="Termin entfernen" onClick={onRemove}>
                         <Ic icon={X} size={14} />

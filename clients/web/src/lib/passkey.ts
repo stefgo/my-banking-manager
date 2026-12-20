@@ -36,7 +36,14 @@ export function passkeyErrorText(err: unknown): string | null {
 
 export class PasskeyError extends Error {}
 
-const NO_PRF = "Dieser Passkey bzw. Browser kann MBM nicht entsperren (keine PRF-Erweiterung).";
+const NO_PRF_TEXT = "Dieser Passkey bzw. Browser kann MBM nicht entsperren (keine PRF-Erweiterung).";
+// Signing in: perhaps a passkey from a failed attempt to add one was picked
+const NO_PRF = `${NO_PRF_TEXT} Wähle einen Passkey, der unter Einstellungen → Profil → Passkeys steht.`;
+// Adding: the device has stored the passkey already, the server has not
+const NO_PRF_CREATE =
+    `${NO_PRF_TEXT} Nicht jeder Passwort-Manager beherrscht sie. Lege den Passkey stattdessen im Browser ` +
+    "bzw. im System (etwa im Schlüsselbund), auf dem Smartphone oder auf einem Sicherheitsschlüssel an. " +
+    "Den eben angelegten Passkey nutzt MBM nicht: Lösche ihn dort, wo er gespeichert wurde.";
 
 interface PrfResults {
     prf?: { enabled?: boolean; results?: { first?: ArrayBuffer | ArrayBufferView } };
@@ -116,7 +123,7 @@ export async function createPasskey(o: PasskeyRegisterOptions): Promise<{ regist
     })) as PublicKeyCredential | null;
     if (!cred) throw new PasskeyError("Abgebrochen.");
     // Without PRF the passkey could never open the database: better to stop here
-    if ((cred.getClientExtensionResults() as PrfResults).prf?.enabled === false) throw new PasskeyError(NO_PRF);
+    if ((cred.getClientExtensionResults() as PrfResults).prf?.enabled === false) throw new PasskeyError(NO_PRF_CREATE);
     const r = cred.response as AuthenticatorAttestationResponse;
     const registration: PasskeyRegistration = {
         id: cred.id,
@@ -131,6 +138,6 @@ export async function createPasskey(o: PasskeyRegisterOptions): Promise<{ regist
         ...(cred.authenticatorAttachment ? { authenticatorAttachment: cred.authenticatorAttachment } : {}),
     };
     const { assertion, prf } = await getAssertion({ challenge: o.proveChallenge, rpId: o.rp.id, timeout: o.timeout, allow: [cred.id], prfSalt: o.prfSalt });
-    if (!prf) throw new PasskeyError(NO_PRF);
+    if (!prf) throw new PasskeyError(NO_PRF_CREATE);
     return { registration, assertion, prf };
 }

@@ -18,6 +18,7 @@ import type { TxFigure } from "../../lib/txFigure";
 import { useTxHead } from "../../lib/useTxHead";
 import type { TxHead } from "../../lib/txHead";
 import { listFlows } from "../../lib/listFlows";
+import { currentBalance } from "../../lib/info";
 import { ui } from "../../lib/ui";
 import { CHART_STYLE_IDS, CHART_STYLES, SERIES_GROUP_IDS, SERIES_GROUPS, type ChartStyle } from "../../lib/seriesGroups";
 import { usePeekHead } from "../../lib/usePeekHead";
@@ -371,7 +372,7 @@ export function ContextHeader({
                 )}
             </div>
             {chart && ids.length > 0 && <ChartRow head={head} onHead={setHead} scope={scope} range={range} span={span} listed={listed} onPick={onPickPeriod} />}
-            {node && infoOpen && <InfoPanel info={node.info} onEdit={() => ui.open({ kind: "info", target: account ? "account" : "group", id: node.id })} />}
+            {node && infoOpen && <InfoPanel info={node.info} balance={currentBalance({ kind: account ? "account" : "group", id: node.id }, groups, accounts)} onEdit={() => ui.open({ kind: "info", target: account ? "account" : "group", id: node.id })} />}
         </section>
     );
 }

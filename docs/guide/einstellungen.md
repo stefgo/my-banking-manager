@@ -149,7 +149,9 @@ bleibt er, bis du ihn dort löschst.
 - Der Passkey muss die Erweiterung **PRF** können, denn aus ihr entsteht der Schlüssel zu deinen
   Daten. Aktuelle Geräte von Apple, Google und Microsoft, viele Passwort-Manager und
   Sicherheitsschlüssel können es, aber nicht jeder Anbieter. Kann er es nicht, meldet MBM das beim
-  Anlegen.
+  Anlegen. Lege den Passkey dann im Browser, im Schlüsselbund, auf dem Smartphone oder auf einem
+  Sicherheitsschlüssel an. Den eben angelegten nutzt MBM nicht: Lösche ihn dort, wo er gespeichert
+  wurde.
 - Passkeys brauchen **HTTPS** (oder `localhost`). Sonst ist **Passkey hinzufügen** gesperrt.
 - Ein **synchronisierter** Passkey (iCloud-Schlüsselbund, Passwort-Manager) gilt auf allen Geräten,
   die dieses Konto nutzen.
