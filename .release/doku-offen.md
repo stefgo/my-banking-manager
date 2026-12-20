@@ -9,3 +9,4 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
+- iOS-App: IBAN steht im Konto unter dem Kontonamen, über dem Saldo (Bild ios-umsaetze-dark, falls es ein Konto zeigt)

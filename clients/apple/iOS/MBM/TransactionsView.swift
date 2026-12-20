@@ -127,13 +127,14 @@ struct TransactionsView: View {
     @ViewBuilder private var header: some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
-                AmountText(cents: session.data.balance(of: scope), colored: false)
-                    .font(.largeTitle.bold())
+                // The IBAN belongs to the account name in the title, so it comes before the balance
                 if case let .account(id) = scope, let account = session.data.account(id) {
                     Text(account.iban.map(formatIban) ?? (account.isOffline ? "Offline-Konto" : ""))
                         .font(.footnote.monospaced())
                         .foregroundStyle(.secondary)
                 }
+                AmountText(cents: session.data.balance(of: scope), colored: false)
+                    .font(.largeTitle.bold())
                 if points.count > 1 && !session.amountsHidden {
                     BalanceChart(points: points).frame(height: 140)
                 }
