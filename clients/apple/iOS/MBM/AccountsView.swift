@@ -57,7 +57,10 @@ private extension Account {
     var treeKey: String { "account-\(id)" }
 }
 
-/** Head of a group's section: its path and balance; it opens the bookings of the whole group. */
+/**
+ Head of a group's section; it opens the bookings of the whole group. The groups above it come small
+ on a line of their own, the group's name and balance below: both wrap and are never cut off.
+ */
 private struct GroupHeader: View {
     @Environment(AppSession.self) private var session
     let group: AccountGroup
@@ -65,14 +68,22 @@ private struct GroupHeader: View {
 
     var body: some View {
         NavigationLink(value: AccountScope.group(group.id)) {
-            HStack(alignment: .firstTextBaseline) {
-                Label(path.joined(separator: " › "), systemImage: Symbols.name(group.icon.rawValue))
-                    .lineLimit(2)
-                Spacer(minLength: 8)
-                AmountText(cents: session.data.balance(of: .group(group.id)), colored: false)
-                    .fixedSize()
+            VStack(alignment: .leading, spacing: 2) {
+                if path.count > 1 {
+                    Text(path.dropLast().joined(separator: " › "))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                HStack(alignment: .firstTextBaseline) {
+                    Label(group.name, systemImage: Symbols.name(group.icon.rawValue))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    AmountText(cents: session.data.balance(of: .group(group.id)), colored: false)
+                        .fixedSize()
+                }
+                .font(.subheadline.weight(.semibold))
             }
-            .font(.subheadline.weight(.semibold))
         }
     }
 }
