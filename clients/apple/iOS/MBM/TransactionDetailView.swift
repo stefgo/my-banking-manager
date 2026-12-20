@@ -86,6 +86,8 @@ struct TransactionDetailView: View {
                 ProgressView().frame(maxWidth: .infinity)
             }
         }
+        // The grouped list leaves a tall gap above the first section; pull the amount card up
+        .contentMargins(.top, 8, for: .scrollContent)
         .navigationTitle("Umsatz")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $pickCategory) {
