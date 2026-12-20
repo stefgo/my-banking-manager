@@ -18,7 +18,7 @@ struct AccountsView: View {
             let loose = data.accounts(inGroup: nil)
             if !loose.isEmpty {
                 Section("Ohne Gruppe") {
-                    ForEach(loose) { AccountRow(account: $0) }
+                    ForEach(loose, id: \.treeKey) { AccountRow(account: $0) }
                 }
             }
         }
@@ -30,6 +30,16 @@ struct AccountsView: View {
     }
 }
 
+// Groups and accounts share one list and their ids overlap (group 2, account 2): each kind gets a
+// row key of its own, so no two rows of the tree ever share an identity.
+private extension AccountGroup {
+    var treeKey: String { "group-\(id)" }
+}
+
+private extension Account {
+    var treeKey: String { "account-\(id)" }
+}
+
 private struct GroupRows: View {
     @Environment(AppSession.self) private var session
     let parent: Int?
@@ -37,7 +47,7 @@ private struct GroupRows: View {
 
     var body: some View {
         let data = session.data
-        ForEach(data.childGroups(of: parent)) { group in
+        ForEach(data.childGroups(of: parent), id: \.treeKey) { group in
             if depth == 0 {
                 Section {
                     GroupContent(group: group, depth: depth)
@@ -52,15 +62,34 @@ private struct GroupRows: View {
                     }
                 }
             } else {
-                DisclosureGroup {
-                    GroupContent(group: group, depth: depth)
-                } label: {
-                    NavigationLink(value: AccountScope.group(group.id)) {
-                        TreeRow(icon: group.icon.rawValue, color: group.color.rawValue, name: group.name, balance: data.balance(of: .group(group.id)), unread: data.unreadCount(in: .group(group.id)))
-                    }
-                }
+                SubgroupRow(group: group, depth: depth)
             }
         }
+    }
+}
+
+/**
+ * A group below the top level, always open as in the web client's sidebar: its row opens the whole
+ * group, its accounts follow indented.
+ */
+private struct SubgroupRow: View {
+    @Environment(AppSession.self) private var session
+    let group: AccountGroup
+    let depth: Int
+
+    var body: some View {
+        let data = session.data
+        NavigationLink(value: AccountScope.group(group.id)) {
+            TreeRow(
+                icon: group.icon.rawValue,
+                color: group.color.rawValue,
+                name: group.name,
+                balance: data.balance(of: .group(group.id)),
+                unread: data.unreadCount(in: .group(group.id)),
+                indent: depth - 1
+            )
+        }
+        GroupContent(group: group, depth: depth)
     }
 }
 
@@ -71,7 +100,7 @@ private struct GroupContent: View {
 
     var body: some View {
         GroupRows(parent: group.id, depth: depth + 1)
-        ForEach(session.data.accounts(inGroup: group.id)) { AccountRow(account: $0) }
+        ForEach(session.data.accounts(inGroup: group.id), id: \.treeKey) { AccountRow(account: $0, indent: depth) }
     }
 }
 
@@ -79,6 +108,7 @@ private struct AccountRow: View {
     @Environment(AppSession.self) private var session
     @State private var error: String?
     let account: Account
+    var indent = 0
 
     var body: some View {
         NavigationLink(value: AccountScope.account(account.id)) {
@@ -89,7 +119,8 @@ private struct AccountRow: View {
                 balance: account.isClosed ? nil : account.balance,
                 unread: session.data.unread[account.id] ?? 0,
                 detail: detail,
-                currency: account.currency
+                currency: account.currency,
+                indent: indent
             )
         }
         .swipeActions(edge: .leading) {
@@ -121,6 +152,7 @@ struct TreeRow: View {
     var unread = 0
     var detail: String? = nil
     var currency = "EUR"
+    var indent = 0
 
     var body: some View {
         HStack(spacing: 12) {
@@ -137,6 +169,7 @@ struct TreeRow: View {
                 AmountText(cents: balance, currency: currency, colored: false)
             }
         }
+        .padding(.leading, CGFloat(max(indent, 0)) * 20)
     }
 }
 
