@@ -197,24 +197,31 @@ struct TransactionRow: View {
                     }
                     Text(tx.shownParty.isEmpty ? tx.bookingText : tx.shownParty)
                         .fontWeight(tx.unread ? .semibold : .regular)
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
                 Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
+            // All width the amount column leaves goes to name and category
+            .layoutPriority(1)
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 2) {
                 AmountText(cents: tx.amount)
+                // The account below the amount, as in the web client: the line below the name starts with the category
+                if showAccount, let account = session.data.account(tx.accountId) {
+                    Text(account.name).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+                        .frame(maxWidth: 110, alignment: .trailing)
+                }
                 if tx.isPending {
                     Text("vorgemerkt").font(.caption2).foregroundStyle(.secondary)
                 }
             }
+            .fixedSize()
         }
         .opacity(tx.isPending ? 0.75 : 1)
     }
 
     private var subtitle: String {
         var parts: [String] = []
-        if showAccount, let account = session.data.account(tx.accountId) { parts.append(account.name) }
         if let category = session.data.category(tx.categoryId) { parts.append(category.name) }
         if !tx.shownPurpose.isEmpty { parts.append(tx.shownPurpose) }
         return parts.joined(separator: " · ")
