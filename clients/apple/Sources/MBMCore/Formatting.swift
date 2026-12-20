@@ -37,6 +37,14 @@ public enum Money {
         return "\(cents < 0 && euros > 0 ? "−" : "")\(text) \(symbol(currency))"
     }
 
+    /** An estimate in whole euros, rounded to ten euros, small ones to one: `87_449` → `870 €`. */
+    public static func roughly(_ cents: Int) -> String {
+        let step = cents.magnitude < 10_000 ? 100 : 1000
+        // Halves up, as Math.round in the web client
+        let steps = (Double(cents) / Double(step) + 0.5).rounded(.down)
+        return short(Int(steps) * step)
+    }
+
     public static func symbol(_ currency: String) -> String {
         currency == "EUR" ? "€" : currency
     }
@@ -95,6 +103,13 @@ public enum Day {
         f.timeZone = calendar.timeZone
         f.dateFormat = "d. MMM"
         return f.string(from: date)
+    }
+
+    /** `2026-01-05` → `05.01.` in the year of `today`, else `05.01.2027`. */
+    public static func shortDay(_ day: String, today: String = Day.today()) -> String {
+        let p = day.prefix(10).split(separator: "-")
+        guard p.count == 3 else { return day }
+        return day.prefix(4) == today.prefix(4) ? "\(p[2]).\(p[1])." : "\(p[2]).\(p[1]).\(p[0])"
     }
 
     /** `2026-12-14` → `14.12.2026` */

@@ -127,6 +127,24 @@ public final class MBMService: Sendable {
         try await run { try await client.series(query: .init(scope: scope.query, days: days)).ok.body.json.points }
     }
 
+    /** Balances of the days from `from` to `to`, both included. */
+    public func series(scope: AccountScope, from: String, to: String) async throws -> [SeriesPoint] {
+        try await run { try await client.series(query: .init(scope: scope.query, from: from, to: to)).ok.body.json.points }
+    }
+
+    /** The expected balance of the next 30 days. */
+    public func forecast(scope: AccountScope) async throws -> Forecast {
+        let f = try await run { try await client.forecast(query: .init(scope: scope.query)).ok.body.json }
+        return Forecast(
+            start: .init(date: f.start.date, balance: f.start.balance),
+            points: f.points.map { .init(date: $0.date, balance: $0.balance) },
+            lowest: .init(date: f.lowest.date, balance: f.lowest.balance),
+            asOf: f.asOf,
+            // A rest that is zero is one, too: then no account is missing
+            withoutRest: !f.rest.missing.isEmpty && f.rest.mean == 0 && f.rest.perDay == 0
+        )
+    }
+
     public func cashflow(scope: AccountScope, from: String, to: String) async throws -> Cashflow {
         try await run { try await client.cashflow(query: .init(scope: scope.query, from: from, to: to)).ok.body.json }
     }

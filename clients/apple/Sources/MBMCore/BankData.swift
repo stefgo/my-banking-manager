@@ -95,25 +95,17 @@ public final class BankData {
 
     /** The accounts of a scope, those of subgroups included (web client: accountsInScope). */
     public func accounts(in scope: AccountScope) -> [Account] {
-        switch scope {
-        case .all: return accounts
-        case let .account(id): return accounts.filter { $0.id == id }
-        case let .group(id):
-            var ids: Set<Int> = [id]
-            var queue = [id]
-            while let next = queue.popLast() {
-                for child in groups where child.parentId == next && !ids.contains(child.id) {
-                    ids.insert(child.id)
-                    queue.append(child.id)
-                }
-            }
-            return accounts.filter { $0.groupId.map(ids.contains) ?? false }
-        }
+        AccountTree.accounts(in: scope, groups: groups, accounts: accounts)
+    }
+
+    /** Name of a scope: "Alle Konten", one or two names, or the first and how many more. */
+    public func name(of scope: AccountScope) -> String {
+        AccountTree.name(of: scope, groups: groups, accounts: accounts)
     }
 
     /** Sum of the balances; a closed account counts 0 (web client: sumBalance). */
     public func balance(of scope: AccountScope) -> Int {
-        accounts(in: scope).reduce(0) { $0 + ($1.isClosed ? 0 : $1.balance) }
+        AccountTree.sumBalance(accounts(in: scope))
     }
 
     public func unreadCount(in scope: AccountScope) -> Int {

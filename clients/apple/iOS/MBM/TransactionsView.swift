@@ -113,6 +113,7 @@ struct TransactionsView: View {
         case .all: "Umsätze"
         case let .account(id): session.data.account(id)?.name ?? "Konto"
         case let .group(id): session.data.group(id)?.name ?? "Gruppe"
+        case .several: session.data.name(of: scope)
         }
     }
 

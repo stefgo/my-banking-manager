@@ -173,18 +173,52 @@ struct TreeRow: View {
     }
 }
 
-/** Daily balance of a scope as a line, for the head of a bookings list and the balance card. */
+/**
+ Daily balance of a scope as a line, for the head of a bookings list and the balance card. With a
+ forecast that starts where the line ends, a dashed line continues it over the next 30 days, and a
+ line marks today (web client: BalanceChart).
+ */
 struct BalanceChart: View {
     let points: [SeriesPoint]
+    var forecast: Forecast? = nil
+
+    private static let fill = LinearGradient(colors: [Palette.iris.opacity(0.25), Palette.iris.opacity(0.02)], startPoint: .top, endPoint: .bottom)
+
+    /** The forecast's line: from the last day of the past on, so that both lines meet. */
+    private var expected: [Forecast.Point] {
+        guard let forecast, let last = points.last, forecast.continues((last.date, last.balance)) else { return [] }
+        return [.init(date: last.date, balance: last.balance)] + forecast.points
+    }
 
     var body: some View {
-        Chart(points, id: \.date) { point in
-            AreaMark(x: .value("Tag", Day.date(point.date) ?? .now), y: .value("Saldo", Double(point.balance) / 100))
-                .foregroundStyle(LinearGradient(colors: [Palette.iris.opacity(0.25), Palette.iris.opacity(0.02)], startPoint: .top, endPoint: .bottom))
-                .interpolationMethod(.monotone)
-            LineMark(x: .value("Tag", Day.date(point.date) ?? .now), y: .value("Saldo", Double(point.balance) / 100))
-                .foregroundStyle(Palette.iris)
-                .interpolationMethod(.monotone)
+        let expected = expected
+        Chart {
+            ForEach(points, id: \.date) { point in
+                AreaMark(x: .value("Tag", Day.date(point.date) ?? .now), y: .value("Saldo", Double(point.balance) / 100), series: .value("Reihe", "Verlauf"), stacking: .unstacked)
+                    .foregroundStyle(Self.fill)
+                    .interpolationMethod(.monotone)
+                LineMark(x: .value("Tag", Day.date(point.date) ?? .now), y: .value("Saldo", Double(point.balance) / 100), series: .value("Reihe", "Verlauf"))
+                    .foregroundStyle(Palette.iris)
+                    .interpolationMethod(.monotone)
+            }
+            ForEach(expected, id: \.date) { point in
+                AreaMark(x: .value("Tag", Day.date(point.date) ?? .now), y: .value("Saldo", Double(point.balance) / 100), series: .value("Reihe", "Prognose"), stacking: .unstacked)
+                    .foregroundStyle(Self.fill)
+                    .opacity(0.45)
+                    .interpolationMethod(.monotone)
+                LineMark(x: .value("Tag", Day.date(point.date) ?? .now), y: .value("Saldo", Double(point.balance) / 100), series: .value("Reihe", "Prognose"))
+                    .foregroundStyle(Palette.iris)
+                    .lineStyle(StrokeStyle(lineWidth: 2, dash: [6, 5]))
+                    .interpolationMethod(.monotone)
+            }
+            if let today = expected.first {
+                RuleMark(x: .value("Tag", Day.date(today.date) ?? .now))
+                    .foregroundStyle(Palette.faint.opacity(0.6))
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+                    .annotation(position: .top, spacing: 2, overflowResolution: .init(x: .fit(to: .chart), y: .disabled)) {
+                        Text("Heute").font(.caption2.weight(.medium)).foregroundStyle(Palette.muted)
+                    }
+            }
         }
         .chartYScale(domain: .automatic(includesZero: false))
         // As the web client: days below, whole euros on the right, no ticks or axis lines.
@@ -208,6 +242,8 @@ struct BalanceChart: View {
                 .foregroundStyle(Palette.faint)
             }
         }
+        // Room above the plot for „Heute“
+        .padding(.top, expected.isEmpty ? 0 : 16)
         .accessibilityLabel("Saldoverlauf")
     }
 }
