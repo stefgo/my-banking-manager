@@ -137,7 +137,8 @@ struct DeviceView: View {
                     LabeledContent("Benutzer", value: session.userName ?? "–")
                     LabeledContent("Server", value: session.serverHost ?? "–")
                     LabeledContent("Verbindung") {
-                        Label(session.connected ? "Live" : "Unterbrochen", systemImage: session.connected ? "dot.radiowaves.left.and.right" : "wifi.slash")
+                        // Text with an inline symbol, not Label: a Label gets the taller icon row of the list.
+                        Text("\(Image(systemName: session.connected ? "dot.radiowaves.left.and.right" : "wifi.slash")) \(session.connected ? "Live" : "Unterbrochen")")
                             .foregroundStyle(session.connected ? Palette.positive : .secondary)
                     }
                     if let minutes = session.me?.sessionIdleMinutes, minutes > 0 {
