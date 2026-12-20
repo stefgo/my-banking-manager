@@ -136,7 +136,7 @@ struct TransactionsView: View {
                 AmountText(cents: session.data.balance(of: scope), colored: false)
                     .font(.largeTitle.bold())
                 if points.count > 1 && !session.amountsHidden {
-                    BalanceChart(points: points).frame(height: 140)
+                    BalanceBars(points: points).frame(height: 140)
                 }
             }
             .padding(.vertical, 4)

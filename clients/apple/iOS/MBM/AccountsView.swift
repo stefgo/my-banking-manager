@@ -173,7 +173,49 @@ struct TreeRow: View {
 }
 
 /**
- Daily balance of a scope as a line, for the head of a bookings list and the balance card. With a
+ Daily balance of a scope as bars standing on zero, for the head of a bookings list (web client:
+ BalanceChart, style „bar“): from iris on the left to glacier on the right, negative days in red.
+ */
+struct BalanceBars: View {
+    let points: [SeriesPoint]
+
+    var body: some View {
+        let last = max(points.count - 1, 1)
+        Chart {
+            ForEach(Array(points.enumerated()), id: \.element.date) { index, point in
+                BarMark(x: .value("Tag", Day.date(point.date) ?? .now, unit: .day), y: .value("Saldo", Double(point.balance) / 100))
+                    .foregroundStyle(point.balance < 0 ? Palette.negative : Palette.iris.mix(with: Palette.glacier, by: Double(index) / Double(last)))
+                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 1.5, topTrailingRadius: 1.5))
+            }
+        }
+        // Bars stand on zero: the scale always holds it
+        .chartYScale(domain: .automatic(includesZero: true))
+        // As BalanceChart: days below, whole euros on the right, no ticks or axis lines
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 4)) { value in
+                AxisValueLabel {
+                    if let date = value.as(Date.self) { Text(Day.axis(date)) }
+                }
+                .font(.caption2)
+                .foregroundStyle(Palette.faint)
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
+                AxisGridLine().foregroundStyle(Palette.line)
+                AxisValueLabel {
+                    if let euros = value.as(Double.self) { Text(Money.short(Int((euros * 100).rounded()))) }
+                }
+                .font(.caption2)
+                .foregroundStyle(Palette.faint)
+            }
+        }
+        .accessibilityLabel("Saldoverlauf")
+    }
+}
+
+/**
+ Daily balance of a scope as a line, for the balance card of the overview. With a
  forecast that starts where the line ends, a dashed line continues it over the next 30 days, and a
  line marks today (web client: BalanceChart).
  */
