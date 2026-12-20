@@ -138,7 +138,7 @@ private struct BalanceCard: View {
                     }
                 }
                 if points.count > 1 && !session.amountsHidden {
-                    BalanceChart(points: points).frame(height: 110)
+                    BalanceChart(points: points).frame(height: 150)
                 }
             }
         }

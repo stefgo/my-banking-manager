@@ -134,7 +134,7 @@ struct TransactionsView: View {
                         .foregroundStyle(.secondary)
                 }
                 if points.count > 1 && !session.amountsHidden {
-                    BalanceChart(points: points).frame(height: 90)
+                    BalanceChart(points: points).frame(height: 140)
                 }
             }
             .padding(.vertical, 4)

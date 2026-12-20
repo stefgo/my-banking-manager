@@ -10,6 +10,9 @@ struct FormattingTests {
         #expect(Money.format(250, signed: true) == "+2,50 €")
         #expect(Money.format(0, signed: true) == "0,00 €")
         #expect(Money.format(100, currency: "USD") == "1,00 USD")
+        #expect(Money.short(-123_456) == "−1.235 €")
+        #expect(Money.short(-40) == "0 €")
+        #expect(Money.short(250_000_00) == "250.000 €")
     }
 
     @Test func days() throws {
@@ -21,6 +24,7 @@ struct FormattingTests {
         #expect(Day.adding(days: 1, to: "2026-12-31") == "2027-01-01")
         #expect(Day.monthStart("2026-12-20") == "2026-12-01")
         #expect(Day.short("2026-12-20") == "20.12.2026")
+        #expect(Day.axis(try #require(Day.date("2026-10-25"))) == "25. Okt.")
     }
 
     @Test func iban() {

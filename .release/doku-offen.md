@@ -10,3 +10,4 @@ whether fixtures.ts or the diagrams need it. Example:
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
 - iOS-App: Nach dem QR-Scan Adresse bestätigen, „Adresse ändern“ bei nicht erreichbarem Server; Hinweis zur öffentlichen Adresse (guide/ios-app.md, Koppeln)
+- iOS-App: Saldodiagramm mit Achsen (Datum unten, Euro rechts) und etwas höher (Bilder ios-uebersicht, ios-umsaetze)
