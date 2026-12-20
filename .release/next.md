@@ -70,6 +70,11 @@ Nothing inside an HTML comment is published.
   Suche, in die Seite hinein und danach nicht wieder heraus; die App war dann breiter als der Bildschirm.
   Auf Touch-Geräten haben Eingabefelder jetzt eine Schrift von 16 px, so zoomt Safari nicht mehr.
 
+- **Saldo-Karte: Änderung über den gewählten Zeitraum:** Die Karte **Saldo mit Verlauf** zeigt die Änderung
+  des Saldos jetzt über den Zeitraum des Verlaufs, „seit 30 Tagen“ oder „seit 90 Tagen“, je nach Einstellung
+  der Karte, statt „seit Monatsbeginn“. Sie zählt die Umsätze derselben Tage wie „Letzte 30 Tage“ bzw.
+  „Letzte 90 Tage“ in der Umsatzliste.
+
 - **VW Bank: künftige Buchungen sofort als vorgemerkt:** Eine Gutschrift, die die VW Bank sofort im
   Saldo zeigt, aber erst zum nächsten Geschäftstag bucht (etwa eine Echtzeitüberweisung am Wochenende),
   fehlte bis zu diesem Tag in der Umsatzliste. Jetzt erscheint sie beim Abruf gleich als vorgemerkt und am
