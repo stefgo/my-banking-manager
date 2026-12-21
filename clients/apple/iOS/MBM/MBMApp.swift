@@ -49,7 +49,7 @@ struct MBMApp: App {
 
     /** Darstellung from the profile (device class iOS); the system's until signed in. */
     private var interfaceStyle: UIUserInterfaceStyle {
-        switch session.data.profile?.settings.theme {
+        switch session.data.profile?.settings.theme.known {
         case .dark: .dark
         case .light: .light
         default: .unspecified

@@ -38,6 +38,9 @@ Nothing inside an HTML comment is published.
 - **iPhone-App: Aufgelöste Konten ausgeblendet:** Die App zeigt aufgelöste Konten und Kontogruppen, in denen
   alle Konten aufgelöst sind, nicht mehr an. Unter **Gerät** oder im Web-Client unter **Einstellungen → Profil**
   (Geräteklasse **iOS**) blendest du sie mit **Aufgelöste Konten zeigen** wieder ein.
+- **iPhone-App: läuft mit neueren Servern weiter:** Bringt ein Server-Update neue Felder oder Werte mit,
+  etwa ein neues Kontosymbol, zeigt die App die Daten weiter an, statt mit einem Fehler abzubrechen.
+  Unbekannte Symbole erscheinen als Kreis, unbekannte Kartenarten der Übersicht blendet sie aus.
 - **iPhone-App: Konto in seinen Umsätzen abrufen:** Oben rechts in den Umsätzen eines Kontos rufst du genau
   dieses Konto bei der Bank ab. Schlägt der Abruf fehl, sagt die App, warum.
 - **iPhone-App: Von der Karte zu den Umsätzen:** Ein Tipp auf eine Karte der Übersicht öffnet die Umsätze

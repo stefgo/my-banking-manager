@@ -302,11 +302,11 @@ public final class AppSession {
         data.service = service
         do {
             let status = try await service.status()
-            if status.state == .setup {
+            if status.state.known == .setup {
                 phase = .failed("Der Server ist noch nicht eingerichtet. Richte ihn im Web-Client ein.")
                 return
             }
-            if status.state == .locked {
+            if status.state.known == .locked {
                 phase = .serverLocked
                 await openWithPendingPassword()
                 return

@@ -24,7 +24,8 @@ struct OverviewView: View {
     }
 
     private var cards: [OverviewCard] {
-        (session.data.profile?.cards ?? []).sorted { $0.position < $1.position }
+        // A kind of card the server added after this app was built is left out.
+        (session.data.profile?.cards ?? []).filter { $0._type.known != nil }.sorted { $0.position < $1.position }
     }
 }
 
@@ -60,7 +61,7 @@ extension OverviewCard {
     }
 
     var defaultTitle: String {
-        switch _type {
+        switch _type.known {
         case .balance: "Saldo mit Verlauf"
         case .recent: "Letzte Umsätze"
         case .groups: "Kontogruppen"
@@ -68,6 +69,7 @@ extension OverviewCard {
         case .upcoming: "Demnächst"
         case .category: "Kategorie im Monat"
         case .dates: "Termine"
+        case nil: ""
         }
     }
 
@@ -88,11 +90,11 @@ extension OverviewCard {
 
     /** The bookings the card adds up or shows, for the list it opens (web client: search of `show`). */
     func bookings(in scope: AccountScope) -> BookingsTarget {
-        switch _type {
+        switch _type.known {
         case .recent: BookingsTarget(scope: scope, period: .all, filter: recentFilter)
         case .cashflow: BookingsTarget(scope: scope, period: period, filter: BookingFilter(reportableOnly: true))
         case .category: BookingsTarget(scope: scope, period: period, filter: BookingFilter(category: int("categoryId").map { .id($0) } ?? .uncategorized))
-        case .balance, .groups, .upcoming, .dates: BookingsTarget(scope: scope)
+        case .balance, .groups, .upcoming, .dates, nil: BookingsTarget(scope: scope)
         }
     }
 }
@@ -106,18 +108,20 @@ private struct CardView: View {
     let card: OverviewCard
 
     var body: some View {
-        switch card._type {
+        switch card._type.known {
         case .balance, .category:
             BookingsLink(target: target) { content(title: CardTitle(text: title, linked: target != nil)) }
         case .recent, .groups, .cashflow, .upcoming, .dates:
             content(title: BookingsLink(target: target) { CardTitle(text: title, linked: target != nil) })
+        case nil:
+            EmptyView()
         }
     }
 
     private func content(title: some View) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             title
-            switch card._type {
+            switch card._type.known {
             case .balance: BalanceCard(card: card)
             case .recent: RecentCard(card: card)
             case .groups: GroupsCard(card: card)
@@ -125,6 +129,7 @@ private struct CardView: View {
             case .upcoming: UpcomingCard(card: card)
             case .category: CategoryCard(card: card)
             case .dates: DatesCard(card: card)
+            case nil: EmptyView()
             }
         }
         .padding()
@@ -135,7 +140,7 @@ private struct CardView: View {
     /** What the card stands for; nil without accounts, and for all groups, whose rows lead on. */
     private var target: BookingsTarget? {
         let scope: AccountScope
-        if card._type == .groups {
+        if card._type.known == .groups {
             guard let root = groupsRoot(of: card, in: session.data) else { return nil }
             scope = .group(root)
         } else {
@@ -147,7 +152,7 @@ private struct CardView: View {
     /** The own title, else what the web client shows in its place. */
     private var title: String {
         if let own = card.ownTitle { return own }
-        switch card._type {
+        switch card._type.known {
         case .balance: return session.data.name(of: card.scope)
         case .groups: return groupsRoot(of: card, in: session.data).flatMap { session.data.group($0)?.name } ?? card.defaultTitle
         default: return card.defaultTitle
@@ -381,7 +386,7 @@ private struct GroupRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            SymbolTile(icon: group.icon.rawValue, color: group.color.rawValue, size: depth == 0 ? 32 : 26)
+            SymbolTile(icon: group.icon.text, color: group.color.text, size: depth == 0 ? 32 : 26)
             VStack(alignment: .leading, spacing: 2) {
                 Text(group.name)
                     .font(depth == 0 ? .body.weight(.semibold) : .body)
@@ -479,7 +484,7 @@ private struct CategoryCard: View {
         let category = session.data.category(categoryId)
         CardLoader(key: "category:\(scope.query):\(days.from):\(days.to)", load: { try await $0.categorySums(scope: scope, from: days.from, to: days.to) }) { sums in
             HStack(spacing: 12) {
-                SymbolTile(icon: category?.icon.rawValue ?? "tag", color: session.data.colorKey(ofCategory: categoryId))
+                SymbolTile(icon: category?.icon.text ?? "tag", color: session.data.colorKey(ofCategory: categoryId))
                 VStack(alignment: .leading) {
                     Text(category?.name ?? "Ohne Kategorie")
                     Text(card.period.label).font(.caption).foregroundStyle(.secondary)

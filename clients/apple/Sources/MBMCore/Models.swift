@@ -13,7 +13,8 @@ public typealias Me = Components.Schemas.Me
 public typealias ServerStatus = Operations.Status.Output.Ok.Body.JsonPayload
 public typealias Profile = Operations.Profile.Output.Ok.Body.JsonPayload
 public typealias ProfileSettings = Operations.Profile.Output.Ok.Body.JsonPayload.SettingsPayload
-public typealias Theme = ProfileSettings.ThemePayload
+/** Darstellung as this app knows it; `ProfileSettings.theme` is open (OpenEnum). */
+public typealias Theme = ProfileSettings.ThemePayload.Value1Payload
 public typealias OverviewCard = Operations.Profile.Output.Ok.Body.JsonPayload.CardsPayloadPayload
 public typealias TransactionPage = Operations.ListTransactions.Output.Ok.Body.JsonPayload
 public typealias CategoryList = Operations.ListCategories.Output.Ok.Body.JsonPayload
@@ -29,6 +30,19 @@ extension Transaction: Identifiable {}
 extension Category: Identifiable {}
 extension SyncRun: Identifiable {}
 extension OverviewCard: Identifiable {}
+
+// The open enums the apps read (OpenEnum.swift).
+extension ServerStatus.StatePayload: OpenEnum {}
+extension ProfileSettings.ThemePayload: OpenEnum {}
+extension OverviewCard._TypePayload: OpenEnum {}
+extension Account.IconPayload: OpenEnum {}
+extension Account.ColorPayload: OpenEnum {}
+extension AccountGroup.IconPayload: OpenEnum {}
+extension AccountGroup.ColorPayload: OpenEnum {}
+extension Category.IconPayload: OpenEnum {}
+extension Category.ColorPayload: OpenEnum {}
+extension Transaction.StatusPayload: OpenEnum {}
+extension SyncRun.StatusPayload: OpenEnum {}
 
 extension Transaction {
     /**
@@ -46,17 +60,17 @@ extension Transaction {
         return remittance
     }
 
-    public var isPending: Bool { status == .pending }
+    public var isPending: Bool { status.known == .pending }
 }
 
 extension SyncRun {
     /** Waits for the user: an approval in the TAN app or a TAN to type. */
-    public var needsAttention: Bool { status == .approval }
-    public var isActive: Bool { status == .running || status == .approval }
+    public var needsAttention: Bool { status.known == .approval }
+    public var isActive: Bool { status.known == .running || status.known == .approval }
 
     /** Why the run failed, as text; nil while it runs, when it succeeded and when the user cancelled it. */
     public var failure: String? {
-        guard status == .error, error != "cancelled" else { return nil }
+        guard status.known == .error, error != "cancelled" else { return nil }
         return message ?? "Der Abruf ist fehlgeschlagen."
     }
 }

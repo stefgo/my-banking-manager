@@ -84,7 +84,7 @@ private struct RunRow: View {
                 Spacer()
                 status
             }
-            if let challenge = run.challenge, run.status == .approval {
+            if let challenge = run.challenge, run.status.known == .approval {
                 Text(challenge.text).font(.callout)
                 if challenge.decoupled {
                     Label("Wartet auf die Freigabe in der App deiner Bank", systemImage: "iphone.radiowaves.left.and.right")
@@ -100,12 +100,12 @@ private struct RunRow: View {
                     }
                 }
             }
-            if run.status == .done {
+            if run.status.known == .done {
                 Text(run.newTransactions == 1 ? "1 neuer Umsatz" : "\(run.newTransactions) neue Umsätze")
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            if let message = run.message ?? run.ordersMessage, run.status == .error || run.ordersMessage != nil {
-                Text(message).font(.footnote).foregroundStyle(run.status == .error ? Palette.negative : .secondary)
+            if let message = run.message ?? run.ordersMessage, run.status.known == .error || run.ordersMessage != nil {
+                Text(message).font(.footnote).foregroundStyle(run.status.known == .error ? Palette.negative : .secondary)
             }
             if run.isActive {
                 Button("Abbrechen", role: .destructive, action: cancel).font(.footnote)
@@ -115,8 +115,8 @@ private struct RunRow: View {
     }
 
     @ViewBuilder private var status: some View {
-        switch run.status {
-        case .running: ProgressView()
+        switch run.status.known {
+        case .running, nil: ProgressView()
         case .approval: Image(systemName: "hand.raised").foregroundStyle(Palette.iris)
         case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(Palette.positive)
         case .error: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Palette.negative)
@@ -160,11 +160,15 @@ struct DeviceView: View {
                 }
                 if let theme = session.data.profile?.settings.theme {
                     Section {
-                        Picker("Darstellung", selection: Binding(
-                            get: { theme },
-                            set: { new in Task { error = await session.perform { _ in try await session.data.setTheme(new) } } }
+                        // A Darstellung this app does not know yet selects nothing.
+                        Picker("Darstellung", selection: Binding<Theme?>(
+                            get: { theme.known },
+                            set: { new in
+                                guard let new else { return }
+                                Task { error = await session.perform { _ in try await session.data.setTheme(new) } }
+                            }
                         )) {
-                            ForEach(Theme.allCases, id: \.self) { Text($0.label).tag($0) }
+                            ForEach(Theme.allCases, id: \.self) { Text($0.label).tag(Optional($0)) }
                         }
                         .pickerStyle(.segmented)
                     } header: {

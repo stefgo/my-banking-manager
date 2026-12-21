@@ -76,8 +76,8 @@ public final class BankData {
 
     /** Shows the appearance at once and keeps it in the profile; back to the former one if the server refuses. */
     public func setTheme(_ theme: Theme) async throws {
-        guard let service, let before = profile?.settings.theme, before != theme else { return }
-        profile?.settings.theme = theme
+        guard let service, let before = profile?.settings.theme, before.known != theme else { return }
+        profile?.settings.theme = .init(theme)
         do {
             try await service.setTheme(theme)
         } catch {
@@ -218,7 +218,7 @@ public final class BankData {
     public func colorKey(ofCategory id: Int?) -> String? {
         var current = category(id)
         while let c = current {
-            if let color = c.color { return color.rawValue }
+            if let color = c.color { return color.text }
             current = category(c.parentId)
         }
         return nil

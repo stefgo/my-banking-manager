@@ -28,7 +28,7 @@ struct ServerTests {
     let service = MBMService(server: TestServer.url!, token: TestServer.token!)
 
     @Test func statusAndMe() async throws {
-        #expect(try await service.status().state == .ready)
+        #expect(try await service.status().state.known == .ready)
         let me = try await service.me()
         #expect(me.name == "Anna")
         #expect(!me.sessionLocked)
@@ -51,11 +51,11 @@ struct ServerTests {
         let session = AppSession(store: MemoryStore(), deviceName: "Test")
         session.start()
         try await session.pair(PairingLink(server: TestServer.url!, token: TestServer.token!))
-        let before = try #require(session.data.profile?.settings.theme)
+        let before = try #require(session.data.profile?.settings.theme.known)
         for theme in [Theme.light, .system, .dark, before] {
             try await session.data.setTheme(theme)
-            #expect(session.data.profile?.settings.theme == theme)
-            #expect(try await service.profile().settings.theme == theme)
+            #expect(session.data.profile?.settings.theme.known == theme)
+            #expect(try await service.profile().settings.theme.known == theme)
         }
     }
 

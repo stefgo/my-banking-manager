@@ -107,6 +107,38 @@ struct ProtocolTests {
         #expect(try decode(#"{"type":"later"}"#) == nil)
     }
 
+    /** A newer server may add fields and enum values (plans/app-kompatibilitaet.md): the answer still reads. */
+    @Test func laterAnswers() throws {
+        let json = """
+        {"id":"a","connectionId":1,"connectionName":"Musterbank","status":"paused","challenge":null,"accountIds":[7],
+        "newTransactions":0,"newAccounts":[],"missingAccounts":[],"consentEndedAccounts":[],"ordersOnly":false,"ordersMessage":null,
+        "foreignCurrency":0,"noBalanceAccounts":[],"error":null,"message":null,
+        "startedAt":"2026-12-20T10:00:00.000Z","finishedAt":null,"addedLater":{"nested":[1,2]}}
+        """
+        let run = try JSONDecoder().decode(SyncRun.self, from: Data(json.utf8))
+        #expect(run.status.known == nil)
+        #expect(run.status.text == "paused")
+        #expect(!run.isActive && run.failure == nil)
+
+        let known = try JSONDecoder().decode(SyncRun.self, from: Data(json.replacingOccurrences(of: "paused", with: "approval").utf8))
+        #expect(known.status.known == .approval)
+        #expect(known.status == SyncRun.StatusPayload(.approval))
+        #expect(known.needsAttention)
+
+        // A nullable enum reads null and a missing key as none
+        let category = { (color: String) in
+            try JSONDecoder().decode(Category.self, from: Data("""
+            {"id":3,"parentId":null,"name":"Kino","icon":"film-new",\(color)"flow":null,"position":0,"effectiveFlow":"sign",
+            "count":0,"info":{"attributes":[],"notes":""}}
+            """.utf8))
+        }
+        #expect(try category(#""color":null,"#).color == nil)
+        #expect(try category("").color == nil)
+        #expect(try category(#""color":"ultraviolet","#).color?.text == "ultraviolet")
+        #expect(try category("").icon.text == "film-new")
+        #expect(try category("").icon.known == nil)
+    }
+
     @Test @MainActor func syncRuns() throws {
         let run = { (id: String, status: String, error: String?) in
             let json = """
@@ -126,7 +158,7 @@ struct ProtocolTests {
         let data = BankData()
         data.setRuns([try run("a", "done", nil)])
         data.addRuns([try run("a", "running", nil)])
-        #expect(data.syncRuns.map(\.status) == [.done])
+        #expect(data.syncRuns.map(\.status.known) == [.done])
         #expect(!data.runningSync)
         data.addRuns([try run("b", "running", nil)])
         #expect(data.syncRuns.map(\.id) == ["b", "a"])

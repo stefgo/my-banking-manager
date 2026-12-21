@@ -9,3 +9,4 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
+- Vertrag: Antworten ohne `additionalProperties: false`, Enums in Antworten offen (`anyOf`), `OpenEnum` in MBMCore (docs/development.md, Abschnitt Apps für iOS / Vertrag)
