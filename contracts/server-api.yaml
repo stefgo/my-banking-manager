@@ -4927,11 +4927,14 @@ paths:
                           - null
                       showTechnical:
                         type: boolean
+                      showClosedAccounts:
+                        type: boolean
                     required:
                       - theme
                       - hideAmountsOnStart
                       - maxWidth
                       - showTechnical
+                      - showClosedAccounts
                     additionalProperties: false
                   cards:
                     type: array
@@ -5042,11 +5045,14 @@ paths:
                       - null
                   showTechnical:
                     type: boolean
+                  showClosedAccounts:
+                    type: boolean
                 required:
                   - theme
                   - hideAmountsOnStart
                   - maxWidth
                   - showTechnical
+                  - showClosedAccounts
                 additionalProperties: false
         default:
           description: Error
@@ -5074,6 +5080,7 @@ paths:
               - hideAmountsOnStart
               - maxWidth
               - showTechnical
+              - showClosedAccounts
         - name: client
           in: query
           required: false

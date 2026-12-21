@@ -1,7 +1,10 @@
 import MBMCore
 import SwiftUI
 
-/** Periods of the list; the server's search syntax does the rest (field `datum:` and more). */
+/**
+ Periods of the list; the server's search syntax does the rest (field `datum:` and more). The raw values
+ are ranges of the server (TxRange), so that the balance chart asks for the same days.
+ */
 enum ListPeriod: String, CaseIterable, Identifiable {
     case days30 = "30", days90 = "90", year = "365", all
 
@@ -12,6 +15,14 @@ enum ListPeriod: String, CaseIterable, Identifiable {
         case .days90: "Letzte 90 Tage"
         case .year: "Letzte 12 Monate"
         case .all: "Alle"
+        }
+    }
+
+    /** Over twelve months and more, the balance chart shows months instead of days. */
+    var grouping: SeriesGrouping {
+        switch self {
+        case .days30, .days90: .day
+        case .year, .all: .month
         }
     }
 
@@ -76,6 +87,8 @@ struct TransactionsView: View {
             }
         }
         .navigationTitle(title)
+        // The account number belongs to the name: right below the title, above the search field
+        .navigationSubtitle(subtitle)
         .navigationDestination(for: Int.self) { TransactionDetailView(id: $0) }
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Suchen, z. B. betrag:>100")
         .onSubmit(of: .search) { Task { await load() } }
@@ -117,6 +130,12 @@ struct TransactionsView: View {
         }
     }
 
+    /** IBAN of a single account, or „Offline-Konto“ for one without; nothing for groups and selections. */
+    private var subtitle: String {
+        guard case let .account(id) = scope, let account = session.data.account(id) else { return "" }
+        return account.iban.map(formatIban) ?? (account.isOffline ? "Offline-Konto" : "")
+    }
+
     private var showsAccount: Bool {
         if case .account = scope { return false }
         return true
@@ -129,13 +148,8 @@ struct TransactionsView: View {
             VStack(alignment: .leading, spacing: 6) {
                 AmountText(cents: session.data.balance(of: scope), colored: false)
                     .font(.largeTitle.bold())
-                if case let .account(id) = scope, let account = session.data.account(id) {
-                    Text(account.iban.map(formatIban) ?? (account.isOffline ? "Offline-Konto" : ""))
-                        .font(.footnote.monospaced())
-                        .foregroundStyle(.secondary)
-                }
                 if points.count > 1 && !session.amountsHidden {
-                    BalanceChart(points: points).frame(height: 140)
+                    BalanceBars(points: points, grouping: period.grouping).frame(height: 140)
                 }
             }
             .padding(.vertical, 4)
@@ -150,7 +164,8 @@ struct TransactionsView: View {
             if case .all = scope {
                 page = try await list
             } else {
-                async let series = service.series(scope: scope, days: 90)
+                // The chart spans the same days as the list: the values of ListPeriod are ranges of the server
+                async let series = service.series(scope: scope, range: period.rawValue)
                 page = try await list
                 points = try await series
             }

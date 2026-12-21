@@ -70,6 +70,21 @@ public final class MBMService: Sendable {
         try await run { try await client.profile(query: .init(client: .ios)).ok.body.json }
     }
 
+    /** Darstellung of the device class iOS: for all iPhones and iPads of the user. */
+    public func setTheme(_ theme: Theme) async throws {
+        try await setSetting(.theme, theme.rawValue)
+    }
+
+    /** Whether closed accounts are listed, for the device class iOS. */
+    public func setShowClosedAccounts(_ show: Bool) async throws {
+        try await setSetting(.showClosedAccounts, show)
+    }
+
+    private func setSetting(_ key: Operations.SetSetting.Input.Path.KeyPayload, _ value: any Sendable) async throws {
+        let body = Operations.SetSetting.Input.Body.JsonPayload(value: try .init(unvalidatedValue: value))
+        _ = try await run { try await client.setSetting(path: .init(key: key), query: .init(client: .ios), body: .json(body)).ok }
+    }
+
     public func groups() async throws -> [AccountGroup] {
         try await run { try await client.listGroups().ok.body.json }
     }
@@ -125,6 +140,15 @@ public final class MBMService: Sendable {
 
     public func series(scope: AccountScope, days: Int) async throws -> [SeriesPoint] {
         try await run { try await client.series(query: .init(scope: scope.query, days: days)).ok.body.json.points }
+    }
+
+    /**
+     Balances of the days of a range of the server (`30`, `90`, `365`, `all` from the first booking, as
+     well as `month`, `last`, `year`, `lastYear`), up to the newest booking. An unknown range falls back
+     to the last 30 days, the default of the server.
+     */
+    public func series(scope: AccountScope, range: String) async throws -> [SeriesPoint] {
+        try await run { try await client.series(query: .init(scope: scope.query, range: .init(rawValue: range))).ok.body.json.points }
     }
 
     /** Balances of the days from `from` to `to`, both included. */

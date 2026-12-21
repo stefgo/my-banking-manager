@@ -130,6 +130,8 @@ public enum Palette {
 
     /** Iris, the accent of MBM (--iris). */
     public static let iris = dynamic(light: 0x2F55D4, dark: 0x4F7BFF)
+    /** Glacier, where the bars of a chart run to from iris (--glacier). */
+    public static let glacier = dynamic(light: 0x3B9AE8, dark: 0x8CC8FF)
     /** Income and expenses (--pos, --neg). */
     public static let positive = dynamic(light: 0x0C7F50, dark: 0x3DDC97)
     public static let negative = dynamic(light: 0xD22C3D, dark: 0xFF6B7A)

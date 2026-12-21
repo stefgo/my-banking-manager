@@ -4,6 +4,14 @@
 import Foundation
 import Observation
 
+/** A group with its own accounts, as the list of accounts shows it; without a group, the accounts that have none. */
+public struct AccountSection {
+    public let group: AccountGroup?
+    /** Names from the top group down to this one. */
+    public let path: [String]
+    public let accounts: [Account]
+}
+
 @MainActor
 @Observable
 public final class BankData {
@@ -63,6 +71,30 @@ public final class BankData {
         }
     }
 
+    /** Shows the appearance at once and keeps it in the profile; back to the former one if the server refuses. */
+    public func setTheme(_ theme: Theme) async throws {
+        guard let service, let before = profile?.settings.theme, before != theme else { return }
+        profile?.settings.theme = theme
+        do {
+            try await service.setTheme(theme)
+        } catch {
+            profile?.settings.theme = before
+            throw error
+        }
+    }
+
+    /** Lists closed accounts or hides them, at once and in the profile; back if the server refuses. */
+    public func setShowClosedAccounts(_ show: Bool) async throws {
+        guard let service, let before = profile?.settings.showClosedAccounts, before != show else { return }
+        profile?.settings.showClosedAccounts = show
+        do {
+            try await service.setShowClosedAccounts(show)
+        } catch {
+            profile?.settings.showClosedAccounts = before
+            throw error
+        }
+    }
+
     func setRuns(_ runs: [SyncRun]) {
         syncRuns = runs
     }
@@ -85,12 +117,30 @@ public final class BankData {
     public func group(_ id: Int) -> AccountGroup? { groups.first { $0.id == id } }
     public func category(_ id: Int?) -> Category? { id.flatMap { id in categories.first { $0.id == id } } }
 
-    public func childGroups(of parent: Int?) -> [AccountGroup] {
-        groups.filter { $0.parentId == parent }.sorted { $0.position < $1.position }
-    }
+    /** Setting of the profile: closed accounts, and groups with nothing but closed accounts, are listed. */
+    public var showClosedAccounts: Bool { profile?.settings.showClosedAccounts ?? false }
 
-    public func accounts(inGroup group: Int?) -> [Account] {
-        accounts.filter { $0.groupId == group }.sorted { $0.position < $1.position }
+    /**
+     The list of accounts: all groups in tree order, each with its path and its own accounts, then the
+     accounts without a group. Closed ones only if the profile says so.
+     */
+    public func accountSections() -> [AccountSection] {
+        let (groups, accounts) = showClosedAccounts ? (groups, accounts) : AccountTree.withoutClosed(groups: groups, accounts: accounts)
+        func own(_ group: Int?) -> [Account] {
+            accounts.filter { $0.groupId == group }.sorted { $0.position < $1.position }
+        }
+        var out: [AccountSection] = []
+        func walk(_ parent: Int?, _ path: [String]) {
+            for group in groups.filter({ $0.parentId == parent }).sorted(by: { $0.position < $1.position }) {
+                let path = path + [group.name]
+                out.append(AccountSection(group: group, path: path, accounts: own(group.id)))
+                walk(group.id, path)
+            }
+        }
+        walk(nil, [])
+        let loose = own(nil)
+        if !loose.isEmpty { out.append(AccountSection(group: nil, path: [], accounts: loose)) }
+        return out
     }
 
     /** The accounts of a scope, those of subgroups included (web client: accountsInScope). */

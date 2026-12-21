@@ -33,6 +33,8 @@ const USER_SETTINGS = defineSettings({
     maxWidth: { perClient: true, schema: MaxWidth, default: 1460 as MaxWidth },
     /** The booking details offer the stored values of a booking as they are (column names, raw). */
     showTechnical: { perClient: true, schema: z.boolean(), default: false },
+    /** Closed accounts and groups with nothing but closed accounts are listed; only the iOS app hides them. */
+    showClosedAccounts: { perClient: true, schema: z.boolean(), default: false },
 });
 
 export const SETTINGS = USER_SETTINGS.defs;

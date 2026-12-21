@@ -72,6 +72,12 @@ public enum Day {
     /** First day of the month of `day`. */
     public static func monthStart(_ day: String) -> String { String(day.prefix(8)) + "01" }
 
+    /** Last day of the month of `day`. */
+    public static func monthEnd(_ day: String) -> String {
+        guard let first = date(monthStart(day)), let next = calendar.date(byAdding: .month, value: 1, to: first) else { return day }
+        return adding(days: -1, to: string(next))
+    }
+
     /** Heading of a day in a list: „Heute“, „Gestern“, else „Mo., 14. Dez.“ (with the year if not this year). */
     public static func title(_ day: String, now: Date = Date()) -> String {
         let today = string(now)
@@ -95,6 +101,21 @@ public enum Day {
         f.timeZone = calendar.timeZone
         f.dateFormat = "d. MMM"
         return f.string(from: date)
+    }
+
+    /** A month on a chart axis: „Okt. 26“ (web client: monthYearShort). */
+    public static func monthAxis(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.calendar = calendar
+        f.locale = calendar.locale
+        f.timeZone = calendar.timeZone
+        f.dateFormat = "MMM yy"
+        return f.string(from: date)
+    }
+
+    /** Adds whole days or months to the start of a day or month, in the calendar of the app. */
+    public static func shifted(_ date: Date, by value: Int, _ component: Calendar.Component) -> Date {
+        calendar.date(byAdding: component, value: value, to: date) ?? date
     }
 
     /** `2026-12-14` → `14.12.2026` */

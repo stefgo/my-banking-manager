@@ -273,6 +273,8 @@ private struct GroupsCard: View {
         var config = card.groupConfig
         let root = groupsRoot(of: card, in: session.data)
         config.rootGroupId = root
+        // As in the list of accounts; a card for closed groups alone, or for chosen groups, keeps them
+        if config.closed == .show && !session.data.showClosedAccounts { config.closed = .hide }
         let rows = AccountTree.groupRows(groups: session.data.groups, accounts: session.data.accounts, config: config)
         return VStack(alignment: .leading, spacing: 12) {
             // Not before the accounts are there: until then every group would count as empty
@@ -300,6 +302,12 @@ private struct GroupRow: View {
 
     private static let maxIndent = 2
 
+    /** Without hidden closed accounts; a group with nothing but closed ones counts them all. */
+    private var count: Int {
+        if session.data.showClosedAccounts || !AccountTree.hasBalance(accounts) { return accounts.count }
+        return accounts.count { !$0.isClosed }
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             SymbolTile(icon: group.icon.rawValue, color: group.color.rawValue, size: depth == 0 ? 32 : 26)
@@ -309,7 +317,7 @@ private struct GroupRow: View {
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(accounts.count == 1 ? "1 Konto" : "\(accounts.count) Konten")
+                    Text(count == 1 ? "1 Konto" : "\(count) Konten")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)

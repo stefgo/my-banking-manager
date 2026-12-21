@@ -15,7 +15,7 @@ struct MBMApp: App {
             RootView()
                 .environment(session)
                 .tint(Palette.iris)
-                .preferredColorScheme(colorScheme)
+                .background(WindowAppearance(style: interfaceStyle))
                 // In the app switcher and while the system asks for Face ID: a cover, never the content
                 .overlay { if scenePhase != .active { PrivacyCover() } }
                 .background(ActivityTracker { session.userActive() })
@@ -48,11 +48,11 @@ struct MBMApp: App {
     #endif
 
     /** Darstellung from the profile (device class iOS); the system's until signed in. */
-    private var colorScheme: ColorScheme? {
+    private var interfaceStyle: UIUserInterfaceStyle {
         switch session.data.profile?.settings.theme {
         case .dark: .dark
         case .light: .light
-        default: nil
+        default: .unspecified
         }
     }
 }

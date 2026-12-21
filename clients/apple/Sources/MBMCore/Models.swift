@@ -13,6 +13,7 @@ public typealias Me = Components.Schemas.Me
 public typealias ServerStatus = Operations.Status.Output.Ok.Body.JsonPayload
 public typealias Profile = Operations.Profile.Output.Ok.Body.JsonPayload
 public typealias ProfileSettings = Operations.Profile.Output.Ok.Body.JsonPayload.SettingsPayload
+public typealias Theme = ProfileSettings.ThemePayload
 public typealias OverviewCard = Operations.Profile.Output.Ok.Body.JsonPayload.CardsPayloadPayload
 public typealias TransactionPage = Operations.ListTransactions.Output.Ok.Body.JsonPayload
 public typealias CategoryList = Operations.ListCategories.Output.Ok.Body.JsonPayload

@@ -18,7 +18,10 @@ Nothing inside an HTML comment is published.
   Freigabe verlangt, ruft MBM nicht von selbst ab.
 - **App für iPhone und iPad (Vorschau):** Eine eigene App zeigt Übersicht, Konten und Umsätze, sucht mit
   derselben Suchsyntax wie der Web-Client, ordnet Kategorien zu und ruft Konten ab. Der Saldoverlauf zeigt Datum und
-  Beträge an den Achsen. Die Übersicht übernimmt die Einstellungen der Karten aus dem Web-Client, auch
+  Beträge an den Achsen, in den Umsätzen eines oder mehrerer Konten als Balken wie im Web-Client. Passen nicht alle Tage auf den
+  Bildschirm, wischst du seitlich zu den älteren. Die Balken umfassen denselben Zeitraum wie die Liste; bei
+  **Letzte 12 Monate** und **Alle** steht ein Balken je Monat für den Durchschnitt seiner Tagessalden, ein
+  angeschnittener Monat blasser. Die Übersicht übernimmt die Einstellungen der Karten aus dem Web-Client, auch
   mehrere Konten und Gruppen in einer Karte und die Prognose auf der Saldokarte. Du koppelst sie mit
   dem QR-Code, den der Web-Client unter **Einstellungen → Profil → Geräte-Token** zeigt, oder meldest dich
   in der App mit Passwort und Code an. Nach dem Scan zeigt die App die Server-Adresse aus dem QR-Code und koppelt
@@ -29,6 +32,12 @@ Nothing inside an HTML comment is published.
   iPhones ab, nur mit Face ID lesbar. Ist die Sitzung oder der Server gesperrt, öffnet Face ID beides
   dann ohne Tippen. Du schaltest es unter **Gerät**, beim Anmelden oder auf der Sperrseite ein. Hast du
   das Passwort im Web-Client geändert oder Face ID neu eingerichtet, fragt die App einmal neu.
+- **iPhone-App: Hell oder dunkel:** Unter **Gerät** wählst du die Darstellung: **Wie System**, **Dunkel**
+  oder **Hell**. Die Wahl steht in deinem Profil und gilt für alle iPhones und iPads, auf denen du
+  angemeldet bist.
+- **iPhone-App: Aufgelöste Konten ausgeblendet:** Die App zeigt aufgelöste Konten und Kontogruppen, in denen
+  alle Konten aufgelöst sind, nicht mehr an. Unter **Gerät** oder im Web-Client unter **Einstellungen → Profil**
+  (Geräteklasse **iOS**) blendest du sie mit **Aufgelöste Konten zeigen** wieder ein.
 
 ### Geändert
 

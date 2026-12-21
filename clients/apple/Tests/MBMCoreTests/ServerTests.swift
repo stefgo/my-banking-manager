@@ -46,6 +46,32 @@ struct ServerTests {
         #expect(!profile.cards.isEmpty)
     }
 
+    /// The appearance is kept in the profile for the device class iOS and shown at once.
+    @MainActor @Test func themeIsKeptInTheProfile() async throws {
+        let session = AppSession(store: MemoryStore(), deviceName: "Test")
+        session.start()
+        try await session.pair(PairingLink(server: TestServer.url!, token: TestServer.token!))
+        let before = try #require(session.data.profile?.settings.theme)
+        for theme in [Theme.light, .system, .dark, before] {
+            try await session.data.setTheme(theme)
+            #expect(session.data.profile?.settings.theme == theme)
+            #expect(try await service.profile().settings.theme == theme)
+        }
+    }
+
+    /// Closed accounts are hidden until the profile says otherwise, for the device class iOS.
+    @MainActor @Test func closedAccountsAreHiddenByDefault() async throws {
+        let session = AppSession(store: MemoryStore(), deviceName: "Test")
+        session.start()
+        try await session.pair(PairingLink(server: TestServer.url!, token: TestServer.token!))
+        #expect(!session.data.showClosedAccounts)
+        for show in [true, false] {
+            try await session.data.setShowClosedAccounts(show)
+            #expect(session.data.showClosedAccounts == show)
+            #expect(try await service.profile().settings.showClosedAccounts == show)
+        }
+    }
+
     @Test func bookingsSearchAndCategory() async throws {
         let all = try await service.transactions()
         #expect(all.count == 3)
@@ -78,6 +104,9 @@ struct ServerTests {
         #expect(!points.isEmpty)
         let base = Day.adding(days: -30, to: today)
         #expect(try await service.series(scope: .all, from: base, to: base).map(\.date) == [base])
+        let ninety = try await service.series(scope: .all, range: "90")
+        #expect(ninety.first?.date == Day.adding(days: -89, to: today))
+        #expect(try await service.series(scope: .all, range: "all").count >= 1)
         let forecast = try await service.forecast(scope: .all)
         #expect(forecast.start.date == today)
         #expect(forecast.continues((points.last!.date, points.last!.balance)))

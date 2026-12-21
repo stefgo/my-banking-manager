@@ -1606,7 +1606,7 @@ export const activitySettings = { retention: null };
 
 export function profile(theme: "dark" | "light") {
     return {
-        settings: { theme, hideAmountsOnStart: false, maxWidth: 1460 as const, showTechnical: false },
+        settings: { theme, hideAmountsOnStart: false, maxWidth: 1460 as const, showTechnical: false, showClosedAccounts: false },
         // With every option written out, as the server stores a card
         cards: DEFAULT_CARDS.map((c, i) => ({ id: i + 1, position: i, type: c.type, width: c.width, height: null, title: null, config: CARD_CONFIGS[c.type].parse({}) })),
     };

@@ -218,20 +218,21 @@ describe("profile", () => {
         const { api } = await setUpSignedIn(t);
         const p = await api<{ settings: Record<string, unknown>; cards: Card[] }>("GET", "/api/profile?client=web");
         expect(p.body.cards.map((c) => c.type)).toEqual(["balance", "groups", "recent", "cashflow", "upcoming"]);
-        expect(p.body.settings).toEqual({ theme: "dark", hideAmountsOnStart: false, maxWidth: 1460, showTechnical: false });
+        expect(p.body.settings).toEqual({ theme: "dark", hideAmountsOnStart: false, maxWidth: 1460, showTechnical: false, showClosedAccounts: false });
         await api("PUT", "/api/profile/settings/theme?client=web", { value: "light" });
         await api("PUT", "/api/profile/settings/hideAmountsOnStart?client=macos", { value: true });
         await api("PUT", "/api/profile/settings/theme?client=ios", { value: "system" });
+        await api("PUT", "/api/profile/settings/showClosedAccounts?client=ios", { value: true });
         await api("PUT", "/api/profile/settings/maxWidth?client=web", { value: null });
         expect((await api("PUT", "/api/profile/settings/theme?client=web", { value: "blue" })).status).toBe(400);
         // Only the offered widths
         expect((await api("PUT", "/api/profile/settings/maxWidth?client=web", { value: 1234 })).status).toBe(400);
         const web = await api<{ settings: Record<string, unknown> }>("GET", "/api/profile?client=web");
         const mac = await api<Record<string, unknown>>("GET", "/api/profile/settings?client=macos");
-        expect(web.body.settings).toEqual({ theme: "light", hideAmountsOnStart: false, maxWidth: null, showTechnical: false });
-        expect(mac.body).toEqual({ theme: "dark", hideAmountsOnStart: true, maxWidth: 1460, showTechnical: false });
+        expect(web.body.settings).toEqual({ theme: "light", hideAmountsOnStart: false, maxWidth: null, showTechnical: false, showClosedAccounts: false });
+        expect(mac.body).toEqual({ theme: "dark", hideAmountsOnStart: true, maxWidth: 1460, showTechnical: false, showClosedAccounts: false });
         const ios = await api<Record<string, unknown>>("GET", "/api/profile/settings?client=ios");
-        expect(ios.body).toEqual({ theme: "system", hideAmountsOnStart: false, maxWidth: 1460, showTechnical: false });
+        expect(ios.body).toEqual({ theme: "system", hideAmountsOnStart: false, maxWidth: 1460, showTechnical: false, showClosedAccounts: true });
     });
 
     it("no longer keeps what the browser stores itself", async () => {

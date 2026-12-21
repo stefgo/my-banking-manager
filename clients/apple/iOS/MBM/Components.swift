@@ -139,6 +139,36 @@ struct ActivityTracker: UIViewRepresentable {
     }
 }
 
+/**
+ * Light, dark or the system's appearance for the whole window. Not `preferredColorScheme`: that
+ * leaves a sheet that is already open as it was, and the choice is made in one (DeviceView).
+ */
+struct WindowAppearance: UIViewRepresentable {
+    let style: UIUserInterfaceStyle
+
+    func makeUIView(context: Context) -> StyleView {
+        let view = StyleView()
+        view.isUserInteractionEnabled = false
+        view.style = style
+        return view
+    }
+
+    func updateUIView(_ uiView: StyleView, context: Context) {
+        uiView.style = style
+    }
+
+    final class StyleView: UIView {
+        var style: UIUserInterfaceStyle = .unspecified {
+            didSet { window?.overrideUserInterfaceStyle = style }
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            window?.overrideUserInterfaceStyle = style
+        }
+    }
+}
+
 extension View {
     /** Shows an error of the server in an alert; locks lead to their screens (AppSession.handle). */
     func errorAlert(_ error: Binding<String?>) -> some View {

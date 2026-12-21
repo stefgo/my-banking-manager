@@ -25,6 +25,27 @@ struct FormattingTests {
         #expect(Day.monthStart("2026-12-20") == "2026-12-01")
         #expect(Day.short("2026-12-20") == "20.12.2026")
         #expect(Day.axis(try #require(Day.date("2026-10-25"))) == "25. Okt.")
+        #expect(Day.monthAxis(try #require(Day.date("2026-10-01"))) == "Okt. 26")
+        #expect(Day.monthEnd("2026-02-10") == "2026-02-28")
+        #expect(Day.monthEnd("2028-02-01") == "2028-02-29")
+        #expect(Day.monthEnd("2026-12-31") == "2026-12-31")
+    }
+
+    @Test func monthsAverageTheirDays() {
+        // A cut January, a whole February, a cut March
+        var points: [(date: String, balance: Int)] = [("2026-01-30", 100), ("2026-01-31", 201)]
+        var day = "2026-02-01"
+        while day < "2026-03-01" {
+            points.append((day, day < "2026-02-15" ? 1_000 : -1_000))
+            day = Day.adding(days: 1, to: day)
+        }
+        points.append(("2026-03-01", 5))
+        #expect(SeriesGrouping.months(points) == [
+            BalanceBar(date: "2026-01-01", balance: 151, partial: true),
+            BalanceBar(date: "2026-02-01", balance: 0, partial: false),
+            BalanceBar(date: "2026-03-01", balance: 5, partial: true),
+        ])
+        #expect(SeriesGrouping.months([]).isEmpty)
     }
 
     @Test func iban() {
@@ -140,6 +161,20 @@ struct TreeTests {
         #expect(ids(.several([.group(5), .group(3)])) == [11, 12])
         #expect(AccountTree.sumBalance(AccountTree.accounts(in: .group(1), groups: groups, accounts: accounts)) == 100_00)
         #expect(!AccountTree.hasBalance(AccountTree.accounts(in: .group(3), groups: groups, accounts: accounts)))
+    }
+
+    @Test func withoutClosedAccounts() {
+        let ids = { (groups: [G], accounts: [A]) in
+            let shown = AccountTree.withoutClosed(groups: groups, accounts: accounts)
+            return [shown.groups.map(\.id), shown.accounts.map(\.id)]
+        }
+        // Alt (3) goes with its closed account, Leer (4) without accounts stays
+        #expect(ids(groups, accounts) == [[1, 2, 4, 5], [10, 12, 13]])
+        // An empty group below a hidden one goes with it
+        #expect(ids(groups + [G(id: 6, parentId: 3, position: 0, name: "Alt leer")], accounts) == [[1, 2, 4, 5], [10, 12, 13]])
+        // An open account further down keeps the groups above it
+        let below = [G(id: 6, parentId: 3, position: 0, name: "Neu")]
+        #expect(ids(groups + below, accounts + [A(id: 14, groupId: 6)]) == [[1, 2, 3, 4, 5, 6], [10, 12, 13, 14]])
     }
 
     @Test func names() {
