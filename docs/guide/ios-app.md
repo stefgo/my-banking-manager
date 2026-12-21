@@ -79,6 +79,20 @@ du sie aus Xcode erneut auf. Die Anleitung steht in
 Das iPhone muss deinen Server erreichen, über **HTTPS**. Ohne HTTPS geht es nur im Heimnetz, mit einer
 lokalen Adresse wie `http://192.168.1.10:3040`.
 
+### App und Server aktualisieren
+
+App und Server musst du nicht gleichzeitig aktualisieren. Bringt ein neuer Server neue Felder oder Werte
+mit, etwa ein neues Kontosymbol, zeigt die App deine Daten weiter an: Ein Symbol, das sie noch nicht
+kennt, erscheint als Kreis, eine neue Art von Karte in der Übersicht lässt sie aus.
+
+| Wann | Was die App zeigt | Weiter mit |
+|---|---|---|
+| Der Server bedient diese App nicht mehr | **App zu alt** | die App aus dem aktuellen Stand neu bauen und aufspielen |
+| Die App ist neuer als der Server | oben in der Übersicht und unter **Gerät** den Hinweis, dass der Server älter ist | den Server aktualisieren; bis dahin läuft die App weiter, nur Neues geht noch nicht |
+
+Welche Versionen laufen, steht unter **Gerät** in der Zeile **Version**, etwa „App 0.14.0 · Server
+0.14.0“. Die App trägt die Version des Stands, aus dem du sie gebaut hast.
+
 ## Koppeln
 
 Beim ersten Start fragt die App, mit welchem Server sie sich verbinden soll. Dafür gibt es drei Wege:

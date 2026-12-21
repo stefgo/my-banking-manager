@@ -62,6 +62,13 @@ SIMCTL_CHILD_MBM_PAIR='mbm://pair?…' SIMCTL_CHILD_MBM_TAB=accounts xcrun simct
 
 `local.mbm.ios` ist die Bundle-ID ohne `Signing.local.xcconfig`; mit ihr gilt die dort eingetragene.
 
+## Version
+
+Die App trägt die Version des Repositorys. Die Build-Phase „Version aus package.json“ liest sie beim Bauen
+aus der `package.json` im Projektordner und setzt `CFBundleShortVersionString`. Von Hand pflegst du keine
+Version. Eine Beta wie `0.14.0-beta.1` steht dort als `0.14.0` (Apple erlaubt nur Ziffern und Punkte); die
+ganze Version steht in `MBMVersion` und erscheint in der App unter **Gerät**.
+
 ## Bilder für die Doku
 
 Die Bilder `docs/assets/screenshots/ios-*-dark.png` entstehen im Simulator (iPhone 17, dunkel) gegen
@@ -87,9 +94,20 @@ npm run test:apple                  # startet den Testserver und führt swift te
 swift test                          # nur die Tests ohne Server (in clients/apple)
 ```
 
-Die Tests laufen nie gegen eine echte Installation oder eine echte Bank.
+Die Tests laufen nie gegen eine echte Installation oder eine echte Bank. In der CI führt der Workflow
+`apple.yml` auf einem macOS-Runner `npm run test:apple` aus und baut die App ohne Signatur, sobald sich
+`clients/apple`, `contracts/server-api.yaml` oder der Testserver ändern.
 
 ## Neue Route in der App
 
 Trage die `operationId` aus `shared/src/api.ts` in `Sources/MBMCore/openapi-generator-config.yaml` ein und
 ergänze `MBMService`. Nach Änderungen an Schemas läuft wie immer `npm run contracts`.
+
+Ändert sich, was die App aufruft oder liest, steigt `APP_API.level` in `shared/src/appApi.ts` und mit ihm
+`AppAPI.level` in `Sources/MBMCore/AppAPI.swift`; bricht die Änderung ältere Apps, steigt auch
+`APP_API.min`. `npm run contracts:compat` vergleicht mit dem letzten Release und sagt, was fehlt
+(`docs/development.md`, „Apps und Server passen zusammen“).
+
+Enums in Antworten sind offen: Ein generierter Typ hat dann `value1` und `value2` statt Fällen. Binde ihn
+mit `extension …: OpenEnum {}` in `Models.swift` an und frage `known` (bekannter Wert oder `nil`) oder
+`text` ab.
