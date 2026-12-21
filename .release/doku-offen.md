@@ -13,3 +13,4 @@ whether fixtures.ts or the diagrams need it. Example:
 - iOS-App: Umsätze eines Kontos oder einer Gruppe zeigen den Saldoverlauf als Balken (Bild ios-umsaetze-dark)
 - iOS-App: Saldo-Balken in den Umsätzen haben eine Mindestbreite, lassen sich seitlich scrollen und folgen dem Zeitraum der Liste, bei 12 Monaten und Alle je Monat (Bild ios-umsaetze-dark)
 - iOS-App: Kontenliste zeigt die IBAN unter dem Kontonamen (Bild ios-konten-dark)
+- iOS-App: Kontogruppen in der Kontenliste so groß geschrieben wie die Kontonamen (Bild ios-konten-dark)

@@ -25,8 +25,10 @@ struct AccountsView: View {
             }
             let loose = data.accounts(inGroup: nil)
             if !loose.isEmpty {
-                Section("Ohne Gruppe") {
+                Section {
                     ForEach(loose, id: \.treeKey) { AccountRow(account: $0) }
+                } header: {
+                    Text("Ohne Gruppe").font(.body.weight(.semibold))
                 }
             }
         }
@@ -96,7 +98,8 @@ private struct GroupHeader: View {
                     AmountText(cents: session.data.balance(of: .group(group.id)), colored: false)
                         .fixedSize()
                 }
-                .font(.subheadline.weight(.semibold))
+                // As large as the names of the accounts below
+                .font(.body.weight(.semibold))
             }
         }
     }
