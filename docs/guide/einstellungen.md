@@ -171,6 +171,10 @@ Seite steht in der Mitte; auf dem Handy und in schmalen Fenstern ändert die Ein
 den Abschnitt „Technische Werte“ ein. Der Schalter ist anfangs aus und gilt wie die Darstellung je
 Geräteklasse.
 
+**Aufgelöste Konten zeigen** gibt es nur für die Geräteklasse **iOS**: Die
+[App für iPhone und iPad](ios-app.md#darstellung-und-aufgelöste-konten) blendet aufgelöste Konten und
+Kontogruppen, in denen alle Konten aufgelöst sind, sonst aus.
+
 Unter **Meine Geräte** stehen deine angemeldeten Browser und Geräte-Tokens. Ein **Geräte-Token**
 brauchst du für die [App für iPhone und iPad](ios-app.md) und den künftigen macOS-Client. Es gilt, bis du
 es abmeldest. Nach dem Erzeugen zeigt MBM das Token und einen QR-Code: Den scannst du in der iOS-App, und

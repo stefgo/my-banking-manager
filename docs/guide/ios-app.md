@@ -24,8 +24,8 @@ Alles andere hält sie im Arbeitsspeicher, solange sie offen ist.
 | Bereich | Inhalt |
 |---|---|
 | **Übersicht** | Die Karten deiner [Übersicht](uebersicht.md) mit ihren Einstellungen aus dem Web-Client: mehrere Konten und Gruppen in einer Karte, der Filter der Kontogruppen und auf der Saldokarte die Prognose mit Legende. Die Karten stehen untereinander. |
-| **Konten** | Jede Gruppe ist ein eigener Abschnitt mit ihrem Pfad (etwa „Privat › Alltag“) und ihrem Saldo, darunter ihre Konten. Konten ohne Gruppe stehen unter **Ohne Gruppe**. Ein Tipp auf eine Gruppe oder ein Konto öffnet die Umsätze, ein Wisch nach rechts ruft ein Konto ab. Die Zahl am Tab zeigt, wie viele Umsätze du noch nicht gelesen hast. |
-| **Umsätze** eines Kontos oder einer Gruppe | Oben Saldo und Verlauf, darunter die Umsätze nach Tagen mit Tagessumme. Das Suchfeld oben sucht wie im Web-Client, auch mit Angaben wie `betrag:>100` (siehe [Suche](umsaetze.md)). Unter **Filter** wählst du den Zeitraum und **Nur vorgemerkte**. Ein Wisch nach rechts markiert einen Umsatz als gelesen oder neu, ein Tipp zeigt die Details; dort ordnest du eine Kategorie zu. |
+| **Konten** | Jede Gruppe ist ein eigener Abschnitt mit ihrem Pfad (etwa „Privat › Alltag“) und ihrem Saldo, darunter ihre Konten mit IBAN und Saldo. Konten ohne Gruppe stehen unter **Ohne Gruppe**. Aufgelöste Konten sind [ausgeblendet](#darstellung-und-aufgelöste-konten). Ein Tipp auf eine Gruppe oder ein Konto öffnet die Umsätze, ein Wisch nach rechts ruft ein Konto ab. Die Zahl am Tab zeigt, wie viele Umsätze du noch nicht gelesen hast. |
+| **Umsätze** eines Kontos oder einer Gruppe | Oben der Saldo und sein Verlauf als Balken, darunter die Umsätze nach Tagen mit Tagessumme. Bei einem Konto steht die IBAN unter dem Namen. Die Balken umfassen denselben Zeitraum wie die Liste, ein Balken je Tag. Passen nicht alle auf den Bildschirm, wischst du seitlich zu den älteren. Bei **Letzte 12 Monate** und **Alle** steht ein Balken je Monat für den Durchschnitt seiner Tagessalden, ein angeschnittener Monat ist blasser. Das Suchfeld oben sucht wie im Web-Client, auch mit Angaben wie `betrag:>100` (siehe [Suche](umsaetze.md)). Unter **Filter** wählst du den Zeitraum und **Nur vorgemerkte**. Ein Wisch nach rechts markiert einen Umsatz als gelesen oder neu, ein Tipp zeigt die Details; dort ordnest du eine Kategorie zu. |
 
 Oben links blendet das **Auge** alle Beträge aus. Rechts daneben startet **Abrufen** den Abruf aller
 Konten; während er läuft, steht über der Tableiste „Wird abgerufen …“. Verlangt die Bank eine Freigabe,
@@ -33,8 +33,20 @@ steht dort „Bitte in der TAN-App freigeben“. Wechselst du dafür in die App 
 innerhalb einer Minute zurück, geht es ohne Face ID weiter. Neue Umsätze erscheinen von selbst, wie im
 Web-Client.
 
-Darstellung und **Beträge beim Start ausblenden** stellst du im Web-Client unter
-[Einstellungen → Profil](einstellungen.md#profil) für die Geräteklasse **iOS** ein.
+### Darstellung und aufgelöste Konten
+
+Tippe oben rechts auf das Symbol mit der Person, dann öffnet sich **Gerät**. Dort stellst du ein:
+
+- **Darstellung:** **Wie System**, **Dunkel** oder **Hell**.
+- **Aufgelöste Konten zeigen:** Anfangs aus. Die App blendet dann aufgelöste Konten aus, ebenso
+  Kontogruppen, in denen alle Konten aufgelöst sind, in der Kontenliste und auf der Karte
+  „Kontogruppen“. Hast du für die Karte bestimmte Gruppen oder nur Gruppen mit aufgelösten Konten
+  gewählt, zeigt sie diese trotzdem. Die Umsätze aufgelöster Konten bleiben in den Karten der
+  Übersicht sichtbar.
+
+Beides steht in deinem Profil und gilt für alle iPhones und iPads, auf denen du angemeldet bist. Du
+findest es auch im Web-Client unter [Einstellungen → Profil](einstellungen.md#profil), Geräteklasse
+**iOS**. Nur dort stellst du **Beträge beim Start ausblenden** für die App ein.
 
 ## Installieren
 
