@@ -37,13 +37,13 @@ struct SyncView: View {
             List {
                 Section {
                     Button {
-                        Task { error = await session.perform { _ = try await $0.startSync(.all) } }
+                        Task { error = await session.perform { _ in try await session.data.startSync(.all) } }
                     } label: {
                         Label("Alle abrufen", systemImage: "arrow.triangle.2.circlepath")
                     }
                     .disabled(session.data.runningSync)
                 } footer: {
-                    Text("Holt Salden und Umsätze aller Konten, die deine Bank-Anmeldungen erreichen und für „Alle abrufen“ eingestellt sind. Einzelne Konten rufst du in der Kontenliste mit einem Wisch nach rechts ab.")
+                    Text("Holt Salden und Umsätze aller Konten, die deine Bank-Anmeldungen erreichen und für „Alle abrufen“ eingestellt sind. Ein einzelnes Konto rufst du in seinen Umsätzen oben rechts ab oder in der Kontenliste mit einem Wisch nach rechts.")
                 }
                 if !session.data.syncRuns.isEmpty {
                     Section("Abrufe") {

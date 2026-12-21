@@ -107,6 +107,32 @@ struct ProtocolTests {
         #expect(try decode(#"{"type":"later"}"#) == nil)
     }
 
+    @Test @MainActor func syncRuns() throws {
+        let run = { (id: String, status: String, error: String?) in
+            let json = """
+            {"id":"\(id)","connectionId":1,"connectionName":"Musterbank","status":"\(status)","challenge":null,"accountIds":[7],
+            "newTransactions":0,"newAccounts":[],"missingAccounts":[],"consentEndedAccounts":[],"ordersOnly":false,"ordersMessage":null,
+            "foreignCurrency":0,"noBalanceAccounts":[],"error":\(error.map { "\"\($0)\"" } ?? "null"),"message":\(error == nil ? "null" : "\"Text\""),
+            "startedAt":"2026-12-20T10:00:00.000Z","finishedAt":null}
+            """
+            return try JSONDecoder().decode(SyncRun.self, from: Data(json.utf8))
+        }
+        #expect(try run("a", "running", nil).failure == nil)
+        #expect(try run("a", "done", nil).failure == nil)
+        #expect(try run("a", "error", "bank_error").failure == "Text")
+        #expect(try run("a", "error", "cancelled").failure == nil)
+
+        // The answer to the start must not bring back a run whose end an event already told
+        let data = BankData()
+        data.setRuns([try run("a", "done", nil)])
+        data.addRuns([try run("a", "running", nil)])
+        #expect(data.syncRuns.map(\.status) == [.done])
+        #expect(!data.runningSync)
+        data.addRuns([try run("b", "running", nil)])
+        #expect(data.syncRuns.map(\.id) == ["b", "a"])
+        #expect(data.runningSync)
+    }
+
     @Test func scopes() {
         #expect(AccountScope.group(4).query == "group:4")
         #expect(AccountScope(query: "account:12") == .account(12))

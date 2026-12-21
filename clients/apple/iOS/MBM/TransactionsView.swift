@@ -94,6 +94,9 @@ struct TransactionsView: View {
         .onSubmit(of: .search) { Task { await load() } }
         .onChange(of: search) { _, text in if text.isEmpty { Task { await load() } } }
         .toolbar {
+            if case let .account(id) = scope, let account = session.data.account(id), account.canFetch {
+                ToolbarItem(placement: .topBarTrailing) { FetchButton(account: account) }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Picker("Zeitraum", selection: $period) {
@@ -193,6 +196,48 @@ struct TransactionsView: View {
             }
         }
         return out
+    }
+}
+
+/**
+ Fetches one account from its bank. The strip above the tab bar shows the progress and leads to a TAN;
+ a fetch started here that fails says why. The new bookings come by the server's `changed` event.
+ */
+private struct FetchButton: View {
+    @Environment(AppSession.self) private var session
+    let account: Account
+    @State private var starting = false
+    @State private var startedRun: String?
+    @State private var error: String?
+
+    var body: some View {
+        Button {
+            Task { await fetch() }
+        } label: {
+            if busy {
+                ProgressView()
+            } else {
+                Image(systemName: "arrow.triangle.2.circlepath")
+            }
+        }
+        .disabled(busy)
+        .accessibilityLabel(busy ? "Konto wird abgerufen" : "Konto abrufen")
+        .onChange(of: failure) { _, failure in
+            guard let failure else { return }
+            startedRun = nil
+            error = failure
+        }
+        .errorAlert($error)
+    }
+
+    private var busy: Bool { starting || session.data.isFetching(account) }
+
+    private var failure: String? { session.data.syncRuns.first { $0.id == startedRun }?.failure }
+
+    private func fetch() async {
+        starting = true
+        defer { starting = false }
+        error = await session.perform { _ in startedRun = try await session.data.startSync(.account(account.id)).first?.id }
     }
 }
 

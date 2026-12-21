@@ -95,6 +95,20 @@ public final class BankData {
         }
     }
 
+    /** Starts a fetch and shows it at once: the server's first `sync` event comes only later. */
+    @discardableResult
+    public func startSync(_ target: SyncTarget) async throws -> [SyncRun] {
+        guard let service else { return [] }
+        let started = try await service.startSync(target)
+        addRuns(started)
+        return started
+    }
+
+    /** Adds runs not known yet; of a known one, an event may already have brought a newer state. */
+    func addRuns(_ runs: [SyncRun]) {
+        syncRuns = runs.filter { run in !syncRuns.contains { $0.id == run.id } } + syncRuns
+    }
+
     func setRuns(_ runs: [SyncRun]) {
         syncRuns = runs
     }
@@ -185,5 +199,13 @@ public final class BankData {
         return nil
     }
 
-    public var runningSync: Bool { syncRuns.contains { $0.status == .running || $0.status == .approval } }
+    public var runningSync: Bool { syncRuns.contains(where: \.isActive) }
+
+    /**
+     A fetch at the bank of this account runs or waits for the approval. Any account of that access
+     counts: the server runs one fetch per login and would not start another for this one.
+     */
+    public func isFetching(_ account: Account) -> Bool {
+        syncRuns.contains { $0.isActive && $0.connectionId == account.connectionId }
+    }
 }

@@ -9,3 +9,5 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
+
+- iOS-App: Knopf „Konto abrufen“ oben rechts in den Umsätzen eines Bankkontos (guide/ios-app.md, Tabelle „Umsätze“; das Bild zeigt ein Offline-Konto und bleibt)

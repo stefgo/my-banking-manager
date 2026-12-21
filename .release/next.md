@@ -38,6 +38,8 @@ Nothing inside an HTML comment is published.
 - **iPhone-App: Aufgelöste Konten ausgeblendet:** Die App zeigt aufgelöste Konten und Kontogruppen, in denen
   alle Konten aufgelöst sind, nicht mehr an. Unter **Gerät** oder im Web-Client unter **Einstellungen → Profil**
   (Geräteklasse **iOS**) blendest du sie mit **Aufgelöste Konten zeigen** wieder ein.
+- **iPhone-App: Konto in seinen Umsätzen abrufen:** Oben rechts in den Umsätzen eines Kontos rufst du genau
+  dieses Konto bei der Bank ab. Schlägt der Abruf fehl, sagt die App, warum.
 
 ### Geändert
 

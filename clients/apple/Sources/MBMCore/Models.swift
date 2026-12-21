@@ -53,11 +53,19 @@ extension SyncRun {
     /** Waits for the user: an approval in the TAN app or a TAN to type. */
     public var needsAttention: Bool { status == .approval }
     public var isActive: Bool { status == .running || status == .approval }
+
+    /** Why the run failed, as text; nil while it runs, when it succeeded and when the user cancelled it. */
+    public var failure: String? {
+        guard status == .error, error != "cancelled" else { return nil }
+        return message ?? "Der Abruf ist fehlgeschlagen."
+    }
 }
 
 extension Account {
     public var isOffline: Bool { connectionId == nil }
     public var isClosed: Bool { closedOn != nil }
+    /** Belongs to a bank access and is open: the bank can be asked for it. */
+    public var canFetch: Bool { !isOffline && !isClosed }
 }
 
 /**

@@ -106,9 +106,9 @@ private struct AccountRow: View {
             )
         }
         .swipeActions(edge: .leading) {
-            if !account.isOffline && !account.isClosed {
+            if account.canFetch {
                 Button {
-                    Task { error = await session.perform { _ = try await $0.startSync(.account(account.id)) } }
+                    Task { error = await session.perform { _ in try await session.data.startSync(.account(account.id)) } }
                 } label: {
                     Label("Abrufen", systemImage: "arrow.triangle.2.circlepath")
                 }
