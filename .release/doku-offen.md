@@ -12,3 +12,4 @@ whether fixtures.ts or the diagrams need it. Example:
 - Vertrag: Antworten ohne `additionalProperties: false`, Enums in Antworten offen (`anyOf`), `OpenEnum` in MBMCore (docs/development.md, Abschnitt Apps für iOS / Vertrag)
 - iOS-App: Meldung „App zu alt“, Hinweis „Server älter“ in der Übersicht, Zeile „Version“ unter Gerät (docs/guide/ios-app.md)
 - Stufe der App-Schnittstelle `APP_API` (shared/src/appApi.ts): wann `level` und `min` steigen, `appApi` in `/api/status`, `info.x-mbm-app-api`, `AppAPI.level` in MBMCore (docs/development.md)
+- `npm run contracts:compat`: Regeln, Basis (letzter stabiler Release-Tag, `--base`), Schritt in ci.yml (docs/development.md, Befehle und CI)
