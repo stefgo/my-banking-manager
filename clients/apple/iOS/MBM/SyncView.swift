@@ -149,6 +149,7 @@ struct DeviceView: View {
                 Section {
                     LabeledContent("Benutzer", value: session.userName ?? "–")
                     LabeledContent("Server", value: session.serverHost ?? "–")
+                    LabeledContent("Version", value: "App \(AppNotice.appVersion) · Server \(session.serverVersion ?? "–")")
                     LabeledContent("Verbindung") {
                         // Text with an inline symbol, not Label: a Label gets the taller icon row of the list.
                         Text("\(Image(systemName: session.connected ? "dot.radiowaves.left.and.right" : "wifi.slash")) \(session.connected ? "Live" : "Unterbrochen")")
@@ -157,6 +158,8 @@ struct DeviceView: View {
                     if let minutes = session.me?.sessionIdleMinutes, minutes > 0 {
                         LabeledContent("Sperre nach", value: "\(minutes) Minuten ohne Eingabe")
                     }
+                } footer: {
+                    if session.serverOlder { Text(AppNotice.serverOlder) }
                 }
                 if let theme = session.data.profile?.settings.theme {
                     Section {

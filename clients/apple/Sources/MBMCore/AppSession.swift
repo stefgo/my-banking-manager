@@ -25,6 +25,8 @@ public final class AppSession {
         case ready
         /** The server could not be reached or answered with an error. */
         case failed(String)
+        /** The server no longer serves this app (AppAPI): it has to be updated. */
+        case appOutdated
     }
 
     public enum UnlockOutcome: Equatable, Sendable {
@@ -38,6 +40,10 @@ public final class AppSession {
     public private(set) var phase: Phase = .starting
     public private(set) var me: Me?
     public private(set) var connected = false
+    /** Version of the server, from its status. */
+    public private(set) var serverVersion: String?
+    /** The server is older than this app (AppAPI): it works, but not everything may. */
+    public private(set) var serverOlder = false
     public let data = BankData()
     /** Datenschutz-Knopf: all amounts as dots. */
     public var amountsHidden = false
@@ -302,6 +308,14 @@ public final class AppSession {
         data.service = service
         do {
             let status = try await service.status()
+            serverVersion = status.version
+            switch AppAPI.fit(server: status.appApi.map { (level: $0.level, min: $0.min) }) {
+            case .appOutdated:
+                phase = .appOutdated
+                return
+            case .serverOlder: serverOlder = true
+            case .fits: serverOlder = false
+            }
             if status.state.known == .setup {
                 phase = .failed("Der Server ist noch nicht eingerichtet. Richte ihn im Web-Client ein.")
                 return

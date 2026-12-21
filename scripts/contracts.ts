@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { stringify } from "yaml";
 import { z } from "zod";
-import { ApiError, ConnectorError, connectorRoutes, routes, type ConnectorRouteDef, type RouteDef } from "@mbm/shared";
+import { APP_API, ApiError, ConnectorError, connectorRoutes, routes, type ConnectorRouteDef, type RouteDef } from "@mbm/shared";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -138,6 +138,8 @@ const serverDoc: Json = {
     info: {
         title: "My Banking Manager – Server-API",
         version: "1",
+        // The level the apps are built for (shared/src/appApi.ts); MBMCore's AppAPI.level must match.
+        "x-mbm-app-api": { ...APP_API },
         description:
             "Generated from shared/src/api.ts by `npm run contracts`; do not edit by hand. Sign-in: the web client uses the HttpOnly cookie `mbm_session`, other clients send `Authorization: Bearer <device token>`. Events: WebSocket `/api/events` (see shared/src/events.ts).",
     },

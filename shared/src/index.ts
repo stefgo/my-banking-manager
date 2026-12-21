@@ -24,6 +24,7 @@ export * from "./schemas/banking.js";
 export * from "./ruleDocument.js";
 export * from "./schemas/bankaccess.js";
 export * from "./api.js";
+export * from "./appApi.js";
 export * from "./schemas/connector.js";
 export * from "./schemas/orders.js";
 export * from "./schemas/transfers.js";

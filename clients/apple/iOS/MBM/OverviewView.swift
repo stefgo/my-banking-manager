@@ -9,6 +9,12 @@ struct OverviewView: View {
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 14) {
+                if session.serverOlder {
+                    Label(AppNotice.serverOlder, systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 ForEach(cards) { card in
                     CardView(card: card)
                 }

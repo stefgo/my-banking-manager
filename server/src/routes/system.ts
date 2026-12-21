@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { CLIENT_LABELS, routes, type ClientKind } from "@mbm/shared";
+import { APP_API, CLIENT_LABELS, routes, type ClientKind } from "@mbm/shared";
 import { WrongSecretError } from "../crypto/keystore.js";
 import { newToken, newTotpSecret, totpUri, verifyTotp } from "../crypto/secrets.js";
 import { conflict, AppError } from "../errors.js";
@@ -140,6 +140,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         version: serverVersion(),
         webBuild: ctx.webClient?.build ?? null,
         webTheme: config.profileDefaults.web.theme,
+        appApi: { ...APP_API },
     }));
 
     handle(app, ctx, routes.versions, async ({ db }) => {

@@ -41,6 +41,10 @@ Nothing inside an HTML comment is published.
 - **iPhone-App: läuft mit neueren Servern weiter:** Bringt ein Server-Update neue Felder oder Werte mit,
   etwa ein neues Kontosymbol, zeigt die App die Daten weiter an, statt mit einem Fehler abzubrechen.
   Unbekannte Symbole erscheinen als Kreis, unbekannte Kartenarten der Übersicht blendet sie aus.
+- **iPhone-App: passt sie zum Server?** Server und App kennen die Stufe der Schnittstelle, für die sie gebaut
+  sind. Bedient der Server die App nicht mehr, bittet sie dich, sie zu aktualisieren. Ist der Server älter als
+  die App, weist die Übersicht darauf hin, und die App läuft weiter. Unter **Gerät** stehen die Versionen
+  von App und Server.
 - **iPhone-App: Konto in seinen Umsätzen abrufen:** Oben rechts in den Umsätzen eines Kontos rufst du genau
   dieses Konto bei der Bank ab. Schlägt der Abruf fehl, sagt die App, warum.
 - **iPhone-App: Von der Karte zu den Umsätzen:** Ein Tipp auf eine Karte der Übersicht öffnet die Umsätze

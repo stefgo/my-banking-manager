@@ -28,7 +28,9 @@ struct ServerTests {
     let service = MBMService(server: TestServer.url!, token: TestServer.token!)
 
     @Test func statusAndMe() async throws {
-        #expect(try await service.status().state.known == .ready)
+        let status = try await service.status()
+        #expect(status.state.known == .ready)
+        #expect(status.appApi?.level == AppAPI.level)
         let me = try await service.me()
         #expect(me.name == "Anna")
         #expect(!me.sessionLocked)
@@ -147,6 +149,8 @@ struct ServerTests {
         try await session.pair(PairingLink(server: TestServer.url!, token: TestServer.token!))
         #expect(session.phase == .ready)
         #expect(session.userName == "Anna")
+        #expect(session.serverVersion?.isEmpty == false)
+        #expect(!session.serverOlder)
         #expect(session.data.accounts.contains { $0.name == "Bargeld" })
         #expect(try await store.load(reason: "")?.userName == "Anna")
         session.lockApp()

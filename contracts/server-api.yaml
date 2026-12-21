@@ -3,6 +3,9 @@ openapi: 3.1.0
 info:
   title: My Banking Manager – Server-API
   version: "1"
+  x-mbm-app-api:
+    level: 1
+    min: 1
   description: "Generated from shared/src/api.ts by `npm run contracts`; do not edit by hand. Sign-in: the web client uses the HttpOnly cookie `mbm_session`, other clients send `Authorization: Bearer <device token>`. Events: WebSocket `/api/events` (see shared/src/events.ts)."
 components:
   securitySchemes:
@@ -2041,6 +2044,20 @@ paths:
                           - dark
                           - light
                       - type: string
+                  appApi:
+                    type: object
+                    properties:
+                      level:
+                        type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      min:
+                        type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                    required:
+                      - level
+                      - min
                 required:
                   - state
                   - passkeys

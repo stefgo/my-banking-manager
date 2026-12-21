@@ -196,3 +196,14 @@ extension AppSession {
         }
     }
 }
+
+/** Texts and values several screens show. */
+enum AppNotice {
+    /** The server is older than the app (AppAPI.Fit.serverOlder). */
+    static let serverOlder = "Der Server ist älter als die App. Manches geht erst nach einem Update des Servers."
+
+    /** Version of this build of the app. */
+    static var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–"
+    }
+}

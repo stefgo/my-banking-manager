@@ -107,6 +107,25 @@ struct ProtocolTests {
         #expect(try decode(#"{"type":"later"}"#) == nil)
     }
 
+    @Test func appAndServerFit() {
+        #expect(AppAPI.fit(app: 3, server: (level: 3, min: 2)) == .fits)
+        #expect(AppAPI.fit(app: 2, server: (level: 3, min: 2)) == .fits)
+        #expect(AppAPI.fit(app: 1, server: (level: 3, min: 2)) == .appOutdated)
+        #expect(AppAPI.fit(app: 4, server: (level: 3, min: 2)) == .serverOlder)
+        // A server from before the levels
+        #expect(AppAPI.fit(app: 1, server: nil) == .serverOlder)
+    }
+
+    /** AppAPI.level is the level of the contract the app is built from. */
+    @Test func levelOfTheContract() throws {
+        let contract = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "Sources/MBMCore/openapi.yaml")
+        let text = try String(contentsOf: contract, encoding: .utf8)
+        let match = try #require(text.firstMatch(of: /\n  x-mbm-app-api:\n    level: (\d+)\n/))
+        #expect(Int(match.1) == AppAPI.level)
+    }
+
     /** A newer server may add fields and enum values (plans/app-kompatibilitaet.md): the answer still reads. */
     @Test func laterAnswers() throws {
         let json = """
