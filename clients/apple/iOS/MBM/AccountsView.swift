@@ -113,6 +113,7 @@ private struct AccountRow: View {
                 icon: account.icon.rawValue,
                 color: account.color.rawValue,
                 name: account.name,
+                number: account.iban.map(formatIban),
                 balance: account.isClosed ? nil : account.balance,
                 unread: session.data.unread[account.id] ?? 0,
                 detail: detail,
@@ -144,6 +145,8 @@ struct TreeRow: View {
     let icon: String
     let color: String?
     let name: String
+    /** Account number (IBAN) on its own line right below the name. */
+    var number: String? = nil
     let balance: Int?
     var unread = 0
     var detail: String? = nil
@@ -155,6 +158,9 @@ struct TreeRow: View {
             // The name gets the full width; balance and unread count have their own line at the end
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).lineLimit(2)
+                if let number {
+                    Text(number).font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                }
                 if let detail {
                     Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }

@@ -9,6 +9,7 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
-- iOS-App: IBAN steht im Konto unter dem Kontonamen, über dem Saldo (Bild ios-umsaetze-dark, falls es ein Konto zeigt)
+- iOS-App: IBAN steht in den Umsätzen eines Kontos als Untertitel direkt unter dem Kontonamen, über der Suchleiste; die Karte zeigt nur noch den Saldo (Bild ios-umsaetze-dark, falls es ein Konto zeigt)
 - iOS-App: Umsätze eines Kontos oder einer Gruppe zeigen den Saldoverlauf als Balken (Bild ios-umsaetze-dark)
 - iOS-App: Saldo-Balken in den Umsätzen haben eine Mindestbreite, lassen sich seitlich scrollen und folgen dem Zeitraum der Liste, bei 12 Monaten und Alle je Monat (Bild ios-umsaetze-dark)
+- iOS-App: Kontenliste zeigt die IBAN unter dem Kontonamen (Bild ios-konten-dark)

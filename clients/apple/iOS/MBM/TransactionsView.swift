@@ -87,6 +87,8 @@ struct TransactionsView: View {
             }
         }
         .navigationTitle(title)
+        // The account number belongs to the name: right below the title, above the search field
+        .navigationSubtitle(subtitle)
         .navigationDestination(for: Int.self) { TransactionDetailView(id: $0) }
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Suchen, z. B. betrag:>100")
         .onSubmit(of: .search) { Task { await load() } }
@@ -128,6 +130,12 @@ struct TransactionsView: View {
         }
     }
 
+    /** IBAN of a single account, or „Offline-Konto“ for one without; nothing for groups and selections. */
+    private var subtitle: String {
+        guard case let .account(id) = scope, let account = session.data.account(id) else { return "" }
+        return account.iban.map(formatIban) ?? (account.isOffline ? "Offline-Konto" : "")
+    }
+
     private var showsAccount: Bool {
         if case .account = scope { return false }
         return true
@@ -138,12 +146,6 @@ struct TransactionsView: View {
     @ViewBuilder private var header: some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
-                // The IBAN belongs to the account name in the title, so it comes before the balance
-                if case let .account(id) = scope, let account = session.data.account(id) {
-                    Text(account.iban.map(formatIban) ?? (account.isOffline ? "Offline-Konto" : ""))
-                        .font(.footnote.monospaced())
-                        .foregroundStyle(.secondary)
-                }
                 AmountText(cents: session.data.balance(of: scope), colored: false)
                     .font(.largeTitle.bold())
                 if points.count > 1 && !session.amountsHidden {
