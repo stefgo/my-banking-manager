@@ -14,21 +14,16 @@ struct AccountsView: View {
     #endif
 
     var body: some View {
-        let data = session.data
         List {
-            ForEach(Self.sections(data), id: \.group.treeKey) { section in
+            ForEach(session.data.accountSections(), id: \.treeKey) { section in
                 Section {
-                    ForEach(data.accounts(inGroup: section.group.id), id: \.treeKey) { AccountRow(account: $0) }
+                    ForEach(section.accounts, id: \.treeKey) { AccountRow(account: $0) }
                 } header: {
-                    GroupHeader(group: section.group, path: section.path)
-                }
-            }
-            let loose = data.accounts(inGroup: nil)
-            if !loose.isEmpty {
-                Section {
-                    ForEach(loose, id: \.treeKey) { AccountRow(account: $0) }
-                } header: {
-                    Text("Ohne Gruppe").font(.body.weight(.semibold))
+                    if let group = section.group {
+                        GroupHeader(group: group, path: section.path)
+                    } else {
+                        Text("Ohne Gruppe").font(.body.weight(.semibold))
+                    }
                 }
             }
         }
@@ -48,25 +43,12 @@ struct AccountsView: View {
         #endif
         .refreshable { await session.data.refresh() }
     }
-
-    /** All groups in tree order, each with the names from the top group down to it. */
-    private static func sections(_ data: BankData) -> [(group: AccountGroup, path: [String])] {
-        var out: [(group: AccountGroup, path: [String])] = []
-        func walk(_ parent: Int?, _ path: [String]) {
-            for group in data.childGroups(of: parent) {
-                out.append((group, path + [group.name]))
-                walk(group.id, path + [group.name])
-            }
-        }
-        walk(nil, [])
-        return out
-    }
 }
 
 // Groups and accounts share one list and their ids overlap (group 2, account 2): each kind gets a
 // row key of its own, so no two rows of the tree ever share an identity.
-private extension AccountGroup {
-    var treeKey: String { "group-\(id)" }
+private extension AccountSection {
+    var treeKey: String { group.map { "group-\($0.id)" } ?? "loose" }
 }
 
 private extension Account {

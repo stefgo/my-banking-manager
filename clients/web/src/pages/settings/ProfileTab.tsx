@@ -215,6 +215,19 @@ function AppearancePanels() {
                                 onChange={(v) => void saveSetting("showTechnical", v, client)}
                             />
                         </div>
+                        {client === "ios" && (
+                            <div className="switch-row">
+                                <span>
+                                    <b>Aufgelöste Konten zeigen</b>
+                                    <small>Auch Kontogruppen, in denen alle Konten aufgelöst sind</small>
+                                </span>
+                                <Switch
+                                    checked={s.showClosedAccounts}
+                                    label={`Aufgelöste Konten zeigen (${label})`}
+                                    onChange={(v) => void saveSetting("showClosedAccounts", v, client)}
+                                />
+                            </div>
+                        )}
                         {client !== "ios" && (
                             <div className="switch-row">
                                 <span>

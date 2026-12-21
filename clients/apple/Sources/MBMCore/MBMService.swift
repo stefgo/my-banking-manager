@@ -72,8 +72,17 @@ public final class MBMService: Sendable {
 
     /** Darstellung of the device class iOS: for all iPhones and iPads of the user. */
     public func setTheme(_ theme: Theme) async throws {
-        let body = Operations.SetSetting.Input.Body.JsonPayload(value: try .init(unvalidatedValue: theme.rawValue))
-        _ = try await run { try await client.setSetting(path: .init(key: .theme), query: .init(client: .ios), body: .json(body)).ok }
+        try await setSetting(.theme, theme.rawValue)
+    }
+
+    /** Whether closed accounts are listed, for the device class iOS. */
+    public func setShowClosedAccounts(_ show: Bool) async throws {
+        try await setSetting(.showClosedAccounts, show)
+    }
+
+    private func setSetting(_ key: Operations.SetSetting.Input.Path.KeyPayload, _ value: any Sendable) async throws {
+        let body = Operations.SetSetting.Input.Body.JsonPayload(value: try .init(unvalidatedValue: value))
+        _ = try await run { try await client.setSetting(path: .init(key: key), query: .init(client: .ios), body: .json(body)).ok }
     }
 
     public func groups() async throws -> [AccountGroup] {

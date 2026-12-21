@@ -135,7 +135,7 @@ private extension Theme {
     }
 }
 
-/** This device: user, server, connection; appearance; Face ID for the password; lock the app or unpair it. */
+/** This device: user, server, connection; appearance; closed accounts; Face ID for the password; lock the app or unpair it. */
 struct DeviceView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
@@ -171,6 +171,18 @@ struct DeviceView: View {
                         Text("Darstellung")
                     } footer: {
                         Text("Gilt für alle iPhones und iPads, auf denen du angemeldet bist.")
+                    }
+                }
+                if let showClosed = session.data.profile?.settings.showClosedAccounts {
+                    Section {
+                        Toggle("Aufgelöste Konten zeigen", isOn: Binding(
+                            get: { showClosed },
+                            set: { new in Task { error = await session.perform { _ in try await session.data.setShowClosedAccounts(new) } } }
+                        ))
+                    } header: {
+                        Text("Konten")
+                    } footer: {
+                        Text("Zeigt auch Kontogruppen, in denen alle Konten aufgelöst sind. Gilt für alle iPhones und iPads, auf denen du angemeldet bist.")
                     }
                 }
                 if session.biometryAvailable || session.passwordUnlock {

@@ -15,3 +15,4 @@ whether fixtures.ts or the diagrams need it. Example:
 - iOS-App: Kontenliste zeigt die IBAN unter dem Kontonamen (Bild ios-konten-dark)
 - iOS-App: Kontogruppen in der Kontenliste so groß geschrieben wie die Kontonamen (Bild ios-konten-dark)
 - iOS-App: Darstellung (Wie System, Dunkel, Hell) lässt sich in der App unter „Gerät und Verbindung“ wählen, nicht mehr nur im Web-Client (guide/ios-app.md, Absatz „Darstellung und Beträge beim Start ausblenden“)
+- iOS-App: aufgelöste Konten und Gruppen mit nur aufgelösten Konten sind ausgeblendet, Schalter „Aufgelöste Konten zeigen“ im Blatt „Gerät“ und im Web-Client unter Profil, Geräteklasse iOS (guide/ios-app.md, guide/einstellungen.md, fixtures.ts: `showClosedAccounts` in den Einstellungen des Profils)

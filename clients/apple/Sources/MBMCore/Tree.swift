@@ -125,6 +125,18 @@ public enum AccountTree {
         return accounts.filter { chosen.contains($0.id) || ($0.groupId.map(ids.contains) ?? false) }
     }
 
+    /**
+     Without the closed accounts and the groups whose accounts, subgroups included, are all closed;
+     what lies below such a group goes with it. Groups without any account stay.
+     */
+    public static func withoutClosed<G: TreeGroup, A: TreeAccount>(groups: [G], accounts: [A]) -> (groups: [G], accounts: [A]) {
+        let hidden = Set(groups.flatMap { group -> [Int] in
+            let accs = self.accounts(in: .group(group.id), groups: groups, accounts: accounts)
+            return accs.isEmpty || hasBalance(accs) ? [] : subtree(of: group.id, in: groups)
+        })
+        return (groups.filter { !hidden.contains($0.id) }, accounts.filter { !$0.isClosed })
+    }
+
     /** Sum of the balances; closed accounts do not count. */
     public static func sumBalance(_ accounts: [some TreeAccount]) -> Int {
         accounts.reduce(0) { $0 + ($1.isClosed ? 0 : $1.balance) }

@@ -59,6 +59,19 @@ struct ServerTests {
         }
     }
 
+    /// Closed accounts are hidden until the profile says otherwise, for the device class iOS.
+    @MainActor @Test func closedAccountsAreHiddenByDefault() async throws {
+        let session = AppSession(store: MemoryStore(), deviceName: "Test")
+        session.start()
+        try await session.pair(PairingLink(server: TestServer.url!, token: TestServer.token!))
+        #expect(!session.data.showClosedAccounts)
+        for show in [true, false] {
+            try await session.data.setShowClosedAccounts(show)
+            #expect(session.data.showClosedAccounts == show)
+            #expect(try await service.profile().settings.showClosedAccounts == show)
+        }
+    }
+
     @Test func bookingsSearchAndCategory() async throws {
         let all = try await service.transactions()
         #expect(all.count == 3)

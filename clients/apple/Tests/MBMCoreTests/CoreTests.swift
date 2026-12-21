@@ -163,6 +163,20 @@ struct TreeTests {
         #expect(!AccountTree.hasBalance(AccountTree.accounts(in: .group(3), groups: groups, accounts: accounts)))
     }
 
+    @Test func withoutClosedAccounts() {
+        let ids = { (groups: [G], accounts: [A]) in
+            let shown = AccountTree.withoutClosed(groups: groups, accounts: accounts)
+            return [shown.groups.map(\.id), shown.accounts.map(\.id)]
+        }
+        // Alt (3) goes with its closed account, Leer (4) without accounts stays
+        #expect(ids(groups, accounts) == [[1, 2, 4, 5], [10, 12, 13]])
+        // An empty group below a hidden one goes with it
+        #expect(ids(groups + [G(id: 6, parentId: 3, position: 0, name: "Alt leer")], accounts) == [[1, 2, 4, 5], [10, 12, 13]])
+        // An open account further down keeps the groups above it
+        let below = [G(id: 6, parentId: 3, position: 0, name: "Neu")]
+        #expect(ids(groups + below, accounts + [A(id: 14, groupId: 6)]) == [[1, 2, 3, 4, 5, 6], [10, 12, 13, 14]])
+    }
+
     @Test func names() {
         let name = { (scope: AccountScope) in AccountTree.name(of: scope, groups: groups, accounts: accounts) }
         #expect(name(.all) == "Alle Konten")
