@@ -40,6 +40,12 @@ Nothing inside an HTML comment is published.
   (Geräteklasse **iOS**) blendest du sie mit **Aufgelöste Konten zeigen** wieder ein.
 - **iPhone-App: Konto in seinen Umsätzen abrufen:** Oben rechts in den Umsätzen eines Kontos rufst du genau
   dieses Konto bei der Bank ab. Schlägt der Abruf fehl, sagt die App, warum.
+- **iPhone-App: Von der Karte zu den Umsätzen:** Ein Tipp auf eine Karte der Übersicht öffnet die Umsätze
+  ihres Kontos, ihrer Gruppe oder Auswahl. In **Kontogruppen**, **Demnächst** und **Termine** führt jede
+  Zeile zu ihrer Gruppe oder ihrem Konto. **Kategorie im Monat**, **Eingänge und Ausgaben** und **Letzte
+  Umsätze** nehmen Zeitraum und Filter der Karte mit; ein Tipp auf einen Filter über der Liste entfernt ihn.
+  Neu als Zeitraum sind **Dieser Monat** und **Letzter Monat**. Die Karte **Kategorie im Monat** zählt
+  „Ohne Kategorie“ mit, wenn es unter ihrer Kategorie einsortiert ist, wie im Web-Client.
 
 ### Geändert
 

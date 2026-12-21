@@ -19,6 +19,7 @@ struct OverviewView: View {
             .padding()
         }
         .navigationTitle("Übersicht")
+        .bookingDestinations()
         .refreshable { await session.data.refresh() }
     }
 
@@ -70,35 +71,57 @@ extension OverviewCard {
         }
     }
 
-    /** First and last day of the card's period (web client: periodBounds). */
-    var period: (from: String, to: String, label: String) {
+    /** The card's period (web client: periodBounds). */
+    var period: ListPeriod { ListPeriod(card: string("period")) }
+
+    /** First and last day of the period for the figures, which end today. */
+    var days: (from: String, to: String) {
         let today = Day.today()
-        switch string("period") ?? "month" {
-        case "lastMonth":
-            let thisMonth = Day.monthStart(today)
-            let last = Day.adding(days: -1, to: thisMonth)
-            return (Day.monthStart(last), last, "Letzter Monat")
-        case "30": return (Day.adding(days: -29, to: today), today, "Letzte 30 Tage")
-        case "90": return (Day.adding(days: -89, to: today), today, "Letzte 90 Tage")
-        case "365": return (Day.adding(days: -364, to: today), today, "Letzte 12 Monate")
-        default: return (Day.monthStart(today), today, "Dieser Monat")
+        let bounds = period.bounds(today: today)
+        return (bounds.from ?? today, bounds.to ?? today)
+    }
+
+    /** Filter of the card "Letzte Umsätze". */
+    var recentFilter: BookingFilter {
+        BookingFilter(category: int("categoryId").map { .id($0) }, pendingOnly: bool("pendingOnly") ?? false)
+    }
+
+    /** The bookings the card adds up or shows, for the list it opens (web client: search of `show`). */
+    func bookings(in scope: AccountScope) -> BookingsTarget {
+        switch _type {
+        case .recent: BookingsTarget(scope: scope, period: .all, filter: recentFilter)
+        case .cashflow: BookingsTarget(scope: scope, period: period, filter: BookingFilter(reportableOnly: true))
+        case .category: BookingsTarget(scope: scope, period: period, filter: BookingFilter(category: int("categoryId").map { .id($0) } ?? .uncategorized))
+        case .balance, .groups, .upcoming, .dates: BookingsTarget(scope: scope)
         }
     }
 }
 
+/**
+ A card leads to the bookings it stands for, with its period and category: a card without rows of its
+ own as a whole, the others by their title, while each row leads to its own.
+ */
 private struct CardView: View {
     @Environment(AppSession.self) private var session
     let card: OverviewCard
 
     var body: some View {
+        switch card._type {
+        case .balance, .category:
+            BookingsLink(target: target) { content(title: CardTitle(text: title, linked: target != nil)) }
+        case .recent, .groups, .cashflow, .upcoming, .dates:
+            content(title: BookingsLink(target: target) { CardTitle(text: title, linked: target != nil) })
+        }
+    }
+
+    private func content(title: some View) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title)
-                .font(.headline)
+            title
             switch card._type {
             case .balance: BalanceCard(card: card)
             case .recent: RecentCard(card: card)
             case .groups: GroupsCard(card: card)
-            case .cashflow: CashflowCard(card: card)
+            case .cashflow: CashflowCard(card: card, target: target)
             case .upcoming: UpcomingCard(card: card)
             case .category: CategoryCard(card: card)
             case .dates: DatesCard(card: card)
@@ -109,6 +132,18 @@ private struct CardView: View {
         .glassEffect(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
+    /** What the card stands for; nil without accounts, and for all groups, whose rows lead on. */
+    private var target: BookingsTarget? {
+        let scope: AccountScope
+        if card._type == .groups {
+            guard let root = groupsRoot(of: card, in: session.data) else { return nil }
+            scope = .group(root)
+        } else {
+            scope = card.scope
+        }
+        return session.data.accounts(in: scope).isEmpty ? nil : card.bookings(in: scope)
+    }
+
     /** The own title, else what the web client shows in its place. */
     private var title: String {
         if let own = card.ownTitle { return own }
@@ -116,6 +151,42 @@ private struct CardView: View {
         case .balance: return session.data.name(of: card.scope)
         case .groups: return groupsRoot(of: card, in: session.data).flatMap { session.data.group($0)?.name } ?? card.defaultTitle
         default: return card.defaultTitle
+        }
+    }
+}
+
+private struct CardTitle: View {
+    let text: String
+    let linked: Bool
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(text).font(.headline)
+            Spacer(minLength: 0)
+            if linked {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+}
+
+/** Opens a list of bookings and looks like its content; without a target just the content. */
+private struct BookingsLink<Content: View>: View {
+    let target: BookingsTarget?
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if let target {
+            NavigationLink(value: target) {
+                // The gaps between texts take the tap as well
+                content().contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        } else {
+            content()
         }
     }
 }
@@ -248,10 +319,9 @@ private struct RecentCard: View {
     var body: some View {
         let scope = card.scope
         let count = card.int("count") ?? 8
-        let categoryId = card.int("categoryId")
-        let pendingOnly = card.bool("pendingOnly") ?? false
-        CardLoader(key: "recent:\(scope.query):\(count):\(categoryId ?? 0):\(pendingOnly)", load: {
-            try await $0.transactions(scope: scope, categoryId: categoryId, pendingOnly: pendingOnly, limit: count).items
+        let filter = card.recentFilter
+        CardLoader(key: "recent:\(scope.query):\(count):\(filter)", load: {
+            try await $0.transactions(scope: scope, filter: filter, limit: count).items
         }) { items in
             if items.isEmpty {
                 Text("Keine Umsätze").foregroundStyle(.secondary)
@@ -261,7 +331,6 @@ private struct RecentCard: View {
                     .buttonStyle(.plain)
             }
         }
-        .navigationDestination(for: Int.self) { TransactionDetailView(id: $0) }
     }
 }
 
@@ -282,7 +351,9 @@ private struct GroupsCard: View {
                 Text(AccountTree.noGroupsText(groups: session.data.groups, config: config, root: root)).foregroundStyle(.secondary)
             }
             ForEach(rows, id: \.group.id) { row in
-                GroupRow(group: row.group, accounts: row.accounts, depth: row.depth)
+                BookingsLink(target: BookingsTarget(scope: .group(row.group.id))) {
+                    GroupRow(group: row.group, accounts: row.accounts, depth: row.depth)
+                }
             }
         }
     }
@@ -337,19 +408,38 @@ private struct GroupRow: View {
 
 private struct CashflowCard: View {
     let card: OverviewCard
+    /** The bookings of the whole card; the lines "Eingänge" and "Ausgaben" lead to theirs. */
+    let target: BookingsTarget?
 
     var body: some View {
         let scope = card.scope
-        let period = card.period
-        CardLoader(key: "cashflow:\(scope.query):\(period.from)", load: { try await $0.cashflow(scope: scope, from: period.from, to: period.to) }) { flow in
+        let days = card.days
+        CardLoader(key: "cashflow:\(scope.query):\(days.from):\(days.to)", load: { try await $0.cashflow(scope: scope, from: days.from, to: days.to) }) { flow in
             VStack(alignment: .leading, spacing: 8) {
-                Text(period.label).font(.subheadline).foregroundStyle(.secondary)
-                LabeledContent("Eingänge") { AmountText(cents: flow.income) }
-                LabeledContent("Ausgaben") { AmountText(cents: flow.expenses) }
+                BookingsLink(target: target) {
+                    Text(card.period.label).font(.subheadline).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                BookingsLink(target: narrowed(to: .income)) {
+                    LabeledContent("Eingänge") { AmountText(cents: flow.income) }
+                }
+                BookingsLink(target: narrowed(to: .expenses)) {
+                    LabeledContent("Ausgaben") { AmountText(cents: flow.expenses) }
+                }
                 Divider()
-                LabeledContent("Saldo") { AmountText(cents: flow.income + flow.expenses, signed: true) }
-                    .fontWeight(.semibold)
+                BookingsLink(target: target) {
+                    LabeledContent("Saldo") { AmountText(cents: flow.income + flow.expenses, signed: true) }
+                        .fontWeight(.semibold)
+                }
             }
+        }
+    }
+
+    private func narrowed(to direction: BookingFilter.Direction) -> BookingsTarget? {
+        target.map { target in
+            var filter = target.filter
+            filter.direction = direction
+            return BookingsTarget(scope: target.scope, period: target.period, filter: filter)
         }
     }
 }
@@ -367,11 +457,11 @@ private struct UpcomingCard: View {
                 Text("In den nächsten \(days) Tagen steht nichts an.").foregroundStyle(.secondary)
             }
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                CardEntryRow(
-                    title: item.payeeName,
-                    detail: "\(Day.title(item.date)) · \(session.data.account(item.accountId)?.name ?? "")"
-                ) {
-                    AmountText(cents: -item.amount)
+                let account = session.data.account(item.accountId)
+                BookingsLink(target: account.map { BookingsTarget(scope: .account($0.id)) }) {
+                    CardEntryRow(title: item.payeeName, detail: "\(Day.title(item.date)) · \(account?.name ?? "")") {
+                        AmountText(cents: -item.amount)
+                    }
                 }
             }
         }
@@ -384,35 +474,20 @@ private struct CategoryCard: View {
 
     var body: some View {
         let scope = card.scope
-        let period = card.period
+        let days = card.days
         let categoryId = card.int("categoryId")
         let category = session.data.category(categoryId)
-        CardLoader(key: "category:\(scope.query):\(period.from)", load: { try await $0.categorySums(scope: scope, from: period.from, to: period.to) }) { sums in
+        CardLoader(key: "category:\(scope.query):\(days.from):\(days.to)", load: { try await $0.categorySums(scope: scope, from: days.from, to: days.to) }) { sums in
             HStack(spacing: 12) {
                 SymbolTile(icon: category?.icon.rawValue ?? "tag", color: session.data.colorKey(ofCategory: categoryId))
                 VStack(alignment: .leading) {
                     Text(category?.name ?? "Ohne Kategorie")
-                    Text(period.label).font(.caption).foregroundStyle(.secondary)
+                    Text(card.period.label).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                AmountText(cents: total(sums, categoryId: categoryId)).font(.title3.bold())
+                AmountText(cents: session.data.total(ofCategory: categoryId, in: sums)).font(.title3.bold())
             }
         }
-    }
-
-    /** The category with its subcategories, as the web client counts it. */
-    private func total(_ sums: [CategorySum], categoryId: Int?) -> Int {
-        guard let categoryId else { return sums.filter { $0.categoryId == nil }.reduce(0) { $0 + $1.amount } }
-        var ids: Set<Int> = [categoryId]
-        var changed = true
-        while changed {
-            changed = false
-            for c in session.data.categories where c.parentId.map(ids.contains) == true && !ids.contains(c.id) {
-                ids.insert(c.id)
-                changed = true
-            }
-        }
-        return sums.filter { $0.categoryId.map(ids.contains) == true }.reduce(0) { $0 + $1.amount }
     }
 }
 
@@ -436,8 +511,10 @@ private struct DatesCard: View {
                 Text("Keine Termine in den nächsten \(days) Tagen.").foregroundStyle(.secondary)
             }
             ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
-                CardEntryRow(title: entry.key, detail: "\(Day.short(entry.date)) · \(entry.owner)") {
-                    if let value = entry.value { AmountText(cents: value, colored: false) }
+                BookingsLink(target: BookingsTarget(scope: entry.scope)) {
+                    CardEntryRow(title: entry.key, detail: "\(Day.short(entry.date)) · \(entry.owner)") {
+                        if let value = entry.value { AmountText(cents: value, colored: false) }
+                    }
                 }
             }
         }

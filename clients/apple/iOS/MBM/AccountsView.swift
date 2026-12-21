@@ -28,13 +28,11 @@ struct AccountsView: View {
             }
         }
         .navigationTitle("Konten")
-        .navigationDestination(for: AccountScope.self) { scope in
-            TransactionsView(scope: scope)
-        }
+        .bookingDestinations()
         #if DEBUG
         // Debug builds only: MBM_ACCOUNT (an account id) opens that account's bookings once at
         // launch, for the screenshots in the docs
-        .navigationDestination(item: $launchScope) { TransactionsView(scope: $0) }
+        .navigationDestination(item: $launchScope) { TransactionsView(target: BookingsTarget(scope: $0)) }
         .onAppear {
             guard !launched else { return }
             launched = true
@@ -65,7 +63,7 @@ private struct GroupHeader: View {
     let path: [String]
 
     var body: some View {
-        NavigationLink(value: AccountScope.group(group.id)) {
+        NavigationLink(value: BookingsTarget(scope: .group(group.id))) {
             VStack(alignment: .leading, spacing: 2) {
                 if path.count > 1 {
                     Text(path.dropLast().joined(separator: " › "))
@@ -93,7 +91,7 @@ private struct AccountRow: View {
     let account: Account
 
     var body: some View {
-        NavigationLink(value: AccountScope.account(account.id)) {
+        NavigationLink(value: BookingsTarget(scope: .account(account.id))) {
             TreeRow(
                 icon: account.icon.rawValue,
                 color: account.color.rawValue,

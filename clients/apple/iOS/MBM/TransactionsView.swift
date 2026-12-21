@@ -1,59 +1,44 @@
 import MBMCore
 import SwiftUI
 
-/**
- Periods of the list; the server's search syntax does the rest (field `datum:` and more). The raw values
- are ranges of the server (TxRange), so that the balance chart asks for the same days.
- */
-enum ListPeriod: String, CaseIterable, Identifiable {
-    case days30 = "30", days90 = "90", year = "365", all
-
-    var id: String { rawValue }
-    var label: String {
-        switch self {
-        case .days30: "Letzte 30 Tage"
-        case .days90: "Letzte 90 Tage"
-        case .year: "Letzte 12 Monate"
-        case .all: "Alle"
-        }
-    }
-
-    /** Over twelve months and more, the balance chart shows months instead of days. */
-    var grouping: SeriesGrouping {
-        switch self {
-        case .days30, .days90: .day
-        case .year, .all: .month
-        }
-    }
-
-    var from: String? {
-        switch self {
-        case .days30: Day.adding(days: -29, to: Day.today())
-        case .days90: Day.adding(days: -89, to: Day.today())
-        case .year: Day.adding(days: -364, to: Day.today())
-        case .all: nil
-        }
+extension View {
+    /**
+     Where the links of a tab lead: a target to its bookings, an id to that booking. Declared once, at
+     the root of the tab's stack: of several on one stack, SwiftUI uses only the one nearest the root.
+     */
+    func bookingDestinations() -> some View {
+        navigationDestination(for: BookingsTarget.self) { TransactionsView(target: $0) }
+            .navigationDestination(for: Int.self) { TransactionDetailView(id: $0) }
     }
 }
 
 /** Bookings of a scope, newest first, a head per day with its sum (web client: Umsätze). */
 struct TransactionsView: View {
     @Environment(AppSession.self) private var session
-    let scope: AccountScope
-    @AppStorage("listPeriod") private var period: ListPeriod = .days90
+    private let scope: AccountScope
+    @AppStorage("listPeriod") private var savedPeriod: ListPeriod = .days90
+    /** Period of the card that opened the list: for this list alone, the saved one stays as it is. */
+    @State private var ownPeriod: ListPeriod?
+    @State private var filter: BookingFilter
     @State private var search = ""
-    @State private var pendingOnly = false
     @State private var page: TransactionPage?
     @State private var points: [SeriesPoint] = []
     @State private var error: String?
     @State private var loading = false
 
+    init(target: BookingsTarget) {
+        scope = target.scope
+        _ownPeriod = State(initialValue: target.period)
+        _filter = State(initialValue: target.filter)
+    }
+
     var body: some View {
         List {
             if case .all = scope {} else { header }
+            if filter.isActive { filterSection }
             if let page {
                 if page.items.isEmpty {
-                    ContentUnavailableView(search.isEmpty ? "Keine Umsätze" : "Keine Treffer", systemImage: "tray", description: Text(search.isEmpty ? "Im gewählten Zeitraum gibt es keine Buchungen." : "Ändere die Suche oder den Zeitraum."))
+                    ContentUnavailableView(search.isEmpty ? "Keine Umsätze" : "Keine Treffer", systemImage: "tray", description: Text(search.isEmpty ? (filter.isActive ? "Im gewählten Zeitraum gibt es keine Buchungen mit diesen Filtern." : "Im gewählten Zeitraum gibt es keine Buchungen.") : "Ändere die Suche oder den Zeitraum."))
                         .listRowBackground(Color.clear)
                 }
                 ForEach(days(page.items), id: \.day) { group in
@@ -89,7 +74,6 @@ struct TransactionsView: View {
         .navigationTitle(title)
         // The account number belongs to the name: right below the title, above the search field
         .navigationSubtitle(subtitle)
-        .navigationDestination(for: Int.self) { TransactionDetailView(id: $0) }
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Suchen, z. B. betrag:>100")
         .onSubmit(of: .search) { Task { await load() } }
         .onChange(of: search) { _, text in if text.isEmpty { Task { await load() } } }
@@ -99,10 +83,10 @@ struct TransactionsView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Picker("Zeitraum", selection: $period) {
+                    Picker("Zeitraum", selection: periodChoice) {
                         ForEach(ListPeriod.allCases) { Text($0.label).tag($0) }
                     }
-                    Toggle("Nur vorgemerkte", isOn: $pendingOnly)
+                    Toggle("Nur vorgemerkte", isOn: $filter.pendingOnly)
                     if unreadHere > 0 {
                         Button("Alle als gelesen markieren", systemImage: "envelope.open") { Task { await markAllRead() } }
                     }
@@ -113,15 +97,21 @@ struct TransactionsView: View {
             }
         }
         .refreshable { await load() }
-        .task(id: LoadKey(scope: scope, period: period, pendingOnly: pendingOnly, revision: session.data.revision)) { await load() }
+        .task(id: LoadKey(scope: scope, period: period, filter: filter, revision: session.data.revision)) { await load() }
         .errorAlert($error)
     }
 
     private struct LoadKey: Equatable {
         let scope: AccountScope
         let period: ListPeriod
-        let pendingOnly: Bool
+        let filter: BookingFilter
         let revision: Int
+    }
+
+    private var period: ListPeriod { ownPeriod ?? savedPeriod }
+
+    private var periodChoice: Binding<ListPeriod> {
+        Binding { period } set: { if ownPeriod == nil { savedPeriod = $0 } else { ownPeriod = $0 } }
     }
 
     private var title: String {
@@ -159,11 +149,54 @@ struct TransactionsView: View {
         }
     }
 
+    /** The filters in force, each with a tap to take it away, and the sum of what they leave. */
+    private var filterSection: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 10) {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        if let category = filter.category {
+                            FilterChip(label: name(of: category)) { filter.category = nil }
+                        }
+                        if let direction = filter.direction {
+                            FilterChip(label: direction == .income ? "Eingänge" : "Ausgaben") { filter.direction = nil }
+                        }
+                        if filter.reportableOnly {
+                            FilterChip(label: "Auswertbar") { filter.reportableOnly = false }
+                        }
+                        if filter.pendingOnly {
+                            FilterChip(label: "Nur vorgemerkte") { filter.pendingOnly = false }
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+                if let page {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("\(page.count == 1 ? "1 Umsatz" : "\(page.count) Umsätze") · \(period.label)")
+                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 8)
+                        AmountText(cents: page.total).fontWeight(.semibold).fixedSize()
+                    }
+                    .font(.subheadline)
+                }
+            }
+            .padding(.vertical, 2)
+        }
+    }
+
+    private func name(of category: BookingFilter.Category) -> String {
+        switch category {
+        case let .id(id): session.data.category(id)?.name ?? "Kategorie"
+        case .uncategorized: "Ohne Kategorie"
+        }
+    }
+
     private func load() async {
         loading = true
         defer { loading = false }
+        let bounds = period.bounds()
         error = await session.perform { service in
-            async let list = service.transactions(scope: scope, search: search, from: period.from, pendingOnly: pendingOnly)
+            async let list = service.transactions(scope: scope, search: search, from: bounds.from, to: bounds.to, filter: filter)
             if case .all = scope {
                 page = try await list
             } else {
@@ -196,6 +229,26 @@ struct TransactionsView: View {
             }
         }
         return out
+    }
+}
+
+/** A filter in force; a tap takes it away. */
+private struct FilterChip: View {
+    let label: String
+    let remove: () -> Void
+
+    var body: some View {
+        Button(action: remove) {
+            HStack(spacing: 5) {
+                Text(label).lineLimit(1)
+                Image(systemName: "xmark").font(.caption2.weight(.bold))
+            }
+            .font(.subheadline)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .tint(Palette.iris)
+        .accessibilityLabel("Filter \(label) entfernen")
     }
 }
 

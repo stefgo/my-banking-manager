@@ -18,6 +18,8 @@ public final class BankData {
     public private(set) var accounts: [Account] = []
     public private(set) var groups: [AccountGroup] = []
     public private(set) var categories: [Category] = []
+    /** The category "Ohne Kategorie" sits below; nil at the top level. */
+    public private(set) var uncategorizedParentId: Int?
     public private(set) var uncategorizedCount = 0
     public private(set) var unread: [Int: Int] = [:]
     public private(set) var unreadTotal = 0
@@ -57,6 +59,7 @@ public final class BankData {
             if let g = try await groups { self.groups = g }
             if let c = try await categories {
                 self.categories = c.items
+                uncategorizedParentId = c.none.parentId
                 uncategorizedCount = c.uncategorized
             }
             if let u = try await unread {
@@ -117,6 +120,7 @@ public final class BankData {
         accounts = []
         groups = []
         categories = []
+        uncategorizedParentId = nil
         uncategorizedCount = 0
         unread = [:]
         unreadTotal = 0
@@ -187,6 +191,27 @@ public final class BankData {
         }
         add(nil, 0)
         return out
+    }
+
+    /** Sum of a category with its subcategories; nil stands for the bookings without a category. */
+    public func total(ofCategory id: Int?, in sums: [CategorySum]) -> Int {
+        let parents = Dictionary(uniqueKeysWithValues: categories.map { ($0.id, $0.parentId) })
+        return Self.total(ofCategory: id, sums: sums.map { ($0.categoryId, $0.amount) }, parents: parents, uncategorizedParentId: uncategorizedParentId)
+    }
+
+    /** "Ohne Kategorie" below the category counts like a subcategory (web client: subtreeHasNone). */
+    nonisolated static func total(ofCategory id: Int?, sums: [(categoryId: Int?, amount: Int)], parents: [Int: Int?], uncategorizedParentId: Int?) -> Int {
+        guard let id else { return sums.filter { $0.categoryId == nil }.reduce(0) { $0 + $1.amount } }
+        func isBelow(_ category: Int?) -> Bool {
+            var current = category
+            var seen: Set<Int> = []
+            while let c = current, seen.insert(c).inserted {
+                if c == id { return true }
+                current = parents[c] ?? nil
+            }
+            return false
+        }
+        return sums.filter { isBelow($0.categoryId ?? uncategorizedParentId) }.reduce(0) { $0 + $1.amount }
     }
 
     /** The colour of a category: its own, else the nearest ancestor's (subcategories have none). */

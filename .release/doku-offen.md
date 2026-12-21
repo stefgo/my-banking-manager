@@ -11,3 +11,5 @@ whether fixtures.ts or the diagrams need it. Example:
 -->
 
 - iOS-App: Knopf „Konto abrufen“ oben rechts in den Umsätzen eines Bankkontos (guide/ios-app.md, Tabelle „Umsätze“; das Bild zeigt ein Offline-Konto und bleibt)
+- iOS-App: Karten der Übersicht führen zu den Umsätzen, Titel mit Pfeil (guide/ios-app.md, Tabelle „Übersicht“; Bild ios-uebersicht-dark)
+- iOS-App: Umsätze übernehmen Zeitraum und Filter der Karte (Filter antippen entfernt sie, Zahl und Summe darüber), neue Zeiträume „Dieser Monat“ und „Letzter Monat“ (guide/ios-app.md, Tabelle „Übersicht“ und „Umsätze“)

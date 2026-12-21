@@ -83,6 +83,8 @@ struct ServerTests {
         let category = try #require(try await service.categories().items.first)
         try await service.assignCategory(ids: [booking.id], categoryId: category.id)
         #expect(try await service.transaction(id: booking.id).categoryId == category.id)
+        #expect(try await service.transactions(filter: .init(category: .id(category.id))).items.map(\.id) == [booking.id])
+        #expect(try await service.transactions(filter: .init(category: .uncategorized)).count == 2)
         // null takes it away again: the generated client must send the key
         try await service.assignCategory(ids: [booking.id], categoryId: nil)
         #expect(try await service.transaction(id: booking.id).categoryId == nil)
@@ -113,6 +115,12 @@ struct ServerTests {
         let flow = try await service.cashflow(scope: .all, from: from, to: today)
         #expect(flow.expenses == -(1_250 + 4_200))
         #expect(flow.income == 2_000)
+        // The list a card opens adds up to the card's own figures
+        let income = try await service.transactions(from: from, filter: .init(direction: .income, reportableOnly: true))
+        #expect(income.total == flow.income)
+        let expenses = try await service.transactions(from: from, filter: .init(direction: .expenses, reportableOnly: true))
+        #expect(expenses.total == flow.expenses)
+        #expect(try await service.transactions(filter: .init(pendingOnly: true)).count == 0)
         #expect(!(try await service.categorySums(scope: .all, from: from, to: today)).isEmpty)
         #expect(try await service.upcoming(scope: .all, days: 30, count: 5).isEmpty)
         #expect(try await service.syncRuns().isEmpty)

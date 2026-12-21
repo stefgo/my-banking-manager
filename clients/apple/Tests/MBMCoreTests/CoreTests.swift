@@ -244,6 +244,53 @@ struct TreeTests {
         #expect(coming(.all, 10) == ["Bargeld zählen=2000", "Termin=700", "Zins=300", "Prüfung=10000"])
         #expect(coming(.group(2), 10) == ["Termin=700", "Zins=300"])
         #expect(coming(.several([.group(2), .account(13)]), 2) == ["Bargeld zählen=2000", "Termin=700"])
+        // Each date leads to its own account or group, not to the scope of the card
+        let scopes = AccountTree.comingDates(scope: .all, groups: groups, accounts: accounts, from: "2027-01-01", days: 30, count: 10).map(\.scope)
+        #expect(scopes == [.account(accounts[3].id), .group(2), .account(accounts[0].id), .group(1)])
+    }
+}
+
+@Suite("Periods of the list")
+struct ListPeriodTests {
+    @Test func bounds() {
+        let bounds = { (period: ListPeriod, today: String) in
+            let b = period.bounds(today: today)
+            return "\(b.from ?? "-") \(b.to ?? "-")"
+        }
+        #expect(bounds(.month, "2027-01-15") == "2027-01-01 -")
+        #expect(bounds(.lastMonth, "2027-01-15") == "2026-12-01 2026-12-31")
+        #expect(bounds(.lastMonth, "2027-03-31") == "2027-02-01 2027-02-28")
+        #expect(bounds(.days30, "2027-01-30") == "2027-01-01 -")
+        #expect(bounds(.all, "2027-01-15") == "- -")
+    }
+
+    @Test func periodOfACard() {
+        #expect(["month", "lastMonth", "30", "90", "365"].map { ListPeriod(card: $0) } == [.month, .lastMonth, .days30, .days90, .year])
+        #expect(ListPeriod(card: nil) == .month)
+    }
+}
+
+@Suite("Sum of a category")
+struct CategoryTotalTests {
+    /// 1 › 2 › 3, and 4 beside them
+    let parents: [Int: Int?] = [1: nil, 2: 1, 3: 2, 4: nil]
+    let sums: [(categoryId: Int?, amount: Int)] = [(1, 1), (2, 10), (3, 100), (4, 1_000), (nil, 10_000)]
+
+    func total(_ id: Int?, uncategorizedBelow parent: Int?) -> Int {
+        BankData.total(ofCategory: id, sums: sums, parents: parents, uncategorizedParentId: parent)
+    }
+
+    @Test func countsSubcategories() {
+        #expect(total(1, uncategorizedBelow: nil) == 111)
+        #expect(total(3, uncategorizedBelow: nil) == 100)
+        #expect(total(nil, uncategorizedBelow: nil) == 10_000)
+    }
+
+    @Test func countsUncategorizedWhereItSits() {
+        #expect(total(1, uncategorizedBelow: 2) == 10_111)
+        #expect(total(3, uncategorizedBelow: 2) == 100)
+        #expect(total(4, uncategorizedBelow: 2) == 1_000)
+        #expect(total(nil, uncategorizedBelow: 2) == 10_000)
     }
 }
 

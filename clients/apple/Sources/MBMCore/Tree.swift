@@ -86,6 +86,8 @@ public struct ComingDate: Hashable, Sendable {
     public let key: String
     public let date: String
     public let owner: String
+    /** The account or group itself. */
+    public let scope: AccountScope
     /** Its amount, or the balance of today; nil shows none. */
     public let value: Int?
 }
@@ -202,15 +204,15 @@ public enum AccountTree {
     public static func comingDates(scope: AccountScope, groups: [some TreeGroup], accounts: [some TreeAccount], from: String, days: Int, count: Int) -> [ComingDate] {
         let to = Day.adding(days: days, to: from)
         let groupIds: Set<Int>? = if case .all = scope { nil } else { self.groupIds(in: scope, groups: groups) }
-        var owners: [(name: String, dates: [InfoDate], balance: () -> Int?)] = []
+        var owners: [(name: String, scope: AccountScope, dates: [InfoDate], balance: () -> Int?)] = []
         for g in groups where groupIds?.contains(g.id) ?? true {
-            owners.append((g.name, g.infoDates, {
+            owners.append((g.name, .group(g.id), g.infoDates, {
                 let accs = self.accounts(in: .group(g.id), groups: groups, accounts: accounts)
                 return hasBalance(accs) ? sumBalance(accs) : nil
             }))
         }
         for a in self.accounts(in: scope, groups: groups, accounts: accounts) where !a.isClosed {
-            owners.append((a.name, a.infoDates, { a.balance }))
+            owners.append((a.name, .account(a.id), a.infoDates, { a.balance }))
         }
         var out: [ComingDate] = []
         for owner in owners {
@@ -218,7 +220,7 @@ public enum AccountTree {
             if coming.isEmpty { continue }
             let balance = coming.contains { $0.balance } ? owner.balance() : nil
             for d in coming {
-                out.append(ComingDate(key: d.key, date: d.date, owner: owner.name, value: d.balance ? balance : d.amount))
+                out.append(ComingDate(key: d.key, date: d.date, owner: owner.name, scope: owner.scope, value: d.balance ? balance : d.amount))
             }
         }
         // Stable: groups stay before accounts on the same day
