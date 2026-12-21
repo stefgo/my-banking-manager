@@ -63,6 +63,18 @@ public final class BankData {
         }
     }
 
+    /** Shows the appearance at once and keeps it in the profile; back to the former one if the server refuses. */
+    public func setTheme(_ theme: Theme) async throws {
+        guard let service, let before = profile?.settings.theme, before != theme else { return }
+        profile?.settings.theme = theme
+        do {
+            try await service.setTheme(theme)
+        } catch {
+            profile?.settings.theme = before
+            throw error
+        }
+    }
+
     func setRuns(_ runs: [SyncRun]) {
         syncRuns = runs
     }

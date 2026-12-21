@@ -11,6 +11,7 @@ filter:
     - logout
     - me
     - profile
+    - setSetting
     - listGroups
     - listAccounts
     - listTransactions

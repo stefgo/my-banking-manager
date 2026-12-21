@@ -32,6 +32,9 @@ Nothing inside an HTML comment is published.
   iPhones ab, nur mit Face ID lesbar. Ist die Sitzung oder der Server gesperrt, öffnet Face ID beides
   dann ohne Tippen. Du schaltest es unter **Gerät**, beim Anmelden oder auf der Sperrseite ein. Hast du
   das Passwort im Web-Client geändert oder Face ID neu eingerichtet, fragt die App einmal neu.
+- **iPhone-App: Hell oder dunkel:** Unter **Gerät** wählst du die Darstellung: **Wie System**, **Dunkel**
+  oder **Hell**. Die Wahl steht in deinem Profil und gilt für alle iPhones und iPads, auf denen du
+  angemeldet bist.
 
 ### Geändert
 

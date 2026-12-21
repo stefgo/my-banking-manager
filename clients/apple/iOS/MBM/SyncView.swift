@@ -124,12 +124,24 @@ private struct RunRow: View {
     }
 }
 
-/** This device: user, server, connection; Face ID for the password; lock the app or unpair it. */
+private extension Theme {
+    /** As the web client names them (THEME_LABELS). */
+    var label: String {
+        switch self {
+        case .system: "Wie System"
+        case .dark: "Dunkel"
+        case .light: "Hell"
+        }
+    }
+}
+
+/** This device: user, server, connection; appearance; Face ID for the password; lock the app or unpair it. */
 struct DeviceView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var confirmUnpair = false
     @State private var askPassword = false
+    @State private var error: String?
 
     var body: some View {
         NavigationStack {
@@ -144,6 +156,21 @@ struct DeviceView: View {
                     }
                     if let minutes = session.me?.sessionIdleMinutes, minutes > 0 {
                         LabeledContent("Sperre nach", value: "\(minutes) Minuten ohne Eingabe")
+                    }
+                }
+                if let theme = session.data.profile?.settings.theme {
+                    Section {
+                        Picker("Darstellung", selection: Binding(
+                            get: { theme },
+                            set: { new in Task { error = await session.perform { _ in try await session.data.setTheme(new) } } }
+                        )) {
+                            ForEach(Theme.allCases, id: \.self) { Text($0.label).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                    } header: {
+                        Text("Darstellung")
+                    } footer: {
+                        Text("Gilt für alle iPhones und iPads, auf denen du angemeldet bist.")
                     }
                 }
                 if session.biometryAvailable || session.passwordUnlock {
@@ -164,7 +191,7 @@ struct DeviceView: View {
                         session.lockApp()
                     }
                 } footer: {
-                    Text("Einrichtung, Bankzugänge, Regeln und Einstellungen findest du im Web-Client.")
+                    Text("Einrichtung, Bankzugänge, Regeln und weitere Einstellungen findest du im Web-Client.")
                 }
                 Section {
                     Button("Gerät entkoppeln", systemImage: "iphone.slash", role: .destructive) { confirmUnpair = true }
@@ -177,6 +204,7 @@ struct DeviceView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
             }
+            .errorAlert($error)
             .sheet(isPresented: $askPassword) { PasswordUnlockSheet() }
             .confirmationDialog("Dieses iPhone abmelden?", isPresented: $confirmUnpair, titleVisibility: .visible) {
                 Button("Entkoppeln", role: .destructive) {

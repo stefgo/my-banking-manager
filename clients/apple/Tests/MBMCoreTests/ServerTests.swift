@@ -46,6 +46,19 @@ struct ServerTests {
         #expect(!profile.cards.isEmpty)
     }
 
+    /// The appearance is kept in the profile for the device class iOS and shown at once.
+    @MainActor @Test func themeIsKeptInTheProfile() async throws {
+        let session = AppSession(store: MemoryStore(), deviceName: "Test")
+        session.start()
+        try await session.pair(PairingLink(server: TestServer.url!, token: TestServer.token!))
+        let before = try #require(session.data.profile?.settings.theme)
+        for theme in [Theme.light, .system, .dark, before] {
+            try await session.data.setTheme(theme)
+            #expect(session.data.profile?.settings.theme == theme)
+            #expect(try await service.profile().settings.theme == theme)
+        }
+    }
+
     @Test func bookingsSearchAndCategory() async throws {
         let all = try await service.transactions()
         #expect(all.count == 3)

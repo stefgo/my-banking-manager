@@ -70,6 +70,12 @@ public final class MBMService: Sendable {
         try await run { try await client.profile(query: .init(client: .ios)).ok.body.json }
     }
 
+    /** Darstellung of the device class iOS: for all iPhones and iPads of the user. */
+    public func setTheme(_ theme: Theme) async throws {
+        let body = Operations.SetSetting.Input.Body.JsonPayload(value: try .init(unvalidatedValue: theme.rawValue))
+        _ = try await run { try await client.setSetting(path: .init(key: .theme), query: .init(client: .ios), body: .json(body)).ok }
+    }
+
     public func groups() async throws -> [AccountGroup] {
         try await run { try await client.listGroups().ok.body.json }
     }
