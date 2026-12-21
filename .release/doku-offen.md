@@ -14,3 +14,4 @@ whether fixtures.ts or the diagrams need it. Example:
 - Stufe der App-Schnittstelle `APP_API` (shared/src/appApi.ts): wann `level` und `min` steigen, `appApi` in `/api/status`, `info.x-mbm-app-api`, `AppAPI.level` in MBMCore (docs/development.md)
 - `npm run contracts:compat`: Regeln, Basis (letzter stabiler Release-Tag, `--base`), Schritt in ci.yml (docs/development.md, Befehle und CI)
 - iOS-App: Version kommt beim Bauen aus package.json (Build-Phase „Version aus package.json“, `MBMVersion` für Betas), kein `MARKETING_VERSION` mehr (clients/apple/README.md, docs/development.md)
+- Swift-CI: Workflow `apple.yml` auf `macos-26` (MBMCore-Tests, Bau der App), wann er läuft, hält keinen Release auf (docs/development.md, CI; clients/apple/README.md)

@@ -1,0 +1,76 @@
+name: Check Apple Client
+
+# MBMCore's tests against a test server, and a build of the iOS app, on a macOS runner
+# (plans/app-kompatibilitaet.md, step 5).
+#
+# Separate from ci.yml on purpose: a release ships the server images alone, so a macOS runner has
+# no place in its chain. What a server change means for the apps shows in contracts/server-api.yaml,
+# which is why that file is among the paths, and `npm run contracts:compat` in ci.yml already
+# checks it on Ubuntu. The path lists are duplicated on purpose (docs.yml).
+on:
+    push:
+        branches: ["main", "dev"]
+        paths:
+            - "clients/apple/**"
+            - "contracts/server-api.yaml"
+            - "scripts/apple-test-server.ts"
+            - ".github/workflows/apple.yml"
+    pull_request:
+        paths:
+            - "clients/apple/**"
+            - "contracts/server-api.yaml"
+            - "scripts/apple-test-server.ts"
+            - ".github/workflows/apple.yml"
+    workflow_dispatch:
+
+concurrency:
+    group: apple-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    verify:
+        name: MBMCore tests and iOS build
+        # Xcode 26 or later: Swift 6.2 and the iOS 26 SDK (clients/apple/README.md). The image's
+        # default Xcode is used, not a pinned one.
+        runs-on: macos-26
+        timeout-minutes: 30
+        permissions:
+            contents: read
+
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+
+            # The test server is the real server from the sources (scripts/apple-test-server.ts).
+            - name: Set up Node
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: .nvmrc
+                  cache: npm
+
+            # As in ci.yml: packageManager in package.json is the single source of the npm version.
+            - name: Pin npm
+              run: npm i -g "npm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
+
+            # better-sqlite3-multiple-ciphers brings a prebuilt binary for macOS as well; no install
+            # script runs (allowScripts in package.json).
+            - name: Install dependencies
+              run: npm ci
+
+            - name: Toolchain
+              run: xcodebuild -version && swift --version
+
+            # A temporary data directory with invented data, never a bank. SwiftPM runs the
+            # OpenAPI generator plugin without asking.
+            - name: MBMCore against a test server
+              run: npm run test:apple
+
+            # Without signing: the build checks the app compiles against the generated client. The
+            # build phase "Version aus package.json" runs as well.
+            - name: Build the iOS app
+              working-directory: clients/apple
+              run: >-
+                  xcodebuild -project iOS/MBM.xcodeproj -scheme MBM
+                  -destination 'generic/platform=iOS Simulator'
+                  -skipPackagePluginValidation -skipMacroValidation
+                  CODE_SIGNING_ALLOWED=NO build
