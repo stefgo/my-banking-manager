@@ -1,6 +1,7 @@
 # My Banking Manager — CLAUDE.md
 
-Selbst gehostetes Homebanking. Plan und Stand: `plans/implementation-plan.md`.
+Selbst gehostetes Homebanking. Plan und Stand: `plans/implementation-plan.md`, alle Pläne mit
+Status: `plans/README.md` (der Ordner `plans/` liegt nur lokal).
 Maßgeblich für das Design ist der Web-Client selbst. Antworten an den Nutzer auf Deutsch.
 
 ## Grundregeln
