@@ -8,6 +8,7 @@ filter:
   operations:
     - status
     - login
+    - pair
     - logout
     - me
     - profile

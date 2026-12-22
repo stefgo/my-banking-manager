@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-import { confirmCode, createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { createTestApp, pairDevice, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 import { systemClock } from "./clock.js";
 import { startFakeConnector, type FakeConnector } from "./testing/fakeConnector.js";
 import { ConnectorClient } from "./connectors/client.js";
@@ -418,11 +418,11 @@ describe("transfers", () => {
         await waitFor(body.id, (x) => x.status === "executed");
     });
 
-    it("asks a device token created from a session for the password before its first transfer", async () => {
+    it("asks a device paired from a session for the password before its first transfer", async () => {
         const { giro } = await setUpAccess();
         fc.on("transfer", () => DONE);
-        const { body: created } = await api<{ token: string }>("POST", "/api/devices", { name: "MacBook", code: confirmCode(t, secret) });
-        const res = await t.app.inject({ method: "POST", url: "/api/transfers", payload: request(giro), headers: { authorization: `Bearer ${created.token}` } });
+        const token = await pairDevice(t, api, secret);
+        const res = await t.app.inject({ method: "POST", url: "/api/transfers", payload: request(giro), headers: { authorization: `Bearer ${token}` } });
         expect(res.statusCode).toBe(403);
         expect(res.json().error).toBe("confirm_required");
         expect(calls("transfer")).toHaveLength(0);

@@ -202,7 +202,7 @@ describe("architecture of the server", () => {
         // passkey in routes/passkeys.ts, which run with the vault (often inside its callbacks, while
         // the database may be opened or locked by the step itself).
         const known: Record<string, Record<string, number>> = {
-            "routes/system.ts": { logActivity: 22 },
+            "routes/system.ts": { logActivity: 21 },
             "routes/passkeys.ts": { logActivity: 2 },
         };
         const names = new Set(["transaction", "logActivity", "runAccountFunding"]);
@@ -224,7 +224,7 @@ describe("architecture of the server", () => {
     it("leaves the topics to the use cases: routes announce none themselves beyond the known calls", () => {
         // Left: the steps with the vault in routes/system.ts and routes/passkeys.ts (see above)
         const known: Record<string, Record<string, number>> = {
-            "routes/system.ts": { changed: 16 },
+            "routes/system.ts": { changed: 15 },
             "routes/passkeys.ts": { changed: 2, changedForUser: 2 },
         };
         const names = new Set(["changed", "changedForUser", "profileChanged"]);

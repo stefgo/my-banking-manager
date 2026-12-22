@@ -3,7 +3,7 @@ import MBMDesign
 import SwiftUI
 
 /**
- * First start: pair with the QR code of the web client, type address and token, or sign in. A scanned
+ * First start: pair with the QR code of the web client, type address and code, or sign in. A scanned
  * code shows its server address first; the app connects only when it is confirmed.
  */
 struct PairingView: View {
@@ -27,7 +27,7 @@ struct PairingView: View {
                     } else {
                         start
                     }
-                    if busy { ProgressView("Prüfe den Token …") }
+                    if busy { ProgressView("Kopple …") }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 32)
@@ -52,7 +52,7 @@ struct PairingView: View {
             StateView(
                 symbol: "qrcode.viewfinder",
                 title: "iPhone mit MBM koppeln",
-                text: "Im Web-Client unter Einstellungen → Profil → Geräte-Token einen Token erzeugen und den QR-Code hier scannen."
+                text: "Im Web-Client unter Einstellungen → Profil → App koppeln einen QR-Code erzeugen und hier scannen."
             ) {
                 Button {
                     scanning = true
@@ -64,13 +64,13 @@ struct PairingView: View {
                 .controlSize(.large)
                 .disabled(!canScan || busy)
                 if !canScan {
-                    Text("Auf diesem Gerät gibt es keinen Scanner. Gib Adresse und Token von Hand ein.")
+                    Text("Auf diesem Gerät gibt es keinen Scanner. Gib Adresse und Code von Hand ein.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
             VStack(spacing: 12) {
-                NavigationLink("Adresse und Token eingeben") { ManualPairingView() }
+                NavigationLink("Adresse und Code eingeben") { ManualPairingView() }
                 NavigationLink("Mit Passwort anmelden") { SignInView() }
             }
             .buttonStyle(.glass)
@@ -97,7 +97,7 @@ struct PairingView: View {
             .disabled(busy)
             VStack(spacing: 12) {
                 NavigationLink("Adresse ändern") {
-                    ManualPairingView(server: link.server.absoluteString, token: link.token)
+                    ManualPairingView(link)
                 }
                 Button("Abbrechen") { found = nil }
             }
@@ -137,15 +137,18 @@ struct PairingView: View {
 struct ManualPairingView: View {
     @Environment(AppSession.self) private var session
     @State private var server: String
-    @State private var token: String
+    @State private var code: String
+    /** What the QR code brought, unless another code is typed. */
+    private let scanned: PairingLink.Secret?
     @State private var error: String?
     @State private var busy = false
     @State private var unencrypted = UnencryptedGuard()
 
     /** Empty, or filled from a scanned QR code whose address is to be changed. */
-    init(server: String = "", token: String = "") {
-        _server = State(initialValue: server)
-        _token = State(initialValue: token)
+    init(_ link: PairingLink? = nil) {
+        scanned = link?.secret
+        _server = State(initialValue: link?.server.absoluteString ?? "")
+        _code = State(initialValue: link?.secret.text ?? "")
     }
 
     var body: some View {
@@ -160,13 +163,13 @@ struct ManualPairingView: View {
                 Text("Server-Adresse")
             }
             Section {
-                SecureField("Geräte-Token", text: $token)
+                SecureField("Kopplungscode", text: $code)
                     .capitalization(.never)
                     .autocorrectionDisabled()
             } header: {
-                Text("Geräte-Token")
+                Text("Kopplungscode")
             } footer: {
-                Text("Den Token zeigt der Web-Client nur einmal, nach dem Erzeugen. Er liegt danach im Schlüsselbund dieses iPhones, geschützt mit Face ID.")
+                Text("Der Code steht im Web-Client unter dem QR-Code. Er gilt fünf Minuten und für ein Gerät. Den Zugang, den die App dafür bekommt, bewahrt sie im Schlüsselbund dieses iPhones auf, geschützt mit Face ID.")
             }
             Section {
                 Button {
@@ -174,7 +177,7 @@ struct ManualPairingView: View {
                 } label: {
                     if busy { ProgressView() } else { Text("Koppeln") }
                 }
-                .disabled(busy || server.isEmpty || token.isEmpty)
+                .disabled(busy || server.isEmpty || code.isEmpty)
             }
         }
         .navigationTitle("Von Hand koppeln")
@@ -193,8 +196,10 @@ struct ManualPairingView: View {
     private func pair(_ url: URL) async {
         busy = true
         defer { busy = false }
+        let text = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        let secret = scanned.flatMap { $0.text == text ? $0 : nil } ?? .code(text)
         do {
-            try await session.pair(PairingLink(server: url, token: token.trimmingCharacters(in: .whitespacesAndNewlines)))
+            try await session.pair(PairingLink(server: url, secret: secret))
         } catch {
             self.error = error.localizedDescription
         }
@@ -255,7 +260,7 @@ struct SignInView: View {
                 }
                 .disabled(busy || server.isEmpty || name.isEmpty || password.isEmpty || (needsCode && code.count < 6))
             } footer: {
-                Text("MBM legt für dieses iPhone ein eigenes Geräte-Token an. Du findest es im Web-Client unter „Meine Geräte“.")
+                Text("Danach steht dieses iPhone im Web-Client unter „Meine Geräte“. Dort kannst du es abmelden.")
             }
         }
         .navigationTitle("Anmelden")

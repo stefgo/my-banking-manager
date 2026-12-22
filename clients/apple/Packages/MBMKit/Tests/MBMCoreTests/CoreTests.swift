@@ -58,18 +58,24 @@ struct FormattingTests {
 
 @Suite("Pairing link")
 struct PairingTests {
-    @Test func readsServerAndToken() throws {
+    @Test func readsServerAndCode() throws {
         // As shared/src/pairing.ts writes it
-        let link = try #require(PairingLink("mbm://pair?server=https%3A%2F%2Fmbm.example.invalid&token=a%2Bb%2Fc%3D"))
+        let link = try #require(PairingLink("mbm://pair?server=https%3A%2F%2Fmbm.example.invalid&code=a%2Bb%2Fc%3D"))
         #expect(link.server.absoluteString == "https://mbm.example.invalid")
-        #expect(link.token == "a+b/c=")
+        #expect(link.secret == .code("a+b/c="))
+    }
+
+    @Test func readsTheTokenOfTheEarlierForm() throws {
+        let link = try #require(PairingLink("mbm://pair?server=https%3A%2F%2Fmbm.example.invalid&token=a%2Bb%2Fc%3D"))
+        #expect(link.secret == .token("a+b/c="))
     }
 
     @Test func refusesOthers() {
         #expect(PairingLink("otpauth://totp/x") == nil)
         #expect(PairingLink("mbm://pair?server=https%3A%2F%2Fa.invalid") == nil)
-        #expect(PairingLink("mbm://pair?server=https%3A%2F%2Fa.invalid%2Fx&token=t") == nil)
-        #expect(PairingLink("mbm://pair?server=ftp%3A%2F%2Fa.invalid&token=t") == nil)
+        #expect(PairingLink("mbm://pair?server=https%3A%2F%2Fa.invalid&code=") == nil)
+        #expect(PairingLink("mbm://pair?server=https%3A%2F%2Fa.invalid%2Fx&code=t") == nil)
+        #expect(PairingLink("mbm://pair?server=ftp%3A%2F%2Fa.invalid&code=t") == nil)
     }
 
     @Test func knowsUnencryptedAddresses() throws {

@@ -73,9 +73,10 @@ Entwicklerzertifikat vertrauen.
 npm run dev:apple-server            # echter Server, temporäres Datenverzeichnis, erfundene Daten
 ```
 
-Das Skript gibt einen Kopplungslink `mbm://pair?…` aus. Im Simulator wählst du „Adresse und Token
-eingeben“ und trägst `http://127.0.0.1:3041` und den Token aus dem Link ein, oder du meldest dich mit
-Anna und dem ausgegebenen Passwort an. Für Face ID im Simulator: Features → Face ID → Enrolled.
+Das Skript gibt zwei Kopplungslinks `mbm://pair?…` aus: einen mit Token, der beliebig oft geht (für
+`MBM_PAIR`), und einen mit Code wie im Web-Client, der fünf Minuten und einmal gilt. Im Simulator wählst du
+„Adresse und Code eingeben“ und trägst `http://127.0.0.1:3041` und den Code aus dem zweiten Link ein, oder du
+meldest dich mit Anna und dem ausgegebenen Passwort an. Für Face ID im Simulator: Features → Face ID → Enrolled.
 
 Zum Testserver gehört eine erfundene Bank (`scripts/apple-fake-bank.ts`), an die du gefahrlos überweist. Der
 Name des Empfängers bestimmt den Ablauf:
@@ -96,7 +97,7 @@ löschen; Änderungen laufen nach derselben Tabelle.
 Ohne Tippen im Simulator: Debug-Builds lesen beim Start diese Umgebungsvariablen (in Release-Builds fehlt der
 Code dafür):
 
-- `MBM_PAIR` koppelt mit einem Link.
+- `MBM_PAIR` koppelt mit einem Link (dem mit Token).
 - `MBM_TAB` wählt den Tab (`overview`, `accounts`, `transfers`).
 - `MBM_ACCOUNT` öffnet im Tab „Konten“ die Umsätze des Kontos mit dieser ID.
 - `MBM_TRANSFER` öffnet im Tab „Überweisen“ das Formular (`edit`), die Prüfung mit erfundenen Angaben

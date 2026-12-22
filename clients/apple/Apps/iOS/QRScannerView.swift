@@ -51,13 +51,13 @@ struct QRScannerView: UIViewControllerRepresentable {
             super.viewDidAppear(animated)
             guard !finished, !scanner.isScanning else { return }
             guard DataScannerViewController.isAvailable else {
-                finish(.failed("MBM hat keinen Zugriff auf die Kamera. Erlaube ihn in den Einstellungen unter Apps → MBM, oder gib Adresse und Token von Hand ein."))
+                finish(.failed("MBM hat keinen Zugriff auf die Kamera. Erlaube ihn in den Einstellungen unter Apps → MBM, oder gib Adresse und Code von Hand ein."))
                 return
             }
             do {
                 try scanner.startScanning()
             } catch {
-                finish(.failed("Die Kamera ließ sich nicht starten. Gib Adresse und Token von Hand ein."))
+                finish(.failed("Die Kamera ließ sich nicht starten. Gib Adresse und Code von Hand ein."))
             }
         }
 

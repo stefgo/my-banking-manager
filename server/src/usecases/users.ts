@@ -27,7 +27,7 @@ export function resetTotp(c: Change, userId: number): void {
     c.touch("users", "devices", "passkeys");
 }
 
-/** A device of the signed-in user; it gets the user key of the session that creates it, if any. */
+/** A paired device of the user; it gets the user key of the session that started the pairing, if any. */
 export function createDevice(c: Change, userId: number, name: string, userKey: Buffer | null): { deviceId: number; token: string } {
     // The password was not entered for this token: its first transfer asks for it
     const { device, token } = insertDevice(c.db, userId, name, "device", false);

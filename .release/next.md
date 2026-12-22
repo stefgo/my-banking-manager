@@ -23,7 +23,7 @@ Nothing inside an HTML comment is published.
   **Letzte 12 Monate** und **Alle** steht ein Balken je Monat für den Durchschnitt seiner Tagessalden, ein
   angeschnittener Monat blasser. Die Übersicht übernimmt die Einstellungen der Karten aus dem Web-Client, auch
   mehrere Konten und Gruppen in einer Karte und die Prognose auf der Saldokarte. Du koppelst sie mit
-  dem QR-Code, den der Web-Client unter **Einstellungen → Profil → Geräte-Token** zeigt, oder meldest dich
+  dem QR-Code, den der Web-Client unter **Einstellungen → Profil → App koppeln** zeigt, oder meldest dich
   in der App mit Passwort und Code an. Nach dem Scan zeigt die App die Server-Adresse aus dem QR-Code und koppelt
   erst, wenn du bestätigst. Erreicht das iPhone diese Adresse nicht, änderst du sie unter **Adresse ändern**. Face ID schützt den Zugang, Bankdaten speichert die App nicht. Die
   App baust du selbst mit Xcode (`clients/apple/README.md`).
@@ -130,7 +130,7 @@ Nothing inside an HTML comment is published.
   Bank, im Web-Client und in der iPhone-App. Solange du den Text nicht bearbeitest, bleibt er jetzt, wie er war.
 - **Alte Sitzungen nach einer Serversperre:** War ein Browser oder eine App länger unbenutzt als erlaubt, ging
   die Sitzung ohne Passwort weiter, sobald ein anderes Gerät den gesperrten Server geöffnet hatte. Jetzt fragt
-  sie nach Passwort oder Passkey. Das gilt auch für ein Geräte-Token, das du erst später koppelst.
+  sie nach Passwort oder Passkey.
 - **Fehlversuche je Sitzung:** Gleichzeitig abgeschickte Passwörter umgingen die Grenze von fünf Fehlversuchen.
   Jetzt prüft MBM je Sitzung nur noch eines zur selben Zeit.
 - **Zurückgesetztes Passwort:** Wer mit dem alten Passwort schon begonnen hatte, eine Authenticator-App
@@ -147,3 +147,7 @@ Nothing inside an HTML comment is published.
   falscher Wiederherstellungsschlüssel auf dem Anmeldebildschirm steht jetzt im Protokoll.
 - **Warnung bei unverschlüsselter Verbindung:** Die iOS-App fragt nach, bevor sie sich mit einer Adresse koppelt oder dort
   anmeldet, die mit `http://` beginnt. Im Web-Client steht beim Koppeln ein Hinweis, wenn du ihn über `http://` geöffnet hast.
+- **Koppeln mit Einmalcode:** Der QR-Code im Profil enthält kein dauerhaftes Geräte-Token mehr, sondern einen Code, der
+  fünf Minuten und für ein Gerät gilt. Ein Foto davon nützt danach niemandem. Der Web-Client zeigt die Restzeit und
+  meldet, sobald das Gerät gekoppelt ist. Schon gekoppelte Geräte und vorhandene Token gelten weiter; ein Token zum
+  Abschreiben erzeugt MBM nicht mehr (`POST /api/devices` entfällt).

@@ -1,17 +1,17 @@
 // A real MBM server for the apps (plans/ios-app.md), on a fresh temporary data directory with
 // invented data: user Anna, an offline account with three bookings, two accounts of an invented bank
-// (apple-fake-bank.ts, also how its transfers go), a device token. Never the files of a running
+// (apple-fake-bank.ts, also how its transfers go), paired devices. Never the files of a running
 // installation, never a bank.
 //
 //   npm run test:apple                      swift test in clients/apple/Packages/MBMKit against it, then it ends
-//   npm run dev:apple-server [-- --port N]  keeps running for the simulator; prints the pairing link
+//   npm run dev:apple-server [-- --port N]  keeps running for the simulator; prints the pairing links
 
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import QRCode from "qrcode";
-import { pairUri } from "@mbm/shared";
-import { confirmCode, createTestApp, setUpSignedIn } from "../server/src/testing/testApp.js";
+import { PAIR_URI_PREFIX, pairUri } from "@mbm/shared";
+import { confirmCode, createTestApp, pairDevice, setUpSignedIn } from "../server/src/testing/testApp.js";
 import { GIRO_IBAN, SAVINGS_IBAN, startFakeBank } from "./apple-fake-bank.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -44,8 +44,11 @@ for (const booking of [
 if (!run) await addShowcase();
 await addBank();
 // Its session has never entered a password: the server asks for it before a transfer
-const { token: freshToken } = await must("device", api<{ token: string }>("POST", "/api/devices", { name: "iPhone (ohne Passwort)", code: confirmCode(t, secret) }));
-const { token } = await must("device", api<{ token: string }>("POST", "/api/devices", { name: "iPhone (Test)", code: confirmCode(t, secret) }));
+const freshToken = await pairDevice(t, api, secret, "iPhone (ohne Passwort)");
+const token = await pairDevice(t, api, secret, "iPhone (Test)");
+
+/** A pairing code for one more device: five minutes, one use. */
+const pairingCode = async () => (await must("pairing", api<{ code: string }>("POST", "/api/pairing", { name: "iPhone (Kopplung)", code: confirmCode(t, secret) }))).code;
 
 /** The access to the invented bank with its two accounts; in the simulator with their balances. */
 async function addBank() {
@@ -99,14 +102,31 @@ process.on("SIGINT", () => void stop(0));
 process.on("SIGTERM", () => void stop(0));
 
 if (run) {
-    const env = { ...process.env, MBM_TEST_SERVER: server, MBM_TEST_TOKEN: token, MBM_TEST_FRESH_TOKEN: freshToken, MBM_TEST_PASSWORD: PASSWORD };
-    const child = spawn("swift", ["test"], { cwd: path.join(root, "clients/apple/Packages/MBMKit"), env, stdio: "inherit" });
-    child.on("exit", (code) => void stop(code ?? 1));
+    const swift = (args: string[], env: Record<string, string> = {}) =>
+        new Promise<number>((done) => {
+            const child = spawn("swift", args, { cwd: path.join(root, "clients/apple/Packages/MBMKit"), env: { ...process.env, ...env }, stdio: "inherit" });
+            child.on("exit", (code) => done(code ?? 1));
+        });
+    // Built first: the pairing code would expire during a long build
+    let code = await swift(["build", "--build-tests"]);
+    if (code === 0) {
+        code = await swift(["test"], {
+            MBM_TEST_SERVER: server,
+            MBM_TEST_TOKEN: token,
+            MBM_TEST_FRESH_TOKEN: freshToken,
+            MBM_TEST_PAIRING_CODE: await pairingCode(),
+            MBM_TEST_PASSWORD: PASSWORD,
+        });
+    }
+    await stop(code);
 } else {
-    const link = pairUri(server, token);
+    // With a device token, the earlier form: works again after each start of the app
+    const link = `${PAIR_URI_PREFIX}?server=${encodeURIComponent(server)}&token=${encodeURIComponent(token)}`;
+    const once = pairUri(server, await pairingCode());
     console.log(`MBM-Testserver: ${server} (Benutzer Anna, Passwort ${PASSWORD})`);
-    console.log(`Koppeln: ${link}`);
-    console.log(await QRCode.toString(link, { type: "terminal", small: true }));
+    console.log(`Koppeln, beliebig oft (für MBM_PAIR): ${link}`);
+    console.log(`Koppeln wie im Web-Client, einmal und fünf Minuten: ${once}`);
+    console.log(await QRCode.toString(once, { type: "terminal", small: true }));
     console.log("Überweisen: Empfänger „Passt fast“, „Passt nicht“, „TAN“ (123456), „Wartet“, „Abgelehnt“ oder „Unbekannt“ zeigt den jeweiligen Ablauf.");
     console.log("Beenden mit Strg+C. Das Datenverzeichnis wird dann gelöscht.");
 }

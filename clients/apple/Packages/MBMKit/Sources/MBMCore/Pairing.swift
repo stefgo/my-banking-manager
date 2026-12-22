@@ -1,5 +1,6 @@
 // The pairing link the web client shows as a QR code (shared/src/pairing.ts):
-// mbm://pair?server=<origin>&token=<device token>
+// mbm://pair?server=<origin>&code=<pairing code>. An earlier form carries the device token itself
+// (token=).
 
 import Foundation
 
@@ -7,23 +8,41 @@ public struct PairingLink: Equatable, Sendable {
     package static let prefix = "mbm://pair"
 
     package let server: URL
-    package let token: String
+    package let secret: Secret
+
+    package enum Secret: Equatable, Sendable {
+        /** Works once, for a few minutes: exchanged for this device's own token. */
+        case code(String)
+        /** The device token itself, in a link of the earlier form. */
+        case token(String)
+
+        package var text: String {
+            switch self {
+            case let .code(text), let .token(text): text
+            }
+        }
+    }
 
     public init?(_ text: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.hasPrefix(Self.prefix + "?"), let parts = URLComponents(string: text) else { return nil }
         let items = parts.queryItems ?? []
         guard let serverText = items.first(where: { $0.name == "server" })?.value,
-              let token = items.first(where: { $0.name == "token" })?.value, !token.isEmpty,
               let server = Self.origin(serverText)
         else { return nil }
         self.server = server
-        self.token = token
+        if let code = items.first(where: { $0.name == "code" })?.value, !code.isEmpty {
+            secret = .code(code)
+        } else if let token = items.first(where: { $0.name == "token" })?.value, !token.isEmpty {
+            secret = .token(token)
+        } else {
+            return nil
+        }
     }
 
-    package init(server: URL, token: String) {
+    package init(server: URL, secret: Secret) {
         self.server = server
-        self.token = token
+        self.secret = secret
     }
 
     /**

@@ -63,6 +63,12 @@ package final class MBMService: Sendable {
         }
     }
 
+    /** Exchanges a pairing code for this device's own token; the code is used up. */
+    package func pair(code: String) async throws -> (user: Me, token: String) {
+        let answer = try await run { try await client.pair(body: .json(.init(code: code))).ok.body.json }
+        return (Me(answer.user), answer.token)
+    }
+
     package func logout() async throws {
         _ = try await run { try await client.logout().ok }
     }

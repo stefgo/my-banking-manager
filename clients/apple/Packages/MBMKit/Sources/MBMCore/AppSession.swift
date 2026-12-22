@@ -131,11 +131,17 @@ public final class AppSession {
 
     // ---------- Pairing and signing in ----------
 
-    /** Pairs with a link from the web client: checks the token, keeps it in the keychain. */
+    /** Pairs with a link from the web client: gets this device's token for the code and keeps it in the keychain. */
     public func pair(_ link: PairingLink) async throws {
-        let service = MBMService(server: link.server, token: link.token, deviceClass: deviceClass)
-        let me = try await service.me()
-        let stored = Credentials(server: link.server, token: link.token, userName: me.name)
+        let stored: Credentials
+        switch link.secret {
+        case let .code(code):
+            let (user, token) = try await MBMService(server: link.server, token: nil, deviceClass: deviceClass).pair(code: code)
+            stored = Credentials(server: link.server, token: token, userName: user.name)
+        case let .token(token):
+            let me = try await MBMService(server: link.server, token: token, deviceClass: deviceClass).me()
+            stored = Credentials(server: link.server, token: token, userName: me.name)
+        }
         try store.save(stored)
         credentials = stored
         await connect()

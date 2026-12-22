@@ -75,7 +75,7 @@ struct UnlockView: View {
                 }
             }
             .errorAlert($error)
-            .confirmationDialog("Dieses iPhone abmelden und Token löschen?", isPresented: $confirmForget, titleVisibility: .visible) {
+            .confirmationDialog("Dieses iPhone abmelden und Zugang löschen?", isPresented: $confirmForget, titleVisibility: .visible) {
                 Button("Entkoppeln", role: .destructive) { Task { await session.unpair() } }
             }
             .onAppear { focused = !session.passwordUnlock }

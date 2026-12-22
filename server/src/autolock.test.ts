@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { WebSocket } from "ws";
-import { confirmCode, createTestApp, lockAndUnlock, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { confirmCode, createTestApp, lockAndUnlock, pairDevice, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
 const MINUTE = 60_000;
 const PASSWORD = "sehr-geheimes-passwort";
@@ -151,7 +151,7 @@ describe("a session after the server was locked", () => {
 
     it("locks a device token that is first used long after it was created", async () => {
         const { api, secret } = await setUpSignedIn(t);
-        const create = async () => (await api<{ token: string }>("POST", "/api/devices", { name: "iPhone", code: confirmCode(t, secret) })).body.token;
+        const create = () => pairDevice(t, api, secret);
         const [early, late] = [await create(), await create()];
         expect(await bearer(early)).toBe(200);
         now += 11 * MINUTE + 1000;

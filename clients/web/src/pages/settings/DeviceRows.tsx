@@ -5,7 +5,7 @@ import { dateTime } from "../../lib/format";
 import { useAction } from "../../lib/queries";
 import { ui } from "../../lib/ui";
 
-/** Signed-in browsers and device tokens, each with its own way to sign it out. */
+/** Signed-in browsers and paired apps, each with its own way to sign it out. */
 export function DeviceRows({ devices }: { devices: Device[] }) {
     const action = useAction();
     return (
@@ -15,7 +15,7 @@ export function DeviceRows({ devices }: { devices: Device[] }) {
                     <span>
                         <b>{d.name}{d.current ? " (dieses Gerät)" : ""}</b>
                         <small>
-                            {d.kind === "web" ? "Browser" : "Geräte-Token"} · angemeldet {dateTime(d.createdAt)}
+                            {d.kind === "web" ? "Browser" : "App"} · angemeldet {dateTime(d.createdAt)}
                             {d.lastSeenAt ? ` · zuletzt ${dateTime(d.lastSeenAt)}` : ""}
                         </small>
                     </span>

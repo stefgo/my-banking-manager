@@ -220,7 +220,7 @@ struct DeviceView: View {
                 Section {
                     Button("Gerät entkoppeln", systemImage: "iphone.slash", role: .destructive) { confirmUnpair = true }
                 } footer: {
-                    Text("Meldet dieses iPhone beim Server ab und löscht Adresse und Token aus dem Schlüsselbund.")
+                    Text("Meldet dieses iPhone beim Server ab und löscht Adresse und Zugang aus dem Schlüsselbund.")
                 }
             }
             .navigationTitle("Gerät")

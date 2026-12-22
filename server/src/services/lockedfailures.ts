@@ -6,7 +6,7 @@ import type { Clock } from "../clock.js";
 import type { Db } from "../db/database.js";
 import { logActivity } from "./users.js";
 
-export type FailureKind = "Passwort" | "Passkey" | "Wiederherstellung";
+export type FailureKind = "Passwort" | "Passkey" | "Wiederherstellung" | "Kopplungscode";
 
 interface Count {
     n: number;

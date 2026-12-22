@@ -98,7 +98,7 @@ describe("own second factor", () => {
         expect(sealedKey()).toBe(key);
         expect(actions().at(-1)).toMatchObject({ action: "totp_changed" });
         // The new secret counts from now on
-        expect((await api("POST", "/api/devices", { name: "Mac", code: freshCode(started.body.secret) })).status).toBe(200);
+        expect((await api("POST", "/api/pairing", { name: "Mac", code: freshCode(started.body.secret) })).status).toBe(200);
     });
 
     it("changes with password and recovery key when the phone is gone, and counts a wrong key", async () => {
@@ -117,7 +117,7 @@ describe("own second factor", () => {
         expect(started.status).toBe(200);
         expect((await api("POST", "/api/auth/totp/change/confirm", { setupToken: started.body.setupToken, code: "000000" })).status).toBe(401);
         expect(totpSecret()).toBe(before);
-        expect((await api("POST", "/api/devices", { name: "Mac", code: freshCode(secret) })).status).toBe(200);
+        expect((await api("POST", "/api/pairing", { name: "Mac", code: freshCode(secret) })).status).toBe(200);
     });
 
     it("is confirmed only in the session that started it, and is no way to sign in", async () => {

@@ -98,7 +98,7 @@ struct FailedView: View {
                 .buttonStyle(.glassProminent)
                 .controlSize(.large)
             Button("Gerät entkoppeln", role: .destructive) { confirmForget = true }
-                .confirmationDialog("Server-Adresse und Token von diesem iPhone löschen?", isPresented: $confirmForget, titleVisibility: .visible) {
+                .confirmationDialog("Server-Adresse und Zugang von diesem iPhone löschen?", isPresented: $confirmForget, titleVisibility: .visible) {
                     Button("Entkoppeln", role: .destructive) { session.forget() }
                 }
         }

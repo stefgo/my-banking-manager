@@ -1,6 +1,6 @@
 // Against a real MBM server with its own temporary data directory, never a real installation or a
 // real bank: `npm run test:apple` starts one (scripts/apple-test-server.ts) and passes its address,
-// a device token and the password. Without them these tests are skipped.
+// device tokens, a pairing code and the password. Without them these tests are skipped.
 
 import Foundation
 import Testing
@@ -12,6 +12,8 @@ enum TestServer {
     static var token: String? { env["MBM_TEST_TOKEN"] }
     /** A device whose session never entered the password. */
     static var freshToken: String? { env["MBM_TEST_FRESH_TOKEN"] }
+    /** A pairing code, not used yet. */
+    static var pairingCode: String? { env["MBM_TEST_PAIRING_CODE"] }
     static var password: String? { env["MBM_TEST_PASSWORD"] }
     static var available: Bool { url != nil && token != nil }
 
@@ -38,6 +40,29 @@ struct ServerTests {
         #expect(!me.sessionLocked)
     }
 
+    /// The code gives this device a token of its own, once; the app keeps the token, not the code.
+    @MainActor @Test func pairsWithACodeOnce() async throws {
+        let link = try #require(PairingLink("mbm://pair?server=\(TestServer.url!.absoluteString)&code=\(TestServer.pairingCode!)"))
+        let store = MemoryStore()
+        let session = AppSession(store: store, deviceName: "Test")
+        session.start()
+        try await session.pair(link)
+        #expect(session.phase == .ready)
+        #expect(session.userName == "Anna")
+
+        let late = AppSession(store: MemoryStore(), deviceName: "Test")
+        late.start()
+        await #expect { try await late.pair(link) } throws: { error in
+            guard case let APIError.server(status, code, _) = error else { return false }
+            return status == 401 && code == "pairing_used"
+        }
+        #expect(late.phase == .unpaired)
+        // The first one goes on
+        session.lockApp()
+        await session.unlockApp()
+        #expect(session.phase == .ready)
+    }
+
     @Test func accountsGroupsAndCategories() async throws {
         let accounts = try await service.accounts()
         let cash = try #require(accounts.first { $0.name == "Bargeld" })
@@ -54,7 +79,7 @@ struct ServerTests {
     @MainActor @Test func themeIsKeptInTheProfile() async throws {
         let session = AppSession(store: MemoryStore(), deviceName: "Test")
         session.start()
-        try await session.pair(PairingLink(server: TestServer.url!, token: TestServer.token!))
+        try await session.pair(PairingLink(server: TestServer.url!, secret: .token(TestServer.token!)))
         let before = try #require(session.data.profile?.settings.theme.known)
         for theme in [Theme.light, .system, .dark, before] {
             try await session.data.setTheme(theme)
@@ -67,7 +92,7 @@ struct ServerTests {
     @MainActor @Test func closedAccountsAreHiddenByDefault() async throws {
         let session = AppSession(store: MemoryStore(), deviceName: "Test")
         session.start()
-        try await session.pair(PairingLink(server: TestServer.url!, token: TestServer.token!))
+        try await session.pair(PairingLink(server: TestServer.url!, secret: .token(TestServer.token!)))
         #expect(!session.data.showClosedAccounts)
         for show in [true, false] {
             try await session.data.setShowClosedAccounts(show)
@@ -149,7 +174,7 @@ struct ServerTests {
         let session = AppSession(store: store, deviceName: "Test")
         session.start()
         #expect(session.phase == .unpaired)
-        try await session.pair(PairingLink(server: TestServer.url!, token: TestServer.token!))
+        try await session.pair(PairingLink(server: TestServer.url!, secret: .token(TestServer.token!)))
         #expect(session.phase == .ready)
         #expect(session.userName == "Anna")
         #expect(session.serverVersion?.isEmpty == false)
@@ -410,7 +435,7 @@ struct ServerTests {
     @MainActor @Test func ordersAreFetched() async throws {
         let session = AppSession(store: MemoryStore(), deviceName: "Test")
         session.start()
-        try await session.pair(PairingLink(server: TestServer.url!, token: TestServer.token!))
+        try await session.pair(PairingLink(server: TestServer.url!, secret: .token(TestServer.token!)))
         #expect(session.data.orderAccounts.count == 2)
         try await session.data.fetchOrders()
         #expect(session.data.syncRuns.contains { $0.ordersOnly })
@@ -445,7 +470,7 @@ struct ServerTests {
         let store = MemoryStore()
         let session = AppSession(store: store, deviceName: "Test")
         session.start()
-        try await session.pair(PairingLink(server: TestServer.url!, token: TestServer.freshToken!))
+        try await session.pair(PairingLink(server: TestServer.url!, secret: .token(TestServer.freshToken!)))
         // Nothing stored: the user types it
         #expect(try await session.confirmWithStoredPassword(reason: "") == false)
         // One that no longer fits goes at once
@@ -479,7 +504,7 @@ struct ServerTests {
     @MainActor @Test func historyGrowsOnDemand() async throws {
         let session = AppSession(store: MemoryStore(), deviceName: "Test")
         session.start()
-        try await session.pair(PairingLink(server: TestServer.url!, token: TestServer.token!))
+        try await session.pair(PairingLink(server: TestServer.url!, secret: .token(TestServer.token!)))
         #expect(session.data.transferAccounts.count == 1)
         let all = try await service.transfers(limit: 500)
         #expect(session.data.transfers.map(\.id) == all.prefix(20).map(\.id))

@@ -109,8 +109,8 @@ const toDevice = (r: DeviceRow, currentId: number): Device => ({
 
 /**
  * Creates a browser session or a device token. The token itself is returned once and never stored.
- * `passwordEntered`: the password was entered just now (sign-in); a device token created from a
- * session was not, so its first transfer asks for the password.
+ * `passwordEntered`: the password was entered just now (sign-in); a device paired from a
+ * session did not, so its first transfer asks for the password.
  */
 export function createDevice(db: Db, userId: number, name: string, kind: "web" | "device", passwordEntered = true): { device: DeviceRow; token: string } {
     const token = newToken();
@@ -120,10 +120,6 @@ export function createDevice(db: Db, userId: number, name: string, kind: "web" |
             .lastInsertRowid,
     );
     return { device: db.prepare("SELECT * FROM devices WHERE id = ?").get(id) as DeviceRow, token };
-}
-
-export function deviceToApi(db: Db, id: number, currentId: number): Device {
-    return toDevice(db.prepare("SELECT * FROM devices WHERE id = ?").get(id) as DeviceRow, currentId);
 }
 
 export function listDevices(db: Db, currentId: number): Device[] {
