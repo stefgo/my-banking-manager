@@ -61,6 +61,10 @@ const ConfigSchema = z.object({
     profileDefaults: z
         .object({ web: ProfileDefaults.prefault({}), macos: ProfileDefaults.prefault({}), ios: ProfileDefaults.prefault({}) })
         .prefault({}),
+    /** A backup of key store and database into <dataDir>/backups/ every so many hours; 0 = none (by hand only). */
+    backupHours: z.number().int().min(0).max(8760).default(0),
+    /** How many backups stay, those by hand included; the oldest beyond go. */
+    backupKeep: z.number().int().min(1).max(1000).default(7),
     logLevel: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
     /**
      * Connectors by name ("fints", "enablebanking", "vwbank"): each reachable on its Unix socket, or (image
@@ -93,6 +97,8 @@ export function loadConfig(env = process.env, cwd = process.cwd()): Config {
     if (env.MBM_SESSION_IDLE_MINUTES) fromEnv.sessionIdleMinutes = Number(env.MBM_SESSION_IDLE_MINUTES);
     if (env.MBM_AUTO_LOCK_MINUTES) fromEnv.autoLockMinutes = Number(env.MBM_AUTO_LOCK_MINUTES);
     if (env.MBM_TRANSFER_CONFIRM_MINUTES) fromEnv.transferConfirmMinutes = Number(env.MBM_TRANSFER_CONFIRM_MINUTES);
+    if (env.MBM_BACKUP_HOURS) fromEnv.backupHours = Number(env.MBM_BACKUP_HOURS);
+    if (env.MBM_BACKUP_KEEP) fromEnv.backupKeep = Number(env.MBM_BACKUP_KEEP);
     if (env.MBM_BANK_DIRECTORY_UPDATE) fromEnv.bankDirectoryUpdate = env.MBM_BANK_DIRECTORY_UPDATE !== "false";
     if (env.MBM_TRUST_PROXY) fromEnv.trustProxy = env.MBM_TRUST_PROXY === "true" ? true : env.MBM_TRUST_PROXY === "false" ? false : env.MBM_TRUST_PROXY;
     if (env.MBM_PASSWORD_NETWORKS) fromEnv.passwordNetworks = env.MBM_PASSWORD_NETWORKS.split(",").map((s) => s.trim()).filter(Boolean);

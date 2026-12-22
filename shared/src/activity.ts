@@ -83,6 +83,7 @@ export const ACTIVITY_LABELS = {
     transfer_removed: "Aus dem Verlauf gelöscht",
     payee_deleted: "Empfänger gelöscht",
     activity_retention: "Aufbewahrung des Protokolls geändert",
+    backup_created: "Sicherung erstellt",
 } as const satisfies Record<string, string>;
 
 export type ActivityAction = keyof typeof ACTIVITY_LABELS;

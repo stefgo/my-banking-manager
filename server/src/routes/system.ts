@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { APP_API, CLIENT_LABELS, routes, type ClientKind } from "@mbm/shared";
 import { WrongSecretError } from "../crypto/keystore.js";
 import { newToken, newTotpSecret, totpUri, verifyTotp } from "../crypto/secrets.js";
+import { listBackups } from "../db/backup.js";
 import { conflict, AppError } from "../errors.js";
 import { handle, SESSION_COOKIE, tokenOf, type AppContext } from "../http/route.js";
 import { AttemptGate, MAX_ADDRESS_FAILURES, Throttle } from "../http/throttle.js";
@@ -275,6 +276,19 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         const recoveryKey = await vault.replaceRecoveryKey((db) => logActivity(db, actor, "recovery_key_replaced"));
         events.changed("activity");
         return { recoveryKey };
+    });
+
+    // ---------- Backups (plans/gesamtanalyse-massnahmen.md, P7) ----------
+
+    const backups = () => ({ hours: config.backupHours, keep: config.backupKeep, backups: listBackups(config.dataDir) });
+    handle(app, ctx, routes.backups, () => backups());
+    handle(app, ctx, routes.createBackup, async ({ actor }) => {
+        const made = await vault.backup(config.backupKeep);
+        // The name only: the log is in the database, which the backup holds already without this entry
+        // Locked meanwhile (autoLock): the backup stands, only the entry is missing
+        if (vault.state() === "ready") logActivity(vault.database, actor, "backup_created", made.name);
+        events.changed("activity");
+        return backups();
     });
 
     handle(app, ctx, routes.activity, ({ db, query }) => listActivity(db, query.limit, query.kind && query.ref ? { kind: query.kind, id: query.ref } : undefined));

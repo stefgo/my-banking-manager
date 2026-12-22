@@ -33,6 +33,9 @@ services:
       MBM_FINTS_SOCKET: /run/mbm/fints.sock
       MBM_ENABLEBANKING_SOCKET: /run/mbm/enablebanking.sock
       MBM_VWBANK_SOCKET: /run/mbm/vwbank.sock
+      # Encrypted backups into the volume (backups/) every so many hours, also while locked; the newest
+      # MBM_BACKUP_KEEP stay (default 7). Copy them off the host as well (docs/operations.md).
+      # MBM_BACKUP_HOURS: "24"
     volumes:
       - mbm-data:/data
       - mbm-sockets:/run/mbm

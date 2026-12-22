@@ -4,6 +4,7 @@ import fastifyStatic from "@fastify/static";
 import websocket from "@fastify/websocket";
 import type { FastifyBaseLogger as Logger } from "fastify";
 import { AutoLock } from "./autolock.js";
+import { BackupSchedule } from "./backupschedule.js";
 import { systemClock, type Clock } from "./clock.js";
 import { pruneActivity } from "./services/activitylog.js";
 import { BankDirectory } from "./services/bankdirectory.js";
@@ -93,9 +94,13 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
         onChange: () => events.changed("bankDirectory"),
     });
     bankDirectory.start();
+    // Encrypted backups into <dataDir>/backups/ every backupHours hours, open or locked
+    const backupSchedule = new BackupSchedule(vault, config, logger);
+    backupSchedule.start();
     const ctx: AppContext = { config, vault, events, autoLock, connectors, sync, transfers, bankDirectory, bankSessions, reauth, webauthn, network, webClient: loadWebClient(config.webRoot) };
     app.addHook("onClose", async () => {
         clearInterval(pruneDaily);
+        backupSchedule.stop();
         ctx.autoLock.stop();
         ctx.bankDirectory.stop();
         await ctx.connectors.close();

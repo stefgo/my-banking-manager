@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Lock, ShieldCheck } from "lucide-react";
+import { DatabaseBackup, Lock, ShieldCheck } from "lucide-react";
 import { routes, type PasskeyAssertion } from "@mbm/shared";
 import { call } from "../../lib/api";
+import { dateTime, fileSize } from "../../lib/format";
 import { showSecretError } from "../../lib/accessForm";
 import { codeProblem, fieldProps, focusFirstError, type FieldErrors } from "../../lib/fields";
-import { useAction, useConnection } from "../../lib/queries";
+import { queryClient, useAction, useBackups, useConnection } from "../../lib/queries";
 import { Button } from "../../components/common";
 import { CodeInput, Field } from "../../components/form";
 import { Ic } from "../../components/icons";
@@ -69,6 +70,7 @@ export function SystemTab() {
                     </form>
                 )}
             </section>
+            <BackupPanel />
             <ConnectionPanel />
             <section className="panel">
                 <div className="panel-head"><h3>MBM für alle sperren</h3></div>
@@ -79,6 +81,49 @@ export function SystemTab() {
                 </button>
             </section>
         </>
+    );
+}
+
+/**
+ * Backups of database and key store below <dataDir>/backups/, by hand and every backupHours hours
+ * (plans/gesamtanalyse-massnahmen.md, P7). Nothing of them comes to the browser.
+ */
+function BackupPanel() {
+    const action = useAction();
+    const backups = useBackups();
+    if (!backups.data) return null;
+    const { hours, keep, backups: list } = backups.data;
+    const backUp = async () => {
+        const r = await action.run(() => call(routes.createBackup), { topics: ["activity"], ok: "Gesichert" });
+        if (r) queryClient.setQueryData(["backups"], r);
+    };
+    return (
+        <section className="panel">
+            <div className="panel-head">
+                <h3>Sicherung</h3>
+                <span className="muted small">{hours === 0 ? "nur von Hand" : hours === 1 ? "automatisch jede Stunde" : `automatisch alle ${hours} Stunden`}</span>
+            </div>
+            <p className="muted small" style={{ marginBottom: 12 }}>
+                Kopiert Datenbank und Schlüsselspeicher verschlüsselt ins Datenverzeichnis unter backups/, ohne MBM anzuhalten. Die letzten {keep} bleiben. Eine Sicherung öffnen die
+                Passwörter, Passkeys und der Wiederherstellungsschlüssel, die beim Sichern galten. Kopiere sie auch auf ein anderes Gerät: Auf derselben Platte hilft sie nicht, wenn
+                die ausfällt.
+            </p>
+            {list.length > 0 && (
+                <div className="row-list" style={{ marginBottom: 12 }}>
+                    {list.map((b) => (
+                        <div className="row-item" key={b.name}>
+                            <span>
+                                <b>{dateTime(b.at)}</b>
+                                <small className="mono">backups/{b.name} · {fileSize(b.bytes)}</small>
+                            </span>
+                        </div>
+                    ))}
+                </div>
+            )}
+            <Button className="btn-sm" icon={DatabaseBackup} iconSize={14} busy={action.pending} onClick={backUp}>
+                Jetzt sichern
+            </Button>
+        </section>
     );
 }
 

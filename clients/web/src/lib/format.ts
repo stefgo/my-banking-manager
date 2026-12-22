@@ -65,6 +65,12 @@ export function splitAmount(cents: number): [string, string] {
     return [(cents < 0 ? "−" : "") + s.slice(0, at), `${s.slice(at)} €`];
 }
 
+/** A size of files: "12,3 MB", small ones "840 KB". */
+export function fileSize(bytes: number): string {
+    const n = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
+    return bytes < 1024 * 1024 ? `${n.format(Math.max(1, Math.round(bytes / 1024)))}\u00a0KB` : `${n.format(bytes / (1024 * 1024))}\u00a0MB`;
+}
+
 export const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
 /** A list cut short by the server: it shows the newest `shown` of `count` (`what` in the dative plural). */

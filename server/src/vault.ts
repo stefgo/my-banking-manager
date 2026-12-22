@@ -8,6 +8,7 @@ import type { ServerState } from "@mbm/shared";
 import type { Config } from "./config.js";
 import { KeyStore, NameTakenError, STRONG_KDF, WrongSecretError, type KdfParams, type PasskeyInfo, type UserRef } from "./crypto/keystore.js";
 import { FieldCipher } from "./crypto/secrets.js";
+import { createBackup, type BackupInfo } from "./db/backup.js";
 import { migrate, openDatabase, type Db } from "./db/database.js";
 import { seedDefaults, type SeedOptions } from "./db/seed.js";
 import { conflict, AppError } from "./errors.js";
@@ -34,6 +35,7 @@ export class Vault {
     private readonly keystore: KeyStore;
     private readonly keyFile: string;
     private readonly dbFile: string;
+    private readonly dataDir: string;
     private readonly listeners = new Set<() => void>();
     private readonly openListeners = new Set<(db: Db) => void>();
     /** Serializes everything that derives keys or writes the key store. */
@@ -59,6 +61,7 @@ export class Vault {
         this.keystore = new KeyStore(this.keyFile, kdf);
         this.keystore.check();
         this.dbFile = path.join(config.dataDir, "mbm.db");
+        this.dataDir = config.dataDir;
     }
 
     state(): ServerState {
@@ -402,6 +405,17 @@ export class Vault {
             const recoveryKey = await Vault.withKeyCopy(o.dataKey, (key) => this.keystore.replaceRecoveryKey(key));
             then?.(o.db);
             return recoveryKey;
+        });
+    }
+
+    /**
+     * Copies key store and database into backups/ (db/backup.ts): open or locked, after every key
+     * derivation and write to the key store under way, so both files belong together.
+     */
+    backup(keep: number, now = new Date()): Promise<BackupInfo> {
+        return this.exclusive(async () => {
+            if (!this.keystore.exists()) throw new AppError("conflict", "not_set_up", "MBM ist noch nicht eingerichtet.");
+            return createBackup({ dataDir: this.dataDir, db: this.opened?.db ?? null, keep, now });
         });
     }
 

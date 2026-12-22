@@ -206,6 +206,21 @@ export const Connection = z.object({
     address: z.string().describe("The client address the server sees"),
 });
 
+/** A backup of key store and database below <dataDir>/backups/ (plans/gesamtanalyse-massnahmen.md, P7). */
+export const BackupInfo = z.object({
+    name: z.string().describe("Its directory below backups/: JJJJ-MM-TT-hhmmss in UTC"),
+    at: Timestamp.describe("When it was made"),
+    bytes: z.number().int().min(0).describe("Size of its files"),
+});
+export type BackupInfo = z.infer<typeof BackupInfo>;
+
+export const BackupsResponse = z.object({
+    hours: z.number().int().min(0).describe("A backup every so many hours (backupHours); 0 = by hand only"),
+    keep: z.number().int().min(1).describe("How many backups stay (backupKeep)"),
+    backups: z.array(BackupInfo).describe("Newest first"),
+});
+export type BackupsResponse = z.infer<typeof BackupsResponse>;
+
 export const NewRecoveryKeyRequest = PasswordCodeProof;
 
 /** Changing the own second factor: the password, and the current code or, without the phone, the recovery key; or a passkey. */

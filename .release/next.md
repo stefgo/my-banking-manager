@@ -61,6 +61,12 @@ Nothing inside an HTML comment is published.
   Web-Clients, im Dunkeln das bläuliche Schwarz statt reinem Schwarz und Grau, oben mit dem leichten Schein in
   Iris. Karten der Übersicht und Zeilen der Listen stehen als Flächen mit feinem Rand darauf.
 
+- **Sicherung im laufenden Betrieb:** Unter **Einstellungen → System** sichert **Jetzt sichern** die
+  Datenbank und den Schlüsselspeicher verschlüsselt ins Datenverzeichnis unter `backups/`, ohne MBM
+  anzuhalten. Mit `backupHours` (`MBM_BACKUP_HOURS`) geschieht das automatisch alle so viele Stunden,
+  auch während MBM gesperrt ist; die letzten `backupKeep` (`MBM_BACKUP_KEEP`, Standard 7) bleiben.
+  Eine Sicherung öffnen die Passwörter, Passkeys und der Wiederherstellungsschlüssel, die beim Sichern
+  galten. Kopiere die Sicherungen auch auf ein anderes Gerät.
 - **Port nur für den eigenen Rechner:** Läuft der Reverse Proxy auf demselben Rechner wie MBM, setzt
   du in der `.env` `MBM_LISTEN=127.0.0.1:3040`. Dann erreicht den Port 3040 nur noch der Rechner
   selbst, nicht mehr das ganze Netz. Ohne Eintrag bleibt es wie bisher. Außerdem laufen alle
