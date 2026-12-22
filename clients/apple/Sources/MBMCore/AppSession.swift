@@ -221,6 +221,28 @@ public final class AppSession {
     }
 
     /**
+     * Enters the stored password again for this session, which the server asks for before a transfer.
+     * false: none is stored, Face ID was cancelled, or it no longer fits; then the user types it.
+     */
+    public func confirmWithStoredPassword(reason: String) async throws -> Bool {
+        guard passwordUnlock, let service = serviceRef else { return false }
+        do {
+            guard let password = try await store.loadPassword(reason: reason) else {
+                passwordLost("Face ID hat sich geändert. Gib das Passwort einmal neu ein, um wieder mit Face ID zu entsperren.")
+                return false
+            }
+            try await service.confirmPassword(password)
+            return true
+        } catch CredentialError.cancelled {
+            return false
+        } catch let error as APIError where error.code == "wrong_password" {
+            // Deleted at once, so that it never counts towards the server's limit of failures again
+            passwordLost("Das gespeicherte Passwort stimmt nicht mehr. Bitte gib es neu ein.")
+            return false
+        }
+    }
+
+    /**
      * The lock screen's Face ID: reads the stored password and opens the lock with it. With `auto`
      * (the screen just appeared) nothing happens when the unlock of the app has just tried it.
      */

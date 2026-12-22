@@ -6,6 +6,7 @@ struct MainView: View {
     @SceneStorage("tab") private var tab = "overview"
     @State private var showSync = false
     @State private var showDevice = false
+    @State private var transfer: TransferStart?
 
     var body: some View {
         TabView(selection: $tab) {
@@ -22,12 +23,20 @@ struct MainView: View {
                 }
             }
             .badge(session.data.unreadTotal)
+            Tab("Überweisen", systemImage: "paperplane", value: "transfers") {
+                NavigationStack {
+                    TransfersView(start: $transfer)
+                        .toolbar { MainToolbar(showSync: $showSync, showDevice: $showDevice) }
+                }
+            }
+            // One waits for the confirmation or the approval
+            .badge(session.data.transferWaits ? 1 : 0)
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         // A scene saved while the former "transactions" tab was open would select no tab
-        .onAppear { if !["overview", "accounts"].contains(tab) { tab = "accounts" } }
+        .onAppear { if !["overview", "accounts", "transfers"].contains(tab) { tab = "accounts" } }
         #if DEBUG
-        // Debug builds only: MBM_TAB (overview, accounts) picks the tab at launch,
+        // Debug builds only: MBM_TAB (overview, accounts, transfers) picks the tab at launch,
         // for looking at the simulator from the command line
         .onAppear { if let start = ProcessInfo.processInfo.environment["MBM_TAB"] { tab = start } }
         #endif
@@ -37,5 +46,8 @@ struct MainView: View {
         }
         .sheet(isPresented: $showSync) { SyncView() }
         .sheet(isPresented: $showDevice) { DeviceView() }
+        .sheet(item: $transfer) { TransferSheet(start: $0) }
+        // After the way to the TAN app and back, or a new start: an own transfer still on its way comes back
+        .onAppear { if transfer == nil, let running = session.data.runningTransfer { transfer = .run(running.id) } }
     }
 }

@@ -10,6 +10,8 @@ enum TestServer {
     static let env = ProcessInfo.processInfo.environment
     static var url: URL? { env["MBM_TEST_SERVER"].flatMap(URL.init(string:)) }
     static var token: String? { env["MBM_TEST_TOKEN"] }
+    /** A device whose session never entered the password. */
+    static var freshToken: String? { env["MBM_TEST_FRESH_TOKEN"] }
     static var password: String? { env["MBM_TEST_PASSWORD"] }
     static var available: Bool { url != nil && token != nil }
 
@@ -125,7 +127,8 @@ struct ServerTests {
         #expect(try await service.transactions(filter: .init(pendingOnly: true)).count == 0)
         #expect(!(try await service.categorySums(scope: .all, from: from, to: today)).isEmpty)
         #expect(try await service.upcoming(scope: .all, days: 30, count: 5).isEmpty)
-        #expect(try await service.syncRuns().isEmpty)
+        // Runs of the invented bank, after a transfer of another test
+        _ = try await service.syncRuns()
     }
 
     @Test func errors() async throws {
@@ -230,5 +233,176 @@ struct ServerTests {
         #expect(session.passwordUnlock)
         session.disablePasswordUnlock()
         #expect(!store.hasPassword())
+    }
+
+    // ---------- Transfers, to an invented bank (scripts/apple-fake-bank.ts) ----------
+
+    /** The invented payee of the IBAN standard's example; the name decides how the transfer goes. */
+    private func form(_ payee: String, _ change: (inout TransferForm) -> Void = { _ in }) async throws -> TransferForm {
+        let source = try #require(try await service.transferAccounts().first)
+        var form = TransferForm()
+        form.choose(accountId: source.id, source: source, before: nil)
+        form.take(payee: payee, iban: "DE89370400440532013000", bic: nil)
+        form.amount = "12,34"
+        form.remittance[0] = "Test"
+        change(&form)
+        #expect(form.problems(pinRequired: source.pinRequired, rules: source.rules).isEmpty)
+        return form
+    }
+
+    /** Sends the form with a session that has just entered the password. */
+    @MainActor private func send(_ form: TransferForm) async throws -> Transfer {
+        try await service.confirmPassword(TestServer.password!)
+        guard case let .sent(transfer) = try await TransferSender().send(form, with: service) else {
+            throw APIError.server(status: 0, code: "test", message: "nicht gesendet")
+        }
+        return transfer
+    }
+
+    private func wait(_ id: Int, for status: TransferStatus) async throws -> Transfer {
+        for _ in 0..<200 {
+            let transfer = try await service.transfer(id: id)
+            if transfer.status.known == status { return transfer }
+            if !transfer.isRunning { break }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        let last = try await service.transfer(id: id)
+        #expect(last.status.known == status, "\(last.status.text): \(last.bankMessage ?? "")")
+        return last
+    }
+
+    @Test func transferIsApprovedInTheApp() async throws {
+        let sources = try await service.transferAccounts()
+        #expect(sources.map(\.name) == ["Girokonto"])
+        #expect(sources.first?.choices == [.now, .instant, .date, .standing])
+        let sent = try await send(try await form("Erika Mustermann"))
+        #expect(sent.mine)
+        #expect(sent.isRunning)
+        let waiting = try await wait(sent.id, for: .awaitingTan)
+        #expect(waiting.challenge?.decoupled == true)
+        #expect(waiting.vop?.result.known == .match)
+        let done = try await wait(sent.id, for: .executed)
+        #expect(done.amount == 1_234)
+        #expect(done.outcomeTitle == "Überweisung ausgeführt")
+        #expect(try await service.payees().payees.contains { $0.name == "Erika Mustermann" })
+        // As a form again, it is the same transfer
+        let again = done.form(accounts: sources)
+        #expect(again.cents == 1_234)
+        #expect(Sepa.join(again.remittance) == "Test")
+        #expect(again.accountId == sent.accountId)
+    }
+
+    @Test func transferWithDifferingName() async throws {
+        let close = try await wait(try await send(try await form("Passt fast")).id, for: .awaitingVopConfirm)
+        #expect(close.vop?.payeeName == "Passt genau")
+        #expect(close.vop?.needsSecondConfirm == false)
+        #expect(close.vop?.plainExplanation == "Der Name weicht vom Namen des Kontoinhabers leicht ab.")
+        _ = try await service.confirmTransfer(id: close.id)
+        _ = try await wait(close.id, for: .executed)
+
+        let wrong = try await wait(try await send(try await form("Passt nicht")).id, for: .awaitingVopConfirm)
+        #expect(wrong.vop?.needsSecondConfirm == true)
+        _ = try await service.cancelTransfer(id: wrong.id)
+        _ = try await wait(wrong.id, for: .cancelled)
+    }
+
+    @Test func transferWithTan() async throws {
+        let right = try await wait(try await send(try await form("TAN")).id, for: .awaitingTan)
+        #expect(right.challenge?.decoupled == false)
+        _ = try await service.transferTan(id: right.id, tan: "123456")
+        _ = try await wait(right.id, for: .executed)
+        let wrong = try await wait(try await send(try await form("TAN")).id, for: .awaitingTan)
+        _ = try? await service.transferTan(id: wrong.id, tan: "000000")
+        #expect(try await wait(wrong.id, for: .rejected).bankMessage?.contains("TAN ungültig") == true)
+    }
+
+    @Test func transferRefusedLostOrCancelled() async throws {
+        #expect(try await wait(try await send(try await form("Abgelehnt")).id, for: .rejected).bankMessage?.contains("Limit") == true)
+        #expect(try await wait(try await send(try await form("Unbekannt")).id, for: .unknown).outcomeTitle == "Ausgang unbekannt")
+        let waiting = try await wait(try await send(try await form("Wartet")).id, for: .awaitingTan)
+        _ = try await service.cancelTransfer(id: waiting.id)
+        _ = try await wait(waiting.id, for: .cancelled)
+    }
+
+    @Test func ordersForLater() async throws {
+        let day = OrderDates.adding(30, to: Day.today())
+        let date = try await wait(try await send(try await form("Erika Mustermann") { $0.execution = .date; $0.date = day }).id, for: .executed)
+        #expect(date.executionDate == day)
+        #expect(date.outcomeTitle == "Terminüberweisung angelegt")
+        // Without an end: the server requires the key, as null
+        let standing = try await wait(try await send(try await form("Erika Mustermann") { $0.execution = .standing }).id, for: .executed)
+        #expect(standing.rhythm?.lastDate == nil)
+        #expect(standing.outcomeTitle == "Dauerauftrag angelegt")
+        let instant = try await wait(try await send(try await form("Erika Mustermann") { $0.execution = .instant }).id, for: .executed)
+        #expect(instant.instant)
+    }
+
+    /// A retry after a lost answer must never send twice; other data under the same ID is refused once.
+    @MainActor @Test func sameFormIsSentOnce() async throws {
+        try await service.confirmPassword(TestServer.password!)
+        let sender = TransferSender()
+        var form = try await form("Erika Mustermann")
+        guard case let .sent(first) = try await sender.send(form, with: service) else { Issue.record("nicht gesendet"); return }
+        guard case let .sent(second) = try await sender.send(form, with: service) else { Issue.record("nicht gesendet"); return }
+        #expect(first.id == second.id)
+        let before = sender.requestId
+        form.amount = "99,00"
+        await #expect(throws: APIError.self) { try await sender.send(form, with: service) }
+        #expect(sender.requestId != before)
+        #expect(try await service.transfers(limit: 1).first?.id == first.id)
+        _ = try await wait(first.id, for: .executed)
+    }
+
+    /// Before a transfer the server wants a fresh password; the one behind Face ID gives it.
+    @MainActor @Test func storedPasswordConfirmsATransfer() async throws {
+        let fresh = MBMService(server: TestServer.url!, token: TestServer.freshToken!)
+        let form = try await form("Wartet")
+        let sender = TransferSender()
+        #expect(try await sender.send(form, with: fresh) == .passwordRequired)
+
+        let store = MemoryStore()
+        let session = AppSession(store: store, deviceName: "Test")
+        session.start()
+        try await session.pair(PairingLink(server: TestServer.url!, token: TestServer.freshToken!))
+        // Nothing stored: the user types it
+        #expect(try await session.confirmWithStoredPassword(reason: "") == false)
+        // One that no longer fits goes at once
+        try store.savePassword("nicht-mehr-richtig")
+        session.lockApp()
+        await session.unlockApp()
+        #expect(session.phase == .ready)
+        #expect(try await session.confirmWithStoredPassword(reason: "") == false)
+        #expect(!store.hasPassword())
+        #expect(try await sender.send(form, with: fresh) == .passwordRequired)
+
+        try store.savePassword(TestServer.password!)
+        session.lockApp()
+        await session.unlockApp()
+        #expect(try await session.confirmWithStoredPassword(reason: ""))
+        guard case let .sent(transfer) = try await sender.send(form, with: fresh) else { Issue.record("nicht gesendet"); return }
+
+        // After an interruption the app finds it again
+        _ = try await wait(transfer.id, for: .awaitingTan)
+        session.lockApp()
+        #expect(session.data.transfers.isEmpty)
+        await session.unlockApp()
+        #expect(session.data.runningTransfer?.id == transfer.id)
+        #expect(session.data.transferWaits)
+        _ = try await service.cancelTransfer(id: transfer.id)
+        _ = try await wait(transfer.id, for: .cancelled)
+        await session.data.refresh()
+        #expect(session.data.runningTransfer == nil)
+    }
+
+    @MainActor @Test func historyGrowsOnDemand() async throws {
+        let session = AppSession(store: MemoryStore(), deviceName: "Test")
+        session.start()
+        try await session.pair(PairingLink(server: TestServer.url!, token: TestServer.token!))
+        #expect(session.data.transferAccounts.count == 1)
+        let all = try await service.transfers(limit: 500)
+        #expect(session.data.transfers.map(\.id) == all.prefix(20).map(\.id))
+        #expect(session.data.hasMoreTransfers == (all.count > 20))
+        await session.data.showMoreTransfers()
+        #expect(session.data.transfers.count == min(all.count, 70))
     }
 }

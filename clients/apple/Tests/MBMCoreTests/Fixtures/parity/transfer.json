@@ -1,0 +1,4822 @@
+{
+    "ibans": [
+        {
+            "iban": "DE89370400440532013000",
+            "problem": null,
+            "typed": "DE89 3704 0044 0532 0130 00",
+            "needsBic": false
+        },
+        {
+            "iban": "de89 3704 0044 0532 0130 00",
+            "problem": null,
+            "typed": "DE89 3704 0044 0532 0130 00",
+            "needsBic": false
+        },
+        {
+            "iban": "DE88370400440532013000",
+            "problem": "Die Prüfziffer stimmt nicht. Bitte die IBAN prüfen.",
+            "typed": "DE88 3704 0044 0532 0130 00",
+            "needsBic": false
+        },
+        {
+            "iban": "DE8937040044053201300",
+            "problem": "Eine IBAN aus DE hat 22 Zeichen, diese hat 21.",
+            "typed": "DE89 3704 0044 0532 0130 0",
+            "needsBic": false
+        },
+        {
+            "iban": "DE893704004405320130001",
+            "problem": "Eine IBAN aus DE hat 22 Zeichen, diese hat 23.",
+            "typed": "DE89 3704 0044 0532 0130 00",
+            "needsBic": false
+        },
+        {
+            "iban": "",
+            "problem": "Eine IBAN beginnt mit dem Länderkürzel, z. B. DE.",
+            "typed": "",
+            "needsBic": false
+        },
+        {
+            "iban": "D",
+            "problem": "Eine IBAN beginnt mit dem Länderkürzel, z. B. DE.",
+            "typed": "D",
+            "needsBic": false
+        },
+        {
+            "iban": "12",
+            "problem": "Eine IBAN beginnt mit dem Länderkürzel, z. B. DE.",
+            "typed": "12",
+            "needsBic": false
+        },
+        {
+            "iban": "XX12",
+            "problem": "Für „XX“ gibt es keine IBAN.",
+            "typed": "XX12",
+            "needsBic": false
+        },
+        {
+            "iban": "DE",
+            "problem": "Eine IBAN aus DE hat 22 Zeichen, diese hat 2.",
+            "typed": "DE",
+            "needsBic": false
+        },
+        {
+            "iban": "DEAB",
+            "problem": "Eine IBAN aus DE hat 22 Zeichen, diese hat 4.",
+            "typed": "DEAB",
+            "needsBic": false
+        },
+        {
+            "iban": "CH9300762011623852957",
+            "problem": null,
+            "typed": "CH93 0076 2011 6238 5295 7",
+            "needsBic": true
+        },
+        {
+            "iban": "GB29NWBK60161331926819",
+            "problem": null,
+            "typed": "GB29 NWBK 6016 1331 9268 19",
+            "needsBic": true
+        },
+        {
+            "iban": "AT611904300234573201",
+            "problem": null,
+            "typed": "AT61 1904 3002 3457 3201",
+            "needsBic": false
+        },
+        {
+            "iban": "FR1420041010050500013M02606",
+            "problem": null,
+            "typed": "FR14 2004 1010 0505 0001 3M02 606",
+            "needsBic": false
+        },
+        {
+            "iban": "FR142004101",
+            "problem": "Eine IBAN aus FR hat 27 Zeichen, diese hat 11.",
+            "typed": "FR14 2004 101",
+            "needsBic": false
+        },
+        {
+            "iban": "NO9386011117947",
+            "problem": null,
+            "typed": "NO93 8601 1117 947",
+            "needsBic": false
+        },
+        {
+            "iban": "ch93-0076.2011",
+            "problem": "Eine IBAN aus CH hat 21 Zeichen, diese hat 12.",
+            "typed": "CH93 0076 2011",
+            "needsBic": true
+        }
+    ],
+    "texts": [
+        {
+            "text": "",
+            "message": null,
+            "wrap": [],
+            "split": [
+                "",
+                "",
+                "",
+                ""
+            ]
+        },
+        {
+            "text": "Miete Dezember",
+            "message": null,
+            "wrap": [
+                "Miete Dezember"
+            ],
+            "split": [
+                "Miete Dezember",
+                "",
+                "",
+                ""
+            ]
+        },
+        {
+            "text": "Größe & Söhne, Straße 5 (50%)",
+            "message": null,
+            "wrap": [
+                "Größe & Söhne, Straße 5 (50%)"
+            ],
+            "split": [
+                "Größe & Söhne, Straße 5 (50%)",
+                "",
+                "",
+                ""
+            ]
+        },
+        {
+            "text": "Zeile mit Tab\tund „Anführung“",
+            "message": "Diese Zeichen sind in Überweisungen nicht erlaubt: „\t“, „„“, „““",
+            "wrap": [
+                "Zeile mit Tab und „Anführung“"
+            ],
+            "split": [
+                "Zeile mit Tab und „Anführung“",
+                "",
+                "",
+                ""
+            ]
+        },
+        {
+            "text": "Euro € und €",
+            "message": "Dieses Zeichen ist in Überweisungen nicht erlaubt: „€“",
+            "wrap": [
+                "Euro € und €"
+            ],
+            "split": [
+                "Euro € und €",
+                "",
+                "",
+                ""
+            ]
+        },
+        {
+            "text": "Rechnung 4711/2026: Dachrinne, Regenrohr und Schneefanggitter am Haupthaus erneuert",
+            "message": null,
+            "wrap": [
+                "Rechnung 4711/2026: Dachrinne,",
+                "Regenrohr und Schneefanggitter am",
+                "Haupthaus erneuert"
+            ],
+            "split": [
+                "Rechnung 4711/2026: Dachrinne,",
+                "Regenrohr und Schneefanggitter am",
+                "Haupthaus erneuert",
+                ""
+            ]
+        },
+        {
+            "text": "Donaudampfschifffahrtsgesellschaftskapitänspatent verlängert",
+            "message": null,
+            "wrap": [
+                "Donaudampfschifffahrtsgesellschafts",
+                "kapitänspatent verlängert"
+            ],
+            "split": [
+                "Donaudampfschifffahrtsgesellschafts",
+                "kapitänspatent verlängert",
+                "",
+                ""
+            ]
+        },
+        {
+            "text": "a b  c\nd\r\n\n e",
+            "message": "Diese Zeichen sind in Überweisungen nicht erlaubt: „\n“, „\r“",
+            "wrap": [
+                "a b c",
+                "d",
+                "e"
+            ],
+            "split": [
+                "a b c d e",
+                "",
+                "",
+                ""
+            ]
+        },
+        {
+            "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "message": null,
+            "wrap": [
+                "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "xxxxxxxxxx"
+            ],
+            "split": [
+                "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            ]
+        },
+        {
+            "text": "Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort ",
+            "message": null,
+            "wrap": [
+                "Wort Wort Wort Wort Wort Wort Wort",
+                "Wort Wort Wort Wort Wort Wort Wort",
+                "Wort Wort Wort Wort Wort Wort Wort",
+                "Wort Wort Wort Wort Wort Wort Wort",
+                "Wort Wort Wort Wort Wort Wort Wort",
+                "Wort Wort Wort Wort Wort"
+            ],
+            "split": [
+                "Wort Wort Wort Wort Wort Wort Wort ",
+                "Wort Wort Wort Wort Wort Wort Wort ",
+                "Wort Wort Wort Wort Wort Wort Wort ",
+                "Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort Wort"
+            ]
+        },
+        {
+            "text": "é ñ",
+            "message": "Diese Zeichen sind in Überweisungen nicht erlaubt: „é“, „ñ“",
+            "wrap": [
+                "é ñ"
+            ],
+            "split": [
+                "é ñ",
+                "",
+                "",
+                ""
+            ]
+        }
+    ],
+    "lines": [
+        {
+            "lines": [
+                "",
+                "",
+                "",
+                ""
+            ],
+            "joined": ""
+        },
+        {
+            "lines": [
+                "Miete",
+                "",
+                " Dezember ",
+                ""
+            ],
+            "joined": "Miete Dezember"
+        },
+        {
+            "lines": [
+                "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+                "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"
+            ],
+            "joined": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"
+        },
+        {
+            "lines": [
+                "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "",
+                "",
+                ""
+            ],
+            "joined": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        },
+        {
+            "lines": [
+                "a",
+                "",
+                "",
+                "€"
+            ],
+            "joined": "a €"
+        }
+    ],
+    "amounts": [
+        {
+            "text": "",
+            "cents": null,
+            "completed": ""
+        },
+        {
+            "text": "1",
+            "cents": 100,
+            "completed": "1,00"
+        },
+        {
+            "text": "1,1",
+            "cents": 110,
+            "completed": "1,10"
+        },
+        {
+            "text": "1,10",
+            "cents": 110,
+            "completed": "1,10"
+        },
+        {
+            "text": "1.234",
+            "cents": 123400,
+            "completed": "1.234,00"
+        },
+        {
+            "text": "1.234,56",
+            "cents": 123456,
+            "completed": "1.234,56"
+        },
+        {
+            "text": "1,234.56",
+            "cents": 123456,
+            "completed": "1.234,56"
+        },
+        {
+            "text": "12.3",
+            "cents": 1230,
+            "completed": "12,30"
+        },
+        {
+            "text": "12.30",
+            "cents": 1230,
+            "completed": "12,30"
+        },
+        {
+            "text": "12.345",
+            "cents": 1234500,
+            "completed": "12.345,00"
+        },
+        {
+            "text": "1.234.567",
+            "cents": 123456700,
+            "completed": "1.234.567,00"
+        },
+        {
+            "text": "-5",
+            "cents": -500,
+            "completed": "-5,00"
+        },
+        {
+            "text": "−5 €",
+            "cents": -500,
+            "completed": "-5,00"
+        },
+        {
+            "text": "5-",
+            "cents": -500,
+            "completed": "-5,00"
+        },
+        {
+            "text": "(12,00)",
+            "cents": -1200,
+            "completed": "-12,00"
+        },
+        {
+            "text": "+3",
+            "cents": 300,
+            "completed": "3,00"
+        },
+        {
+            "text": "abc",
+            "cents": null,
+            "completed": "abc"
+        },
+        {
+            "text": "1,234",
+            "cents": null,
+            "completed": "1,234"
+        },
+        {
+            "text": "1,2,3",
+            "cents": 1230,
+            "completed": "12,30"
+        },
+        {
+            "text": "0",
+            "cents": 0,
+            "completed": "0,00"
+        },
+        {
+            "text": "0,00",
+            "cents": 0,
+            "completed": "0,00"
+        },
+        {
+            "text": ",5",
+            "cents": 50,
+            "completed": "0,50"
+        },
+        {
+            "text": ".5",
+            "cents": 50,
+            "completed": "0,50"
+        },
+        {
+            "text": "5,",
+            "cents": 500,
+            "completed": "5,00"
+        },
+        {
+            "text": ",",
+            "cents": null,
+            "completed": ","
+        },
+        {
+            "text": "1'000,00",
+            "cents": 100000,
+            "completed": "1.000,00"
+        },
+        {
+            "text": " 42 EUR ",
+            "cents": 4200,
+            "completed": "42,00"
+        },
+        {
+            "text": "12,345",
+            "cents": null,
+            "completed": "12,345"
+        },
+        {
+            "text": "999999999,99",
+            "cents": 99999999999,
+            "completed": "999.999.999,99"
+        },
+        {
+            "text": "1000000000,00",
+            "cents": 100000000000,
+            "completed": "1.000.000.000,00"
+        },
+        {
+            "text": "99999999999999999",
+            "cents": null,
+            "completed": "99999999999999999"
+        },
+        {
+            "text": "--5",
+            "cents": null,
+            "completed": "--5"
+        },
+        {
+            "text": "1 000,5",
+            "cents": 100050,
+            "completed": "1.000,50"
+        },
+        {
+            "text": "()",
+            "cents": null,
+            "completed": "()"
+        }
+    ],
+    "inputs": [
+        {
+            "cents": 0,
+            "text": "0,00"
+        },
+        {
+            "cents": 1,
+            "text": "0,01"
+        },
+        {
+            "cents": 5,
+            "text": "0,05"
+        },
+        {
+            "cents": 99,
+            "text": "0,99"
+        },
+        {
+            "cents": 100,
+            "text": "1,00"
+        },
+        {
+            "cents": -1,
+            "text": "-0,01"
+        },
+        {
+            "cents": -5,
+            "text": "-0,05"
+        },
+        {
+            "cents": -100,
+            "text": "-1,00"
+        },
+        {
+            "cents": 250,
+            "text": "2,50"
+        },
+        {
+            "cents": -12345,
+            "text": "-123,45"
+        },
+        {
+            "cents": 123456,
+            "text": "1.234,56"
+        },
+        {
+            "cents": -123456,
+            "text": "-1.234,56"
+        },
+        {
+            "cents": 100000000,
+            "text": "1.000.000,00"
+        },
+        {
+            "cents": -987654321,
+            "text": "-9.876.543,21"
+        }
+    ],
+    "bankingDays": [
+        {
+            "day": "2026-12-22",
+            "banking": true,
+            "next": "2026-12-22",
+            "text": "22.12.2026"
+        },
+        {
+            "day": "2026-12-23",
+            "banking": true,
+            "next": "2026-12-23",
+            "text": "23.12.2026"
+        },
+        {
+            "day": "2026-12-24",
+            "banking": true,
+            "next": "2026-12-24",
+            "text": "24.12.2026"
+        },
+        {
+            "day": "2026-12-25",
+            "banking": false,
+            "next": "2026-12-28",
+            "text": "25.12.2026 (voraussichtlich ausgeführt am 28.12.2026)"
+        },
+        {
+            "day": "2026-12-26",
+            "banking": false,
+            "next": "2026-12-28",
+            "text": "26.12.2026 (voraussichtlich ausgeführt am 28.12.2026)"
+        },
+        {
+            "day": "2026-12-27",
+            "banking": false,
+            "next": "2026-12-28",
+            "text": "27.12.2026 (voraussichtlich ausgeführt am 28.12.2026)"
+        },
+        {
+            "day": "2026-12-28",
+            "banking": true,
+            "next": "2026-12-28",
+            "text": "28.12.2026"
+        },
+        {
+            "day": "2026-12-29",
+            "banking": true,
+            "next": "2026-12-29",
+            "text": "29.12.2026"
+        },
+        {
+            "day": "2026-12-30",
+            "banking": true,
+            "next": "2026-12-30",
+            "text": "30.12.2026"
+        },
+        {
+            "day": "2026-12-31",
+            "banking": true,
+            "next": "2026-12-31",
+            "text": "31.12.2026"
+        },
+        {
+            "day": "2027-01-01",
+            "banking": false,
+            "next": "2027-01-04",
+            "text": "01.01.2027 (voraussichtlich ausgeführt am 04.01.2027)"
+        },
+        {
+            "day": "2027-01-02",
+            "banking": false,
+            "next": "2027-01-04",
+            "text": "02.01.2027 (voraussichtlich ausgeführt am 04.01.2027)"
+        },
+        {
+            "day": "2027-01-03",
+            "banking": false,
+            "next": "2027-01-04",
+            "text": "03.01.2027 (voraussichtlich ausgeführt am 04.01.2027)"
+        },
+        {
+            "day": "2027-01-04",
+            "banking": true,
+            "next": "2027-01-04",
+            "text": "04.01.2027"
+        },
+        {
+            "day": "2026-04-02",
+            "banking": true,
+            "next": "2026-04-02",
+            "text": "02.04.2026"
+        },
+        {
+            "day": "2026-04-03",
+            "banking": false,
+            "next": "2026-04-07",
+            "text": "03.04.2026 (voraussichtlich ausgeführt am 07.04.2026)"
+        },
+        {
+            "day": "2026-04-04",
+            "banking": false,
+            "next": "2026-04-07",
+            "text": "04.04.2026 (voraussichtlich ausgeführt am 07.04.2026)"
+        },
+        {
+            "day": "2026-04-05",
+            "banking": false,
+            "next": "2026-04-07",
+            "text": "05.04.2026 (voraussichtlich ausgeführt am 07.04.2026)"
+        },
+        {
+            "day": "2026-04-06",
+            "banking": false,
+            "next": "2026-04-07",
+            "text": "06.04.2026 (voraussichtlich ausgeführt am 07.04.2026)"
+        },
+        {
+            "day": "2026-04-07",
+            "banking": true,
+            "next": "2026-04-07",
+            "text": "07.04.2026"
+        },
+        {
+            "day": "2026-04-08",
+            "banking": true,
+            "next": "2026-04-08",
+            "text": "08.04.2026"
+        },
+        {
+            "day": "2027-03-25",
+            "banking": true,
+            "next": "2027-03-25",
+            "text": "25.03.2027"
+        },
+        {
+            "day": "2027-03-26",
+            "banking": false,
+            "next": "2027-03-30",
+            "text": "26.03.2027 (voraussichtlich ausgeführt am 30.03.2027)"
+        },
+        {
+            "day": "2027-03-27",
+            "banking": false,
+            "next": "2027-03-30",
+            "text": "27.03.2027 (voraussichtlich ausgeführt am 30.03.2027)"
+        },
+        {
+            "day": "2027-03-28",
+            "banking": false,
+            "next": "2027-03-30",
+            "text": "28.03.2027 (voraussichtlich ausgeführt am 30.03.2027)"
+        },
+        {
+            "day": "2027-03-29",
+            "banking": false,
+            "next": "2027-03-30",
+            "text": "29.03.2027 (voraussichtlich ausgeführt am 30.03.2027)"
+        },
+        {
+            "day": "2027-03-30",
+            "banking": true,
+            "next": "2027-03-30",
+            "text": "30.03.2027"
+        },
+        {
+            "day": "2027-03-31",
+            "banking": true,
+            "next": "2027-03-31",
+            "text": "31.03.2027"
+        },
+        {
+            "day": "2028-04-13",
+            "banking": true,
+            "next": "2028-04-13",
+            "text": "13.04.2028"
+        },
+        {
+            "day": "2028-04-14",
+            "banking": false,
+            "next": "2028-04-18",
+            "text": "14.04.2028 (voraussichtlich ausgeführt am 18.04.2028)"
+        },
+        {
+            "day": "2028-04-15",
+            "banking": false,
+            "next": "2028-04-18",
+            "text": "15.04.2028 (voraussichtlich ausgeführt am 18.04.2028)"
+        },
+        {
+            "day": "2028-04-16",
+            "banking": false,
+            "next": "2028-04-18",
+            "text": "16.04.2028 (voraussichtlich ausgeführt am 18.04.2028)"
+        },
+        {
+            "day": "2028-04-17",
+            "banking": false,
+            "next": "2028-04-18",
+            "text": "17.04.2028 (voraussichtlich ausgeführt am 18.04.2028)"
+        },
+        {
+            "day": "2028-04-18",
+            "banking": true,
+            "next": "2028-04-18",
+            "text": "18.04.2028"
+        },
+        {
+            "day": "2026-05-01",
+            "banking": false,
+            "next": "2026-05-04",
+            "text": "01.05.2026 (voraussichtlich ausgeführt am 04.05.2026)"
+        },
+        {
+            "day": "2028-02-29",
+            "banking": true,
+            "next": "2028-02-29",
+            "text": "29.02.2028"
+        }
+    ],
+    "rhythms": [
+        {
+            "recurrence": {
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2026-01-01",
+                "lastDate": null
+            },
+            "label": "monatlich am 1.",
+            "text": "monatlich am 1., ab 01.01.2026, unbefristet",
+            "runs": [
+                {
+                    "today": "2026-01-30",
+                    "year": [
+                        "2026-02-02",
+                        "2026-03-02",
+                        "2026-04-01",
+                        "2026-05-04",
+                        "2026-06-01",
+                        "2026-07-01",
+                        "2026-08-03",
+                        "2026-09-01",
+                        "2026-10-01",
+                        "2026-11-02",
+                        "2026-12-01",
+                        "2027-01-04"
+                    ],
+                    "next": [
+                        "2026-02-02",
+                        "2026-03-02",
+                        "2026-04-01"
+                    ]
+                },
+                {
+                    "today": "2026-04-01",
+                    "year": [
+                        "2026-04-01",
+                        "2026-05-04",
+                        "2026-06-01",
+                        "2026-07-01",
+                        "2026-08-03",
+                        "2026-09-01",
+                        "2026-10-01",
+                        "2026-11-02",
+                        "2026-12-01",
+                        "2027-01-04",
+                        "2027-02-01",
+                        "2027-03-01",
+                        "2027-04-01"
+                    ],
+                    "next": [
+                        "2026-04-01",
+                        "2026-05-04",
+                        "2026-06-01"
+                    ]
+                },
+                {
+                    "today": "2026-12-22",
+                    "year": [
+                        "2027-01-04",
+                        "2027-02-01",
+                        "2027-03-01",
+                        "2027-04-01",
+                        "2027-05-03",
+                        "2027-06-01",
+                        "2027-07-01",
+                        "2027-08-02",
+                        "2027-09-01",
+                        "2027-10-01",
+                        "2027-11-01",
+                        "2027-12-01"
+                    ],
+                    "next": [
+                        "2027-01-04",
+                        "2027-02-01",
+                        "2027-03-01"
+                    ]
+                },
+                {
+                    "today": "2028-02-28",
+                    "year": [
+                        "2028-03-01",
+                        "2028-04-03",
+                        "2028-05-02",
+                        "2028-06-01",
+                        "2028-07-03",
+                        "2028-08-01",
+                        "2028-09-01",
+                        "2028-10-02",
+                        "2028-11-01",
+                        "2028-12-01",
+                        "2029-01-02",
+                        "2029-02-01"
+                    ],
+                    "next": [
+                        "2028-03-01",
+                        "2028-04-03",
+                        "2028-05-02"
+                    ]
+                }
+            ]
+        },
+        {
+            "recurrence": {
+                "unit": "month",
+                "every": 1,
+                "executionDay": 30,
+                "firstDate": "2025-11-30",
+                "lastDate": null
+            },
+            "label": "monatlich am 30.",
+            "text": "monatlich am 30., ab 30.11.2025, unbefristet",
+            "runs": [
+                {
+                    "today": "2026-01-30",
+                    "year": [
+                        "2026-01-30",
+                        "2026-03-02",
+                        "2026-03-30",
+                        "2026-04-30",
+                        "2026-06-01",
+                        "2026-06-30",
+                        "2026-07-30",
+                        "2026-08-31",
+                        "2026-09-30",
+                        "2026-10-30",
+                        "2026-11-30",
+                        "2026-12-30"
+                    ],
+                    "next": [
+                        "2026-01-30",
+                        "2026-03-02",
+                        "2026-03-30"
+                    ]
+                },
+                {
+                    "today": "2026-04-01",
+                    "year": [
+                        "2026-04-30",
+                        "2026-06-01",
+                        "2026-06-30",
+                        "2026-07-30",
+                        "2026-08-31",
+                        "2026-09-30",
+                        "2026-10-30",
+                        "2026-11-30",
+                        "2026-12-30",
+                        "2027-02-01",
+                        "2027-03-01",
+                        "2027-03-30"
+                    ],
+                    "next": [
+                        "2026-04-30",
+                        "2026-06-01",
+                        "2026-06-30"
+                    ]
+                },
+                {
+                    "today": "2026-12-22",
+                    "year": [
+                        "2026-12-30",
+                        "2027-02-01",
+                        "2027-03-01",
+                        "2027-03-30",
+                        "2027-04-30",
+                        "2027-05-31",
+                        "2027-06-30",
+                        "2027-07-30",
+                        "2027-08-30",
+                        "2027-09-30",
+                        "2027-11-01",
+                        "2027-11-30"
+                    ],
+                    "next": [
+                        "2026-12-30",
+                        "2027-02-01",
+                        "2027-03-01"
+                    ]
+                },
+                {
+                    "today": "2028-02-28",
+                    "year": [
+                        "2028-02-29",
+                        "2028-03-30",
+                        "2028-05-02",
+                        "2028-05-30",
+                        "2028-06-30",
+                        "2028-07-31",
+                        "2028-08-30",
+                        "2028-10-02",
+                        "2028-10-30",
+                        "2028-11-30",
+                        "2029-01-02",
+                        "2029-01-30",
+                        "2029-02-28"
+                    ],
+                    "next": [
+                        "2028-02-29",
+                        "2028-03-30",
+                        "2028-05-02"
+                    ]
+                }
+            ]
+        },
+        {
+            "recurrence": {
+                "unit": "month",
+                "every": 1,
+                "executionDay": 99,
+                "firstDate": "2026-01-31",
+                "lastDate": null
+            },
+            "label": "monatlich am Monatsende",
+            "text": "monatlich am Monatsende, ab 31.01.2026, unbefristet",
+            "runs": [
+                {
+                    "today": "2026-01-30",
+                    "year": [
+                        "2026-01-30",
+                        "2026-02-27",
+                        "2026-03-31",
+                        "2026-04-30",
+                        "2026-05-29",
+                        "2026-06-30",
+                        "2026-07-31",
+                        "2026-08-31",
+                        "2026-09-30",
+                        "2026-10-30",
+                        "2026-11-30",
+                        "2026-12-31",
+                        "2027-01-29"
+                    ],
+                    "next": [
+                        "2026-01-30",
+                        "2026-02-27",
+                        "2026-03-31"
+                    ]
+                },
+                {
+                    "today": "2026-04-01",
+                    "year": [
+                        "2026-04-30",
+                        "2026-05-29",
+                        "2026-06-30",
+                        "2026-07-31",
+                        "2026-08-31",
+                        "2026-09-30",
+                        "2026-10-30",
+                        "2026-11-30",
+                        "2026-12-31",
+                        "2027-01-29",
+                        "2027-02-26",
+                        "2027-03-31"
+                    ],
+                    "next": [
+                        "2026-04-30",
+                        "2026-05-29",
+                        "2026-06-30"
+                    ]
+                },
+                {
+                    "today": "2026-12-22",
+                    "year": [
+                        "2026-12-31",
+                        "2027-01-29",
+                        "2027-02-26",
+                        "2027-03-31",
+                        "2027-04-30",
+                        "2027-05-31",
+                        "2027-06-30",
+                        "2027-07-30",
+                        "2027-08-31",
+                        "2027-09-30",
+                        "2027-10-29",
+                        "2027-11-30"
+                    ],
+                    "next": [
+                        "2026-12-31",
+                        "2027-01-29",
+                        "2027-02-26"
+                    ]
+                },
+                {
+                    "today": "2028-02-28",
+                    "year": [
+                        "2028-02-29",
+                        "2028-03-31",
+                        "2028-04-28",
+                        "2028-05-31",
+                        "2028-06-30",
+                        "2028-07-31",
+                        "2028-08-31",
+                        "2028-09-29",
+                        "2028-10-31",
+                        "2028-11-30",
+                        "2028-12-29",
+                        "2029-01-31",
+                        "2029-02-28"
+                    ],
+                    "next": [
+                        "2028-02-29",
+                        "2028-03-31",
+                        "2028-04-28"
+                    ]
+                }
+            ]
+        },
+        {
+            "recurrence": {
+                "unit": "month",
+                "every": 2,
+                "executionDay": 98,
+                "firstDate": "2026-01-15",
+                "lastDate": null
+            },
+            "label": "alle 2 Monate am vorletzten Tag des Monats",
+            "text": "alle 2 Monate am vorletzten Tag des Monats, ab 15.01.2026, unbefristet",
+            "runs": [
+                {
+                    "today": "2026-01-30",
+                    "year": [
+                        "2026-01-30",
+                        "2026-03-30",
+                        "2026-05-29",
+                        "2026-07-30",
+                        "2026-09-29",
+                        "2026-11-27",
+                        "2027-01-29"
+                    ],
+                    "next": [
+                        "2026-01-30",
+                        "2026-03-30",
+                        "2026-05-29"
+                    ]
+                },
+                {
+                    "today": "2026-04-01",
+                    "year": [
+                        "2026-05-29",
+                        "2026-07-30",
+                        "2026-09-29",
+                        "2026-11-27",
+                        "2027-01-29",
+                        "2027-03-30"
+                    ],
+                    "next": [
+                        "2026-05-29",
+                        "2026-07-30",
+                        "2026-09-29"
+                    ]
+                },
+                {
+                    "today": "2026-12-22",
+                    "year": [
+                        "2027-01-29",
+                        "2027-03-30",
+                        "2027-05-28",
+                        "2027-07-30",
+                        "2027-09-29",
+                        "2027-11-29"
+                    ],
+                    "next": [
+                        "2027-01-29",
+                        "2027-03-30",
+                        "2027-05-28"
+                    ]
+                },
+                {
+                    "today": "2028-02-28",
+                    "year": [
+                        "2028-03-30",
+                        "2028-05-30",
+                        "2028-07-28",
+                        "2028-09-29",
+                        "2028-11-29",
+                        "2029-01-30"
+                    ],
+                    "next": [
+                        "2028-03-30",
+                        "2028-05-30",
+                        "2028-07-28"
+                    ]
+                }
+            ]
+        },
+        {
+            "recurrence": {
+                "unit": "month",
+                "every": 3,
+                "executionDay": 97,
+                "firstDate": "2025-10-01",
+                "lastDate": "2026-12-31"
+            },
+            "label": "vierteljährlich am drittletzten Tag des Monats",
+            "text": "vierteljährlich am drittletzten Tag des Monats, ab 01.10.2025, bis 31.12.2026",
+            "runs": [
+                {
+                    "today": "2026-01-30",
+                    "year": [
+                        "2026-04-28",
+                        "2026-07-29",
+                        "2026-10-29"
+                    ],
+                    "next": [
+                        "2026-04-28",
+                        "2026-07-29",
+                        "2026-10-29"
+                    ]
+                },
+                {
+                    "today": "2026-04-01",
+                    "year": [
+                        "2026-04-28",
+                        "2026-07-29",
+                        "2026-10-29"
+                    ],
+                    "next": [
+                        "2026-04-28",
+                        "2026-07-29",
+                        "2026-10-29"
+                    ]
+                },
+                {
+                    "today": "2026-12-22",
+                    "year": [],
+                    "next": []
+                },
+                {
+                    "today": "2028-02-28",
+                    "year": [],
+                    "next": []
+                }
+            ]
+        },
+        {
+            "recurrence": {
+                "unit": "month",
+                "every": 12,
+                "executionDay": 29,
+                "firstDate": "2024-02-29",
+                "lastDate": null
+            },
+            "label": "jährlich am 29.",
+            "text": "jährlich am 29., ab 29.02.2024, unbefristet",
+            "runs": [
+                {
+                    "today": "2026-01-30",
+                    "year": [
+                        "2026-03-02"
+                    ],
+                    "next": [
+                        "2026-03-02",
+                        "2027-03-01",
+                        "2028-02-29"
+                    ]
+                },
+                {
+                    "today": "2026-04-01",
+                    "year": [
+                        "2027-03-01"
+                    ],
+                    "next": [
+                        "2027-03-01",
+                        "2028-02-29"
+                    ]
+                },
+                {
+                    "today": "2026-12-22",
+                    "year": [
+                        "2027-03-01"
+                    ],
+                    "next": [
+                        "2027-03-01",
+                        "2028-02-29",
+                        "2029-02-28"
+                    ]
+                },
+                {
+                    "today": "2028-02-28",
+                    "year": [
+                        "2028-02-29",
+                        "2029-02-28"
+                    ],
+                    "next": [
+                        "2028-02-29",
+                        "2029-02-28",
+                        "2030-02-28"
+                    ]
+                }
+            ]
+        },
+        {
+            "recurrence": {
+                "unit": "month",
+                "every": 5,
+                "executionDay": 15,
+                "firstDate": "2027-01-15",
+                "lastDate": null
+            },
+            "label": "alle 5 Monate am 15.",
+            "text": "alle 5 Monate am 15., ab 15.01.2027, unbefristet",
+            "runs": [
+                {
+                    "today": "2026-01-30",
+                    "year": [
+                        "2027-01-15"
+                    ],
+                    "next": [
+                        "2027-01-15",
+                        "2027-06-15",
+                        "2027-11-15"
+                    ]
+                },
+                {
+                    "today": "2026-04-01",
+                    "year": [
+                        "2027-01-15"
+                    ],
+                    "next": [
+                        "2027-01-15",
+                        "2027-06-15",
+                        "2027-11-15"
+                    ]
+                },
+                {
+                    "today": "2026-12-22",
+                    "year": [
+                        "2027-01-15",
+                        "2027-06-15",
+                        "2027-11-15"
+                    ],
+                    "next": [
+                        "2027-01-15",
+                        "2027-06-15",
+                        "2027-11-15"
+                    ]
+                },
+                {
+                    "today": "2028-02-28",
+                    "year": [
+                        "2028-04-18",
+                        "2028-09-15",
+                        "2029-02-15"
+                    ],
+                    "next": [
+                        "2028-04-18",
+                        "2028-09-15",
+                        "2029-02-15"
+                    ]
+                }
+            ]
+        },
+        {
+            "recurrence": {
+                "unit": "week",
+                "every": 1,
+                "executionDay": 5,
+                "firstDate": "2026-01-02",
+                "lastDate": null
+            },
+            "label": "wöchentlich freitags",
+            "text": "wöchentlich freitags, ab 02.01.2026, unbefristet",
+            "runs": [
+                {
+                    "today": "2026-01-30",
+                    "year": [
+                        "2026-01-30",
+                        "2026-02-06",
+                        "2026-02-13",
+                        "2026-02-20",
+                        "2026-02-27",
+                        "2026-03-06",
+                        "2026-03-13",
+                        "2026-03-20",
+                        "2026-03-27",
+                        "2026-04-07",
+                        "2026-04-10",
+                        "2026-04-17",
+                        "2026-04-24",
+                        "2026-05-04",
+                        "2026-05-08",
+                        "2026-05-15",
+                        "2026-05-22",
+                        "2026-05-29",
+                        "2026-06-05",
+                        "2026-06-12",
+                        "2026-06-19",
+                        "2026-06-26",
+                        "2026-07-03",
+                        "2026-07-10",
+                        "2026-07-17",
+                        "2026-07-24",
+                        "2026-07-31",
+                        "2026-08-07",
+                        "2026-08-14",
+                        "2026-08-21",
+                        "2026-08-28",
+                        "2026-09-04",
+                        "2026-09-11",
+                        "2026-09-18",
+                        "2026-09-25",
+                        "2026-10-02",
+                        "2026-10-09",
+                        "2026-10-16",
+                        "2026-10-23",
+                        "2026-10-30",
+                        "2026-11-06",
+                        "2026-11-13",
+                        "2026-11-20",
+                        "2026-11-27",
+                        "2026-12-04",
+                        "2026-12-11",
+                        "2026-12-18",
+                        "2026-12-28",
+                        "2027-01-04",
+                        "2027-01-08",
+                        "2027-01-15",
+                        "2027-01-22",
+                        "2027-01-29"
+                    ],
+                    "next": [
+                        "2026-01-30",
+                        "2026-02-06",
+                        "2026-02-13"
+                    ]
+                },
+                {
+                    "today": "2026-04-01",
+                    "year": [
+                        "2026-04-07",
+                        "2026-04-10",
+                        "2026-04-17",
+                        "2026-04-24",
+                        "2026-05-04",
+                        "2026-05-08",
+                        "2026-05-15",
+                        "2026-05-22",
+                        "2026-05-29",
+                        "2026-06-05",
+                        "2026-06-12",
+                        "2026-06-19",
+                        "2026-06-26",
+                        "2026-07-03",
+                        "2026-07-10",
+                        "2026-07-17",
+                        "2026-07-24",
+                        "2026-07-31",
+                        "2026-08-07",
+                        "2026-08-14",
+                        "2026-08-21",
+                        "2026-08-28",
+                        "2026-09-04",
+                        "2026-09-11",
+                        "2026-09-18",
+                        "2026-09-25",
+                        "2026-10-02",
+                        "2026-10-09",
+                        "2026-10-16",
+                        "2026-10-23",
+                        "2026-10-30",
+                        "2026-11-06",
+                        "2026-11-13",
+                        "2026-11-20",
+                        "2026-11-27",
+                        "2026-12-04",
+                        "2026-12-11",
+                        "2026-12-18",
+                        "2026-12-28",
+                        "2027-01-04",
+                        "2027-01-08",
+                        "2027-01-15",
+                        "2027-01-22",
+                        "2027-01-29",
+                        "2027-02-05",
+                        "2027-02-12",
+                        "2027-02-19",
+                        "2027-02-26",
+                        "2027-03-05",
+                        "2027-03-12",
+                        "2027-03-19",
+                        "2027-03-30",
+                        "2027-04-02"
+                    ],
+                    "next": [
+                        "2026-04-07",
+                        "2026-04-10",
+                        "2026-04-17"
+                    ]
+                },
+                {
+                    "today": "2026-12-22",
+                    "year": [
+                        "2026-12-28",
+                        "2027-01-04",
+                        "2027-01-08",
+                        "2027-01-15",
+                        "2027-01-22",
+                        "2027-01-29",
+                        "2027-02-05",
+                        "2027-02-12",
+                        "2027-02-19",
+                        "2027-02-26",
+                        "2027-03-05",
+                        "2027-03-12",
+                        "2027-03-19",
+                        "2027-03-30",
+                        "2027-04-02",
+                        "2027-04-09",
+                        "2027-04-16",
+                        "2027-04-23",
+                        "2027-04-30",
+                        "2027-05-07",
+                        "2027-05-14",
+                        "2027-05-21",
+                        "2027-05-28",
+                        "2027-06-04",
+                        "2027-06-11",
+                        "2027-06-18",
+                        "2027-06-25",
+                        "2027-07-02",
+                        "2027-07-09",
+                        "2027-07-16",
+                        "2027-07-23",
+                        "2027-07-30",
+                        "2027-08-06",
+                        "2027-08-13",
+                        "2027-08-20",
+                        "2027-08-27",
+                        "2027-09-03",
+                        "2027-09-10",
+                        "2027-09-17",
+                        "2027-09-24",
+                        "2027-10-01",
+                        "2027-10-08",
+                        "2027-10-15",
+                        "2027-10-22",
+                        "2027-10-29",
+                        "2027-11-05",
+                        "2027-11-12",
+                        "2027-11-19",
+                        "2027-11-26",
+                        "2027-12-03",
+                        "2027-12-10",
+                        "2027-12-17"
+                    ],
+                    "next": [
+                        "2026-12-28",
+                        "2027-01-04",
+                        "2027-01-08"
+                    ]
+                },
+                {
+                    "today": "2028-02-28",
+                    "year": [
+                        "2028-03-03",
+                        "2028-03-10",
+                        "2028-03-17",
+                        "2028-03-24",
+                        "2028-03-31",
+                        "2028-04-07",
+                        "2028-04-18",
+                        "2028-04-21",
+                        "2028-04-28",
+                        "2028-05-05",
+                        "2028-05-12",
+                        "2028-05-19",
+                        "2028-05-26",
+                        "2028-06-02",
+                        "2028-06-09",
+                        "2028-06-16",
+                        "2028-06-23",
+                        "2028-06-30",
+                        "2028-07-07",
+                        "2028-07-14",
+                        "2028-07-21",
+                        "2028-07-28",
+                        "2028-08-04",
+                        "2028-08-11",
+                        "2028-08-18",
+                        "2028-08-25",
+                        "2028-09-01",
+                        "2028-09-08",
+                        "2028-09-15",
+                        "2028-09-22",
+                        "2028-09-29",
+                        "2028-10-06",
+                        "2028-10-13",
+                        "2028-10-20",
+                        "2028-10-27",
+                        "2028-11-03",
+                        "2028-11-10",
+                        "2028-11-17",
+                        "2028-11-24",
+                        "2028-12-01",
+                        "2028-12-08",
+                        "2028-12-15",
+                        "2028-12-22",
+                        "2028-12-29",
+                        "2029-01-05",
+                        "2029-01-12",
+                        "2029-01-19",
+                        "2029-01-26",
+                        "2029-02-02",
+                        "2029-02-09",
+                        "2029-02-16",
+                        "2029-02-23"
+                    ],
+                    "next": [
+                        "2028-03-03",
+                        "2028-03-10",
+                        "2028-03-17"
+                    ]
+                }
+            ]
+        },
+        {
+            "recurrence": {
+                "unit": "week",
+                "every": 2,
+                "executionDay": 1,
+                "firstDate": "2026-03-25",
+                "lastDate": "2026-06-01"
+            },
+            "label": "alle 2 Wochen montags",
+            "text": "alle 2 Wochen montags, ab 25.03.2026, bis 01.06.2026",
+            "runs": [
+                {
+                    "today": "2026-01-30",
+                    "year": [
+                        "2026-03-30",
+                        "2026-04-13",
+                        "2026-04-27",
+                        "2026-05-11",
+                        "2026-05-25"
+                    ],
+                    "next": [
+                        "2026-03-30",
+                        "2026-04-13",
+                        "2026-04-27"
+                    ]
+                },
+                {
+                    "today": "2026-04-01",
+                    "year": [
+                        "2026-04-13",
+                        "2026-04-27",
+                        "2026-05-11",
+                        "2026-05-25"
+                    ],
+                    "next": [
+                        "2026-04-13",
+                        "2026-04-27",
+                        "2026-05-11"
+                    ]
+                },
+                {
+                    "today": "2026-12-22",
+                    "year": [],
+                    "next": []
+                },
+                {
+                    "today": "2028-02-28",
+                    "year": [],
+                    "next": []
+                }
+            ]
+        },
+        {
+            "recurrence": {
+                "unit": "week",
+                "every": 3,
+                "executionDay": 7,
+                "firstDate": "2025-12-31",
+                "lastDate": null
+            },
+            "label": "alle 3 Wochen sonntags",
+            "text": "alle 3 Wochen sonntags, ab 31.12.2025, unbefristet",
+            "runs": [
+                {
+                    "today": "2026-01-30",
+                    "year": [
+                        "2026-02-16",
+                        "2026-03-09",
+                        "2026-03-30",
+                        "2026-04-20",
+                        "2026-05-11",
+                        "2026-06-01",
+                        "2026-06-22",
+                        "2026-07-13",
+                        "2026-08-03",
+                        "2026-08-24",
+                        "2026-09-14",
+                        "2026-10-05",
+                        "2026-10-26",
+                        "2026-11-16",
+                        "2026-12-07",
+                        "2026-12-28",
+                        "2027-01-18"
+                    ],
+                    "next": [
+                        "2026-02-16",
+                        "2026-03-09",
+                        "2026-03-30"
+                    ]
+                },
+                {
+                    "today": "2026-04-01",
+                    "year": [
+                        "2026-04-20",
+                        "2026-05-11",
+                        "2026-06-01",
+                        "2026-06-22",
+                        "2026-07-13",
+                        "2026-08-03",
+                        "2026-08-24",
+                        "2026-09-14",
+                        "2026-10-05",
+                        "2026-10-26",
+                        "2026-11-16",
+                        "2026-12-07",
+                        "2026-12-28",
+                        "2027-01-18",
+                        "2027-02-08",
+                        "2027-03-01",
+                        "2027-03-22"
+                    ],
+                    "next": [
+                        "2026-04-20",
+                        "2026-05-11",
+                        "2026-06-01"
+                    ]
+                },
+                {
+                    "today": "2026-12-22",
+                    "year": [
+                        "2026-12-28",
+                        "2027-01-18",
+                        "2027-02-08",
+                        "2027-03-01",
+                        "2027-03-22",
+                        "2027-04-12",
+                        "2027-05-03",
+                        "2027-05-24",
+                        "2027-06-14",
+                        "2027-07-05",
+                        "2027-07-26",
+                        "2027-08-16",
+                        "2027-09-06",
+                        "2027-09-27",
+                        "2027-10-18",
+                        "2027-11-08",
+                        "2027-11-29",
+                        "2027-12-20"
+                    ],
+                    "next": [
+                        "2026-12-28",
+                        "2027-01-18",
+                        "2027-02-08"
+                    ]
+                },
+                {
+                    "today": "2028-02-28",
+                    "year": [
+                        "2028-03-13",
+                        "2028-04-03",
+                        "2028-04-24",
+                        "2028-05-15",
+                        "2028-06-05",
+                        "2028-06-26",
+                        "2028-07-17",
+                        "2028-08-07",
+                        "2028-08-28",
+                        "2028-09-18",
+                        "2028-10-09",
+                        "2028-10-30",
+                        "2028-11-20",
+                        "2028-12-11",
+                        "2029-01-02",
+                        "2029-01-22",
+                        "2029-02-12"
+                    ],
+                    "next": [
+                        "2028-03-13",
+                        "2028-04-03",
+                        "2028-04-24"
+                    ]
+                }
+            ]
+        }
+    ],
+    "rules": [
+        {
+            "rules": {
+                "minDays": 2,
+                "maxDays": 400,
+                "months": [
+                    1,
+                    2,
+                    3,
+                    6,
+                    12
+                ],
+                "monthDays": [
+                    1,
+                    2,
+                    3,
+                    4,
+                    5,
+                    6,
+                    7,
+                    8,
+                    9,
+                    10,
+                    11,
+                    12,
+                    13,
+                    14,
+                    15,
+                    16,
+                    17,
+                    18,
+                    19,
+                    20,
+                    21,
+                    22,
+                    23,
+                    24,
+                    25,
+                    26,
+                    27,
+                    28,
+                    29,
+                    30,
+                    97,
+                    99
+                ],
+                "weeks": [
+                    1,
+                    2
+                ],
+                "weekDays": [
+                    1,
+                    5
+                ]
+            },
+            "rhythms": [
+                {
+                    "unit": "month",
+                    "every": 1,
+                    "label": "monatlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 2,
+                    "label": "alle 2 Monate"
+                },
+                {
+                    "unit": "month",
+                    "every": 3,
+                    "label": "vierteljährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 6,
+                    "label": "halbjährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 12,
+                    "label": "jährlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 1,
+                    "label": "wöchentlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 2,
+                    "label": "alle 2 Wochen"
+                }
+            ],
+            "monthDays": [
+                {
+                    "value": 1,
+                    "label": "am 1."
+                },
+                {
+                    "value": 2,
+                    "label": "am 2."
+                },
+                {
+                    "value": 3,
+                    "label": "am 3."
+                },
+                {
+                    "value": 4,
+                    "label": "am 4."
+                },
+                {
+                    "value": 5,
+                    "label": "am 5."
+                },
+                {
+                    "value": 6,
+                    "label": "am 6."
+                },
+                {
+                    "value": 7,
+                    "label": "am 7."
+                },
+                {
+                    "value": 8,
+                    "label": "am 8."
+                },
+                {
+                    "value": 9,
+                    "label": "am 9."
+                },
+                {
+                    "value": 10,
+                    "label": "am 10."
+                },
+                {
+                    "value": 11,
+                    "label": "am 11."
+                },
+                {
+                    "value": 12,
+                    "label": "am 12."
+                },
+                {
+                    "value": 13,
+                    "label": "am 13."
+                },
+                {
+                    "value": 14,
+                    "label": "am 14."
+                },
+                {
+                    "value": 15,
+                    "label": "am 15."
+                },
+                {
+                    "value": 16,
+                    "label": "am 16."
+                },
+                {
+                    "value": 17,
+                    "label": "am 17."
+                },
+                {
+                    "value": 18,
+                    "label": "am 18."
+                },
+                {
+                    "value": 19,
+                    "label": "am 19."
+                },
+                {
+                    "value": 20,
+                    "label": "am 20."
+                },
+                {
+                    "value": 21,
+                    "label": "am 21."
+                },
+                {
+                    "value": 22,
+                    "label": "am 22."
+                },
+                {
+                    "value": 23,
+                    "label": "am 23."
+                },
+                {
+                    "value": 24,
+                    "label": "am 24."
+                },
+                {
+                    "value": 25,
+                    "label": "am 25."
+                },
+                {
+                    "value": 26,
+                    "label": "am 26."
+                },
+                {
+                    "value": 27,
+                    "label": "am 27."
+                },
+                {
+                    "value": 28,
+                    "label": "am 28."
+                },
+                {
+                    "value": 29,
+                    "label": "am 29."
+                },
+                {
+                    "value": 30,
+                    "label": "am 30."
+                },
+                {
+                    "value": 99,
+                    "label": "am Monatsende"
+                }
+            ],
+            "weekDays": [
+                {
+                    "value": 1,
+                    "label": "Montag"
+                },
+                {
+                    "value": 5,
+                    "label": "Freitag"
+                }
+            ],
+            "starts": [
+                {
+                    "today": "2026-01-30",
+                    "earliest": "2026-02-01",
+                    "latest": "2027-03-06",
+                    "first": "2026-02-15",
+                    "ultimo": "2026-02-28",
+                    "friday": "2026-02-06",
+                    "fresh": {
+                        "unit": "month",
+                        "every": 1,
+                        "executionDay": 1,
+                        "firstDate": "2026-02-01"
+                    }
+                },
+                {
+                    "today": "2026-04-01",
+                    "earliest": "2026-04-03",
+                    "latest": "2027-05-06",
+                    "first": "2026-04-15",
+                    "ultimo": "2026-04-30",
+                    "friday": "2026-04-03",
+                    "fresh": {
+                        "unit": "month",
+                        "every": 1,
+                        "executionDay": 1,
+                        "firstDate": "2026-05-01"
+                    }
+                },
+                {
+                    "today": "2026-12-22",
+                    "earliest": "2026-12-24",
+                    "latest": "2028-01-26",
+                    "first": "2027-01-15",
+                    "ultimo": "2026-12-31",
+                    "friday": "2026-12-25",
+                    "fresh": {
+                        "unit": "month",
+                        "every": 1,
+                        "executionDay": 1,
+                        "firstDate": "2027-01-01"
+                    }
+                },
+                {
+                    "today": "2028-02-28",
+                    "earliest": "2028-03-01",
+                    "latest": "2029-04-03",
+                    "first": "2028-03-15",
+                    "ultimo": "2028-03-31",
+                    "friday": "2028-03-03",
+                    "fresh": {
+                        "unit": "month",
+                        "every": 1,
+                        "executionDay": 1,
+                        "firstDate": "2028-03-01"
+                    }
+                }
+            ]
+        },
+        {
+            "rules": {
+                "minDays": 0,
+                "maxDays": 9999,
+                "months": [
+                    3
+                ],
+                "monthDays": [
+                    15
+                ],
+                "weeks": [],
+                "weekDays": []
+            },
+            "rhythms": [
+                {
+                    "unit": "month",
+                    "every": 3,
+                    "label": "vierteljährlich"
+                }
+            ],
+            "monthDays": [
+                {
+                    "value": 15,
+                    "label": "am 15."
+                }
+            ],
+            "weekDays": [],
+            "starts": [
+                {
+                    "today": "2026-01-30",
+                    "earliest": "2026-01-31",
+                    "latest": "2053-06-16",
+                    "first": "2026-02-15",
+                    "ultimo": "2026-01-31",
+                    "friday": "2026-02-06",
+                    "fresh": {
+                        "unit": "month",
+                        "every": 3,
+                        "executionDay": 15,
+                        "firstDate": "2026-02-15"
+                    }
+                },
+                {
+                    "today": "2026-04-01",
+                    "earliest": "2026-04-02",
+                    "latest": "2053-08-16",
+                    "first": "2026-04-15",
+                    "ultimo": "2026-04-30",
+                    "friday": "2026-04-03",
+                    "fresh": {
+                        "unit": "month",
+                        "every": 3,
+                        "executionDay": 15,
+                        "firstDate": "2026-04-15"
+                    }
+                },
+                {
+                    "today": "2026-12-22",
+                    "earliest": "2026-12-23",
+                    "latest": "2054-05-08",
+                    "first": "2027-01-15",
+                    "ultimo": "2026-12-31",
+                    "friday": "2026-12-25",
+                    "fresh": {
+                        "unit": "month",
+                        "every": 3,
+                        "executionDay": 15,
+                        "firstDate": "2027-01-15"
+                    }
+                },
+                {
+                    "today": "2028-02-28",
+                    "earliest": "2028-02-29",
+                    "latest": "2055-07-15",
+                    "first": "2028-03-15",
+                    "ultimo": "2028-02-29",
+                    "friday": "2028-03-03",
+                    "fresh": {
+                        "unit": "month",
+                        "every": 3,
+                        "executionDay": 15,
+                        "firstDate": "2028-03-15"
+                    }
+                }
+            ]
+        }
+    ],
+    "today": "2026-12-22",
+    "formRules": {
+        "scheduled": {
+            "minDays": 2,
+            "maxDays": 360
+        },
+        "scheduledChange": null,
+        "standing": {
+            "minDays": 2,
+            "maxDays": 400,
+            "months": [
+                1,
+                2,
+                3,
+                6,
+                12
+            ],
+            "monthDays": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15,
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23,
+                24,
+                25,
+                26,
+                27,
+                28,
+                29,
+                30,
+                97,
+                99
+            ],
+            "weeks": [
+                1,
+                2
+            ],
+            "weekDays": [
+                1,
+                5
+            ]
+        },
+        "standingChange": null
+    },
+    "forms": [
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {}
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "",
+                "toAccountId": "",
+                "payeeName": " ",
+                "payeeIban": "",
+                "payeeBic": "",
+                "amount": "",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-acc": "Bitte ein Konto wählen.",
+                "tr-name": "Bitte den Empfänger eingeben.",
+                "tr-iban": "Bitte die IBAN eingeben.",
+                "tr-amount": "Bitte einen Betrag größer als 0 eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "",
+                "toAccountId": "",
+                "payeeName": " ",
+                "payeeIban": "",
+                "payeeBic": "",
+                "amount": "",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-acc": "Bitte ein Konto wählen.",
+                "tr-name": "Bitte den Empfänger eingeben.",
+                "tr-iban": "Bitte die IBAN eingeben.",
+                "tr-amount": "Bitte einen Betrag größer als 0 eingeben.",
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-name": "Höchstens 70 Zeichen."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-name": "Höchstens 70 Zeichen.",
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Müller „Bau“",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-name": "Diese Zeichen sind in Überweisungen nicht erlaubt: „„“, „““"
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Müller „Bau“",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-name": "Diese Zeichen sind in Überweisungen nicht erlaubt: „„“, „““",
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE88370400440532013000",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-iban": "Die Prüfziffer stimmt nicht. Bitte die IBAN prüfen."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE88370400440532013000",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-iban": "Die Prüfziffer stimmt nicht. Bitte die IBAN prüfen.",
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "CH93 0076 2011 6238 5295 7",
+                "payeeBic": "ubswchzh80a",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {}
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "CH93 0076 2011 6238 5295 7",
+                "payeeBic": "ubswchzh80a",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "CH93 0076 2011 6238 5295 7",
+                "payeeBic": "1234",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-bic": "Die BIC hat 8 oder 11 Zeichen, die ersten 6 sind Buchstaben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "CH93 0076 2011 6238 5295 7",
+                "payeeBic": "1234",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-bic": "Die BIC hat 8 oder 11 Zeichen, die ersten 6 sind Buchstaben.",
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "1234",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {}
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "1234",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "0",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-amount": "Bitte einen Betrag größer als 0 eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "0",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-amount": "Bitte einen Betrag größer als 0 eingeben.",
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "-5",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-amount": "Bitte einen Betrag größer als 0 eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "-5",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-amount": "Bitte einen Betrag größer als 0 eingeben.",
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "1000000000,00",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-amount": "Der Betrag ist zu groß."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "1000000000,00",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-amount": "Der Betrag ist zu groß.",
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "999999999,99",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {}
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "999999999,99",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {}
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "Miete",
+                    "",
+                    " Dezember ",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {}
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "Miete",
+                    "",
+                    " Dezember ",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                    "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+                    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-purpose": "Höchstens 140 Zeichen, mit je einem Leerzeichen zwischen den Zeilen."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                    "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+                    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-purpose": "Höchstens 140 Zeichen, mit je einem Leerzeichen zwischen den Zeilen.",
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-purpose": "Zeile 1 hat mehr als 35 Zeichen."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-purpose": "Zeile 1 hat mehr als 35 Zeichen.",
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "a",
+                    "",
+                    "",
+                    "€"
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-purpose": "Dieses Zeichen ist in Überweisungen nicht erlaubt: „€“"
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "a",
+                    "",
+                    "",
+                    "€"
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-purpose": "Dieses Zeichen ist in Überweisungen nicht erlaubt: „€“",
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                    "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+                    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-purpose": "Höchstens 140 Zeichen, mit je einem Leerzeichen zwischen den Zeilen."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                    "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+                    "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+                    "wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-purpose": "Höchstens 140 Zeichen, mit je einem Leerzeichen zwischen den Zeilen.",
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "rebook",
+                "accountId": "1",
+                "toAccountId": "2",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {}
+        },
+        {
+            "form": {
+                "kind": "rebook",
+                "accountId": "1",
+                "toAccountId": "2",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "rebook",
+                "accountId": "1",
+                "toAccountId": "2",
+                "payeeName": "",
+                "payeeIban": "DE88370400440532013000",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-to": "Die Prüfziffer stimmt nicht. Bitte die IBAN prüfen.",
+                "tr-name": "Bitte den Empfänger eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "rebook",
+                "accountId": "1",
+                "toAccountId": "2",
+                "payeeName": "",
+                "payeeIban": "DE88370400440532013000",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "now",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-to": "Die Prüfziffer stimmt nicht. Bitte die IBAN prüfen.",
+                "tr-name": "Bitte den Empfänger eingeben.",
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "date",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-date": "Bitte das Datum wählen."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "date",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben.",
+                "tr-date": "Bitte das Datum wählen."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "date",
+                "date": "2026-12-22",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-date": "Ausführung: frühestens am 24.12.2026."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "date",
+                "date": "2026-12-22",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben.",
+                "tr-date": "Ausführung: frühestens am 24.12.2026."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "date",
+                "date": "2026-12-23",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-date": "Ausführung: frühestens am 24.12.2026."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "date",
+                "date": "2026-12-23",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben.",
+                "tr-date": "Ausführung: frühestens am 24.12.2026."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "date",
+                "date": "2026-12-24",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {}
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "date",
+                "date": "2026-12-24",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "date",
+                "date": "2028-12-24",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-date": "Ausführung: höchstens bis 17.12.2027."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "date",
+                "date": "2028-12-24",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben.",
+                "tr-date": "Ausführung: höchstens bis 17.12.2027."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-first": "Bitte die erste Ausführung wählen."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben.",
+                "tr-first": "Bitte die erste Ausführung wählen."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2027-01-01",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {}
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2027-01-01",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2027-01-02",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-first": "Erste Ausführung: Das Datum passt nicht zum Ausführungstag."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2027-01-02",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben.",
+                "tr-first": "Erste Ausführung: Das Datum passt nicht zum Ausführungstag."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2026-12-01",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-first": "Erste Ausführung: frühestens am 24.12.2026."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2026-12-01",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben.",
+                "tr-first": "Erste Ausführung: frühestens am 24.12.2026."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 5,
+                "executionDay": 1,
+                "firstDate": "2027-01-01",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-rhythm": "Diesen Turnus bietet die Bank nicht an."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 5,
+                "executionDay": 1,
+                "firstDate": "2027-01-01",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben.",
+                "tr-rhythm": "Diesen Turnus bietet die Bank nicht an."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 31,
+                "firstDate": "2027-01-31",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-rhythm": "An diesem Ausführungstag führt die Bank keine Daueraufträge aus."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 31,
+                "firstDate": "2027-01-31",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben.",
+                "tr-rhythm": "An diesem Ausführungstag führt die Bank keine Daueraufträge aus."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2027-01-01",
+                "lastDate": "2026-12-30"
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-last": "Die letzte Ausführung liegt vor der ersten."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2027-01-01",
+                "lastDate": "2026-12-30"
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben.",
+                "tr-last": "Die letzte Ausführung liegt vor der ersten."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2027-01-01",
+                "lastDate": "2027-01-01"
+            },
+            "pinRequired": false,
+            "problems": {}
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2027-01-01",
+                "lastDate": "2027-01-01"
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "week",
+                "every": 2,
+                "executionDay": 5,
+                "firstDate": "2027-01-01",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {}
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "week",
+                "every": 2,
+                "executionDay": 5,
+                "firstDate": "2027-01-01",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "week",
+                "every": 2,
+                "executionDay": 5,
+                "firstDate": "2027-01-02",
+                "lastDate": ""
+            },
+            "pinRequired": false,
+            "problems": {
+                "tr-first": "Erste Ausführung: Das Datum passt nicht zum Ausführungstag."
+            }
+        },
+        {
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "week",
+                "every": 2,
+                "executionDay": 5,
+                "firstDate": "2027-01-02",
+                "lastDate": ""
+            },
+            "pinRequired": true,
+            "problems": {
+                "tr-pin": "Bitte die PIN eingeben.",
+                "tr-first": "Erste Ausführung: Das Datum passt nicht zum Ausführungstag."
+            }
+        }
+    ],
+    "choices": [
+        {
+            "account": {
+                "transfer": true,
+                "instant": true,
+                "scheduled": true,
+                "standing": true,
+                "orderRules": {
+                    "scheduled": {
+                        "minDays": 2,
+                        "maxDays": 360
+                    },
+                    "scheduledChange": null,
+                    "standing": {
+                        "minDays": 2,
+                        "maxDays": 400,
+                        "months": [
+                            1,
+                            2,
+                            3,
+                            6,
+                            12
+                        ],
+                        "monthDays": [
+                            1,
+                            2,
+                            3,
+                            4,
+                            5,
+                            6,
+                            7,
+                            8,
+                            9,
+                            10,
+                            11,
+                            12,
+                            13,
+                            14,
+                            15,
+                            16,
+                            17,
+                            18,
+                            19,
+                            20,
+                            21,
+                            22,
+                            23,
+                            24,
+                            25,
+                            26,
+                            27,
+                            28,
+                            29,
+                            30,
+                            97,
+                            99
+                        ],
+                        "weeks": [
+                            1,
+                            2
+                        ],
+                        "weekDays": [
+                            1,
+                            5
+                        ]
+                    },
+                    "standingChange": null
+                }
+            },
+            "choices": [
+                "now",
+                "instant",
+                "date",
+                "standing"
+            ]
+        },
+        {
+            "account": {
+                "transfer": true,
+                "instant": false,
+                "scheduled": true,
+                "standing": true,
+                "orderRules": null
+            },
+            "choices": [
+                "now"
+            ]
+        },
+        {
+            "account": {
+                "transfer": false,
+                "instant": true,
+                "scheduled": false,
+                "standing": true,
+                "orderRules": {
+                    "scheduled": {
+                        "minDays": 2,
+                        "maxDays": 360
+                    },
+                    "scheduledChange": null,
+                    "standing": {
+                        "minDays": 2,
+                        "maxDays": 400,
+                        "months": [
+                            1,
+                            2,
+                            3,
+                            6,
+                            12
+                        ],
+                        "monthDays": [
+                            1,
+                            2,
+                            3,
+                            4,
+                            5,
+                            6,
+                            7,
+                            8,
+                            9,
+                            10,
+                            11,
+                            12,
+                            13,
+                            14,
+                            15,
+                            16,
+                            17,
+                            18,
+                            19,
+                            20,
+                            21,
+                            22,
+                            23,
+                            24,
+                            25,
+                            26,
+                            27,
+                            28,
+                            29,
+                            30,
+                            97,
+                            99
+                        ],
+                        "weeks": [
+                            1,
+                            2
+                        ],
+                        "weekDays": [
+                            1,
+                            5
+                        ]
+                    },
+                    "standingChange": null
+                }
+            },
+            "choices": [
+                "instant",
+                "standing"
+            ]
+        },
+        {
+            "account": {
+                "transfer": false,
+                "instant": false,
+                "scheduled": false,
+                "standing": false,
+                "orderRules": {
+                    "scheduled": {
+                        "minDays": 2,
+                        "maxDays": 360
+                    },
+                    "scheduledChange": null,
+                    "standing": {
+                        "minDays": 2,
+                        "maxDays": 400,
+                        "months": [
+                            1,
+                            2,
+                            3,
+                            6,
+                            12
+                        ],
+                        "monthDays": [
+                            1,
+                            2,
+                            3,
+                            4,
+                            5,
+                            6,
+                            7,
+                            8,
+                            9,
+                            10,
+                            11,
+                            12,
+                            13,
+                            14,
+                            15,
+                            16,
+                            17,
+                            18,
+                            19,
+                            20,
+                            21,
+                            22,
+                            23,
+                            24,
+                            25,
+                            26,
+                            27,
+                            28,
+                            29,
+                            30,
+                            97,
+                            99
+                        ],
+                        "weeks": [
+                            1,
+                            2
+                        ],
+                        "weekDays": [
+                            1,
+                            5
+                        ]
+                    },
+                    "standingChange": null
+                }
+            },
+            "choices": []
+        },
+        {
+            "account": {
+                "transfer": true,
+                "instant": false,
+                "scheduled": true,
+                "standing": true,
+                "orderRules": {
+                    "scheduled": {
+                        "minDays": 2,
+                        "maxDays": 360
+                    },
+                    "scheduledChange": null,
+                    "standing": null,
+                    "standingChange": null
+                }
+            },
+            "choices": [
+                "now",
+                "date"
+            ]
+        }
+    ],
+    "choiceLabels": {
+        "now": "Sofort",
+        "instant": "Echtzeit",
+        "date": "Am Datum",
+        "standing": "Regelmäßig"
+    },
+    "statusLabels": {
+        "submitting": "Wird gesendet",
+        "awaiting_vop_confirm": "Wartet auf deine Bestätigung",
+        "awaiting_tan": "Wartet auf die Freigabe",
+        "executed": "Ausgeführt",
+        "rejected": "Abgelehnt",
+        "failed": "Nicht gesendet",
+        "cancelled": "Abgebrochen",
+        "unknown": "Ausgang unbekannt"
+    },
+    "vop": [
+        {
+            "result": "match",
+            "title": "Name passt",
+            "second": false
+        },
+        {
+            "result": "close_match",
+            "title": "Name passt fast",
+            "second": false
+        },
+        {
+            "result": "no_match",
+            "title": "Name passt nicht",
+            "second": true
+        },
+        {
+            "result": "not_applicable",
+            "title": "Name konnte nicht geprüft werden",
+            "second": true
+        },
+        {
+            "result": "pending",
+            "title": "Ergebnis der Prüfung steht noch aus",
+            "second": true
+        },
+        {
+            "result": "none",
+            "title": null,
+            "second": false
+        }
+    ],
+    "names": [
+        {
+            "execution": "now",
+            "instant": false,
+            "action": "create",
+            "unconfirmed": false,
+            "kind": "Überweisung",
+            "executed": "Überweisung ausgeführt",
+            "when": "am nächsten Bankarbeitstag"
+        },
+        {
+            "execution": "now",
+            "instant": false,
+            "action": "create",
+            "unconfirmed": true,
+            "kind": "Überweisung",
+            "executed": "Überweisung ausgeführt",
+            "when": "am nächsten Bankarbeitstag"
+        },
+        {
+            "execution": "now",
+            "instant": false,
+            "action": "change",
+            "unconfirmed": false,
+            "kind": "Überweisung",
+            "executed": "Überweisung ausgeführt",
+            "when": "am nächsten Bankarbeitstag"
+        },
+        {
+            "execution": "now",
+            "instant": false,
+            "action": "change",
+            "unconfirmed": true,
+            "kind": "Überweisung",
+            "executed": "Überweisung ausgeführt",
+            "when": "am nächsten Bankarbeitstag"
+        },
+        {
+            "execution": "now",
+            "instant": false,
+            "action": "delete",
+            "unconfirmed": false,
+            "kind": "Überweisung",
+            "executed": "Überweisung ausgeführt",
+            "when": "am nächsten Bankarbeitstag"
+        },
+        {
+            "execution": "now",
+            "instant": false,
+            "action": "delete",
+            "unconfirmed": true,
+            "kind": "Überweisung",
+            "executed": "Überweisung ausgeführt",
+            "when": "am nächsten Bankarbeitstag"
+        },
+        {
+            "execution": "now",
+            "instant": true,
+            "action": "create",
+            "unconfirmed": false,
+            "kind": "Echtzeitüberweisung",
+            "executed": "Echtzeitüberweisung ausgeführt",
+            "when": "sofort, in Sekunden beim Empfänger"
+        },
+        {
+            "execution": "now",
+            "instant": true,
+            "action": "create",
+            "unconfirmed": true,
+            "kind": "Echtzeitüberweisung",
+            "executed": "Echtzeitüberweisung eingereicht",
+            "when": "sofort, in Sekunden beim Empfänger"
+        },
+        {
+            "execution": "now",
+            "instant": true,
+            "action": "change",
+            "unconfirmed": false,
+            "kind": "Echtzeitüberweisung",
+            "executed": "Echtzeitüberweisung ausgeführt",
+            "when": "sofort, in Sekunden beim Empfänger"
+        },
+        {
+            "execution": "now",
+            "instant": true,
+            "action": "change",
+            "unconfirmed": true,
+            "kind": "Echtzeitüberweisung",
+            "executed": "Echtzeitüberweisung eingereicht",
+            "when": "sofort, in Sekunden beim Empfänger"
+        },
+        {
+            "execution": "now",
+            "instant": true,
+            "action": "delete",
+            "unconfirmed": false,
+            "kind": "Echtzeitüberweisung",
+            "executed": "Echtzeitüberweisung ausgeführt",
+            "when": "sofort, in Sekunden beim Empfänger"
+        },
+        {
+            "execution": "now",
+            "instant": true,
+            "action": "delete",
+            "unconfirmed": true,
+            "kind": "Echtzeitüberweisung",
+            "executed": "Echtzeitüberweisung eingereicht",
+            "when": "sofort, in Sekunden beim Empfänger"
+        },
+        {
+            "execution": "date",
+            "instant": false,
+            "action": "create",
+            "unconfirmed": false,
+            "kind": "Terminüberweisung",
+            "executed": "Terminüberweisung angelegt",
+            "when": "am 26.12.2026 (voraussichtlich ausgeführt am 28.12.2026)"
+        },
+        {
+            "execution": "date",
+            "instant": false,
+            "action": "create",
+            "unconfirmed": true,
+            "kind": "Terminüberweisung",
+            "executed": "Terminüberweisung angelegt",
+            "when": "am 26.12.2026 (voraussichtlich ausgeführt am 28.12.2026)"
+        },
+        {
+            "execution": "date",
+            "instant": false,
+            "action": "change",
+            "unconfirmed": false,
+            "kind": "Änderung der Terminüberweisung",
+            "executed": "Terminüberweisung geändert",
+            "when": "am 26.12.2026 (voraussichtlich ausgeführt am 28.12.2026)"
+        },
+        {
+            "execution": "date",
+            "instant": false,
+            "action": "change",
+            "unconfirmed": true,
+            "kind": "Änderung der Terminüberweisung",
+            "executed": "Terminüberweisung geändert",
+            "when": "am 26.12.2026 (voraussichtlich ausgeführt am 28.12.2026)"
+        },
+        {
+            "execution": "date",
+            "instant": false,
+            "action": "delete",
+            "unconfirmed": false,
+            "kind": "Löschung der Terminüberweisung",
+            "executed": "Terminüberweisung gelöscht",
+            "when": "am 26.12.2026 (voraussichtlich ausgeführt am 28.12.2026)"
+        },
+        {
+            "execution": "date",
+            "instant": false,
+            "action": "delete",
+            "unconfirmed": true,
+            "kind": "Löschung der Terminüberweisung",
+            "executed": "Terminüberweisung gelöscht",
+            "when": "am 26.12.2026 (voraussichtlich ausgeführt am 28.12.2026)"
+        },
+        {
+            "execution": "standing",
+            "instant": false,
+            "action": "create",
+            "unconfirmed": false,
+            "kind": "Dauerauftrag",
+            "executed": "Dauerauftrag angelegt",
+            "when": "monatlich am 1., ab 01.01.2026, unbefristet"
+        },
+        {
+            "execution": "standing",
+            "instant": false,
+            "action": "create",
+            "unconfirmed": true,
+            "kind": "Dauerauftrag",
+            "executed": "Dauerauftrag angelegt",
+            "when": "monatlich am 1., ab 01.01.2026, unbefristet"
+        },
+        {
+            "execution": "standing",
+            "instant": false,
+            "action": "change",
+            "unconfirmed": false,
+            "kind": "Änderung des Dauerauftrags",
+            "executed": "Dauerauftrag geändert",
+            "when": "monatlich am 1., ab 01.01.2026, unbefristet"
+        },
+        {
+            "execution": "standing",
+            "instant": false,
+            "action": "change",
+            "unconfirmed": true,
+            "kind": "Änderung des Dauerauftrags",
+            "executed": "Dauerauftrag geändert",
+            "when": "monatlich am 1., ab 01.01.2026, unbefristet"
+        },
+        {
+            "execution": "standing",
+            "instant": false,
+            "action": "delete",
+            "unconfirmed": false,
+            "kind": "Löschung des Dauerauftrags",
+            "executed": "Dauerauftrag gelöscht",
+            "when": "monatlich am 1., ab 01.01.2026, unbefristet"
+        },
+        {
+            "execution": "standing",
+            "instant": false,
+            "action": "delete",
+            "unconfirmed": true,
+            "kind": "Löschung des Dauerauftrags",
+            "executed": "Dauerauftrag gelöscht",
+            "when": "monatlich am 1., ab 01.01.2026, unbefristet"
+        }
+    ]
+}

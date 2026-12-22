@@ -1,0 +1,221 @@
+// The form of a transfer: what is entered, its checks before anything goes to the bank, and how a sent
+// transfer becomes a form again. The same rules as clients/web/src/lib/transfer.ts and transferForm.ts
+// (ParityTests); the server checks everything once more.
+
+import Foundation
+
+/** The fields an error can belong to; the raw values are the ids of the web client's fields. */
+public enum TransferField: String, Sendable, CaseIterable {
+    case account = "tr-acc", target = "tr-to", name = "tr-name", iban = "tr-iban", bic = "tr-bic"
+    case amount = "tr-amount", remittance = "tr-purpose", pin = "tr-pin"
+    case date = "tr-date", rhythm = "tr-rhythm", first = "tr-first", last = "tr-last"
+
+    /** Chosen at the check: when it runs, and the PIN. */
+    public var belongsToReview: Bool {
+        switch self {
+        case .pin, .date, .rhythm, .first, .last: true
+        default: false
+        }
+    }
+}
+
+/** The bank's rules for orders from an account; nil where it does not offer them. */
+public struct OrderRules: Codable, Hashable, Sendable {
+    public let scheduled: LeadTime?
+    public let standing: RhythmRules?
+}
+
+/** How a transfer is carried out, as the form offers it. */
+public enum ExecutionChoice: String, Codable, Sendable, CaseIterable {
+    case now, instant, date, standing
+
+    public var label: String {
+        switch self {
+        case .now: "Sofort"
+        case .instant: "Echtzeit"
+        case .date: "Am Datum"
+        case .standing: "Regelmäßig"
+        }
+    }
+
+    /** When it runs, in words. */
+    public func text(date: String?, recurrence: Recurrence?) -> String {
+        switch self {
+        case .now: "am nächsten Bankarbeitstag"
+        case .instant: "sofort, in Sekunden beim Empfänger"
+        case .date: date.map { "am \(OrderDates.dateText($0))" } ?? ""
+        case .standing: recurrence.map(OrderDates.text) ?? ""
+        }
+    }
+
+    /** What it is called: „Überweisung“, „Dauerauftrag“ … */
+    public var kind: String {
+        switch self {
+        case .now: "Überweisung"
+        case .instant: "Echtzeitüberweisung"
+        case .date: "Terminüberweisung"
+        case .standing: "Dauerauftrag"
+        }
+    }
+}
+
+/** What an account allows (`GET /api/transfers/accounts`). */
+public protocol TransferSource {
+    var transfer: Bool { get }
+    var instant: Bool { get }
+    var scheduled: Bool { get }
+    var standing: Bool { get }
+    var rules: OrderRules? { get }
+}
+
+extension TransferSource {
+    /** The choices the account offers; a new order needs the bank's rules. */
+    public var choices: [ExecutionChoice] {
+        var out: [ExecutionChoice] = []
+        if transfer { out.append(.now) }
+        if instant { out.append(.instant) }
+        if scheduled, rules?.scheduled != nil { out.append(.date) }
+        if standing, rules?.standing != nil { out.append(.standing) }
+        return out
+    }
+}
+
+public struct TransferForm: Equatable, Sendable {
+    public var accountId: Int?
+    /** A rebooking: the own account to send to. nil: a transfer to anyone. */
+    public var toAccountId: Int?
+    public var payeeName = ""
+    public var payeeIban = ""
+    /** Only sent for SEPA countries outside the EEA. */
+    public var payeeBic = ""
+    public var amount = ""
+    public var remittance = Array(repeating: "", count: Sepa.lines)
+    public var pin = ""
+    public var execution = ExecutionChoice.now
+    /** `date`: the day; "" while none is chosen. */
+    public var date = ""
+    public var recurrence = Recurrence(unit: .month, every: 1, executionDay: 1, firstDate: "", lastDate: nil)
+
+    public init() {}
+
+    public var isRebooking: Bool { toAccountId != nil }
+    public var cents: Int? { Money.parse(amount) }
+
+    /** The BIC the transfer carries: only where the form offers it, and only if one is entered. */
+    public var bicToSend: String? {
+        let bic = payeeBic.trimmed.uppercased()
+        return !bic.isEmpty && Iban.needsBic(payeeIban) ? bic : nil
+    }
+
+    /** What it is called at the check. */
+    public var kindLabel: String { isRebooking && execution == .now ? "Umbuchung" : execution.kind }
+
+    /** When it runs, in words. */
+    public var executionText: String { execution.text(date: date.isEmpty ? nil : date, recurrence: recurrence) }
+
+    // ---------- Checks ----------
+
+    /** The errors by field; empty when it can be sent. */
+    public func problems(pinRequired: Bool, rules: OrderRules?, today: String = Day.today()) -> [TransferField: String] {
+        var out: [TransferField: String] = [:]
+        if accountId == nil { out[.account] = "Bitte ein Konto wählen." }
+
+        let iban = Iban.clean(payeeIban)
+        // A rebooking takes the IBAN of the account chosen: a problem with it shows there
+        out[isRebooking ? .target : .iban] = iban.isEmpty ? "Bitte die IBAN eingeben." : Iban.problem(iban)
+
+        let name = payeeName.trimmed
+        out[.name] = name.isEmpty ? "Bitte den Empfänger eingeben." : name.length > Sepa.nameMax ? "Höchstens \(Sepa.nameMax) Zeichen." : Sepa.charsMessage(name)
+
+        if let bic = bicToSend, !Iban.isBic(bic) { out[.bic] = "Die BIC hat 8 oder 11 Zeichen, die ersten 6 sind Buchstaben." }
+
+        if let cents, cents > 0 {
+            if cents > Sepa.maxCents { out[.amount] = "Der Betrag ist zu groß." }
+        } else {
+            out[.amount] = "Bitte einen Betrag größer als 0 eingeben."
+        }
+
+        out[.remittance] = Sepa.problem(remittance)
+        if pinRequired, pin.isEmpty { out[.pin] = "Bitte die PIN eingeben." }
+
+        switch execution {
+        case .now, .instant: break
+        case .date:
+            if date.isEmpty {
+                out[.date] = "Bitte das Datum wählen."
+            } else if let r = rules?.scheduled {
+                out[.date] = OrderDates.scheduledProblem(r, date, today: today)
+            }
+        case .standing:
+            if recurrence.firstDate.isEmpty {
+                out[.first] = "Bitte die erste Ausführung wählen."
+            } else if let r = rules?.standing, let problem = OrderDates.standingProblem(r, recurrence, today: today) {
+                out[problem.field] = problem.text
+            }
+        }
+        return out
+    }
+
+    /** Texts as they go to the check: trimmed, the IBAN in groups. */
+    public mutating func tidy() {
+        payeeName = payeeName.trimmed
+        payeeIban = formatIban(Iban.clean(payeeIban))
+        payeeBic = payeeBic.trimmed.uppercased()
+        remittance = remittance.map(\.trimmed)
+        amount = Money.completed(amount)
+    }
+
+    // ---------- Accounts and payees ----------
+
+    /** Takes an account to send from: what it does not allow falls back to its first choice. */
+    public mutating func choose(accountId: Int, source: some TransferSource, before: OrderRules?, today: String = Day.today()) {
+        if self.accountId != accountId { pin = "" }
+        self.accountId = accountId
+        if !source.choices.contains(execution) { execution = source.choices.first ?? .now }
+        // Another bank may allow other rhythms: start from its first one
+        if source.rules?.standing != before?.standing || recurrence.firstDate.isEmpty { recurrence = Self.firstRhythm(source.rules?.standing, today: today) }
+        // A rebooking cannot go to the account it comes from
+        if toAccountId == accountId { sendToAnyone() }
+    }
+
+    /** The first standing order the rules allow: monthly if offered, on the 1st. */
+    static func firstRhythm(_ rules: RhythmRules?, today: String) -> Recurrence {
+        let first = OrderDates.rhythms(rules).first
+        let unit = first?.unit ?? .month
+        let day = OrderDates.days(unit, rules).first?.value ?? 1
+        return Recurrence(unit: unit, every: first?.every ?? 1, executionDay: day, firstDate: rules.map { OrderDates.earliestFirstRun($0, unit, day, today: today) } ?? "", lastDate: nil)
+    }
+
+    /** Another rhythm or day: the first run follows. */
+    public mutating func choose(unit: Recurrence.Unit, every: Int, executionDay: Int, rules: RhythmRules, today: String = Day.today()) {
+        let days = OrderDates.days(unit, rules)
+        let keep = unit == recurrence.unit && days.contains { $0.value == executionDay }
+        recurrence.unit = unit
+        recurrence.every = every
+        recurrence.executionDay = keep ? executionDay : days.first?.value ?? 1
+        recurrence.firstDate = OrderDates.earliestFirstRun(rules, unit, recurrence.executionDay, today: today)
+    }
+
+    public mutating func take(payee name: String, iban: String, bic: String?) {
+        payeeName = String(name.prefix(Sepa.nameMax))
+        payeeIban = formatIban(iban)
+        payeeBic = bic ?? ""
+    }
+
+    /**
+     * A rebooking to an own account: its IBAN, its holder as the bank reports it, else the name last used
+     * for that IBAN, else none, to be entered.
+     */
+    public mutating func rebook(to id: Int, iban: String, owner: String?, payees: [(name: String, iban: String)]) {
+        toAccountId = id
+        let clean = Iban.clean(iban)
+        take(payee: owner ?? payees.first { Iban.clean($0.iban) == clean }?.name ?? "", iban: clean, bic: nil)
+    }
+
+    /** Back to a transfer to anyone: a payee taken from an own account goes. */
+    public mutating func sendToAnyone() {
+        guard isRebooking else { return }
+        toAccountId = nil
+        take(payee: "", iban: "", bic: nil)
+    }
+}

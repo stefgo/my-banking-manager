@@ -9,3 +9,5 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
+
+- iPhone-App: Tab „Überweisen“ mit Formular, Prüfung, Freigabe und Verlauf (Seite der iPhone-App, neues Bild ios-ueberweisen; die übrigen ios-Bilder neu, weil die Tab-Leiste jetzt drei Tabs hat)

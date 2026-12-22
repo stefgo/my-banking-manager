@@ -210,6 +210,79 @@ public final class MBMService: Sendable {
         _ = try await run { try await client.cancelSync(path: .init(id: runId)).ok }
     }
 
+    // ---------- Transfers ----------
+
+    /** Accounts the user can send transfers from. */
+    public func transferAccounts() async throws -> [TransferAccount] {
+        try await run { try await client.transferAccounts().ok.body.json }
+    }
+
+    /** The history of all users, newest first. */
+    public func transfers(limit: Int, offset: Int = 0) async throws -> [Transfer] {
+        try await run { try await client.listTransfers(query: .init(limit: limit, offset: offset)).ok.body.json }
+    }
+
+    public func transfer(id: Int) async throws -> Transfer {
+        try await run { try await client.getTransfer(path: .init(id: id)).ok.body.json }
+    }
+
+    /**
+     * Submits a transfer; the server sends it to the bank in the background. The same request ID gives the
+     * same transfer, so a retry after a lost answer never sends twice.
+     */
+    public func createTransfer(_ form: TransferForm, requestId: String) async throws -> Transfer {
+        guard let accountId = form.accountId, let amount = form.cents else { throw APIError.server(status: 400, code: "invalid", message: "Bitte Konto und Betrag prüfen.") }
+        let r = form.recurrence
+        let execution: Operations.CreateTransfer.Input.Body.JsonPayload.ExecutionPayload = switch form.execution {
+        case .now, .instant: .case1(.init(kind: .now))
+        case .date: .case2(.init(kind: .date, date: form.date))
+        case .standing:
+            .case3(.init(firstDate: r.firstDate, unit: r.unit == .month ? .month : .week, every: r.every, executionDay: r.executionDay, lastDate: r.lastDate, kind: .standing))
+        }
+        let body = Operations.CreateTransfer.Input.Body.JsonPayload(
+            requestId: requestId,
+            accountId: accountId,
+            payeeName: form.payeeName.trimmed,
+            payeeIban: Iban.clean(form.payeeIban),
+            payeeBic: form.bicToSend,
+            amount: amount,
+            remittance: Sepa.join(form.remittance),
+            instant: form.execution == .instant,
+            execution: execution,
+            pin: form.pin.isEmpty ? nil : form.pin
+        )
+        return try await run { try await client.createTransfer(body: .json(body)).ok.body.json }
+    }
+
+    /** Goes on although the payee's name differs or could not be checked. */
+    public func confirmTransfer(id: Int) async throws -> Transfer {
+        try await run { try await client.confirmTransfer(path: .init(id: id)).ok.body.json }
+    }
+
+    public func transferTan(id: Int, tan: String) async throws -> Transfer {
+        try await run { try await client.transferTan(path: .init(id: id), body: .json(.init(tan: tan))).ok.body.json }
+    }
+
+    public func cancelTransfer(id: Int) async throws -> Transfer {
+        try await run { try await client.cancelTransfer(path: .init(id: id)).ok.body.json }
+    }
+
+    /** Saved payees and counterparties of earlier debits. */
+    public func payees() async throws -> Payees {
+        try await run { try await client.listPayees().ok.body.json }
+    }
+
+    /** The bank of a German bank code, from the server's directory; nil if it is not listed. */
+    public func bankName(blz: String) async throws -> String? {
+        let hits = try await run { try await client.searchBanks(query: .init(q: blz)).ok.body.json }
+        return hits.first { $0.blz == blz }.map { $0.place.isEmpty ? $0.name : "\($0.name), \($0.place)" }
+    }
+
+    /** The password once more, which the server asks for before a transfer after a while. */
+    public func confirmPassword(_ password: String) async throws {
+        _ = try await run { try await client.confirmPassword(body: .json(.init(value1: .init(password: password)))).ok }
+    }
+
     // ---------- Errors ----------
 
     /** Runs a call and gives its error as APIError where the server or the network caused it. */
@@ -252,11 +325,21 @@ struct ServerMiddleware: ClientMiddleware {
 
     /// Request fields the server requires but that may be null. The generated encoder leaves a nil
     /// out entirely, so they are put back as an explicit null here.
-    static let requiredNullKeys: [String: [String]] = ["assignCategory": ["categoryId"]]
+    /// `execution.lastDate`: the key within the object `execution`, filled only for a standing order.
+    static let requiredNullKeys: [String: [String]] = ["assignCategory": ["categoryId"], "createTransfer": ["execution.lastDate"]]
 
     static func fillNulls(_ data: Data, keys: [String]) -> Data {
         guard var object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return data }
-        for key in keys where object[key] == nil { object[key] = NSNull() }
+        for key in keys {
+            let path = key.split(separator: ".").map(String.init)
+            if path.count == 2 {
+                guard var inner = object[path[0]] as? [String: Any], inner["kind"] as? String == "standing", inner[path[1]] == nil else { continue }
+                inner[path[1]] = NSNull()
+                object[path[0]] = inner
+            } else if object[key] == nil {
+                object[key] = NSNull()
+            }
+        }
         return (try? JSONSerialization.data(withJSONObject: object)) ?? data
     }
 }

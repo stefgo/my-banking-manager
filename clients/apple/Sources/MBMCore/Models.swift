@@ -9,6 +9,9 @@ public typealias Transaction = Components.Schemas.Transaction
 public typealias Category = Components.Schemas.Category
 public typealias SyncRun = Components.Schemas.SyncRun
 public typealias Me = Components.Schemas.Me
+public typealias Transfer = Components.Schemas.Transfer
+public typealias TransferAccount = Components.Schemas.TransferAccount
+public typealias Payees = Operations.ListPayees.Output.Ok.Body.JsonPayload
 
 public typealias ServerStatus = Operations.Status.Output.Ok.Body.JsonPayload
 public typealias Profile = Operations.Profile.Output.Ok.Body.JsonPayload
@@ -29,6 +32,8 @@ extension AccountGroup: Identifiable {}
 extension Transaction: Identifiable {}
 extension Category: Identifiable {}
 extension SyncRun: Identifiable {}
+extension Transfer: Identifiable {}
+extension TransferAccount: Identifiable {}
 extension OverviewCard: Identifiable {}
 
 // The open enums the apps read (OpenEnum.swift).
@@ -43,6 +48,11 @@ extension Category.IconPayload: OpenEnum {}
 extension Category.ColorPayload: OpenEnum {}
 extension Transaction.StatusPayload: OpenEnum {}
 extension SyncRun.StatusPayload: OpenEnum {}
+extension Transfer.StatusPayload: OpenEnum {}
+extension Transfer.ExecutionPayload: OpenEnum {}
+extension Transfer.ActionPayload: OpenEnum {}
+extension Transfer.RecurrencePayload.UnitPayload: OpenEnum {}
+extension Transfer.VopPayload.ResultPayload: OpenEnum {}
 
 extension Transaction {
     /**

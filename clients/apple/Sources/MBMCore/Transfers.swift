@@ -1,0 +1,194 @@
+// Sent transfers as the app shows them (texts as in clients/web/src/lib/transfer.ts), and sending one
+// without ever sending it twice.
+
+import Foundation
+
+public typealias TransferStatus = Transfer.StatusPayload.Value1Payload
+public typealias VopResult = Transfer.VopPayload.ResultPayload.Value1Payload
+
+extension TransferAccount: TransferSource {
+    public var rules: OrderRules? {
+        orderRules.map { r in
+            OrderRules(
+                scheduled: r.scheduled.map { LeadTime(minDays: $0.minDays, maxDays: $0.maxDays) },
+                standing: r.standing.map {
+                    RhythmRules(minDays: $0.minDays, maxDays: $0.maxDays, months: $0.months, monthDays: $0.monthDays, weeks: $0.weeks, weekDays: $0.weekDays)
+                }
+            )
+        }
+    }
+}
+
+extension TransferStatus {
+    public var label: String {
+        switch self {
+        case .submitting: "Wird gesendet"
+        case .awaitingVopConfirm: "Wartet auf deine Bestätigung"
+        case .awaitingTan: "Wartet auf die Freigabe"
+        case .executed: "Ausgeführt"
+        case .rejected: "Abgelehnt"
+        case .failed: "Nicht gesendet"
+        case .cancelled: "Abgebrochen"
+        case .unknown: "Ausgang unbekannt"
+        }
+    }
+
+    public var isRunning: Bool { self == .submitting || needsUser }
+    /** Waits for something the user does. */
+    public var needsUser: Bool { self == .awaitingVopConfirm || self == .awaitingTan }
+}
+
+extension VopResult {
+    /** nil: the bank did not check the name. */
+    public var title: String? {
+        switch self {
+        case .match: "Name passt"
+        case .closeMatch: "Name passt fast"
+        case .noMatch: "Name passt nicht"
+        case .notApplicable: "Name konnte nicht geprüft werden"
+        case .pending: "Ergebnis der Prüfung steht noch aus"
+        case .none: nil
+        }
+    }
+
+    /** The user has to tick a box before going on. */
+    public var needsSecondConfirm: Bool { self == .noMatch || self == .notApplicable || self == .pending }
+}
+
+extension Transfer.VopPayload {
+    /** What the result means, in a sentence. */
+    public var text: String {
+        switch result.known {
+        case .match: "Die Bank des Empfängers führt das Konto unter diesem Namen."
+        case .closeMatch: payeeName.map { "Die Bank des Empfängers kennt das Konto unter „\($0)“." } ?? "Der Name weicht etwas von dem ab, den die Bank des Empfängers kennt."
+        case .noMatch: "Der Name passt nicht zu dem, den die Bank des Empfängers für diese IBAN kennt. Das Geld könnte bei jemand anderem landen."
+        case .notApplicable: reason ?? "Die Bank des Empfängers konnte den Namen nicht prüfen."
+        case .pending: "Die Bank hat das Ergebnis noch nicht geliefert."
+        case .some(.none): "Die Bank hat keinen Namensabgleich gemeldet."
+        // A result of a newer server: the user decides as after a check that was not possible
+        case nil: "Das Ergebnis der Prüfung kennt diese App noch nicht."
+        }
+    }
+
+    public var title: String { result.known.map { $0.title ?? "Empfängerüberprüfung" } ?? "Empfängerüberprüfung" }
+
+    /** Also for a result this app does not know: never go on without a deliberate step. */
+    public var needsSecondConfirm: Bool { result.known?.needsSecondConfirm ?? true }
+
+    /** The bank's explanation without the markup it may carry (<p>, <br>, <b>, <ul>, …). */
+    public var plainExplanation: String {
+        guard structured else { return explanation.trimmed }
+        return explanation
+            .replacing(/<li[^>]*>/.ignoresCase(), with: "\n• ")
+            .replacing(/<(br|\/p|\/h[1-6]|\/ul|\/ol)[^>]*>/.ignoresCase(), with: "\n")
+            .replacing(/<[^>]*>/, with: "")
+            .replacing("&nbsp;", with: " ").replacing("&lt;", with: "<").replacing("&gt;", with: ">")
+            .replacing("&quot;", with: "\"").replacing("&#39;", with: "'").replacing("&amp;", with: "&")
+            .replacing(/\n\s*\n+/, with: "\n")
+            .trimmed
+    }
+}
+
+extension Transfer {
+    public var isRunning: Bool { status.known?.isRunning ?? false }
+    public var needsUser: Bool { status.known?.needsUser ?? false }
+    public var statusLabel: String { status.known?.label ?? "Unbekannter Stand" }
+
+    public var choice: ExecutionChoice {
+        switch execution.known {
+        case .date: .date
+        case .standing: .standing
+        default: instant ? .instant : .now
+        }
+    }
+
+    public var rhythm: Recurrence? {
+        guard let r = recurrence, let unit = r.unit.known else { return nil }
+        return Recurrence(unit: unit == .month ? .month : .week, every: r.every, executionDay: r.executionDay, firstDate: r.firstDate, lastDate: r.lastDate)
+    }
+
+    public var executionText: String { choice.text(date: executionDate, recurrence: rhythm) }
+
+    /** „Überweisung“, „Dauerauftrag“, „Änderung des Dauerauftrags“, … */
+    public var kindLabel: String {
+        guard execution.known != .now else { return choice.kind }
+        let of = execution.known == .date ? "der Terminüberweisung" : "des Dauerauftrags"
+        return switch action.known {
+        case .change: "Änderung \(of)"
+        case .delete: "Löschung \(of)"
+        default: choice.kind
+        }
+    }
+
+    /** The heading once it is over. */
+    public var outcomeTitle: String {
+        switch status.known {
+        case .executed:
+            guard execution.known != .now else {
+                return instant ? (unconfirmed ? "Echtzeitüberweisung eingereicht" : "Echtzeitüberweisung ausgeführt") : "Überweisung ausgeführt"
+            }
+            return switch action.known {
+            case .change: "\(choice.kind) geändert"
+            case .delete: "\(choice.kind) gelöscht"
+            default: "\(choice.kind) angelegt"
+            }
+        case .rejected: return "Von der Bank abgelehnt"
+        default: return statusLabel
+        }
+    }
+
+    /** What the challenge says about its end: „14:35“; nil without one. */
+    public var validUntil: String? {
+        guard let until = challenge?.validUntil, until.count >= 16 else { return nil }
+        return String(until.dropFirst(11).prefix(5))
+    }
+
+    /**
+     * As a form again, for „Ändern und neu senden“. The accounts decide what it may do; a transfer from an
+     * account that sends no more starts with the first one.
+     */
+    public func form(accounts: [TransferAccount], name: String? = nil, today: String = Day.today()) -> TransferForm {
+        var form = TransferForm()
+        form.take(payee: name ?? payeeName, iban: payeeIban, bic: payeeBic)
+        form.amount = Money.input(amount)
+        form.remittance = Sepa.split(remittance)
+        if let account = accounts.first(where: { $0.id == accountId }) ?? accounts.first {
+            form.execution = choice
+            form.choose(accountId: account.id, source: account, before: nil, today: today)
+        }
+        if form.execution == .date { form.date = executionDate ?? "" }
+        if form.execution == .standing, let rhythm { form.recurrence = rhythm }
+        return form
+    }
+}
+
+/**
+ * Sends one form. It keeps one request ID for all its tries: a double tap, or a retry after a lost
+ * answer, gives the same transfer. Only when the server says that an earlier try arrived with other data
+ * does the next one count as a new transfer.
+ */
+@MainActor
+public final class TransferSender {
+    public enum Outcome: Equatable, Sendable {
+        case sent(Transfer)
+        /** The server wants the password again; then `send` once more. */
+        case passwordRequired
+    }
+
+    public private(set) var requestId = TransferSender.newId()
+
+    public init() {}
+
+    private static func newId() -> String { UUID().uuidString.lowercased() }
+
+    public func send(_ form: TransferForm, with service: MBMService) async throws -> Outcome {
+        do {
+            return .sent(try await service.createTransfer(form, requestId: requestId))
+        } catch let error as APIError where error.code == "confirm_required" {
+            return .passwordRequired
+        } catch let error as APIError where error.code == "request_id_conflict" {
+            requestId = Self.newId()
+            throw error
+        }
+    }
+}

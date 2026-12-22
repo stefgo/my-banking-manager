@@ -51,9 +51,28 @@ Das Skript gibt einen Kopplungslink `mbm://pair?…` aus. Im Simulator wählst d
 eingeben“ und trägst `http://127.0.0.1:3041` und den Token aus dem Link ein, oder du meldest dich mit
 Anna und dem ausgegebenen Passwort an. Für Face ID im Simulator: Features → Face ID → Enrolled.
 
-Ohne Tippen im Simulator: Debug-Builds lesen beim Start drei Umgebungsvariablen (in Release-Builds fehlt
-der Code dafür). `MBM_PAIR` koppelt mit einem Link, `MBM_TAB` wählt den Tab (`overview`,
-`accounts`), `MBM_ACCOUNT` öffnet im Tab „Konten“ die Umsätze des Kontos mit dieser ID:
+Zum Testserver gehört eine erfundene Bank (`scripts/apple-fake-bank.ts`), an die du gefahrlos überweist. Der
+Name des Empfängers bestimmt den Ablauf:
+
+| Empfänger | Ablauf |
+| --- | --- |
+| Passt fast | Name weicht leicht ab: bestätigen, dann Freigabe |
+| Passt nicht | Name passt nicht: Hinweis bestätigen, dann Freigabe |
+| TAN | TAN eingeben (`123456`) statt Freigabe in der App |
+| Wartet | die Freigabe kommt nie: abbrechen |
+| Abgelehnt | die Bank lehnt nach der Freigabe ab |
+| Unbekannt | die Antwort der Bank geht verloren |
+| jeder andere | Name passt, die Freigabe kommt von selbst |
+
+Ohne Tippen im Simulator: Debug-Builds lesen beim Start diese Umgebungsvariablen (in Release-Builds fehlt der
+Code dafür):
+
+- `MBM_PAIR` koppelt mit einem Link.
+- `MBM_TAB` wählt den Tab (`overview`, `accounts`, `transfers`).
+- `MBM_ACCOUNT` öffnet im Tab „Konten“ die Umsätze des Kontos mit dieser ID.
+- `MBM_TRANSFER` öffnet im Tab „Überweisen“ das Formular (`edit`), die Prüfung mit erfundenen Angaben
+  (`review`) oder den Eintrag des Verlaufs mit dieser ID. Gesendet wird dabei nichts.
+- `MBM_EXECUTION` wählt zu `review` die Ausführung (`now`, `instant`, `date`, `standing`).
 
 ```bash
 xcrun simctl install booted <DerivedData>/Build/Products/Debug-iphonesimulator/MBM.app

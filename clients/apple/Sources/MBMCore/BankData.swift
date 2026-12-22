@@ -25,9 +25,18 @@ public final class BankData {
     public private(set) var unreadTotal = 0
     public private(set) var profile: Profile?
     public private(set) var syncRuns: [SyncRun] = []
+    /** The accounts the user can send transfers from. */
+    public private(set) var transferAccounts: [TransferAccount] = []
+    /** The history of transfers of all users, newest first: as many as `showMoreTransfers` asked for. */
+    public private(set) var transfers: [Transfer] = []
+    public private(set) var hasMoreTransfers = false
     /** Counts up whenever bookings may have changed; lists of bookings load again then. */
     public private(set) var revision = 0
     public private(set) var loaded = false
+
+    @ObservationIgnored private var transferCount = BankData.firstTransfers
+    static let firstTransfers = 20
+    static let moreTransfers = 50
 
     @ObservationIgnored var service: MBMService?
     @ObservationIgnored var onError: ((Error) -> Void)?
@@ -55,6 +64,8 @@ public final class BankData {
             async let unread = topics.contains(.unread) || topics.contains(.transactions) ? service.unread() : nil
             async let profile = reloadProfile ? service.profile() : nil
             async let syncRuns = runs ? service.syncRuns() : nil
+            async let sources = topics.isDisjoint(with: [.accounts, .connections]) ? nil : service.transferAccounts()
+            async let history = topics.contains(.transfers) ? loadTransfers(service) : nil
             if let a = try await accounts { self.accounts = a }
             if let g = try await groups { self.groups = g }
             if let c = try await categories {
@@ -68,9 +79,50 @@ public final class BankData {
             }
             if let p = try await profile { self.profile = p }
             if let r = try await syncRuns { self.syncRuns = r }
+            if let s = try await sources { transferAccounts = s }
+            if let h = try await history { setTransfers(h) }
             if !topics.isDisjoint(with: [.transactions, .unread, .categories, .accounts, .orders]) { revision += 1 }
         } catch {
             onError?(error)
+        }
+    }
+
+    /** One entry more than shown says whether older ones follow; the server gives at most 500 at once. */
+    private func loadTransfers(_ service: MBMService) async throws -> [Transfer] {
+        let wanted = transferCount + 1
+        var out: [Transfer] = []
+        while out.count < wanted {
+            let size = min(500, wanted - out.count)
+            let page = try await service.transfers(limit: size, offset: out.count)
+            out += page
+            if page.count < size { break }
+        }
+        return out
+    }
+
+    private func setTransfers(_ loaded: [Transfer]) {
+        // An entry that moved to the next page while loading shows once
+        var seen: Set<Int> = []
+        let all = loaded.filter { seen.insert($0.id).inserted }
+        hasMoreTransfers = loaded.count > transferCount
+        transfers = Array(all.prefix(transferCount))
+    }
+
+    public func refreshTransfers() async {
+        await reload([.transfers])
+    }
+
+    public func showMoreTransfers() async {
+        transferCount += Self.moreTransfers
+        await reload([.transfers])
+    }
+
+    /** Takes over the state of one transfer, as an answer of the server brought it. */
+    public func update(_ transfer: Transfer) {
+        if let at = transfers.firstIndex(where: { $0.id == transfer.id }) {
+            transfers[at] = transfer
+        } else {
+            transfers.insert(transfer, at: transfers.firstIndex { $0.id < transfer.id } ?? transfers.count)
         }
     }
 
@@ -126,6 +178,10 @@ public final class BankData {
         unreadTotal = 0
         profile = nil
         syncRuns = []
+        transferAccounts = []
+        transfers = []
+        hasMoreTransfers = false
+        transferCount = Self.firstTransfers
         loaded = false
     }
 
@@ -223,6 +279,14 @@ public final class BankData {
         }
         return nil
     }
+
+    public func transfer(_ id: Int) -> Transfer? { transfers.first { $0.id == id } }
+
+    /** An own transfer that is still on its way; after an interruption the app shows it again. */
+    public var runningTransfer: Transfer? { transfers.first { $0.mine && $0.isRunning } }
+
+    /** An own transfer waits for the confirmation or the approval. */
+    public var transferWaits: Bool { transfers.contains { $0.mine && $0.needsUser } }
 
     public var runningSync: Bool { syncRuns.contains(where: \.isActive) }
 

@@ -1,4 +1,4 @@
-# Generates only what the apps use (plans/ios-app.md, Stufe 1). A further route: add its operationId.
+# Generates only what the apps use (plans/ios-app.md). A further route: add its operationId.
 generate:
   - types
   - client
@@ -29,3 +29,13 @@ filter:
     - listSync
     - syncTan
     - cancelSync
+    - transferAccounts
+    - createTransfer
+    - listTransfers
+    - getTransfer
+    - confirmTransfer
+    - transferTan
+    - cancelTransfer
+    - listPayees
+    - confirmPassword
+    - searchBanks

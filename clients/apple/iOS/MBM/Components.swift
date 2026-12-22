@@ -242,11 +242,16 @@ extension AppSession {
             try await call(service)
             return nil
         } catch {
-            handle(error)
-            switch error {
-            case APIError.sessionLocked, APIError.serverLocked, APIError.signedOut: return nil
-            default: return error.localizedDescription
-            }
+            return message(for: error)
+        }
+    }
+
+    /** The text to show for an error; nil for a lock, which goes to its screen. */
+    func message(for error: Error) -> String? {
+        handle(error)
+        switch error {
+        case APIError.sessionLocked, APIError.serverLocked, APIError.signedOut: return nil
+        default: return error.localizedDescription
         }
     }
 }

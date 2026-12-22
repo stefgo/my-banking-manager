@@ -13,6 +13,7 @@ on:
             - "clients/apple/**"
             - "contracts/server-api.yaml"
             - "scripts/apple-test-server.ts"
+            - "scripts/apple-fake-bank.ts"
             # The apps take their colours from it (PaletteTests)
             - "clients/web/src/styles/app.css"
             - ".github/workflows/apple.yml"
@@ -21,6 +22,7 @@ on:
             - "clients/apple/**"
             - "contracts/server-api.yaml"
             - "scripts/apple-test-server.ts"
+            - "scripts/apple-fake-bank.ts"
             # The apps take their colours from it (PaletteTests)
             - "clients/web/src/styles/app.css"
             - ".github/workflows/apple.yml"

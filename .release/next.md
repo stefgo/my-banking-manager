@@ -26,8 +26,14 @@ Nothing inside an HTML comment is published.
   dem QR-Code, den der Web-Client unter **Einstellungen → Profil → Geräte-Token** zeigt, oder meldest dich
   in der App mit Passwort und Code an. Nach dem Scan zeigt die App die Server-Adresse aus dem QR-Code und koppelt
   erst, wenn du bestätigst. Erreicht das iPhone diese Adresse nicht, änderst du sie unter **Adresse ändern**. Face ID schützt den Zugang, Bankdaten speichert die App nicht. Die
-  App baust du selbst mit Xcode (`clients/apple/README.md`); Überweisungen kommen in einem späteren
-  Schritt.
+  App baust du selbst mit Xcode (`clients/apple/README.md`).
+- **iPhone-App: Überweisen:** Im neuen Tab **Überweisen** schickst du Überweisungen und Umbuchungen an deine
+  Bank: sofort, als Echtzeitüberweisung, zu einem Termin oder regelmäßig als Dauerauftrag, je nachdem, was die
+  Bank für das Konto anbietet. Empfänger wählst du aus deiner Liste. Die App zeigt, ob der Name zur IBAN passt,
+  und wartet auf deine Freigabe in der App der Bank oder auf die TAN. Fragt MBM vorher noch einmal nach dem
+  Passwort, genügt Face ID, wenn du damit entsperrst. Schließt du die App währenddessen, zeigt sie die laufende
+  Überweisung beim nächsten Öffnen wieder. Darunter steht der Verlauf; abgelehnte und abgebrochene
+  Überweisungen änderst du dort und sendest sie neu.
 - **iPhone-App: Mit Face ID entsperren:** Auf Wunsch legt die App dein Passwort im Schlüsselbund des
   iPhones ab, nur mit Face ID lesbar. Ist die Sitzung oder der Server gesperrt, öffnet Face ID beides
   dann ohne Tippen. Du schaltest es unter **Gerät**, beim Anmelden oder auf der Sperrseite ein. Hast du

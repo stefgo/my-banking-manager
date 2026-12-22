@@ -80,7 +80,7 @@ export const Transfer = z.object({
     transactionId: Id.nullable(),
     createdAt: Timestamp,
     finishedAt: Timestamp.nullable(),
-});
+}).meta({ id: "Transfer" });
 export type Transfer = z.infer<typeof Transfer>;
 
 const text = (max: number, what: string) =>
@@ -168,7 +168,7 @@ export const TransferAccount = z.object({
     standing: z.boolean(),
     /** The bank's rules for them; null until the connector has reported them (next fetch). */
     orderRules: ConnectorOrderRules.nullable(),
-});
+}).meta({ id: "TransferAccount" });
 
 export const TransferPayee = z.object({
     id: Id,

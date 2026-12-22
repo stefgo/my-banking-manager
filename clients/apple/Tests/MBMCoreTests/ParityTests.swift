@@ -114,6 +114,152 @@ struct ParityTests {
         }
     }
 
+    // ---------- Transfers ----------
+
+    struct Transfer_: Decodable {
+        struct Iban_: Decodable { let iban: String; let problem: String?; let typed: String; let needsBic: Bool }
+        struct Text: Decodable { let text: String; let message: String?; let wrap: [String]; let split: [String] }
+        struct Lines: Decodable { let lines: [String]; let joined: String }
+        struct Amount: Decodable { let text: String; let cents: Int?; let completed: String }
+        struct Input: Decodable { let cents: Int; let text: String }
+        struct Banking: Decodable { let day: String; let banking: Bool; let next: String; let text: String }
+        struct Runs: Decodable { let today: String; let year: [String]; let next: [String] }
+        struct Rhythm: Decodable { let recurrence: Recurrence; let label: String; let text: String; let runs: [Runs] }
+        struct Option: Decodable, Equatable { let unit: Recurrence.Unit; let every: Int; let label: String }
+        struct DayOption: Decodable, Equatable { let value: Int; let label: String }
+        struct Fresh: Decodable { let unit: Recurrence.Unit; let every: Int; let executionDay: Int; let firstDate: String }
+        struct Start: Decodable { let today, earliest, latest, first, ultimo, friday: String; let fresh: Fresh }
+        struct Rules: Decodable { let rules: RhythmRules; let rhythms: [Option]; let monthDays: [DayOption]; let weekDays: [DayOption]; let starts: [Start] }
+        struct Form: Decodable {
+            let kind, accountId, toAccountId, payeeName, payeeIban, payeeBic, amount, pin, execution, date, firstDate, lastDate: String
+            let instant: Bool
+            let remittance: [String]
+            let unit: Recurrence.Unit
+            let every, executionDay: Int
+
+            var form: TransferForm {
+                var f = TransferForm()
+                f.accountId = Int(accountId)
+                f.toAccountId = kind == "rebook" ? Int(toAccountId) : nil
+                f.payeeName = payeeName
+                f.payeeIban = payeeIban
+                f.payeeBic = payeeBic
+                f.amount = amount
+                f.remittance = remittance
+                f.pin = pin
+                f.execution = instant ? .instant : ExecutionChoice(rawValue: execution)!
+                f.date = date
+                f.recurrence = Recurrence(unit: unit, every: every, executionDay: executionDay, firstDate: firstDate, lastDate: lastDate.isEmpty ? nil : lastDate)
+                return f
+            }
+        }
+        struct Checked: Decodable { let form: Form; let pinRequired: Bool; let problems: [String: String] }
+        struct Source: Decodable, TransferSource {
+            let transfer, instant, scheduled, standing: Bool
+            let orderRules: OrderRules?
+            var rules: OrderRules? { orderRules }
+        }
+        struct Choices: Decodable { let account: Source; let choices: [ExecutionChoice] }
+        struct Vop: Decodable { let result: String; let title: String?; let second: Bool }
+        struct Name: Decodable { let execution: String; let instant: Bool; let action: String; let unconfirmed: Bool; let kind: String; let executed: String; let when: String }
+        let ibans: [Iban_]
+        let texts: [Text]
+        let lines: [Lines]
+        let amounts: [Amount]
+        let inputs: [Input]
+        let bankingDays: [Banking]
+        let rhythms: [Rhythm]
+        let rules: [Rules]
+        let today: String
+        let formRules: OrderRules
+        let forms: [Checked]
+        let choices: [Choices]
+        let choiceLabels: [String: String]
+        let statusLabels: [String: String]
+        let vop: [Vop]
+        let names: [Name]
+    }
+
+    @Test func transferTexts() throws {
+        let f = try fixture("transfer", as: Transfer_.self)
+        for c in f.ibans {
+            #expect(Iban.problem(c.iban) == c.problem, "problem(\(c.iban))")
+            #expect(Iban.asTyped(c.iban) == c.typed, "asTyped(\(c.iban))")
+            #expect(Iban.needsBic(c.iban) == c.needsBic, "needsBic(\(c.iban))")
+        }
+        for c in f.texts {
+            #expect(Sepa.charsMessage(c.text) == c.message, "charsMessage(\(c.text))")
+            #expect(Sepa.wrap(c.text) == c.wrap, "wrap(\(c.text))")
+            #expect(Sepa.split(c.text) == c.split, "split(\(c.text))")
+        }
+        for c in f.lines { #expect(Sepa.join(c.lines) == c.joined, "join(\(c.lines))") }
+        for c in f.amounts {
+            #expect(Money.parse(c.text) == c.cents, "parse(\(c.text))")
+            #expect(Money.completed(c.text) == c.completed, "completed(\(c.text))")
+        }
+        for c in f.inputs { #expect(Money.input(c.cents) == c.text, "input(\(c.cents))") }
+    }
+
+    @Test func orderDates() throws {
+        let f = try fixture("transfer", as: Transfer_.self)
+        for c in f.bankingDays {
+            #expect(OrderDates.isBankingDay(c.day) == c.banking, "isBankingDay(\(c.day))")
+            #expect(OrderDates.toBankingDay(c.day) == c.next, "toBankingDay(\(c.day))")
+            #expect(OrderDates.dateText(c.day) == c.text, "dateText(\(c.day))")
+        }
+        for c in f.rhythms {
+            #expect(OrderDates.label(c.recurrence) == c.label)
+            #expect(OrderDates.text(c.recurrence) == c.text)
+            for r in c.runs {
+                #expect(OrderDates.runs(c.recurrence, from: r.today, to: OrderDates.adding(366, to: r.today)) == r.year, "runs(\(c.label), \(r.today))")
+                #expect(OrderDates.nextRuns(c.recurrence, today: r.today) == r.next, "nextRuns(\(c.label), \(r.today))")
+            }
+        }
+        for c in f.rules {
+            #expect(OrderDates.rhythms(c.rules).map { .init(unit: $0.unit, every: $0.every, label: $0.label) } == c.rhythms)
+            #expect(OrderDates.days(.month, c.rules).map { .init(value: $0.value, label: $0.label) } == c.monthDays)
+            #expect(OrderDates.days(.week, c.rules).map { .init(value: $0.value, label: $0.label) } == c.weekDays)
+            for s in c.starts {
+                let range = OrderDates.range(c.rules.lead, today: s.today)
+                #expect(range.earliest == s.earliest)
+                #expect(range.latest == s.latest)
+                #expect(OrderDates.earliestFirstRun(c.rules, .month, 15, today: s.today) == s.first)
+                #expect(OrderDates.earliestFirstRun(c.rules, .month, 99, today: s.today) == s.ultimo)
+                #expect(OrderDates.earliestFirstRun(c.rules, .week, 5, today: s.today) == s.friday)
+                let fresh = Recurrence(unit: s.fresh.unit, every: s.fresh.every, executionDay: s.fresh.executionDay, firstDate: s.fresh.firstDate, lastDate: nil)
+                #expect(TransferForm.firstRhythm(c.rules, today: s.today) == fresh)
+            }
+        }
+    }
+
+    @Test func transferChecks() throws {
+        let f = try fixture("transfer", as: Transfer_.self)
+        for c in f.forms {
+            let problems = c.form.form.problems(pinRequired: c.pinRequired, rules: f.formRules, today: f.today)
+            #expect(Dictionary(uniqueKeysWithValues: problems.map { ($0.key.rawValue, $0.value) }) == c.problems, "\(c.form)")
+        }
+        for c in f.choices { #expect(c.account.choices == c.choices) }
+    }
+
+    @Test func transferNames() throws {
+        let f = try fixture("transfer", as: Transfer_.self)
+        #expect(Dictionary(uniqueKeysWithValues: ExecutionChoice.allCases.map { ($0.rawValue, $0.label) }) == f.choiceLabels)
+        #expect(Dictionary(uniqueKeysWithValues: TransferStatus.allCases.map { ($0.rawValue, $0.label) }) == f.statusLabels)
+        #expect(f.vop.count == VopResult.allCases.count)
+        for c in f.vop {
+            let result = try #require(VopResult(rawValue: c.result))
+            #expect(result.title == c.title)
+            #expect(result.needsSecondConfirm == c.second)
+        }
+        let rhythm = f.rhythms[0].recurrence
+        for c in f.names {
+            let t = Transfer.sample(execution: c.execution, instant: c.instant, action: c.action, unconfirmed: c.unconfirmed, executionDate: "2026-12-26", recurrence: rhythm)
+            #expect(t.kindLabel == c.kind, "\(c)")
+            #expect(t.outcomeTitle == c.executed, "\(c)")
+            #expect(t.executionText == c.when, "\(c)")
+        }
+    }
+
     // ---------- Groups and accounts ----------
 
     struct Date_: Decodable { let key: String; let date: String; let amount: Int?; let balance: Bool }
