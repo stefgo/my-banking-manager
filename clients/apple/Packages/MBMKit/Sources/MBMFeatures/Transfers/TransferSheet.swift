@@ -233,13 +233,13 @@ private struct TransferEditView: View {
             }
         } else {
             Section {
-                Picker("Von Konto", selection: Binding(get: { form.accountId }, set: pickSource)) {
+                Picker("Von Konto", selection: Binding(get: { form.accountId }, set: { pickSource($0) })) {
                     ForEach(sources) { Text(label($0.id, $0.name)).tag(Optional($0.id)) }
                 }
                 .disabled(sources.count < 2)
                 FieldProblem(text: problems[.account])
                 if !targets.isEmpty {
-                    Picker("An", selection: Binding(get: { form.toAccountId }, set: pickTarget)) {
+                    Picker("An", selection: Binding(get: { form.toAccountId }, set: { pickTarget($0) })) {
                         Text("Empfänger deiner Wahl").tag(Int?.none)
                         Section("Umbuchung auf") {
                             ForEach(targets) { Text(label($0.id, $0.name)).tag(Optional($0.id)) }
@@ -542,7 +542,7 @@ private struct TransferReviewView: View {
         let choices = form.change == nil ? source?.choices ?? [.now] : [form.execution]
         Section {
             if choices.count > 1 {
-                Picker("Ausführung", selection: Binding(get: { form.execution }, set: choose)) {
+                Picker("Ausführung", selection: Binding(get: { form.execution }, set: { choose($0) })) {
                     ForEach(choices, id: \.self) { Text($0.label).tag($0) }
                 }
             } else if form.change == nil || (form.scheduledRules(source?.rules) == nil && form.standingRules(source?.rules) == nil) {
