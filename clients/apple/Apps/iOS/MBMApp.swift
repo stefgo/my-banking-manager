@@ -24,7 +24,7 @@ struct MBMApp: App {
                 .task {
                     session.start()
                     #if DEBUG
-                    await pairFromEnvironment()
+                    await LaunchOptions.pair(session)
                     #endif
                 }
         }
@@ -36,18 +36,6 @@ struct MBMApp: App {
             }
         }
     }
-
-    #if DEBUG
-    /**
-     * Debug builds only: MBM_PAIR holds a pairing link (`npm run dev:apple-server` prints one), so
-     * the simulator, which has no camera, can be paired from the command line:
-     * `SIMCTL_CHILD_MBM_PAIR='mbm://pair?…' xcrun simctl launch booted local.mbm.ios`.
-     */
-    private func pairFromEnvironment() async {
-        guard let text = ProcessInfo.processInfo.environment["MBM_PAIR"], let link = PairingLink(text) else { return }
-        try? await session.pair(link)
-    }
-    #endif
 
     /** Darstellung from the profile (device class iOS); the system's until signed in. */
     private var interfaceStyle: UIUserInterfaceStyle {

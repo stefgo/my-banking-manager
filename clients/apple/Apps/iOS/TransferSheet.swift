@@ -33,10 +33,12 @@ struct TransferSheet: View {
     @State private var askPassword = false
     @State private var confirmDiscard = false
     @State private var error: String?
+    private let atCheck: Bool
 
     init(start: TransferStart) {
+        if case .new(_, atCheck: true) = start { atCheck = true } else { atCheck = false }
         switch start {
-        case let .new(form):
+        case let .new(form, _):
             _step = State(initialValue: .edit)
             _form = State(initialValue: form ?? TransferForm())
         case let .run(id):
@@ -85,10 +87,10 @@ struct TransferSheet: View {
         .interactiveDismissDisabled(step == .review || sending || (step == .edit && started))
         .errorAlert($error)
         .sheet(isPresented: $askPassword) { ConfirmPasswordSheet { Task { await send(asked: true) } } }
-        .onAppear(perform: chooseFirstAccount)
-        #if DEBUG
-        .onAppear { if ProcessInfo.processInfo.environment["MBM_TRANSFER"] == "review", step == .edit { review() } }
-        #endif
+        .onAppear {
+            chooseFirstAccount()
+            if atCheck, step == .edit { review() }
+        }
     }
 
     private var title: String {
@@ -788,18 +790,3 @@ private struct ConfirmPasswordSheet: View {
         }
     }
 }
-
-#if DEBUG
-extension TransferForm {
-    /** For looking at the check in the simulator (MBM_TRANSFER=review): the invented payee of the test server. */
-    static func debugSample(_ accounts: [TransferAccount]) -> TransferForm {
-        var form = TransferForm()
-        if let first = accounts.first { form.choose(accountId: first.id, source: first, before: nil) }
-        form.take(payee: "Erika Mustermann", iban: "DE89370400440532013000", bic: nil)
-        form.amount = "42,50"
-        form.remittance[0] = "Rechnung 4711"
-        if let choice = ProcessInfo.processInfo.environment["MBM_EXECUTION"].flatMap(ExecutionChoice.init) { form.choose(execution: choice, rules: accounts.first?.rules) }
-        return form
-    }
-}
-#endif

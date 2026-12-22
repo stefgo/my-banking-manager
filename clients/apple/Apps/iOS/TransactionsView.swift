@@ -2,17 +2,6 @@ import MBMCore
 import MBMDesign
 import SwiftUI
 
-extension View {
-    /**
-     Where the links of a tab lead: a target to its bookings, an id to that booking. Declared once, at
-     the root of the tab's stack: of several on one stack, SwiftUI uses only the one nearest the root.
-     */
-    func bookingDestinations() -> some View {
-        navigationDestination(for: BookingsTarget.self) { TransactionsView(target: $0) }
-            .navigationDestination(for: Int.self) { TransactionDetailView(id: $0) }
-    }
-}
-
 /** Bookings of a scope, newest first, a head per day with its sum (web client: Umsätze). */
 struct TransactionsView: View {
     @Environment(AppSession.self) private var session
@@ -45,7 +34,7 @@ struct TransactionsView: View {
                 ForEach(days(page.items), id: \.day) { group in
                     Section {
                         ForEach(group.items) { tx in
-                            NavigationLink(value: tx.id) { TransactionRow(tx: tx, showAccount: showsAccount) }
+                            NavigationLink(value: Destination.booking(tx.id)) { TransactionRow(tx: tx, showAccount: showsAccount) }
                                 .swipeActions(edge: .leading) {
                                     Button {
                                         Task { await mark(tx, unread: !tx.unread) }

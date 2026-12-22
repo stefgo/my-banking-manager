@@ -6,8 +6,7 @@ import UIKit
 /** The toolbar buttons of every main screen: fetch, hide amounts, menu. */
 struct MainToolbar: ToolbarContent {
     @Environment(AppSession.self) private var session
-    @Binding var showSync: Bool
-    @Binding var showDevice: Bool
+    @Environment(Router.self) private var router
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
@@ -20,7 +19,7 @@ struct MainToolbar: ToolbarContent {
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
             Button {
-                showSync = true
+                router.sheet = .sync
             } label: {
                 if session.data.runningSync {
                     ProgressView()
@@ -30,7 +29,7 @@ struct MainToolbar: ToolbarContent {
             }
             .accessibilityLabel("Abrufen")
             Button {
-                showDevice = true
+                router.sheet = .device
             } label: {
                 Image(systemName: session.connected ? "person.crop.circle" : "person.crop.circle.badge.exclamationmark")
             }

@@ -2,24 +2,6 @@ import MBMCore
 import MBMDesign
 import SwiftUI
 
-/** What the sheet of a transfer starts with. */
-enum TransferStart: Identifiable {
-    /** A new one; with a form that is filled in already. */
-    case new(TransferForm?)
-    /** One that is on its way or over. */
-    case run(Int)
-    /** The deletion of an order. */
-    case remove(OrderRef)
-
-    var id: String {
-        switch self {
-        case .new: "new"
-        case .remove: "remove"
-        case let .run(id): "run-\(id)"
-        }
-    }
-}
-
 extension TransferStatus {
     var color: Color {
         switch self {
@@ -60,66 +42,38 @@ struct TransferStatusLabel: View {
 
 /** The tab „Überweisen“: what was sent, by day, or the orders the banks hold. */
 struct TransfersView: View {
-    enum Part: Hashable { case transfers, orders }
-
     @Environment(AppSession.self) private var session
-    @Binding var start: TransferStart?
-    @State private var part = Part.transfers
+    @Environment(Router.self) private var router
     @State private var loadingMore = false
-    #if DEBUG
-    @State private var debugDetail: Int?
-    @State private var debugOrder: String?
-    #endif
 
     var body: some View {
+        @Bindable var router = router
         PageList {
-            Picker("Ansicht", selection: $part) {
-                Text("Überweisungen").tag(Part.transfers)
-                Text("Aufträge").tag(Part.orders)
+            Picker("Ansicht", selection: $router.transferList) {
+                Text("Überweisungen").tag(Router.TransferList.transfers)
+                Text("Aufträge").tag(Router.TransferList.orders)
             }
             .pickerStyle(.segmented)
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
-            switch part {
+            switch router.transferList {
             case .transfers: history
-            case .orders: OrderSections(start: $start)
+            case .orders: OrderSections()
             }
         }
         .navigationTitle("Überweisen")
         .refreshable { await session.data.refresh() }
-        #if DEBUG
-        // Debug builds only, for looking at the simulator from the command line: MBM_TRANSFER opens the
-        // form (edit), the check (review) or the details of the transfer with that ID; MBM_ORDER shows the
-        // orders (list), the details of one (standing:1), or the form that changes or deletes the first
-        // one (change, remove)
-        .navigationDestination(item: $debugDetail) { TransferDetailView(id: $0, start: $start) }
-        .navigationDestination(item: $debugOrder) { OrderDetailView(id: $0, start: $start) }
-        .onAppear {
-            let environment = ProcessInfo.processInfo.environment
-            if let what = environment["MBM_ORDER"], start == nil {
-                part = .orders
-                switch what {
-                case "list": break
-                case "change": if let first = session.data.orders.first { start = .new(TransferForm(changing: first.ref)) }
-                case "remove": if let first = session.data.orders.first { start = .remove(first.ref) }
-                default: debugOrder = what
-                }
-            }
-            guard start == nil, let what = environment["MBM_TRANSFER"] else { return }
-            if let id = Int(what) { debugDetail = id } else if environment["MBM_ORDER"] == nil { start = .new(what == "edit" ? nil : .debugSample(session.data.transferAccounts)) }
-        }
-        #endif
     }
 
     @ViewBuilder private var history: some View {
         if !session.data.transferAccounts.isEmpty {
             Section {
                 if let running = session.data.runningTransfer {
-                    Button { start = .run(running.id) } label: {
+                    Button { router.start(.run(running.id)) } label: {
                         Label("Laufende Überweisung", systemImage: "hand.raised.fill")
                     }
                 }
-                Button { start = .new(nil) } label: {
+                Button { router.start(.new(nil)) } label: {
                     Label("Neue Überweisung", systemImage: "paperplane")
                 }
             }
@@ -130,7 +84,7 @@ struct TransfersView: View {
         ForEach(days, id: \.day) { group in
             Section(Day.title(group.day)) {
                 ForEach(group.items) { t in
-                    NavigationLink { TransferDetailView(id: t.id, start: $start) } label: { row(t) }
+                    NavigationLink(value: Destination.transfer(t.id)) { row(t) }
                 }
             }
         }
@@ -196,8 +150,8 @@ struct TransfersView: View {
 /** A sent transfer with everything the server knows of it. */
 struct TransferDetailView: View {
     @Environment(AppSession.self) private var session
+    @Environment(Router.self) private var router
     let id: Int
-    @Binding var start: TransferStart?
 
     var body: some View {
         PageList {
@@ -212,7 +166,7 @@ struct TransferDetailView: View {
                     .padding(.vertical, 4)
                 }
                 if t.mine, t.isRunning {
-                    Section { Button("Weiter zur Überweisung", systemImage: "hand.raised.fill") { start = .run(t.id) } }
+                    Section { Button("Weiter zur Überweisung", systemImage: "hand.raised.fill") { router.start(.run(t.id)) } }
                 }
                 Section {
                     if !t.remittance.isEmpty { LabeledContent("Verwendungszweck", value: t.remittance) }
@@ -233,7 +187,7 @@ struct TransferDetailView: View {
                 Section {
                     LabeledContent("Gestartet", value: "\(Timestamp.format(t.createdAt)) von \(t.createdByName)")
                     if let finished = t.finishedAt { LabeledContent("Abgeschlossen", value: Timestamp.format(finished)) }
-                    if let booking = t.transactionId { NavigationLink("Buchung zeigen") { TransactionDetailView(id: booking) } }
+                    if let booking = t.transactionId { NavigationLink("Buchung zeigen", value: Destination.booking(booking)) }
                 }
                 if t.action.known != .delete, !t.isRunning, !session.data.transferAccounts.isEmpty {
                     Section {
@@ -243,7 +197,7 @@ struct TransferDetailView: View {
                             form.change = nil
                             let choices = session.data.transferAccounts.first { $0.id == form.accountId }?.choices ?? []
                             if form.execution != .instant, choices.contains(.now) { form.execution = .now }
-                            start = .new(form)
+                            router.start(.new(form))
                         }
                     } footer: {
                         Text("Öffnet eine neue Überweisung mit denselben Angaben.")

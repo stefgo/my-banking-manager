@@ -5,7 +5,7 @@ import SwiftUI
 /** Standing orders and scheduled transfers as last fetched, by account; the bank is the source. */
 struct OrderSections: View {
     @Environment(AppSession.self) private var session
-    @Binding var start: TransferStart?
+    @Environment(Router.self) private var router
     @State private var error: String?
 
     private var accounts: [OrderAccount] { session.data.orderAccounts }
@@ -13,7 +13,7 @@ struct OrderSections: View {
     var body: some View {
         Section {
             if let form = newOrder {
-                Button("Neuer Auftrag", systemImage: "calendar.badge.plus") { start = .new(form) }
+                Button("Neuer Auftrag", systemImage: "calendar.badge.plus") { router.start(.new(form)) }
             }
             if !accounts.isEmpty {
                 Button {
@@ -43,7 +43,7 @@ struct OrderSections: View {
         ForEach(groups, id: \.account) { group in
             Section(session.data.account(group.account)?.name ?? "Konto") {
                 ForEach(group.orders) { order in
-                    NavigationLink { OrderDetailView(id: order.id, start: $start) } label: { OrderRow(order: order) }
+                    NavigationLink(value: Destination.order(order.id)) { OrderRow(order: order) }
                 }
             }
         }
@@ -118,8 +118,8 @@ private struct OrderRow: View {
 /** An order with its next runs, and changing or deleting it where the bank allows. */
 struct OrderDetailView: View {
     @Environment(AppSession.self) private var session
+    @Environment(Router.self) private var router
     let id: String
-    @Binding var start: TransferStart?
 
     var body: some View {
         PageList {
@@ -159,9 +159,9 @@ struct OrderDetailView: View {
                 let may = order.writes(session.data.orderAccount(order.accountId))
                 if may.change || may.remove {
                     Section {
-                        if may.change { Button("Ändern", systemImage: "pencil") { start = .new(TransferForm(changing: order.ref)) } }
+                        if may.change { Button("Ändern", systemImage: "pencil") { router.start(.new(TransferForm(changing: order.ref))) } }
                         if may.remove {
-                            Button("Löschen …", systemImage: "trash", role: .destructive) { start = .remove(order.ref) }.foregroundStyle(Palette.negative)
+                            Button("Löschen …", systemImage: "trash", role: .destructive) { router.start(.remove(order.ref)) }.foregroundStyle(Palette.negative)
                         }
                     }
                 }

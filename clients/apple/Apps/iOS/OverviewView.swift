@@ -26,7 +26,6 @@ struct OverviewView: View {
         }
         .pageBackground()
         .navigationTitle("Übersicht")
-        .bookingDestinations()
         .refreshable { await session.data.refresh() }
     }
 
@@ -123,7 +122,7 @@ private struct BookingsLink<Content: View>: View {
 
     var body: some View {
         if let target {
-            NavigationLink(value: target) {
+            NavigationLink(value: Destination.bookings(target)) {
                 // The gaps between texts take the tap as well
                 content().contentShape(Rectangle())
             }
@@ -268,7 +267,7 @@ private struct RecentCard: View {
                 Text("Keine Umsätze").foregroundStyle(.secondary)
             }
             ForEach(items) { tx in
-                NavigationLink(value: tx.id) { TransactionRow(tx: tx) }
+                NavigationLink(value: Destination.booking(tx.id)) { TransactionRow(tx: tx) }
                     .buttonStyle(.plain)
             }
         }

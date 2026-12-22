@@ -9,10 +9,6 @@ import SwiftUI
  */
 struct AccountsView: View {
     @Environment(AppSession.self) private var session
-    #if DEBUG
-    @State private var launchScope: AccountScope?
-    @State private var launched = false
-    #endif
 
     var body: some View {
         PageList {
@@ -29,17 +25,6 @@ struct AccountsView: View {
             }
         }
         .navigationTitle("Konten")
-        .bookingDestinations()
-        #if DEBUG
-        // Debug builds only: MBM_ACCOUNT (an account id) opens that account's bookings once at
-        // launch, for the screenshots in the docs
-        .navigationDestination(item: $launchScope) { TransactionsView(target: BookingsTarget(scope: $0)) }
-        .onAppear {
-            guard !launched else { return }
-            launched = true
-            if let id = ProcessInfo.processInfo.environment["MBM_ACCOUNT"].flatMap({ Int($0) }) { launchScope = .account(id) }
-        }
-        #endif
         .refreshable { await session.data.refresh() }
     }
 }
@@ -64,7 +49,7 @@ private struct GroupHeader: View {
     let path: [String]
 
     var body: some View {
-        NavigationLink(value: BookingsTarget(scope: .group(group.id))) {
+        NavigationLink(value: Destination.bookings(BookingsTarget(scope: .group(group.id)))) {
             VStack(alignment: .leading, spacing: 2) {
                 if path.count > 1 {
                     Text(path.dropLast().joined(separator: " › "))
@@ -92,7 +77,7 @@ private struct AccountRow: View {
     let account: Account
 
     var body: some View {
-        NavigationLink(value: BookingsTarget(scope: .account(account.id))) {
+        NavigationLink(value: Destination.bookings(BookingsTarget(scope: .account(account.id)))) {
             TreeRow(
                 icon: account.icon,
                 color: account.color,
