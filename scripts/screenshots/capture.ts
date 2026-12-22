@@ -547,6 +547,20 @@ async function mockApi(page: Page, ctx: { theme: Theme; state: ServerState }): P
 
 // ---------- Capture ----------
 
+/**
+ * Reports every style or script the Content-Security-Policy blocks (serve.ts sends the server's). Chromium
+ * also logs each as a console error; this names the directive and what was blocked.
+ */
+async function reportPolicyViolations(page: Page): Promise<void> {
+    await page.exposeFunction("__mbmPolicyViolation", (text: string) => problems.push(`Content-Security-Policy: ${text}`));
+    await page.addInitScript(() => {
+        document.addEventListener("securitypolicyviolation", (e) => {
+            const report = (window as unknown as { __mbmPolicyViolation: (t: string) => void }).__mbmPolicyViolation;
+            report(`${e.effectiveDirective} blocked ${e.blockedURI || "inline"} ${e.sample ? `(${e.sample})` : ""} on ${location.pathname}`);
+        });
+    });
+}
+
 function reportPageErrors(page: Page): void {
     page.on("pageerror", (err) => problems.push(`page error: ${err.message}`));
     page.on("console", (msg) => {
@@ -602,6 +616,7 @@ async function capture(browser: Browser, origin: string, shot: Shot, theme: Them
     }
     const page = await context.newPage();
     reportPageErrors(page);
+    await reportPolicyViolations(page);
     await page.clock.setFixedTime(fx.FIXED_NOW);
     await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
     await mockApi(page, { theme, state: shot.state ?? "ready" });
@@ -622,6 +637,37 @@ async function capture(browser: Browser, origin: string, shot: Shot, theme: Them
     await context.close();
 }
 
+/**
+ * Opens what inserts `<style>` elements of its own, under the server's Content-Security-Policy: a menu
+ * and a dialog (react-remove-scroll), the popover inside it and a select list (Radix Select). Each needs
+ * the nonce of the page (clients/web/src/lib/nonce.ts); a blocked one is a problem of the run. Takes no
+ * picture.
+ */
+async function policyTour(browser: Browser, origin: string): Promise<void> {
+    const context = await browser.newContext({ viewport: { width: WIDTH, height: START_HEIGHT }, locale: "de-DE", timezoneId: fx.TIMEZONE, reducedMotion: "reduce" });
+    const page = await context.newPage();
+    reportPageErrors(page);
+    await reportPolicyViolations(page);
+    await page.clock.setFixedTime(fx.FIXED_NOW);
+    await mockApi(page, { theme: "dark", state: "ready" });
+    await page.goto(`${origin}/`);
+    await settle(page);
+    await page.getByRole("button", { name: "Karte einstellen" }).first().click();
+    await page.getByRole("menuitem", { name: "Einstellen …" }).click();
+    await page.getByLabel("Konten", { exact: true }).click();
+    await page.waitForTimeout(300);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.goto(`${origin}/settings?tab=activity`);
+    await settle(page);
+    await page.getByRole("combobox").first().click();
+    await page.getByRole("listbox").waitFor();
+    const styled = await page.evaluate(() => document.querySelectorAll("style[nonce]").length);
+    if (styled === 0) problems.push("Content-Security-Policy: the select list inserted no style with the nonce");
+    console.log(`  ✓ styles under the Content-Security-Policy (${styled} with the nonce)`);
+    await context.close();
+}
+
 async function main(): Promise<void> {
     if (!process.argv.includes("--no-build")) {
         console.log("Building the web client …");
@@ -637,6 +683,7 @@ async function main(): Promise<void> {
     const site = await serve(WEB_ROOT, PORT);
     const browser = await chromium.launch();
     try {
+        if (only.length === 0) await policyTour(browser, site.origin);
         for (const phone of [false, true]) {
             for (const shot of SHOTS.filter((s) => !!s.phone === phone && (only.length === 0 || only.includes(s.name)))) {
                 for (const theme of shot.themes ?? (["light", "dark"] as Theme[])) await capture(browser, site.origin, shot, theme);

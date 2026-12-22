@@ -1,5 +1,6 @@
 import { Select as RSelect } from "radix-ui";
 import { Check, ChevronDown } from "lucide-react";
+import { cspNonce } from "../lib/nonce";
 import { Ic } from "./icons";
 
 export interface SelectOption<T extends string> {
@@ -50,7 +51,7 @@ export function Select<T extends string>({
             </RSelect.Trigger>
             <RSelect.Portal>
                 <RSelect.Content className="menu-content select-content" position="popper" side="bottom" align="start" sideOffset={6} collisionPadding={12}>
-                    <RSelect.Viewport>
+                    <RSelect.Viewport nonce={cspNonce()}>
                         {options.map((e, i) =>
                             "group" in e ? (
                                 <RSelect.Group key={`group:${e.group}`}>

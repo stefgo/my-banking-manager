@@ -34,6 +34,13 @@ export const StatusResponse = z.object({
     passkeys: z.boolean(),
     /** Password, TOTP and recovery key are allowed for this connection (passwordNetworks). */
     passwordAllowed: z.boolean(),
+    /**
+     * Visible without sign-in on purpose (plans/gesamtanalyse-massnahmen.md, P9b): the web client is
+     * delivered without sign-in as well, and its build (`webBuild`, the files) can be matched against the
+     * public images, so leaving the version out would hide nothing. What keeps it from strangers is not
+     * delivering MBM to them at all: home network, VPN or a sign-in at the proxy (docs/sicherheit.md).
+     * The apps read it here before sign-in.
+     */
     version: z.string(),
     /** Build of the web client the server delivers (null without one); a window with another reloads. */
     webBuild: z.string().nullable(),

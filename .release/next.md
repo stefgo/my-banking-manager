@@ -78,6 +78,11 @@ Nothing inside an HTML comment is published.
 
 ### Geändert
 
+- **Strengere Sicherheitsrichtlinie im Browser:** Der Web-Client lässt keine eingeschleusten Styles mehr zu,
+  nur noch eigene. Jede Auslieferung der Seite bekommt dafür ein eigenes Zufallsmerkmal (Nonce), mit dem
+  Dialoge, Menüs und Auswahllisten ihre Styles einfügen. Die Seite selbst speichert der Browser nicht mehr
+  zwischen.
+
 - **Anmeldung: Grenzen auch je Adresse:** Wer von einer Adresse aus einen Namen nach dem anderen
   ausprobiert, wartet nach 20 Fehlversuchen, gleich mit welchen Namen. Von einer Adresse prüft MBM
   höchstens zwei Passwörter gleichzeitig, insgesamt höchstens acht; weitere Versuche lehnt es sofort

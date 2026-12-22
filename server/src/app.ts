@@ -21,7 +21,7 @@ import { registerOriginCheck } from "./http/origin.js";
 import { NetworkPolicy } from "./http/network.js";
 import { WebAuthn } from "./crypto/webauthn.js";
 import { Reauth } from "./http/reauth.js";
-import { loadWebClient } from "./http/webclient.js";
+import { contentSecurityPolicy, loadWebClient, newNonce } from "./http/webclient.js";
 import { allowsLargeBody, BODY_LIMIT, SESSION_COOKIE, sessionOf, type AppContext } from "./http/route.js";
 import { registerBankRoutes } from "./routes/bank.js";
 import { registerDataRoutes } from "./routes/data.js";
@@ -112,17 +112,15 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
     // Requests of other pages in a signed-in browser (same site, other origin) go no further
     registerOriginCheck(app, config.allowedOrigins);
 
-    // Security headers for the API and the web client. No resource from other origins.
+    // Security headers for the API and the web client.
     app.addHook("onSend", async (request, reply, payload) => {
         // API answers hold bank data: the browser must not keep them in its cache
         if (request.url.startsWith("/api/")) reply.header("Cache-Control", "no-store");
         reply.header("X-Content-Type-Options", "nosniff");
         reply.header("Referrer-Policy", "no-referrer");
         reply.header("X-Frame-Options", "DENY");
-        reply.header(
-            "Content-Security-Policy",
-            "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
-        );
+        // index.html sets its own, with the nonce of this delivery; everything else allows no inserted style
+        if (!reply.hasHeader("Content-Security-Policy")) reply.header("Content-Security-Policy", contentSecurityPolicy());
         return payload;
     });
 
@@ -173,7 +171,13 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
         await app.register(fastifyStatic, { root: config.webRoot, wildcard: false, index: false, globIgnore: ["index.html"] });
         app.setNotFoundHandler((request, reply) => {
             if (request.method !== "GET" && request.method !== "HEAD") return reply.status(404).send({ error: "not_found", message: "Nicht gefunden." });
-            return reply.header("Cache-Control", "no-cache").type("text/html; charset=utf-8").send(web.html);
+            // A new nonce each time, so never a stored page: it would meet the policy of another delivery
+            const nonce = newNonce();
+            return reply
+                .header("Cache-Control", "no-store")
+                .header("Content-Security-Policy", contentSecurityPolicy(nonce))
+                .type("text/html; charset=utf-8")
+                .send(web.page(nonce));
         });
     }
 

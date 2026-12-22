@@ -1828,7 +1828,7 @@ describe("web client", () => {
         for (const url of ["/", "/index.html", "/transactions"]) {
             const page = await t.app.inject({ url });
             expect(page.statusCode).toBe(200);
-            expect(page.headers["cache-control"]).toBe("no-cache");
+            expect(page.headers["cache-control"]).toBe("no-store");
             expect(page.body).toContain(`<meta name="mbm-build" content="${build}" />`);
         }
         expect((await t.app.inject({ url: "/assets/index-a.js" })).body).toBe("console.log(1)");
@@ -1837,6 +1837,34 @@ describe("web client", () => {
         writeFileSync(path.join(webRoot, "index.html"), html("index-b.js"));
         expect(loadWebClient(webRoot)?.build).not.toBe(build);
         expect(loadWebClient(path.join(webRoot, "none"))).toBeNull();
+        rmSync(webRoot, { recursive: true, force: true });
+    });
+
+    it("gives each delivery of the page its own nonce for styles, and other answers none", async () => {
+        const webRoot = mkdtempSync(path.join(tmpdir(), "mbm-web-"));
+        mkdirSync(path.join(webRoot, "assets"));
+        writeFileSync(path.join(webRoot, "index.html"), "<!doctype html><html><head><title>MBM</title></head><body></body></html>");
+        writeFileSync(path.join(webRoot, "assets", "app.css"), "body{}");
+        await t.close();
+        t = await createTestApp({ webRoot });
+
+        const nonces = [];
+        for (const url of ["/", "/settings"]) {
+            const page = await t.app.inject({ url });
+            const policy = page.headers["content-security-policy"] as string;
+            const inHeader = /style-src 'self' 'nonce-([A-Za-z0-9+/=]+)';/.exec(policy)?.[1];
+            const inPage = /<meta property="csp-nonce" nonce="([^"]+)" \/>/.exec(page.body)?.[1];
+            expect(inHeader).toMatch(/^[A-Za-z0-9+/]{22}==$/);
+            expect(inPage).toBe(inHeader);
+            expect(policy).not.toContain("unsafe-inline");
+            nonces.push(inHeader);
+        }
+        expect(nonces[0]).not.toBe(nonces[1]);
+        for (const url of ["/api/status", "/assets/app.css", "/api/none"]) {
+            const policy = (await t.app.inject({ url })).headers["content-security-policy"] as string;
+            expect(policy).toContain("style-src 'self';");
+            expect(policy).not.toContain("nonce-");
+        }
         rmSync(webRoot, { recursive: true, force: true });
     });
 
