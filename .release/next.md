@@ -63,6 +63,11 @@ Nothing inside an HTML comment is published.
 
 ### Geändert
 
+- **Anmeldung: Grenzen auch je Adresse:** Wer von einer Adresse aus einen Namen nach dem anderen
+  ausprobiert, wartet nach 20 Fehlversuchen, gleich mit welchen Namen. Von einer Adresse prüft MBM
+  höchstens zwei Passwörter gleichzeitig, insgesamt höchstens acht; weitere Versuche lehnt es sofort
+  ab. So kann niemand mit vielen Versuchen die Anmeldung der anderen aufhalten. Hinter einem Reverse
+  Proxy gehört dafür `MBM_TRUST_PROXY` gesetzt, sonst teilen sich alle die Adresse des Proxys.
 - **Übersicht: leisere Überschriften:** Die Überschriften der Karten sind kleiner und grau, im Web-Client
   wie in der iPhone-App. So hebt sich der Inhalt der Karte deutlicher davon ab.
 - **Überweisung: Schritte bleiben stehen:** Passt der Überweisungsdialog nicht ganz auf den Bildschirm,

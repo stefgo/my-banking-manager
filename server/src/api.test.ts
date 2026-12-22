@@ -10,6 +10,8 @@ import { requireUser } from "./services/users.js";
 import { confirmCode, createTestApp, nextCode, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 import { RECORD_OF } from "./testing/bookings.js";
 import { insertReturnLink } from "./services/linkstore.js";
+import { WrongSecretError } from "./crypto/keystore.js";
+import { MAX_ADDRESS_FAILURES } from "./http/throttle.js";
 
 let t: TestApp;
 
@@ -1723,6 +1725,42 @@ describe("races, limits and headers", () => {
             codes.push(res.statusCode);
         }
         expect(codes).toEqual([401, 401, 401, 401, 401, 429]);
+    });
+
+    it("makes an address wait that tries one new name after another", async () => {
+        await setUpSignedIn(t);
+        const login = (name: string, remoteAddress: string) =>
+            t.app.inject({ method: "POST", url: "/api/auth/login", payload: { name, password: "falsch-falsch-falsch" }, remoteAddress });
+        const codes: number[] = [];
+        for (let i = 0; i < MAX_ADDRESS_FAILURES; i++) codes.push((await login(`name-${i}`, "203.0.113.7")).statusCode);
+        expect(codes.every((c) => c === 401)).toBe(true);
+        expect((await login("yet-another-name", "203.0.113.7")).statusCode).toBe(429);
+        expect((await login("yet-another-name", "198.51.100.4")).statusCode).toBe(401);
+    });
+
+    it("lets an address derive only two keys at a time, so new names cannot hold up everybody else", async () => {
+        await setUpSignedIn(t);
+        let finish!: () => void;
+        const held = new Promise<void>((resolve) => (finish = resolve));
+        const attempt = vi.spyOn(t.vault, "attempt").mockImplementation(async () => {
+            await held;
+            throw new WrongSecretError();
+        });
+        const login = (name: string, remoteAddress: string) =>
+            t.app.inject({ method: "POST", url: "/api/auth/login", payload: { name, password: "falsch-falsch-falsch" }, remoteAddress });
+        const tries = Array.from({ length: 5 }, (_, i) => login(`name-${i}`, "203.0.113.9"));
+        const settled: number[] = [];
+        for (const p of tries) void p.then((r) => settled.push(r.statusCode));
+        // Three are refused at once, without deriving a key
+        await vi.waitFor(() => expect(settled).toEqual([429, 429, 429]));
+        expect(attempt).toHaveBeenCalledTimes(2);
+        // Another address still gets its turn
+        const other = login("name-x", "198.51.100.4");
+        await vi.waitFor(() => expect(attempt).toHaveBeenCalledTimes(3));
+        finish();
+        expect((await Promise.all(tries)).map((r) => r.statusCode).sort()).toEqual([401, 401, 429, 429, 429]);
+        expect((await other).statusCode).toBe(401);
+        attempt.mockRestore();
     });
 
     it("reads trustProxy from the environment: off, on or a list of addresses", () => {
