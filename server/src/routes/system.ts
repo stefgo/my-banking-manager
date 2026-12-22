@@ -484,22 +484,30 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         timeout: PASSKEY_TIMEOUT_MS,
     }));
 
-    handle(app, ctx, routes.confirmTotp, ({ db, fields, body, request, reply }) => {
+    handle(app, ctx, routes.confirmTotp, async ({ body, request, reply }) => {
         network.requirePasswordAllowed(request);
         const pending = pendingTotp.get(body.setupToken);
         // A change started in a session is no way to sign in
         if (!pending || pending.expires < Date.now() || pending.deviceId !== null) throw new AppError("unauthorized", "setup_expired", "Die Einrichtung ist abgelaufen. Bitte noch einmal anmelden.");
         const step = verifyTotp(pending.secret, body.code, null);
         if (step === null) throw new AppError("unauthorized", "wrong_code", "Der Code stimmt nicht. Stimmt die Uhrzeit auf dem Telefon?");
+        // The phone is lost, and a passkey may be on it. The slots go first: they must not open the database
+        // again. Meanwhile the set-up may have ended (used, or a new password).
+        if (pending.replaces) {
+            await vault.removeUserPasskeys(pending.userId);
+            if (pendingTotp.get(body.setupToken) !== pending) throw new AppError("unauthorized", "setup_expired", "Die Einrichtung ist abgelaufen. Bitte noch einmal anmelden.");
+        }
         pendingTotp.delete(body.setupToken);
-        setTotp(db, pending.userId, fields.seal(pending.secret), step);
+        const db = vault.database;
+        setTotp(db, pending.userId, vault.fields.seal(pending.secret), step);
         const user = requireUser(db, pending.userId);
         setTotpStep(db, user.id, step);
         const who = { userId: user.id, userName: user.name, deviceId: null };
         if (pending.replaces) {
+            deleteUserPasskeys(db, user.id);
             for (const id of revokeUserDevices(db, user.id)) events.signOutDevice(id);
             logActivity(db, who, "totp_changed", null, "mit Wiederherstellungsschlüssel");
-            events.changed("users");
+            events.changed("users", "passkeys");
         } else {
             logActivity(db, who, "totp_set_up");
         }

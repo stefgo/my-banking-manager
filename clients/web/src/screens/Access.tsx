@@ -193,7 +193,7 @@ export function SetupScreen() {
 type Lost = "phone" | "password" | "both";
 
 const LOST_OPTIONS: { id: Lost; label: string; text: string }[] = [
-    { id: "phone", label: "Telefon", text: "Mit Passwort und Wiederherstellungsschlüssel richtest du eine neue Authenticator-App ein. Deine Bankzugänge bleiben erhalten." },
+    { id: "phone", label: "Telefon", text: "Mit Passwort und Wiederherstellungsschlüssel richtest du eine neue Authenticator-App ein. Deine Bankzugänge bleiben erhalten, deine Passkeys entfernt MBM: Einer könnte auf dem Telefon sein." },
     { id: "password", label: "Passwort", text: "Der Schlüssel setzt ein neues Passwort, danach meldest du dich mit dem Code aus der App an. Anmeldename und PIN deiner Bank gibst du neu ein." },
     { id: "both", label: "Beides", text: "Der Schlüssel setzt ein neues Passwort, danach richtest du eine neue Authenticator-App ein. Anmeldename und PIN deiner Bank gibst du neu ein." },
 ];

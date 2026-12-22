@@ -136,3 +136,6 @@ Nothing inside an HTML comment is published.
 - **Zurückgesetztes Passwort:** Wer mit dem alten Passwort schon begonnen hatte, eine Authenticator-App
   einzurichten, konnte das danach noch abschließen und sich anmelden. Eine begonnene Einrichtung endet jetzt mit
   einem neuen Passwort, einem zurückgesetzten Authenticator und beim Sperren des Servers.
+- **Telefon verloren: Passkeys gehen mit:** Richtest du nach **Zugang wiederherstellen → Telefon** eine neue
+  Authenticator-App ein, entfernt MBM deine Passkeys. Bisher blieb auch der auf dem verlorenen Telefon gültig.
+  Du legst sie unter **Einstellungen → Profil** neu an.
