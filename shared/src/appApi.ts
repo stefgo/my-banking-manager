@@ -1,5 +1,5 @@
 /**
- * Level of the part of the server API the apps use (plans/app-kompatibilitaet.md). An app is built
+ * Level of the part of the server API the apps use. An app is built
  * for one level, taken from the contract (`info.x-mbm-app-api` in contracts/server-api.yaml); the
  * server sends its own in `GET /api/status`.
  *

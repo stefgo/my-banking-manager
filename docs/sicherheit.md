@@ -68,7 +68,10 @@ Wichtigste in Kürze; alle Einzelheiten stehen unter [Technische Details](operat
   und Wiederherstellen mit Passwort, Code oder Wiederherstellungsschlüssel nur aus den genannten
   Netzen, etwa dem Heimnetz und dem VPN. Von außerhalb geht die Anmeldung dann nur mit Passkey;
   Geräte-Tokens gelten weiter. Wer das Passwort kennt, kommt von außen also nicht hinein.
-- Nach fünf Fehlversuchen wartet die Anmeldung, jedes Mal doppelt so lange.
+- Nach fünf Fehlversuchen mit demselben Namen wartet die Anmeldung, jedes Mal doppelt so lange. Wer von
+  einer Adresse aus einen Namen nach dem anderen ausprobiert, wartet nach 20 Fehlversuchen, gleich mit
+  welchen Namen. Hinter einem Reverse Proxy braucht MBM dafür
+  [`trustProxy`](konfiguration.md#hinter-dem-reverse-proxy), sonst teilen sich alle die Adresse des Proxys.
 - **Folgenreiche Schritte** bestätigst du jedes Mal selbst: Benutzer anlegen oder entfernen, das
   Passwort eines anderen zurücksetzen und Geräte-Tokens erzeugen mit einem Code aus der
   Authenticator-App; den Authenticator eines anderen zurücksetzen mit deinem Passwort. Statt Code
@@ -126,5 +129,14 @@ kommst du nach dem Ende deiner Sitzung nicht mehr hinein.
 - MBM gehört **ins Heimnetz hinter einen Reverse Proxy mit HTTPS**, nicht offen ins Internet.
 - Das Sitzungscookie ist HttpOnly und `SameSite=Strict`, über HTTPS mit `Secure`.
 - Ändernde Anfragen von fremden Seiten (auch anderen Subdomains) lehnt der Server ab.
+- Der Browser führt nur Skripte und Styles aus, die von MBM selbst kommen
+  (Content-Security-Policy). Eingeschleuste blockiert er.
 - Der FinTS-Konnektor hat **keinen Netzwerk-Port**.
+- Alle Container laufen ohne Linux-Capabilities und mit nur lesbarem Dateisystem.
+
+**Version und Build von MBM sieht jeder, der die Seite erreicht**, auch ohne Anmeldung. Verbergen ließe
+sich das nicht: Den Web-Client liefert der Server schon vor der Anmeldung aus, und seine Dateien lassen
+sich mit den öffentlichen Images vergleichen. Schütze MBM deshalb davor, dass Fremde es überhaupt
+erreichen: Betreibe es nur im Heimnetz, öffne es unterwegs über ein VPN oder setze eine Anmeldung am
+Reverse Proxy davor. Die iPhone-App kennt eine solche Anmeldung am Proxy nicht, für sie passt das VPN.
 

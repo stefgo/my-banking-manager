@@ -1,5 +1,5 @@
 // Signing in at the VW Bank: user name and password, then an approval in the bank's app, then the
-// session opens (plans/vwbank-konnektor.md, Schritt 0 and D4). Every fetch signs in anew; nothing of
+// session opens. Every fetch signs in anew; nothing of
 // the session outlives it. After a refused login or approval nothing is retried on its own.
 
 import { VwBankError, type AllowedCall, type BankHttp, type BankResponse } from "./http.js";

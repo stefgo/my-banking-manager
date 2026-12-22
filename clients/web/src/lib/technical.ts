@@ -10,7 +10,7 @@ export function storedValue(value: string | number | null): { text: string; empt
     return { text: String(value), empty: false };
 }
 
-/** Names of the formats raw comes in (plans/rohdaten-umsaetze.md). */
+/** Names of the formats raw comes in. */
 const RAW_FORMATS: Record<string, string> = {
     enablebanking: "PSD2 (Enable Banking)",
     vwbank: "VW Bank (Online-Banking)",

@@ -1,4 +1,4 @@
-// Payments the bank reported as rejected or cancelled (plans/paypal-abgelehnte-zahlungen.md): kept
+// Payments the bank reported as rejected or cancelled: kept
 // as booked with the mark, nothing set. On a FinTS account here: the mark knows no bank (G1).
 
 import { ConnectorTransaction, type Transaction } from "@mbm/shared";

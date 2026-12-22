@@ -48,6 +48,8 @@ export const routes = {
     lock: r({ method: "POST", path: "/api/lock", summary: "Lock the database until a user enters their password", tag: "System", access: "user", response: Ok }),
     newRecoveryKey: r({ method: "POST", path: "/api/system/recovery-key", summary: "Replace the recovery key of the installation; confirmed with the signed-in user's password and TOTP code, or a passkey", tag: "System", access: "user", body: S.NewRecoveryKeyRequest, response: S.RecoveryKeyResponse }),
     connection: r({ method: "GET", path: "/api/system/connection", summary: "How the server sees this connection: address and whether password and TOTP are allowed from it (passwordNetworks)", tag: "System", access: "user", response: S.Connection }),
+    backups: r({ method: "GET", path: "/api/system/backups", summary: "The backups of key store and database below <dataDir>/backups/, and how often they are made", tag: "System", access: "user", response: S.BackupsResponse }),
+    createBackup: r({ method: "POST", path: "/api/system/backups", summary: "Back up key store and database now, encrypted, into <dataDir>/backups/; the oldest beyond backupKeep go. Nothing is sent to the client", tag: "System", access: "user", response: S.BackupsResponse }),
     versions: r({ method: "GET", path: "/api/system/versions", summary: "Versions of server, web client, connectors, runtime and database schema", tag: "System", access: "user", response: S.VersionsResponse }),
     activity: r({ method: "GET", path: "/api/activity", summary: "Activity log, newest first; with kind and ref only the entries that name that record", tag: "System", access: "user", query: S.ActivityQuery, response: List(S.ActivityEntry) }),
     activityRefs: r({ method: "GET", path: "/api/activity/:id/refs", summary: "All records an entry of the activity log names, with their changes", tag: "System", access: "user", params: IdParam, response: List(S.ActivityRef) }),
@@ -129,7 +131,7 @@ export const routes = {
     releasePaid: r({ method: "DELETE", path: "/api/transactions/:id/paid", summary: "Take the payment away from the counter booking that paid it, from either side; the search never gives it one again", tag: "Transactions", access: "user", params: IdParam, response: Ok }),
     deleteCounterBooking: r({ method: "DELETE", path: "/api/transactions/:id/counter", summary: "Separate a booking from its counter booking, or delete the counter booking", tag: "Transactions", access: "user", params: IdParam, query: B.DeleteCounterQuery, response: Ok }),
 
-    // ---------- Origin of payments (plans/herkunft-zuordner.md) ----------
+    // ---------- Origin of payments ----------
     fundingSummary: r({ method: "GET", path: "/api/funding", summary: "Accounts with decisions of the matcher: new, changed, open, stale ones and credits without a repayment", tag: "Funding", access: "user", response: F.FundingSummary }),
     funding: r({ method: "GET", path: "/api/accounts/:id/funding", summary: "What the matcher decided for an account, with why, and the repayments without a purchase", tag: "Funding", access: "user", params: IdParam, response: F.FundingOverview }),
     confirmFunding: r({ method: "POST", path: "/api/funding/confirm", summary: "Confirm decisions of the matcher: no longer new or changed, for every user; who confirmed and when is kept", tag: "Funding", access: "user", body: F.FundingConfirmRequest, response: F.FundingConfirmResponse }),

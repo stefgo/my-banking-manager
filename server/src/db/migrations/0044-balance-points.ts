@@ -1,7 +1,7 @@
 import type { Migration } from "./index.js";
 import { keepSequence, sequence } from "./rebuild.js";
 
-// Step 6 of plans/datenbank-neuordnung.md: the bank's balance as points in time, no stored opening
+// The bank's balance as points in time, no stored opening
 // balance for bank accounts.
 // - balance_points: the booked balance the bank sent, one per account and day (the bank's reference
 //   day, else the day of the fetch), with pending, available and credit line where sent. The newest
@@ -15,7 +15,7 @@ import { keepSequence, sequence } from "./rebuild.js";
 // of the same fetch in the history, else the UTC day of the fetch). Offline accounts and
 // bank accounts without a balance keep their balance. That of a bank account with one follows the
 // rule from now on; it differs only where a deleted pending booking or a fetch without a balance left
-// the stored opening balance behind (plans/datenbank-neuordnung.md, Feinplan Schritt 6, D2).
+// the stored opening balance behind.
 export const balancePoints: Migration = {
     name: "0044-balance-points",
     foreignKeysOff: true,

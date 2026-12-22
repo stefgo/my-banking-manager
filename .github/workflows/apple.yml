@@ -1,7 +1,6 @@
 name: Check Apple Client
 
-# MBMCore's tests against a test server, and a build of the iOS app, on a macOS runner
-# (plans/app-kompatibilitaet.md, step 5).
+# MBMCore's tests against a test server, and a build of the iOS app, on a macOS runner.
 #
 # Separate from ci.yml on purpose: a release ships the server images alone, so a macOS runner has
 # no place in its chain. What a server change means for the apps shows in contracts/server-api.yaml,
@@ -14,12 +13,16 @@ on:
             - "clients/apple/**"
             - "contracts/server-api.yaml"
             - "scripts/apple-test-server.ts"
+            # The apps take their colours from it (PaletteTests)
+            - "clients/web/src/styles/app.css"
             - ".github/workflows/apple.yml"
     pull_request:
         paths:
             - "clients/apple/**"
             - "contracts/server-api.yaml"
             - "scripts/apple-test-server.ts"
+            # The apps take their colours from it (PaletteTests)
+            - "clients/web/src/styles/app.css"
             - ".github/workflows/apple.yml"
     workflow_dispatch:
 

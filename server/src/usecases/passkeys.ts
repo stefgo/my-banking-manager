@@ -1,5 +1,5 @@
 // Use cases of passkeys that do not touch the key store. Adding and removing one write the key store
-// first and stay in routes/passkeys.ts (plans/passkeys-prf.md).
+// first and stay in routes/passkeys.ts.
 
 import type { Passkey } from "@mbm/shared";
 import type { Change } from "../services/change.js";

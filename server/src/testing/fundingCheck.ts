@@ -1,5 +1,5 @@
-// Checks that every write leaves the matcher for the origin of payments up to date
-// (plans/vertikale-analyse.md, V1): after each write request that succeeded, one more run of the
+// Checks that every write leaves the matcher for the origin of payments up to date:
+// after each write request that succeeded, one more run of the
 // matcher on every account must change nothing. The run happens in a transaction that is rolled back.
 // Every test app checks this; what it finds fails the test when the app closes.
 
@@ -61,6 +61,6 @@ export function checkFunding(app: FastifyInstance, vault: Vault): () => void {
         }
     });
     return () => {
-        if (found.length) throw new Error(`The matcher is not up to date after these requests (plans/vertikale-analyse.md, V1):\n${found.join("\n")}`);
+        if (found.length) throw new Error(`The matcher is not up to date after these requests:\n${found.join("\n")}`);
     };
 }

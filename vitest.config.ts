@@ -31,7 +31,7 @@ export default defineConfig({
                 test: { name: "web", root: "clients/web", include: ["src/**/*.test.ts"] },
             },
             {
-                // Components in a browser-like DOM (plans/web-client-architektur.md, Phase D)
+                // Components in a browser-like DOM
                 resolve: { conditions: ["development"] },
                 ssr: { resolve: { conditions: ["development"] } },
                 test: {

@@ -1,5 +1,5 @@
-// Payments reported as rejected or cancelled and refunds are settled in the balance
-// (plans/paypal-ausgleich-abgelehnt-erstattung.md). PayPal reports a payment as booked first and as
+// Payments reported as rejected or cancelled and refunds are settled in the balance.
+// PayPal reports a payment as booked first and as
 // rejected once it is refunded, with the same reference: on such an account (byReference) a booking
 // is known by its reference (Nachtrag 1). On a FinTS account here: the marks know no bank (G1).
 

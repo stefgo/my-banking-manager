@@ -7,30 +7,41 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            switch session.phase {
-            case .starting:
-                ProgressView()
-            case .unpaired:
-                PairingView()
-            case .appLocked:
-                AppLockView()
-            case .connecting:
-                StateView(symbol: "antenna.radiowaves.left.and.right", title: "Verbinde mit dem Server …") { ProgressView() }
-            case .serverLocked:
-                UnlockView(kind: .server)
-            case .sessionLocked:
-                UnlockView(kind: .session)
-            case .signedOut:
-                SignedOutView()
-            case let .failed(message):
-                FailedView(message: message)
-            case .appOutdated:
-                AppOutdatedView()
-            case .ready:
+            if case .ready = session.phase {
                 MainView()
+            } else {
+                state
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .pageBackground()
             }
         }
         .animation(.default, value: session.phase)
+    }
+
+    /** Every phase but ready: one screen each. */
+    @ViewBuilder private var state: some View {
+        switch session.phase {
+        case .starting:
+            ProgressView()
+        case .unpaired:
+            PairingView()
+        case .appLocked:
+            AppLockView()
+        case .connecting:
+            StateView(symbol: "antenna.radiowaves.left.and.right", title: "Verbinde mit dem Server …") { ProgressView() }
+        case .serverLocked:
+            UnlockView(kind: .server)
+        case .sessionLocked:
+            UnlockView(kind: .session)
+        case .signedOut:
+            SignedOutView()
+        case let .failed(message):
+            FailedView(message: message)
+        case .appOutdated:
+            AppOutdatedView()
+        case .ready:
+            EmptyView()
+        }
     }
 }
 

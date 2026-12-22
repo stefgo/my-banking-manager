@@ -1,6 +1,6 @@
 import type { Migration } from "./index.js";
 
-// plans/alle-abrufen-freigabe.md: a login can stay out of "Alle abrufen" (a fetch without a target),
+// A login can stay out of "Alle abrufen" (a fetch without a target),
 // e.g. one whose bank wants an approval in its app at every fetch. Per user, as each user has an own
 // login; every login stays in at first.
 export const loginFetchAll: Migration = {

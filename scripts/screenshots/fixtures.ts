@@ -106,6 +106,18 @@ export const passkeys = [
 /** How the server sees the browser: from the home network, with passwordNetworks set. */
 export const connection = { restricted: true, internal: true, address: "192.168.1.20" };
 
+/** Three daily backups and one by hand (GET /api/system/backups). */
+export const backups = {
+    hours: 24,
+    keep: 7,
+    backups: [
+        { name: "2026-11-20-084100", at: at(TODAY, "08:41:00"), bytes: 6_214_800 },
+        { name: "2026-11-20-020500", at: at(TODAY, "02:05:00"), bytes: 6_210_704 },
+        { name: "2026-11-19-020500", at: at("2026-11-19", "02:05:00"), bytes: 6_186_128 },
+        { name: "2026-11-18-020500", at: at("2026-11-18", "02:05:00"), bytes: 6_161_552 },
+    ],
+};
+
 export const devices = [
     { id: 1, userId: 1, name: "Firefox auf macOS", kind: "web", createdAt: at("2026-10-30", "18:02:00"), lastSeenAt: at(TODAY, "09:28:00"), current: true },
     { id: 2, userId: 1, name: "Safari auf iPhone", kind: "web", createdAt: at("2026-09-14", "07:45:00"), lastSeenAt: at("2026-11-19", "07:51:00"), current: false },
@@ -488,7 +500,7 @@ if (voucher && roastery) {
 }
 
 // ---------- Origin of payments ----------
-// What the matcher decided about the PayPal bookings (plans/herkunft-zuordner.md): the two refunded
+// What the matcher decided about the PayPal bookings: the two refunded
 // payments stay at the start knowledge (settled, as before); the purchase at Eichenhain was paid
 // later, so it gets a credit and its repayment belongs to it.
 const byRef = (ref: string) => transactions.find((t) => t.bankReference === ref);

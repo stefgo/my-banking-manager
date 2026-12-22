@@ -416,7 +416,7 @@ export function commitImport(
     const insertCat = db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) VALUES (?, ?, ?, ?, ?)");
     const ids: number[] = [];
     const ruleResults = new Map<number, StoredResult>();
-    // The row of the file as it was read, before the format's steps (plans/rohdaten-umsaetze.md)
+    // The row of the file as it was read, before the format's steps
     const rawOf = (r: Planned): string | null => rawText(csvRaw(r.line, p.header, p.cells[r.line - 1] ?? []));
     for (const r of fresh) {
         const id = insertBooking(

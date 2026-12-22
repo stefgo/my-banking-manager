@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayLabel, roughly, shortDay, truncatedText } from "./format";
+import { dayLabel, roughly, shortDay, shortEuro, truncatedText } from "./format";
 
 describe("roughly", () => {
     it("rounds to ten euros, small amounts to one", () => {
@@ -12,6 +12,20 @@ describe("roughly", () => {
     it("has no negative zero", () => {
         expect(roughly(0)).toBe("0\u00a0€");
         expect(roughly(-20)).toBe("0\u00a0€");
+    });
+});
+
+describe("shortEuro", () => {
+    it("rounds halves away from zero, on both sides", () => {
+        expect(shortEuro(150)).toBe("2\u00a0€");
+        expect(shortEuro(-150)).toBe("−2\u00a0€");
+        expect(shortEuro(-50)).toBe("−1\u00a0€");
+        expect(shortEuro(-123_456)).toBe("−1.235\u00a0€");
+    });
+
+    it("has no negative zero", () => {
+        expect(shortEuro(-49)).toBe("0\u00a0€");
+        expect(shortEuro(-1)).toBe("0\u00a0€");
     });
 });
 

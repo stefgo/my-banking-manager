@@ -2,7 +2,7 @@
 // the approval in the app (operations) and open sessions at the bank. Nothing of it is written
 // anywhere; a restart loses it and the next run signs in anew. A session is named to the server by
 // a random key in the opaque state and is bound to the login it was opened with: another login
-// never gets it. Idle sessions are signed out after a short time (plans/vwbank-konnektor.md, D4).
+// never gets it. Idle sessions are signed out after a short time.
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { WebLogin } from "@mbm/shared";

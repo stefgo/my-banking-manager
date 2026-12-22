@@ -1,7 +1,7 @@
 // Bookings and their records (migration 0043): what the source delivered is a row of
 // transaction_records, the booking that counts a row of transactions naming it. Only this module
 // makes, replaces and removes them, so that every booking has exactly one record in its own account
-// and no record stays without its booking (plans/datenbank-neuordnung.md, E4). transactions.record_id
+// and no record stays without its booking. transactions.record_id
 // has no delete rule: removing a record any other way fails. Changing the values of a record in place
 // (`UPDATE transaction_records`) stays with the fetch and the import; a test looks for the rest
 // elsewhere.

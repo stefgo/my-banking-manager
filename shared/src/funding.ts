@@ -1,4 +1,4 @@
-// The origin of payments (plans/herkunft-zuordner.md): where the money of a payment came from, and
+// The origin of payments: where the money of a payment came from, and
 // with it which bookings MBM adds to the account. A bank that does not report the credit of "pay
 // later", nor where refunds go, leaves the balance history wrong; the matcher works it out from
 // features, each worth points for or against a hypothesis, and learns from the user's corrections.
@@ -7,7 +7,7 @@
 // 1. Refunds (marked by the bank) to the payment they give money back for.
 // 2. Repayments of a credit to the purchase they pay: amount after refunds, days, no debit nearby.
 // 3. The origin of each payment that has a mark, a refund or a repayment: credit, balance, debit,
-//    "external" (a source MBM does not fetch, plans/herkunft-andere-quelle.md) or "settled"
+//    "external" (a source MBM does not fetch) or "settled"
 //    (refunded, origin open). Without any evidence the result is what the account had before the
 //    matcher (migration 0033): each marked booking settled.
 //
@@ -19,8 +19,8 @@ import type { ReconcileSection } from "./reconcile.js";
 import { foldText, parseTxQuery, txQueryHas, type TxQueryResult } from "./txquery.js";
 
 /**
- * 2: R knows "pending", M5 comes from the reconciliation with the balance (plans/herkunft-schritt-4b-5-6.md, C).
- * 3: the origin "external" (plans/herkunft-andere-quelle.md); M6 has a value more.
+ * 2: R knows "pending", M5 comes from the reconciliation with the balance.
+ * 3: the origin "external"; M6 has a value more.
  */
 export const FUNDING_MODEL_VERSION = 3;
 
@@ -60,10 +60,9 @@ export interface FundingBooking {
      */
     settledByHand: boolean;
     /**
-     * Evidence of a debit (plans/herkunft-schritt-4b-5-6.md, B): at a payment, the counter booking
+     * Evidence of a debit: at a payment, the counter booking
      * that paid it; at a debitCounter, the payment it paid. null or missing: none. The counter booking
-     * may be smaller than the payment: then the rest came from the balance
-     * (plans/herkunft-guthaben-und-abbuchung.md).
+     * may be smaller than the payment: then the rest came from the balance.
      */
     paid?: number | null;
 }
@@ -979,7 +978,7 @@ export function sameCase(c: FundingCase, d: FundingDecided): boolean {
 }
 
 /**
- * Works out the cases again (plans/herkunft-zuordner.md, section 5): what the user decided stays as
+ * Works out the cases again: what the user decided stays as
  * it is; an own decision changes only where it falls below "possible" and the new one reaches the
  * level, or where nothing but its name changes (the same bookings), or where it only followed the
  * start knowledge or was open. Any other own decision is held and marked stale.

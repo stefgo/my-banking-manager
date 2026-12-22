@@ -1,6 +1,6 @@
 // The members of a decision of the matcher and its state (migration 0040): only fundingstore.ts
 // writes them, and `active` of the members follows the state, so a booking that leaves a decision
-// can join a new one (plans/datenbank-neuordnung.md, E4).
+// can join a new one.
 
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

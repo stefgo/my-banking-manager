@@ -1,7 +1,7 @@
 import type { Migration } from "./index.js";
 import { keepSequence, sequence } from "./rebuild.js";
 
-// Step 5 of plans/datenbank-neuordnung.md: what the source delivered and the booking that counts.
+// What the source delivered and the booking that counts.
 // - transaction_records: what the bank, a file or the user gave, one record per booking. The source
 //   tells who: 'bank', 'import', 'manual' (by hand), 'counter' (the side MBM made of a pair),
 //   'matcher' (credit or settlement of the matcher) or 'adjustment' (reconciling an offline account).

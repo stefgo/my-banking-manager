@@ -1,7 +1,7 @@
 import type { Migration } from "./index.js";
 import { keepSequence, sequence } from "./rebuild.js";
 
-// D2 of plans/vwbank-konnektor.md: a third kind of bank access, 'web': a bank's online banking,
+// A third kind of bank access, 'web': a bank's online banking,
 // read only, for banks without FinTS or PSD2 (first the VW Bank). web_connections holds which
 // online banking an access reads (`site`), one access per site; a further web connector needs no
 // new kind. The CHECK of bank_connections.connector changes, so the table is rebuilt as in 0046;

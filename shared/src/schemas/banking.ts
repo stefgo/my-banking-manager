@@ -254,7 +254,7 @@ export const TxCounter = z.object({
 });
 export type TxCounter = z.infer<typeof TxCounter>;
 
-/** Where the money of a payment came from (plans/herkunft-zuordner.md). */
+/** Where the money of a payment came from. */
 export const FundingSourceSchema = z.enum(FUNDING_SOURCES);
 export const FundingLevelSchema = z.enum(["sure", "likely", "possible", "low"]);
 
@@ -315,7 +315,7 @@ export const Transaction = z.object({
     importId: Id.nullable(),
     marks: TxMarks,
     counter: TxCounter.nullable().describe("The other side of a move between own accounts, or of a settlement in the same account; null without one"),
-    funding: TxFunding.nullable().describe("The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing"),
+    funding: TxFunding.nullable().describe("The origin of the payment this booking belongs to; null where the matcher decided nothing"),
     paidId: Id.nullable().describe("At a counter booking a rule made with \"Zahlung suchen\": the payment it paid; null otherwise"),
     paidById: Id.nullable().describe("At a payment: the counter booking, not deleted, that paid it; null otherwise"),
     counterDropped: z
@@ -486,7 +486,7 @@ export const CounterLinkSummary = z.object({
     auto: z.number().int().describe("Pairs MBM linked itself"),
     manual: z.number().int().describe("Pairs linked by hand"),
     created: z.number().int().describe("Pairs with a counter booking MBM made in another account"),
-    settled: z.number().int().describe("Bookings settled in the balance: a counter booking MBM made in the same account, by the matcher or (before plans/herkunft-andere-quelle.md) by hand"),
+    settled: z.number().int().describe("Bookings settled in the balance: a counter booking MBM made in the same account, by the matcher or (in older entries) by hand"),
 });
 export type CounterLinkSummary = z.infer<typeof CounterLinkSummary>;
 

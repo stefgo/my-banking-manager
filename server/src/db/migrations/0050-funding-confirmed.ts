@@ -1,7 +1,7 @@
 import type { Migration } from "./index.js";
 import { keepSequence, sequence } from "./rebuild.js";
 
-// Confirming decisions of the matcher (plans/herkunft-bestaetigen.md): what the matcher assigned stays
+// Confirming decisions of the matcher: what the matcher assigned stays
 // "neu" or "geändert" until any user confirms it; that replaces the mark "seen" per user (F9).
 // 1. funding_decisions gets who confirmed a decision and when. A decision is confirmed where
 //    confirmed_at is set. Only a decision of the matcher that is not open and not at the start

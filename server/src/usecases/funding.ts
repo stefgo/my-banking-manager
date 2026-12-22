@@ -1,4 +1,4 @@
-// Use cases of the origin of payments (plans/herkunft-zuordner.md): corrections of the user, settings
+// Use cases of the origin of payments: corrections of the user, settings
 // and what the matcher learnt.
 
 import type { FundingSource } from "@mbm/shared";
@@ -13,7 +13,7 @@ import { bookingLabelOf } from "./labels.js";
 /** What every correction changes for the clients. */
 const touched = (c: Change) => c.touch("accounts", "transactions", "funding");
 
-/** Confirms decisions of the matcher (plans/herkunft-bestaetigen.md); whoever confirms, they are confirmed for everyone. */
+/** Confirms decisions of the matcher; whoever confirms, they are confirmed for everyone. */
 export function confirm(c: Change, ids: number[]): { confirmed: number } {
     const confirmed = fundingstore.confirmDecisions(c.db, ids, c.actor.userId, (id) => badRequest(`Die Zuordnung ${id} ist nicht zu bestätigen.`, "not_confirmable"));
     if (confirmed) {

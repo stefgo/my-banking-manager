@@ -30,6 +30,7 @@ struct PairingView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.bottom, 32)
             }
+            .pageBackground()
             .sheet(isPresented: $scanning, onDismiss: scanned) {
                 QRScannerView { outcome in
                     scan = outcome
@@ -142,7 +143,7 @@ struct ManualPairingView: View {
     }
 
     var body: some View {
-        Form {
+        PageForm {
             Section {
                 TextField("https://mbm.example.de", text: $server)
                     .keyboardType(.URL)
@@ -202,7 +203,7 @@ struct SignInView: View {
     @State private var busy = false
 
     var body: some View {
-        Form {
+        PageForm {
             Section("Server-Adresse") {
                 TextField("https://mbm.example.de", text: $server)
                     .keyboardType(.URL)

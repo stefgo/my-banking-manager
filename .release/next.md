@@ -54,9 +54,42 @@ Nothing inside an HTML comment is published.
   Umsätze** nehmen Zeitraum und Filter der Karte mit; ein Tipp auf einen Filter über der Liste entfernt ihn.
   Neu als Zeitraum sind **Dieser Monat** und **Letzter Monat**. Die Karte **Kategorie im Monat** zählt
   „Ohne Kategorie“ mit, wenn es unter ihrer Kategorie einsortiert ist, wie im Web-Client.
+- **iPhone-App: Termine auf einen Blick:** In **Demnächst** und **Termine** steht das Datum als Kachel vor
+  jeder Zeile, wie im Web-Client. **Demnächst** zeigt darunter den Verwendungszweck, das Konto nur, wenn die
+  Aufträge von mehreren Konten kommen.
+- **iPhone-App: Farben wie im Web-Client:** Hintergrund, Karten, Listen und Nebentexte tragen die Farben des
+  Web-Clients, im Dunkeln das bläuliche Schwarz statt reinem Schwarz und Grau, oben mit dem leichten Schein in
+  Iris. Karten der Übersicht und Zeilen der Listen stehen als Flächen mit feinem Rand darauf.
+
+- **Sicherung im laufenden Betrieb:** Unter **Einstellungen → System** sichert **Jetzt sichern** die
+  Datenbank und den Schlüsselspeicher verschlüsselt ins Datenverzeichnis unter `backups/`, ohne MBM
+  anzuhalten. Mit `backupHours` (`MBM_BACKUP_HOURS`) geschieht das automatisch alle so viele Stunden,
+  auch während MBM gesperrt ist; die letzten `backupKeep` (`MBM_BACKUP_KEEP`, Standard 7) bleiben.
+  Eine Sicherung öffnen die Passwörter, Passkeys und der Wiederherstellungsschlüssel, die beim Sichern
+  galten. Kopiere die Sicherungen auch auf ein anderes Gerät.
+- **Signierte Images:** Die Images sind mit cosign signiert (ohne Schlüssel, über Sigstore) und tragen
+  eine SBOM und die Angaben, wo und woraus sie gebaut wurden. Vor dem Veröffentlichen prüft der Build sie
+  auf bekannte Schwachstellen; eine kritische mit verfügbarer Korrektur hält ihn an.
+- **Port nur für den eigenen Rechner:** Läuft der Reverse Proxy auf demselben Rechner wie MBM, setzt
+  du in der `.env` `MBM_LISTEN=127.0.0.1:3040`. Dann erreicht den Port 3040 nur noch der Rechner
+  selbst, nicht mehr das ganze Netz. Ohne Eintrag bleibt es wie bisher. Außerdem laufen alle
+  Container jetzt ganz ohne Linux-Capabilities (`cap_drop: ALL`); übernimm das in deine eigene
+  `compose.yaml`, wenn du sie angepasst hast.
 
 ### Geändert
 
+- **Strengere Sicherheitsrichtlinie im Browser:** Der Web-Client lässt keine eingeschleusten Styles mehr zu,
+  nur noch eigene. Jede Auslieferung der Seite bekommt dafür ein eigenes Zufallsmerkmal (Nonce), mit dem
+  Dialoge, Menüs und Auswahllisten ihre Styles einfügen. Die Seite selbst speichert der Browser nicht mehr
+  zwischen.
+
+- **Anmeldung: Grenzen auch je Adresse:** Wer von einer Adresse aus einen Namen nach dem anderen
+  ausprobiert, wartet nach 20 Fehlversuchen, gleich mit welchen Namen. Von einer Adresse prüft MBM
+  höchstens zwei Passwörter gleichzeitig, insgesamt höchstens acht; weitere Versuche lehnt es sofort
+  ab. So kann niemand mit vielen Versuchen die Anmeldung der anderen aufhalten. Hinter einem Reverse
+  Proxy gehört dafür `MBM_TRUST_PROXY` gesetzt, sonst teilen sich alle die Adresse des Proxys.
+- **Übersicht: leisere Überschriften:** Die Überschriften der Karten sind kleiner und grau, im Web-Client
+  wie in der iPhone-App. So hebt sich der Inhalt der Karte deutlicher davon ab.
 - **Überweisung: Schritte bleiben stehen:** Passt der Überweisungsdialog nicht ganz auf den Bildschirm,
   scrollt nur noch sein Inhalt. Die Schritte **Erfassen – Prüfen – Freigeben** und der Knopf zum Schließen
   bleiben oben sichtbar.
@@ -67,3 +100,7 @@ Nothing inside an HTML comment is published.
 - **Übersicht ohne Lücken:** Eine Karte rückt in eine frühere Lücke, wenn sie dort hineinpasst. Die
   Karten stehen dadurch dichter, ihre Reihenfolge auf dem Bildschirm kann aber von der beim Anordnen
   abweichen.
+- **Gleiche Beträge und Daten in Web und iPhone-App:** Auf den Achsen der Diagramme rundet der Web-Client
+  negative Beträge jetzt wie positive (−1,50 € ist „−2 €“) und zeigt kein „−0 €“ mehr. Die iPhone-App
+  trennt Betrag und „€“ nicht mehr beim Umbruch und kürzt den Monat in der Datumskachel wie der Web-Client
+  („Mär“ statt „März“). Ein Test vergleicht beide jetzt laufend.

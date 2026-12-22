@@ -4,6 +4,7 @@ import fastifyStatic from "@fastify/static";
 import websocket from "@fastify/websocket";
 import type { FastifyBaseLogger as Logger } from "fastify";
 import { AutoLock } from "./autolock.js";
+import { BackupSchedule } from "./backupschedule.js";
 import { systemClock, type Clock } from "./clock.js";
 import { pruneActivity } from "./services/activitylog.js";
 import { BankDirectory } from "./services/bankdirectory.js";
@@ -20,8 +21,8 @@ import { registerOriginCheck } from "./http/origin.js";
 import { NetworkPolicy } from "./http/network.js";
 import { WebAuthn } from "./crypto/webauthn.js";
 import { Reauth } from "./http/reauth.js";
-import { loadWebClient } from "./http/webclient.js";
-import { SESSION_COOKIE, sessionOf, type AppContext } from "./http/route.js";
+import { contentSecurityPolicy, loadWebClient, newNonce } from "./http/webclient.js";
+import { allowsLargeBody, BODY_LIMIT, SESSION_COOKIE, sessionOf, type AppContext } from "./http/route.js";
 import { registerBankRoutes } from "./routes/bank.js";
 import { registerDataRoutes } from "./routes/data.js";
 import { registerFundingRoutes } from "./routes/funding.js";
@@ -46,7 +47,8 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
     const app = Fastify({
         loggerInstance: logger,
         trustProxy: config.trustProxy,
-        bodyLimit: 25 * 1024 * 1024,
+        // Larger only for the routes in LARGE_BODY_ROUTES (CSV files, long lists of choices)
+        bodyLimit: BODY_LIMIT,
         logController: new LogController({ disableRequestLogging: true }),
     });
     const clock = opts.clock ?? systemClock;
@@ -92,30 +94,33 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
         onChange: () => events.changed("bankDirectory"),
     });
     bankDirectory.start();
+    // Encrypted backups into <dataDir>/backups/ every backupHours hours, open or locked
+    const backupSchedule = new BackupSchedule(vault, config, logger);
+    backupSchedule.start();
     const ctx: AppContext = { config, vault, events, autoLock, connectors, sync, transfers, bankDirectory, bankSessions, reauth, webauthn, network, webClient: loadWebClient(config.webRoot) };
     app.addHook("onClose", async () => {
         clearInterval(pruneDaily);
+        backupSchedule.stop();
         ctx.autoLock.stop();
         ctx.bankDirectory.stop();
         await ctx.connectors.close();
     });
 
     await app.register(cookie);
-    await app.register(websocket);
+    // Clients send only short events (ClientEvent); ws would take up to 100 MiB per message
+    await app.register(websocket, { options: { maxPayload: 64 * 1024 } });
     // Requests of other pages in a signed-in browser (same site, other origin) go no further
     registerOriginCheck(app, config.allowedOrigins);
 
-    // Security headers for the API and the web client. No resource from other origins.
+    // Security headers for the API and the web client.
     app.addHook("onSend", async (request, reply, payload) => {
         // API answers hold bank data: the browser must not keep them in its cache
         if (request.url.startsWith("/api/")) reply.header("Cache-Control", "no-store");
         reply.header("X-Content-Type-Options", "nosniff");
         reply.header("Referrer-Policy", "no-referrer");
         reply.header("X-Frame-Options", "DENY");
-        reply.header(
-            "Content-Security-Policy",
-            "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
-        );
+        // index.html sets its own, with the nonce of this delivery; everything else allows no inserted style
+        if (!reply.hasHeader("Content-Security-Policy")) reply.header("Content-Security-Policy", contentSecurityPolicy());
         return payload;
     });
 
@@ -125,7 +130,8 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
         }
         const status = (err as { statusCode?: number }).statusCode;
         if (status && status >= 400 && status < 500) {
-            return reply.status(status).send({ error: "invalid", message: status === 413 ? "Die Datei ist zu groß." : "Ungültige Anfrage." });
+            const message = status !== 413 ? "Ungültige Anfrage." : allowsLargeBody(request) ? "Die Datei ist zu groß." : "Die Anfrage ist zu groß.";
+            return reply.status(status).send({ error: "invalid", message });
         }
         request.log.error({ err }, "request failed");
         return reply.status(500).send({ error: "internal", message: "Auf dem Server ist ein Fehler aufgetreten." });
@@ -165,7 +171,13 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
         await app.register(fastifyStatic, { root: config.webRoot, wildcard: false, index: false, globIgnore: ["index.html"] });
         app.setNotFoundHandler((request, reply) => {
             if (request.method !== "GET" && request.method !== "HEAD") return reply.status(404).send({ error: "not_found", message: "Nicht gefunden." });
-            return reply.header("Cache-Control", "no-cache").type("text/html; charset=utf-8").send(web.html);
+            // A new nonce each time, so never a stored page: it would meet the policy of another delivery
+            const nonce = newNonce();
+            return reply
+                .header("Cache-Control", "no-store")
+                .header("Content-Security-Policy", contentSecurityPolicy(nonce))
+                .type("text/html; charset=utf-8")
+                .send(web.page(nonce));
         });
     }
 

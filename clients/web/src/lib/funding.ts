@@ -1,4 +1,4 @@
-// Texts of the origin of payments (plans/herkunft-zuordner.md): the names of the sources and
+// Texts of the origin of payments: the names of the sources and
 // levels, what MBM books for each source, the features of "Warum?" and the hint at the account.
 // The matcher knows no bank; only these texts name what PayPal calls things.
 
@@ -32,7 +32,7 @@ export const SOURCE_SHORT: Record<FundingSource, string> = {
     settled: "Das Geld kam zurück, woher es kam, ist offen.",
 };
 
-/** The choice "Abbuchung und Guthaben" (plans/herkunft-guthaben-und-abbuchung.md): a debit for part of the payment, the rest from the balance. */
+/** The choice "Abbuchung und Guthaben": a debit for part of the payment, the rest from the balance. */
 export const MIXED_NAME = "Abbuchung und Guthaben";
 export const MIXED_TEXT = "Ein Teil kam aus dem Guthaben, der Rest wurde vom Girokonto oder von der Karte abgebucht. Wähle die Gegenbuchung der Abbuchung, MBM bucht nichts dazu.";
 export const MIXED_SHORT = "Teils aus dem Guthaben, der Rest abgebucht.";
@@ -61,7 +61,7 @@ export function decidedText(f: Pick<TxFunding, "madeBy" | "level" | "open">, pro
     return f.open ? `offen, Vorschlag ${level}` : `automatisch, ${level}`;
 }
 
-/** Who confirmed a decision of the matcher and when (plans/herkunft-bestaetigen.md): "bestätigt von Ben am 11.12.2026". */
+/** Who confirmed a decision of the matcher and when: "bestätigt von Ben am 11.12.2026". */
 export function confirmationText(c: NonNullable<FundingCaseView["confirmation"]>, me: string | undefined): string {
     const name = userName(c.by, me);
     return `bestätigt${name ? ` von ${name}` : ""} am ${dateText(todayIso(new Date(c.at)))}`;

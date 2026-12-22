@@ -1,4 +1,4 @@
-// Use cases of the activity log itself: how long it keeps its entries (plans/protokoll-umsatzaenderungen.md).
+// Use cases of the activity log itself: how long it keeps its entries.
 
 import { retentionLabel, type ActivityRetention } from "@mbm/shared";
 import { pruneActivity } from "../services/activitylog.js";

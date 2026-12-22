@@ -13,11 +13,11 @@ let package = Package(
     ],
     dependencies: [
         // Build time: generates the client from the contract
-        .package(url: "https://github.com/apple/swift-openapi-generator", from: "1.10.0"),
+        .package(url: "https://github.com/apple/swift-openapi-generator", from: "1.14.4"),
         // Run time: types and transport, both from Apple, without any further service
-        .package(url: "https://github.com/apple/swift-openapi-runtime", from: "1.8.0"),
-        .package(url: "https://github.com/apple/swift-openapi-urlsession", from: "1.1.0"),
-        .package(url: "https://github.com/apple/swift-http-types", from: "1.3.0"),
+        .package(url: "https://github.com/apple/swift-openapi-runtime", from: "1.13.4"),
+        .package(url: "https://github.com/apple/swift-openapi-urlsession", from: "1.4.0"),
+        .package(url: "https://github.com/apple/swift-http-types", from: "1.9.0"),
     ],
     targets: [
         .target(
@@ -29,6 +29,7 @@ let package = Package(
             ],
             plugins: [.plugin(name: "OpenAPIGenerator", package: "swift-openapi-generator")]
         ),
-        .testTarget(name: "MBMCoreTests", dependencies: ["MBMCore"]),
+        // Fixtures/parity: what the web client returns for invented inputs (npm run parity, ParityTests)
+        .testTarget(name: "MBMCoreTests", dependencies: ["MBMCore"], resources: [.copy("Fixtures")]),
     ]
 )

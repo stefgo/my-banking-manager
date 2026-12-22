@@ -25,7 +25,7 @@ const TOPICS = ["accounts", "transactions", "funding", "activity"] as const;
 /**
  * "Herkunft von Zahlungen" of an account: what the matcher decided, with why, and what it left
  * open; its settings and what it learnt. What the matcher assigned stays "neu" or "geändert" until
- * someone confirms it (plans/herkunft-bestaetigen.md); opening the dialog alone changes nothing.
+ * someone confirms it; opening the dialog alone changes nothing.
  */
 export function FundingDialog({ accountId }: { accountId: number }) {
     const accounts = useAccounts();

@@ -1,4 +1,4 @@
-// The own passkeys in the profile (plans/passkeys-prf.md). Signing in with one lives with the other
+// The own passkeys in the profile. Signing in with one lives with the other
 // ways in, in routes/system.ts.
 
 import type { FastifyInstance } from "fastify";

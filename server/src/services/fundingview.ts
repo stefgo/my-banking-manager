@@ -92,7 +92,7 @@ export function fundingSettingsData(db: Db, accountId: number): FundingSettingsD
 const bookingIds = (r: FundingDecision) => [...(r.paymentId !== null ? [r.paymentId] : []), ...r.refundIds, ...(r.repaymentId !== null ? [r.repaymentId] : [])];
 
 /**
- * Whether a decision of the matcher waits for someone to confirm it (plans/herkunft-bestaetigen.md):
+ * Whether a decision of the matcher waits for someone to confirm it:
  * beyond the start knowledge, not open, not confirmed yet; "changed" where it took the place of an
  * earlier decision of the matcher. Who confirms does not matter.
  */

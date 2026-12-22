@@ -1,9 +1,16 @@
-// Throttling of failed sign-ins per key (client address and name). Lives in memory only.
+// Throttling of failed sign-ins per key (client address and name, or the address alone), and the
+// gate that bounds how many tries derive a key at the same time. Lives in memory only.
 
 import { AppError } from "../errors.js";
 
-/** Failures before waiting starts. */
+/** Failures before waiting starts, per address and name. */
 export const MAX_FAILURES = 5;
+/** Failures of one address, whatever the names, before it waits. */
+export const MAX_ADDRESS_FAILURES = 20;
+/** Tries of one address that derive a key at the same time. */
+export const MAX_TRIES_PER_ADDRESS = 2;
+/** Tries that derive a key at the same time, of all addresses together. */
+export const MAX_TRIES = 8;
 const FIRST_WAIT_MS = 30_000;
 const LONGEST_WAIT_MS = 15 * 60_000;
 /** An entry is forgotten this long after its last failure, once its wait is over. */
@@ -25,6 +32,8 @@ export class Throttle {
     constructor(
         private readonly clock: () => number = Date.now,
         private readonly maxEntries = 10_000,
+        /** Failures of a key before it waits. */
+        private readonly maxFailures = MAX_FAILURES,
     ) {}
 
     get size(): number {
@@ -45,7 +54,7 @@ export class Throttle {
             const seconds = Math.ceil((e.until - now) / 1000);
             throw new AppError("too_many", "throttled", `Zu viele Fehlversuche. Bitte in ${seconds} Sekunden noch einmal.`);
         }
-        const allowed = e && e.count >= MAX_FAILURES ? 1 : MAX_FAILURES - (e?.count ?? 0);
+        const allowed = e && e.count >= this.maxFailures ? 1 : this.maxFailures - (e?.count ?? 0);
         if (e && e.pending >= allowed) throw new AppError("too_many", "throttled", "Zu viele Anmeldeversuche auf einmal. Bitte gleich noch einmal.");
         if (!e) {
             e = { count: 0, pending: 0, until: 0, last: now };
@@ -67,8 +76,9 @@ export class Throttle {
         const e = this.entries.get(key) ?? { count: 0, pending: 0, until: 0, last: now };
         e.count++;
         e.last = now;
-        // From the fifth failure on, wait 30 s, then twice as long each time, at most 15 minutes
-        if (e.count >= MAX_FAILURES) e.until = now + Math.min(LONGEST_WAIT_MS, FIRST_WAIT_MS * 2 ** (e.count - MAX_FAILURES));
+        // From the last allowed failure on (the fifth by default), wait 30 s, then twice as long each
+        // time, at most 15 minutes
+        if (e.count >= this.maxFailures) e.until = now + Math.min(LONGEST_WAIT_MS, FIRST_WAIT_MS * 2 ** (e.count - this.maxFailures));
         this.entries.set(key, e);
     }
 
@@ -91,5 +101,45 @@ export class Throttle {
                 if (e.pending === 0 && e.until > now === waiting) this.entries.delete(k);
             }
         }
+    }
+}
+
+/**
+ * Bounds the tries that derive a key (scrypt, about half a second each) at the same time. They run
+ * one after another in the vault, so without a bound a client sending new names over and over
+ * would keep everybody else waiting. Above either bound a try is refused at once, before any key
+ * is derived.
+ */
+export class AttemptGate {
+    private total = 0;
+    private readonly perAddress = new Map<string, number>();
+
+    constructor(
+        private readonly maxPerAddress = MAX_TRIES_PER_ADDRESS,
+        private readonly maxTotal = MAX_TRIES,
+    ) {}
+
+    /** Tries under way, of one address or of all. */
+    size(address?: string): number {
+        return address === undefined ? this.total : (this.perAddress.get(address) ?? 0);
+    }
+
+    /** Reserves a try for `address` or throws 429; returns the release, called once the try is done. */
+    enter(address: string): () => void {
+        const own = this.perAddress.get(address) ?? 0;
+        if (own >= this.maxPerAddress || this.total >= this.maxTotal) {
+            throw new AppError("too_many", "throttled", "Gerade laufen zu viele Anmeldeversuche. Bitte gleich noch einmal.");
+        }
+        this.perAddress.set(address, own + 1);
+        this.total++;
+        let released = false;
+        return () => {
+            if (released) return;
+            released = true;
+            this.total--;
+            const left = (this.perAddress.get(address) ?? 1) - 1;
+            if (left > 0) this.perAddress.set(address, left);
+            else this.perAddress.delete(address);
+        };
     }
 }

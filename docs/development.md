@@ -129,7 +129,6 @@ Socket) und eingebaut in `mbm-server-full`.
   wieder und zählt als Korrektur. Eigene Entscheidungen ändert ein neuer Lauf nur, wo sie unter
   „möglich“ fallen und die neue die Schwelle erreicht, sonst markiert er sie (`stale`). Aus
   Korrekturen und, nach der Ruhezeit mit Gewicht 0,25, aus stehen gelassenen Entscheidungen lernt er.
-  Plan: `plans/herkunft-zuordner.md`.
 - **Nachträglich geändert:** PayPal meldet eine Zahlung erst als gebucht und nach einer Erstattung als
   abgelehnt, mit derselben Transaktionsnummer (`bank_reference`). Der Konnektor setzt für
   PayPal-Konten die Fähigkeit `restatesBookings`. Der Server erkennt Umsätze solcher Konten an der
@@ -257,7 +256,7 @@ Laufzeit anwenden und die Typdatei laden; deshalb nutzen das Dev-Skript und der 
 
 Der Konnektor `connectors/vwbank` liest Tages- und Festgeld der Volkswagen Bank über die
 JSON-Schnittstelle ihres Online-Bankings (`services.banking.volkswagenbank.de`), ohne Browser und
-nur lesend. Plan und Erkundung: `plans/vwbank-konnektor.md`. `npm run dev:vwbank` startet ihn auf
+nur lesend. `npm run dev:vwbank` startet ihn auf
 `.run/vwbank.sock`, wo ihn `npm run dev:server` erwartet; `dev:full` bettet ihn ein. Images:
 `mbm-vwbank` (allein, über den Socket) und eingebaut in `mbm-server-full`.
 
@@ -340,6 +339,12 @@ eintragen und `MBMService` ergänzen.
 - **Tests:** `npm run test:apple` startet einen Server mit temporärem Datenverzeichnis und erfundenen
   Daten (`scripts/apple-test-server.ts`) und führt `swift test` gegen ihn aus. `npm run dev:apple-server`
   lässt ihn für den Simulator laufen; Debug-Builds koppeln über die Umgebungsvariable `MBM_PAIR`.
+- **Gleiche Ergebnisse wie im Web-Client:** Beträge, Daten, Zeiträume, Saldoverlauf, Prognose und
+  Kontogruppen rechnet MBMCore in Swift nach. `npm run parity` ruft dafür die Funktionen des Web-Clients
+  mit erfundenen Eingaben auf (`scripts/parity/cases.ts`) und schreibt die Ergebnisse nach
+  `Tests/MBMCoreTests/Fixtures/parity/`; `ParityTests.swift` erwartet dieselben. Änderst du eine dieser
+  Funktionen im Web-Client, führst du `npm run parity` aus und ziehst MBMCore nach.
+  `npm run parity:check` prüft in der CI, ob die Dateien aktuell sind.
 - **Signatur:** Team-ID und Bundle-ID stehen in `iOS/Signing.local.xcconfig`, die nicht im Repository
   liegt (Vorlage `Signing.local.example.xcconfig`).
 - **Version:** Die App trägt die Version des Repositorys. Die Build-Phase „Version aus package.json“
@@ -573,7 +578,7 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
   bleibt der Wert der Datei; Betrag und Tag bleiben die gegebenen. Vorgemerkte CSV-Zeilen nimmt ein
   Bankkonto nicht an.
 - **Neue Umsätze** gelten je Benutzer (`transaction_unread`, nur ungelesene Buchungen haben eine Zeile;
-  `services/unread.ts`, Plan `plans/neue-umsaetze.md`):
+  `services/unread.ts`):
   - Abruf: neu für alle Benutzer; ein vorgemerkter Umsatz, der gebucht wird, bleibt dieselbe
     Buchung und behält seinen Lesestand (`fetchimport.ts`).
   - CSV-Import: neu für alle außer dem Importierenden. Von Hand und Gegenbuchungen: nie neu.
@@ -625,8 +630,6 @@ Abfrage höchstens passen kann.
     `localStorage`) gehören je einer Ansicht; den Schlüssel liefert `viewKeyOf` in `lib/search.ts`.
     `usePruneViews` entfernt, was zu gelöschten Konten, Gruppen und Kategorien gehört.
   - Das Info-Popover mit der Syntax ist `components/QueryHelp.tsx`.
-- Hintergrund: `plans/suchsyntax-plan.md`, `plans/suche-regeln-plan.md` und
-  `plans/regelbasierte-anpassungen.md`.
 
 ## Termin- und Daueraufträge
 
@@ -670,7 +673,6 @@ nichts bearbeitet. Anlegen, ändern und löschen schickt MBM an die Bank und ruf
   `change` bzw. `remove`); die Formular-Logik steht in `lib/transfer.ts`.
 - Die simulierte Bank spielt das Schreiben mit `orderWrites` (`testing/personal-bank.ts`), mit
   Parametern wie bei einer Sparkasse und einem Bestand, den die Aufträge wirklich ändern.
-- Hintergrund: `plans/m5b-umsetzung.md` und `plans/m5b-teil2-schreiben.md`.
 
 ## Überweisungen
 
@@ -720,12 +722,10 @@ endet sie als `unknown` („Ausgang unbekannt“).
   der Seite wieder. Details eines Eintrags: `pages/TransferDrawer.tsx`. Vorbelegen geht nur über den
   Arbeitsspeicher (`ui.newTransfer`, `useStartTransfer`), nie über die URL. Den Aufklärungstext der Bank zeigt
   `components/BankText.tsx` ohne HTML (`lib/bankText.ts`).
-- Hintergrund: `plans/m5a-umsetzung.md`.
 
 ## Bedienmuster im Web-Client
 
-Neue Oberflächen folgen diesen Bausteinen, damit sich alles gleich bedient (Plan
-`plans/ergonomie-konsistenz.md`):
+Neue Oberflächen folgen diesen Bausteinen, damit sich alles gleich bedient:
 
 - **Tastenkürzel** stehen einmal in `lib/keys.ts` (`KEYS`, `GO_KEYS`). Hilfe, Palette, Seitenleiste
   und Tipps (`Tip` mit `keys`) lesen daraus; `shell/shortcuts.ts` führt sie aus.
@@ -944,9 +944,9 @@ Requests.
 
 | Workflow | Wann | Was |
 |---|---|---|
-| `ci.yml` „Check Code“ | Push auf Themen-Branches, Pull Requests; von den anderen aufgerufen | build, typecheck, lint, test, `contracts:check`, `contracts:compat`; Commit-Nachrichten (nur PR); deckt `cleanup-packages.yml` alle Images ab? |
+| `ci.yml` „Check Code“ | Push auf Themen-Branches, Pull Requests; von den anderen aufgerufen | build, typecheck, lint, test, `contracts:check`, `parity:check`, `contracts:compat`; Commit-Nachrichten (nur PR); deckt `cleanup-packages.yml` alle Images ab? |
 | `apple.yml` „Check Apple Client“ | Push auf `main`/`dev` und Pull Requests mit Änderungen an `clients/apple`, `contracts/server-api.yaml` oder dem Testserver; von Hand | auf `macos-26`: MBMCore-Tests gegen den Testserver, Bau der iOS-App ohne Signatur; nicht in der Kette der Releases |
-| `build.yml` „Build Images“ | Push auf `main`/`dev` (nicht bei reinen `.md`-Änderungen), Versions-Tag, von Hand | Prüfungen, dann alle fünf Images je Architektur auf eigenem Runner (amd64, arm64 nativ), Push nur per Digest, Smoke-Test, erst dann Tags |
+| `build.yml` „Build Images“ | Push auf `main`/`dev` (nicht bei reinen `.md`-Änderungen), Versions-Tag, von Hand | Prüfungen, dann alle fünf Images je Architektur auf eigenem Runner (amd64, arm64 nativ), Push nur per Digest, Smoke-Test und Schwachstellen-Scan, erst dann Tags und Signatur |
 | `release.yml` „Create Release“ | nur von Hand im Actions-Tab | Release von `main` oder Beta von `dev` (siehe unten) |
 | `cleanup-packages.yml` „Prune Registry“ | nachts, von Hand (Standard: Probelauf) | löscht alte, unmarkierte Images in ghcr.io, prüft die geschützten Tags |
 
@@ -968,13 +968,23 @@ Requests.
 
 Der **Smoke-Test** startet `mbm-server`, `mbm-fints`, `mbm-enablebanking` und `mbm-vwbank` so wie
 `compose.split.yaml` und daneben `mbm-server-full` so wie `compose.yaml` (nur lesbares
-Dateisystem, tmpfs für `/tmp` und die Sockets, `no-new-privileges`, ohne Abruf bei bundesbank.de).
+Dateisystem, tmpfs für `/tmp` und die Sockets, `no-new-privileges`, ohne Linux-Capabilities, ohne Abruf bei bundesbank.de).
 Er prüft `/api/health` beider Server, die drei Konnektoren über den gemeinsamen Socket aus dem
 Server-Container und die Startzeilen der Konnektoren: `mbm-fints` immer „no product ID“,
 `mbm-server-full` „embedded (product ID of this build)“ in offiziellen Images, sonst „embedded (no
 product ID …)“; der Enable-Banking-Konnektor „listening on /run/mbm/enablebanking.sock“ bzw.
 „embedded“, der VW-Bank-Konnektor „listening on /run/mbm/vwbank.sock“ bzw. „embedded“. Schlägt er fehl, bleiben die
 Images ohne Tag; „Prune Registry“ räumt sie weg.
+
+Neben dem Smoke-Test prüft **Trivy** jedes Image auf bekannte Schwachstellen (das für amd64, stellvertretend
+für beide Architekturen). Eine kritische mit verfügbarer Korrektur hält den Build vor dem Taggen an. Alle
+hohen und kritischen stehen im Repository unter Security → Code scanning.
+
+Nach dem Taggen signiert `build.yml` alle fünf Images mit **cosign**, ohne eigenen Schlüssel: Die Identität ist
+das OIDC-Token des Workflows. Signiert wird der Digest, die Signatur gilt also für jeden Tag darauf. Jedes
+Image trägt außerdem SBOM und Provenance (`mode=max`); die Provenance nennt die Namen der Build-Secrets, nie
+ihren Wert. Wie man das prüft, steht unter [Images prüfen](operations.md#images-prüfen). Die Actions in den
+Workflows pinnt Renovate per Commit, nur die eigenen aus `stefgo/release-workflows` bleiben beim Tag.
 
 **Release erstellen:**
 

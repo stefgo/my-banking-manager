@@ -1,4 +1,4 @@
-// Step 0b of plans/datenbank-neuordnung.md: counts, for each step of the reordering, what its
+// Counts, for each step of the reordering, what its
 // migration takes over and which rows contradict each other. Writes nothing: the database is opened
 // read only, no file is written, the output goes to the terminal only, and it holds counts only.
 //

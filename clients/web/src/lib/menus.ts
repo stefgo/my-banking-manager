@@ -148,7 +148,7 @@ export interface TxActions {
     remove: () => void;
 }
 
-/** "Weitere …" of a booking (plans/ui-einheitlichkeit.md, Z11): the rule first, deleting last, apart and red. */
+/** "Weitere …" of a booking: the rule first, deleting last, apart and red. */
 export function txMoreEntries(a: TxActions): MenuEntry[] {
     return [
         ...(a.rule ? [{ label: "Daraus eine Regel machen", icon: Wand2, run: a.rule }] : []),

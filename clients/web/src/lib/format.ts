@@ -3,7 +3,7 @@ import { fromIsoDate, todayIso, addDaysIso } from "@mbm/shared";
 
 export { formatCents as fmt, formatSignedCents as fmtSigned } from "@mbm/shared";
 
-// Dates on screen take one of these forms (plans/ui-einheitlichkeit.md, step 1.3):
+// Dates on screen take one of these forms:
 //   day heading   dayLabel   "Heute", "Gestern", "Mittwoch, 18. November"   lists grouped by day
 //   full          dateText   "18.11.2026"                                     the default, in rows and sentences
 //   short         shortDay   "18.11." this year, else "18.11.2025"           a date as side note in a tight row
@@ -45,9 +45,12 @@ export function dayLabel(iso: string, today = todayIso()): string {
     return iso.slice(0, 4) === today.slice(0, 4) ? fDay.format(d) : fDayYear.format(d);
 }
 
-/** Cents as "1.234 €" (whole euros, for chart axes), in one piece. */
-export const shortEuro = (cents: number): string =>
-    (cents < 0 ? "−" : "") + new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 }).format(Math.abs(Math.round(cents / 100))) + "\u00a0€";
+/** Cents as "1.234 €" (whole euros, for chart axes), in one piece. Halves round away from zero, and what rounds to
+ *  nothing has no sign: −0,50 € is "−1 €", −0,40 € is "0 €" (as MBMCore, scripts/parity). */
+export function shortEuro(cents: number): string {
+    const euros = Math.round(Math.abs(cents) / 100);
+    return (cents < 0 && euros > 0 ? "−" : "") + new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 }).format(euros) + "\u00a0€";
+}
 
 /** An estimate: "870 €", rounded to ten euros, small ones to one. */
 export function roughly(cents: number): string {
@@ -60,6 +63,12 @@ export function splitAmount(cents: number): [string, string] {
     const s = new Intl.NumberFormat("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Math.abs(cents) / 100);
     const at = s.lastIndexOf(",");
     return [(cents < 0 ? "−" : "") + s.slice(0, at), `${s.slice(at)} €`];
+}
+
+/** A size of files: "12,3 MB", small ones "840 KB". */
+export function fileSize(bytes: number): string {
+    const n = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });
+    return bytes < 1024 * 1024 ? `${n.format(Math.max(1, Math.round(bytes / 1024)))}\u00a0KB` : `${n.format(bytes / (1024 * 1024))}\u00a0MB`;
 }
 
 export const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;

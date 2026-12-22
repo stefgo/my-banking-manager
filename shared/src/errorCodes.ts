@@ -1,4 +1,4 @@
-// The error codes clients act on (plans/vertikale-analyse.md, V7): they decide by these what comes
+// The error codes clients act on: they decide by these what comes
 // next, every other error they only show with its message. The server test `errorcodes.test.ts`
 // checks that the server or a connector gives each of them.
 

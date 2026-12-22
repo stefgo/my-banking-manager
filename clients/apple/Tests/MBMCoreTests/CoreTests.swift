@@ -5,14 +5,14 @@ import Testing
 @Suite("Formatting")
 struct FormattingTests {
     @Test func amounts() {
-        #expect(Money.format(-123_456) == "−1.234,56 €")
-        #expect(Money.format(5) == "0,05 €")
-        #expect(Money.format(250, signed: true) == "+2,50 €")
-        #expect(Money.format(0, signed: true) == "0,00 €")
-        #expect(Money.format(100, currency: "USD") == "1,00 USD")
-        #expect(Money.short(-123_456) == "−1.235 €")
-        #expect(Money.short(-40) == "0 €")
-        #expect(Money.short(250_000_00) == "250.000 €")
+        #expect(Money.format(-123_456) == "−1.234,56\u{00A0}€")
+        #expect(Money.format(5) == "0,05\u{00A0}€")
+        #expect(Money.format(250, signed: true) == "+2,50\u{00A0}€")
+        #expect(Money.format(0, signed: true) == "0,00\u{00A0}€")
+        #expect(Money.format(100, currency: "USD") == "1,00\u{00A0}USD")
+        #expect(Money.short(-123_456) == "−1.235\u{00A0}€")
+        #expect(Money.short(-40) == "0\u{00A0}€")
+        #expect(Money.short(250_000_00) == "250.000\u{00A0}€")
     }
 
     @Test func days() throws {
@@ -24,6 +24,8 @@ struct FormattingTests {
         #expect(Day.adding(days: 1, to: "2026-12-31") == "2027-01-01")
         #expect(Day.monthStart("2026-12-20") == "2026-12-01")
         #expect(Day.short("2026-12-20") == "20.12.2026")
+        #expect(Day.chip("2026-12-01") == ("01", "Dez"))
+        #expect(Day.chip("2027-03-14") == ("14", "Mär"))
         #expect(Day.axis(try #require(Day.date("2026-10-25"))) == "25. Okt.")
         #expect(Day.monthAxis(try #require(Day.date("2026-10-01"))) == "Okt. 26")
         #expect(Day.monthEnd("2026-02-10") == "2026-02-28")
@@ -126,7 +128,7 @@ struct ProtocolTests {
         #expect(Int(match.1) == AppAPI.level)
     }
 
-    /** A newer server may add fields and enum values (plans/app-kompatibilitaet.md): the answer still reads. */
+    /** A newer server may add fields and enum values: the answer still reads. */
     @Test func laterAnswers() throws {
         let json = """
         {"id":"a","connectionId":1,"connectionName":"Musterbank","status":"paused","challenge":null,"accountIds":[7],

@@ -1,6 +1,7 @@
 # My Banking Manager — CLAUDE.md
 
-Selbst gehostetes Homebanking. Plan und Stand: `plans/implementation-plan.md`.
+Selbst gehostetes Homebanking. Plan und Stand: `plans/implementation-plan.md`, alle Pläne mit
+Status: `plans/README.md` (der Ordner `plans/` liegt nur lokal).
 Maßgeblich für das Design ist der Web-Client selbst. Antworten an den Nutzer auf Deutsch.
 
 ## Grundregeln
@@ -43,6 +44,7 @@ npm run typecheck && npm run lint
 npm run contracts                # nach jeder Änderung an shared/src/api.ts oder den Schemas
 npm run screenshots              # Bilder in docs/assets/screenshots/ (scripts/screenshots/README.md)
 npm run test:apple               # swift test für MBMCore gegen einen Testserver (braucht Xcode)
+npm run parity                   # Erwartungen für MBMCore aus dem Web-Client (scripts/parity/cases.ts)
 ```
 
 ## Muster

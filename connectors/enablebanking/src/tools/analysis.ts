@@ -169,7 +169,7 @@ const PAY_LATER_DAYS = { min: 25, max: 35 } as const;
 
 const isRepayment = (b: Booking) => b.status === "BOOK" && b.subCode === "LOAN" && b.debit && b.party === "PayPal";
 
-/** The bookings as the matcher of @mbm/shared sees them (plans/herkunft-zuordner.md), by their index. */
+/** The bookings as the matcher of @mbm/shared sees them, by their index. */
 function matcherBookings(all: Booking[]): FundingBooking[] {
     return all
         .filter((b) => b.date && (b.status === "BOOK" || b.status === "RJCT" || b.status === "CNCL"))
@@ -519,7 +519,7 @@ export function analyse(input: AnalysisInput): string[] {
         }
     }
 
-    head("Matcher: origin of payments (plans/herkunft-zuordner.md)");
+    head("Matcher: origin of payments");
     // Counts only; without debits of other accounts and balances, M3, M5 and M8 have no data here
     const SOURCE_NAME: Record<string, string> = { credit: "pay later", balance: "balance", debit: "debit", settled: "refunded, origin open" };
     const origins = new Map<string, number>();

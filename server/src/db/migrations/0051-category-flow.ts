@@ -1,6 +1,6 @@
 import type { Migration } from "./index.js";
 
-// How a category counts in income and expenses (plans/kategorie-art.md, plans/kategorie-auswertung-menue.md):
+// How a category counts in income and expenses:
 // - categories.flow: sign (by the sign of each share), income, expense or none (not at all); NULL takes that
 //   of the parent, at the top level by sign. A refund in an expense category lowers the expenses instead of
 //   counting as income.

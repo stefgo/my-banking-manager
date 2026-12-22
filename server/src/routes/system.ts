@@ -2,9 +2,10 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { APP_API, CLIENT_LABELS, routes, type ClientKind } from "@mbm/shared";
 import { WrongSecretError } from "../crypto/keystore.js";
 import { newToken, newTotpSecret, totpUri, verifyTotp } from "../crypto/secrets.js";
+import { listBackups } from "../db/backup.js";
 import { conflict, AppError } from "../errors.js";
 import { handle, SESSION_COOKIE, tokenOf, type AppContext } from "../http/route.js";
-import { Throttle } from "../http/throttle.js";
+import { AttemptGate, MAX_ADDRESS_FAILURES, Throttle } from "../http/throttle.js";
 import { ensureCards } from "../services/profile.js";
 import { serverVersion } from "../version.js";
 import * as userCases from "../usecases/users.js";
@@ -50,24 +51,64 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
     // ---------- Throttling of failed sign-ins ----------
 
     const throttle = new Throttle();
+    // Failures of an address, whatever the names it tries; a success does not reset them
+    const addressThrottle = new Throttle(Date.now, 10_000, MAX_ADDRESS_FAILURES);
+    // Tries that derive a key with scrypt at the same time (passkeys need none)
+    const gate = new AttemptGate();
 
     function throttleKey(request: FastifyRequest, name: string): string {
         return `${request.ip}|${name.trim().toLowerCase()}`;
     }
 
+    interface Try {
+        /** A wrong password, code or key: counts for the address and name, and for the address. */
+        fail(): void;
+        /** Forgets the failures of the address and name; those of the address stay. */
+        succeed(): void;
+        release(): void;
+    }
+
+    /**
+     * Reserves a try for `key` (address and name) before anything is derived: the address must not
+     * be waiting, the key not either, and with `derivesKey` the gate must have room. Throws 429.
+     */
+    function beginTry(request: FastifyRequest, key: string, derivesKey = true): Try {
+        const releases: (() => void)[] = [];
+        const releaseAll = () => {
+            for (const release of releases.splice(0).reverse()) release();
+        };
+        try {
+            releases.push(addressThrottle.begin(request.ip));
+            releases.push(throttle.begin(key));
+            if (derivesKey) releases.push(gate.enter(request.ip));
+        } catch (err) {
+            releaseAll();
+            throw err;
+        }
+        return {
+            fail() {
+                throttle.fail(key);
+                addressThrottle.fail(request.ip);
+            },
+            succeed() {
+                throttle.succeed(key);
+            },
+            release: releaseAll,
+        };
+    }
+
     /** One try with the recovery key: wrong keys of a client count together, on every route. */
     async function withRecoveryThrottle<T>(request: FastifyRequest, attempt: () => Promise<T>): Promise<T> {
-        const key = throttleKey(request, "recovery-key");
-        const release = throttle.begin(key);
+        const guess = beginTry(request, throttleKey(request, "recovery-key"));
         try {
             const result = await attempt();
-            throttle.succeed(key);
+            guess.succeed();
             return result;
         } catch (err) {
-            if (err instanceof AppError && (err.code === "wrong_secret" || err.code === "wrong_recovery_key")) throttle.fail(key);
+            if (err instanceof AppError && (err.code === "wrong_secret" || err.code === "wrong_recovery_key")) guess.fail();
             throw err;
         } finally {
-            release();
+            guess.release();
         }
     }
 
@@ -237,6 +278,19 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         return { recoveryKey };
     });
 
+    // ---------- Backups ----------
+
+    const backups = () => ({ hours: config.backupHours, keep: config.backupKeep, backups: listBackups(config.dataDir) });
+    handle(app, ctx, routes.backups, () => backups());
+    handle(app, ctx, routes.createBackup, async ({ actor }) => {
+        const made = await vault.backup(config.backupKeep);
+        // The name only: the log is in the database, which the backup holds already without this entry
+        // Locked meanwhile (autoLock): the backup stands, only the entry is missing
+        if (vault.state() === "ready") logActivity(vault.database, actor, "backup_created", made.name);
+        events.changed("activity");
+        return backups();
+    });
+
     handle(app, ctx, routes.activity, ({ db, query }) => listActivity(db, query.limit, query.kind && query.ref ? { kind: query.kind, id: query.ref } : undefined));
     handle(app, ctx, routes.activityRefs, ({ db, params }) => listRefs(db, params.id));
     handle(app, ctx, routes.activitySettings, ({ db }) => ({ retention: getInstanceSetting(db, "activityRetention") }));
@@ -284,8 +338,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
             }
             network.requirePasswordAllowed(request);
         }
-        const key = throttleKey(request, body.name);
-        const release = throttle.begin(key);
+        const guess = beginTry(request, throttleKey(request, body.name));
         let outcome: LoginOutcome;
         try {
             outcome = await vault.attempt<LoginOutcome>({ name: body.name }, body.password, ({ db, fields, userId, wasLocked }) => {
@@ -298,7 +351,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
                 if (!body.code) return { keep: false, value: { kind: "code_required" } };
                 const step = verifyTotp(fields.open(user.totp_secret), body.code, user.totp_last_step);
                 if (step === null) {
-                    throttle.fail(key);
+                    guess.fail();
                     logActivity(db, { userId: user.id, userName: user.name, deviceId: null }, "login_failed", "Code");
                     throw new AppError("unauthorized", "wrong_code", "Der Code stimmt nicht. Bitte den aktuellen Code aus der App eingeben.");
                 }
@@ -307,10 +360,10 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
             });
         } catch (err) {
             if (!(err instanceof WrongSecretError)) throw err;
-            throttle.fail(key);
+            guess.fail();
             return wrongPassword(request, reply, body.name);
         } finally {
-            release();
+            guess.release();
         }
         if (outcome.kind === "code_required") return { status: "code_required" as const };
 
@@ -323,7 +376,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
             events.changed("activity");
             return { status: "totp_setup" as const, ...startTotpSetup(user, userKey) };
         }
-        throttle.succeed(key);
+        guess.succeed();
         if (outcome.kind === "signed_in") return signIn(request, reply, user, body.client, body.deviceName, userKey);
 
         return resume(request, user, outcome.session, userKey);
@@ -343,7 +396,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         return { status: "ok" as const, user: meOf(user.id, user.name, session.deviceId) };
     };
 
-    // ---------- Passkeys (plans/passkeys-prf.md) ----------
+    // ---------- Passkeys ----------
 
     const PASSKEY_TIMEOUT_MS = 2 * 60_000;
 
@@ -358,8 +411,8 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
     // code. Its signature is checked first, with the public key from the key store; then its PRF
     // output opens the database, and the user key, if the passkey holds one.
     handle(app, ctx, routes.passkeyLogin, async ({ body, request, reply }) => {
-        const key = `${request.ip}|passkey`;
-        const release = throttle.begin(key);
+        // HKDF instead of scrypt: no place in the gate, but the failures count for the address as well
+        const guess = beginTry(request, `${request.ip}|passkey`, false);
         const credentialId = body.assertion.id;
         const slot = vault.passkey(credentialId);
         let outcome: PasskeyOutcome;
@@ -378,7 +431,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         } catch (err) {
             const wrong = err instanceof WrongSecretError || (err instanceof AppError && err.code === "wrong_passkey");
             if (!wrong) throw err;
-            throttle.fail(key);
+            guess.fail();
             if (vault.state() === "ready") {
                 const db = vault.database;
                 const user = slot ? getUserRow(db, slot.userId) : undefined;
@@ -387,14 +440,14 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
             }
             throw new AppError("unauthorized", "wrong_passkey", "Der Passkey wurde nicht erkannt.");
         } finally {
-            release();
+            guess.release();
         }
         if (outcome.kind === "gone") {
             // Removed meanwhile, or its user is gone: the slot must not open the database any more
             await vault.dropPasskeySlot(credentialId);
             throw new AppError("unauthorized", "passkey_unknown", "Dieser Passkey gehört zu keinem Benutzer mehr.");
         }
-        throttle.succeed(key);
+        guess.succeed();
         const db = vault.database;
         const { user } = outcome;
         const userKey = userKeyOfPasskey(db, credentialId, prfBytes(body.prf));

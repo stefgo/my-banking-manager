@@ -1,4 +1,4 @@
-// Routes for the origin of payments (plans/herkunft-zuordner.md): what the matcher decided, the
+// Routes for the origin of payments: what the matcher decided, the
 // corrections of the user, its settings and what it learnt.
 
 import type { FastifyInstance } from "fastify";

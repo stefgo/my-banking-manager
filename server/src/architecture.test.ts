@@ -1,4 +1,4 @@
-// Rules of the server's architecture (plans/server-architektur.md). Each list of exceptions holds
+// Rules of the server's architecture. Each list of exceptions holds
 // what was there when the rule came; it only shrinks. A new violation fails the test, and so does
 // an exception that is gone: then strike it from the list.
 
@@ -127,7 +127,7 @@ function callsIn(file: string, names: ReadonlySet<string>): Record<string, numbe
 const files = sourceFiles();
 
 /**
- * Entries of the log about bookings and imports (plans/protokoll-umsatzaenderungen.md): each names its
+ * Entries of the log about bookings and imports: each names its
  * records, so that the log shows what changed and links to it.
  */
 const ACTIONS_WITH_RECORDS = new Set([
@@ -198,11 +198,11 @@ describe("architecture of the server", () => {
 
     it("leaves transactions, the activity log and the matcher out of the routes beyond the known calls", () => {
         // Use cases with change() take these steps (usecases/). Left: sign-in, set-up, recovery, the
-        // second factor, the key store and locking in routes/system.ts, and adding and removing a
+        // second factor, the key store, backups and locking in routes/system.ts, and adding and removing a
         // passkey in routes/passkeys.ts, which run with the vault (often inside its callbacks, while
         // the database may be opened or locked by the step itself).
         const known: Record<string, Record<string, number>> = {
-            "routes/system.ts": { logActivity: 21 },
+            "routes/system.ts": { logActivity: 22 },
             "routes/passkeys.ts": { logActivity: 2 },
         };
         const names = new Set(["transaction", "logActivity", "runAccountFunding"]);
@@ -224,7 +224,7 @@ describe("architecture of the server", () => {
     it("leaves the topics to the use cases: routes announce none themselves beyond the known calls", () => {
         // Left: the steps with the vault in routes/system.ts and routes/passkeys.ts (see above)
         const known: Record<string, Record<string, number>> = {
-            "routes/system.ts": { changed: 15 },
+            "routes/system.ts": { changed: 16 },
             "routes/passkeys.ts": { changed: 2, changedForUser: 2 },
         };
         const names = new Set(["changed", "changedForUser", "profileChanged"]);

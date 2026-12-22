@@ -3,7 +3,7 @@ import SwiftUI
 
 /**
  * Locked session or locked server: the password opens it, as in the web client. With a password kept
- * behind Face ID, Face ID opens it (plans/ios-face-id-passwort.md).
+ * behind Face ID, Face ID opens it.
  */
 struct UnlockView: View {
     enum Kind { case session, server }
@@ -21,7 +21,7 @@ struct UnlockView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PageForm {
                 Section {
                     StateView(
                         symbol: kind == .server ? "lock.shield" : "lock",

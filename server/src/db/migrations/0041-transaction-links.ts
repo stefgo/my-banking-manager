@@ -1,7 +1,7 @@
 import type { Migration } from "./index.js";
 import { rebuildWithout } from "./rebuild.js";
 
-// Step 4 of plans/datenbank-neuordnung.md: links between bookings get a table of their own.
+// Links between bookings get a table of their own.
 // - transaction_links: one row per link. 'counter': a pair (from_id the side MBM made, else the
 //   smaller id), with how it came about (origin), the rule that linked or made it and, for the
 //   side MBM made, whether the user changed it (edited) or took its payment away (paid_released).

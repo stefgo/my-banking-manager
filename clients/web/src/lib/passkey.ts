@@ -1,4 +1,4 @@
-// Passkeys in the browser (plans/passkeys-prf.md): navigator.credentials with the PRF extension, and
+// Passkeys in the browser: navigator.credentials with the PRF extension, and
 // the answers in the JSON form the server takes (binary fields base64url). The PRF output lives only
 // in memory, until the request that needs it is sent; nothing is stored.
 

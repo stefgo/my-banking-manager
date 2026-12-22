@@ -1,4 +1,4 @@
-// "Zahlung suchen" at the rule action "Gegenbuchung anlegen" (plans/herkunft-schritt-4b-5-6.md, B):
+// "Zahlung suchen" at the rule action "Gegenbuchung anlegen":
 // the counter booking of a debit is given the payment it paid where the search finds exactly one; it
 // then stands on the payment's day. The link goes with the payment, a new amount or the user, and the
 // matcher takes such a payment as paid by the debit.
@@ -187,7 +187,7 @@ describe("the matcher", () => {
     });
 });
 
-describe("by hand, a debit for part of a payment (plans/herkunft-guthaben-und-abbuchung.md)", () => {
+describe("by hand, a debit for part of a payment", () => {
     // The payment of 100 €: 70 € debited, 30 € from the balance; refunded, so the matcher has a case
     beforeEach(async () => {
         await addRule();

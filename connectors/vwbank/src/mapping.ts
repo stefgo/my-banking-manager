@@ -1,4 +1,4 @@
-// From the answers of the VW Bank to the connector contract (plans/vwbank-konnektor.md, D5). The
+// From the answers of the VW Bank to the connector contract. The
 // connector only reads: every account reports all payments and orders as not offered.
 
 import type { ConnectorAccount, ConnectorAccountCapabilities, ConnectorBalance, ConnectorTransaction } from "@mbm/shared";
@@ -179,7 +179,7 @@ export interface FutureBookings {
 export const NO_FUTURE: FutureBookings = Object.freeze({ transactions: [], sum: 0 });
 
 /**
- * The bookings of `answer` (a period after `today`) as pending (plans/vwbank-kuenftige-buchungen.md).
+ * The bookings of `answer` (a period after `today`) as pending.
  * The bank counts them in the balance of the account list at once (probe 2026-12-19: an instant
  * credit on a Saturday, dated Monday). They are taken only where the end balance of the period is
  * that balance, so that they are in it; else they stay out, as before, and come once booked.

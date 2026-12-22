@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AppError } from "../errors.js";
 import { httpStatus } from "./errors.js";
-import { MAX_FAILURES, Throttle } from "./throttle.js";
+import { AttemptGate, MAX_ADDRESS_FAILURES, MAX_FAILURES, MAX_TRIES, MAX_TRIES_PER_ADDRESS, Throttle } from "./throttle.js";
 
 const fakeClock = () => {
     let now = 1_000_000;
@@ -79,5 +79,48 @@ describe("throttling of failed sign-ins", () => {
         expect(throttle.size).toBeLessThanOrEqual(10);
         // The client that must wait still waits
         expect(status(() => throttle.begin("target"))).toBe(429);
+    });
+});
+
+describe("failures of an address", () => {
+    it("waits only after its own limit of failures", () => {
+        const throttle = new Throttle(fakeClock().now, 10_000, MAX_ADDRESS_FAILURES);
+        for (let i = 0; i < MAX_ADDRESS_FAILURES - 1; i++) {
+            const release = throttle.begin("203.0.113.1");
+            throttle.fail("203.0.113.1");
+            release();
+        }
+        expect(status(() => throttle.begin("203.0.113.1")())).toBe("ok");
+        throttle.fail("203.0.113.1");
+        expect(status(() => throttle.begin("203.0.113.1"))).toBe(429);
+        expect(status(() => throttle.begin("203.0.113.2")())).toBe("ok");
+    });
+});
+
+describe("tries that derive a key at the same time", () => {
+    it("lets each address have only so many under way", () => {
+        const gate = new AttemptGate();
+        const releases = Array.from({ length: MAX_TRIES_PER_ADDRESS }, () => gate.enter("a"));
+        expect(status(() => gate.enter("a"))).toBe(429);
+        expect(status(() => gate.enter("b")())).toBe("ok");
+        releases[0]!();
+        expect(status(() => gate.enter("a"))).toBe("ok");
+    });
+
+    it("lets all addresses together have only so many under way", () => {
+        const gate = new AttemptGate();
+        for (let i = 0; i < MAX_TRIES; i++) gate.enter(`address-${i}`);
+        expect(gate.size()).toBe(MAX_TRIES);
+        expect(status(() => gate.enter("one-more"))).toBe(429);
+    });
+
+    it("releases a try only once and forgets an address without tries", () => {
+        const gate = new AttemptGate();
+        const release = gate.enter("a");
+        gate.enter("a");
+        release();
+        release();
+        expect(gate.size("a")).toBe(1);
+        expect(gate.size()).toBe(1);
     });
 });

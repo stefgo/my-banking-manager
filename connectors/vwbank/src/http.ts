@@ -1,5 +1,5 @@
 // HTTPS calls to the online banking of the VW Bank: only services.banking.volkswagenbank.de, only the
-// method and path pairs of ALLOWED (read-only, plans/vwbank-konnektor.md D3), no redirects, a time
+// method and path pairs of ALLOWED (read-only), no redirects, a time
 // limit on every call. The session is a token the bank sends in the header `authorization` (probe
 // 2026-12-16: the sign-in sets no cookie); it lives in memory for one session, as do cookies, and is
 // never written anywhere.

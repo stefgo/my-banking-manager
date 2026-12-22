@@ -116,7 +116,7 @@ Sitzungen: eine Anmeldung im Browser (web) oder ein eingerichtetes Gerät (devic
 
 #### `passkeys`
 
-Die Passkeys eines Benutzers, wie er sie sieht (`plans/passkeys-prf.md`). Was die Datenbank öffnet, liegt in keystore.json: Credential-ID, öffentlicher Schlüssel und der Datenschlüssel, verpackt mit einem Schlüssel aus der PRF-Ausgabe des Passkeys. Ein Platz ohne Zeile hier öffnet nichts; die Anmeldung entfernt ihn. *Seit 0055.*
+Die Passkeys eines Benutzers, wie er sie sieht. Was die Datenbank öffnet, liegt in keystore.json: Credential-ID, öffentlicher Schlüssel und der Datenschlüssel, verpackt mit einem Schlüssel aus der PRF-Ausgabe des Passkeys. Ein Platz ohne Zeile hier öffnet nichts; die Anmeldung entfernt ihn. *Seit 0055.*
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
@@ -185,7 +185,7 @@ beim Öffnen der Datenbank, einmal täglich und direkt nach dem Ändern der Daue
 #### `activity_refs`
 
 Die Datensätze, die ein Eintrag des Protokolls nennt, mit ihrem Stand zum Zeitpunkt und den geänderten
-Feldern vorher und nachher (`plans/protokoll-umsatzaenderungen.md`). Schreibt nur `runChange`
+Feldern vorher und nachher. Schreibt nur `runChange`
 (`server/src/services/change.ts`): Der Anwendungsfall nennt die Buchungen, bevor er sie ändert; verglichen
 wird am Ende, nach dem Zuordner, mit dem, was gespeichert ist. *Seit 0054.*
 
@@ -712,8 +712,8 @@ Buchungen, die ein Benutzer noch nicht angesehen hat. Nur ungelesene haben eine 
 
 ### Herkunft von Zahlungen
 
-Der Zuordner entscheidet, woher das Geld einer Zahlung kam, und bucht, was daraus folgt
-(plans/herkunft-zuordner.md). Er ersetzt den festen Ausgleich von 0033.
+Der Zuordner entscheidet, woher das Geld einer Zahlung kam, und bucht, was daraus folgt.
+Er ersetzt den festen Ausgleich von 0033.
 
 #### `funding_decisions`
 
@@ -725,8 +725,8 @@ Spalten und JSON-Listen hier). Den Zustand ändert nur `setDecisionState` in
 `server/src/services/fundingstore.ts`, zusammen mit `active` der Beteiligten. Die Migration 0034 legte
 für jeden Ausgleich, den 0033 oder ein Abruf seitdem angelegt hatte, eine Entscheidung `settled` an.
 
-Eine Entscheidung des Zuordners bleibt „neu“ oder „geändert“, bis jemand sie bestätigt (*seit 0050*,
-`plans/herkunft-bestaetigen.md`); wer, ist gleich. Ihr Inhalt ändert sich nie, solange sie ihre ID
+Eine Entscheidung des Zuordners bleibt „neu“ oder „geändert“, bis jemand sie bestätigt (*seit 0050*);
+wer, ist gleich. Ihr Inhalt ändert sich nie, solange sie ihre ID
 behält: Entscheidet der Zuordner anders, legt er eine neue an, die wieder zu bestätigen ist.
 
 | Spalte | Typ | Regeln | Bedeutung |

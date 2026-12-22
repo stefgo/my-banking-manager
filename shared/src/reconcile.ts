@@ -1,4 +1,4 @@
-// The balance of the bank against the bookings (plans/herkunft-schritt-4b-5-6.md, C1): between two
+// The balance of the bank against the bookings: between two
 // days with a balance, the change of the balance should be the sum of the bookings with a day in
 // between. What is left over is a difference; differences of opposite sign at most 13 days apart
 // are a question of when the bank counts a booking, and cancel out. Pure: the caller gives the

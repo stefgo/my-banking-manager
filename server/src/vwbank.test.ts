@@ -154,7 +154,7 @@ describe("web access", () => {
         const id = await access();
         const [tagesgeld] = await takeOverAll(id);
         await sync();
-        // Saturday: an instant credit, in the balance at once, dated Monday (plans/vwbank-kuenftige-buchungen.md)
+        // Saturday: an instant credit, in the balance at once, dated Monday
         now = Date.parse("2026-12-19T12:00:00Z");
         const account = vw.accounts[0]!;
         account.account.Balance = "5112.34";

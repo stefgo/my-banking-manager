@@ -12,7 +12,7 @@ struct TransactionDetailView: View {
     @State private var markedOnOpen = false
 
     var body: some View {
-        List {
+        PageList {
             if let tx {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
@@ -145,7 +145,7 @@ struct CategoryPicker: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            PageList {
                 if search.isEmpty {
                     row(nil, name: "Ohne Kategorie", icon: "tag", color: "neutral", depth: 0)
                 }

@@ -2,7 +2,7 @@ import { RULE_DOCUMENT_VERSION, ruleRefs, upgradeRuleDocument } from "@mbm/share
 import type { Migration } from "./index.js";
 import { keepSequence, sequence } from "./rebuild.js";
 
-// Step 7 of plans/datenbank-neuordnung.md: a rule becomes a document.
+// A rule becomes a document.
 // - rules.definition: JSON of the fields the rule form edits (RuleDocument in shared), with its
 //   format in rules.version. position, active, created_at and updated_at stay columns.
 // - rule_refs: every category, account and group a rule names, derived from the document on each

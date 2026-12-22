@@ -1,4 +1,4 @@
-// Whether this app and a server fit together (shared/src/appApi.ts, plans/app-kompatibilitaet.md).
+// Whether this app and a server fit together (shared/src/appApi.ts).
 
 /** The level of the server API this app is built for, and how it fits a server's. */
 public enum AppAPI {

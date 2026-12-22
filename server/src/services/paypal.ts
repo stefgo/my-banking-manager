@@ -43,7 +43,7 @@ export function acceptCountersIfPaypal(db: Db, accountId: number): void {
  */
 /**
  * The payment a debit or card charge paid: the bank names the shop, PayPal books the payment up to
- * 13 days before (plans/herkunft-schritt-4b-5-6.md, B). Linked only where exactly one fits.
+ * 13 days before. Linked only where exactly one fits.
  */
 const PAID_SEARCH = "konto:gleich gegenseite:{haendler} betrag:gegen abstand>=-13 abstand<=1";
 

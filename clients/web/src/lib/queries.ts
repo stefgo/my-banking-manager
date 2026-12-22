@@ -86,6 +86,8 @@ export const useDevices = () => useQuery({ queryKey: ["devices"], queryFn: () =>
 export const usePasskeys = (enabled = true) => useQuery({ queryKey: ["passkeys"], queryFn: () => call(routes.listPasskeys), enabled });
 /** How the server sees this connection (address, internal or not); asked fresh each time. */
 export const useConnection = () => useQuery({ queryKey: ["connection"], queryFn: () => call(routes.connection), staleTime: 0 });
+/** Asked again on each visit: backups every backupHours hours come without an event. */
+export const useBackups = () => useQuery({ queryKey: ["backups"], queryFn: () => call(routes.backups), staleTime: 0 });
 export const useActivity = () => useQuery({ queryKey: ["activity"], queryFn: () => call(routes.activity, { query: { limit: 200 } }) });
 /** All records an entry of the log names; loaded only once `enabled`. */
 export const useActivityRefs = (id: number, enabled: boolean) => useQuery({ queryKey: ["activity", "refs", id], queryFn: () => call(routes.activityRefs, { params: { id } }), enabled });

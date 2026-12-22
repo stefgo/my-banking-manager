@@ -75,7 +75,7 @@ describe("key store", () => {
     });
 });
 
-describe("passkey slots (plans/passkeys-prf.md)", () => {
+describe("passkey slots", () => {
     const prf = Buffer.alloc(32, 7);
     const info = { credentialId: "cred-1", userId: 1, publicKey: "pk", rpId: "localhost" };
 

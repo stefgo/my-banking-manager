@@ -33,7 +33,7 @@ struct TransactionsView: View {
     }
 
     var body: some View {
-        List {
+        PageList {
             if case .all = scope {} else { header }
             if filter.isActive { filterSection }
             if let page {

@@ -1,5 +1,5 @@
 // The records an entry of the activity log names, with each changed field before and after, and how
-// long the log keeps its entries (plans/protokoll-umsatzaenderungen.md).
+// long the log keeps its entries.
 
 import type { Account, ActivityEntry, ActivityRef, RulePreview, Transaction } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

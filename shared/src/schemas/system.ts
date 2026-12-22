@@ -25,8 +25,8 @@ export const AppApiLevel = z.object({
 export type AppApiLevel = z.infer<typeof AppApiLevel>;
 
 /**
- * The apps read this answer from servers of every version, before they know whether they fit
- * (plans/app-kompatibilitaet.md): change it only by adding optional fields.
+ * The apps read this answer from servers of every version, before they know whether they fit:
+ * change it only by adding optional fields.
  */
 export const StatusResponse = z.object({
     state: ServerState,
@@ -34,6 +34,13 @@ export const StatusResponse = z.object({
     passkeys: z.boolean(),
     /** Password, TOTP and recovery key are allowed for this connection (passwordNetworks). */
     passwordAllowed: z.boolean(),
+    /**
+     * Visible without sign-in on purpose: the web client is
+     * delivered without sign-in as well, and its build (`webBuild`, the files) can be matched against the
+     * public images, so leaving the version out would hide nothing. What keeps it from strangers is not
+     * delivering MBM to them at all: home network, VPN or a sign-in at the proxy (docs/sicherheit.md).
+     * The apps read it here before sign-in.
+     */
     version: z.string(),
     /** Build of the web client the server delivers (null without one); a window with another reloads. */
     webBuild: z.string().nullable(),
@@ -101,7 +108,7 @@ export const RecoverTotpRequest = z.object({
     password: z.string().min(1).max(1024),
 });
 
-// ---------- Passkeys (plans/passkeys-prf.md) ----------
+// ---------- Passkeys ----------
 
 const Base64Url = z.string().max(16_384).regex(/^[A-Za-z0-9_-]*$/, "base64url");
 const CredentialId = Base64Url.min(1).max(1024);
@@ -205,6 +212,21 @@ export const Connection = z.object({
     internal: z.boolean().describe("Password, TOTP and recovery key are allowed from here"),
     address: z.string().describe("The client address the server sees"),
 });
+
+/** A backup of key store and database below <dataDir>/backups/. */
+export const BackupInfo = z.object({
+    name: z.string().describe("Its directory below backups/: JJJJ-MM-TT-hhmmss in UTC"),
+    at: Timestamp.describe("When it was made"),
+    bytes: z.number().int().min(0).describe("Size of its files"),
+});
+export type BackupInfo = z.infer<typeof BackupInfo>;
+
+export const BackupsResponse = z.object({
+    hours: z.number().int().min(0).describe("A backup every so many hours (backupHours); 0 = by hand only"),
+    keep: z.number().int().min(1).describe("How many backups stay (backupKeep)"),
+    backups: z.array(BackupInfo).describe("Newest first"),
+});
+export type BackupsResponse = z.infer<typeof BackupsResponse>;
 
 export const NewRecoveryKeyRequest = PasswordCodeProof;
 

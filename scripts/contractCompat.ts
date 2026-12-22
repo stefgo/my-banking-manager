@@ -1,5 +1,5 @@
-// Compares two versions of contracts/server-api.yaml for the operations the apps use
-// (plans/app-kompatibilitaet.md, step 3). An app built from the older contract has to work with a
+// Compares two versions of contracts/server-api.yaml for the operations the apps use.
+// An app built from the older contract has to work with a
 // server of the newer one: it reads the newer answers and sends the older requests.
 //
 // Rules, as the Swift generator makes them matter:

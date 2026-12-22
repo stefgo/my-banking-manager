@@ -1,5 +1,5 @@
 // Rules as documents (migration 0042): only rulestore.ts writes rules and rule_refs, and every way
-// of deleting a category, account or group lets the rules go first (plans/datenbank-neuordnung.md, E12).
+// of deleting a category, account or group lets the rules go first.
 
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

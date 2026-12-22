@@ -1,4 +1,4 @@
-// Before a beta (plans/datenbank-neuordnung.md, "Prüfung"): runs the migrations after 0037 on a copy
+// Before a beta: runs the migrations after 0037 on a copy
 // of the database in memory and compares before and after. Writes nothing: the database is opened
 // read only, the copy lives in memory only, the output goes to the terminal only, and it holds
 // counts and the internal numbers of accounts only.

@@ -34,10 +34,10 @@ export function orderRules(c: Change, ids: number[]): void {
 /** Applies the run the user checked. */
 export function applyRules(c: Change, input: rulerun.ApplyInput) {
     const changed = rulerun.commitRuleRun(c.db, input, { before: (ids) => c.watch(ids), made: (ids) => c.made(ids) });
-    // Counter bookings of the rules find their payment, older ones too (plans/herkunft-schritt-4b-5-6.md, B)
+    // Counter bookings of the rules find their payment, older ones too
     for (const accountId of rules.linkPaidCounters(c.db, null)) c.assessFunding(accountId);
     if (changed) {
-        // Each booking with what changed (plans/protokoll-umsatzaenderungen.md)
+        // Each booking with what changed
         c.log("rules_applied", null, `${changed} Umsätze`, { bookings: "watched" });
         // Counter bookings the run made change balances
         c.touch("accounts", "transactions", "categories", "rules");

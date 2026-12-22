@@ -1,6 +1,6 @@
 // Symbols and colours of accounts, groups and categories (shared/src/symbols.ts): the server keeps
 // only the key, the web client draws Lucide icons, the apps SF Symbols. Colour tones as in
-// clients/web/src/styles/app.css (--p-*), light and dark.
+// clients/web/src/styles/app.css (--p-*), light and dark, as the design tokens of the apps.
 
 import SwiftUI
 #if canImport(UIKit)
@@ -128,24 +128,63 @@ public enum Palette {
         return dynamic(light: tone.light, dark: tone.dark)
     }
 
-    /** Iris, the accent of MBM (--iris). */
-    public static let iris = dynamic(light: 0x2F55D4, dark: 0x4F7BFF)
-    /** Glacier, where the bars of a chart run to from iris (--glacier). */
-    public static let glacier = dynamic(light: 0x3B9AE8, dark: 0x8CC8FF)
-    /** Income and expenses (--pos, --neg). */
-    public static let positive = dynamic(light: 0x0C7F50, dark: 0x3DDC97)
-    public static let negative = dynamic(light: 0xD22C3D, dark: 0xFF6B7A)
-    /** Quiet text, such as „Heute“ on a chart (--muted). */
-    public static let muted = dynamic(light: 0x565A69, dark: 0x8B90A3)
-    /** Axis labels and grid lines of charts (--faint, --line). */
-    public static let faint = dynamic(light: 0x6A6E80, dark: 0x7D8399)
-    public static let line = dynamic(light: 0xE2E2EA, dark: 0x262A37)
+    /**
+     Light and dark tone of the design tokens the apps use (app.css, --<name>); a test compares them
+     with the stylesheet, so that app and web client keep the same colours.
+     */
+    static let tokens: [String: (light: UInt32, dark: UInt32)] = [
+        "bg": (0xF3F3F7, 0x0A0B10),
+        "surface": (0xFFFFFF, 0x12141C),
+        "surface-2": (0xF6F6FA, 0x181B26),
+        "line": (0xE2E2EA, 0x262A37),
+        "line-soft": (0xECECF2, 0x1B1E29),
+        "fg": (0x14151A, 0xECEDF2),
+        "muted": (0x565A69, 0x8B90A3),
+        "faint": (0x6A6E80, 0x7D8399),
+        "iris": (0x2F55D4, 0x4F7BFF),
+        "glacier": (0x3B9AE8, 0x8CC8FF),
+        "pos": (0x0C7F50, 0x3DDC97),
+        "neg": (0xD22C3D, 0xFF6B7A),
+    ]
 
-    static func dynamic(light: UInt32, dark: UInt32) -> Color {
+    /** The glow of iris at the top of the page (--bg-glow): colour and opacity, light and dark. */
+    static let glowTone = (light: (rgb: UInt32(0x2F55D4), alpha: 0.08), dark: (rgb: UInt32(0x4F7BFF), alpha: 0.10))
+
+    private static func token(_ name: String) -> Color {
+        let tone = tokens[name]!
+        return dynamic(light: tone.light, dark: tone.dark)
+    }
+
+    /** Iris, the accent of MBM (--iris). */
+    public static let iris = token("iris")
+    /** Glacier, where the bars of a chart run to from iris (--glacier). */
+    public static let glacier = token("glacier")
+    /** Income and expenses (--pos, --neg). */
+    public static let positive = token("pos")
+    public static let negative = token("neg")
+    /** Text (--fg). */
+    public static let fg = token("fg")
+    /** Quiet text, such as „Heute“ on a chart or the detail of a row (--muted). */
+    public static let muted = token("muted")
+    /** Axis labels and grid lines of charts, the quietest text (--faint, --line). */
+    public static let faint = token("faint")
+    public static let line = token("line")
+    /** The border of a card (--line-soft). */
+    public static let lineSoft = token("line-soft")
+    /** Behind everything (--bg). */
+    public static let bg = token("bg")
+    /** Cards and rows (--surface). */
+    public static let surface = token("surface")
+    /** Set off a little from a card, such as the date tile (--surface-2). */
+    public static let surface2 = token("surface-2")
+    /** The glow of iris at the top of the page (--bg-glow). */
+    public static let bgGlow = dynamic(light: glowTone.light.rgb, dark: glowTone.dark.rgb, lightAlpha: glowTone.light.alpha, darkAlpha: glowTone.dark.alpha)
+
+    static func dynamic(light: UInt32, dark: UInt32, lightAlpha: Double = 1, darkAlpha: Double = 1) -> Color {
         #if canImport(UIKit)
-        Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
+        Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark, alpha: darkAlpha) : UIColor(hex: light, alpha: lightAlpha) })
         #elseif canImport(AppKit)
-        Color(NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(hex: dark) : NSColor(hex: light) })
+        Color(NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? NSColor(hex: dark, alpha: darkAlpha) : NSColor(hex: light, alpha: lightAlpha) })
         #else
         Color.gray
         #endif
@@ -154,14 +193,14 @@ public enum Palette {
 
 #if canImport(UIKit)
 extension UIColor {
-    convenience init(hex: UInt32) {
-        self.init(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    convenience init(hex: UInt32, alpha: Double = 1) {
+        self.init(red: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
     }
 }
 #elseif canImport(AppKit)
 extension NSColor {
-    convenience init(hex: UInt32) {
-        self.init(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    convenience init(hex: UInt32, alpha: Double = 1) {
+        self.init(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
     }
 }
 #endif

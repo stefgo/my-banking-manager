@@ -1,4 +1,4 @@
-// db-compare (plans/datenbank-neuordnung.md, "Prüfung"): the migrations after 0037 run on a copy in
+// db-compare: the migrations after 0037 run on a copy in
 // memory; what they take over compares equal, what they repair shows as a difference, and the file
 // stays as it was. Made-up data only.
 

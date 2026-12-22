@@ -9,7 +9,7 @@ import { Ic } from "../components/icons";
 
 /**
  * The entries of the activity log that name this booking, newest first, each with what it changed
- * here (plans/protokoll-umsatzaenderungen.md). Loaded once opened.
+ * here. Loaded once opened.
  */
 export function TxHistory({ id }: { id: number }) {
     const [open, setOpen] = useState(false);

@@ -1,7 +1,7 @@
 // Rules as stored (migration 0042): a document per rule (RuleDocument in shared) and what it names
 // in rule_refs. Only this module writes both tables: `saveRule` keeps the references in step with
-// the document, and `releaseRuleRefs` frees a category, account or group before it goes
-// (plans/datenbank-neuordnung.md, E12). rule_refs has no delete rule, so a way of deleting that
+// the document, and `releaseRuleRefs` frees a category, account or group before it goes.
+// rule_refs has no delete rule, so a way of deleting that
 // forgets it fails instead of leaving a rule that names something gone. A test looks for writes
 // elsewhere.
 

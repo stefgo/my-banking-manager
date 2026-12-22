@@ -1,7 +1,6 @@
 import type { Migration } from "./index.js";
 
-// The counter booking of a debit to the payment it paid (plans/herkunft-schritt-4b-5-6.md, B;
-// plans/paypal-baustein2.md):
+// The counter booking of a debit to the payment it paid (plans/paypal-belege.md, Anhang A):
 // - rules.create_match_query: with the action "Gegenbuchung anlegen", a search for the payment in
 //   the target account the counter booking paid for; NULL: none.
 // - transactions.paid_tx_id: at such a counter booking, the payment it paid. SET NULL: deleting the

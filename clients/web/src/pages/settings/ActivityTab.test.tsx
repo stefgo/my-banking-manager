@@ -1,5 +1,5 @@
 // The activity log shows what an entry changed at each booking, links to it, and keeps its entries
-// as long as set (plans/protokoll-umsatzaenderungen.md).
+// as long as set.
 
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

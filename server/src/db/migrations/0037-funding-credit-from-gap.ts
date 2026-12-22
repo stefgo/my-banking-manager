@@ -1,6 +1,6 @@
 import type { Migration } from "./index.js";
 
-// The origin of payments (plans/herkunft-schritt-4b-5-6.md, C3): a gap in the bank's balance over a
+// The origin of payments: a gap in the bank's balance over a
 // payment's amount may close as "pay later" without a repayment.
 // - funding_settings.credit_from_gap: 1: the matcher books the credit on its own; 0: such a case stays
 //   open with the proposal.

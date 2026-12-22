@@ -1,7 +1,7 @@
 import type { Migration } from "./index.js";
 import { keepSequence } from "./rebuild.js";
 
-// plans/protokoll-umsatzaenderungen.md: an entry of the activity log names the records it changed,
+// An entry of the activity log names the records it changed,
 // with their state at the time and each changed field before and after; the log keeps its entries for
 // a time the installation sets. Entries now go, so activity_log gets AUTOINCREMENT: the id of an
 // entry a client still shows never names another one.

@@ -31,7 +31,9 @@ liegen im Volume `mbm-data`.
 !!! tip "Hinter dem Reverse Proxy"
     Trag die Adresse oder das Netz deines Proxys als `MBM_TRUST_PROXY` ein, zum Beispiel
     `172.16.0.0/12` für Docker-Netze. Sonst erkennt MBM HTTPS nicht, und das Sitzungscookie bekommt
-    kein `Secure`. Mehr unter [Konfiguration](konfiguration.md#hinter-dem-reverse-proxy).
+    kein `Secure`. Läuft der Proxy direkt auf demselben Rechner, setz in der `.env` dazu
+    `MBM_LISTEN=127.0.0.1:3040`: Dann erreicht den Port nur noch der Rechner selbst. Mehr unter
+    [Konfiguration](konfiguration.md#hinter-dem-reverse-proxy).
 
 ??? note "Getrennte Container statt einem"
     `compose.split.yaml` startet Server (`mbm-server`), FinTS-Konnektor (`mbm-fints`),

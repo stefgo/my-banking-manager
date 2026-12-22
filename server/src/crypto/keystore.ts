@@ -2,7 +2,7 @@
 // once per user with a key derived from that user's password and once with a key derived from the
 // recovery key. A password is right when it unwraps the data key; there is no other password hash.
 // Changing a password re-wraps the data key; the database stays as it is.
-// A passkey is one more slot (plans/passkeys-prf.md): the WebAuthn PRF extension gives 32 random
+// A passkey is one more slot: the WebAuthn PRF extension gives 32 random
 // bytes only that passkey can produce, and a key derived from them (HKDF) wraps the data key.
 
 import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, scrypt as scryptCb, type ScryptOptions } from "node:crypto";

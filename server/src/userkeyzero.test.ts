@@ -1,5 +1,5 @@
-// The user key a request unwraps is overwritten with zeros once the request is done
-// (plans/vertikale-analyse.md, V3); a fetch keeps its own copy and still opens the login.
+// The user key a request unwraps is overwritten with zeros once the request is done;
+// a fetch keeps its own copy and still opens the login.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";

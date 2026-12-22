@@ -1,0 +1,966 @@
+{
+    "groups": [
+        {
+            "id": 1,
+            "parentId": null,
+            "position": 1,
+            "name": "Privat",
+            "dates": [
+                {
+                    "key": "Steuer",
+                    "date": "2026-12-28",
+                    "amount": -50000,
+                    "balance": false
+                },
+                {
+                    "key": "Stand",
+                    "date": "2026-12-31",
+                    "amount": null,
+                    "balance": true
+                }
+            ]
+        },
+        {
+            "id": 2,
+            "parentId": 1,
+            "position": 2,
+            "name": "Giro",
+            "dates": []
+        },
+        {
+            "id": 3,
+            "parentId": 1,
+            "position": 1,
+            "name": "Sparen",
+            "dates": [
+                {
+                    "key": "Prämie",
+                    "date": "2026-12-24",
+                    "amount": 1000,
+                    "balance": false
+                }
+            ]
+        },
+        {
+            "id": 4,
+            "parentId": null,
+            "position": 0,
+            "name": "Firma",
+            "dates": [
+                {
+                    "key": "Abschluss",
+                    "date": "2026-12-23",
+                    "amount": null,
+                    "balance": true
+                }
+            ]
+        },
+        {
+            "id": 5,
+            "parentId": 4,
+            "position": 0,
+            "name": "Alt",
+            "dates": []
+        },
+        {
+            "id": 6,
+            "parentId": null,
+            "position": 2,
+            "name": "Leer",
+            "dates": [
+                {
+                    "key": "Leer",
+                    "date": "2026-12-25",
+                    "amount": null,
+                    "balance": false
+                }
+            ]
+        },
+        {
+            "id": 7,
+            "parentId": 6,
+            "position": 0,
+            "name": "Leer unten",
+            "dates": []
+        },
+        {
+            "id": 8,
+            "parentId": 3,
+            "position": 0,
+            "name": "Tagesgeld",
+            "dates": []
+        }
+    ],
+    "accounts": [
+        {
+            "id": 11,
+            "groupId": 2,
+            "name": "Girokonto",
+            "balance": 123456,
+            "closed": false,
+            "dates": [
+                {
+                    "key": "Miete",
+                    "date": "2026-12-30",
+                    "amount": -90000,
+                    "balance": false
+                },
+                {
+                    "key": "Stand",
+                    "date": "2026-12-23",
+                    "amount": null,
+                    "balance": true
+                }
+            ]
+        },
+        {
+            "id": 12,
+            "groupId": 2,
+            "name": "Gemeinschaft",
+            "balance": -5000,
+            "closed": false,
+            "dates": []
+        },
+        {
+            "id": 13,
+            "groupId": 8,
+            "name": "Tagesgeld",
+            "balance": 1000000,
+            "closed": false,
+            "dates": [
+                {
+                    "key": "Zins",
+                    "date": "2027-01-31",
+                    "amount": 250,
+                    "balance": false
+                }
+            ]
+        },
+        {
+            "id": 14,
+            "groupId": 5,
+            "name": "Altes Konto",
+            "balance": 777,
+            "closed": true,
+            "dates": [
+                {
+                    "key": "Nie",
+                    "date": "2026-12-23",
+                    "amount": 1,
+                    "balance": false
+                }
+            ]
+        },
+        {
+            "id": 15,
+            "groupId": 4,
+            "name": "Firmenkonto",
+            "balance": 45600,
+            "closed": false,
+            "dates": [
+                {
+                    "key": "Stand",
+                    "date": "2026-12-23",
+                    "amount": null,
+                    "balance": true
+                }
+            ]
+        },
+        {
+            "id": 16,
+            "groupId": null,
+            "name": "Ohne Gruppe",
+            "balance": 999,
+            "closed": false,
+            "dates": [
+                {
+                    "key": "Frei",
+                    "date": "2026-12-22",
+                    "amount": 5,
+                    "balance": false
+                }
+            ]
+        }
+    ],
+    "subtrees": [
+        {
+            "id": 1,
+            "ids": [
+                1,
+                2,
+                3,
+                8
+            ]
+        },
+        {
+            "id": 2,
+            "ids": [
+                2
+            ]
+        },
+        {
+            "id": 3,
+            "ids": [
+                3,
+                8
+            ]
+        },
+        {
+            "id": 4,
+            "ids": [
+                4,
+                5
+            ]
+        },
+        {
+            "id": 5,
+            "ids": [
+                5
+            ]
+        },
+        {
+            "id": 6,
+            "ids": [
+                6,
+                7
+            ]
+        },
+        {
+            "id": 7,
+            "ids": [
+                7
+            ]
+        },
+        {
+            "id": 8,
+            "ids": [
+                8
+            ]
+        }
+    ],
+    "scopes": [
+        {
+            "scope": "all",
+            "accountIds": [
+                11,
+                12,
+                13,
+                14,
+                15,
+                16
+            ],
+            "sum": 1165055,
+            "hasBalance": true,
+            "name": "Alle Konten"
+        },
+        {
+            "scope": "group:1",
+            "accountIds": [
+                11,
+                12,
+                13
+            ],
+            "sum": 1118456,
+            "hasBalance": true,
+            "name": "Privat"
+        },
+        {
+            "scope": "group:2",
+            "accountIds": [
+                11,
+                12
+            ],
+            "sum": 118456,
+            "hasBalance": true,
+            "name": "Giro"
+        },
+        {
+            "scope": "group:3",
+            "accountIds": [
+                13
+            ],
+            "sum": 1000000,
+            "hasBalance": true,
+            "name": "Sparen"
+        },
+        {
+            "scope": "group:4",
+            "accountIds": [
+                14,
+                15
+            ],
+            "sum": 45600,
+            "hasBalance": true,
+            "name": "Firma"
+        },
+        {
+            "scope": "group:5",
+            "accountIds": [
+                14
+            ],
+            "sum": 0,
+            "hasBalance": false,
+            "name": "Alt"
+        },
+        {
+            "scope": "group:6",
+            "accountIds": [],
+            "sum": 0,
+            "hasBalance": false,
+            "name": "Leer"
+        },
+        {
+            "scope": "account:11",
+            "accountIds": [
+                11
+            ],
+            "sum": 123456,
+            "hasBalance": true,
+            "name": "Girokonto"
+        },
+        {
+            "scope": "account:14",
+            "accountIds": [
+                14
+            ],
+            "sum": 0,
+            "hasBalance": false,
+            "name": "Altes Konto"
+        },
+        {
+            "scope": "group:3,account:15",
+            "accountIds": [
+                13,
+                15
+            ],
+            "sum": 1045600,
+            "hasBalance": true,
+            "name": "Sparen, Firmenkonto"
+        },
+        {
+            "scope": "group:5,account:16,group:2",
+            "accountIds": [
+                11,
+                12,
+                14,
+                16
+            ],
+            "sum": 119455,
+            "hasBalance": true,
+            "name": "Alt und 2 weitere"
+        },
+        {
+            "scope": "group:99",
+            "accountIds": [],
+            "sum": 0,
+            "hasBalance": false,
+            "name": "Unbekannt"
+        },
+        {
+            "scope": "account:99",
+            "accountIds": [],
+            "sum": 0,
+            "hasBalance": false,
+            "name": "Unbekannt"
+        }
+    ],
+    "groupRows": [
+        {
+            "config": {
+                "groupIds": null,
+                "rootGroupId": null,
+                "depth": 3,
+                "empty": "show",
+                "closed": "show"
+            },
+            "rows": [
+                {
+                    "groupId": 4,
+                    "accountIds": [
+                        14,
+                        15
+                    ],
+                    "depth": 0
+                },
+                {
+                    "groupId": 5,
+                    "accountIds": [
+                        14
+                    ],
+                    "depth": 1
+                },
+                {
+                    "groupId": 1,
+                    "accountIds": [
+                        11,
+                        12,
+                        13
+                    ],
+                    "depth": 0
+                },
+                {
+                    "groupId": 3,
+                    "accountIds": [
+                        13
+                    ],
+                    "depth": 1
+                },
+                {
+                    "groupId": 8,
+                    "accountIds": [
+                        13
+                    ],
+                    "depth": 2
+                },
+                {
+                    "groupId": 2,
+                    "accountIds": [
+                        11,
+                        12
+                    ],
+                    "depth": 1
+                },
+                {
+                    "groupId": 6,
+                    "accountIds": [],
+                    "depth": 0
+                },
+                {
+                    "groupId": 7,
+                    "accountIds": [],
+                    "depth": 1
+                }
+            ]
+        },
+        {
+            "config": {
+                "groupIds": null,
+                "rootGroupId": null,
+                "depth": 1,
+                "empty": "show",
+                "closed": "show"
+            },
+            "rows": [
+                {
+                    "groupId": 4,
+                    "accountIds": [
+                        14,
+                        15
+                    ],
+                    "depth": 0
+                },
+                {
+                    "groupId": 1,
+                    "accountIds": [
+                        11,
+                        12,
+                        13
+                    ],
+                    "depth": 0
+                },
+                {
+                    "groupId": 6,
+                    "accountIds": [],
+                    "depth": 0
+                }
+            ]
+        },
+        {
+            "config": {
+                "groupIds": null,
+                "rootGroupId": null,
+                "depth": 3,
+                "empty": "hide",
+                "closed": "hide"
+            },
+            "rows": [
+                {
+                    "groupId": 4,
+                    "accountIds": [
+                        14,
+                        15
+                    ],
+                    "depth": 0
+                },
+                {
+                    "groupId": 1,
+                    "accountIds": [
+                        11,
+                        12,
+                        13
+                    ],
+                    "depth": 0
+                },
+                {
+                    "groupId": 3,
+                    "accountIds": [
+                        13
+                    ],
+                    "depth": 1
+                },
+                {
+                    "groupId": 8,
+                    "accountIds": [
+                        13
+                    ],
+                    "depth": 2
+                },
+                {
+                    "groupId": 2,
+                    "accountIds": [
+                        11,
+                        12
+                    ],
+                    "depth": 1
+                }
+            ]
+        },
+        {
+            "config": {
+                "groupIds": null,
+                "rootGroupId": null,
+                "depth": 3,
+                "empty": "only",
+                "closed": "show"
+            },
+            "rows": [
+                {
+                    "groupId": 6,
+                    "accountIds": [],
+                    "depth": 0
+                },
+                {
+                    "groupId": 7,
+                    "accountIds": [],
+                    "depth": 1
+                }
+            ]
+        },
+        {
+            "config": {
+                "groupIds": null,
+                "rootGroupId": null,
+                "depth": 3,
+                "empty": "show",
+                "closed": "only"
+            },
+            "rows": [
+                {
+                    "groupId": 5,
+                    "accountIds": [
+                        14
+                    ],
+                    "depth": 0
+                }
+            ]
+        },
+        {
+            "config": {
+                "groupIds": null,
+                "rootGroupId": null,
+                "depth": 3,
+                "empty": "hide",
+                "closed": "show"
+            },
+            "rows": [
+                {
+                    "groupId": 4,
+                    "accountIds": [
+                        14,
+                        15
+                    ],
+                    "depth": 0
+                },
+                {
+                    "groupId": 5,
+                    "accountIds": [
+                        14
+                    ],
+                    "depth": 1
+                },
+                {
+                    "groupId": 1,
+                    "accountIds": [
+                        11,
+                        12,
+                        13
+                    ],
+                    "depth": 0
+                },
+                {
+                    "groupId": 3,
+                    "accountIds": [
+                        13
+                    ],
+                    "depth": 1
+                },
+                {
+                    "groupId": 8,
+                    "accountIds": [
+                        13
+                    ],
+                    "depth": 2
+                },
+                {
+                    "groupId": 2,
+                    "accountIds": [
+                        11,
+                        12
+                    ],
+                    "depth": 1
+                }
+            ]
+        },
+        {
+            "config": {
+                "groupIds": null,
+                "rootGroupId": 1,
+                "depth": 2,
+                "empty": "show",
+                "closed": "show"
+            },
+            "rows": [
+                {
+                    "groupId": 3,
+                    "accountIds": [
+                        13
+                    ],
+                    "depth": 0
+                },
+                {
+                    "groupId": 8,
+                    "accountIds": [
+                        13
+                    ],
+                    "depth": 1
+                },
+                {
+                    "groupId": 2,
+                    "accountIds": [
+                        11,
+                        12
+                    ],
+                    "depth": 0
+                }
+            ]
+        },
+        {
+            "config": {
+                "groupIds": null,
+                "rootGroupId": 1,
+                "depth": 1,
+                "empty": "show",
+                "closed": "show"
+            },
+            "rows": [
+                {
+                    "groupId": 3,
+                    "accountIds": [
+                        13
+                    ],
+                    "depth": 0
+                },
+                {
+                    "groupId": 2,
+                    "accountIds": [
+                        11,
+                        12
+                    ],
+                    "depth": 0
+                }
+            ]
+        },
+        {
+            "config": {
+                "groupIds": [
+                    8,
+                    4
+                ],
+                "rootGroupId": 1,
+                "depth": 1,
+                "empty": "hide",
+                "closed": "hide"
+            },
+            "rows": [
+                {
+                    "groupId": 4,
+                    "accountIds": [
+                        14,
+                        15
+                    ],
+                    "depth": 0
+                },
+                {
+                    "groupId": 8,
+                    "accountIds": [
+                        13
+                    ],
+                    "depth": 0
+                }
+            ]
+        },
+        {
+            "config": {
+                "groupIds": [],
+                "rootGroupId": null,
+                "depth": 3,
+                "empty": "show",
+                "closed": "show"
+            },
+            "rows": []
+        }
+    ],
+    "coming": [
+        {
+            "scope": "all",
+            "from": "2026-12-22",
+            "days": 30,
+            "count": 20,
+            "dates": [
+                {
+                    "key": "Frei",
+                    "date": "2026-12-22",
+                    "owner": "Ohne Gruppe",
+                    "scope": "account:16",
+                    "value": 5
+                },
+                {
+                    "key": "Abschluss",
+                    "date": "2026-12-23",
+                    "owner": "Firma",
+                    "scope": "group:4",
+                    "value": 45600
+                },
+                {
+                    "key": "Stand",
+                    "date": "2026-12-23",
+                    "owner": "Girokonto",
+                    "scope": "account:11",
+                    "value": 123456
+                },
+                {
+                    "key": "Stand",
+                    "date": "2026-12-23",
+                    "owner": "Firmenkonto",
+                    "scope": "account:15",
+                    "value": 45600
+                },
+                {
+                    "key": "Prämie",
+                    "date": "2026-12-24",
+                    "owner": "Sparen",
+                    "scope": "group:3",
+                    "value": 1000
+                },
+                {
+                    "key": "Leer",
+                    "date": "2026-12-25",
+                    "owner": "Leer",
+                    "scope": "group:6",
+                    "value": null
+                },
+                {
+                    "key": "Steuer",
+                    "date": "2026-12-28",
+                    "owner": "Privat",
+                    "scope": "group:1",
+                    "value": -50000
+                },
+                {
+                    "key": "Miete",
+                    "date": "2026-12-30",
+                    "owner": "Girokonto",
+                    "scope": "account:11",
+                    "value": -90000
+                },
+                {
+                    "key": "Stand",
+                    "date": "2026-12-31",
+                    "owner": "Privat",
+                    "scope": "group:1",
+                    "value": 1118456
+                }
+            ]
+        },
+        {
+            "scope": "all",
+            "from": "2026-12-22",
+            "days": 30,
+            "count": 3,
+            "dates": [
+                {
+                    "key": "Frei",
+                    "date": "2026-12-22",
+                    "owner": "Ohne Gruppe",
+                    "scope": "account:16",
+                    "value": 5
+                },
+                {
+                    "key": "Abschluss",
+                    "date": "2026-12-23",
+                    "owner": "Firma",
+                    "scope": "group:4",
+                    "value": 45600
+                },
+                {
+                    "key": "Stand",
+                    "date": "2026-12-23",
+                    "owner": "Girokonto",
+                    "scope": "account:11",
+                    "value": 123456
+                }
+            ]
+        },
+        {
+            "scope": "all",
+            "from": "2026-12-23",
+            "days": 1,
+            "count": 20,
+            "dates": [
+                {
+                    "key": "Abschluss",
+                    "date": "2026-12-23",
+                    "owner": "Firma",
+                    "scope": "group:4",
+                    "value": 45600
+                },
+                {
+                    "key": "Stand",
+                    "date": "2026-12-23",
+                    "owner": "Girokonto",
+                    "scope": "account:11",
+                    "value": 123456
+                },
+                {
+                    "key": "Stand",
+                    "date": "2026-12-23",
+                    "owner": "Firmenkonto",
+                    "scope": "account:15",
+                    "value": 45600
+                },
+                {
+                    "key": "Prämie",
+                    "date": "2026-12-24",
+                    "owner": "Sparen",
+                    "scope": "group:3",
+                    "value": 1000
+                }
+            ]
+        },
+        {
+            "scope": "all",
+            "from": "2026-12-22",
+            "days": 60,
+            "count": 0,
+            "dates": []
+        },
+        {
+            "scope": "group:1",
+            "from": "2026-12-22",
+            "days": 60,
+            "count": 20,
+            "dates": [
+                {
+                    "key": "Stand",
+                    "date": "2026-12-23",
+                    "owner": "Girokonto",
+                    "scope": "account:11",
+                    "value": 123456
+                },
+                {
+                    "key": "Prämie",
+                    "date": "2026-12-24",
+                    "owner": "Sparen",
+                    "scope": "group:3",
+                    "value": 1000
+                },
+                {
+                    "key": "Steuer",
+                    "date": "2026-12-28",
+                    "owner": "Privat",
+                    "scope": "group:1",
+                    "value": -50000
+                },
+                {
+                    "key": "Miete",
+                    "date": "2026-12-30",
+                    "owner": "Girokonto",
+                    "scope": "account:11",
+                    "value": -90000
+                },
+                {
+                    "key": "Stand",
+                    "date": "2026-12-31",
+                    "owner": "Privat",
+                    "scope": "group:1",
+                    "value": 1118456
+                },
+                {
+                    "key": "Zins",
+                    "date": "2027-01-31",
+                    "owner": "Tagesgeld",
+                    "scope": "account:13",
+                    "value": 250
+                }
+            ]
+        },
+        {
+            "scope": "group:4",
+            "from": "2026-12-22",
+            "days": 30,
+            "count": 20,
+            "dates": [
+                {
+                    "key": "Abschluss",
+                    "date": "2026-12-23",
+                    "owner": "Firma",
+                    "scope": "group:4",
+                    "value": 45600
+                },
+                {
+                    "key": "Stand",
+                    "date": "2026-12-23",
+                    "owner": "Firmenkonto",
+                    "scope": "account:15",
+                    "value": 45600
+                }
+            ]
+        },
+        {
+            "scope": "account:11,group:6",
+            "from": "2026-12-22",
+            "days": 30,
+            "count": 20,
+            "dates": [
+                {
+                    "key": "Stand",
+                    "date": "2026-12-23",
+                    "owner": "Girokonto",
+                    "scope": "account:11",
+                    "value": 123456
+                },
+                {
+                    "key": "Leer",
+                    "date": "2026-12-25",
+                    "owner": "Leer",
+                    "scope": "group:6",
+                    "value": null
+                },
+                {
+                    "key": "Miete",
+                    "date": "2026-12-30",
+                    "owner": "Girokonto",
+                    "scope": "account:11",
+                    "value": -90000
+                }
+            ]
+        },
+        {
+            "scope": "account:14",
+            "from": "2026-12-22",
+            "days": 30,
+            "count": 20,
+            "dates": []
+        }
+    ]
+}

@@ -1,6 +1,6 @@
 // A rule as the server stores it (rules.definition, migration 0042): the fields the rule form edits,
 // with the names of the API. Position, on or off and the times stay outside, so that ordering or
-// switching a rule off does not rewrite it (plans/datenbank-neuordnung.md, E13).
+// switching a rule off does not rewrite it.
 //
 // Format (E14): the document carries a version. A new field with a default needs no migration, the
 // schema fills it in when reading. A change older documents no longer fit is a migration that

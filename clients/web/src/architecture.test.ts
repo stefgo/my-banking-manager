@@ -1,4 +1,4 @@
-// Rules of the web client's architecture (plans/web-client-architektur.md). Each list of exceptions
+// Rules of the web client's architecture. Each list of exceptions
 // holds what was there when the rule came; it only shrinks. A new violation fails the test, and so
 // does an exception that is gone: then strike it from the list.
 

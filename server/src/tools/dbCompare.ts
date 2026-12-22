@@ -1,4 +1,4 @@
-// Before a beta (plans/datenbank-neuordnung.md, "Prüfung"): runs the migrations of the reordering
+// Before a beta: runs the migrations of the reordering
 // on a copy of the database in memory and compares what they took over with what was there. Writes
 // nothing: the database is opened read only, the copy lives in memory only and goes with the
 // process, and the output holds counts and the internal numbers of accounts, never names, amounts,

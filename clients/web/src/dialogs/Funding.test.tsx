@@ -1,5 +1,5 @@
 // "Herkunft von Zahlungen": what the matcher assigned waits in "Zu bestätigen" until someone confirms
-// it (plans/herkunft-bestaetigen.md); who made and who confirmed a decision shows at the case.
+// it; who made and who confirmed a decision shows at the case.
 
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

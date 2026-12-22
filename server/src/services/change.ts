@@ -1,9 +1,9 @@
-// One change of the data, as a use case makes it (plans/server-architektur.md, phase B): a single
+// One change of the data, as a use case makes it: a single
 // transaction, the entries of the activity log in it, the matcher for the accounts whose bookings
 // changed, and the topics the clients reload, announced only after the commit.
 //
-// The log names the bookings a change touched, with each changed field before and after
-// (plans/protokoll-umsatzaenderungen.md): a use case watches them before it changes them, and the
+// The log names the bookings a change touched, with each changed field before and after:
+// a use case watches them before it changes them, and the
 // changes are taken at the end, after the matcher, from what was stored.
 
 import type { ActivityAction, ActivityRefKind, ActivitySnapshot, Topic } from "@mbm/shared";
@@ -139,7 +139,7 @@ export function runChange<T>(db: Db, actor: Actor, fn: (c: Change) => T): { valu
             },
         };
         const value = fn(change);
-        // The case of each changed booking is assessed again (plans/herkunft-zuordner.md)
+        // The case of each changed booking is assessed again
         for (const accountId of fundingDue) runAccountFunding(db, accountId);
         if (fundingDue.size) change.touch("accounts", "transactions", "categories", "funding");
         // What the entries name, as it is stored now

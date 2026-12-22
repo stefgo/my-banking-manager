@@ -1,5 +1,4 @@
-// "Zahlung suchen" at the rule action "Gegenbuchung anlegen" (plans/herkunft-schritt-4b-5-6.md, B;
-// Baustein 2): the counter booking a rule made for a debit of the current
+// "Zahlung suchen" at the rule action "Gegenbuchung anlegen": the counter booking a rule made for a debit of the current
 // account or card is given the payment it paid, in its own account, where the rule's search finds
 // exactly one payment and no other counter booking finds the same one. It then stands on the day of
 // the payment. Nothing here knows a bank.
@@ -8,7 +7,7 @@
 // - The search finds a payment of the opposite amount only, and a payment is paid by at most one
 //   counter booking; only money going out is a payment (a card credit's counter booking finds none).
 //   By hand the user may give a counter booking a larger payment: the rest came from the account's
-//   own balance (plans/herkunft-guthaben-und-abbuchung.md).
+//   own balance.
 // - The user takes a payment away in the details; that counter booking is never given one again.
 //   One the user changed (transaction_links.edited) neither.
 // - A link goes where the payment is deleted, changes its amount or becomes smaller than the

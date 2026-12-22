@@ -58,7 +58,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
     const partner = useTxById(tx?.counter?.transactionId ?? null);
     const returnLink = tx?.returnOfId ?? tx?.returnedById ?? null;
     const returnPartner = useTxById(returnLink);
-    // The payment a debit's counter booking paid, or that counter booking (plans/herkunft-schritt-4b-5-6.md, B)
+    // The payment a debit's counter booking paid, or that counter booking
     const paidOther = useTxById(tx?.paidById ?? tx?.paidId ?? null);
     const canTransfer = (useTransferAccounts().data ?? []).length > 0;
     const startTransfer = useStartTransfer();

@@ -1,5 +1,5 @@
 // From the answers of Enable Banking to the connector contract. The rules come from a look at real
-// answers (PayPal, plan "PSD2 über Enable Banking", Schritt 0) and the Berlin-Group fields Enable
+// answers (PayPal) and the Berlin-Group fields Enable
 // Banking passes on; they hold for every bank, PayPal is the case they were checked against.
 
 import { createHash } from "node:crypto";
@@ -113,7 +113,7 @@ export function storedAccount(a: EbAccount, aspsp: string, single: boolean): Sto
 }
 
 /**
- * PayPal reports a payment as booked first and as rejected once it is refunded (plans/paypal-ausgleich-abgelehnt-erstattung.md).
+ * PayPal reports a payment as booked first and as rejected once it is refunded.
  * States stored before carry PayPal only as its icon.
  */
 export const restatesBookings = (s: StoredAccount): boolean => s.restates ?? s.icon === "wallet";
@@ -233,7 +233,7 @@ const DECLINED: Record<string, "rejected" | "cancelled"> = { RJCT: "rejected", C
 
 /**
  * One booking. Rejected and cancelled ones come as booked with the mark `declined`, as the bank sent
- * them: whether they moved money is up to the user (plans/paypal-abgelehnte-zahlungen.md).
+ * them: whether they moved money is up to the user.
  * Scheduled ones and other statuses are left out.
  */
 export function connectorTransaction(t: EbTransaction, accountCurrencyCode: string, today: string): MappedTransaction {

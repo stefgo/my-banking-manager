@@ -1,6 +1,6 @@
 // Screens before the app: set up, sign in (with TOTP set-up), locked, way back in.
 // One password does it all: it signs in, opens a locked session and opens the locked database. A
-// passkey does the same without a code (plans/passkeys-prf.md); from outside the networks the server
+// passkey does the same without a code; from outside the networks the server
 // allows the password from, only the passkey is offered.
 
 import { useState, type FormEvent, type ReactNode } from "react";

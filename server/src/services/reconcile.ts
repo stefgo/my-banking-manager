@@ -1,4 +1,4 @@
-// The balance of the bank against the bookings (plans/herkunft-schritt-4b-5-6.md, C1), for every
+// The balance of the bank against the bookings, for every
 // account with a balance history: the sections between two days with a balance, what is left over
 // once differences around them cancelled out (reconcile in `@mbm/shared`), and the cents not proven
 // for the hint at the account. The matcher gets the same sections without its own bookings (M5).

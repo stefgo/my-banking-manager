@@ -1,4 +1,4 @@
-// Enums in the server's answers are open (scripts/contracts.ts, plans/app-kompatibilitaet.md): the
+// Enums in the server's answers are open (scripts/contracts.ts): the
 // generator turns `anyOf: [enum, string]` into a struct with `value1`, the value as this app knows it,
 // and `value2`, the text. A value added on the server after this app was built arrives as text only,
 // instead of failing the whole answer.

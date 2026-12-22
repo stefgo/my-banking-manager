@@ -51,6 +51,15 @@ sessionIdleMinutes: 10
 # Env: MBM_AUTO_LOCK_MINUTES
 autoLockMinutes: 10
 
+# Backup of the encrypted database and the key store that opens it, while the server runs: every so
+# many hours into <dataDir>/backups/<JJJJ-MM-TT-hhmmss>/ (UTC), also while it is locked (then only when
+# something changed). 0 = none; "Jetzt sichern" under Einstellungen → System works anyway. Copy the
+# backups off the machine as well: on the same disk they do not help when it fails.
+# Env: MBM_BACKUP_HOURS, MBM_BACKUP_KEEP
+backupHours: 0
+# How many backups stay, those by hand included; the oldest beyond go. Range 1–1000.
+backupKeep: 7
+
 # Before a transfer, the password is asked for again if this session last entered it (sign-in or
 # unlock) longer ago than this many minutes. The approval in the banking app stays the real
 # safeguard. 0 = never. Range 0–1440.

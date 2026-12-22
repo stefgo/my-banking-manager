@@ -1,7 +1,7 @@
 import type { Migration } from "./index.js";
 import { keepSequence, rebuildWithout, sequence } from "./rebuild.js";
 
-// Step 3 of plans/datenbank-neuordnung.md: who takes part in a decision of the matcher becomes rows.
+// Who takes part in a decision of the matcher becomes rows.
 // - funding_decision_members: payment, refunds, repayment and the matcher's own booking (role
 //   'entry') of a decision. `active` copies the decision's state: a partial index cannot look into
 //   another table, and with it a booking is in one active decision at most. Only
