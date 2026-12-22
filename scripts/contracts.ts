@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { stringify } from "yaml";
 import { z } from "zod";
-import { ApiError, ConnectorError, connectorRoutes, routes, type ConnectorRouteDef, type RouteDef } from "@mbm/shared";
+import { APP_API, ApiError, ConnectorError, connectorRoutes, routes, type ConnectorRouteDef, type RouteDef } from "@mbm/shared";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -53,6 +53,46 @@ const nullableAsTypeList = (node: unknown): unknown => {
     return { ...outer, type: [type, "null"], enum: [...others.map((o) => o.const), null] };
 };
 
+/**
+ * Answers of the server API are read by apps built from an older contract
+ * (plans/app-kompatibilitaet.md). Two changes let such an app read a newer answer: no
+ * `additionalProperties: false` (the Swift generator rejects unknown keys otherwise), and open
+ * string enums, `anyOf: [enum, string]`, so that a value the app does not know yet arrives as text
+ * instead of failing. Requests keep both; the server checks them with Zod anyway.
+ *
+ * The Swift generator drops a property whose `anyOf` holds `{type: "null"}`. A nullable enum
+ * property therefore opens without null and is no longer required: null then reads as absent. A
+ * nullable enum anywhere else stays closed.
+ */
+const stringEnum = (n: Json, nullable: boolean) =>
+    Array.isArray(n.enum) &&
+    (nullable ? n.enum.includes(null) && Array.isArray(n.type) && n.type.length === 2 && n.type.includes("string") && n.type.includes("null") : n.type === "string");
+
+const openEnum = (n: Json): Json => {
+    const { type: _, enum: values, ...rest } = n;
+    return { ...rest, anyOf: [{ type: "string", enum: (values as unknown[]).filter((v) => v !== null) }, { type: "string" }] };
+};
+
+const tolerant = (node: unknown): unknown => {
+    if (Array.isArray(node)) return node.map(tolerant);
+    if (typeof node !== "object" || node === null) return node;
+    const n = Object.fromEntries(Object.entries(node).map(([k, v]) => [k, tolerant(v)])) as Json;
+    if (n.additionalProperties === false) delete n.additionalProperties;
+    const props = n.properties as Record<string, Json> | undefined;
+    if (props && typeof props === "object") {
+        const opened = Object.keys(props).filter((k) => stringEnum(props[k]!, true));
+        for (const k of opened) props[k] = openEnum(props[k]!);
+        if (Array.isArray(n.required)) {
+            n.required = n.required.filter((k) => !opened.includes(k));
+            if (!(n.required as unknown[]).length) delete n.required;
+        }
+    }
+    return stringEnum(n, false) ? openEnum(n) : n;
+};
+
+/** Named schemas an answer refers to: written tolerant under components. */
+const inAnswers = new Set<string>();
+
 const schema = (s: z.ZodType, io: "input" | "output"): Json => {
     const json = nullableAsTypeList(z.toJSONSchema(s, { io, unrepresentable: "any", target: "draft-2020-12" })) as Json;
     delete json.$schema;
@@ -60,6 +100,7 @@ const schema = (s: z.ZodType, io: "input" | "output"): Json => {
         const component = toComponentRefs(def);
         if (named.has(id) && JSON.stringify(named.get(id)) !== JSON.stringify(component)) throw new Error(`Schema ${id} differs between input and output.`);
         named.set(id, component);
+        if (io === "output") inAnswers.add(id);
     }
     delete json.$defs;
     return toComponentRefs(json) as Json;
@@ -78,13 +119,13 @@ function parameters(def: { path: string; params?: z.ZodType; query?: z.ZodType }
     return out;
 }
 
-function operation(name: string, def: ConnectorRouteDef & { query?: z.ZodType }, extra: Json, errorRef: string): Json {
+function operation(name: string, def: ConnectorRouteDef & { query?: z.ZodType }, extra: Json, errorRef: string, answer: (s: Json) => unknown = (s) => s): Json {
     const op: Json = { operationId: name, summary: def.summary, ...extra };
     const params = parameters(def);
     if (params.length) op.parameters = params;
     if (def.body) op.requestBody = { required: true, content: { "application/json": { schema: schema(def.body, "input") } } };
     op.responses = {
-        "200": { description: "OK", content: { "application/json": { schema: schema(def.response, "output") } } },
+        "200": { description: "OK", content: { "application/json": { schema: answer(schema(def.response, "output")) } } },
         default: { description: "Error", content: { "application/json": { schema: { $ref: errorRef } } } },
     };
     return op;
@@ -97,6 +138,8 @@ const serverDoc: Json = {
     info: {
         title: "My Banking Manager – Server-API",
         version: "1",
+        // The level the apps are built for (shared/src/appApi.ts); MBMCore's AppAPI.level must match.
+        "x-mbm-app-api": { ...APP_API },
         description:
             "Generated from shared/src/api.ts by `npm run contracts`; do not edit by hand. Sign-in: the web client uses the HttpOnly cookie `mbm_session`, other clients send `Authorization: Bearer <device token>`. Events: WebSocket `/api/events` (see shared/src/events.ts).",
     },
@@ -105,7 +148,7 @@ const serverDoc: Json = {
             session: { type: "apiKey", in: "cookie", name: "mbm_session" },
             device: { type: "http", scheme: "bearer" },
         },
-        schemas: { ApiError: schema(ApiError, "output") },
+        schemas: { ApiError: tolerant(schema(ApiError, "output")) },
     },
     paths: {} as Json,
 };
@@ -113,9 +156,9 @@ for (const [name, def] of Object.entries(routes) as [string, RouteDef][]) {
     const p = def.path.replace(/:(\w+)/g, "{$1}");
     const security = def.access === "user" || def.access === "session" ? [{ session: [] }, { device: [] }] : [];
     const paths = serverDoc.paths as Record<string, Json>;
-    paths[p] = { ...(paths[p] ?? {}), [def.method.toLowerCase()]: operation(name, def, { tags: [def.tag], security }, "#/components/schemas/ApiError") };
+    paths[p] = { ...(paths[p] ?? {}), [def.method.toLowerCase()]: operation(name, def, { tags: [def.tag], security }, "#/components/schemas/ApiError", tolerant) };
 }
-for (const id of [...named.keys()].sort()) ((serverDoc.components as Json).schemas as Json)[id] = named.get(id);
+for (const id of [...named.keys()].sort()) ((serverDoc.components as Json).schemas as Json)[id] = inAnswers.has(id) ? tolerant(named.get(id)) : named.get(id);
 
 // ---------- Connector API ----------
 

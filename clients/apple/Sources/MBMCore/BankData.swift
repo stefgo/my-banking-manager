@@ -18,6 +18,8 @@ public final class BankData {
     public private(set) var accounts: [Account] = []
     public private(set) var groups: [AccountGroup] = []
     public private(set) var categories: [Category] = []
+    /** The category "Ohne Kategorie" sits below; nil at the top level. */
+    public private(set) var uncategorizedParentId: Int?
     public private(set) var uncategorizedCount = 0
     public private(set) var unread: [Int: Int] = [:]
     public private(set) var unreadTotal = 0
@@ -57,6 +59,7 @@ public final class BankData {
             if let g = try await groups { self.groups = g }
             if let c = try await categories {
                 self.categories = c.items
+                uncategorizedParentId = c.none.parentId
                 uncategorizedCount = c.uncategorized
             }
             if let u = try await unread {
@@ -73,8 +76,8 @@ public final class BankData {
 
     /** Shows the appearance at once and keeps it in the profile; back to the former one if the server refuses. */
     public func setTheme(_ theme: Theme) async throws {
-        guard let service, let before = profile?.settings.theme, before != theme else { return }
-        profile?.settings.theme = theme
+        guard let service, let before = profile?.settings.theme, before.known != theme else { return }
+        profile?.settings.theme = .init(theme)
         do {
             try await service.setTheme(theme)
         } catch {
@@ -95,6 +98,20 @@ public final class BankData {
         }
     }
 
+    /** Starts a fetch and shows it at once: the server's first `sync` event comes only later. */
+    @discardableResult
+    public func startSync(_ target: SyncTarget) async throws -> [SyncRun] {
+        guard let service else { return [] }
+        let started = try await service.startSync(target)
+        addRuns(started)
+        return started
+    }
+
+    /** Adds runs not known yet; of a known one, an event may already have brought a newer state. */
+    func addRuns(_ runs: [SyncRun]) {
+        syncRuns = runs.filter { run in !syncRuns.contains { $0.id == run.id } } + syncRuns
+    }
+
     func setRuns(_ runs: [SyncRun]) {
         syncRuns = runs
     }
@@ -103,6 +120,7 @@ public final class BankData {
         accounts = []
         groups = []
         categories = []
+        uncategorizedParentId = nil
         uncategorizedCount = 0
         unread = [:]
         unreadTotal = 0
@@ -175,15 +193,44 @@ public final class BankData {
         return out
     }
 
+    /** Sum of a category with its subcategories; nil stands for the bookings without a category. */
+    public func total(ofCategory id: Int?, in sums: [CategorySum]) -> Int {
+        let parents = Dictionary(uniqueKeysWithValues: categories.map { ($0.id, $0.parentId) })
+        return Self.total(ofCategory: id, sums: sums.map { ($0.categoryId, $0.amount) }, parents: parents, uncategorizedParentId: uncategorizedParentId)
+    }
+
+    /** "Ohne Kategorie" below the category counts like a subcategory (web client: subtreeHasNone). */
+    nonisolated static func total(ofCategory id: Int?, sums: [(categoryId: Int?, amount: Int)], parents: [Int: Int?], uncategorizedParentId: Int?) -> Int {
+        guard let id else { return sums.filter { $0.categoryId == nil }.reduce(0) { $0 + $1.amount } }
+        func isBelow(_ category: Int?) -> Bool {
+            var current = category
+            var seen: Set<Int> = []
+            while let c = current, seen.insert(c).inserted {
+                if c == id { return true }
+                current = parents[c] ?? nil
+            }
+            return false
+        }
+        return sums.filter { isBelow($0.categoryId ?? uncategorizedParentId) }.reduce(0) { $0 + $1.amount }
+    }
+
     /** The colour of a category: its own, else the nearest ancestor's (subcategories have none). */
     public func colorKey(ofCategory id: Int?) -> String? {
         var current = category(id)
         while let c = current {
-            if let color = c.color { return color.rawValue }
+            if let color = c.color { return color.text }
             current = category(c.parentId)
         }
         return nil
     }
 
-    public var runningSync: Bool { syncRuns.contains { $0.status == .running || $0.status == .approval } }
+    public var runningSync: Bool { syncRuns.contains(where: \.isActive) }
+
+    /**
+     A fetch at the bank of this account runs or waits for the approval. Any account of that access
+     counts: the server runs one fetch per login and would not start another for this one.
+     */
+    public func isFetching(_ account: Account) -> Bool {
+        syncRuns.contains { $0.isActive && $0.connectionId == account.connectionId }
+    }
 }

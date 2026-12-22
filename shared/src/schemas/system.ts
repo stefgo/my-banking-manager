@@ -17,6 +17,17 @@ import { PASSWORD_MIN } from "../limits.js";
 export const ServerState = z.enum(["setup", "locked", "ready"]);
 export type ServerState = z.infer<typeof ServerState>;
 
+/** Level of the app API (shared/src/appApi.ts, APP_API). */
+export const AppApiLevel = z.object({
+    level: z.number().int().positive(),
+    min: z.number().int().positive(),
+});
+export type AppApiLevel = z.infer<typeof AppApiLevel>;
+
+/**
+ * The apps read this answer from servers of every version, before they know whether they fit
+ * (plans/app-kompatibilitaet.md): change it only by adding optional fields.
+ */
 export const StatusResponse = z.object({
     state: ServerState,
     /** Some user has a passkey: the sign-in shows "Mit Passkey anmelden". */
@@ -28,6 +39,8 @@ export const StatusResponse = z.object({
     webBuild: z.string().nullable(),
     /** Appearance of the web client before sign-in (start value from the server's configuration). */
     webTheme: Theme,
+    /** Level of the app API this server serves; optional for the apps, as servers before it lack it (level 0). */
+    appApi: AppApiLevel.optional(),
 });
 export type StatusResponse = z.infer<typeof StatusResponse>;
 

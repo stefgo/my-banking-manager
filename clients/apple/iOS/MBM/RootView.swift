@@ -24,6 +24,8 @@ struct RootView: View {
                 SignedOutView()
             case let .failed(message):
                 FailedView(message: message)
+            case .appOutdated:
+                AppOutdatedView()
             case .ready:
                 MainView()
             }
@@ -75,6 +77,18 @@ struct SignedOutView: View {
     var body: some View {
         StateView(symbol: "person.crop.circle.badge.xmark", title: "Gerät abgemeldet", text: "Dieses iPhone ist beim Server nicht mehr angemeldet. Koppele es neu oder melde dich mit Passwort an.") {
             Button("Neu koppeln") { session.forget() }
+                .buttonStyle(.glassProminent)
+                .controlSize(.large)
+        }
+    }
+}
+
+struct AppOutdatedView: View {
+    @Environment(AppSession.self) private var session
+
+    var body: some View {
+        StateView(symbol: "arrow.down.app", title: "App zu alt", text: "Diese App ist zu alt für den Server. Bitte aktualisiere die App.") {
+            Button("Erneut versuchen") { Task { await session.retry() } }
                 .buttonStyle(.glassProminent)
                 .controlSize(.large)
         }

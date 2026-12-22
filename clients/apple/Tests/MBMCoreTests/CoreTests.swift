@@ -107,6 +107,83 @@ struct ProtocolTests {
         #expect(try decode(#"{"type":"later"}"#) == nil)
     }
 
+    @Test func appAndServerFit() {
+        #expect(AppAPI.fit(app: 3, server: (level: 3, min: 2)) == .fits)
+        #expect(AppAPI.fit(app: 2, server: (level: 3, min: 2)) == .fits)
+        #expect(AppAPI.fit(app: 1, server: (level: 3, min: 2)) == .appOutdated)
+        #expect(AppAPI.fit(app: 4, server: (level: 3, min: 2)) == .serverOlder)
+        // A server from before the levels
+        #expect(AppAPI.fit(app: 1, server: nil) == .serverOlder)
+    }
+
+    /** AppAPI.level is the level of the contract the app is built from. */
+    @Test func levelOfTheContract() throws {
+        let contract = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "Sources/MBMCore/openapi.yaml")
+        let text = try String(contentsOf: contract, encoding: .utf8)
+        let match = try #require(text.firstMatch(of: /\n  x-mbm-app-api:\n    level: (\d+)\n/))
+        #expect(Int(match.1) == AppAPI.level)
+    }
+
+    /** A newer server may add fields and enum values (plans/app-kompatibilitaet.md): the answer still reads. */
+    @Test func laterAnswers() throws {
+        let json = """
+        {"id":"a","connectionId":1,"connectionName":"Musterbank","status":"paused","challenge":null,"accountIds":[7],
+        "newTransactions":0,"newAccounts":[],"missingAccounts":[],"consentEndedAccounts":[],"ordersOnly":false,"ordersMessage":null,
+        "foreignCurrency":0,"noBalanceAccounts":[],"error":null,"message":null,
+        "startedAt":"2026-12-20T10:00:00.000Z","finishedAt":null,"addedLater":{"nested":[1,2]}}
+        """
+        let run = try JSONDecoder().decode(SyncRun.self, from: Data(json.utf8))
+        #expect(run.status.known == nil)
+        #expect(run.status.text == "paused")
+        #expect(!run.isActive && run.failure == nil)
+
+        let known = try JSONDecoder().decode(SyncRun.self, from: Data(json.replacingOccurrences(of: "paused", with: "approval").utf8))
+        #expect(known.status.known == .approval)
+        #expect(known.status == SyncRun.StatusPayload(.approval))
+        #expect(known.needsAttention)
+
+        // A nullable enum reads null and a missing key as none
+        let category = { (color: String) in
+            try JSONDecoder().decode(Category.self, from: Data("""
+            {"id":3,"parentId":null,"name":"Kino","icon":"film-new",\(color)"flow":null,"position":0,"effectiveFlow":"sign",
+            "count":0,"info":{"attributes":[],"notes":""}}
+            """.utf8))
+        }
+        #expect(try category(#""color":null,"#).color == nil)
+        #expect(try category("").color == nil)
+        #expect(try category(#""color":"ultraviolet","#).color?.text == "ultraviolet")
+        #expect(try category("").icon.text == "film-new")
+        #expect(try category("").icon.known == nil)
+    }
+
+    @Test @MainActor func syncRuns() throws {
+        let run = { (id: String, status: String, error: String?) in
+            let json = """
+            {"id":"\(id)","connectionId":1,"connectionName":"Musterbank","status":"\(status)","challenge":null,"accountIds":[7],
+            "newTransactions":0,"newAccounts":[],"missingAccounts":[],"consentEndedAccounts":[],"ordersOnly":false,"ordersMessage":null,
+            "foreignCurrency":0,"noBalanceAccounts":[],"error":\(error.map { "\"\($0)\"" } ?? "null"),"message":\(error == nil ? "null" : "\"Text\""),
+            "startedAt":"2026-12-20T10:00:00.000Z","finishedAt":null}
+            """
+            return try JSONDecoder().decode(SyncRun.self, from: Data(json.utf8))
+        }
+        #expect(try run("a", "running", nil).failure == nil)
+        #expect(try run("a", "done", nil).failure == nil)
+        #expect(try run("a", "error", "bank_error").failure == "Text")
+        #expect(try run("a", "error", "cancelled").failure == nil)
+
+        // The answer to the start must not bring back a run whose end an event already told
+        let data = BankData()
+        data.setRuns([try run("a", "done", nil)])
+        data.addRuns([try run("a", "running", nil)])
+        #expect(data.syncRuns.map(\.status.known) == [.done])
+        #expect(!data.runningSync)
+        data.addRuns([try run("b", "running", nil)])
+        #expect(data.syncRuns.map(\.id) == ["b", "a"])
+        #expect(data.runningSync)
+    }
+
     @Test func scopes() {
         #expect(AccountScope.group(4).query == "group:4")
         #expect(AccountScope(query: "account:12") == .account(12))
@@ -218,6 +295,53 @@ struct TreeTests {
         #expect(coming(.all, 10) == ["Bargeld zählen=2000", "Termin=700", "Zins=300", "Prüfung=10000"])
         #expect(coming(.group(2), 10) == ["Termin=700", "Zins=300"])
         #expect(coming(.several([.group(2), .account(13)]), 2) == ["Bargeld zählen=2000", "Termin=700"])
+        // Each date leads to its own account or group, not to the scope of the card
+        let scopes = AccountTree.comingDates(scope: .all, groups: groups, accounts: accounts, from: "2027-01-01", days: 30, count: 10).map(\.scope)
+        #expect(scopes == [.account(accounts[3].id), .group(2), .account(accounts[0].id), .group(1)])
+    }
+}
+
+@Suite("Periods of the list")
+struct ListPeriodTests {
+    @Test func bounds() {
+        let bounds = { (period: ListPeriod, today: String) in
+            let b = period.bounds(today: today)
+            return "\(b.from ?? "-") \(b.to ?? "-")"
+        }
+        #expect(bounds(.month, "2027-01-15") == "2027-01-01 -")
+        #expect(bounds(.lastMonth, "2027-01-15") == "2026-12-01 2026-12-31")
+        #expect(bounds(.lastMonth, "2027-03-31") == "2027-02-01 2027-02-28")
+        #expect(bounds(.days30, "2027-01-30") == "2027-01-01 -")
+        #expect(bounds(.all, "2027-01-15") == "- -")
+    }
+
+    @Test func periodOfACard() {
+        #expect(["month", "lastMonth", "30", "90", "365"].map { ListPeriod(card: $0) } == [.month, .lastMonth, .days30, .days90, .year])
+        #expect(ListPeriod(card: nil) == .month)
+    }
+}
+
+@Suite("Sum of a category")
+struct CategoryTotalTests {
+    /// 1 › 2 › 3, and 4 beside them
+    let parents: [Int: Int?] = [1: nil, 2: 1, 3: 2, 4: nil]
+    let sums: [(categoryId: Int?, amount: Int)] = [(1, 1), (2, 10), (3, 100), (4, 1_000), (nil, 10_000)]
+
+    func total(_ id: Int?, uncategorizedBelow parent: Int?) -> Int {
+        BankData.total(ofCategory: id, sums: sums, parents: parents, uncategorizedParentId: parent)
+    }
+
+    @Test func countsSubcategories() {
+        #expect(total(1, uncategorizedBelow: nil) == 111)
+        #expect(total(3, uncategorizedBelow: nil) == 100)
+        #expect(total(nil, uncategorizedBelow: nil) == 10_000)
+    }
+
+    @Test func countsUncategorizedWhereItSits() {
+        #expect(total(1, uncategorizedBelow: 2) == 10_111)
+        #expect(total(3, uncategorizedBelow: 2) == 100)
+        #expect(total(4, uncategorizedBelow: 2) == 1_000)
+        #expect(total(nil, uncategorizedBelow: 2) == 10_000)
     }
 }
 

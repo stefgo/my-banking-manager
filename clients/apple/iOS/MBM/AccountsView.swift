@@ -28,13 +28,11 @@ struct AccountsView: View {
             }
         }
         .navigationTitle("Konten")
-        .navigationDestination(for: AccountScope.self) { scope in
-            TransactionsView(scope: scope)
-        }
+        .bookingDestinations()
         #if DEBUG
         // Debug builds only: MBM_ACCOUNT (an account id) opens that account's bookings once at
         // launch, for the screenshots in the docs
-        .navigationDestination(item: $launchScope) { TransactionsView(scope: $0) }
+        .navigationDestination(item: $launchScope) { TransactionsView(target: BookingsTarget(scope: $0)) }
         .onAppear {
             guard !launched else { return }
             launched = true
@@ -65,7 +63,7 @@ private struct GroupHeader: View {
     let path: [String]
 
     var body: some View {
-        NavigationLink(value: AccountScope.group(group.id)) {
+        NavigationLink(value: BookingsTarget(scope: .group(group.id))) {
             VStack(alignment: .leading, spacing: 2) {
                 if path.count > 1 {
                     Text(path.dropLast().joined(separator: " › "))
@@ -74,7 +72,7 @@ private struct GroupHeader: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 HStack(alignment: .firstTextBaseline) {
-                    Label(group.name, systemImage: Symbols.name(group.icon.rawValue))
+                    Label(group.name, systemImage: Symbols.name(group.icon.text))
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                     AmountText(cents: session.data.balance(of: .group(group.id)), colored: false)
@@ -93,10 +91,10 @@ private struct AccountRow: View {
     let account: Account
 
     var body: some View {
-        NavigationLink(value: AccountScope.account(account.id)) {
+        NavigationLink(value: BookingsTarget(scope: .account(account.id))) {
             TreeRow(
-                icon: account.icon.rawValue,
-                color: account.color.rawValue,
+                icon: account.icon.text,
+                color: account.color.text,
                 name: account.name,
                 number: account.iban.map(formatIban),
                 balance: account.isClosed ? nil : account.balance,
@@ -106,9 +104,9 @@ private struct AccountRow: View {
             )
         }
         .swipeActions(edge: .leading) {
-            if !account.isOffline && !account.isClosed {
+            if account.canFetch {
                 Button {
-                    Task { error = await session.perform { _ = try await $0.startSync(.account(account.id)) } }
+                    Task { error = await session.perform { _ in try await session.data.startSync(.account(account.id)) } }
                 } label: {
                     Label("Abrufen", systemImage: "arrow.triangle.2.circlepath")
                 }

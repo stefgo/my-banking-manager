@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { APP_API } from "@mbm/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { migrations } from "./db/migrations/index.js";
 import { startFakeConnector, type FakeConnector } from "./testing/fakeConnector.js";
@@ -25,9 +26,10 @@ describe("server version", () => {
 
     it("reports it in the status", async () => {
         t = await createTestApp();
-        const status = (await t.app.inject({ url: "/api/status" })).json() as { version: string };
+        const status = (await t.app.inject({ url: "/api/status" })).json() as { version: string; appApi: unknown };
         expect(status.version).toBe(serverVersion());
         expect(status.version).not.toBe("");
+        expect(status.appApi).toEqual(APP_API);
     });
 });
 

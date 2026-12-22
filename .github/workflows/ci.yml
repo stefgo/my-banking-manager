@@ -7,10 +7,10 @@ on:
     # main and dev are covered by build.yml, which calls this workflow itself -- listing them here
     # too would run the checks twice for every push.
     #
-    # Nothing here checks the Apple client (Swift, `npm run test:apple` needs Xcode) or the
-    # documentation (docs.yml does), so a change to those alone runs nothing. Except the two files
-    # server/src/db/schemaDocs.test.ts reads: later patterns override earlier ones, so they are
-    # listed again after the exclusions. workflow_call ignores these filters -- build.yml and
+    # Nothing here checks the Apple client (apple.yml does, on a macOS runner) or the
+    # documentation (docs.yml does), so a change to those alone runs nothing here. Except the two
+    # files server/src/db/schemaDocs.test.ts reads: later patterns override earlier ones, so they
+    # are listed again after the exclusions. workflow_call ignores these filters -- build.yml and
     # release.yml always get the full checks. The path lists are duplicated on purpose (docs.yml).
     push:
         branches-ignore: ["main", "dev"]
@@ -48,7 +48,8 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@v7
               with:
-                  # commitlint needs the commit range of a pull request.
+                  # commitlint needs the commit range of a pull request, contracts:compat the
+                  # last release tag.
                   fetch-depth: 0
 
             # cleanup-packages.yml names the images it prunes one by one: discovering them by
@@ -117,3 +118,8 @@ jobs:
             # contracts/server-api.yaml must match shared/src/api.ts and the schemas.
             - name: OpenAPI file up to date
               run: npm run contracts:check
+
+            # Apps built from the last release still work with this contract, or APP_API in
+            # shared/src/appApi.ts says they do not (plans/app-kompatibilitaet.md).
+            - name: Contract still serves the apps
+              run: npm run contracts:compat

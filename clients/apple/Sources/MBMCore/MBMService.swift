@@ -100,14 +100,21 @@ public final class MBMService: Sendable {
     // ---------- Bookings ----------
 
     /** Bookings of a scope, newest first; `search` in the search syntax of the web client. */
-    public func transactions(scope: AccountScope = .all, search: String? = nil, from: String? = nil, to: String? = nil, categoryId: Int? = nil, pendingOnly: Bool = false, limit: Int = 500) async throws -> TransactionPage {
+    public func transactions(scope: AccountScope = .all, search: String? = nil, from: String? = nil, to: String? = nil, filter: BookingFilter = BookingFilter(), limit: Int = 500) async throws -> TransactionPage {
+        let category: String? = switch filter.category {
+        case let .id(id): String(id)
+        case .uncategorized: "none"
+        case nil: nil
+        }
         let query = Operations.ListTransactions.Input.Query(
             scope: scope.query,
             from: from,
             to: to,
             q: search?.isEmpty == false ? search : nil,
-            category: categoryId.map(String.init),
-            pending: pendingOnly ? ._true : nil,
+            category: category,
+            dir: filter.direction.map { $0 == .income ? ._in : .out },
+            stats: filter.reportableOnly ? .reportable : nil,
+            pending: filter.pendingOnly ? ._true : nil,
             limit: limit
         )
         return try await run { try await client.listTransactions(query: query).ok.body.json }

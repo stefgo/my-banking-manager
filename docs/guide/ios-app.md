@@ -23,15 +23,36 @@ Alles andere hält sie im Arbeitsspeicher, solange sie offen ist.
 
 | Bereich | Inhalt |
 |---|---|
-| **Übersicht** | Die Karten deiner [Übersicht](uebersicht.md) mit ihren Einstellungen aus dem Web-Client: mehrere Konten und Gruppen in einer Karte, der Filter der Kontogruppen und auf der Saldokarte die Prognose mit Legende. Die Karten stehen untereinander. |
+| **Übersicht** | Die Karten deiner [Übersicht](uebersicht.md) mit ihren Einstellungen aus dem Web-Client: mehrere Konten und Gruppen in einer Karte, der Filter der Kontogruppen und auf der Saldokarte die Prognose mit Legende. Die Karten stehen untereinander. Ein Tipp auf eine Karte öffnet [ihre Umsätze](#von-der-karte-zu-den-umsätzen). |
 | **Konten** | Jede Gruppe ist ein eigener Abschnitt mit ihrem Pfad (etwa „Privat › Alltag“) und ihrem Saldo, darunter ihre Konten mit IBAN und Saldo. Konten ohne Gruppe stehen unter **Ohne Gruppe**. Aufgelöste Konten sind [ausgeblendet](#darstellung-und-aufgelöste-konten). Ein Tipp auf eine Gruppe oder ein Konto öffnet die Umsätze, ein Wisch nach rechts ruft ein Konto ab. Die Zahl am Tab zeigt, wie viele Umsätze du noch nicht gelesen hast. |
-| **Umsätze** eines Kontos oder einer Gruppe | Oben der Saldo und sein Verlauf als Balken, darunter die Umsätze nach Tagen mit Tagessumme. Bei einem Konto steht die IBAN unter dem Namen. Die Balken umfassen denselben Zeitraum wie die Liste, ein Balken je Tag. Passen nicht alle auf den Bildschirm, wischst du seitlich zu den älteren. Bei **Letzte 12 Monate** und **Alle** steht ein Balken je Monat für den Durchschnitt seiner Tagessalden, ein angeschnittener Monat ist blasser. Das Suchfeld oben sucht wie im Web-Client, auch mit Angaben wie `betrag:>100` (siehe [Suche](umsaetze.md)). Unter **Filter** wählst du den Zeitraum und **Nur vorgemerkte**. Ein Wisch nach rechts markiert einen Umsatz als gelesen oder neu, ein Tipp zeigt die Details; dort ordnest du eine Kategorie zu. |
+| **Umsätze** eines Kontos oder einer Gruppe | Oben der Saldo und sein Verlauf als Balken, darunter die Umsätze nach Tagen mit Tagessumme. Bei einem Konto steht die IBAN unter dem Namen. Die Balken umfassen denselben Zeitraum wie die Liste, ein Balken je Tag. Passen nicht alle auf den Bildschirm, wischst du seitlich zu den älteren. Bei **Letzte 12 Monate** und **Alle** steht ein Balken je Monat für den Durchschnitt seiner Tagessalden, ein angeschnittener Monat ist blasser. Das Suchfeld oben sucht wie im Web-Client, auch mit Angaben wie `betrag:>100` (siehe [Suche](umsaetze.md)). Unter **Filter** wählst du den Zeitraum, auch **Dieser Monat** und **Letzter Monat**, und **Nur vorgemerkte**. Wirkt ein Filter, steht er über der Liste, zusammen mit Anzahl und Summe der Umsätze; ein Tipp darauf entfernt ihn. Bei einem Konto mit Bankzugang ruft der Knopf mit den zwei Pfeilen oben rechts genau dieses Konto ab. Schlägt das fehl, sagt die App, warum. Ein Wisch nach rechts markiert einen Umsatz als gelesen oder neu, ein Tipp zeigt die Details; dort ordnest du eine Kategorie zu. |
 
 Oben links blendet das **Auge** alle Beträge aus. Rechts daneben startet **Abrufen** den Abruf aller
 Konten; während er läuft, steht über der Tableiste „Wird abgerufen …“. Verlangt die Bank eine Freigabe,
 steht dort „Bitte in der TAN-App freigeben“. Wechselst du dafür in die App deiner Bank und kommst
 innerhalb einer Minute zurück, geht es ohne Face ID weiter. Neue Umsätze erscheinen von selbst, wie im
 Web-Client.
+
+### Von der Karte zu den Umsätzen
+
+Die Karten der Übersicht führen zu den Umsätzen ihres Kontos, ihrer Gruppe oder Auswahl. Ein Pfeil neben
+dem Titel zeigt, dass du ihn antippen kannst. Steht eine Karte auf **Alle Konten**, umfasst die Liste alle
+Konten.
+
+| Karte | Tipp auf | Zeigt |
+|---|---|---|
+| **Saldo mit Verlauf** | die Karte | die Umsätze der Karte |
+| **Kategorie im Monat** | die Karte | die Umsätze der Kategorie und ihrer Unterkategorien im Zeitraum der Karte |
+| **Eingänge und Ausgaben** | den Titel oder **Saldo** | die Umsätze im Zeitraum der Karte, die in Auswertungen zählen (Filter **Auswertbar**) |
+| | **Eingänge** oder **Ausgaben** | davon nur die Eingänge oder nur die Ausgaben |
+| **Letzte Umsätze** | den Titel | alle Umsätze ohne Grenze beim Zeitraum, mit den Filtern der Karte |
+| | einen Umsatz | seine Details |
+| **Kontogruppen** | eine Gruppe, mit eingestellter Startgruppe auch den Titel | die Umsätze der Gruppe |
+| **Demnächst** und **Termine** | den Titel | die Umsätze der Karte |
+| | eine Zeile | die Umsätze des Kontos oder der Gruppe, zu der sie gehört |
+
+Bringt die Karte einen Zeitraum mit, gilt er nur, bis du die Umsätze wieder verlässt. Den Zeitraum, den du
+sonst unter **Filter** gewählt hast, merkt sich die App weiter.
 
 ### Darstellung und aufgelöste Konten
 
@@ -57,6 +78,20 @@ du sie aus Xcode erneut auf. Die Anleitung steht in
 
 Das iPhone muss deinen Server erreichen, über **HTTPS**. Ohne HTTPS geht es nur im Heimnetz, mit einer
 lokalen Adresse wie `http://192.168.1.10:3040`.
+
+### App und Server aktualisieren
+
+App und Server musst du nicht gleichzeitig aktualisieren. Bringt ein neuer Server neue Felder oder Werte
+mit, etwa ein neues Kontosymbol, zeigt die App deine Daten weiter an: Ein Symbol, das sie noch nicht
+kennt, erscheint als Kreis, eine neue Art von Karte in der Übersicht lässt sie aus.
+
+| Wann | Was die App zeigt | Weiter mit |
+|---|---|---|
+| Der Server bedient diese App nicht mehr | **App zu alt** | die App aus dem aktuellen Stand neu bauen und aufspielen |
+| Die App ist neuer als der Server | oben in der Übersicht und unter **Gerät** den Hinweis, dass der Server älter ist | den Server aktualisieren; bis dahin läuft die App weiter, nur Neues geht noch nicht |
+
+Welche Versionen laufen, steht unter **Gerät** in der Zeile **Version**, etwa „App 0.14.0 · Server
+0.14.0“. Die App trägt die Version des Stands, aus dem du sie gebaut hast.
 
 ## Koppeln
 

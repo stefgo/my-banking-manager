@@ -33,6 +33,7 @@
     "lint": "eslint .",
     "contracts": "tsx --conditions=development scripts/contracts.ts",
     "contracts:check": "tsx --conditions=development scripts/contracts.ts --check",
+    "contracts:compat": "tsx scripts/contracts-compat.ts",
     "blz": "tsx scripts/blz.ts",
     "screenshots": "tsx --conditions=development scripts/screenshots/capture.ts",
     "test:apple": "tsx --conditions=development scripts/apple-test-server.ts --run",

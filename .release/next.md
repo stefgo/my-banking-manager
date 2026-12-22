@@ -38,6 +38,22 @@ Nothing inside an HTML comment is published.
 - **iPhone-App: Aufgelöste Konten ausgeblendet:** Die App zeigt aufgelöste Konten und Kontogruppen, in denen
   alle Konten aufgelöst sind, nicht mehr an. Unter **Gerät** oder im Web-Client unter **Einstellungen → Profil**
   (Geräteklasse **iOS**) blendest du sie mit **Aufgelöste Konten zeigen** wieder ein.
+- **iPhone-App: läuft mit neueren Servern weiter:** Bringt ein Server-Update neue Felder oder Werte mit,
+  etwa ein neues Kontosymbol, zeigt die App die Daten weiter an, statt mit einem Fehler abzubrechen.
+  Unbekannte Symbole erscheinen als Kreis, unbekannte Kartenarten der Übersicht blendet sie aus.
+- **iPhone-App: passt sie zum Server?** Server und App kennen die Stufe der Schnittstelle, für die sie gebaut
+  sind. Bedient der Server die App nicht mehr, bittet sie dich, sie zu aktualisieren. Ist der Server älter als
+  die App, weist die Übersicht darauf hin, und die App läuft weiter. Unter **Gerät** stehen die Versionen
+  von App und Server. Die App trägt beim Bauen die Version des Repositorys, du musst sie nicht mehr von Hand
+  pflegen.
+- **iPhone-App: Konto in seinen Umsätzen abrufen:** Oben rechts in den Umsätzen eines Kontos rufst du genau
+  dieses Konto bei der Bank ab. Schlägt der Abruf fehl, sagt die App, warum.
+- **iPhone-App: Von der Karte zu den Umsätzen:** Ein Tipp auf eine Karte der Übersicht öffnet die Umsätze
+  ihres Kontos, ihrer Gruppe oder Auswahl. In **Kontogruppen**, **Demnächst** und **Termine** führt jede
+  Zeile zu ihrer Gruppe oder ihrem Konto. **Kategorie im Monat**, **Eingänge und Ausgaben** und **Letzte
+  Umsätze** nehmen Zeitraum und Filter der Karte mit; ein Tipp auf einen Filter über der Liste entfernt ihn.
+  Neu als Zeitraum sind **Dieser Monat** und **Letzter Monat**. Die Karte **Kategorie im Monat** zählt
+  „Ohne Kategorie“ mit, wenn es unter ihrer Kategorie einsortiert ist, wie im Web-Client.
 
 ### Geändert
 

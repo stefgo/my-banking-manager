@@ -4,6 +4,7 @@ export default defineConfig({
     test: {
         projects: [
             { test: { name: "shared", root: "shared", include: ["src/**/*.test.ts"] } },
+            { test: { name: "scripts", root: "scripts", include: ["*.test.ts"] } },
             {
                 resolve: { conditions: ["development"] },
                 ssr: { resolve: { conditions: ["development"] } },

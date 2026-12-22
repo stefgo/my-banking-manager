@@ -34,7 +34,7 @@ struct TransactionDetailView: View {
                             Text("Kategorie")
                             Spacer(minLength: 8)
                             if let category = session.data.category(tx.categoryId) {
-                                Image(systemName: Symbols.name(category.icon.rawValue))
+                                Image(systemName: Symbols.name(category.icon.text))
                                     .foregroundStyle(Palette.color(session.data.colorKey(ofCategory: category.id)))
                                 Text(category.name)
                                     .foregroundStyle(Palette.color(session.data.colorKey(ofCategory: category.id)))
@@ -150,7 +150,7 @@ struct CategoryPicker: View {
                     row(nil, name: "Ohne Kategorie", icon: "tag", color: "neutral", depth: 0)
                 }
                 ForEach(entries, id: \.category.id) { entry in
-                    row(entry.category.id, name: entry.category.name, icon: entry.category.icon.rawValue, color: session.data.colorKey(ofCategory: entry.category.id), depth: search.isEmpty ? entry.depth : 0)
+                    row(entry.category.id, name: entry.category.name, icon: entry.category.icon.text, color: session.data.colorKey(ofCategory: entry.category.id), depth: search.isEmpty ? entry.depth : 0)
                 }
             }
             .searchable(text: $search, prompt: "Kategorie suchen")

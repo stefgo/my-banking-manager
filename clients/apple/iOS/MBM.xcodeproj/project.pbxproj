@@ -75,6 +75,7 @@
 				4D424D000000000000000031 /* Sources */,
 				4D424D000000000000000004 /* Frameworks */,
 				4D424D000000000000000032 /* Resources */,
+				4D424D000000000000000033 /* Version aus package.json */,
 			);
 			buildRules = (
 			);
@@ -137,6 +138,31 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		4D424D000000000000000033 /* Version aus package.json */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/../../../package.json",
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Version aus package.json";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+				"$(DERIVED_FILE_DIR)/app-version.stamp",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# The app carries the version of the repository (plans/app-kompatibilitaet.md, step 4): a release\n# writes it into package.json, which it can, and not into this project, which it cannot.\nset -e\nversion=$(/usr/bin/plutil -extract version raw -o - \"$SRCROOT/../../../package.json\")\nplist=\"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\n# CFBundleShortVersionString takes digits and dots only: a beta (0.14.0-beta.1) goes there as\n# 0.14.0, and whole into MBMVersion, which the app shows.\nfor entry in \"CFBundleShortVersionString string ${version%%-*}\" \"MBMVersion string $version\"; do\n    /usr/libexec/PlistBuddy -c \"Delete :${entry%% *}\" \"$plist\" 2>/dev/null || true\n    /usr/libexec/PlistBuddy -c \"Add :$entry\" \"$plist\"\ndone\necho \"$version\" > \"$DERIVED_FILE_DIR/app-version.stamp\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		4D424D000000000000000031 /* Sources */ = {
@@ -215,7 +241,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.13.0;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -249,7 +274,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.13.0;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;

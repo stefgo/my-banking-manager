@@ -314,10 +314,13 @@ Sitzung zu (nur `me`, Abmelden und Sitzung sperren). `login` hat den Zugriff `no
   dass die Datei aktuell ist. Zwei Schreibweisen dort sind für den Swift-Generator der App gewählt:
   Felder, die `null` sein dürfen, stehen als `type: [T, "null"]` (nicht `anyOf` mit `null`), und Konto,
   Gruppe, Umsatz, Kategorie, Abruf und `Me` sind benannte Schemas unter `components` (`.meta({ id })` im
-  Zod-Schema), damit Swift je einen Typ statt einer Kopie je Route bekommt.
+  Zod-Schema), damit Swift je einen Typ statt einer Kopie je Route bekommt. Antworten schreibt es
+  nachsichtig, damit ältere Apps neuere Server lesen (siehe
+  [Apps und Server passen zusammen](#apps-und-server-passen-zusammen)).
 
 Eine neue Route ist damit: Schema und Eintrag in `api.ts`, Handler im Server, Aufruf im Client,
-`npm run contracts`.
+`npm run contracts`. Nutzt die App sie, kommt die Stufe der App-Schnittstelle dazu (unten).
+
 
 ## Apps für iOS
 
@@ -339,8 +342,62 @@ eintragen und `MBMService` ergänzen.
   lässt ihn für den Simulator laufen; Debug-Builds koppeln über die Umgebungsvariable `MBM_PAIR`.
 - **Signatur:** Team-ID und Bundle-ID stehen in `iOS/Signing.local.xcconfig`, die nicht im Repository
   liegt (Vorlage `Signing.local.example.xcconfig`).
+- **Version:** Die App trägt die Version des Repositorys. Die Build-Phase „Version aus package.json“
+  liest sie beim Bauen aus der `package.json` im Projektordner, die der Release fortschreibt, und setzt
+  `CFBundleShortVersionString`; ein `MARKETING_VERSION` gibt es nicht. Dort sind nur Ziffern und Punkte
+  erlaubt: Eine Beta (`0.14.0-beta.1`) steht dort als `0.14.0`, ganz im eigenen Schlüssel `MBMVersion`,
+  den die App unter **Gerät** zeigt.
+- **CI:** `apple.yml` führt auf einem macOS-Runner `npm run test:apple` aus und baut die App ohne
+  Signatur, wenn sich `clients/apple`, `contracts/server-api.yaml` oder der Testserver ändern. Er gehört
+  nicht zur Kette der Releases, die nur Server-Images ausliefern.
 
 Bauen, Installieren und Bilder für die Doku: [clients/apple/README.md](https://github.com/stefgo/my-banking-manager/blob/main/clients/apple/README.md).
+
+### Apps und Server passen zusammen
+
+Die App läuft nicht im Gleichschritt mit dem Server: Sie wird von Hand gebaut, der Server bekommt sein
+Image unabhängig davon. Drei Dinge halten beide zusammen.
+
+**Nachsichtig lesen.** `scripts/contracts.ts` schreibt Antworten ohne `additionalProperties: false`, sonst
+lehnt der erzeugte Swift-Client jedes unbekannte Feld ab. String-Enums in Antworten stehen offen als
+`anyOf` aus dem Enum und `string`. Swift macht daraus eine Struktur mit dem bekannten Wert (`value1`)
+und dem Text (`value2`); MBMCore bindet sie über das Protokoll `OpenEnum` an (`known`, `text`). Ein Wert,
+den die App noch nicht kennt, kommt so als Text an: ein unbekanntes Symbol als Kreis, eine unbekannte
+Kartenart fällt aus der Übersicht. `null` in einem `anyOf` versteht der Generator nicht, er ließe die
+Eigenschaft weg. Ein Enum, das `null` sein darf, steht deshalb offen ohne `null` und ist nicht Pflicht;
+`null` liest Swift dann als fehlend. Anfragen bleiben, wie sie sind, der Server prüft sie mit Zod.
+
+**Stufe der App-Schnittstelle.** `APP_API` in `shared/src/appApi.ts` hat zwei Zahlen:
+
+- `level` steigt mit jeder Änderung an dem, was die Apps aufrufen oder lesen (die Operationen in
+  `clients/apple/Sources/MBMCore/openapi-generator-config.yaml`), auch wenn sie nichts bricht.
+- `min` ist die niedrigste Stufe, die der Server noch bedient. Sie steigt auf `level`, wenn eine Änderung
+  ältere Apps bricht.
+
+Beide steigen höchstens einmal je Release. Der Vertrag führt die Stufe als `info.x-mbm-app-api`, der
+Server schickt sie in `GET /api/status` als `appApi`. Das Feld ist dort optional, weil Server von vor der
+Stufe es nicht senden (sie zählen als Stufe 0); diese Antwort liest die App von jedem Server und wächst
+deshalb nur um optionale Felder. In MBMCore steht die Stufe, für die die App gebaut ist, als
+`AppAPI.level`; ein Test vergleicht sie mit dem Vertrag. Liegt sie unter `min`, zeigt die App **App zu
+alt** (Phase `appOutdated`); liegt sie über `level`, weist sie darauf hin, dass der Server älter ist, und
+läuft weiter.
+
+**Prüfung in der CI.** `npm run contracts:compat` vergleicht den Vertrag mit dem des letzten stabilen
+Release-Tags (`--base <ref>` für einen anderen Stand), für die Operationen der Apps von heute und von
+damals:
+
+| Wo | Bricht ältere Apps |
+|---|---|
+| Antworten | Pflichtfeld fällt weg oder wird optional, Typ wird breiter (auch neu `null`), neuer Wert in einem geschlossenen Enum, neue Alternative einer Union |
+| Anfragen | Feld oder Parameter wird Pflicht, Typ oder Enum wird enger, `null` fällt weg, Grenzen werden enger (`minimum`, `maxLength` und so weiter) |
+| Operation | fällt weg, ändert Pfad oder Methode, verliert ihre Antwort |
+
+Neue Felder und neue Werte offener Enums brechen nichts. Ändert sich etwas, ohne zu brechen, muss
+`level` über dem des Release liegen; bricht es, auch `min`. Die Meldung nennt Operation, Stelle und Regel.
+Ältere Verträge schreiben `null` und Konstanten anders (`anyOf` mit `null` bzw. mit `const`); die Prüfung
+liest beides als dieselbe Form. Die Logik steht in `scripts/contractCompat.ts`, getestet mit
+von Hand geschriebenen Verträgen. Grenze: Eine App, die zwischen zwei Releases aus `dev` gebaut wurde,
+erfährt nichts von einem späteren Bruch im selben Zyklus.
 
 ## Ereignisse
 
@@ -769,8 +826,9 @@ Neue Oberflächen folgen diesen Bausteinen, damit sich alles gleich bedient (Pla
 
 ## Tests
 
-`npm test` führt Vitest für `shared`, `server`, die Konnektoren (`fints`, `enablebanking`, `vwbank`) und den
-Web-Client aus. Server-Tests starten die App mit
+`npm test` führt Vitest für `shared`, `server`, die Konnektoren (`fints`, `enablebanking`, `vwbank`), den
+Web-Client und `scripts` (die Prüfung des Vertrags) aus. Die Swift-Tests laufen mit `npm run test:apple`
+(siehe [Apps für iOS](#apps-für-ios)), in der CI über `apple.yml`. Server-Tests starten die App mit
 `createTestApp()` auf einem frischen temporären Datenverzeichnis und einer schnellen
 Schlüsselableitung; **kein Test öffnet die Daten einer laufenden Installation.** Tests sprechen nie
 mit einer Bank.
@@ -886,7 +944,8 @@ Requests.
 
 | Workflow | Wann | Was |
 |---|---|---|
-| `ci.yml` „Check Code“ | Push auf Themen-Branches, Pull Requests; von den anderen aufgerufen | build, typecheck, lint, test, `contracts:check`; Commit-Nachrichten (nur PR); deckt `cleanup-packages.yml` alle Images ab? |
+| `ci.yml` „Check Code“ | Push auf Themen-Branches, Pull Requests; von den anderen aufgerufen | build, typecheck, lint, test, `contracts:check`, `contracts:compat`; Commit-Nachrichten (nur PR); deckt `cleanup-packages.yml` alle Images ab? |
+| `apple.yml` „Check Apple Client“ | Push auf `main`/`dev` und Pull Requests mit Änderungen an `clients/apple`, `contracts/server-api.yaml` oder dem Testserver; von Hand | auf `macos-26`: MBMCore-Tests gegen den Testserver, Bau der iOS-App ohne Signatur; nicht in der Kette der Releases |
 | `build.yml` „Build Images“ | Push auf `main`/`dev` (nicht bei reinen `.md`-Änderungen), Versions-Tag, von Hand | Prüfungen, dann alle fünf Images je Architektur auf eigenem Runner (amd64, arm64 nativ), Push nur per Digest, Smoke-Test, erst dann Tags |
 | `release.yml` „Create Release“ | nur von Hand im Actions-Tab | Release von `main` oder Beta von `dev` (siehe unten) |
 | `cleanup-packages.yml` „Prune Registry“ | nachts, von Hand (Standard: Probelauf) | löscht alte, unmarkierte Images in ghcr.io, prüft die geschützten Tags |
