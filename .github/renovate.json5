@@ -4,8 +4,16 @@
 // particular to this repository goes here.
 {
     $schema: "https://docs.renovatebot.com/renovate-schema.json",
-    extends: ["github>stefgo/renovate-config:react"],
+    // Actions by commit instead of a tag that can be moved (plans/gesamtanalyse-massnahmen.md, P8):
+    // Renovate writes `uses: x@<sha> # v7` and keeps both up to date.
+    extends: ["github>stefgo/renovate-config:react", "helpers:pinGitHubActionDigests"],
     packageRules: [
+        {
+            description: "The own reusable workflows stay on their tag: the same owner, and v1 is the line they are kept on.",
+            matchManagers: ["github-actions"],
+            matchPackageNames: ["stefgo/**"],
+            pinDigests: false,
+        },
         {
             description: "typescript-eslint accepts TypeScript below 6.1 only, so npm cannot install 7 next to it and Renovate cannot build the lock file. Held below 7 until typescript-eslint names 7 in its peer range.",
             matchPackageNames: ["typescript"],

@@ -1,5 +1,6 @@
 # Builds and publishes the container images. Nothing is tagged until the images have been
-# started and answered their health checks. It creates no version number -- that is
+# started and answered their health checks and passed the vulnerability scan; tagged images are
+# signed (cosign, keyless) and carry provenance and SBOM. It creates no version number -- that is
 # release.yml alone, on request.
 #
 # Five images: mbm-server, mbm-fints, mbm-enablebanking and mbm-vwbank run as separate containers
@@ -167,6 +168,11 @@ jobs:
                   cache-from: ${{ env.OFFICIAL != 'true' && format('type=gha,scope={0}-{1}', matrix.image, matrix.arch) || '' }}
                   cache-to: ${{ env.OFFICIAL != 'true' && format('type=gha,mode=max,scope={0}-{1}', matrix.image, matrix.arch) || '' }}
                   labels: ${{ steps.meta.outputs.labels }}
+                  # Where and from what each image was built (SLSA provenance) and what it holds (SBOM),
+                  # attached to the image. The provenance names build arguments and the ids of secrets,
+                  # never the value of a secret (checked for the product ID, plans/gesamtanalyse-massnahmen.md).
+                  provenance: mode=max
+                  sbom: true
                   outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
 
             # The file name is the digest; the file itself stays empty. The cheapest way to hand a
@@ -372,16 +378,80 @@ jobs:
                   docker rm -fv mbm-smoke-server mbm-smoke-fints mbm-smoke-eb mbm-smoke-vw mbm-smoke-full 2>/dev/null || true
                   docker volume rm mbm-smoke-sockets 2>/dev/null || true
 
+    # Known vulnerabilities in what was just built, next to the smoke test and like it a gate: a
+    # CRITICAL one that has a fix stops the build before anything is tagged. HIGH and CRITICAL,
+    # fixed or not, go to "Code scanning" in the Security tab. The amd64 image stands for both
+    # architectures: they are built from the same Dockerfiles and package versions.
+    scan:
+        name: Vulnerability scan
+        needs: [prepare, build]
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            packages: read
+            security-events: write
+
+        strategy:
+            fail-fast: false
+            matrix:
+                image: [server, fints, enablebanking, vwbank, server-full]
+
+        env:
+            IMAGE: ${{ needs.prepare.outputs[format('{0}_image', matrix.image)] }}
+            # Trivy pulls the untagged image itself
+            TRIVY_USERNAME: ${{ github.actor }}
+            TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+            TRIVY_PLATFORM: linux/amd64
+
+        steps:
+            - name: Download the digest
+              uses: actions/download-artifact@v8
+              with:
+                  name: digests-${{ matrix.image }}-amd64
+                  path: /tmp/digests
+
+            - name: Resolve the digest
+              run: echo "REF=$IMAGE@sha256:$(basename /tmp/digests/*)" >> "$GITHUB_ENV"
+
+            # A scanner runs with the registry token: pinned to a commit, not to a tag that could be moved.
+            - name: Fail on a critical vulnerability with a fix
+              uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+              with:
+                  image-ref: ${{ env.REF }}
+                  severity: CRITICAL
+                  ignore-unfixed: true
+                  exit-code: "1"
+                  format: table
+
+            - name: Report high and critical vulnerabilities
+              if: ${{ !cancelled() }}
+              uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+              with:
+                  image-ref: ${{ env.REF }}
+                  severity: HIGH,CRITICAL
+                  format: sarif
+                  output: trivy.sarif
+                  skip-setup-trivy: true
+
+            - name: Upload to code scanning
+              if: ${{ !cancelled() && hashFiles('trivy.sarif') != '' }}
+              uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+              with:
+                  sarif_file: trivy.sarif
+                  category: trivy-${{ matrix.image }}
+
     # Nothing above carries a tag: every job so far pushed by digest only. This is where a build
     # becomes something a user can pull, and it runs **after** the smoke test. A build that fails
     # the smoke test leaves its digests untagged; the nightly Prune Registry run sweeps them.
     publish:
         name: Tag and publish
-        needs: [prepare, build, smoke]
+        needs: [prepare, build, smoke, scan]
         runs-on: ubuntu-latest
         permissions:
             contents: read
             packages: write
+            # Keyless signing: the workflow's OIDC token is the identity in the certificate
+            id-token: write
 
         env:
             SERVER_IMAGE: ${{ needs.prepare.outputs.server_image }}
@@ -473,4 +543,19 @@ jobs:
                       echo "::group::$image"
                       docker buildx imagetools inspect "$image:$VERSION"
                       echo "::endgroup::"
+                  done
+
+            - name: Install cosign
+              uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+            # Keyless (Sigstore): the certificate names this workflow and the commit, the signature
+            # is recorded in the public transparency log. Signed is the multi-arch manifest list, by
+            # digest, so it holds for every tag on it. Check: docs/operations.md, cosign verify.
+            - name: Sign the published images
+              env:
+                  VERSION: ${{ steps.meta.outputs.version }}
+              run: |
+                  for image in "$SERVER_IMAGE" "$FINTS_IMAGE" "$EB_IMAGE" "$VW_IMAGE" "$FULL_IMAGE"; do
+                      digest=$(docker buildx imagetools inspect "$image:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)
+                      cosign sign --yes "$image@$digest"
                   done

@@ -67,6 +67,9 @@ Nothing inside an HTML comment is published.
   auch während MBM gesperrt ist; die letzten `backupKeep` (`MBM_BACKUP_KEEP`, Standard 7) bleiben.
   Eine Sicherung öffnen die Passwörter, Passkeys und der Wiederherstellungsschlüssel, die beim Sichern
   galten. Kopiere die Sicherungen auch auf ein anderes Gerät.
+- **Signierte Images:** Die Images sind mit cosign signiert (ohne Schlüssel, über Sigstore) und tragen
+  eine SBOM und die Angaben, wo und woraus sie gebaut wurden. Vor dem Veröffentlichen prüft der Build sie
+  auf bekannte Schwachstellen; eine kritische mit verfügbarer Korrektur hält ihn an.
 - **Port nur für den eigenen Rechner:** Läuft der Reverse Proxy auf demselben Rechner wie MBM, setzt
   du in der `.env` `MBM_LISTEN=127.0.0.1:3040`. Dann erreicht den Port 3040 nur noch der Rechner
   selbst, nicht mehr das ganze Netz. Ohne Eintrag bleibt es wie bisher. Außerdem laufen alle
