@@ -18,7 +18,7 @@ import { compareContracts, judge, levelOf, type Contract } from "./contractCompa
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CONTRACT = "contracts/server-api.yaml";
-const APP_FILTER = "clients/apple/Packages/MBMKit/Sources/MBMCore/openapi-generator-config.yaml";
+const APP_FILTER = "clients/apple/Packages/MBMKit/Sources/MBMAPI/openapi-generator-config.yaml";
 /** Where the same file was in earlier releases, the newest first. */
 const APP_FILTER_BEFORE = ["clients/apple/Sources/MBMCore/openapi-generator-config.yaml"];
 

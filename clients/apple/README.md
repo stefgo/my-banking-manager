@@ -124,7 +124,7 @@ Die Tests laufen nie gegen eine echte Installation oder eine echte Bank. In der 
 
 ## Neue Route in der App
 
-Trage die `operationId` aus `shared/src/api.ts` in `Packages/MBMKit/Sources/MBMCore/openapi-generator-config.yaml` ein und
+Trage die `operationId` aus `shared/src/api.ts` in `Packages/MBMKit/Sources/MBMAPI/openapi-generator-config.yaml` ein und
 ergänze `MBMService`. Nach Änderungen an Schemas läuft wie immer `npm run contracts`.
 
 Ändert sich, was die App aufruft oder liest, steigt `APP_API.level` in `shared/src/appApi.ts` und mit ihm

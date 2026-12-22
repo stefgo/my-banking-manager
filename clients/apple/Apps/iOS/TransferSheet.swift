@@ -421,9 +421,9 @@ private struct TransferEditView: View {
     }
 
     /** While the name is typed and no IBAN is there: up to three payees that fit. */
-    private var suggestions: [PayeeEntry] {
+    private var suggestions: [Payee] {
         guard focus == .name, !form.isRebooking, form.payeeIban.isEmpty, let payees else { return [] }
-        return Array(PayeeEntry.all(payees, matching: form.payeeName).prefix(3))
+        return Array(payees.matching(form.payeeName).prefix(3))
     }
 
     private func findBank() async {
@@ -434,23 +434,6 @@ private struct TransferEditView: View {
             return
         }
         bank = (try? await session.service?.bankName(blz: blz)) ?? "Bank unbekannt"
-    }
-}
-
-/** A saved payee, or a counterparty of an earlier debit. */
-struct PayeeEntry {
-    let name: String
-    let iban: String
-    let bic: String?
-
-    static func all(_ payees: Payees, matching text: String) -> [PayeeEntry] {
-        let all = payees.payees.map { PayeeEntry(name: $0.name, iban: $0.iban, bic: $0.bic) } + payees.suggestions.map { PayeeEntry(name: $0.name, iban: $0.iban, bic: $0.bic) }
-        var seen: Set<String> = []
-        let unique = all.filter { seen.insert($0.iban).inserted }
-        let search = text.trimmingCharacters(in: .whitespaces)
-        guard !search.isEmpty else { return unique }
-        let iban = Iban.clean(search)
-        return unique.filter { $0.name.localizedStandardContains(search) || (iban.count >= 4 && $0.iban.contains(iban)) }
     }
 }
 
@@ -476,7 +459,7 @@ private struct PayeePicker: View {
         NavigationStack {
             PageList {
                 if let payees {
-                    let entries = PayeeEntry.all(payees, matching: search)
+                    let entries = payees.matching(search)
                     ForEach(entries, id: \.iban) { p in
                         Button {
                             pick(p.name, p.iban, p.bic)

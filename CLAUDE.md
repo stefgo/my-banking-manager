@@ -53,7 +53,7 @@ npm run parity                   # Erwartungen für MBMCore aus dem Web-Client (
   Client → `npm run contracts`. Schreibend: Anwendungsfall in `server/src/usecases/` mit `change()`
   (Transaktion, Protokoll, Themen; `docs/development.md`, Schichten des Servers).
 - Ändert sich, was die Apps aufrufen oder lesen (Operationen in
-  `clients/apple/Packages/MBMKit/Sources/MBMCore/openapi-generator-config.yaml`): `APP_API` in `shared/src/appApi.ts`
+  `clients/apple/Packages/MBMKit/Sources/MBMAPI/openapi-generator-config.yaml`): `APP_API` in `shared/src/appApi.ts`
   anheben, bei einem Bruch auch `min`, und `AppAPI.level` in MBMCore mitziehen. `npm run
   contracts:compat` vergleicht mit dem letzten Release und sagt, was fehlt (läuft in der CI).
 - Neue Migration: Tabellen und Spalten in `docs/datenbankmodell.md` nachtragen (prüft

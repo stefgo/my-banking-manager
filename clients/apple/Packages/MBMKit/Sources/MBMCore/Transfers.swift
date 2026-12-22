@@ -3,31 +3,84 @@
 
 import Foundation
 
-public typealias TransferStatus = Transfer.StatusPayload.Value1Payload
-public typealias VopResult = Transfer.VopPayload.ResultPayload.Value1Payload
+/** An account the user can send transfers from, and what its bank allows. */
+public struct TransferAccount: Identifiable, Hashable, Sendable, TransferSource {
+    public let id: Int
+    public let name: String
+    /** The bank checks whether the name fits the IBAN. */
+    public let payeeVerification: Bool
+    /** The PIN is not stored: it has to be typed for every order. */
+    public let pinRequired: Bool
+    public let transfer: Bool
+    public let instant: Bool
+    public let scheduled: Bool
+    public let standing: Bool
+    public let rules: OrderRules?
+}
 
-extension TransferAccount: TransferSource {
-    public var rules: OrderRules? {
-        orderRules.map { r in
-            OrderRules(
-                scheduled: r.scheduled.map { LeadTime(minDays: $0.minDays, maxDays: $0.maxDays) },
-                standing: r.standing.map {
-                    RhythmRules(minDays: $0.minDays, maxDays: $0.maxDays, months: $0.months, monthDays: $0.monthDays, weeks: $0.weeks, weekDays: $0.weekDays)
-                },
-                scheduledChange: r.scheduledChange.map { LeadTime(minDays: $0.minDays, maxDays: $0.maxDays) },
-                standingChange: r.standingChange.map {
-                    let c = $0.changeable
-                    return StandingChangeRules(
-                        rhythm: RhythmRules(minDays: $0.minDays, maxDays: $0.maxDays, months: $0.months, monthDays: $0.monthDays, weeks: $0.weeks, weekDays: $0.weekDays),
-                        changeable: ChangeableParts(
-                            payeeAccount: c.payeeAccount, payeeName: c.payeeName, amount: c.amount, remittance: c.remittance,
-                            firstDate: c.firstDate, unit: c.unit, every: c.every, executionDay: c.executionDay, lastDate: c.lastDate
-                        )
-                    )
-                }
-            )
-        }
+public enum TransferStatus: String, CaseIterable, Sendable {
+    case submitting
+    case awaitingVopConfirm = "awaiting_vop_confirm"
+    case awaitingTan = "awaiting_tan"
+    case executed, rejected, failed, cancelled, unknown
+}
+
+/** What the bank's check of the name gave. */
+public enum VopResult: String, CaseIterable, Sendable {
+    case match
+    case closeMatch = "close_match"
+    case noMatch = "no_match"
+    case notApplicable = "not_applicable"
+    case pending, none
+}
+
+/** A transfer, or an order that was created, changed or deleted, from sending it until it is over. */
+public struct Transfer: Identifiable, Hashable, Sendable {
+    public enum Execution: String, CaseIterable, Sendable { case now, date, standing }
+    public enum Action: String, CaseIterable, Sendable { case create, change, delete }
+
+    /** The check of the payee's name (Verification of Payee). */
+    public struct Vop: Hashable, Sendable {
+        public let result: Open<VopResult>
+        /** The name the bank knows. */
+        public let payeeName: String?
+        public let reason: String?
+        public let explanation: String
+        /** The explanation carries markup. */
+        public let structured: Bool
     }
+
+    public let id: Int
+    public let accountId: Int
+    public let createdByName: String
+    /** Started by the signed-in user. */
+    public let mine: Bool
+    public let payeeName: String
+    public let payeeIban: String
+    public let payeeBic: String?
+    public let amount: Int
+    public let remittance: String
+    public let endToEndId: String
+    public let instant: Bool
+    public let execution: Open<Execution>
+    public let action: Open<Action>
+    public let executionDate: String?
+    /** nil without one, and for a rhythm only a newer server knows. */
+    public let rhythm: Recurrence?
+    public let orderId: Int?
+    public let bankOrderId: String?
+    /** The order as it was before a change. */
+    public let previous: OrderSnapshot?
+    public let status: Open<TransferStatus>
+    public let vop: Vop?
+    public let challenge: Challenge?
+    public let bankMessage: String?
+    public let bankReference: String?
+    /** The bank has not confirmed yet that the money arrived. */
+    public let unconfirmed: Bool
+    public let transactionId: Int?
+    public let createdAt: String
+    public let finishedAt: String?
 }
 
 extension TransferStatus {
@@ -66,7 +119,7 @@ extension VopResult {
     public var needsSecondConfirm: Bool { self == .noMatch || self == .notApplicable || self == .pending }
 }
 
-extension Transfer.VopPayload {
+extension Transfer.Vop {
     /** What the result means, in a sentence. */
     public var text: String {
         switch result.known {
@@ -113,11 +166,6 @@ extension Transfer {
         }
     }
 
-    public var rhythm: Recurrence? {
-        guard let r = recurrence, let unit = r.unit.known else { return nil }
-        return Recurrence(unit: unit == .month ? .month : .week, every: r.every, executionDay: r.executionDay, firstDate: r.firstDate, lastDate: r.lastDate)
-    }
-
     public var executionText: String { choice.text(date: executionDate, recurrence: rhythm) }
 
     /** „Überweisung“, „Dauerauftrag“, „Änderung des Dauerauftrags“, … */
@@ -155,13 +203,10 @@ extension Transfer {
 
     /** The order it changed, as it was; nil unless it is a change of an order that is still there. */
     public var changedOrder: OrderRef? {
-        guard action.known == .change, let orderId, let p = previous else { return nil }
-        let r = p.recurrence.flatMap { r in
-            r.unit.known.map { Recurrence(unit: $0 == .month ? .month : .week, every: r.every, executionDay: r.executionDay, firstDate: r.firstDate, lastDate: r.lastDate) }
-        }
+        guard action.known == .change, let orderId, let previous else { return nil }
         return OrderRef(
             kind: execution.known == .standing ? .standing : .scheduled, orderId: orderId, accountId: accountId,
-            previous: OrderSnapshot(payeeName: p.payeeName, payeeIban: p.payeeIban, payeeBic: p.payeeBic, amount: p.amount, remittance: p.remittance, executionDate: p.executionDate, recurrence: r),
+            previous: previous,
             nextDate: nil
         )
     }

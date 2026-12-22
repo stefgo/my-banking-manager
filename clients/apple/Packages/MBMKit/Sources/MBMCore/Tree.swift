@@ -1,5 +1,5 @@
 // Groups and accounts as the web client reads them (clients/web/src/lib/tree.ts, lib/info.ts): pure
-// functions over two protocols, so that the tests need neither a server nor the generated types.
+// functions over two protocols, so that the tests need neither a server nor whole accounts.
 
 import Foundation
 
@@ -36,17 +36,8 @@ public protocol TreeAccount {
     var infoDates: [InfoDate] { get }
 }
 
-extension AccountGroup: TreeGroup {
-    public var infoDates: [InfoDate] {
-        info.dates.map { InfoDate(key: $0.key, date: $0.date, amount: $0.amount, balance: $0.balance == true) }
-    }
-}
-
-extension Account: TreeAccount {
-    public var infoDates: [InfoDate] {
-        info.dates.map { InfoDate(key: $0.key, date: $0.date, amount: $0.amount, balance: $0.balance == true) }
-    }
-}
+extension AccountGroup: TreeGroup {}
+extension Account: TreeAccount {}
 
 /** Whether the card "Kontogruppen" shows a kind of group along with the others, alone, or not at all. */
 public enum GroupFilter: String, Sendable {

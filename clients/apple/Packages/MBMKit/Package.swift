@@ -1,6 +1,7 @@
 // swift-tools-version: 6.2
-// What the apps share, in layers: MBMDesign (colours, symbols, small views) above MBMCore (API client
-// generated from contracts/server-api.yaml, sign-in with a device token, events, rules, formatting).
+// What the apps share, in layers, each knowing only those after it: MBMDesign (colours, symbols, small
+// views), MBMCore (models, rules, sign-in with a device token, events, formatting; no SwiftUI), MBMAPI (the
+// client generated from contracts/server-api.yaml; only MBMCore imports it). LayerTests checks it.
 
 import PackageDescription
 
@@ -22,17 +23,25 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "MBMCore",
+            name: "MBMAPI",
             dependencies: [
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
-                .product(name: "OpenAPIURLSession", package: "swift-openapi-urlsession"),
                 .product(name: "HTTPTypes", package: "swift-http-types"),
             ],
             plugins: [.plugin(name: "OpenAPIGenerator", package: "swift-openapi-generator")]
         ),
+        .target(
+            name: "MBMCore",
+            dependencies: [
+                "MBMAPI",
+                .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
+                .product(name: "OpenAPIURLSession", package: "swift-openapi-urlsession"),
+                .product(name: "HTTPTypes", package: "swift-http-types"),
+            ]
+        ),
         .target(name: "MBMDesign", dependencies: ["MBMCore"]),
         // Fixtures/parity: what the web client returns for invented inputs (npm run parity, ParityTests)
-        .testTarget(name: "MBMCoreTests", dependencies: ["MBMCore"], resources: [.copy("Fixtures")]),
+        .testTarget(name: "MBMCoreTests", dependencies: ["MBMCore", "MBMAPI"], resources: [.copy("Fixtures")]),
         .testTarget(name: "MBMDesignTests", dependencies: ["MBMDesign"]),
     ]
 )

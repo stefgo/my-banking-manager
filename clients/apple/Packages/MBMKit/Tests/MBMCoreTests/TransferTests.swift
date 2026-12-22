@@ -10,9 +10,8 @@ extension Transfer {
         Transfer(
             id: 1, accountId: 1, createdByName: "Anna", mine: true, payeeName: "Erika Mustermann", payeeIban: "DE89370400440532013000", payeeBic: nil, amount: 123_456,
             remittance: "Rechnung 4711", endToEndId: "MBM-1", instant: instant,
-            execution: .init(ExecutionPayload.Value1Payload(rawValue: execution)!), action: .init(ActionPayload.Value1Payload(rawValue: action)!), executionDate: executionDate,
-            recurrence: recurrence.map { .init(firstDate: $0.firstDate, unit: .init($0.unit == .month ? .month : .week), every: $0.every, executionDay: $0.executionDay, lastDate: $0.lastDate) },
-            orderId: nil, bankOrderId: nil, previous: nil, status: .init(.executed), vop: nil, challenge: nil, bankMessage: nil, bankReference: nil,
+            execution: Open(text: execution), action: Open(text: action), executionDate: executionDate, rhythm: recurrence,
+            orderId: nil, bankOrderId: nil, previous: nil, status: Open(.executed), vop: nil, challenge: nil, bankMessage: nil, bankReference: nil,
             unconfirmed: unconfirmed, transactionId: nil, createdAt: "2026-12-22T10:00:00Z", finishedAt: nil
         )
     }
@@ -95,11 +94,11 @@ struct TransferTests {
     }
 
     @Test func explanationWithoutMarkup() {
-        let vop = Transfer.VopPayload(result: .init(.closeMatch), payeeName: "Erika Musterfrau", reason: nil, explanation: "<p>Der Name <b>weicht</b> ab.</p><ul><li>Bitte pr&amp;fen</li></ul>", structured: true)
+        let vop = Transfer.Vop(result: Open(.closeMatch), payeeName: "Erika Musterfrau", reason: nil, explanation: "<p>Der Name <b>weicht</b> ab.</p><ul><li>Bitte pr&amp;fen</li></ul>", structured: true)
         #expect(vop.plainExplanation == "Der Name weicht ab.\n• Bitte pr&fen")
         #expect(!vop.needsSecondConfirm)
         // A result only a newer server knows never goes through without a deliberate step
-        let new = Transfer.VopPayload(result: .init(value1: nil, value2: "later"), payeeName: nil, reason: nil, explanation: "a < b", structured: false)
+        let new = Transfer.Vop(result: Open(text: "later"), payeeName: nil, reason: nil, explanation: "a < b", structured: false)
         #expect(new.needsSecondConfirm)
         #expect(new.plainExplanation == "a < b")
     }

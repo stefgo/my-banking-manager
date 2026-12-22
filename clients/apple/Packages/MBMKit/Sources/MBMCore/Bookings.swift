@@ -54,6 +54,12 @@ public enum ListPeriod: String, CaseIterable, Identifiable, Sendable {
         case .all: return (nil, nil)
         }
     }
+
+    /** First and last day for figures, which end today. */
+    public func figureDays(today: String = Day.today()) -> (from: String, to: String) {
+        let bounds = bounds(today: today)
+        return (bounds.from ?? today, bounds.to ?? today)
+    }
 }
 
 /** What narrows a list of bookings besides its accounts, its period and the search. */

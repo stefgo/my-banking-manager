@@ -1,6 +1,5 @@
 import MBMCore
 import MBMDesign
-import OpenAPIRuntime
 import SwiftUI
 
 /** The overview of the profile, card by card in their order; laid out one below the other. */
@@ -32,78 +31,7 @@ struct OverviewView: View {
     }
 
     private var cards: [OverviewCard] {
-        // A kind of card the server added after this app was built is left out.
-        (session.data.profile?.cards ?? []).filter { $0._type.known != nil }.sorted { $0.position < $1.position }
-    }
-}
-
-/** Reads the free configuration of a card (shared/src/schemas/profile.ts, CARD_CONFIGS). */
-extension OverviewCard {
-    func value(_ key: String) -> (any Sendable)? { config.additionalProperties[key]?.value }
-    func string(_ key: String) -> String? { value(key) as? String }
-    func int(_ key: String) -> Int? {
-        if let i = value(key) as? Int { return i }
-        if let d = value(key) as? Double { return Int(d) }
-        return nil
-    }
-    func bool(_ key: String) -> Bool? { value(key) as? Bool }
-    /** A list of ids; nil when the value is null or missing. */
-    func ints(_ key: String) -> [Int]? {
-        guard let list = value(key) as? [(any Sendable)?] else { return nil }
-        return list.compactMap { item in (item as? Int) ?? (item as? Double).map { Int($0) } }
-    }
-    var scope: AccountScope { AccountScope(query: string("scope") ?? "all") }
-
-    /** The own title; an empty one counts as none. */
-    var ownTitle: String? { title.flatMap { $0.isEmpty ? nil : $0 } }
-
-    /** Settings of the card "Kontogruppen". */
-    var groupConfig: GroupCardConfig {
-        GroupCardConfig(
-            groupIds: ints("groupIds"),
-            rootGroupId: int("rootGroupId"),
-            depth: int("depth") ?? 3,
-            empty: string("empty").flatMap(GroupFilter.init) ?? .show,
-            closed: string("closed").flatMap(GroupFilter.init) ?? .show
-        )
-    }
-
-    var defaultTitle: String {
-        switch _type.known {
-        case .balance: "Saldo mit Verlauf"
-        case .recent: "Letzte Umsätze"
-        case .groups: "Kontogruppen"
-        case .cashflow: "Eingänge und Ausgaben"
-        case .upcoming: "Demnächst"
-        case .category: "Kategorie im Monat"
-        case .dates: "Termine"
-        case nil: ""
-        }
-    }
-
-    /** The card's period (web client: periodBounds). */
-    var period: ListPeriod { ListPeriod(card: string("period")) }
-
-    /** First and last day of the period for the figures, which end today. */
-    var days: (from: String, to: String) {
-        let today = Day.today()
-        let bounds = period.bounds(today: today)
-        return (bounds.from ?? today, bounds.to ?? today)
-    }
-
-    /** Filter of the card "Letzte Umsätze". */
-    var recentFilter: BookingFilter {
-        BookingFilter(category: int("categoryId").map { .id($0) }, pendingOnly: bool("pendingOnly") ?? false)
-    }
-
-    /** The bookings the card adds up or shows, for the list it opens (web client: search of `show`). */
-    func bookings(in scope: AccountScope) -> BookingsTarget {
-        switch _type.known {
-        case .recent: BookingsTarget(scope: scope, period: .all, filter: recentFilter)
-        case .cashflow: BookingsTarget(scope: scope, period: period, filter: BookingFilter(reportableOnly: true))
-        case .category: BookingsTarget(scope: scope, period: period, filter: BookingFilter(category: int("categoryId").map { .id($0) } ?? .uncategorized))
-        case .balance, .groups, .upcoming, .dates, nil: BookingsTarget(scope: scope)
-        }
+        session.data.profile?.cards ?? []
     }
 }
 
@@ -116,28 +44,25 @@ private struct CardView: View {
     let card: OverviewCard
 
     var body: some View {
-        switch card._type.known {
+        switch card.content {
         case .balance, .category:
             BookingsLink(target: target) { content(title: CardTitle(text: title, linked: target != nil)) }
         case .recent, .groups, .cashflow, .upcoming, .dates:
             content(title: BookingsLink(target: target) { CardTitle(text: title, linked: target != nil) })
-        case nil:
-            EmptyView()
         }
     }
 
     private func content(title: some View) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             title
-            switch card._type.known {
-            case .balance: BalanceCard(card: card)
-            case .recent: RecentCard(card: card)
-            case .groups: GroupsCard(card: card)
-            case .cashflow: CashflowCard(card: card, target: target)
-            case .upcoming: UpcomingCard(card: card)
-            case .category: CategoryCard(card: card)
-            case .dates: DatesCard(card: card)
-            case nil: EmptyView()
+            switch card.content {
+            case let .balance(days, forecast): BalanceCard(scope: card.scope, days: days, wantsForecast: forecast)
+            case let .recent(count, filter): RecentCard(scope: card.scope, count: count, filter: filter)
+            case let .groups(config): GroupsCard(config: config)
+            case let .cashflow(period): CashflowCard(scope: card.scope, period: period, target: target)
+            case let .upcoming(days, count): UpcomingCard(scope: card.scope, days: days, count: count)
+            case let .category(period, categoryId): CategoryCard(scope: card.scope, period: period, categoryId: categoryId)
+            case let .dates(days, count): DatesCard(scope: card.scope, days: days, count: count)
             }
         }
         .padding()
@@ -150,8 +75,8 @@ private struct CardView: View {
     /** What the card stands for; nil without accounts, and for all groups, whose rows lead on. */
     private var target: BookingsTarget? {
         let scope: AccountScope
-        if card._type.known == .groups {
-            guard let root = groupsRoot(of: card, in: session.data) else { return nil }
+        if case let .groups(config) = card.content {
+            guard let root = groupsRoot(of: config, in: session.data) else { return nil }
             scope = .group(root)
         } else {
             scope = card.scope
@@ -161,10 +86,10 @@ private struct CardView: View {
 
     /** The own title, else what the web client shows in its place. */
     private var title: String {
-        if let own = card.ownTitle { return own }
-        switch card._type.known {
+        if let own = card.title { return own }
+        switch card.content {
         case .balance: return session.data.name(of: card.scope)
-        case .groups: return groupsRoot(of: card, in: session.data).flatMap { session.data.group($0)?.name } ?? card.defaultTitle
+        case let .groups(config): return groupsRoot(of: config, in: session.data).flatMap { session.data.group($0)?.name } ?? card.defaultTitle
         default: return card.defaultTitle
         }
     }
@@ -211,8 +136,7 @@ private struct BookingsLink<Content: View>: View {
 
 /** The group the card "Kontogruppen" starts from; none with a list of its own or when it is gone. */
 @MainActor
-private func groupsRoot(of card: OverviewCard, in data: BankData) -> Int? {
-    let config = card.groupConfig
+private func groupsRoot(of config: GroupCardConfig, in data: BankData) -> Int? {
     guard config.groupIds == nil, let id = config.rootGroupId, data.group(id) != nil else { return nil }
     return id
 }
@@ -255,15 +179,15 @@ private struct BalanceCardData: Sendable {
 
 private struct BalanceCard: View {
     @Environment(AppSession.self) private var session
-    let card: OverviewCard
+    let scope: AccountScope
+    let days: Int
+    let wantsForecast: Bool
 
     var body: some View {
-        let scope = card.scope
-        let days = card.int("days") == 90 ? 90 : 30
         let accounts = session.data.accounts(in: scope)
         // Closed accounts alone, or none at all, have no balance
         let hasBalance = AccountTree.hasBalance(accounts)
-        let withForecast = (card.bool("forecast") ?? true) && hasBalance
+        let withForecast = wantsForecast && hasBalance
         // The change counts from the balance at the end of the day before the chart's first day
         let baseDay = Day.adding(days: -days, to: Day.today())
         CardLoader(key: "balance:\(scope.query):\(days):\(withForecast):\(baseDay)", load: { service in
@@ -332,12 +256,11 @@ private struct LegendLine: View {
 }
 
 private struct RecentCard: View {
-    let card: OverviewCard
+    let scope: AccountScope
+    let count: Int
+    let filter: BookingFilter
 
     var body: some View {
-        let scope = card.scope
-        let count = card.int("count") ?? 8
-        let filter = card.recentFilter
         CardLoader(key: "recent:\(scope.query):\(count):\(filter)", load: {
             try await $0.transactions(scope: scope, filter: filter, limit: count).items
         }) { items in
@@ -354,11 +277,11 @@ private struct RecentCard: View {
 
 private struct GroupsCard: View {
     @Environment(AppSession.self) private var session
-    let card: OverviewCard
+    let config: GroupCardConfig
 
     var body: some View {
-        var config = card.groupConfig
-        let root = groupsRoot(of: card, in: session.data)
+        var config = config
+        let root = groupsRoot(of: config, in: session.data)
         config.rootGroupId = root
         // As in the list of accounts; a card for closed groups alone, or for chosen groups, keeps them
         if config.closed == .show && !session.data.showClosedAccounts { config.closed = .hide }
@@ -399,7 +322,7 @@ private struct GroupRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            SymbolTile(icon: group.icon.text, color: group.color.text, size: depth == 0 ? 32 : 26)
+            SymbolTile(icon: group.icon, color: group.color, size: depth == 0 ? 32 : 26)
             VStack(alignment: .leading, spacing: 2) {
                 Text(group.name)
                     .font(depth == 0 ? .body.weight(.semibold) : .body)
@@ -425,17 +348,17 @@ private struct GroupRow: View {
 }
 
 private struct CashflowCard: View {
-    let card: OverviewCard
+    let scope: AccountScope
+    let period: ListPeriod
     /** The bookings of the whole card; the lines "Eingänge" and "Ausgaben" lead to theirs. */
     let target: BookingsTarget?
 
     var body: some View {
-        let scope = card.scope
-        let days = card.days
+        let days = period.figureDays()
         CardLoader(key: "cashflow:\(scope.query):\(days.from):\(days.to)", load: { try await $0.cashflow(scope: scope, from: days.from, to: days.to) }) { flow in
             VStack(alignment: .leading, spacing: 8) {
                 BookingsLink(target: target) {
-                    Text(card.period.label).font(.subheadline).foregroundStyle(.secondary)
+                    Text(period.label).font(.subheadline).foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 BookingsLink(target: narrowed(to: .income)) {
@@ -464,12 +387,11 @@ private struct CashflowCard: View {
 
 private struct UpcomingCard: View {
     @Environment(AppSession.self) private var session
-    let card: OverviewCard
+    let scope: AccountScope
+    let days: Int
+    let count: Int
 
     var body: some View {
-        let scope = card.scope
-        let days = card.int("days") ?? 30
-        let count = card.int("count") ?? 5
         CardLoader(key: "upcoming:\(scope.query):\(days):\(count)", load: { try await $0.upcoming(scope: scope, days: days, count: count) }) { items in
             // The account only when the orders come from more than one (web client: UpcomingCard)
             let several = Set(items.map(\.accountId)).count > 1
@@ -493,19 +415,19 @@ private struct UpcomingCard: View {
 
 private struct CategoryCard: View {
     @Environment(AppSession.self) private var session
-    let card: OverviewCard
+    let scope: AccountScope
+    let period: ListPeriod
+    let categoryId: Int?
 
     var body: some View {
-        let scope = card.scope
-        let days = card.days
-        let categoryId = card.int("categoryId")
+        let days = period.figureDays()
         let category = session.data.category(categoryId)
         CardLoader(key: "category:\(scope.query):\(days.from):\(days.to)", load: { try await $0.categorySums(scope: scope, from: days.from, to: days.to) }) { sums in
             HStack(spacing: 12) {
-                SymbolTile(icon: category?.icon.text ?? "tag", color: session.data.colorKey(ofCategory: categoryId))
+                SymbolTile(icon: category?.icon ?? "tag", color: session.data.colorKey(ofCategory: categoryId))
                 VStack(alignment: .leading) {
                     Text(category?.name ?? "Ohne Kategorie")
-                    Text(card.period.label).font(.caption).foregroundStyle(.secondary)
+                    Text(period.label).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 AmountText(cents: session.data.total(ofCategory: categoryId, in: sums)).font(.title3.bold())
@@ -517,17 +439,18 @@ private struct CategoryCard: View {
 /** Dates from the own information of accounts and groups, the next ones first (web client: comingDates). */
 private struct DatesCard: View {
     @Environment(AppSession.self) private var session
-    let card: OverviewCard
+    let scope: AccountScope
+    let days: Int
+    let count: Int
 
     var body: some View {
-        let days = card.int("days") ?? 90
         let entries = AccountTree.comingDates(
-            scope: card.scope,
+            scope: scope,
             groups: session.data.groups,
             accounts: session.data.accounts,
             from: Day.today(),
             days: days,
-            count: card.int("count") ?? 5
+            count: count
         )
         VStack(alignment: .leading, spacing: 10) {
             if entries.isEmpty {

@@ -75,11 +75,11 @@ public final class BankData {
             if let g = try await groups { self.groups = g }
             if let c = try await categories {
                 self.categories = c.items
-                uncategorizedParentId = c.none.parentId
+                uncategorizedParentId = c.uncategorizedParentId
                 uncategorizedCount = c.uncategorized
             }
             if let u = try await unread {
-                self.unread = Dictionary(uniqueKeysWithValues: u.accounts.map { ($0.accountId, $0.count) })
+                self.unread = u.accounts
                 unreadTotal = u.total
             }
             if let p = try await profile { self.profile = p }
@@ -135,7 +135,7 @@ public final class BankData {
     /** Shows the appearance at once and keeps it in the profile; back to the former one if the server refuses. */
     public func setTheme(_ theme: Theme) async throws {
         guard let service, let before = profile?.settings.theme, before.known != theme else { return }
-        profile?.settings.theme = .init(theme)
+        profile?.settings.theme = Open(theme)
         do {
             try await service.setTheme(theme)
         } catch {
@@ -291,7 +291,7 @@ public final class BankData {
     public func colorKey(ofCategory id: Int?) -> String? {
         var current = category(id)
         while let c = current {
-            if let color = c.color { return color.text }
+            if let color = c.color { return color }
             current = category(c.parentId)
         }
         return nil

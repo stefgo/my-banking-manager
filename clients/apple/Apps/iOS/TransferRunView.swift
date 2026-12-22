@@ -75,7 +75,7 @@ struct TransferRunView: View {
         .padding(.vertical, 14)
     }
 
-    private func result(_ vop: Transfer.VopPayload) -> some View {
+    private func result(_ vop: Transfer.Vop) -> some View {
         let (symbol, color): (String, Color) = switch vop.result.known {
         case .match: ("checkmark.shield.fill", Palette.positive)
         case .noMatch: ("xmark.shield.fill", Palette.negative)

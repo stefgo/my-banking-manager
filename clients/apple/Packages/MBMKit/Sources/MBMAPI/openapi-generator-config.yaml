@@ -1,8 +1,8 @@
-# Generates only what the apps use (plans/ios-app.md). A further route: add its operationId.
+# Generates only what the apps use. A further route: add its operationId. Only MBMCore sees the result.
 generate:
   - types
   - client
-accessModifier: public
+accessModifier: package
 namingStrategy: idiomatic
 filter:
   operations:

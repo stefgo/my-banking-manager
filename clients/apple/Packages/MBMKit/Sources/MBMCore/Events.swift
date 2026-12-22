@@ -3,6 +3,7 @@
 // keeps the session from locking after inactivity.
 
 import Foundation
+internal import MBMAPI
 
 public enum ServerEvent: Sendable, Equatable {
     case connected
@@ -28,13 +29,13 @@ enum CloseCode {
 struct EventMessage: Decodable {
     let type: String
     let topics: [String]?
-    let runs: [SyncRun]?
+    let runs: [Components.Schemas.SyncRun]?
 
     var event: ServerEvent? {
         switch type {
         case "changed": .changed((topics ?? []).compactMap(Topic.init(rawValue:)))
         case "profile": .profile
-        case "sync": .sync(runs ?? [])
+        case "sync": .sync((runs ?? []).map(SyncRun.init))
         case "locked": .locked
         case "session_locked": .sessionLocked
         case "signed_out": .signedOut

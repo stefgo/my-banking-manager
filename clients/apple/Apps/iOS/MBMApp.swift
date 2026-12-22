@@ -8,7 +8,7 @@ typealias Category = MBMCore.Category
 
 @main
 struct MBMApp: App {
-    @State private var session = AppSession(store: KeychainStore(), deviceName: UIDevice.current.name)
+    @State private var session = AppSession(store: KeychainStore(), deviceName: UIDevice.current.name, deviceClass: .ios)
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {

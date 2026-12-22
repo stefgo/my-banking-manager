@@ -1,80 +1,149 @@
-// Short names for the types generated from contracts/server-api.yaml, and what the apps derive
-// from them. The shapes themselves come from the Zod schemas in shared (one source for all clients).
+// What the apps show, as models of their own: only the fields they use, in the types the views need.
+// Answers.swift fills them from the answers of the server; nothing above MBMCore sees the generated types.
 
 import Foundation
 
-public typealias Account = Components.Schemas.Account
-public typealias AccountGroup = Components.Schemas.AccountGroup
-public typealias Transaction = Components.Schemas.Transaction
-public typealias Category = Components.Schemas.Category
-public typealias SyncRun = Components.Schemas.SyncRun
-public typealias Me = Components.Schemas.Me
-public typealias Transfer = Components.Schemas.Transfer
-public typealias TransferAccount = Components.Schemas.TransferAccount
-public typealias Payees = Operations.ListPayees.Output.Ok.Body.JsonPayload
+public struct Account: Identifiable, Hashable, Sendable {
+    public let id: Int
+    /** nil: an offline account. */
+    public let connectionId: Int?
+    public let name: String
+    /** Key of shared/src/symbols.ts, also one this app does not know. */
+    public let icon: String
+    public let color: String
+    public let groupId: Int?
+    public let position: Int
+    public let closedOn: String?
+    public let iban: String?
+    /** The holder as the bank reports it. */
+    public let owner: String?
+    public let currency: String
+    public let balance: Int
+    public let fetchedAt: String?
+    public let infoDates: [InfoDate]
 
-public typealias ServerStatus = Operations.Status.Output.Ok.Body.JsonPayload
-public typealias Profile = Operations.Profile.Output.Ok.Body.JsonPayload
-public typealias ProfileSettings = Operations.Profile.Output.Ok.Body.JsonPayload.SettingsPayload
-/** Darstellung as this app knows it; `ProfileSettings.theme` is open (OpenEnum). */
-public typealias Theme = ProfileSettings.ThemePayload.Value1Payload
-public typealias OverviewCard = Operations.Profile.Output.Ok.Body.JsonPayload.CardsPayloadPayload
-public typealias TransactionPage = Operations.ListTransactions.Output.Ok.Body.JsonPayload
-public typealias CategoryList = Operations.ListCategories.Output.Ok.Body.JsonPayload
-public typealias UnreadCounts = Operations.UnreadCounts.Output.Ok.Body.JsonPayload
-public typealias SeriesPoint = Operations.Series.Output.Ok.Body.JsonPayload.PointsPayloadPayload
-public typealias Cashflow = Operations.Cashflow.Output.Ok.Body.JsonPayload
-public typealias CategorySum = Operations.CategorySums.Output.Ok.Body.JsonPayload.SumsPayloadPayload
-public typealias UpcomingOrder = Operations.UpcomingOrders.Output.Ok.Body.JsonPayload.ItemsPayloadPayload
+    public var isOffline: Bool { connectionId == nil }
+    public var isClosed: Bool { closedOn != nil }
+    /** Belongs to a bank access and is open: the bank can be asked for it. */
+    public var canFetch: Bool { !isOffline && !isClosed }
+}
 
-extension Account: Identifiable {}
-extension AccountGroup: Identifiable {}
-extension Transaction: Identifiable {}
-extension Category: Identifiable {}
-extension SyncRun: Identifiable {}
-extension Transfer: Identifiable {}
-extension TransferAccount: Identifiable {}
-extension OverviewCard: Identifiable {}
+public struct AccountGroup: Identifiable, Hashable, Sendable {
+    public let id: Int
+    public let parentId: Int?
+    public let name: String
+    public let icon: String
+    public let color: String
+    public let position: Int
+    public let infoDates: [InfoDate]
+}
 
-// The open enums the apps read (OpenEnum.swift).
-extension ServerStatus.StatePayload: OpenEnum {}
-extension ProfileSettings.ThemePayload: OpenEnum {}
-extension OverviewCard._TypePayload: OpenEnum {}
-extension Account.IconPayload: OpenEnum {}
-extension Account.ColorPayload: OpenEnum {}
-extension AccountGroup.IconPayload: OpenEnum {}
-extension AccountGroup.ColorPayload: OpenEnum {}
-extension Category.IconPayload: OpenEnum {}
-extension Category.ColorPayload: OpenEnum {}
-extension Transaction.StatusPayload: OpenEnum {}
-extension SyncRun.StatusPayload: OpenEnum {}
-extension Transfer.StatusPayload: OpenEnum {}
-extension Transfer.ExecutionPayload: OpenEnum {}
-extension Transfer.ActionPayload: OpenEnum {}
-extension Transfer.RecurrencePayload.UnitPayload: OpenEnum {}
-extension Transfer.VopPayload.ResultPayload: OpenEnum {}
-extension Transfer.PreviousPayload.RecurrencePayload.UnitPayload: OpenEnum {}
+public struct Category: Identifiable, Hashable, Sendable {
+    public let id: Int
+    public let parentId: Int?
+    public let name: String
+    public let icon: String
+    /** nil: the colour of the category above. */
+    public let color: String?
+    public let position: Int
+}
 
-extension Transaction {
+public struct CategoryList: Equatable, Sendable {
+    public let items: [Category]
+    /** Number of bookings without a category. */
+    public let uncategorized: Int
+    /** The category "Ohne Kategorie" sits below; nil at the top level. */
+    public let uncategorizedParentId: Int?
+}
+
+public struct Transaction: Identifiable, Hashable, Sendable {
+    public enum Status: String, CaseIterable, Sendable { case booked, pending }
+
+    /** Amount and day as the bank gave them, where the user changed them. */
+    public struct Original: Hashable, Sendable {
+        public let amount: Int
+        public let bookingDate: String
+    }
+
+    public let id: Int
+    public let accountId: Int
+    public let bookingDate: String
+    public let valueDate: String?
+    public let amount: Int
+    public let counterpartyName: String
+    public let ultimateParty: String
+    public let counterpartyIban: String?
+    public let counterpartyBic: String
+    public let counterpartyAccount: String
+    public let remittance: String
+    public let bookingText: String
+    public let reference: String
+    public let customerReference: String
+    public let bankReference: String
+    public let mandateId: String
+    public let creditorId: String
+    public let returnReason: String
+    public let status: Open<Status>
+    public let categoryId: Int?
+    public var unread: Bool
+    /** The own texts of the user or a rule; nil without one. */
+    public let ownParty: String?
+    public let ownPurpose: String?
+    public let original: Original?
+
     /**
      * Who the booking is with, as the lists show it (web client: `shownParty`): the own text, else
      * the ultimate party (the shop of a card payment), else the counterparty.
      */
-    public var shownParty: String {
-        if let edit = edits.counterparty, let value = edit.value { return value }
-        return ultimateParty.isEmpty ? counterpartyName : ultimateParty
-    }
+    public var shownParty: String { ownParty ?? (ultimateParty.isEmpty ? counterpartyName : ultimateParty) }
 
     /** The purpose to show: the own text, else the bank's. */
-    public var shownPurpose: String {
-        if let edit = edits.remittance, let value = edit.value { return value }
-        return remittance
-    }
+    public var shownPurpose: String { ownPurpose ?? remittance }
 
     public var isPending: Bool { status.known == .pending }
 }
 
-extension SyncRun {
+public struct TransactionPage: Equatable, Sendable {
+    public let items: [Transaction]
+    /** Sum of all bookings found, also of those not listed. */
+    public let total: Int
+    public let count: Int
+    /** Only the newest are listed. */
+    public let truncated: Bool
+}
+
+public struct UnreadCounts: Equatable, Sendable {
+    /** By account. */
+    public let accounts: [Int: Int]
+    public let total: Int
+}
+
+/** What the bank asks for: an approval in its app, or a TAN to type. */
+public struct Challenge: Hashable, Sendable {
+    /** Approved in the app of the bank; nothing to type. */
+    public let decoupled: Bool
+    public let text: String
+    public let medium: String
+    public let validUntil: String
+    public let methodName: String
+}
+
+/** A fetch from a bank. */
+public struct SyncRun: Identifiable, Hashable, Sendable {
+    public enum Status: String, CaseIterable, Sendable { case running, approval, done, error }
+
+    public let id: String
+    public let connectionId: Int
+    public let connectionName: String
+    public let status: Open<Status>
+    public let challenge: Challenge?
+    public let newTransactions: Int
+    public let ordersOnly: Bool
+    public let ordersMessage: String?
+    /** Code of the error; nil without one. */
+    public let error: String?
+    public let message: String?
+
     /** Waits for the user: an approval in the TAN app or a TAN to type. */
     public var needsAttention: Bool { status.known == .approval }
     public var isActive: Bool { status.known == .running || status.known == .approval }
@@ -86,11 +155,94 @@ extension SyncRun {
     }
 }
 
-extension Account {
-    public var isOffline: Bool { connectionId == nil }
-    public var isClosed: Bool { closedOn != nil }
-    /** Belongs to a bank access and is open: the bank can be asked for it. */
-    public var canFetch: Bool { !isOffline && !isClosed }
+/** The signed-in user, and the state of this session. */
+public struct Me: Equatable, Sendable {
+    public let name: String
+    public let sessionLocked: Bool
+    /** Minutes without input after which the session locks; 0: never. */
+    public let sessionIdleMinutes: Int
+}
+
+public struct ServerStatus: Equatable, Sendable {
+    public enum State: String, CaseIterable, Sendable { case setup, locked, ready }
+
+    /** The levels of the app API the server serves (AppAPI). */
+    public struct Level: Equatable, Sendable {
+        public let level: Int
+        public let min: Int
+    }
+
+    public let state: Open<State>
+    public let version: String
+    /** nil: a server from before the levels. */
+    public let appApi: Level?
+}
+
+/** Which devices a setting of the profile counts for (shared/src/schemas/profile.ts, ClientKind). */
+public enum DeviceClass: Sendable { case ios, macos }
+
+/** Darstellung. */
+public enum Theme: String, CaseIterable, Sendable { case system, dark, light }
+
+public struct ProfileSettings: Equatable, Sendable {
+    public var theme: Open<Theme>
+    public let hideAmountsOnStart: Bool
+    public var showClosedAccounts: Bool
+}
+
+public struct Profile: Equatable, Sendable {
+    public var settings: ProfileSettings
+    /** The cards of the overview this app knows, in their order. */
+    public let cards: [OverviewCard]
+}
+
+/** The balance at the end of a day. */
+public struct SeriesPoint: Hashable, Sendable {
+    public let date: String
+    public let balance: Int
+}
+
+public struct Cashflow: Equatable, Sendable {
+    public let income: Int
+    public let expenses: Int
+}
+
+public struct CategorySum: Hashable, Sendable {
+    /** nil: the bookings without a category. */
+    public let categoryId: Int?
+    public let amount: Int
+}
+
+/** A run of a standing order or a scheduled transfer that is to come. */
+public struct UpcomingOrder: Hashable, Sendable {
+    public let date: String
+    public let accountId: Int
+    public let payeeName: String
+    public let remittance: String
+    public let amount: Int
+}
+
+public struct Payee: Hashable, Sendable {
+    public let name: String
+    public let iban: String
+    public let bic: String?
+}
+
+public struct Payees: Equatable, Sendable {
+    /** Saved ones: payees of earlier transfers. */
+    public let payees: [Payee]
+    /** Counterparties of earlier debits. */
+    public let suggestions: [Payee]
+
+    /** Saved ones first, each IBAN once; with a text only those whose name or IBAN contains it. */
+    public func matching(_ text: String) -> [Payee] {
+        var seen: Set<String> = []
+        let unique = (payees + suggestions).filter { seen.insert($0.iban).inserted }
+        let search = text.trimmingCharacters(in: .whitespaces)
+        guard !search.isEmpty else { return unique }
+        let iban = Iban.clean(search)
+        return unique.filter { $0.name.localizedStandardContains(search) || (iban.count >= 4 && $0.iban.contains(iban)) }
+    }
 }
 
 /**

@@ -303,7 +303,7 @@ struct TransactionRow: View {
     var body: some View {
         let category = session.data.category(tx.categoryId)
         HStack(alignment: .top, spacing: 12) {
-            SymbolTile(icon: category?.icon.text ?? "tag", color: category == nil ? "neutral" : session.data.colorKey(ofCategory: tx.categoryId), size: 32)
+            SymbolTile(icon: category?.icon ?? "tag", color: category == nil ? "neutral" : session.data.colorKey(ofCategory: tx.categoryId), size: 32)
             // Name and purpose get the full width; the amount has its own line at the end
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {

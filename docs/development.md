@@ -326,7 +326,7 @@ Eine neue Route ist damit: Schema und Eintrag in `api.ts`, Handler im Server, Au
 `clients/apple` enthält das Swift-Paket `Packages/MBMKit` mit dem Kern `MBMCore`, den später auch eine macOS-App nutzt, und
 der iOS-App in `Apps/iOS/` (Xcode-Projekt mit synchronisiertem Ordner). Den API-Client erzeugt
 `swift-openapi-generator` beim Bauen aus `contracts/server-api.yaml`; welche Routen er enthält, steht in
-`Packages/MBMKit/Sources/MBMCore/openapi-generator-config.yaml`. Eine neue Route für die App: `operationId` dort
+`Packages/MBMKit/Sources/MBMAPI/openapi-generator-config.yaml`. Eine neue Route für die App: `operationId` dort
 eintragen und `MBMService` ergänzen.
 
 - **Anmeldung:** Die App schickt ein Geräte-Token als `Authorization: Bearer`, ohne `Origin`. Gekoppelt
@@ -375,7 +375,7 @@ Eigenschaft weg. Ein Enum, das `null` sein darf, steht deshalb offen ohne `null`
 **Stufe der App-Schnittstelle.** `APP_API` in `shared/src/appApi.ts` hat zwei Zahlen:
 
 - `level` steigt mit jeder Änderung an dem, was die Apps aufrufen oder lesen (die Operationen in
-  `clients/apple/Packages/MBMKit/Sources/MBMCore/openapi-generator-config.yaml`), auch wenn sie nichts bricht.
+  `clients/apple/Packages/MBMKit/Sources/MBMAPI/openapi-generator-config.yaml`), auch wenn sie nichts bricht.
 - `min` ist die niedrigste Stufe, die der Server noch bedient. Sie steigt auf `level`, wenn eine Änderung
   ältere Apps bricht.
 

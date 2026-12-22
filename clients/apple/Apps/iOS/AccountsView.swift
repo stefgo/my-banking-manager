@@ -73,7 +73,7 @@ private struct GroupHeader: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 HStack(alignment: .firstTextBaseline) {
-                    Label(group.name, systemImage: Symbols.name(group.icon.text))
+                    Label(group.name, systemImage: Symbols.name(group.icon))
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
                     AmountText(cents: session.data.balance(of: .group(group.id)), colored: false)
@@ -94,8 +94,8 @@ private struct AccountRow: View {
     var body: some View {
         NavigationLink(value: BookingsTarget(scope: .account(account.id))) {
             TreeRow(
-                icon: account.icon.text,
-                color: account.color.text,
+                icon: account.icon,
+                color: account.color,
                 name: account.name,
                 number: account.iban.map(formatIban),
                 balance: account.isClosed ? nil : account.balance,

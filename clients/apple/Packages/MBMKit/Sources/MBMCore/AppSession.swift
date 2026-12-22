@@ -61,6 +61,7 @@ public final class AppSession {
 
     @ObservationIgnored private let store: CredentialStore
     @ObservationIgnored private let deviceName: String
+    @ObservationIgnored private let deviceClass: DeviceClass
     @ObservationIgnored private var credentials: Credentials?
     @ObservationIgnored private var serviceRef: MBMService?
     @ObservationIgnored private var events: EventConnection?
@@ -73,9 +74,11 @@ public final class AppSession {
     /** Face ID was just asked for the password: the lock screen does not ask again right away. */
     @ObservationIgnored private var passwordTried = false
 
-    public init(store: CredentialStore, deviceName: String) {
+    /** The app gives what depends on the platform: its keychain, the name of the device and its class. */
+    public init(store: CredentialStore, deviceName: String, deviceClass: DeviceClass = .ios) {
         self.store = store
         self.deviceName = deviceName
+        self.deviceClass = deviceClass
         data.onError = { [weak self] error in self?.handle(error) }
     }
 
@@ -130,7 +133,7 @@ public final class AppSession {
 
     /** Pairs with a link from the web client: checks the token, keeps it in the keychain. */
     public func pair(_ link: PairingLink) async throws {
-        let service = MBMService(server: link.server, token: link.token)
+        let service = MBMService(server: link.server, token: link.token, deviceClass: deviceClass)
         let me = try await service.me()
         let stored = Credentials(server: link.server, token: link.token, userName: me.name)
         try store.save(stored)
@@ -140,10 +143,10 @@ public final class AppSession {
 
     /**
      * Signs in with name, password and code: the server gives the app a device token of its own
-     * (client `ios`). For a new installation, or after the device was signed out.
+     * (its client is the device class). For a new installation, or after the device was signed out.
      */
     public func signIn(server: URL, name: String, password: String, code: String?, remember: Bool = false) async throws -> UnlockOutcome {
-        let service = MBMService(server: server, token: nil)
+        let service = MBMService(server: server, token: nil, deviceClass: deviceClass)
         switch try await service.login(name: name, password: password, code: code, deviceName: deviceName) {
         case .codeRequired: return .codeRequired
         case .totpSetup: throw APIError.server(status: 409, code: "totp_setup", message: "Richte zuerst im Web-Client den zweiten Faktor ein.")
@@ -177,7 +180,7 @@ public final class AppSession {
     /** Sends the password with this device's token; false: the server wants the TOTP code. */
     private func checkPassword(_ password: String, code: String?) async throws -> Bool {
         guard let credentials, let name = userName else { throw CredentialError.cancelled }
-        let service = MBMService(server: credentials.server, token: credentials.token)
+        let service = MBMService(server: credentials.server, token: credentials.token, deviceClass: deviceClass)
         switch try await service.login(name: name, password: password, code: code, deviceName: deviceName) {
         case .codeRequired: return false
         case .totpSetup: throw APIError.server(status: 409, code: "totp_setup", message: "Richte zuerst im Web-Client den zweiten Faktor ein.")
@@ -325,7 +328,7 @@ public final class AppSession {
     private func connectNow() async {
         guard let credentials else { return }
         phase = .connecting
-        let service = MBMService(server: credentials.server, token: credentials.token)
+        let service = MBMService(server: credentials.server, token: credentials.token, deviceClass: deviceClass)
         serviceRef = service
         data.service = service
         do {

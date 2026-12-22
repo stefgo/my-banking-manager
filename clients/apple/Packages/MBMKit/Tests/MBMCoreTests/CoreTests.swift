@@ -1,4 +1,5 @@
 import Foundation
+import MBMAPI
 import Testing
 @testable import MBMCore
 
@@ -122,7 +123,7 @@ struct ProtocolTests {
     @Test func levelOfTheContract() throws {
         let contract = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "Sources/MBMCore/openapi.yaml")
+            .appending(path: "Sources/MBMAPI/openapi.yaml")
         let text = try String(contentsOf: contract, encoding: .utf8)
         let match = try #require(text.firstMatch(of: /\n  x-mbm-app-api:\n    level: (\d+)\n/))
         #expect(Int(match.1) == AppAPI.level)
@@ -136,28 +137,27 @@ struct ProtocolTests {
         "foreignCurrency":0,"noBalanceAccounts":[],"error":null,"message":null,
         "startedAt":"2026-12-20T10:00:00.000Z","finishedAt":null,"addedLater":{"nested":[1,2]}}
         """
-        let run = try JSONDecoder().decode(SyncRun.self, from: Data(json.utf8))
+        let run = try SyncRun(JSONDecoder().decode(Components.Schemas.SyncRun.self, from: Data(json.utf8)))
         #expect(run.status.known == nil)
         #expect(run.status.text == "paused")
         #expect(!run.isActive && run.failure == nil)
 
-        let known = try JSONDecoder().decode(SyncRun.self, from: Data(json.replacingOccurrences(of: "paused", with: "approval").utf8))
+        let known = try SyncRun(JSONDecoder().decode(Components.Schemas.SyncRun.self, from: Data(json.replacingOccurrences(of: "paused", with: "approval").utf8)))
         #expect(known.status.known == .approval)
-        #expect(known.status == SyncRun.StatusPayload(.approval))
+        #expect(known.status == Open(.approval))
         #expect(known.needsAttention)
 
         // A nullable enum reads null and a missing key as none
         let category = { (color: String) in
-            try JSONDecoder().decode(Category.self, from: Data("""
+            try Category(JSONDecoder().decode(Components.Schemas.Category.self, from: Data("""
             {"id":3,"parentId":null,"name":"Kino","icon":"film-new",\(color)"flow":null,"position":0,"effectiveFlow":"sign",
             "count":0,"info":{"attributes":[],"notes":""}}
-            """.utf8))
+            """.utf8)))
         }
         #expect(try category(#""color":null,"#).color == nil)
         #expect(try category("").color == nil)
-        #expect(try category(#""color":"ultraviolet","#).color?.text == "ultraviolet")
-        #expect(try category("").icon.text == "film-new")
-        #expect(try category("").icon.known == nil)
+        #expect(try category(#""color":"ultraviolet","#).color == "ultraviolet")
+        #expect(try category("").icon == "film-new")
     }
 
     @Test @MainActor func syncRuns() throws {
@@ -168,7 +168,7 @@ struct ProtocolTests {
             "foreignCurrency":0,"noBalanceAccounts":[],"error":\(error.map { "\"\($0)\"" } ?? "null"),"message":\(error == nil ? "null" : "\"Text\""),
             "startedAt":"2026-12-20T10:00:00.000Z","finishedAt":null}
             """
-            return try JSONDecoder().decode(SyncRun.self, from: Data(json.utf8))
+            return try SyncRun(JSONDecoder().decode(Components.Schemas.SyncRun.self, from: Data(json.utf8)))
         }
         #expect(try run("a", "running", nil).failure == nil)
         #expect(try run("a", "done", nil).failure == nil)

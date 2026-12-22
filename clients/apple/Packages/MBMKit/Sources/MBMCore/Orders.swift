@@ -4,9 +4,17 @@
 
 import Foundation
 
-public typealias OrderAccount = Operations.ListOrders.Output.Ok.Body.JsonPayload.AccountsPayloadPayload
-
-extension Operations.ListOrders.Output.Ok.Body.JsonPayload.OrdersPayloadPayload.Case1Payload.UnitPayload: OpenEnum {}
+/** A bank account whose orders the user can fetch, and what may be written there. */
+public struct OrderAccount: Hashable, Sendable, OrderPermissions {
+    public let accountId: Int
+    /** The bank wants an approval for every fetch of the orders. */
+    public let needsApproval: Bool
+    public let fetchedAt: String?
+    public let changeScheduled: Bool
+    public let deleteScheduled: Bool
+    public let changeStanding: Bool
+    public let deleteStanding: Bool
+}
 
 public enum OrderKind: String, Codable, Sendable {
     case standing, scheduled
@@ -71,25 +79,6 @@ public struct BankOrder: Identifiable, Equatable, Sendable {
     }
 }
 
-extension BankOrder {
-    init(_ answer: Operations.ListOrders.Output.Ok.Body.JsonPayload.OrdersPayloadPayload) {
-        switch answer {
-        case let .case1(o):
-            self.init(
-                kind: .standing, orderId: o.id, accountId: o.accountId, payeeName: o.payeeName, payeeIban: o.payeeIban, payeeBic: o.payeeBic, amount: o.amount, remittance: o.remittance,
-                payeeAccountId: o.payeeAccountId, nextDate: o.nextDate, bankOrderId: o.bankOrderId, canChange: o.canChange, canDelete: o.canDelete, fetchedAt: o.fetchedAt, executionDate: nil,
-                recurrence: o.unit.known.map { Recurrence(unit: $0 == .month ? .month : .week, every: o.every, executionDay: o.executionDay, firstDate: o.firstDate, lastDate: o.lastDate) }
-            )
-        case let .case2(o):
-            self.init(
-                kind: .scheduled, orderId: o.id, accountId: o.accountId, payeeName: o.payeeName, payeeIban: o.payeeIban, payeeBic: o.payeeBic, amount: o.amount, remittance: o.remittance,
-                payeeAccountId: o.payeeAccountId, nextDate: o.nextDate, bankOrderId: o.bankOrderId, canChange: o.canChange, canDelete: o.canDelete, fetchedAt: o.fetchedAt,
-                executionDate: o.executionDate, recurrence: nil
-            )
-        }
-    }
-}
-
 /** What the user's login may write at the bank for an account. */
 public protocol OrderPermissions {
     var changeScheduled: Bool { get }
@@ -97,8 +86,6 @@ public protocol OrderPermissions {
     var changeStanding: Bool { get }
     var deleteStanding: Bool { get }
 }
-
-extension OrderAccount: OrderPermissions {}
 
 /** An order as it was before a change or deletion. */
 public struct OrderSnapshot: Codable, Hashable, Sendable {
