@@ -119,7 +119,7 @@ jobs:
             - name: OpenAPI file up to date
               run: npm run contracts:check
 
-            # clients/apple/Tests/MBMCoreTests/Fixtures/parity must hold what the web client returns for
+            # clients/apple/Packages/MBMKit/Tests/MBMCoreTests/Fixtures/parity must hold what the web client returns for
             # the inputs of scripts/parity/cases.ts. A change there runs apple.yml, which checks MBMCore
             # against it (ParityTests).
             - name: Parity fixtures up to date

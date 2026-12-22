@@ -3,7 +3,7 @@
 // (apple-fake-bank.ts, also how its transfers go), a device token. Never the files of a running
 // installation, never a bank.
 //
-//   npm run test:apple                      swift test in clients/apple against it, then it ends
+//   npm run test:apple                      swift test in clients/apple/Packages/MBMKit against it, then it ends
 //   npm run dev:apple-server [-- --port N]  keeps running for the simulator; prints the pairing link
 
 import { spawn } from "node:child_process";
@@ -100,7 +100,7 @@ process.on("SIGTERM", () => void stop(0));
 
 if (run) {
     const env = { ...process.env, MBM_TEST_SERVER: server, MBM_TEST_TOKEN: token, MBM_TEST_FRESH_TOKEN: freshToken, MBM_TEST_PASSWORD: PASSWORD };
-    const child = spawn("swift", ["test"], { cwd: path.join(root, "clients/apple"), env, stdio: "inherit" });
+    const child = spawn("swift", ["test"], { cwd: path.join(root, "clients/apple/Packages/MBMKit"), env, stdio: "inherit" });
     child.on("exit", (code) => void stop(code ?? 1));
 } else {
     const link = pairUri(server, token);

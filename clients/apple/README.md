@@ -1,9 +1,9 @@
 # Apps für iOS (und später macOS)
 
-- `Package.swift`, `Sources/MBMCore`: der gemeinsame Kern. Er enthält den API-Client, der beim Bauen aus
+- `Packages/MBMKit`: das Swift-Paket mit `MBMCore`, dem gemeinsamen Kern. Er enthält den API-Client, der beim Bauen aus
   `contracts/server-api.yaml` entsteht (`swift-openapi-generator`), dazu Anmeldung mit Geräte-Token,
   Schlüsselbund, Ereignisse und Formatierung.
-- `iOS/`: die App für iPhone und iPad (SwiftUI, ab iOS 26.1). Plan und Umfang stehen in `plans/ios-app.md`.
+- `Apps/iOS/`: die App für iPhone und iPad (SwiftUI, ab iOS 26.1). Plan und Umfang stehen in `plans/ios-app.md`.
 
 Die App speichert keine Bankdaten. Im Schlüsselbund liegen nur Server-Adresse, Geräte-Token und Benutzername,
 geschützt mit Face ID. Alles andere hält sie im Arbeitsspeicher.
@@ -17,7 +17,7 @@ geschützt mit Face ID. Alles andere hält sie im Arbeitsspeicher.
 ## Signatur einrichten
 
 ```bash
-cp iOS/Signing.local.example.xcconfig iOS/Signing.local.xcconfig
+cp Signing.local.example.xcconfig Signing.local.xcconfig
 ```
 
 Trage dort deine Team-ID und eine eigene Bundle-ID ein. Die Datei steht nicht im Repository.
@@ -25,7 +25,7 @@ Trage dort deine Team-ID und eine eigene Bundle-ID ein. Die Datei steht nicht im
 ## Bauen und starten
 
 ```bash
-open iOS/MBM.xcodeproj              # Ziel „MBM“, Gerät oder Simulator wählen, ⌘R
+open MBM.xcodeproj              # Ziel „MBM“, Gerät oder Simulator wählen, ⌘R
 ```
 
 Beim ersten Bauen fragt Xcode, ob es dem Plugin „OpenAPIGenerator“ vertrauen soll („Trust & Enable“). Es
@@ -33,7 +33,7 @@ erzeugt den API-Client aus dem Vertrag. Auf der Kommandozeile gibst du dafür `-
 mit:
 
 ```bash
-xcodebuild -project iOS/MBM.xcodeproj -scheme MBM -destination 'platform=iOS Simulator,name=iPhone 17' \
+xcodebuild -project MBM.xcodeproj -scheme MBM -destination 'platform=iOS Simulator,name=iPhone 17' \
     -skipPackagePluginValidation build
 ```
 
@@ -115,7 +115,7 @@ sips --resampleWidth 780 konten.png --out docs/assets/screenshots/ios-konten-dar
 
 ```bash
 npm run test:apple                  # startet den Testserver und führt swift test gegen ihn aus
-swift test                          # nur die Tests ohne Server (in clients/apple)
+swift test                          # nur die Tests ohne Server (in clients/apple/Packages/MBMKit)
 ```
 
 Die Tests laufen nie gegen eine echte Installation oder eine echte Bank. In der CI führt der Workflow
@@ -124,11 +124,11 @@ Die Tests laufen nie gegen eine echte Installation oder eine echte Bank. In der 
 
 ## Neue Route in der App
 
-Trage die `operationId` aus `shared/src/api.ts` in `Sources/MBMCore/openapi-generator-config.yaml` ein und
+Trage die `operationId` aus `shared/src/api.ts` in `Packages/MBMKit/Sources/MBMCore/openapi-generator-config.yaml` ein und
 ergänze `MBMService`. Nach Änderungen an Schemas läuft wie immer `npm run contracts`.
 
 Ändert sich, was die App aufruft oder liest, steigt `APP_API.level` in `shared/src/appApi.ts` und mit ihm
-`AppAPI.level` in `Sources/MBMCore/AppAPI.swift`; bricht die Änderung ältere Apps, steigt auch
+`AppAPI.level` in `Packages/MBMKit/Sources/MBMCore/AppAPI.swift`; bricht die Änderung ältere Apps, steigt auch
 `APP_API.min`. `npm run contracts:compat` vergleicht mit dem letzten Release und sagt, was fehlt
 (`docs/development.md`, „Apps und Server passen zusammen“).
 

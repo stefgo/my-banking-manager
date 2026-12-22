@@ -16,7 +16,7 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		4D424D000000000000000020 /* Exceptions for "MBM" folder in "MBM" target */ = {
+		4D424D000000000000000020 /* Exceptions for "iOS" folder in "MBM" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
@@ -26,12 +26,13 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		4D424D000000000000000003 /* MBM */ = {
+		4D424D000000000000000003 /* iOS */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				4D424D000000000000000020 /* Exceptions for "MBM" folder in "MBM" target */,
+				4D424D000000000000000020 /* Exceptions for "iOS" folder in "MBM" target */,
 			);
-			path = MBM;
+			name = iOS;
+			path = Apps/iOS;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -51,7 +52,7 @@
 		4D424D000000000000000005 = {
 			isa = PBXGroup;
 			children = (
-				4D424D000000000000000003 /* MBM */,
+				4D424D000000000000000003 /* iOS */,
 				4D424D000000000000000007 /* Signing.xcconfig */,
 				4D424D000000000000000006 /* Products */,
 			);
@@ -82,7 +83,7 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				4D424D000000000000000003 /* MBM */,
+				4D424D000000000000000003 /* iOS */,
 			);
 			name = MBM;
 			packageProductDependencies = (
@@ -117,7 +118,7 @@
 			mainGroup = 4D424D000000000000000005;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				4D424D000000000000000011 /* XCLocalSwiftPackageReference ".." */,
+				4D424D000000000000000011 /* XCLocalSwiftPackageReference "Packages/MBMKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 4D424D000000000000000006 /* Products */;
@@ -148,7 +149,7 @@
 			inputFileListPaths = (
 			);
 			inputPaths = (
-				"$(SRCROOT)/../../../package.json",
+				"$(SRCROOT)/../../package.json",
 				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
 			);
 			name = "Version aus package.json";
@@ -160,7 +161,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# The app carries the version of the repository: a release\n# writes it into package.json, which it can, and not into this project, which it cannot.\nset -e\nversion=$(/usr/bin/plutil -extract version raw -o - \"$SRCROOT/../../../package.json\")\nplist=\"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\n# CFBundleShortVersionString takes digits and dots only: a beta (0.14.0-beta.1) goes there as\n# 0.14.0, and whole into MBMVersion, which the app shows.\nfor entry in \"CFBundleShortVersionString string ${version%%-*}\" \"MBMVersion string $version\"; do\n    /usr/libexec/PlistBuddy -c \"Delete :${entry%% *}\" \"$plist\" 2>/dev/null || true\n    /usr/libexec/PlistBuddy -c \"Add :$entry\" \"$plist\"\ndone\necho \"$version\" > \"$DERIVED_FILE_DIR/app-version.stamp\"\n";
+			shellScript = "# The app carries the version of the repository: a release\n# writes it into package.json, which it can, and not into this project, which it cannot.\nset -e\nversion=$(/usr/bin/plutil -extract version raw -o - \"$SRCROOT/../../package.json\")\nplist=\"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\n# CFBundleShortVersionString takes digits and dots only: a beta (0.14.0-beta.1) goes there as\n# 0.14.0, and whole into MBMVersion, which the app shows.\nfor entry in \"CFBundleShortVersionString string ${version%%-*}\" \"MBMVersion string $version\"; do\n    /usr/libexec/PlistBuddy -c \"Delete :${entry%% *}\" \"$plist\" 2>/dev/null || true\n    /usr/libexec/PlistBuddy -c \"Add :$entry\" \"$plist\"\ndone\necho \"$version\" > \"$DERIVED_FILE_DIR/app-version.stamp\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -226,7 +227,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = MBM/Info.plist;
+				INFOPLIST_FILE = Apps/iOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = MBM;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
@@ -259,7 +260,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = MBM/Info.plist;
+				INFOPLIST_FILE = Apps/iOS/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = MBM;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
@@ -307,9 +308,9 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		4D424D000000000000000011 /* XCLocalSwiftPackageReference ".." */ = {
+		4D424D000000000000000011 /* XCLocalSwiftPackageReference "Packages/MBMKit" */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = ..;
+			relativePath = Packages/MBMKit;
 		};
 /* End XCLocalSwiftPackageReference section */
 

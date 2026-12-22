@@ -9,7 +9,7 @@ struct PaletteTests {
     private static func stylesheet() throws -> [String: (light: String, dark: String)] {
         let url = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("../web/src/styles/app.css").standardized
+            .appendingPathComponent("../../../web/src/styles/app.css").standardized
         let css = try String(contentsOf: url, encoding: .utf8)
         let pattern = try Regex(#"--([a-z0-9-]+):\s*light-dark\(\s*(#[0-9A-Fa-f]{6}|rgba\([^)]*\))\s*,\s*(#[0-9A-Fa-f]{6}|rgba\([^)]*\))\s*\)"#)
         var found: [String: (light: String, dark: String)] = [:]

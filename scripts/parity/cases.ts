@@ -1,5 +1,5 @@
 // Runs the pure functions of the web client that MBMCore repeats in Swift on invented inputs and writes
-// what they return to clients/apple/Tests/MBMCoreTests/Fixtures/parity/<topic>.json. ParityTests.swift
+// what they return to clients/apple/Packages/MBMKit/Tests/MBMCoreTests/Fixtures/parity/<topic>.json. ParityTests.swift
 // gives MBMCore the same inputs and expects the same results. With --check it only compares and fails
 // when a file is out of date (CI), so a change on the web side shows up in the Swift tests.
 
@@ -24,7 +24,7 @@ import { forecastFlags } from "../../clients/web/src/pages/overview/forecast";
 import { periodBounds, type Period } from "../../clients/web/src/pages/overview/period";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const target = path.join(root, "clients/apple/Tests/MBMCoreTests/Fixtures/parity");
+const target = path.join(root, "clients/apple/Packages/MBMKit/Tests/MBMCoreTests/Fixtures/parity");
 
 // ---------- Amounts ----------
 

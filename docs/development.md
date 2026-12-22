@@ -10,7 +10,7 @@
 | `connectors/enablebanking` | Enable-Banking-Konnektor (PSD2, nur lesend), siehe „Enable Banking lokal“ |
 | `connectors/vwbank` | VW-Bank-Konnektor (Online-Banking der Volkswagen Bank, nur lesend), siehe „VW Bank lokal“ |
 | `clients/web` | React 19, Vite, TanStack Router/Query/Virtual, Tailwind 4 (nur Utilities), Radix, cmdk, Recharts, React Hook Form |
-| `clients/apple` | Swift-Paket `MBMCore` (API-Client aus dem Vertrag, Sitzung, Schlüsselbund, Ereignisse) und die iOS-App in `iOS/` (SwiftUI), siehe „Apps für iOS“ |
+| `clients/apple` | Swift-Paket `MBMCore` (API-Client aus dem Vertrag, Sitzung, Schlüsselbund, Ereignisse) und die iOS-App in `Apps/iOS/` (SwiftUI), siehe „Apps für iOS“ |
 
 ## VS Code
 
@@ -323,10 +323,10 @@ Eine neue Route ist damit: Schema und Eintrag in `api.ts`, Handler im Server, Au
 
 ## Apps für iOS
 
-`clients/apple` ist ein Swift-Paket mit dem Kern `MBMCore`, den später auch eine macOS-App nutzt, und
-der iOS-App in `iOS/` (Xcode-Projekt mit synchronisiertem Ordner). Den API-Client erzeugt
+`clients/apple` enthält das Swift-Paket `Packages/MBMKit` mit dem Kern `MBMCore`, den später auch eine macOS-App nutzt, und
+der iOS-App in `Apps/iOS/` (Xcode-Projekt mit synchronisiertem Ordner). Den API-Client erzeugt
 `swift-openapi-generator` beim Bauen aus `contracts/server-api.yaml`; welche Routen er enthält, steht in
-`Sources/MBMCore/openapi-generator-config.yaml`. Eine neue Route für die App: `operationId` dort
+`Packages/MBMKit/Sources/MBMCore/openapi-generator-config.yaml`. Eine neue Route für die App: `operationId` dort
 eintragen und `MBMService` ergänzen.
 
 - **Anmeldung:** Die App schickt ein Geräte-Token als `Authorization: Bearer`, ohne `Origin`. Gekoppelt
@@ -342,10 +342,10 @@ eintragen und `MBMService` ergänzen.
 - **Gleiche Ergebnisse wie im Web-Client:** Beträge, Daten, Zeiträume, Saldoverlauf, Prognose und
   Kontogruppen rechnet MBMCore in Swift nach. `npm run parity` ruft dafür die Funktionen des Web-Clients
   mit erfundenen Eingaben auf (`scripts/parity/cases.ts`) und schreibt die Ergebnisse nach
-  `Tests/MBMCoreTests/Fixtures/parity/`; `ParityTests.swift` erwartet dieselben. Änderst du eine dieser
+  `Packages/MBMKit/Tests/MBMCoreTests/Fixtures/parity/`; `ParityTests.swift` erwartet dieselben. Änderst du eine dieser
   Funktionen im Web-Client, führst du `npm run parity` aus und ziehst MBMCore nach.
   `npm run parity:check` prüft in der CI, ob die Dateien aktuell sind.
-- **Signatur:** Team-ID und Bundle-ID stehen in `iOS/Signing.local.xcconfig`, die nicht im Repository
+- **Signatur:** Team-ID und Bundle-ID stehen in `Signing.local.xcconfig`, die nicht im Repository
   liegt (Vorlage `Signing.local.example.xcconfig`).
 - **Version:** Die App trägt die Version des Repositorys. Die Build-Phase „Version aus package.json“
   liest sie beim Bauen aus der `package.json` im Projektordner, die der Release fortschreibt, und setzt
@@ -375,7 +375,7 @@ Eigenschaft weg. Ein Enum, das `null` sein darf, steht deshalb offen ohne `null`
 **Stufe der App-Schnittstelle.** `APP_API` in `shared/src/appApi.ts` hat zwei Zahlen:
 
 - `level` steigt mit jeder Änderung an dem, was die Apps aufrufen oder lesen (die Operationen in
-  `clients/apple/Sources/MBMCore/openapi-generator-config.yaml`), auch wenn sie nichts bricht.
+  `clients/apple/Packages/MBMKit/Sources/MBMCore/openapi-generator-config.yaml`), auch wenn sie nichts bricht.
 - `min` ist die niedrigste Stufe, die der Server noch bedient. Sie steigt auf `level`, wenn eine Änderung
   ältere Apps bricht.
 

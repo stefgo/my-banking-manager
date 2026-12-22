@@ -75,7 +75,7 @@ jobs:
             - name: Build the iOS app
               working-directory: clients/apple
               run: >-
-                  xcodebuild -project iOS/MBM.xcodeproj -scheme MBM
+                  xcodebuild -project MBM.xcodeproj -scheme MBM
                   -destination 'generic/platform=iOS Simulator'
                   -skipPackagePluginValidation -skipMacroValidation
                   CODE_SIGNING_ALLOWED=NO build
