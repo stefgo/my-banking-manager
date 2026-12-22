@@ -20,6 +20,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
+				iPad/README.md,
 			);
 			target = 4D424D000000000000000030 /* MBM */;
 		};
