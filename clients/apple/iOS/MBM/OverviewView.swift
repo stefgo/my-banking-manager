@@ -576,6 +576,8 @@ private struct CardEntryRow<Trailing: View>: View {
 /** Day and month of a date to come, large enough to be read at a glance (web client: .datechip). */
 private struct DateTile: View {
     let date: String
+    /** One size for all tiles, so that the titles beside them line up; grows with the text size. */
+    @ScaledMetric(relativeTo: .title3) private var size: CGFloat = 48
 
     var body: some View {
         let chip = Day.chip(date)
@@ -583,14 +585,18 @@ private struct DateTile: View {
             Text(chip.day)
                 .font(.title3.weight(.semibold))
                 .monospacedDigit()
+            // Four letters („MÄRZ“, „SEPT“) must fit as well
             Text(chip.month.uppercased())
                 .font(.caption2.weight(.medium))
-                .tracking(0.6)
+                .tracking(0.2)
                 .foregroundStyle(.secondary)
+                .minimumScaleFactor(0.8)
         }
         .lineLimit(1)
-        .frame(minWidth: 44, minHeight: 44)
-        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal, 4)
+        .frame(width: size, height: size)
+        // Just set off from the card, as in the web client (--surface-2 on --surface)
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         // Read as „Morgen“ or „Do., 14. Jan.“, not as two numbers
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Day.title(date))
