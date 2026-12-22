@@ -131,3 +131,5 @@ Nothing inside an HTML comment is published.
 - **Alte Sitzungen nach einer Serversperre:** War ein Browser oder eine App länger unbenutzt als erlaubt, ging
   die Sitzung ohne Passwort weiter, sobald ein anderes Gerät den gesperrten Server geöffnet hatte. Jetzt fragt
   sie nach Passwort oder Passkey. Das gilt auch für ein Geräte-Token, das du erst später koppelst.
+- **Fehlversuche je Sitzung:** Gleichzeitig abgeschickte Passwörter umgingen die Grenze von fünf Fehlversuchen.
+  Jetzt prüft MBM je Sitzung nur noch eines zur selben Zeit.

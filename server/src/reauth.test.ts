@@ -134,3 +134,29 @@ describe("wrong codes and passwords of a session", () => {
         expect((await api("GET", "/api/auth/me")).status).toBe(401);
     });
 });
+
+describe("checks sent at the same time", () => {
+    const tryPassword = (api: Api, password: string) => api<{ error: string }>("POST", "/api/session/password", { password });
+
+    it("get one guess, not one each", async () => {
+        const { api } = await setUpSignedIn(t);
+        const wrong = Array.from({ length: 39 }, (_, i) => tryPassword(api, `falsch-falsch-${i}`));
+        const answers = await Promise.all([...wrong, tryPassword(api, PASSWORD)]);
+        expect(answers.filter((a) => a.body.error === "wrong_password")).toHaveLength(1);
+        expect(answers.filter((a) => a.status === 429 && a.body.error === "throttled")).toHaveLength(39);
+        expect(actions().filter((a) => a.action === "reauth_failed")).toHaveLength(1);
+        // Afterwards the next check runs as usual
+        expect((await tryPassword(api, PASSWORD)).status).toBe(200);
+    });
+
+    it("do not tell a right password to a session signed out meanwhile", async () => {
+        const { api } = await setUpSignedIn(t);
+        const original = t.vault.checkPassword.bind(t.vault);
+        t.vault.checkPassword = async (...args) => {
+            const right = await original(...args);
+            db().prepare("UPDATE devices SET revoked_at = ?").run(new Date().toISOString());
+            return right;
+        };
+        expect(await tryPassword(api, PASSWORD)).toMatchObject({ status: 401, body: { error: "signed_out" } });
+    });
+});

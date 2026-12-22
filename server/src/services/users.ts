@@ -196,6 +196,11 @@ export function setIdleLocked(db: Db, deviceId: number, locked: boolean): void {
     db.prepare("UPDATE devices SET idle_locked_at = ? WHERE id = ?").run(locked ? nowIso() : null, deviceId);
 }
 
+/** Whether a session still exists: it may have been signed out while a request of it waited. */
+export function deviceActive(db: Db, deviceId: number): boolean {
+    return db.prepare("SELECT 1 FROM devices WHERE id = ? AND revoked_at IS NULL").get(deviceId) !== undefined;
+}
+
 /** Who a session belongs to, for the activity log. */
 export function actorOfDevice(db: Db, deviceId: number): Actor {
     const row = db.prepare("SELECT u.id, u.name FROM devices d JOIN users u ON u.id = d.user_id WHERE d.id = ?").get(deviceId) as
