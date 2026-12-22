@@ -66,7 +66,7 @@ struct TransferSheet: View {
             }
             .safeAreaInset(edge: .top) { StepsBar(current: step.number) }
             .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     switch step {
@@ -261,7 +261,7 @@ private struct TransferEditView: View {
                 } else {
                     HStack {
                         TextField("0,00", text: $form.amount)
-                            .keyboardType(.decimalPad)
+                            .keyboard(.decimal)
                             .focused($focus, equals: .amount)
                             .font(.title2.monospacedDigit())
                             .accessibilityLabel("Betrag in Euro")
@@ -317,7 +317,7 @@ private struct TransferEditView: View {
             HStack {
                 TextField("Name", text: $form.payeeName)
                     .textContentType(.name)
-                    .textInputAutocapitalization(.words)
+                    .capitalization(.words)
                     .autocorrectionDisabled()
                     .focused($focus, equals: .name)
                     .submitLabel(.next)
@@ -347,8 +347,8 @@ private struct TransferEditView: View {
                 LabeledContent("IBAN", value: form.payeeIban)
             } else {
                 TextField("IBAN", text: $form.payeeIban)
-                    .keyboardType(.asciiCapable)
-                    .textInputAutocapitalization(.characters)
+                    .keyboard(.plain)
+                    .capitalization(.characters)
                     .autocorrectionDisabled()
                     .monospacedDigit()
                     .focused($focus, equals: .iban)
@@ -356,8 +356,8 @@ private struct TransferEditView: View {
                 FieldProblem(text: problems[.iban] ?? Iban.earlyProblem(form.payeeIban))
                 if Iban.needsBic(form.payeeIban) {
                     TextField("BIC (optional)", text: $form.payeeBic)
-                        .keyboardType(.asciiCapable)
-                        .textInputAutocapitalization(.characters)
+                        .keyboard(.plain)
+                        .capitalization(.characters)
                         .autocorrectionDisabled()
                         .focused($focus, equals: .bic)
                     FieldProblem(text: problems[.bic])
@@ -478,9 +478,9 @@ private struct PayeePicker: View {
                     ProgressView().frame(maxWidth: .infinity)
                 }
             }
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Name oder IBAN")
+            .searchable(text: $search, placement: .alwaysShown, prompt: "Name oder IBAN")
             .navigationTitle("Empfänger")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineTitle()
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
         }
     }
@@ -764,7 +764,7 @@ private struct ConfirmPasswordSheet: View {
                 }
             }
             .navigationTitle("Passwort bestätigen")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

@@ -5,52 +5,52 @@
 import Foundation
 
 /** A bank account whose orders the user can fetch, and what may be written there. */
-public struct OrderAccount: Hashable, Sendable, OrderPermissions {
-    public let accountId: Int
+package struct OrderAccount: Hashable, Sendable, OrderPermissions {
+    package let accountId: Int
     /** The bank wants an approval for every fetch of the orders. */
-    public let needsApproval: Bool
-    public let fetchedAt: String?
-    public let changeScheduled: Bool
-    public let deleteScheduled: Bool
-    public let changeStanding: Bool
-    public let deleteStanding: Bool
+    package let needsApproval: Bool
+    package let fetchedAt: String?
+    package let changeScheduled: Bool
+    package let deleteScheduled: Bool
+    package let changeStanding: Bool
+    package let deleteStanding: Bool
 }
 
 public enum OrderKind: String, Codable, Sendable {
     case standing, scheduled
 
-    public var label: String { execution.kind }
-    public var execution: ExecutionChoice { self == .standing ? .standing : .date }
+    package var label: String { execution.kind }
+    package var execution: ExecutionChoice { self == .standing ? .standing : .date }
 }
 
 public struct BankOrder: Identifiable, Equatable, Sendable {
-    public let kind: OrderKind
-    public let orderId: Int
-    public let accountId: Int
-    public let payeeName: String
-    public let payeeIban: String
-    public let payeeBic: String?
+    package let kind: OrderKind
+    package let orderId: Int
+    package let accountId: Int
+    package let payeeName: String
+    package let payeeIban: String
+    package let payeeBic: String?
     /** Not negative; an order is always a debit of its account. */
-    public let amount: Int
-    public let remittance: String
+    package let amount: Int
+    package let remittance: String
     /** The payee is another account in MBM. */
-    public let payeeAccountId: Int?
+    package let payeeAccountId: Int?
     /** The next run, today included; nil if it has ended. */
-    public let nextDate: String?
-    public let bankOrderId: String?
+    package let nextDate: String?
+    package let bankOrderId: String?
     /** nil: the bank does not say. */
-    public let canChange: Bool?
-    public let canDelete: Bool?
-    public let fetchedAt: String
-    public let executionDate: String?
+    package let canChange: Bool?
+    package let canDelete: Bool?
+    package let fetchedAt: String
+    package let executionDate: String?
     /** nil for a scheduled transfer, and for a rhythm only a newer server knows. */
-    public let recurrence: Recurrence?
+    package let recurrence: Recurrence?
 
     /** Standing orders and scheduled transfers have separate ids; this names one of either. */
     public var id: String { "\(kind.rawValue):\(orderId)" }
 
     /** „monatlich am 1.“ or „einmalig am 05.12.2026“. */
-    public var rhythmText: String {
+    package var rhythmText: String {
         switch kind {
         case .standing: recurrence.map(OrderDates.label) ?? "regelmäßig"
         case .scheduled: "einmalig am \(executionDate.map(Day.short) ?? "–")"
@@ -61,7 +61,7 @@ public struct BankOrder: Identifiable, Equatable, Sendable {
      * Whether the user may change or delete it through MBM: an own login whose bank offers it for the
      * account, an order identification, the bank does not forbid it, and the order still runs.
      */
-    public func writes(_ account: (some OrderPermissions)?) -> (change: Bool, remove: Bool) {
+    package func writes(_ account: (some OrderPermissions)?) -> (change: Bool, remove: Bool) {
         guard let account, bankOrderId?.isEmpty == false, nextDate != nil else { return (false, false) }
         let standing = kind == .standing
         return (
@@ -80,7 +80,7 @@ public struct BankOrder: Identifiable, Equatable, Sendable {
 }
 
 /** What the user's login may write at the bank for an account. */
-public protocol OrderPermissions {
+package protocol OrderPermissions {
     var changeScheduled: Bool { get }
     var deleteScheduled: Bool { get }
     var changeStanding: Bool { get }
@@ -89,42 +89,42 @@ public protocol OrderPermissions {
 
 /** An order as it was before a change or deletion. */
 public struct OrderSnapshot: Codable, Hashable, Sendable {
-    public let payeeName: String
-    public let payeeIban: String
-    public let payeeBic: String?
-    public let amount: Int
-    public let remittance: String
-    public let executionDate: String?
-    public let recurrence: Recurrence?
+    package let payeeName: String
+    package let payeeIban: String
+    package let payeeBic: String?
+    package let amount: Int
+    package let remittance: String
+    package let executionDate: String?
+    package let recurrence: Recurrence?
 }
 
 /** The order a change or deletion is about. */
 public struct OrderRef: Hashable, Sendable {
-    public let kind: OrderKind
-    public let orderId: Int
-    public let accountId: Int
-    public let previous: OrderSnapshot
+    package let kind: OrderKind
+    package let orderId: Int
+    package let accountId: Int
+    package let previous: OrderSnapshot
     /** Its next run; nil if not known. */
-    public let nextDate: String?
+    package let nextDate: String?
 
     /** The next run is so close that the bank may still carry it out after a deletion. */
-    public func runsSoon(today: String = Day.today()) -> Bool {
+    package func runsSoon(today: String = Day.today()) -> Bool {
         nextDate.map { $0 <= OrderDates.adding(3, to: today) } ?? false
     }
 }
 
 /** Which parts of a standing order a change may touch. */
-public struct ChangeableParts: Codable, Hashable, Sendable {
-    public let payeeAccount, payeeName, amount, remittance, firstDate, unit, every, executionDay, lastDate: Bool
+package struct ChangeableParts: Codable, Hashable, Sendable {
+    package let payeeAccount, payeeName, amount, remittance, firstDate, unit, every, executionDay, lastDate: Bool
 
     /** Where the bank does not say: all but the unit, months or weeks. */
     static let all = ChangeableParts(payeeAccount: true, payeeName: true, amount: true, remittance: true, firstDate: true, unit: false, every: true, executionDay: true, lastDate: true)
 }
 
 /** The bank's rules for the change of a standing order. */
-public struct StandingChangeRules: Decodable, Hashable, Sendable {
-    public let rhythm: RhythmRules
-    public let changeable: ChangeableParts
+package struct StandingChangeRules: Decodable, Hashable, Sendable {
+    package let rhythm: RhythmRules
+    package let changeable: ChangeableParts
 
     init(rhythm: RhythmRules, changeable: ChangeableParts) {
         self.rhythm = rhythm
@@ -134,17 +134,17 @@ public struct StandingChangeRules: Decodable, Hashable, Sendable {
     private enum CodingKeys: CodingKey { case changeable }
 
     /** The server writes both side by side in one object. */
-    public init(from decoder: Decoder) throws {
+    package init(from decoder: Decoder) throws {
         rhythm = try RhythmRules(from: decoder)
         changeable = try decoder.container(keyedBy: CodingKeys.self).decode(ChangeableParts.self, forKey: .changeable)
     }
 }
 
 /** A field a change touches, before and after. */
-public struct OrderChange: Hashable, Sendable {
-    public let label: String
-    public let before: String
-    public let after: String
+package struct OrderChange: Hashable, Sendable {
+    package let label: String
+    package let before: String
+    package let after: String
 }
 
 extension TransferForm {
@@ -163,13 +163,13 @@ extension TransferForm {
     }
 
     /** What the change may touch; nil for a new transfer: everything. */
-    public func changeable(_ rules: OrderRules?) -> ChangeableParts? {
+    package func changeable(_ rules: OrderRules?) -> ChangeableParts? {
         guard let change else { return nil }
         return change.kind == .standing ? rules?.standingChange?.changeable ?? .all : .all
     }
 
     /** What differs from the order as it was. */
-    public var changes: [OrderChange] {
+    package var changes: [OrderChange] {
         guard let p = change?.previous else { return [] }
         var out: [OrderChange] = []
         func add(_ label: String, _ before: String, _ after: String) {

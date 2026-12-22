@@ -2,15 +2,15 @@ import MBMCore
 import SwiftUI
 
 /** Day and month of a date to come, large enough to be read at a glance (web client: .datechip). */
-public struct DateTile: View {
+package struct DateTile: View {
     private let date: String?
     /** One size for all tiles, so that the titles beside them line up; grows with the text size. */
     @ScaledMetric(relativeTo: .title3) private var size: CGFloat = 48
 
     /** `date` nil: an order that has ended. */
-    public init(date: String?) { self.date = date }
+    package init(date: String?) { self.date = date }
 
-    public var body: some View {
+    package var body: some View {
         VStack(spacing: 0) {
             if let date {
                 let chip = Day.chip(date)

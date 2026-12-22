@@ -4,19 +4,19 @@
 import Foundation
 
 /** The rhythm of a standing order. */
-public struct Recurrence: Codable, Hashable, Sendable {
-    public enum Unit: String, Codable, Sendable { case month, week }
+package struct Recurrence: Codable, Hashable, Sendable {
+    package enum Unit: String, Codable, Sendable { case month, week }
 
-    public var unit: Unit
+    package var unit: Unit
     /** Every n months or weeks. */
-    public var every: Int
+    package var every: Int
     /** Month: 1–30, or 97, 98, 99 for two days before, one day before and the last day. Week: 1 (Monday) – 7. */
-    public var executionDay: Int
-    public var firstDate: String
+    package var executionDay: Int
+    package var firstDate: String
     /** nil: without end. */
-    public var lastDate: String?
+    package var lastDate: String?
 
-    public init(unit: Unit, every: Int, executionDay: Int, firstDate: String, lastDate: String?) {
+    package init(unit: Unit, every: Int, executionDay: Int, firstDate: String, lastDate: String?) {
         self.unit = unit
         self.every = every
         self.executionDay = executionDay
@@ -26,21 +26,21 @@ public struct Recurrence: Codable, Hashable, Sendable {
 }
 
 /** How far ahead an order must and may be given, in calendar days. */
-public struct LeadTime: Codable, Hashable, Sendable {
-    public let minDays: Int
-    public let maxDays: Int
+package struct LeadTime: Codable, Hashable, Sendable {
+    package let minDays: Int
+    package let maxDays: Int
 }
 
 /** What the bank allows for the rhythm of a standing order. */
-public struct RhythmRules: Codable, Hashable, Sendable {
-    public let minDays: Int
-    public let maxDays: Int
-    public let months: [Int]
-    public let monthDays: [Int]
-    public let weeks: [Int]
-    public let weekDays: [Int]
+package struct RhythmRules: Codable, Hashable, Sendable {
+    package let minDays: Int
+    package let maxDays: Int
+    package let months: [Int]
+    package let monthDays: [Int]
+    package let weeks: [Int]
+    package let weekDays: [Int]
 
-    public var lead: LeadTime { LeadTime(minDays: minDays, maxDays: maxDays) }
+    package var lead: LeadTime { LeadTime(minDays: minDays, maxDays: maxDays) }
 }
 
 /** A calendar day as a number, for calculating without time zones. */
@@ -120,11 +120,11 @@ private struct Civil: Comparable {
     }
 }
 
-public enum OrderDates {
-    public static func isBankingDay(_ day: String) -> Bool { Civil(day)?.isBankingDay ?? false }
+package enum OrderDates {
+    package static func isBankingDay(_ day: String) -> Bool { Civil(day)?.isBankingDay ?? false }
 
     /** The day itself if it is a banking day, else the next one. */
-    public static func toBankingDay(_ day: String) -> String { Civil(day)?.bankingDay().text ?? day }
+    package static func toBankingDay(_ day: String) -> String { Civil(day)?.bankingDay().text ?? day }
 
     static func adding(_ days: Int, to day: String) -> String { Civil(day).map { ($0 + days).text } ?? day }
 
@@ -140,7 +140,7 @@ public enum OrderDates {
      * The dates between `from` and `to` on which a standing order runs. One that is no banking day moves
      * to the next; orders at the end of a month move back, so that they stay in their month.
      */
-    public static func runs(_ r: Recurrence, from: String, to: String) -> [String] {
+    package static func runs(_ r: Recurrence, from: String, to: String) -> [String] {
         guard let first = Civil(r.firstDate), let from = Civil(from), let to = Civil(to), r.every >= 1, from <= to else { return [] }
         let last = r.lastDate.flatMap { Civil($0) }
         let ultimo = r.unit == .month && r.executionDay >= 97
@@ -175,7 +175,7 @@ public enum OrderDates {
     }
 
     /** The next runs from today on, for the preview below the fields. */
-    public static func nextRuns(_ r: Recurrence, count: Int = 3, today: String = Day.today()) -> [String] {
+    package static func nextRuns(_ r: Recurrence, count: Int = 3, today: String = Day.today()) -> [String] {
         Array(runs(r, from: today, to: adding(800, to: today)).prefix(count))
     }
 
@@ -191,7 +191,7 @@ public enum OrderDates {
     }
 
     /** The rhythm as text: „monatlich am 1.“, „alle 2 Wochen freitags“. */
-    public static func label(_ r: Recurrence) -> String {
+    package static func label(_ r: Recurrence) -> String {
         if r.unit == .week {
             let days = ["montags", "dienstags", "mittwochs", "donnerstags", "freitags", "samstags", "sonntags"]
             return "\(every(.week, r.every)) \(days[(r.executionDay + 6) % 7])"
@@ -206,31 +206,31 @@ public enum OrderDates {
     }
 
     /** The rhythm with its dates: „monatlich am 1., ab 01.12.2026, unbefristet“. */
-    public static func text(_ r: Recurrence) -> String {
+    package static func text(_ r: Recurrence) -> String {
         "\(label(r)), ab \(Day.short(r.firstDate)), \(r.lastDate.map { "bis \(Day.short($0))" } ?? "unbefristet")"
     }
 
     /** A date with the banking day it would run on, if that differs. */
-    public static func dateText(_ day: String) -> String {
+    package static func dateText(_ day: String) -> String {
         guard !day.isEmpty, !isBankingDay(day) else { return Day.short(day) }
         return "\(Day.short(day)) (voraussichtlich ausgeführt am \(Day.short(toBankingDay(day))))"
     }
 
     // ---------- What the bank allows ----------
 
-    public struct Rhythm: Hashable, Sendable {
-        public let unit: Recurrence.Unit
-        public let every: Int
-        public let label: String
+    package struct Rhythm: Hashable, Sendable {
+        package let unit: Recurrence.Unit
+        package let every: Int
+        package let label: String
     }
 
-    public struct ExecutionDay: Hashable, Sendable {
-        public let value: Int
-        public let label: String
+    package struct ExecutionDay: Hashable, Sendable {
+        package let value: Int
+        package let label: String
     }
 
     /** The rhythms the bank allows, as choices; `keep`, that of the order a change is about, in any case. */
-    public static func rhythms(_ rules: RhythmRules?, keep: Recurrence? = nil) -> [Rhythm] {
+    package static func rhythms(_ rules: RhythmRules?, keep: Recurrence? = nil) -> [Rhythm] {
         let out = (rules?.months ?? []).map { Rhythm(unit: .month, every: $0, label: every(.month, $0)) }
             + (rules?.weeks ?? []).map { Rhythm(unit: .week, every: $0, label: every(.week, $0)) }
         guard let keep, !out.contains(where: { $0.unit == keep.unit && $0.every == keep.every }) else { return out }
@@ -254,14 +254,14 @@ public enum OrderDates {
      * The days of execution the bank allows: „am 15.“, „am Monatsende“, „Freitag“. 97 and 98, counted from
      * the end of the month, only to `keep` them.
      */
-    public static func days(_ unit: Recurrence.Unit, _ rules: RhythmRules?, keep: Int? = nil) -> [ExecutionDay] {
+    package static func days(_ unit: Recurrence.Unit, _ rules: RhythmRules?, keep: Int? = nil) -> [ExecutionDay] {
         let days = unit == .week ? rules?.weekDays ?? [] : (rules?.monthDays ?? []).filter { $0 <= 31 || $0 == 99 }
         let all = keep.map { days.contains($0) ? days : [$0] + days } ?? days
         return all.map { ExecutionDay(value: $0, label: dayLabel(unit, $0)) }
     }
 
     /** The earliest and latest date an order may be given for; never today. */
-    public static func range(_ rules: LeadTime, today: String = Day.today()) -> (earliest: String, latest: String) {
+    package static func range(_ rules: LeadTime, today: String = Day.today()) -> (earliest: String, latest: String) {
         (adding(max(rules.minDays, 1), to: today), adding(rules.maxDays, to: today))
     }
 
@@ -287,7 +287,7 @@ public enum OrderDates {
     }
 
     /** The earliest first run of a rhythm, after the bank's lead time. */
-    public static func earliestFirstRun(_ rules: RhythmRules, _ unit: Recurrence.Unit, _ executionDay: Int, today: String = Day.today()) -> String {
+    package static func earliestFirstRun(_ rules: RhythmRules, _ unit: Recurrence.Unit, _ executionDay: Int, today: String = Day.today()) -> String {
         var date = range(rules.lead, today: today).earliest
         for _ in 0..<62 where !isPlanned(unit, executionDay, on: date) { date = adding(1, to: date) }
         return date

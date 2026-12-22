@@ -1,15 +1,15 @@
 import Foundation
 
 /** One bar of a balance chart: the balance of a day, or the average of the daily balances of a month. */
-public struct BalanceBar: Equatable, Sendable {
+package struct BalanceBar: Equatable, Sendable {
     /** The day, or the first day of the month: `JJJJ-MM-TT`. */
-    public let date: String
+    package let date: String
     /** Cents. */
-    public let balance: Int
+    package let balance: Int
     /** A month the series cuts, such as the running month: it lacks its first or last days. */
-    public let partial: Bool
+    package let partial: Bool
 
-    public init(date: String, balance: Int, partial: Bool = false) {
+    package init(date: String, balance: Int, partial: Bool = false) {
         self.date = date
         self.balance = balance
         self.partial = partial
@@ -17,11 +17,11 @@ public struct BalanceBar: Equatable, Sendable {
 }
 
 /** How a balance chart groups the daily balances (web client: seriesGroups, without quarter and year). */
-public enum SeriesGrouping: Sendable {
+package enum SeriesGrouping: Sendable {
     case day, month
 
     /** The bars of `points`, daily balances in the order of their days. */
-    public func bars(_ points: [SeriesPoint]) -> [BalanceBar] {
+    package func bars(_ points: [SeriesPoint]) -> [BalanceBar] {
         switch self {
         case .day: points.map { BalanceBar(date: $0.date, balance: $0.balance) }
         case .month: Self.months(points.map { ($0.date, $0.balance) })

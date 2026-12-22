@@ -2,7 +2,7 @@
 
 import Foundation
 
-public enum APIError: Error, Equatable, Sendable, LocalizedError {
+package enum APIError: Error, Equatable, Sendable, LocalizedError {
     /** 401 signed_out: the device was removed or its token is no longer valid. */
     case signedOut
     /** 423 session_locked: no input for the configured time; the password opens it again. */
@@ -14,7 +14,7 @@ public enum APIError: Error, Equatable, Sendable, LocalizedError {
     /** The server could not be reached. */
     case unreachable(String)
 
-    public var errorDescription: String? {
+    package var errorDescription: String? {
         switch self {
         case .signedOut: "Dieses Gerät ist abgemeldet."
         case .sessionLocked: "Die Sitzung ist gesperrt. Bitte das Passwort eingeben."
@@ -24,7 +24,7 @@ public enum APIError: Error, Equatable, Sendable, LocalizedError {
         }
     }
 
-    public var code: String? {
+    package var code: String? {
         if case let .server(_, code, _) = self { return code }
         return nil
     }

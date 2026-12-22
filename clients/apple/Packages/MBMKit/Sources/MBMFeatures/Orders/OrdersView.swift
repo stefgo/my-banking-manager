@@ -171,6 +171,6 @@ struct OrderDetailView: View {
         }
         .contentMargins(.top, 8, for: .scrollContent)
         .navigationTitle("Auftrag")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
     }
 }

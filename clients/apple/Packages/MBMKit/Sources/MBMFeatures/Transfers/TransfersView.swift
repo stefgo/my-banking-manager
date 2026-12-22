@@ -41,12 +41,14 @@ struct TransferStatusLabel: View {
 }
 
 /** The tab „Überweisen“: what was sent, by day, or the orders the banks hold. */
-struct TransfersView: View {
+public struct TransfersView: View {
     @Environment(AppSession.self) private var session
     @Environment(Router.self) private var router
     @State private var loadingMore = false
 
-    var body: some View {
+    public init() {}
+
+    public var body: some View {
         @Bindable var router = router
         PageList {
             Picker("Ansicht", selection: $router.transferList) {
@@ -209,7 +211,7 @@ struct TransferDetailView: View {
         }
         .contentMargins(.top, 8, for: .scrollContent)
         .navigationTitle(session.data.transfer(id)?.navigationTitle ?? "Überweisung")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
     }
 
     private func verification(_ t: Transfer) -> String {

@@ -3,11 +3,15 @@ import MBMDesign
 import SwiftUI
 
 /** A strip above the tab bar while a fetch runs or waits for the approval. */
-struct SyncAccessory: View {
+public struct SyncAccessory: View {
     @Environment(AppSession.self) private var session
-    let open: () -> Void
+    private let open: () -> Void
 
-    var body: some View {
+    public init(open: @escaping () -> Void) {
+        self.open = open
+    }
+
+    public var body: some View {
         Button(action: open) {
             HStack(spacing: 10) {
                 if session.data.syncRuns.contains(where: \.needsAttention) {
@@ -59,7 +63,7 @@ struct SyncView: View {
                 }
             }
             .navigationTitle("Abrufen")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
             }
@@ -96,7 +100,7 @@ private struct RunRow: View {
                     HStack {
                         TextField("TAN", text: $tan)
                             .textContentType(.oneTimeCode)
-                            .textInputAutocapitalization(.never)
+                            .capitalization(.never)
                         Button("Senden", action: submit).disabled(tan.isEmpty)
                     }
                 }
@@ -220,7 +224,7 @@ struct DeviceView: View {
                 }
             }
             .navigationTitle("Gerät")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
             }
@@ -259,7 +263,7 @@ private struct PasswordUnlockSheet: View {
                 }
             }
             .navigationTitle("Mit Face ID entsperren")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

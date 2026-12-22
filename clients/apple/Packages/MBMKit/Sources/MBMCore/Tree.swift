@@ -4,14 +4,14 @@
 import Foundation
 
 /** A date from the own information of an account or a group (shared/src/schemas/info.ts). */
-public struct InfoDate: Hashable, Sendable {
-    public let key: String
-    public let date: String
-    public let amount: Int?
+package struct InfoDate: Hashable, Sendable {
+    package let key: String
+    package let date: String
+    package let amount: Int?
     /** Shows the balance of today instead of an amount. */
-    public let balance: Bool
+    package let balance: Bool
 
-    public init(key: String, date: String, amount: Int? = nil, balance: Bool = false) {
+    package init(key: String, date: String, amount: Int? = nil, balance: Bool = false) {
         self.key = key
         self.date = date
         self.amount = amount
@@ -19,7 +19,7 @@ public struct InfoDate: Hashable, Sendable {
     }
 }
 
-public protocol TreeGroup {
+package protocol TreeGroup {
     var id: Int { get }
     var parentId: Int? { get }
     var position: Int { get }
@@ -27,7 +27,7 @@ public protocol TreeGroup {
     var infoDates: [InfoDate] { get }
 }
 
-public protocol TreeAccount {
+package protocol TreeAccount {
     var id: Int { get }
     var groupId: Int? { get }
     var name: String { get }
@@ -40,22 +40,22 @@ extension AccountGroup: TreeGroup {}
 extension Account: TreeAccount {}
 
 /** Whether the card "Kontogruppen" shows a kind of group along with the others, alone, or not at all. */
-public enum GroupFilter: String, Sendable {
+package enum GroupFilter: String, Sendable {
     case show, only, hide
 }
 
 /** What the card "Kontogruppen" shows (shared/src/schemas/profile.ts, CARD_CONFIGS.groups). */
-public struct GroupCardConfig: Equatable, Sendable {
+package struct GroupCardConfig: Equatable, Sendable {
     /** Just these groups, whatever the other settings say; nil follows the other settings. */
-    public var groupIds: [Int]?
-    public var rootGroupId: Int?
-    public var depth: Int
+    package var groupIds: [Int]?
+    package var rootGroupId: Int?
+    package var depth: Int
     /** Groups without any account, subgroups included. */
-    public var empty: GroupFilter
+    package var empty: GroupFilter
     /** Groups whose accounts, subgroups included, are all closed. */
-    public var closed: GroupFilter
+    package var closed: GroupFilter
 
-    public init(groupIds: [Int]? = nil, rootGroupId: Int? = nil, depth: Int = 3, empty: GroupFilter = .show, closed: GroupFilter = .show) {
+    package init(groupIds: [Int]? = nil, rootGroupId: Int? = nil, depth: Int = 3, empty: GroupFilter = .show, closed: GroupFilter = .show) {
         self.groupIds = groupIds
         self.rootGroupId = rootGroupId
         self.depth = depth
@@ -64,28 +64,28 @@ public struct GroupCardConfig: Equatable, Sendable {
     }
 }
 
-public struct GroupCardRow<G: TreeGroup, A: TreeAccount> {
-    public let group: G
+package struct GroupCardRow<G: TreeGroup, A: TreeAccount> {
+    package let group: G
     /** Accounts of the group and its subgroups. */
-    public let accounts: [A]
+    package let accounts: [A]
     /** Indent: the number of shown groups above it. */
-    public let depth: Int
+    package let depth: Int
 }
 
 /** A coming date with the account or group it belongs to and what it shows. */
-public struct ComingDate: Hashable, Sendable {
-    public let key: String
-    public let date: String
-    public let owner: String
+package struct ComingDate: Hashable, Sendable {
+    package let key: String
+    package let date: String
+    package let owner: String
     /** The account or group itself. */
-    public let scope: AccountScope
+    package let scope: AccountScope
     /** Its amount, or the balance of today; nil shows none. */
-    public let value: Int?
+    package let value: Int?
 }
 
-public enum AccountTree {
+package enum AccountTree {
     /** Ids of a group and all groups below it, the group first (web client: groupSubtree). */
-    public static func subtree(of id: Int, in groups: [some TreeGroup]) -> [Int] {
+    package static func subtree(of id: Int, in groups: [some TreeGroup]) -> [Int] {
         var out = [id]
         var seen: Set<Int> = [id]
         var i = 0
@@ -100,7 +100,7 @@ public enum AccountTree {
     }
 
     /** Groups a scope stands for: the chosen ones with their subgroups (web client: groupsInScope). */
-    public static func groupIds(in scope: AccountScope, groups: [some TreeGroup]) -> Set<Int> {
+    package static func groupIds(in scope: AccountScope, groups: [some TreeGroup]) -> Set<Int> {
         Set(scope.parts.flatMap { part -> [Int] in
             if case let .group(id) = part { return subtree(of: id, in: groups) }
             return []
@@ -108,7 +108,7 @@ public enum AccountTree {
     }
 
     /** Accounts a scope stands for, in their given order (web client: accountsInScope). */
-    public static func accounts<A: TreeAccount>(in scope: AccountScope, groups: [some TreeGroup], accounts: [A]) -> [A] {
+    package static func accounts<A: TreeAccount>(in scope: AccountScope, groups: [some TreeGroup], accounts: [A]) -> [A] {
         if case .all = scope { return accounts }
         let chosen = Set(scope.parts.compactMap { part -> Int? in
             if case let .account(id) = part { return id }
@@ -122,7 +122,7 @@ public enum AccountTree {
      Without the closed accounts and the groups whose accounts, subgroups included, are all closed;
      what lies below such a group goes with it. Groups without any account stay.
      */
-    public static func withoutClosed<G: TreeGroup, A: TreeAccount>(groups: [G], accounts: [A]) -> (groups: [G], accounts: [A]) {
+    package static func withoutClosed<G: TreeGroup, A: TreeAccount>(groups: [G], accounts: [A]) -> (groups: [G], accounts: [A]) {
         let hidden = Set(groups.flatMap { group -> [Int] in
             let accs = self.accounts(in: .group(group.id), groups: groups, accounts: accounts)
             return accs.isEmpty || hasBalance(accs) ? [] : subtree(of: group.id, in: groups)
@@ -131,17 +131,17 @@ public enum AccountTree {
     }
 
     /** Sum of the balances; closed accounts do not count. */
-    public static func sumBalance(_ accounts: [some TreeAccount]) -> Int {
+    package static func sumBalance(_ accounts: [some TreeAccount]) -> Int {
         accounts.reduce(0) { $0 + ($1.isClosed ? 0 : $1.balance) }
     }
 
     /** Whether the accounts have a balance to show: with closed accounts alone, or none at all, there is none. */
-    public static func hasBalance(_ accounts: [some TreeAccount]) -> Bool {
+    package static func hasBalance(_ accounts: [some TreeAccount]) -> Bool {
         accounts.contains { !$0.isClosed }
     }
 
     /** Name of a scope; of several, up to two names or the first and how many more (web client: scopeName). */
-    public static func name(of scope: AccountScope, groups: [some TreeGroup], accounts: [some TreeAccount]) -> String {
+    package static func name(of scope: AccountScope, groups: [some TreeGroup], accounts: [some TreeAccount]) -> String {
         if case .all = scope { return "Alle Konten" }
         let names = scope.parts.compactMap { part -> String? in
             switch part {
@@ -155,7 +155,7 @@ public enum AccountTree {
     }
 
     /** The groups the card "Kontogruppen" shows, top to bottom (web client: groupRows). */
-    public static func groupRows<G: TreeGroup, A: TreeAccount>(groups: [G], accounts: [A], config: GroupCardConfig) -> [GroupCardRow<G, A>] {
+    package static func groupRows<G: TreeGroup, A: TreeAccount>(groups: [G], accounts: [A], config: GroupCardConfig) -> [GroupCardRow<G, A>] {
         let picked = config.groupIds.map(Set.init)
         let maxDepth = picked == nil ? config.depth : Int.max
         let wanted: GroupFilter = config.empty == .only || config.closed == .only ? .only : .show
@@ -180,7 +180,7 @@ public enum AccountTree {
     }
 
     /** What the card "Kontogruppen" says when it shows no group (web client: GroupsCard, none). */
-    public static func noGroupsText(groups: [some TreeGroup], config: GroupCardConfig, root: Int?) -> String {
+    package static func noGroupsText(groups: [some TreeGroup], config: GroupCardConfig, root: Int?) -> String {
         if config.groupIds != nil && !groups.isEmpty { return "Keine Kontogruppen ausgewählt." }
         if groups.contains(where: { $0.parentId == root }) { return "Keine passenden Kontogruppen." }
         return root == nil ? "Noch keine Kontogruppen." : "Keine Untergruppen."
@@ -192,7 +192,7 @@ public enum AccountTree {
      not count. Sorted by date, groups before accounts on the same day; at most `count` (web client:
      comingDates).
      */
-    public static func comingDates(scope: AccountScope, groups: [some TreeGroup], accounts: [some TreeAccount], from: String, days: Int, count: Int) -> [ComingDate] {
+    package static func comingDates(scope: AccountScope, groups: [some TreeGroup], accounts: [some TreeAccount], from: String, days: Int, count: Int) -> [ComingDate] {
         let to = Day.adding(days: days, to: from)
         let groupIds: Set<Int>? = if case .all = scope { nil } else { self.groupIds(in: scope, groups: groups) }
         var owners: [(name: String, scope: AccountScope, dates: [InfoDate], balance: () -> Int?)] = []

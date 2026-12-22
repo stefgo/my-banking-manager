@@ -49,7 +49,7 @@ struct UnlockView: View {
                         .onSubmit { Task { await unlock() } }
                     if needsCode {
                         TextField("Code aus der Authenticator-App", text: $code)
-                            .keyboardType(.numberPad)
+                            .keyboard(.digits)
                             .textContentType(.oneTimeCode)
                     }
                     if !session.passwordUnlock, session.biometryAvailable {

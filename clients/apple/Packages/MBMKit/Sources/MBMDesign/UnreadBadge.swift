@@ -1,12 +1,12 @@
 import SwiftUI
 
 /** Unread bookings as a small number in iris. */
-public struct UnreadBadge: View {
+package struct UnreadBadge: View {
     private let count: Int
 
-    public init(count: Int) { self.count = count }
+    package init(count: Int) { self.count = count }
 
-    public var body: some View {
+    package var body: some View {
         if count > 0 {
             Text(count > 99 ? "99+" : "\(count)")
                 .font(.caption2.bold())

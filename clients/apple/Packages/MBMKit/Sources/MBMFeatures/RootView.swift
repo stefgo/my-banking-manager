@@ -3,13 +3,17 @@ import MBMDesign
 import SwiftUI
 
 /** One screen per state of the session (AppSession.Phase), like the web client's own views per state. */
-struct RootView: View {
+public struct RootView<Main: View>: View {
     @Environment(AppSession.self) private var session
+    private let main: Main
 
-    var body: some View {
+    /** `main`: the open app, laid out for its platform. */
+    public init(@ViewBuilder main: () -> Main) { self.main = main() }
+
+    public var body: some View {
         Group {
             if case .ready = session.phase {
-                MainView()
+                main
             } else {
                 state
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -2,9 +2,9 @@
 
 import Foundation
 
-public enum Money {
+package enum Money {
     /** What stands for an amount while amounts are hidden. */
-    public static let hiddenText = "•••,•• €"
+    package static let hiddenText = "•••,•• €"
 
     private static let number: NumberFormatter = {
         let f = NumberFormatter()
@@ -16,7 +16,7 @@ public enum Money {
     }()
 
     /** `-123456` → `−1.234,56 €`, with a real minus sign and a no-break space before the currency, as the web client. */
-    public static func format(_ cents: Int, currency: String = "EUR", signed: Bool = false) -> String {
+    package static func format(_ cents: Int, currency: String = "EUR", signed: Bool = false) -> String {
         let text = number.string(from: NSNumber(value: Double(cents.magnitude) / 100)) ?? "0,00"
         let sign = cents < 0 ? "−" : (signed && cents > 0 ? "+" : "")
         return "\(sign)\(text)\u{00A0}\(symbol(currency))"
@@ -31,13 +31,13 @@ public enum Money {
     }()
 
     /** Whole euros for a chart axis: `-123456` → `−1.235 €`. */
-    public static func short(_ cents: Int, currency: String = "EUR") -> String {
+    package static func short(_ cents: Int, currency: String = "EUR") -> String {
         let euros = (Double(cents.magnitude) / 100).rounded()
         let text = whole.string(from: NSNumber(value: euros)) ?? "0"
         return "\(cents < 0 && euros > 0 ? "−" : "")\(text)\u{00A0}\(symbol(currency))"
     }
 
-    public static func symbol(_ currency: String) -> String {
+    package static func symbol(_ currency: String) -> String {
         currency == "EUR" ? "€" : currency
     }
 }
@@ -51,35 +51,35 @@ public enum Day {
         return c
     }()
 
-    public static func date(_ day: String) -> Date? {
+    package static func date(_ day: String) -> Date? {
         let parts = day.prefix(10).split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
         return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
 
-    public static func string(_ date: Date) -> String {
+    package static func string(_ date: Date) -> String {
         let c = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
     public static func today(_ now: Date = Date()) -> String { string(now) }
 
-    public static func adding(days: Int, to day: String) -> String {
+    package static func adding(days: Int, to day: String) -> String {
         guard let d = date(day), let next = calendar.date(byAdding: .day, value: days, to: d) else { return day }
         return string(next)
     }
 
     /** First day of the month of `day`. */
-    public static func monthStart(_ day: String) -> String { String(day.prefix(8)) + "01" }
+    package static func monthStart(_ day: String) -> String { String(day.prefix(8)) + "01" }
 
     /** Last day of the month of `day`. */
-    public static func monthEnd(_ day: String) -> String {
+    package static func monthEnd(_ day: String) -> String {
         guard let first = date(monthStart(day)), let next = calendar.date(byAdding: .month, value: 1, to: first) else { return day }
         return adding(days: -1, to: string(next))
     }
 
     /** Heading of a day in a list: „Heute“, „Gestern“, else „Mo., 14. Dez.“ (with the year if not this year). */
-    public static func title(_ day: String, now: Date = Date()) -> String {
+    package static func title(_ day: String, now: Date = Date()) -> String {
         let today = string(now)
         if day == today { return "Heute" }
         if day == adding(days: -1, to: today) { return "Gestern" }
@@ -94,7 +94,7 @@ public enum Day {
     }
 
     /** Day and short month for the date tile: („01“, „Dez“), the month in its standalone form „Mär“ (web client: chipDate). */
-    public static func chip(_ day: String) -> (day: String, month: String) {
+    package static func chip(_ day: String) -> (day: String, month: String) {
         guard let d = date(day) else { return (day, "") }
         let f = DateFormatter()
         f.calendar = calendar
@@ -105,7 +105,7 @@ public enum Day {
     }
 
     /** A day on a chart axis: „25. Okt.“ */
-    public static func axis(_ date: Date) -> String {
+    package static func axis(_ date: Date) -> String {
         let f = DateFormatter()
         f.calendar = calendar
         f.locale = calendar.locale
@@ -115,7 +115,7 @@ public enum Day {
     }
 
     /** A month on a chart axis: „Okt. 26“ (web client: monthYearShort). */
-    public static func monthAxis(_ date: Date) -> String {
+    package static func monthAxis(_ date: Date) -> String {
         let f = DateFormatter()
         f.calendar = calendar
         f.locale = calendar.locale
@@ -125,12 +125,12 @@ public enum Day {
     }
 
     /** Adds whole days or months to the start of a day or month, in the calendar of the app. */
-    public static func shifted(_ date: Date, by value: Int, _ component: Calendar.Component) -> Date {
+    package static func shifted(_ date: Date, by value: Int, _ component: Calendar.Component) -> Date {
         calendar.date(byAdding: component, value: value, to: date) ?? date
     }
 
     /** `2026-12-14` → `14.12.2026` */
-    public static func short(_ day: String) -> String {
+    package static func short(_ day: String) -> String {
         let p = day.prefix(10).split(separator: "-")
         guard p.count == 3 else { return day }
         return "\(p[2]).\(p[1]).\(p[0])"
@@ -138,8 +138,8 @@ public enum Day {
 }
 
 /** A server time stamp (ISO 8601) as „14.12.2026, 09:30“. */
-public enum Timestamp {
-    public static func date(_ text: String) -> Date? {
+package enum Timestamp {
+    package static func date(_ text: String) -> Date? {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         if let d = f.date(from: text) { return d }
@@ -147,7 +147,7 @@ public enum Timestamp {
         return f.date(from: text)
     }
 
-    public static func format(_ text: String) -> String {
+    package static func format(_ text: String) -> String {
         guard let d = date(text) else { return text }
         let f = DateFormatter()
         f.locale = Locale(identifier: "de_DE")
@@ -157,7 +157,7 @@ public enum Timestamp {
 }
 
 /** IBAN in groups of four, as the web client shows it. */
-public func formatIban(_ iban: String) -> String {
+package func formatIban(_ iban: String) -> String {
     let plain = iban.replacingOccurrences(of: " ", with: "").uppercased()
     return stride(from: 0, to: plain.count, by: 4).map { i in
         let start = plain.index(plain.startIndex, offsetBy: i)

@@ -10,7 +10,7 @@ public enum ListPeriod: String, CaseIterable, Identifiable, Sendable {
     case month, lastMonth = "last", days30 = "30", days90 = "90", year = "365", all
 
     /** The setting `period` of an overview card (shared/src/schemas/profile.ts, CardPeriod). */
-    public init(card: String?) {
+    package init(card: String?) {
         switch card {
         case "lastMonth": self = .lastMonth
         case "30": self = .days30
@@ -22,7 +22,7 @@ public enum ListPeriod: String, CaseIterable, Identifiable, Sendable {
 
     public var id: String { rawValue }
 
-    public var label: String {
+    package var label: String {
         switch self {
         case .month: "Dieser Monat"
         case .lastMonth: "Letzter Monat"
@@ -34,7 +34,7 @@ public enum ListPeriod: String, CaseIterable, Identifiable, Sendable {
     }
 
     /** Over twelve months and more, the balance chart shows months instead of days. */
-    public var grouping: SeriesGrouping {
+    package var grouping: SeriesGrouping {
         switch self {
         case .month, .lastMonth, .days30, .days90: .day
         case .year, .all: .month
@@ -42,7 +42,7 @@ public enum ListPeriod: String, CaseIterable, Identifiable, Sendable {
     }
 
     /** First and last day, as the server counts them (rangeBounds); nil is open. */
-    public func bounds(today: String = Day.today()) -> (from: String?, to: String?) {
+    package func bounds(today: String = Day.today()) -> (from: String?, to: String?) {
         switch self {
         case .month: return (Day.monthStart(today), nil)
         case .lastMonth:
@@ -56,7 +56,7 @@ public enum ListPeriod: String, CaseIterable, Identifiable, Sendable {
     }
 
     /** First and last day for figures, which end today. */
-    public func figureDays(today: String = Day.today()) -> (from: String, to: String) {
+    package func figureDays(today: String = Day.today()) -> (from: String, to: String) {
         let bounds = bounds(today: today)
         return (bounds.from ?? today, bounds.to ?? today)
     }
@@ -72,11 +72,11 @@ public struct BookingFilter: Hashable, Sendable {
 
     public enum Direction: Hashable, Sendable { case income, expenses }
 
-    public var category: Category?
-    public var direction: Direction?
+    package var category: Category?
+    package var direction: Direction?
     /** Only bookings that count in figures: no returns, no own transfers. */
-    public var reportableOnly: Bool
-    public var pendingOnly: Bool
+    package var reportableOnly: Bool
+    package var pendingOnly: Bool
 
     public init(category: Category? = nil, direction: Direction? = nil, reportableOnly: Bool = false, pendingOnly: Bool = false) {
         self.category = category
@@ -85,14 +85,14 @@ public struct BookingFilter: Hashable, Sendable {
         self.pendingOnly = pendingOnly
     }
 
-    public var isActive: Bool { self != BookingFilter() }
+    package var isActive: Bool { self != BookingFilter() }
 }
 
 /** A list of bookings to open. Without a period of its own it shows the one the user chose last. */
 public struct BookingsTarget: Hashable, Sendable {
-    public let scope: AccountScope
-    public let period: ListPeriod?
-    public let filter: BookingFilter
+    package let scope: AccountScope
+    package let period: ListPeriod?
+    package let filter: BookingFilter
 
     public init(scope: AccountScope, period: ListPeriod? = nil, filter: BookingFilter = BookingFilter()) {
         self.scope = scope

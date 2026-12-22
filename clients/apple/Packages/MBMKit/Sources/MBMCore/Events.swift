@@ -5,7 +5,7 @@
 import Foundation
 internal import MBMAPI
 
-public enum ServerEvent: Sendable, Equatable {
+package enum ServerEvent: Sendable, Equatable {
     case connected
     case disconnected
     case changed([Topic])
@@ -44,7 +44,7 @@ struct EventMessage: Decodable {
     }
 }
 
-public actor EventConnection {
+package actor EventConnection {
     private let url: URL
     private let token: String
     private let session: URLSession
@@ -55,7 +55,7 @@ public actor EventConnection {
     /** Input is reported at most this often, as the browser does. */
     static let activityInterval: TimeInterval = 60
 
-    public init(server: URL, token: String) {
+    package init(server: URL, token: String) {
         var parts = URLComponents(url: server, resolvingAgainstBaseURL: false)!
         parts.scheme = server.scheme == "http" ? "ws" : "wss"
         parts.path = "/api/events"
@@ -68,7 +68,7 @@ public actor EventConnection {
     }
 
     /** The events until `stop()` or until the server ends the session; reconnects in between. */
-    public nonisolated func events() -> AsyncStream<ServerEvent> {
+    package nonisolated func events() -> AsyncStream<ServerEvent> {
         AsyncStream { continuation in
             let runner = Task { await self.run(continuation) }
             continuation.onTermination = { _ in
@@ -78,14 +78,14 @@ public actor EventConnection {
         }
     }
 
-    public func stop() {
+    package func stop() {
         stopped = true
         task?.cancel(with: .goingAway, reason: nil)
         task = nil
     }
 
     /** The user gave input; sent at most once a minute. */
-    public func reportActivity(now: Date = Date()) async {
+    package func reportActivity(now: Date = Date()) async {
         guard let task, now.timeIntervalSince(lastActivity) >= Self.activityInterval else { return }
         lastActivity = now
         try? await task.send(.string(#"{"type":"active"}"#))

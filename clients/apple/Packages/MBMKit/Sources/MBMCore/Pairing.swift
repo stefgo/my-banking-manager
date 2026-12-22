@@ -4,10 +4,10 @@
 import Foundation
 
 public struct PairingLink: Equatable, Sendable {
-    public static let prefix = "mbm://pair"
+    package static let prefix = "mbm://pair"
 
-    public let server: URL
-    public let token: String
+    package let server: URL
+    package let token: String
 
     public init?(_ text: String) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -21,7 +21,7 @@ public struct PairingLink: Equatable, Sendable {
         self.token = token
     }
 
-    public init(server: URL, token: String) {
+    package init(server: URL, token: String) {
         self.server = server
         self.token = token
     }
@@ -30,7 +30,7 @@ public struct PairingLink: Equatable, Sendable {
      * The server address as typed or scanned: `https://host[:port]` without a path. Without a scheme
      * HTTPS is meant; HTTP only where it is written out (a test server on the own machine).
      */
-    public static func origin(_ text: String) -> URL? {
+    package static func origin(_ text: String) -> URL? {
         var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.contains("://") { text = "https://" + text }
         while text.hasSuffix("/") { text.removeLast() }

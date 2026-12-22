@@ -1,7 +1,10 @@
 // swift-tools-version: 6.2
-// What the apps share, in layers, each knowing only those after it: MBMDesign (colours, symbols, small
-// views), MBMCore (models, rules, sign-in with a device token, events, formatting; no SwiftUI), MBMAPI (the
-// client generated from contracts/server-api.yaml; only MBMCore imports it). LayerTests checks it.
+// What the apps share, in layers, each knowing only those after it:
+// MBMFeatures  the screens, one folder per area
+// MBMDesign    colours, symbols, small views
+// MBMCore      models, rules, sign-in with a device token, events, formatting; no SwiftUI
+// MBMAPI       the client generated from contracts/server-api.yaml; only MBMCore imports it
+// LayerTests checks it. `public` is only what the apps need, `package` what the layers share.
 
 import PackageDescription
 
@@ -11,7 +14,7 @@ let package = Package(
     platforms: [.iOS(.v26), .macOS(.v26)],
     products: [
         // One product for the apps: they link all layers and import what they need
-        .library(name: "MBMKit", targets: ["MBMCore", "MBMDesign"]),
+        .library(name: "MBMKit", targets: ["MBMCore", "MBMDesign", "MBMFeatures"]),
     ],
     dependencies: [
         // Build time: generates the client from the contract
@@ -40,6 +43,7 @@ let package = Package(
             ]
         ),
         .target(name: "MBMDesign", dependencies: ["MBMCore"]),
+        .target(name: "MBMFeatures", dependencies: ["MBMCore", "MBMDesign"]),
         // Fixtures/parity: what the web client returns for invented inputs (npm run parity, ParityTests)
         .testTarget(name: "MBMCoreTests", dependencies: ["MBMCore", "MBMAPI"], resources: [.copy("Fixtures")]),
         .testTarget(name: "MBMDesignTests", dependencies: ["MBMDesign"]),

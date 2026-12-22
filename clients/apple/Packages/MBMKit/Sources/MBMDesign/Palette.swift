@@ -26,7 +26,7 @@ public enum Palette {
         "neutral": (0x7A7F90, 0xA0A5B8),
     ]
 
-    public static func color(_ key: String?) -> Color {
+    package static func color(_ key: String?) -> Color {
         let tone = tones[key ?? "neutral"] ?? tones["neutral"]!
         return dynamic(light: tone.light, dark: tone.dark)
     }
@@ -61,27 +61,27 @@ public enum Palette {
     /** Iris, the accent of MBM (--iris). */
     public static let iris = token("iris")
     /** Glacier, where the bars of a chart run to from iris (--glacier). */
-    public static let glacier = token("glacier")
+    package static let glacier = token("glacier")
     /** Income and expenses (--pos, --neg). */
-    public static let positive = token("pos")
-    public static let negative = token("neg")
+    package static let positive = token("pos")
+    package static let negative = token("neg")
     /** Text (--fg). */
-    public static let fg = token("fg")
+    package static let fg = token("fg")
     /** Quiet text, such as „Heute“ on a chart or the detail of a row (--muted). */
-    public static let muted = token("muted")
+    package static let muted = token("muted")
     /** Axis labels and grid lines of charts, the quietest text (--faint, --line). */
-    public static let faint = token("faint")
-    public static let line = token("line")
+    package static let faint = token("faint")
+    package static let line = token("line")
     /** The border of a card (--line-soft). */
-    public static let lineSoft = token("line-soft")
+    package static let lineSoft = token("line-soft")
     /** Behind everything (--bg). */
     public static let bg = token("bg")
     /** Cards and rows (--surface). */
-    public static let surface = token("surface")
+    package static let surface = token("surface")
     /** Set off a little from a card, such as the date tile (--surface-2). */
-    public static let surface2 = token("surface-2")
+    package static let surface2 = token("surface-2")
     /** The glow of iris at the top of the page (--bg-glow). */
-    public static let bgGlow = dynamic(light: glowTone.light.rgb, dark: glowTone.dark.rgb, lightAlpha: glowTone.light.alpha, darkAlpha: glowTone.dark.alpha)
+    package static let bgGlow = dynamic(light: glowTone.light.rgb, dark: glowTone.dark.rgb, lightAlpha: glowTone.light.alpha, darkAlpha: glowTone.dark.alpha)
 
     static func dynamic(light: UInt32, dark: UInt32, lightAlpha: Double = 1, darkAlpha: Double = 1) -> Color {
         #if canImport(UIKit)

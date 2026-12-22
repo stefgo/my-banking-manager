@@ -7,7 +7,7 @@ internal import MBMAPI
 internal import OpenAPIRuntime
 internal import OpenAPIURLSession
 
-public enum LoginResult: Sendable, Equatable {
+package enum LoginResult: Sendable, Equatable {
     /** Signed in or unlocked; `token` is set when the server started a new session for the app. */
     case ok(Me, token: String?)
     /** Password right, the TOTP code is missing. */
@@ -17,19 +17,19 @@ public enum LoginResult: Sendable, Equatable {
 }
 
 /** What a fetch from the banks takes: all accounts the own logins reach, one account or one group. */
-public enum SyncTarget: Sendable, Hashable {
+package enum SyncTarget: Sendable, Hashable {
     case all
     case account(Int)
     case group(Int)
 }
 
-public final class MBMService: Sendable {
-    public let server: URL
+package final class MBMService: Sendable {
+    package let server: URL
     private let client: Client
     private let deviceClass: DeviceClass
 
     /** `token` nil: only routes without sign-in (status, login). */
-    public init(server: URL, token: String?, deviceClass: DeviceClass = .ios) {
+    package init(server: URL, token: String?, deviceClass: DeviceClass = .ios) {
         self.server = server
         self.deviceClass = deviceClass
         let configuration = URLSessionConfiguration.ephemeral
@@ -44,16 +44,16 @@ public final class MBMService: Sendable {
 
     // ---------- Sign-in ----------
 
-    public func status() async throws -> ServerStatus {
+    package func status() async throws -> ServerStatus {
         try await ServerStatus(run { try await client.status().ok.body.json })
     }
 
-    public func me() async throws -> Me {
+    package func me() async throws -> Me {
         try await Me(run { try await client.me().ok.body.json })
     }
 
     /** Signs in or unlocks with the password; with the token of this device the session goes on without a code. */
-    public func login(name: String, password: String, code: String?, deviceName: String) async throws -> LoginResult {
+    package func login(name: String, password: String, code: String?, deviceName: String) async throws -> LoginResult {
         let body = Operations.Login.Input.Body.JsonPayload(name: name, password: password, code: code, client: deviceClass == .ios ? .ios : .macos, deviceName: deviceName)
         let answer = try await run { try await client.login(body: .json(body)).ok.body.json }
         switch answer {
@@ -63,23 +63,23 @@ public final class MBMService: Sendable {
         }
     }
 
-    public func logout() async throws {
+    package func logout() async throws {
         _ = try await run { try await client.logout().ok }
     }
 
     // ---------- Profile, accounts and categories ----------
 
-    public func profile() async throws -> Profile {
+    package func profile() async throws -> Profile {
         try await Profile(run { try await client.profile(query: .init(client: deviceClass == .ios ? .ios : .macos)).ok.body.json })
     }
 
     /** Darstellung of the device class: for iOS all iPhones and iPads of the user. */
-    public func setTheme(_ theme: Theme) async throws {
+    package func setTheme(_ theme: Theme) async throws {
         try await setSetting(.theme, theme.rawValue)
     }
 
     /** Whether closed accounts are listed, for the device class. */
-    public func setShowClosedAccounts(_ show: Bool) async throws {
+    package func setShowClosedAccounts(_ show: Bool) async throws {
         try await setSetting(.showClosedAccounts, show)
     }
 
@@ -88,22 +88,22 @@ public final class MBMService: Sendable {
         _ = try await run { try await client.setSetting(path: .init(key: key), query: .init(client: deviceClass == .ios ? .ios : .macos), body: .json(body)).ok }
     }
 
-    public func groups() async throws -> [AccountGroup] {
+    package func groups() async throws -> [AccountGroup] {
         try await run { try await client.listGroups().ok.body.json }.map(AccountGroup.init)
     }
 
-    public func accounts() async throws -> [Account] {
+    package func accounts() async throws -> [Account] {
         try await run { try await client.listAccounts().ok.body.json }.map(Account.init)
     }
 
-    public func categories() async throws -> CategoryList {
+    package func categories() async throws -> CategoryList {
         try await CategoryList(run { try await client.listCategories().ok.body.json })
     }
 
     // ---------- Bookings ----------
 
     /** Bookings of a scope, newest first; `search` in the search syntax of the web client. */
-    public func transactions(scope: AccountScope = .all, search: String? = nil, from: String? = nil, to: String? = nil, filter: BookingFilter = BookingFilter(), limit: Int = 500) async throws -> TransactionPage {
+    package func transactions(scope: AccountScope = .all, search: String? = nil, from: String? = nil, to: String? = nil, filter: BookingFilter = BookingFilter(), limit: Int = 500) async throws -> TransactionPage {
         let category: String? = switch filter.category {
         case let .id(id): String(id)
         case .uncategorized: "none"
@@ -123,32 +123,32 @@ public final class MBMService: Sendable {
         return try await TransactionPage(run { try await client.listTransactions(query: query).ok.body.json })
     }
 
-    public func transaction(id: Int) async throws -> Transaction {
+    package func transaction(id: Int) async throws -> Transaction {
         try await Transaction(run { try await client.getTransaction(path: .init(id: id)).ok.body.json })
     }
 
-    public func unread() async throws -> UnreadCounts {
+    package func unread() async throws -> UnreadCounts {
         try await UnreadCounts(run { try await client.unreadCounts().ok.body.json })
     }
 
     /** Marks bookings as read, or as new again with `unread`. */
-    public func mark(ids: [Int], unread: Bool = false) async throws {
+    package func mark(ids: [Int], unread: Bool = false) async throws {
         _ = try await run { try await client.markRead(body: .json(.init(ids: ids, unread: unread))).ok }
     }
 
     /** Marks all bookings of a scope as read. */
-    public func markAllRead(scope: AccountScope) async throws {
+    package func markAllRead(scope: AccountScope) async throws {
         _ = try await run { try await client.markRead(body: .json(.init(scope: scope.query))).ok }
     }
 
     /** `categoryId` nil takes the category away. */
-    public func assignCategory(ids: [Int], categoryId: Int?) async throws {
+    package func assignCategory(ids: [Int], categoryId: Int?) async throws {
         _ = try await run { try await client.assignCategory(body: .json(.init(ids: ids, categoryId: categoryId))).ok }
     }
 
     // ---------- Figures ----------
 
-    public func series(scope: AccountScope, days: Int) async throws -> [SeriesPoint] {
+    package func series(scope: AccountScope, days: Int) async throws -> [SeriesPoint] {
         try await run { try await client.series(query: .init(scope: scope.query, days: days)).ok.body.json.points }.map(SeriesPoint.init)
     }
 
@@ -157,35 +157,35 @@ public final class MBMService: Sendable {
      well as `month`, `last`, `year`, `lastYear`), up to the newest booking. An unknown range falls back
      to the last 30 days, the default of the server.
      */
-    public func series(scope: AccountScope, range: String) async throws -> [SeriesPoint] {
+    package func series(scope: AccountScope, range: String) async throws -> [SeriesPoint] {
         try await run { try await client.series(query: .init(scope: scope.query, range: .init(rawValue: range))).ok.body.json.points }.map(SeriesPoint.init)
     }
 
     /** Balances of the days from `from` to `to`, both included. */
-    public func series(scope: AccountScope, from: String, to: String) async throws -> [SeriesPoint] {
+    package func series(scope: AccountScope, from: String, to: String) async throws -> [SeriesPoint] {
         try await run { try await client.series(query: .init(scope: scope.query, from: from, to: to)).ok.body.json.points }.map(SeriesPoint.init)
     }
 
     /** The expected balance of the next 30 days. */
-    public func forecast(scope: AccountScope) async throws -> Forecast {
+    package func forecast(scope: AccountScope) async throws -> Forecast {
         try await Forecast(run { try await client.forecast(query: .init(scope: scope.query)).ok.body.json })
     }
 
-    public func cashflow(scope: AccountScope, from: String, to: String) async throws -> Cashflow {
+    package func cashflow(scope: AccountScope, from: String, to: String) async throws -> Cashflow {
         try await Cashflow(run { try await client.cashflow(query: .init(scope: scope.query, from: from, to: to)).ok.body.json })
     }
 
-    public func categorySums(scope: AccountScope, from: String, to: String) async throws -> [CategorySum] {
+    package func categorySums(scope: AccountScope, from: String, to: String) async throws -> [CategorySum] {
         try await run { try await client.categorySums(query: .init(scope: scope.query, from: from, to: to)).ok.body.json.sums }.map(CategorySum.init)
     }
 
-    public func upcoming(scope: AccountScope, days: Int, count: Int) async throws -> [UpcomingOrder] {
+    package func upcoming(scope: AccountScope, days: Int, count: Int) async throws -> [UpcomingOrder] {
         try await run { try await client.upcomingOrders(query: .init(scope: scope.query, days: days, count: count)).ok.body.json.items }.map(UpcomingOrder.init)
     }
 
     // ---------- Fetch from the banks ----------
 
-    public func startSync(_ target: SyncTarget) async throws -> [SyncRun] {
+    package func startSync(_ target: SyncTarget) async throws -> [SyncRun] {
         let body: Operations.StartSync.Input.Body.JsonPayload = switch target {
         case .all: .init()
         case let .account(id): .init(accountId: id)
@@ -194,31 +194,31 @@ public final class MBMService: Sendable {
         return try await run { try await client.startSync(body: .json(body)).ok.body.json }.map(SyncRun.init)
     }
 
-    public func syncRuns() async throws -> [SyncRun] {
+    package func syncRuns() async throws -> [SyncRun] {
         try await run { try await client.listSync().ok.body.json }.map(SyncRun.init)
     }
 
-    public func syncTan(runId: String, tan: String) async throws -> SyncRun {
+    package func syncTan(runId: String, tan: String) async throws -> SyncRun {
         try await SyncRun(run { try await client.syncTan(path: .init(id: runId), body: .json(.init(tan: tan))).ok.body.json })
     }
 
-    public func cancelSync(runId: String) async throws {
+    package func cancelSync(runId: String) async throws {
         _ = try await run { try await client.cancelSync(path: .init(id: runId)).ok }
     }
 
     // ---------- Transfers ----------
 
     /** Accounts the user can send transfers from. */
-    public func transferAccounts() async throws -> [TransferAccount] {
+    package func transferAccounts() async throws -> [TransferAccount] {
         try await run { try await client.transferAccounts().ok.body.json }.map(TransferAccount.init)
     }
 
     /** The history of all users, newest first. */
-    public func transfers(limit: Int, offset: Int = 0) async throws -> [Transfer] {
+    package func transfers(limit: Int, offset: Int = 0) async throws -> [Transfer] {
         try await run { try await client.listTransfers(query: .init(limit: limit, offset: offset)).ok.body.json }.map(Transfer.init)
     }
 
-    public func transfer(id: Int) async throws -> Transfer {
+    package func transfer(id: Int) async throws -> Transfer {
         try await Transfer(run { try await client.getTransfer(path: .init(id: id)).ok.body.json })
     }
 
@@ -226,7 +226,7 @@ public final class MBMService: Sendable {
      * Submits a transfer; the server sends it to the bank in the background. The same request ID gives the
      * same transfer, so a retry after a lost answer never sends twice.
      */
-    public func createTransfer(_ form: TransferForm, requestId: String) async throws -> Transfer {
+    package func createTransfer(_ form: TransferForm, requestId: String) async throws -> Transfer {
         guard let accountId = form.accountId, let amount = form.cents else { throw APIError.server(status: 400, code: "invalid", message: "Bitte Konto und Betrag prüfen.") }
         let r = form.recurrence
         let execution: Operations.CreateTransfer.Input.Body.JsonPayload.ExecutionPayload = switch form.execution {
@@ -251,7 +251,7 @@ public final class MBMService: Sendable {
     }
 
     /** Changes an order at the bank; from there it runs like a transfer. */
-    public func changeOrder(_ form: TransferForm, requestId: String) async throws -> Transfer {
+    package func changeOrder(_ form: TransferForm, requestId: String) async throws -> Transfer {
         guard let order = form.change, let amount = form.cents else { throw APIError.server(status: 400, code: "invalid", message: "Bitte den Betrag prüfen.") }
         let r = form.recurrence
         let execution: Operations.ChangeOrder.Input.Body.JsonPayload.ExecutionPayload = switch order.kind {
@@ -273,48 +273,48 @@ public final class MBMService: Sendable {
     }
 
     /** Deletes an order at the bank; from there it runs like a transfer. */
-    public func deleteOrder(_ order: OrderRef, pin: String, requestId: String) async throws -> Transfer {
+    package func deleteOrder(_ order: OrderRef, pin: String, requestId: String) async throws -> Transfer {
         let body = Operations.DeleteOrder.Input.Body.JsonPayload(requestId: requestId, pin: pin.isEmpty ? nil : pin)
         return try await Transfer(run { try await client.deleteOrder(path: .init(kind: order.kind == .standing ? .standing : .scheduled, id: order.orderId), body: .json(body)).ok.body.json })
     }
 
     /** The orders of all accounts as last fetched, next run first, and the accounts whose orders the user can fetch. */
-    public func orders() async throws -> (orders: [BankOrder], accounts: [OrderAccount]) {
+    package func orders() async throws -> (orders: [BankOrder], accounts: [OrderAccount]) {
         let answer = try await run { try await client.listOrders().ok.body.json }
         return (answer.orders.map(BankOrder.init), answer.accounts.map(OrderAccount.init))
     }
 
     /** Fetches only the orders of these accounts from their banks, in the background like a fetch. */
-    public func fetchOrders(accountIds: [Int]) async throws -> [SyncRun] {
+    package func fetchOrders(accountIds: [Int]) async throws -> [SyncRun] {
         try await run { try await client.fetchOrders(body: .json(.init(accountIds: accountIds))).ok.body.json }.map(SyncRun.init)
     }
 
     /** Goes on although the payee's name differs or could not be checked. */
-    public func confirmTransfer(id: Int) async throws -> Transfer {
+    package func confirmTransfer(id: Int) async throws -> Transfer {
         try await Transfer(run { try await client.confirmTransfer(path: .init(id: id)).ok.body.json })
     }
 
-    public func transferTan(id: Int, tan: String) async throws -> Transfer {
+    package func transferTan(id: Int, tan: String) async throws -> Transfer {
         try await Transfer(run { try await client.transferTan(path: .init(id: id), body: .json(.init(tan: tan))).ok.body.json })
     }
 
-    public func cancelTransfer(id: Int) async throws -> Transfer {
+    package func cancelTransfer(id: Int) async throws -> Transfer {
         try await Transfer(run { try await client.cancelTransfer(path: .init(id: id)).ok.body.json })
     }
 
     /** Saved payees and counterparties of earlier debits. */
-    public func payees() async throws -> Payees {
+    package func payees() async throws -> Payees {
         try await Payees(run { try await client.listPayees().ok.body.json })
     }
 
     /** The bank of a German bank code, from the server's directory; nil if it is not listed. */
-    public func bankName(blz: String) async throws -> String? {
+    package func bankName(blz: String) async throws -> String? {
         let hits = try await run { try await client.searchBanks(query: .init(q: blz)).ok.body.json }
         return hits.first { $0.blz == blz }.map { $0.place.isEmpty ? $0.name : "\($0.name), \($0.place)" }
     }
 
     /** The password once more, which the server asks for before a transfer after a while. */
-    public func confirmPassword(_ password: String) async throws {
+    package func confirmPassword(_ password: String) async throws {
         _ = try await run { try await client.confirmPassword(body: .json(.init(value1: .init(password: password)))).ok }
     }
 

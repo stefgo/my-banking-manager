@@ -6,11 +6,11 @@ import Foundation
 /** An account the user can send transfers from, and what its bank allows. */
 public struct TransferAccount: Identifiable, Hashable, Sendable, TransferSource {
     public let id: Int
-    public let name: String
+    package let name: String
     /** The bank checks whether the name fits the IBAN. */
-    public let payeeVerification: Bool
+    package let payeeVerification: Bool
     /** The PIN is not stored: it has to be typed for every order. */
-    public let pinRequired: Bool
+    package let pinRequired: Bool
     public let transfer: Bool
     public let instant: Bool
     public let scheduled: Bool
@@ -18,7 +18,7 @@ public struct TransferAccount: Identifiable, Hashable, Sendable, TransferSource 
     public let rules: OrderRules?
 }
 
-public enum TransferStatus: String, CaseIterable, Sendable {
+package enum TransferStatus: String, CaseIterable, Sendable {
     case submitting
     case awaitingVopConfirm = "awaiting_vop_confirm"
     case awaitingTan = "awaiting_tan"
@@ -26,7 +26,7 @@ public enum TransferStatus: String, CaseIterable, Sendable {
 }
 
 /** What the bank's check of the name gave. */
-public enum VopResult: String, CaseIterable, Sendable {
+package enum VopResult: String, CaseIterable, Sendable {
     case match
     case closeMatch = "close_match"
     case noMatch = "no_match"
@@ -36,55 +36,55 @@ public enum VopResult: String, CaseIterable, Sendable {
 
 /** A transfer, or an order that was created, changed or deleted, from sending it until it is over. */
 public struct Transfer: Identifiable, Hashable, Sendable {
-    public enum Execution: String, CaseIterable, Sendable { case now, date, standing }
-    public enum Action: String, CaseIterable, Sendable { case create, change, delete }
+    package enum Execution: String, CaseIterable, Sendable { case now, date, standing }
+    package enum Action: String, CaseIterable, Sendable { case create, change, delete }
 
     /** The check of the payee's name (Verification of Payee). */
-    public struct Vop: Hashable, Sendable {
-        public let result: Open<VopResult>
+    package struct Vop: Hashable, Sendable {
+        package let result: Open<VopResult>
         /** The name the bank knows. */
-        public let payeeName: String?
-        public let reason: String?
-        public let explanation: String
+        package let payeeName: String?
+        package let reason: String?
+        package let explanation: String
         /** The explanation carries markup. */
-        public let structured: Bool
+        package let structured: Bool
     }
 
     public let id: Int
-    public let accountId: Int
-    public let createdByName: String
+    package let accountId: Int
+    package let createdByName: String
     /** Started by the signed-in user. */
-    public let mine: Bool
-    public let payeeName: String
-    public let payeeIban: String
-    public let payeeBic: String?
-    public let amount: Int
-    public let remittance: String
-    public let endToEndId: String
-    public let instant: Bool
-    public let execution: Open<Execution>
-    public let action: Open<Action>
-    public let executionDate: String?
+    package let mine: Bool
+    package let payeeName: String
+    package let payeeIban: String
+    package let payeeBic: String?
+    package let amount: Int
+    package let remittance: String
+    package let endToEndId: String
+    package let instant: Bool
+    package let execution: Open<Execution>
+    package let action: Open<Action>
+    package let executionDate: String?
     /** nil without one, and for a rhythm only a newer server knows. */
-    public let rhythm: Recurrence?
-    public let orderId: Int?
-    public let bankOrderId: String?
+    package let rhythm: Recurrence?
+    package let orderId: Int?
+    package let bankOrderId: String?
     /** The order as it was before a change. */
-    public let previous: OrderSnapshot?
-    public let status: Open<TransferStatus>
-    public let vop: Vop?
-    public let challenge: Challenge?
-    public let bankMessage: String?
-    public let bankReference: String?
+    package let previous: OrderSnapshot?
+    package let status: Open<TransferStatus>
+    package let vop: Vop?
+    package let challenge: Challenge?
+    package let bankMessage: String?
+    package let bankReference: String?
     /** The bank has not confirmed yet that the money arrived. */
-    public let unconfirmed: Bool
-    public let transactionId: Int?
-    public let createdAt: String
-    public let finishedAt: String?
+    package let unconfirmed: Bool
+    package let transactionId: Int?
+    package let createdAt: String
+    package let finishedAt: String?
 }
 
 extension TransferStatus {
-    public var label: String {
+    package var label: String {
         switch self {
         case .submitting: "Wird gesendet"
         case .awaitingVopConfirm: "Wartet auf deine Bestätigung"
@@ -97,14 +97,14 @@ extension TransferStatus {
         }
     }
 
-    public var isRunning: Bool { self == .submitting || needsUser }
+    package var isRunning: Bool { self == .submitting || needsUser }
     /** Waits for something the user does. */
-    public var needsUser: Bool { self == .awaitingVopConfirm || self == .awaitingTan }
+    package var needsUser: Bool { self == .awaitingVopConfirm || self == .awaitingTan }
 }
 
 extension VopResult {
     /** nil: the bank did not check the name. */
-    public var title: String? {
+    package var title: String? {
         switch self {
         case .match: "Name passt"
         case .closeMatch: "Name passt fast"
@@ -116,12 +116,12 @@ extension VopResult {
     }
 
     /** The user has to tick a box before going on. */
-    public var needsSecondConfirm: Bool { self == .noMatch || self == .notApplicable || self == .pending }
+    package var needsSecondConfirm: Bool { self == .noMatch || self == .notApplicable || self == .pending }
 }
 
 extension Transfer.Vop {
     /** What the result means, in a sentence. */
-    public var text: String {
+    package var text: String {
         switch result.known {
         case .match: "Die Bank des Empfängers führt das Konto unter diesem Namen."
         case .closeMatch: payeeName.map { "Die Bank des Empfängers kennt das Konto unter „\($0)“." } ?? "Der Name weicht etwas von dem ab, den die Bank des Empfängers kennt."
@@ -134,13 +134,13 @@ extension Transfer.Vop {
         }
     }
 
-    public var title: String { result.known.map { $0.title ?? "Empfängerüberprüfung" } ?? "Empfängerüberprüfung" }
+    package var title: String { result.known.map { $0.title ?? "Empfängerüberprüfung" } ?? "Empfängerüberprüfung" }
 
     /** Also for a result this app does not know: never go on without a deliberate step. */
-    public var needsSecondConfirm: Bool { result.known?.needsSecondConfirm ?? true }
+    package var needsSecondConfirm: Bool { result.known?.needsSecondConfirm ?? true }
 
     /** The bank's explanation without the markup it may carry (<p>, <br>, <b>, <ul>, …). */
-    public var plainExplanation: String {
+    package var plainExplanation: String {
         guard structured else { return explanation.trimmed }
         return explanation
             .replacing(/<li[^>]*>/.ignoresCase(), with: "\n• ")
@@ -154,11 +154,11 @@ extension Transfer.Vop {
 }
 
 extension Transfer {
-    public var isRunning: Bool { status.known?.isRunning ?? false }
-    public var needsUser: Bool { status.known?.needsUser ?? false }
-    public var statusLabel: String { status.known?.label ?? "Unbekannter Stand" }
+    package var isRunning: Bool { status.known?.isRunning ?? false }
+    package var needsUser: Bool { status.known?.needsUser ?? false }
+    package var statusLabel: String { status.known?.label ?? "Unbekannter Stand" }
 
-    public var choice: ExecutionChoice {
+    package var choice: ExecutionChoice {
         switch execution.known {
         case .date: .date
         case .standing: .standing
@@ -166,10 +166,10 @@ extension Transfer {
         }
     }
 
-    public var executionText: String { choice.text(date: executionDate, recurrence: rhythm) }
+    package var executionText: String { choice.text(date: executionDate, recurrence: rhythm) }
 
     /** „Überweisung“, „Dauerauftrag“, „Änderung des Dauerauftrags“, … */
-    public var kindLabel: String {
+    package var kindLabel: String {
         guard execution.known != .now else { return choice.kind }
         return switch action.known {
         case .change: choice.changeKind
@@ -179,7 +179,7 @@ extension Transfer {
     }
 
     /** The heading once it is over. */
-    public var outcomeTitle: String {
+    package var outcomeTitle: String {
         switch status.known {
         case .executed:
             guard execution.known != .now else {
@@ -196,13 +196,13 @@ extension Transfer {
     }
 
     /** What the challenge says about its end: „14:35“; nil without one. */
-    public var validUntil: String? {
+    package var validUntil: String? {
         guard let until = challenge?.validUntil, until.count >= 16 else { return nil }
         return String(until.dropFirst(11).prefix(5))
     }
 
     /** The order it changed, as it was; nil unless it is a change of an order that is still there. */
-    public var changedOrder: OrderRef? {
+    package var changedOrder: OrderRef? {
         guard action.known == .change, let orderId, let previous else { return nil }
         return OrderRef(
             kind: execution.known == .standing ? .standing : .scheduled, orderId: orderId, accountId: accountId,
@@ -215,7 +215,7 @@ extension Transfer {
      * As a form again, for „Ändern und neu senden“; a change stays a change of the same order. The accounts decide what it may do; a transfer from an
      * account that sends no more starts with the first one.
      */
-    public func form(accounts: [TransferAccount], name: String? = nil, today: String = Day.today()) -> TransferForm {
+    package func form(accounts: [TransferAccount], name: String? = nil, today: String = Day.today()) -> TransferForm {
         var form = TransferForm()
         form.take(payee: name ?? payeeName, iban: payeeIban, bic: payeeBic)
         form.amount = Money.input(amount)
@@ -240,25 +240,25 @@ extension Transfer {
  * does the next one count as a new transfer.
  */
 @MainActor
-public final class TransferSender {
-    public enum Outcome: Equatable, Sendable {
+package final class TransferSender {
+    package enum Outcome: Equatable, Sendable {
         case sent(Transfer)
         /** The server wants the password again; then `send` once more. */
         case passwordRequired
     }
 
-    public private(set) var requestId = TransferSender.newId()
+    package private(set) var requestId = TransferSender.newId()
 
-    public init() {}
+    package init() {}
 
     private static func newId() -> String { UUID().uuidString.lowercased() }
 
     /** A new transfer or order, or the change of one. */
-    public func send(_ form: TransferForm, with service: MBMService) async throws -> Outcome {
+    package func send(_ form: TransferForm, with service: MBMService) async throws -> Outcome {
         try await submit { try await form.change == nil ? service.createTransfer(form, requestId: $0) : service.changeOrder(form, requestId: $0) }
     }
 
-    public func delete(_ order: OrderRef, pin: String, with service: MBMService) async throws -> Outcome {
+    package func delete(_ order: OrderRef, pin: String, with service: MBMService) async throws -> Outcome {
         try await submit { try await service.deleteOrder(order, pin: pin, requestId: $0) }
     }
 

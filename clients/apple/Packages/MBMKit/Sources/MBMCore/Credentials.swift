@@ -257,26 +257,26 @@ public final class KeychainStore: CredentialStore {
 }
 
 /** For tests and previews: keeps the credentials and the password in memory only. */
-public final class MemoryStore: CredentialStore, @unchecked Sendable {
+package final class MemoryStore: CredentialStore, @unchecked Sendable {
     private let lock = NSLock()
     private var stored: Credentials?
     private var password: String?
 
-    public init(_ credentials: Credentials? = nil, password: String? = nil) {
+    package init(_ credentials: Credentials? = nil, password: String? = nil) {
         stored = credentials
         self.password = password
     }
 
-    public func exists() -> Bool { lock.withLock { stored != nil } }
-    public func open(reason: String, withPassword: Bool) async throws -> OpenedCredentials? {
+    package func exists() -> Bool { lock.withLock { stored != nil } }
+    package func open(reason: String, withPassword: Bool) async throws -> OpenedCredentials? {
         lock.withLock { stored.map { OpenedCredentials(credentials: $0, password: withPassword ? password : nil) } }
     }
-    public func save(_ credentials: Credentials) throws { lock.withLock { stored = credentials } }
-    public func delete() throws { lock.withLock { stored = nil } }
+    package func save(_ credentials: Credentials) throws { lock.withLock { stored = credentials } }
+    package func delete() throws { lock.withLock { stored = nil } }
 
-    public func biometryAvailable() -> Bool { true }
-    public func hasPassword() -> Bool { lock.withLock { password != nil } }
-    public func loadPassword(reason: String) async throws -> String? { lock.withLock { password } }
-    public func savePassword(_ password: String) throws { lock.withLock { self.password = password } }
-    public func deletePassword() throws { lock.withLock { password = nil } }
+    package func biometryAvailable() -> Bool { true }
+    package func hasPassword() -> Bool { lock.withLock { password != nil } }
+    package func loadPassword(reason: String) async throws -> String? { lock.withLock { password } }
+    package func savePassword(_ password: String) throws { lock.withLock { self.password = password } }
+    package func deletePassword() throws { lock.withLock { password = nil } }
 }

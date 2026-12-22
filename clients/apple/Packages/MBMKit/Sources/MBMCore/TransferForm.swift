@@ -5,13 +5,13 @@
 import Foundation
 
 /** The fields an error can belong to; the raw values are the ids of the web client's fields. */
-public enum TransferField: String, Sendable, CaseIterable {
+package enum TransferField: String, Sendable, CaseIterable {
     case account = "tr-acc", target = "tr-to", name = "tr-name", iban = "tr-iban", bic = "tr-bic"
     case amount = "tr-amount", remittance = "tr-purpose", pin = "tr-pin"
     case date = "tr-date", rhythm = "tr-rhythm", first = "tr-first", last = "tr-last"
 
     /** Chosen at the check: when it runs, and the PIN. */
-    public var belongsToReview: Bool {
+    package var belongsToReview: Bool {
         switch self {
         case .pin, .date, .rhythm, .first, .last: true
         default: false
@@ -21,18 +21,18 @@ public enum TransferField: String, Sendable, CaseIterable {
 
 /** The bank's rules for orders from an account; nil where it does not offer them. */
 public struct OrderRules: Decodable, Hashable, Sendable {
-    public let scheduled: LeadTime?
-    public let standing: RhythmRules?
+    package let scheduled: LeadTime?
+    package let standing: RhythmRules?
     /** The same for changing an existing order. */
-    public let scheduledChange: LeadTime?
-    public let standingChange: StandingChangeRules?
+    package let scheduledChange: LeadTime?
+    package let standingChange: StandingChangeRules?
 }
 
 /** How a transfer is carried out, as the form offers it. */
 public enum ExecutionChoice: String, Codable, Sendable, CaseIterable {
     case now, instant, date, standing
 
-    public var label: String {
+    package var label: String {
         switch self {
         case .now: "Sofort"
         case .instant: "Echtzeit"
@@ -42,7 +42,7 @@ public enum ExecutionChoice: String, Codable, Sendable, CaseIterable {
     }
 
     /** When it runs, in words. */
-    public func text(date: String?, recurrence: Recurrence?) -> String {
+    package func text(date: String?, recurrence: Recurrence?) -> String {
         switch self {
         case .now: "am nächsten Bankarbeitstag"
         case .instant: "sofort, in Sekunden beim Empfänger"
@@ -56,7 +56,7 @@ public enum ExecutionChoice: String, Codable, Sendable, CaseIterable {
     var ofKind: String { self == .date ? "der Terminüberweisung" : "des Dauerauftrags" }
 
     /** What it is called: „Überweisung“, „Dauerauftrag“ … */
-    public var kind: String {
+    package var kind: String {
         switch self {
         case .now: "Überweisung"
         case .instant: "Echtzeitüberweisung"
@@ -77,7 +77,7 @@ public protocol TransferSource {
 
 extension TransferSource {
     /** The choices the account offers; a new order needs the bank's rules. */
-    public var choices: [ExecutionChoice] {
+    package var choices: [ExecutionChoice] {
         var out: [ExecutionChoice] = []
         if transfer { out.append(.now) }
         if instant { out.append(.instant) }
@@ -88,44 +88,44 @@ extension TransferSource {
 }
 
 public struct TransferForm: Equatable, Sendable {
-    public var accountId: Int?
+    package var accountId: Int?
     /** A rebooking: the own account to send to. nil: a transfer to anyone. */
-    public var toAccountId: Int?
-    public var payeeName = ""
-    public var payeeIban = ""
+    package var toAccountId: Int?
+    package var payeeName = ""
+    package var payeeIban = ""
     /** Only sent for SEPA countries outside the EEA. */
-    public var payeeBic = ""
+    package var payeeBic = ""
     public var amount = ""
     public var remittance = Array(repeating: "", count: Sepa.lines)
-    public var pin = ""
-    public var execution = ExecutionChoice.now
+    package var pin = ""
+    package var execution = ExecutionChoice.now
     /** `date`: the day; "" while none is chosen. */
-    public var date = ""
-    public var recurrence = Recurrence(unit: .month, every: 1, executionDay: 1, firstDate: "", lastDate: nil)
+    package var date = ""
+    package var recurrence = Recurrence(unit: .month, every: 1, executionDay: 1, firstDate: "", lastDate: nil)
     /** The order this changes; nil: a new transfer or order. */
-    public var change: OrderRef?
+    package var change: OrderRef?
 
     public init() {}
 
-    public var isRebooking: Bool { toAccountId != nil }
-    public var cents: Int? { Money.parse(amount) }
+    package var isRebooking: Bool { toAccountId != nil }
+    package var cents: Int? { Money.parse(amount) }
 
     /** The BIC the transfer carries: only where the form offers it, and only if one is entered. */
-    public var bicToSend: String? {
+    package var bicToSend: String? {
         let bic = payeeBic.trimmed.uppercased()
         return !bic.isEmpty && Iban.needsBic(payeeIban) ? bic : nil
     }
 
     /** What it is called at the check. */
-    public var kindLabel: String { change != nil ? execution.changeKind : isRebooking && execution == .now ? "Umbuchung" : execution.kind }
+    package var kindLabel: String { change != nil ? execution.changeKind : isRebooking && execution == .now ? "Umbuchung" : execution.kind }
 
     /** When it runs, in words. */
-    public var executionText: String { execution.text(date: date.isEmpty ? nil : date, recurrence: recurrence) }
+    package var executionText: String { execution.text(date: date.isEmpty ? nil : date, recurrence: recurrence) }
 
     // ---------- Checks ----------
 
     /** The errors by field; empty when it can be sent. */
-    public func problems(pinRequired: Bool, rules: OrderRules?, today: String = Day.today()) -> [TransferField: String] {
+    package func problems(pinRequired: Bool, rules: OrderRules?, today: String = Day.today()) -> [TransferField: String] {
         var out: [TransferField: String] = [:]
         if accountId == nil { out[.account] = "Bitte ein Konto wählen." }
 
@@ -166,11 +166,11 @@ public struct TransferForm: Equatable, Sendable {
     }
 
     /** The bank's rules that count here: those for changes, or those for new orders. */
-    public func scheduledRules(_ rules: OrderRules?) -> LeadTime? { change != nil ? rules?.scheduledChange : rules?.scheduled }
-    public func standingRules(_ rules: OrderRules?) -> RhythmRules? { change != nil ? rules?.standingChange?.rhythm : rules?.standing }
+    package func scheduledRules(_ rules: OrderRules?) -> LeadTime? { change != nil ? rules?.scheduledChange : rules?.scheduled }
+    package func standingRules(_ rules: OrderRules?) -> RhythmRules? { change != nil ? rules?.standingChange?.rhythm : rules?.standing }
 
     /** Texts as they go to the check: trimmed, the IBAN in groups. */
-    public mutating func tidy() {
+    package mutating func tidy() {
         payeeName = payeeName.trimmed
         payeeIban = formatIban(Iban.clean(payeeIban))
         payeeBic = payeeBic.trimmed.uppercased()
@@ -206,7 +206,7 @@ public struct TransferForm: Equatable, Sendable {
     }
 
     /** Another rhythm or day. The first run of a new order follows; a change keeps its own unless asked to. */
-    public mutating func choose(unit: Recurrence.Unit, every: Int, executionDay: Int, rules: RhythmRules?, today: String = Day.today()) {
+    package mutating func choose(unit: Recurrence.Unit, every: Int, executionDay: Int, rules: RhythmRules?, today: String = Day.today()) {
         let days = OrderDates.days(unit, rules, keep: change != nil && unit == recurrence.unit ? executionDay : nil)
         let keep = unit == recurrence.unit && days.contains { $0.value == executionDay }
         recurrence.unit = unit
@@ -225,14 +225,14 @@ public struct TransferForm: Equatable, Sendable {
      * A rebooking to an own account: its IBAN, its holder as the bank reports it, else the name last used
      * for that IBAN, else none, to be entered.
      */
-    public mutating func rebook(to id: Int, iban: String, owner: String?, payees: [(name: String, iban: String)]) {
+    package mutating func rebook(to id: Int, iban: String, owner: String?, payees: [(name: String, iban: String)]) {
         toAccountId = id
         let clean = Iban.clean(iban)
         take(payee: owner ?? payees.first { Iban.clean($0.iban) == clean }?.name ?? "", iban: clean, bic: nil)
     }
 
     /** Back to a transfer to anyone: a payee taken from an own account goes. */
-    public mutating func sendToAnyone() {
+    package mutating func sendToAnyone() {
         guard isRebooking else { return }
         toAccountId = nil
         take(payee: "", iban: "", bic: nil)

@@ -1,7 +1,6 @@
 import MBMCore
 import MBMDesign
 import SwiftUI
-import VisionKit
 
 /**
  * First start: pair with the QR code of the web client, type address and token, or sign in. A scanned
@@ -9,6 +8,7 @@ import VisionKit
  */
 struct PairingView: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.qrScanner) private var scanner
     @State private var scanning = false
     /** What the scanner brought back; handled once its sheet is gone, so an alert can show. */
     @State private var scan: ScanOutcome?
@@ -33,7 +33,7 @@ struct PairingView: View {
             }
             .pageBackground()
             .sheet(isPresented: $scanning, onDismiss: scanned) {
-                QRScannerView { outcome in
+                scanner?.view { outcome in
                     scan = outcome
                     scanning = false
                 }
@@ -42,6 +42,8 @@ struct PairingView: View {
             .errorAlert($error)
         }
     }
+
+    private var canScan: Bool { scanner?.isSupported ?? false }
 
     private var start: some View {
         Group {
@@ -58,8 +60,8 @@ struct PairingView: View {
                 }
                 .buttonStyle(.glassProminent)
                 .controlSize(.large)
-                .disabled(!DataScannerViewController.isSupported || busy)
-                if !DataScannerViewController.isSupported {
+                .disabled(!canScan || busy)
+                if !canScan {
                     Text("Auf diesem Gerät gibt es keinen Scanner. Gib Adresse und Token von Hand ein.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -147,16 +149,16 @@ struct ManualPairingView: View {
         PageForm {
             Section {
                 TextField("https://mbm.example.de", text: $server)
-                    .keyboardType(.URL)
+                    .keyboard(.url)
                     .textContentType(.URL)
-                    .textInputAutocapitalization(.never)
+                    .capitalization(.never)
                     .autocorrectionDisabled()
             } header: {
                 Text("Server-Adresse")
             }
             Section {
                 SecureField("Geräte-Token", text: $token)
-                    .textInputAutocapitalization(.never)
+                    .capitalization(.never)
                     .autocorrectionDisabled()
             } header: {
                 Text("Geräte-Token")
@@ -207,21 +209,21 @@ struct SignInView: View {
         PageForm {
             Section("Server-Adresse") {
                 TextField("https://mbm.example.de", text: $server)
-                    .keyboardType(.URL)
+                    .keyboard(.url)
                     .textContentType(.URL)
-                    .textInputAutocapitalization(.never)
+                    .capitalization(.never)
                     .autocorrectionDisabled()
             }
             Section {
                 TextField("Name", text: $name)
                     .textContentType(.username)
-                    .textInputAutocapitalization(.never)
+                    .capitalization(.never)
                     .autocorrectionDisabled()
                 SecureField("Passwort", text: $password)
                     .textContentType(.password)
                 if needsCode {
                     TextField("Code aus der Authenticator-App", text: $code)
-                        .keyboardType(.numberPad)
+                        .keyboard(.digits)
                         .textContentType(.oneTimeCode)
                 }
                 if session.biometryAvailable {
@@ -261,83 +263,6 @@ struct SignInView: View {
             if outcome == .codeRequired { needsCode = true }
         } catch {
             self.error = error.localizedDescription
-        }
-    }
-}
-
-enum ScanOutcome: Equatable {
-    case code(String)
-    case failed(String)
-}
-
-/**
- * The camera, looking for a QR code (VisionKit); the first one ends the scan. Scanning starts once the
- * scanner is on screen; if it cannot start, the scan ends with the reason.
- */
-struct QRScannerView: UIViewControllerRepresentable {
-    let done: (ScanOutcome) -> Void
-
-    func makeUIViewController(context: Context) -> ScannerHost {
-        ScannerHost(done: done)
-    }
-
-    func updateUIViewController(_ controller: ScannerHost, context: Context) {}
-
-    final class ScannerHost: UIViewController, DataScannerViewControllerDelegate {
-        private let done: (ScanOutcome) -> Void
-        private let scanner = DataScannerViewController(
-            recognizedDataTypes: [.barcode(symbologies: [.qr])],
-            qualityLevel: .balanced,
-            isHighlightingEnabled: true
-        )
-        private var finished = false
-
-        init(done: @escaping (ScanOutcome) -> Void) {
-            self.done = done
-            super.init(nibName: nil, bundle: nil)
-        }
-
-        @available(*, unavailable)
-        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-        override func viewDidLoad() {
-            super.viewDidLoad()
-            scanner.delegate = self
-            addChild(scanner)
-            scanner.view.frame = view.bounds
-            scanner.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            view.addSubview(scanner.view)
-            scanner.didMove(toParent: self)
-        }
-
-        override func viewDidAppear(_ animated: Bool) {
-            super.viewDidAppear(animated)
-            guard !finished, !scanner.isScanning else { return }
-            guard DataScannerViewController.isAvailable else {
-                finish(.failed("MBM hat keinen Zugriff auf die Kamera. Erlaube ihn in den Einstellungen unter Apps → MBM, oder gib Adresse und Token von Hand ein."))
-                return
-            }
-            do {
-                try scanner.startScanning()
-            } catch {
-                finish(.failed("Die Kamera ließ sich nicht starten. Gib Adresse und Token von Hand ein."))
-            }
-        }
-
-        func dataScanner(_ scanner: DataScannerViewController, didAdd items: [RecognizedItem], allItems: [RecognizedItem]) {
-            for item in items {
-                if case let .barcode(code) = item, let text = code.payloadStringValue {
-                    finish(.code(text))
-                    return
-                }
-            }
-        }
-
-        private func finish(_ outcome: ScanOutcome) {
-            guard !finished else { return }
-            finished = true
-            scanner.stopScanning()
-            done(outcome)
         }
     }
 }

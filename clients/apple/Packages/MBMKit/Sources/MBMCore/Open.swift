@@ -4,10 +4,10 @@
  */
 public struct Open<Known: RawRepresentable & Hashable & Sendable>: Hashable, Sendable where Known.RawValue == String {
     /** The text the server sent. */
-    public let text: String
+    package let text: String
 
-    public init(text: String) { self.text = text }
-    public init(_ known: Known) { text = known.rawValue }
+    package init(text: String) { self.text = text }
+    package init(_ known: Known) { text = known.rawValue }
 
     /** The value, if this app knows it; nil for one the server added later. */
     public var known: Known? { Known(rawValue: text) }

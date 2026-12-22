@@ -142,8 +142,8 @@ struct TransferRunView: View {
                 HStack {
                     TextField("TAN", text: $tan)
                         .textContentType(.oneTimeCode)
-                        .keyboardType(.asciiCapable)
-                        .textInputAutocapitalization(.never)
+                        .keyboard(.plain)
+                        .capitalization(.never)
                         .autocorrectionDisabled()
                     Button("Freigeben") {
                         let entered = tan.trimmingCharacters(in: .whitespaces)

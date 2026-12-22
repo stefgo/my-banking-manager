@@ -5,38 +5,38 @@ import Foundation
 import Observation
 
 /** A group with its own accounts, as the list of accounts shows it; without a group, the accounts that have none. */
-public struct AccountSection {
-    public let group: AccountGroup?
+package struct AccountSection {
+    package let group: AccountGroup?
     /** Names from the top group down to this one. */
-    public let path: [String]
-    public let accounts: [Account]
+    package let path: [String]
+    package let accounts: [Account]
 }
 
 @MainActor
 @Observable
 public final class BankData {
-    public private(set) var accounts: [Account] = []
-    public private(set) var groups: [AccountGroup] = []
-    public private(set) var categories: [Category] = []
+    package private(set) var accounts: [Account] = []
+    package private(set) var groups: [AccountGroup] = []
+    package private(set) var categories: [Category] = []
     /** The category "Ohne Kategorie" sits below; nil at the top level. */
-    public private(set) var uncategorizedParentId: Int?
-    public private(set) var uncategorizedCount = 0
-    public private(set) var unread: [Int: Int] = [:]
+    package private(set) var uncategorizedParentId: Int?
+    package private(set) var uncategorizedCount = 0
+    package private(set) var unread: [Int: Int] = [:]
     public private(set) var unreadTotal = 0
     public private(set) var profile: Profile?
     public private(set) var syncRuns: [SyncRun] = []
     /** The accounts the user can send transfers from. */
     public private(set) var transferAccounts: [TransferAccount] = []
     /** The history of transfers of all users, newest first: as many as `showMoreTransfers` asked for. */
-    public private(set) var transfers: [Transfer] = []
-    public private(set) var hasMoreTransfers = false
+    package private(set) var transfers: [Transfer] = []
+    package private(set) var hasMoreTransfers = false
     /** Standing orders and scheduled transfers as last fetched, next run first, ended ones last. */
     public private(set) var orders: [BankOrder] = []
     /** The bank accounts whose orders the user can fetch, and what may be written there. */
-    public private(set) var orderAccounts: [OrderAccount] = []
+    package private(set) var orderAccounts: [OrderAccount] = []
     /** Counts up whenever bookings may have changed; lists of bookings load again then. */
-    public private(set) var revision = 0
-    public private(set) var loaded = false
+    package private(set) var revision = 0
+    package private(set) var loaded = false
 
     @ObservationIgnored private var transferCount = BankData.firstTransfers
     static let firstTransfers = 20
@@ -45,12 +45,12 @@ public final class BankData {
     @ObservationIgnored var service: MBMService?
     @ObservationIgnored var onError: ((Error) -> Void)?
 
-    public init() {}
+    package init() {}
 
     // ---------- Loading ----------
 
     /** Pull to refresh: everything again. */
-    public func refresh() async {
+    package func refresh() async {
         await reloadAll()
     }
 
@@ -114,17 +114,17 @@ public final class BankData {
         transfers = Array(all.prefix(transferCount))
     }
 
-    public func refreshTransfers() async {
+    package func refreshTransfers() async {
         await reload([.transfers])
     }
 
-    public func showMoreTransfers() async {
+    package func showMoreTransfers() async {
         transferCount += Self.moreTransfers
         await reload([.transfers])
     }
 
     /** Takes over the state of one transfer, as an answer of the server brought it. */
-    public func update(_ transfer: Transfer) {
+    package func update(_ transfer: Transfer) {
         if let at = transfers.firstIndex(where: { $0.id == transfer.id }) {
             transfers[at] = transfer
         } else {
@@ -133,7 +133,7 @@ public final class BankData {
     }
 
     /** Shows the appearance at once and keeps it in the profile; back to the former one if the server refuses. */
-    public func setTheme(_ theme: Theme) async throws {
+    package func setTheme(_ theme: Theme) async throws {
         guard let service, let before = profile?.settings.theme, before.known != theme else { return }
         profile?.settings.theme = Open(theme)
         do {
@@ -145,7 +145,7 @@ public final class BankData {
     }
 
     /** Lists closed accounts or hides them, at once and in the profile; back if the server refuses. */
-    public func setShowClosedAccounts(_ show: Bool) async throws {
+    package func setShowClosedAccounts(_ show: Bool) async throws {
         guard let service, let before = profile?.settings.showClosedAccounts, before != show else { return }
         profile?.settings.showClosedAccounts = show
         do {
@@ -158,7 +158,7 @@ public final class BankData {
 
     /** Starts a fetch and shows it at once: the server's first `sync` event comes only later. */
     @discardableResult
-    public func startSync(_ target: SyncTarget) async throws -> [SyncRun] {
+    package func startSync(_ target: SyncTarget) async throws -> [SyncRun] {
         guard let service else { return [] }
         let started = try await service.startSync(target)
         addRuns(started)
@@ -169,7 +169,7 @@ public final class BankData {
      * Fetches the orders of all accounts shown. They are named one by one: „alle“ would leave out the bank
      * accesses that take no part in „Alle abrufen“.
      */
-    public func fetchOrders(accountIds: [Int]? = nil) async throws {
+    package func fetchOrders(accountIds: [Int]? = nil) async throws {
         guard let service else { return }
         addRuns(try await service.fetchOrders(accountIds: accountIds ?? orderAccounts.map(\.accountId)))
     }
@@ -204,18 +204,18 @@ public final class BankData {
 
     // ---------- Reading ----------
 
-    public func account(_ id: Int) -> Account? { accounts.first { $0.id == id } }
-    public func group(_ id: Int) -> AccountGroup? { groups.first { $0.id == id } }
-    public func category(_ id: Int?) -> Category? { id.flatMap { id in categories.first { $0.id == id } } }
+    package func account(_ id: Int) -> Account? { accounts.first { $0.id == id } }
+    package func group(_ id: Int) -> AccountGroup? { groups.first { $0.id == id } }
+    package func category(_ id: Int?) -> Category? { id.flatMap { id in categories.first { $0.id == id } } }
 
     /** Setting of the profile: closed accounts, and groups with nothing but closed accounts, are listed. */
-    public var showClosedAccounts: Bool { profile?.settings.showClosedAccounts ?? false }
+    package var showClosedAccounts: Bool { profile?.settings.showClosedAccounts ?? false }
 
     /**
      The list of accounts: all groups in tree order, each with its path and its own accounts, then the
      accounts without a group. Closed ones only if the profile says so.
      */
-    public func accountSections() -> [AccountSection] {
+    package func accountSections() -> [AccountSection] {
         let (groups, accounts) = showClosedAccounts ? (groups, accounts) : AccountTree.withoutClosed(groups: groups, accounts: accounts)
         func own(_ group: Int?) -> [Account] {
             accounts.filter { $0.groupId == group }.sorted { $0.position < $1.position }
@@ -235,26 +235,26 @@ public final class BankData {
     }
 
     /** The accounts of a scope, those of subgroups included (web client: accountsInScope). */
-    public func accounts(in scope: AccountScope) -> [Account] {
+    package func accounts(in scope: AccountScope) -> [Account] {
         AccountTree.accounts(in: scope, groups: groups, accounts: accounts)
     }
 
     /** Name of a scope: "Alle Konten", one or two names, or the first and how many more. */
-    public func name(of scope: AccountScope) -> String {
+    package func name(of scope: AccountScope) -> String {
         AccountTree.name(of: scope, groups: groups, accounts: accounts)
     }
 
     /** Sum of the balances; a closed account counts 0 (web client: sumBalance). */
-    public func balance(of scope: AccountScope) -> Int {
+    package func balance(of scope: AccountScope) -> Int {
         AccountTree.sumBalance(accounts(in: scope))
     }
 
-    public func unreadCount(in scope: AccountScope) -> Int {
+    package func unreadCount(in scope: AccountScope) -> Int {
         accounts(in: scope).reduce(0) { $0 + (unread[$1.id] ?? 0) }
     }
 
     /** Categories in tree order, each with its depth, for a picker. */
-    public func categoryTree() -> [(category: Category, depth: Int)] {
+    package func categoryTree() -> [(category: Category, depth: Int)] {
         var out: [(Category, Int)] = []
         func add(_ parent: Int?, _ depth: Int) {
             for c in categories.filter({ $0.parentId == parent }).sorted(by: { $0.position < $1.position }) {
@@ -267,7 +267,7 @@ public final class BankData {
     }
 
     /** Sum of a category with its subcategories; nil stands for the bookings without a category. */
-    public func total(ofCategory id: Int?, in sums: [CategorySum]) -> Int {
+    package func total(ofCategory id: Int?, in sums: [CategorySum]) -> Int {
         let parents = Dictionary(uniqueKeysWithValues: categories.map { ($0.id, $0.parentId) })
         return Self.total(ofCategory: id, sums: sums.map { ($0.categoryId, $0.amount) }, parents: parents, uncategorizedParentId: uncategorizedParentId)
     }
@@ -288,7 +288,7 @@ public final class BankData {
     }
 
     /** The colour of a category: its own, else the nearest ancestor's (subcategories have none). */
-    public func colorKey(ofCategory id: Int?) -> String? {
+    package func colorKey(ofCategory id: Int?) -> String? {
         var current = category(id)
         while let c = current {
             if let color = c.color { return color }
@@ -297,7 +297,7 @@ public final class BankData {
         return nil
     }
 
-    public func transfer(_ id: Int) -> Transfer? { transfers.first { $0.id == id } }
+    package func transfer(_ id: Int) -> Transfer? { transfers.first { $0.id == id } }
 
     /** An own transfer that is still on its way; after an interruption the app shows it again. */
     public var runningTransfer: Transfer? { transfers.first { $0.mine && $0.isRunning } }
@@ -305,9 +305,9 @@ public final class BankData {
     /** An own transfer waits for the confirmation or the approval. */
     public var transferWaits: Bool { transfers.contains { $0.mine && $0.needsUser } }
 
-    public func order(_ id: String) -> BankOrder? { orders.first { $0.id == id } }
-    public func orderAccount(_ accountId: Int) -> OrderAccount? { orderAccounts.first { $0.accountId == accountId } }
-    public var fetchingOrders: Bool { syncRuns.contains { $0.isActive && $0.ordersOnly } }
+    package func order(_ id: String) -> BankOrder? { orders.first { $0.id == id } }
+    package func orderAccount(_ accountId: Int) -> OrderAccount? { orderAccounts.first { $0.accountId == accountId } }
+    package var fetchingOrders: Bool { syncRuns.contains { $0.isActive && $0.ordersOnly } }
 
     public var runningSync: Bool { syncRuns.contains(where: \.isActive) }
 
@@ -315,7 +315,7 @@ public final class BankData {
      A fetch at the bank of this account runs or waits for the approval. Any account of that access
      counts: the server runs one fetch per login and would not start another for this one.
      */
-    public func isFetching(_ account: Account) -> Bool {
+    package func isFetching(_ account: Account) -> Bool {
         syncRuns.contains { $0.isActive && $0.connectionId == account.connectionId }
     }
 }

@@ -29,10 +29,20 @@ struct LayerTests {
         ("MBMAPI", interface.union(["MBMCore", "MBMDesign", "MBMFeatures"])),
         ("MBMCore", interface.union(["MBMDesign", "MBMFeatures"])),
         ("MBMDesign", generated.union(["MBMFeatures"])),
+        // The views ask for the platform in Platform.swift alone
+        ("MBMFeatures", generated.union(["UIKit", "AppKit", "VisionKit"])),
     ])
     func layer(_ name: String, mayNotImport forbidden: Set<String>) throws {
         let found = try Self.imports(in: Self.package.appending(path: "Sources/\(name)")).filter { forbidden.contains($0.key) }
         #expect(found.isEmpty, "\(name) importiert \(found)")
+    }
+
+    /** The screens ask for the platform in one file, so that they stay the same for all apps. */
+    @Test func screensAskForThePlatformInOnePlace() throws {
+        let folder = Self.package.appending(path: "Sources/MBMFeatures")
+        let files = try #require(FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)).compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        let asking = try files.filter { try String(contentsOf: $0, encoding: .utf8).contains(/#(?:if|elseif)\s+!?(?:os|canImport)\(/) }.map(\.lastPathComponent)
+        #expect(asking == ["Platform.swift"])
     }
 
     @Test func appsKnowNoGeneratedTypes() throws {

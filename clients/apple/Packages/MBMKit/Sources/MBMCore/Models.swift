@@ -3,129 +3,129 @@
 
 import Foundation
 
-public struct Account: Identifiable, Hashable, Sendable {
-    public let id: Int
+package struct Account: Identifiable, Hashable, Sendable {
+    package let id: Int
     /** nil: an offline account. */
-    public let connectionId: Int?
-    public let name: String
+    package let connectionId: Int?
+    package let name: String
     /** Key of shared/src/symbols.ts, also one this app does not know. */
-    public let icon: String
-    public let color: String
-    public let groupId: Int?
-    public let position: Int
-    public let closedOn: String?
-    public let iban: String?
+    package let icon: String
+    package let color: String
+    package let groupId: Int?
+    package let position: Int
+    package let closedOn: String?
+    package let iban: String?
     /** The holder as the bank reports it. */
-    public let owner: String?
-    public let currency: String
-    public let balance: Int
-    public let fetchedAt: String?
-    public let infoDates: [InfoDate]
+    package let owner: String?
+    package let currency: String
+    package let balance: Int
+    package let fetchedAt: String?
+    package let infoDates: [InfoDate]
 
-    public var isOffline: Bool { connectionId == nil }
-    public var isClosed: Bool { closedOn != nil }
+    package var isOffline: Bool { connectionId == nil }
+    package var isClosed: Bool { closedOn != nil }
     /** Belongs to a bank access and is open: the bank can be asked for it. */
-    public var canFetch: Bool { !isOffline && !isClosed }
+    package var canFetch: Bool { !isOffline && !isClosed }
 }
 
-public struct AccountGroup: Identifiable, Hashable, Sendable {
-    public let id: Int
-    public let parentId: Int?
-    public let name: String
-    public let icon: String
-    public let color: String
-    public let position: Int
-    public let infoDates: [InfoDate]
+package struct AccountGroup: Identifiable, Hashable, Sendable {
+    package let id: Int
+    package let parentId: Int?
+    package let name: String
+    package let icon: String
+    package let color: String
+    package let position: Int
+    package let infoDates: [InfoDate]
 }
 
-public struct Category: Identifiable, Hashable, Sendable {
-    public let id: Int
-    public let parentId: Int?
-    public let name: String
-    public let icon: String
+package struct Category: Identifiable, Hashable, Sendable {
+    package let id: Int
+    package let parentId: Int?
+    package let name: String
+    package let icon: String
     /** nil: the colour of the category above. */
-    public let color: String?
-    public let position: Int
+    package let color: String?
+    package let position: Int
 }
 
-public struct CategoryList: Equatable, Sendable {
-    public let items: [Category]
+package struct CategoryList: Equatable, Sendable {
+    package let items: [Category]
     /** Number of bookings without a category. */
-    public let uncategorized: Int
+    package let uncategorized: Int
     /** The category "Ohne Kategorie" sits below; nil at the top level. */
-    public let uncategorizedParentId: Int?
+    package let uncategorizedParentId: Int?
 }
 
-public struct Transaction: Identifiable, Hashable, Sendable {
-    public enum Status: String, CaseIterable, Sendable { case booked, pending }
+package struct Transaction: Identifiable, Hashable, Sendable {
+    package enum Status: String, CaseIterable, Sendable { case booked, pending }
 
     /** Amount and day as the bank gave them, where the user changed them. */
-    public struct Original: Hashable, Sendable {
-        public let amount: Int
-        public let bookingDate: String
+    package struct Original: Hashable, Sendable {
+        package let amount: Int
+        package let bookingDate: String
     }
 
-    public let id: Int
-    public let accountId: Int
-    public let bookingDate: String
-    public let valueDate: String?
-    public let amount: Int
-    public let counterpartyName: String
-    public let ultimateParty: String
-    public let counterpartyIban: String?
-    public let counterpartyBic: String
-    public let counterpartyAccount: String
-    public let remittance: String
-    public let bookingText: String
-    public let reference: String
-    public let customerReference: String
-    public let bankReference: String
-    public let mandateId: String
-    public let creditorId: String
-    public let returnReason: String
-    public let status: Open<Status>
-    public let categoryId: Int?
-    public var unread: Bool
+    package let id: Int
+    package let accountId: Int
+    package let bookingDate: String
+    package let valueDate: String?
+    package let amount: Int
+    package let counterpartyName: String
+    package let ultimateParty: String
+    package let counterpartyIban: String?
+    package let counterpartyBic: String
+    package let counterpartyAccount: String
+    package let remittance: String
+    package let bookingText: String
+    package let reference: String
+    package let customerReference: String
+    package let bankReference: String
+    package let mandateId: String
+    package let creditorId: String
+    package let returnReason: String
+    package let status: Open<Status>
+    package let categoryId: Int?
+    package var unread: Bool
     /** The own texts of the user or a rule; nil without one. */
-    public let ownParty: String?
-    public let ownPurpose: String?
-    public let original: Original?
+    package let ownParty: String?
+    package let ownPurpose: String?
+    package let original: Original?
 
     /**
      * Who the booking is with, as the lists show it (web client: `shownParty`): the own text, else
      * the ultimate party (the shop of a card payment), else the counterparty.
      */
-    public var shownParty: String { ownParty ?? (ultimateParty.isEmpty ? counterpartyName : ultimateParty) }
+    package var shownParty: String { ownParty ?? (ultimateParty.isEmpty ? counterpartyName : ultimateParty) }
 
     /** The purpose to show: the own text, else the bank's. */
-    public var shownPurpose: String { ownPurpose ?? remittance }
+    package var shownPurpose: String { ownPurpose ?? remittance }
 
-    public var isPending: Bool { status.known == .pending }
+    package var isPending: Bool { status.known == .pending }
 }
 
-public struct TransactionPage: Equatable, Sendable {
-    public let items: [Transaction]
+package struct TransactionPage: Equatable, Sendable {
+    package let items: [Transaction]
     /** Sum of all bookings found, also of those not listed. */
-    public let total: Int
-    public let count: Int
+    package let total: Int
+    package let count: Int
     /** Only the newest are listed. */
-    public let truncated: Bool
+    package let truncated: Bool
 }
 
-public struct UnreadCounts: Equatable, Sendable {
+package struct UnreadCounts: Equatable, Sendable {
     /** By account. */
-    public let accounts: [Int: Int]
-    public let total: Int
+    package let accounts: [Int: Int]
+    package let total: Int
 }
 
 /** What the bank asks for: an approval in its app, or a TAN to type. */
-public struct Challenge: Hashable, Sendable {
+package struct Challenge: Hashable, Sendable {
     /** Approved in the app of the bank; nothing to type. */
-    public let decoupled: Bool
-    public let text: String
-    public let medium: String
-    public let validUntil: String
-    public let methodName: String
+    package let decoupled: Bool
+    package let text: String
+    package let medium: String
+    package let validUntil: String
+    package let methodName: String
 }
 
 /** A fetch from a bank. */
@@ -133,49 +133,49 @@ public struct SyncRun: Identifiable, Hashable, Sendable {
     public enum Status: String, CaseIterable, Sendable { case running, approval, done, error }
 
     public let id: String
-    public let connectionId: Int
-    public let connectionName: String
-    public let status: Open<Status>
-    public let challenge: Challenge?
-    public let newTransactions: Int
-    public let ordersOnly: Bool
-    public let ordersMessage: String?
+    package let connectionId: Int
+    package let connectionName: String
+    package let status: Open<Status>
+    package let challenge: Challenge?
+    package let newTransactions: Int
+    package let ordersOnly: Bool
+    package let ordersMessage: String?
     /** Code of the error; nil without one. */
-    public let error: String?
-    public let message: String?
+    package let error: String?
+    package let message: String?
 
     /** Waits for the user: an approval in the TAN app or a TAN to type. */
     public var needsAttention: Bool { status.known == .approval }
-    public var isActive: Bool { status.known == .running || status.known == .approval }
+    package var isActive: Bool { status.known == .running || status.known == .approval }
 
     /** Why the run failed, as text; nil while it runs, when it succeeded and when the user cancelled it. */
-    public var failure: String? {
+    package var failure: String? {
         guard status.known == .error, error != "cancelled" else { return nil }
         return message ?? "Der Abruf ist fehlgeschlagen."
     }
 }
 
 /** The signed-in user, and the state of this session. */
-public struct Me: Equatable, Sendable {
-    public let name: String
-    public let sessionLocked: Bool
+package struct Me: Equatable, Sendable {
+    package let name: String
+    package let sessionLocked: Bool
     /** Minutes without input after which the session locks; 0: never. */
-    public let sessionIdleMinutes: Int
+    package let sessionIdleMinutes: Int
 }
 
-public struct ServerStatus: Equatable, Sendable {
-    public enum State: String, CaseIterable, Sendable { case setup, locked, ready }
+package struct ServerStatus: Equatable, Sendable {
+    package enum State: String, CaseIterable, Sendable { case setup, locked, ready }
 
     /** The levels of the app API the server serves (AppAPI). */
-    public struct Level: Equatable, Sendable {
-        public let level: Int
-        public let min: Int
+    package struct Level: Equatable, Sendable {
+        package let level: Int
+        package let min: Int
     }
 
-    public let state: Open<State>
-    public let version: String
+    package let state: Open<State>
+    package let version: String
     /** nil: a server from before the levels. */
-    public let appApi: Level?
+    package let appApi: Level?
 }
 
 /** Which devices a setting of the profile counts for (shared/src/schemas/profile.ts, ClientKind). */
@@ -186,56 +186,56 @@ public enum Theme: String, CaseIterable, Sendable { case system, dark, light }
 
 public struct ProfileSettings: Equatable, Sendable {
     public var theme: Open<Theme>
-    public let hideAmountsOnStart: Bool
-    public var showClosedAccounts: Bool
+    package let hideAmountsOnStart: Bool
+    package var showClosedAccounts: Bool
 }
 
 public struct Profile: Equatable, Sendable {
     public var settings: ProfileSettings
     /** The cards of the overview this app knows, in their order. */
-    public let cards: [OverviewCard]
+    package let cards: [OverviewCard]
 }
 
 /** The balance at the end of a day. */
-public struct SeriesPoint: Hashable, Sendable {
-    public let date: String
-    public let balance: Int
+package struct SeriesPoint: Hashable, Sendable {
+    package let date: String
+    package let balance: Int
 }
 
-public struct Cashflow: Equatable, Sendable {
-    public let income: Int
-    public let expenses: Int
+package struct Cashflow: Equatable, Sendable {
+    package let income: Int
+    package let expenses: Int
 }
 
-public struct CategorySum: Hashable, Sendable {
+package struct CategorySum: Hashable, Sendable {
     /** nil: the bookings without a category. */
-    public let categoryId: Int?
-    public let amount: Int
+    package let categoryId: Int?
+    package let amount: Int
 }
 
 /** A run of a standing order or a scheduled transfer that is to come. */
-public struct UpcomingOrder: Hashable, Sendable {
-    public let date: String
-    public let accountId: Int
-    public let payeeName: String
-    public let remittance: String
-    public let amount: Int
+package struct UpcomingOrder: Hashable, Sendable {
+    package let date: String
+    package let accountId: Int
+    package let payeeName: String
+    package let remittance: String
+    package let amount: Int
 }
 
-public struct Payee: Hashable, Sendable {
-    public let name: String
-    public let iban: String
-    public let bic: String?
+package struct Payee: Hashable, Sendable {
+    package let name: String
+    package let iban: String
+    package let bic: String?
 }
 
-public struct Payees: Equatable, Sendable {
+package struct Payees: Equatable, Sendable {
     /** Saved ones: payees of earlier transfers. */
-    public let payees: [Payee]
+    package let payees: [Payee]
     /** Counterparties of earlier debits. */
-    public let suggestions: [Payee]
+    package let suggestions: [Payee]
 
     /** Saved ones first, each IBAN once; with a text only those whose name or IBAN contains it. */
-    public func matching(_ text: String) -> [Payee] {
+    package func matching(_ text: String) -> [Payee] {
         var seen: Set<String> = []
         let unique = (payees + suggestions).filter { seen.insert($0.iban).inserted }
         let search = text.trimmingCharacters(in: .whitespaces)
@@ -257,7 +257,7 @@ public enum AccountScope: Hashable, Sendable {
     /** Several accounts and groups, each an `.account` or a `.group`. */
     case several([AccountScope])
 
-    public var query: String {
+    package var query: String {
         switch self {
         case .all: "all"
         case let .account(id): "account:\(id)"
@@ -267,7 +267,7 @@ public enum AccountScope: Hashable, Sendable {
     }
 
     /** The accounts and groups of the choice; none for all (web client: scopeParts). */
-    public var parts: [AccountScope] {
+    package var parts: [AccountScope] {
         switch self {
         case .all: []
         case .account, .group: [self]
@@ -276,7 +276,7 @@ public enum AccountScope: Hashable, Sendable {
     }
 
     /** What the server wrote; anything it would not write is read as all. */
-    public init(query: String) {
+    package init(query: String) {
         var parts: [AccountScope] = []
         for item in query.split(separator: ",") {
             let pair = item.split(separator: ":")
@@ -296,7 +296,7 @@ public enum AccountScope: Hashable, Sendable {
 }
 
 /** Topics of the `changed` event (shared/src/events.ts); the app refetches what it shows of them. */
-public enum Topic: String, Sendable, CaseIterable {
+package enum Topic: String, Sendable, CaseIterable {
     case accounts, groups, transactions, categories, rules, imports, importFormats, users, devices
     case passkeys, activity, connections, orders, transfers, payees, bankDirectory, unread, funding
 }

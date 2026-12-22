@@ -3,27 +3,27 @@
 
 import Foundation
 
-public struct Forecast: Equatable, Sendable {
-    public struct Point: Equatable, Sendable {
-        public let date: String
-        public let balance: Int
+package struct Forecast: Equatable, Sendable {
+    package struct Point: Equatable, Sendable {
+        package let date: String
+        package let balance: Int
 
-        public init(date: String, balance: Int) {
+        package init(date: String, balance: Int) {
             self.date = date
             self.balance = balance
         }
     }
 
     /** The balance today the forecast starts from. */
-    public let start: Point
+    package let start: Point
     /** One per day after today; empty without an open account. */
-    public let points: [Point]
+    package let points: [Point]
     /** Day of the oldest last fetch; nil when all accounts are up to date. */
-    public let asOf: String?
+    package let asOf: String?
     /** Everyday spending is missing, since no account has enough bookings for it. */
-    public let withoutRest: Bool
+    package let withoutRest: Bool
 
-    public init(start: Point, points: [Point], asOf: String?, withoutRest: Bool) {
+    package init(start: Point, points: [Point], asOf: String?, withoutRest: Bool) {
         self.start = start
         self.points = points
         self.asOf = asOf
@@ -34,13 +34,13 @@ public struct Forecast: Equatable, Sendable {
     static let staleDays = 3
 
     /** Day of the oldest fetch if it is too long ago. */
-    public var stale: String? {
+    package var stale: String? {
         guard let asOf, asOf < Day.adding(days: -Self.staleDays, to: start.date) else { return nil }
         return asOf
     }
 
     /** Whether it continues a balance line that ends with `last`: after a fetch one of the two may be newer. */
-    public func continues(_ last: (date: String, balance: Int)?) -> Bool {
+    package func continues(_ last: (date: String, balance: Int)?) -> Bool {
         guard let last, !points.isEmpty else { return false }
         return last.date == start.date && last.balance == start.balance
     }

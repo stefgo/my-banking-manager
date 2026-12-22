@@ -3,8 +3,8 @@
 
 import Foundation
 
-public struct OverviewCard: Identifiable, Equatable, Sendable {
-    public enum Content: Equatable, Sendable {
+package struct OverviewCard: Identifiable, Equatable, Sendable {
+    package enum Content: Equatable, Sendable {
         /** `days`: how far the line goes back, 30 or 90. */
         case balance(days: Int, forecast: Bool)
         case recent(count: Int, filter: BookingFilter)
@@ -16,13 +16,13 @@ public struct OverviewCard: Identifiable, Equatable, Sendable {
         case dates(days: Int, count: Int)
     }
 
-    public let id: Int
-    public let position: Int
+    package let id: Int
+    package let position: Int
     /** The own title; nil without one. */
-    public let title: String?
+    package let title: String?
     /** The accounts it is about; the card "Kontogruppen" has its own choice. */
-    public let scope: AccountScope
-    public let content: Content
+    package let scope: AccountScope
+    package let content: Content
 
     /** nil for a kind of card the server added after this app was built. */
     init?(id: Int, position: Int, kind: String, title: String?, settings: CardSettings) {
@@ -55,7 +55,7 @@ public struct OverviewCard: Identifiable, Equatable, Sendable {
     /** The kinds above, for the test that no kind of the contract is missing. */
     static let kinds = ["balance", "recent", "groups", "cashflow", "upcoming", "category", "dates"]
 
-    public var defaultTitle: String {
+    package var defaultTitle: String {
         switch content {
         case .balance: "Saldo mit Verlauf"
         case .recent: "Letzte Umsätze"
@@ -68,7 +68,7 @@ public struct OverviewCard: Identifiable, Equatable, Sendable {
     }
 
     /** The bookings the card adds up or shows, for the list it opens (web client: search of `show`). */
-    public func bookings(in scope: AccountScope) -> BookingsTarget {
+    package func bookings(in scope: AccountScope) -> BookingsTarget {
         switch content {
         case let .recent(_, filter): BookingsTarget(scope: scope, period: .all, filter: filter)
         case let .cashflow(period): BookingsTarget(scope: scope, period: period, filter: BookingFilter(reportableOnly: true))

@@ -1,5 +1,5 @@
 import MBMCore
-import MBMDesign
+import MBMFeatures
 import SwiftUI
 
 /** The open app on the iPhone, for now on the iPad as well: one tab per area, each with a stack of pages. */

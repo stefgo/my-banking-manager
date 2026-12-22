@@ -90,7 +90,7 @@ struct TransactionDetailView: View {
         // The grouped list leaves a tall gap above the first section; pull the amount card up
         .contentMargins(.top, 8, for: .scrollContent)
         .navigationTitle("Umsatz")
-        .navigationBarTitleDisplayMode(.inline)
+        .inlineTitle()
         .sheet(isPresented: $pickCategory) {
             CategoryPicker(selected: tx?.categoryId) { categoryId in
                 Task { await assign(categoryId) }
@@ -156,7 +156,7 @@ struct CategoryPicker: View {
             }
             .searchable(text: $search, prompt: "Kategorie suchen")
             .navigationTitle("Kategorie")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
             }

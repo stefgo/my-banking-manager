@@ -9,7 +9,7 @@ import UIKit
 import AppKit
 #endif
 
-public enum Symbols {
+package enum Symbols {
     /** Lucide key → SF Symbols, the first one this system has. */
     static let names: [String: [String]] = [
         "wallet": ["wallet.bifold", "creditcard"],
@@ -89,7 +89,7 @@ public enum Symbols {
     ]
 
     /** The SF Symbol for a key of shared/src/symbols.ts; a circle for an unknown key. */
-    public static func name(_ key: String) -> String {
+    package static func name(_ key: String) -> String {
         for candidate in names[key] ?? [] where exists(candidate) { return candidate }
         return "circle"
     }

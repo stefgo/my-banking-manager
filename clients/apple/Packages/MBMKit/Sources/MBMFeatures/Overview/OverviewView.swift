@@ -3,10 +3,12 @@ import MBMDesign
 import SwiftUI
 
 /** The overview of the profile, card by card in their order; laid out one below the other. */
-struct OverviewView: View {
+public struct OverviewView: View {
     @Environment(AppSession.self) private var session
 
-    var body: some View {
+    public init() {}
+
+    public var body: some View {
         ScrollView {
             LazyVStack(spacing: 14) {
                 if session.serverOlder {

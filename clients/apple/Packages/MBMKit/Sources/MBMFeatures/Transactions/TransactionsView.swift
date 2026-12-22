@@ -64,14 +64,14 @@ struct TransactionsView: View {
         .navigationTitle(title)
         // The account number belongs to the name: right below the title, above the search field
         .navigationSubtitle(subtitle)
-        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Suchen, z. B. betrag:>100")
+        .searchable(text: $search, placement: .alwaysShown, prompt: "Suchen, z. B. betrag:>100")
         .onSubmit(of: .search) { Task { await load() } }
         .onChange(of: search) { _, text in if text.isEmpty { Task { await load() } } }
         .toolbar {
             if case let .account(id) = scope, let account = session.data.account(id), account.canFetch {
-                ToolbarItem(placement: .topBarTrailing) { FetchButton(account: account) }
+                ToolbarItem(placement: .trailingEdge) { FetchButton(account: account) }
             }
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .trailingEdge) {
                 Menu {
                     Picker("Zeitraum", selection: periodChoice) {
                         ForEach(ListPeriod.allCases) { Text($0.label).tag($0) }

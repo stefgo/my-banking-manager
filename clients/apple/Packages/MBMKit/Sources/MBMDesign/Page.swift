@@ -25,19 +25,19 @@ extension View {
      A screen on the page of the web client, with its text colours: .secondary and .tertiary become
      --muted and --faint. Per screen, not for the whole app: tab bar and toolbar keep their own.
      */
-    public func pageBackground() -> some View {
+    package func pageBackground() -> some View {
         foregroundStyle(Palette.fg, Palette.muted, Palette.faint)
             .background { AppBackground() }
     }
 }
 
 /** A list on the page of the web client: the page behind, each row on a card (--surface). */
-public struct PageList<Content: View>: View {
+package struct PageList<Content: View>: View {
     private let content: Content
 
-    public init(@ViewBuilder content: () -> Content) { self.content = content() }
+    package init(@ViewBuilder content: () -> Content) { self.content = content() }
 
-    public var body: some View {
+    package var body: some View {
         // A modifier on the content reaches every row, as on a Group; a row's own background wins
         List { content.listRowBackground(Palette.surface) }
             .scrollContentBackground(.hidden)
@@ -46,12 +46,12 @@ public struct PageList<Content: View>: View {
 }
 
 /** A form on the page of the web client, as PageList. */
-public struct PageForm<Content: View>: View {
+package struct PageForm<Content: View>: View {
     private let content: Content
 
-    public init(@ViewBuilder content: () -> Content) { self.content = content() }
+    package init(@ViewBuilder content: () -> Content) { self.content = content() }
 
-    public var body: some View {
+    package var body: some View {
         Form { content.listRowBackground(Palette.surface) }
             .scrollContentBackground(.hidden)
             .pageBackground()

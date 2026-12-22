@@ -10,12 +10,12 @@ extension String {
     var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 
-public enum Iban {
+package enum Iban {
     /** The longest IBAN there is (ISO 13616). */
     static let maxLength = 34
 
     /** Upper case, without spaces and anything else that is no letter or digit. */
-    public static func clean(_ text: String) -> String {
+    package static func clean(_ text: String) -> String {
         String(String.UnicodeScalarView(text.uppercased().unicodeScalars.filter { ("A"..."Z").contains($0) || ("0"..."9").contains($0) }))
     }
 
@@ -32,10 +32,10 @@ public enum Iban {
     ]
 
     /** The length an IBAN of this country has; nil for a code without IBAN. */
-    public static func length(_ text: String) -> Int? { lengths[String(clean(text).prefix(2))] }
+    package static func length(_ text: String) -> Int? { lengths[String(clean(text).prefix(2))] }
 
     /** What is wrong with an IBAN, as a sentence for the form; nil when it is valid. */
-    public static func problem(_ text: String) -> String? {
+    package static func problem(_ text: String) -> String? {
         let s = clean(text)
         let country = String(s.prefix(2))
         guard country.count == 2, country.allSatisfy(\.isLetter) else { return "Eine IBAN beginnt mit dem Länderkürzel, z. B. DE." }
@@ -51,7 +51,7 @@ public enum Iban {
      * What to say while an IBAN is still being typed: a wrong country code at once, length and check
      * digits only once the length of that country is reached.
      */
-    public static func earlyProblem(_ text: String) -> String? {
+    package static func earlyProblem(_ text: String) -> String? {
         let s = clean(text)
         guard s.count >= 2, let problem = problem(s) else { return nil }
         if let length = length(s), s.count < length { return nil }
@@ -70,13 +70,13 @@ public enum Iban {
     }
 
     /** As typed, in groups of four, never longer than the IBAN of its country (or 34 characters). */
-    public static func asTyped(_ text: String) -> String {
+    package static func asTyped(_ text: String) -> String {
         let all = clean(text)
         return formatIban(String(all.prefix(length(all) ?? maxLength)))
     }
 
     /** Bank code of a valid German IBAN, for the bank's name from the server's directory. */
-    public static func blz(_ text: String) -> String? {
+    package static func blz(_ text: String) -> String? {
         let s = clean(text)
         guard s.hasPrefix("DE"), problem(s) == nil else { return nil }
         return String(s.dropFirst(4).prefix(8))
@@ -85,7 +85,7 @@ public enum Iban {
     /** SEPA countries outside the EEA: a transfer there may need the BIC. */
     private static let nonEEA: Set<String> = ["AD", "AL", "CH", "GB", "GI", "MC", "MD", "ME", "MK", "RS", "SM", "VA"]
 
-    public static func needsBic(_ text: String) -> Bool { nonEEA.contains(String(clean(text).prefix(2))) }
+    package static func needsBic(_ text: String) -> Bool { nonEEA.contains(String(clean(text).prefix(2))) }
 
     /** 8 or 11 characters, the first six letters. */
     static func isBic(_ text: String) -> Bool {
@@ -93,19 +93,19 @@ public enum Iban {
     }
 }
 
-public enum Sepa {
-    public static let nameMax = 70
-    public static let remittanceMax = 140
+package enum Sepa {
+    package static let nameMax = 70
+    package static let remittanceMax = 140
     /** Largest amount MBM accepts in one transfer, in cents. */
     static let maxCents = 99_999_999_999
     /** The form writes the remittance information in lines; the bank gets them joined. */
-    public static let lines = 4
-    public static let lineMax = 35
+    package static let lines = 4
+    package static let lineMax = 35
 
     private static let allowed = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789/?:().,'+- ÄÖÜäöüß&*$%".unicodeScalars)
 
     /** German message for a text with characters transfers cannot carry; nil if it is fine. */
-    public static func charsMessage(_ text: String) -> String? {
+    package static func charsMessage(_ text: String) -> String? {
         var bad: [Unicode.Scalar] = []
         for c in text.unicodeScalars where !allowed.contains(c) && !bad.contains(c) { bad.append(c) }
         guard !bad.isEmpty else { return nil }
@@ -114,12 +114,12 @@ public enum Sepa {
     }
 
     /** The keyboard of iOS types curved apostrophes and long dashes on its own; SEPA has only the plain ones. */
-    public static func plain(_ text: String) -> String {
+    package static func plain(_ text: String) -> String {
         text.replacing(/[’‘]/, with: "'").replacing(/[–—]/, with: "-").replacing("…", with: "...")
     }
 
     /** The text a transfer carries for the lines of the form: joined with a space, without empty ones. */
-    public static func join(_ lines: [String]) -> String {
+    package static func join(_ lines: [String]) -> String {
         lines.map(\.trimmed).filter { !$0.isEmpty }.joined(separator: " ")
     }
 
@@ -152,7 +152,7 @@ public enum Sepa {
     }
 
     /** The form's lines for a stored text; always four. */
-    public static func split(_ text: String) -> [String] {
+    package static func split(_ text: String) -> [String] {
         let flat = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         var out = wrap(flat)
         if out.count > lines {
@@ -167,7 +167,7 @@ public enum Sepa {
      * The lines after `text` was typed or pasted into line `index`, and the line the caret belongs in:
      * what does not fit moves on to the next lines, a line break starts one.
      */
-    public static func typed(_ text: String, in lines: [String], at index: Int) -> (lines: [String], focus: Int) {
+    package static func typed(_ text: String, in lines: [String], at index: Int) -> (lines: [String], focus: Int) {
         var next = lines
         guard text.length > lineMax || text.contains(where: \.isNewline) else {
             next[index] = text
@@ -197,7 +197,7 @@ extension Money {
     private static let maxSafe = 9_007_199_254_740_991
 
     /** Reads an amount as people write it: "1.234,56", "12.30", "1,234.56", "−5 €"; cents, or nil when it is none. */
-    public static func parse(_ input: String) -> Int? {
+    package static func parse(_ input: String) -> Int? {
         var s = input.trimmed.replacing(/\s|€|EUR/.ignoresCase(), with: "").replacing(/[−–]/, with: "-")
         guard !s.isEmpty else { return nil }
         var negative = false
@@ -244,10 +244,10 @@ extension Money {
     }
 
     /** Cents as an editable number without currency: 123456 → "1.234,56". */
-    public static func input(_ cents: Int) -> String {
+    package static func input(_ cents: Int) -> String {
         (cents < 0 ? "-" : "") + format(abs(cents)).replacing("\u{00A0}€", with: "")
     }
 
     /** An amount as typed, completed once it reads as one: "1" → "1,00". */
-    public static func completed(_ input: String) -> String { parse(input).map(Self.input) ?? input }
+    package static func completed(_ input: String) -> String { parse(input).map(Self.input) ?? input }
 }

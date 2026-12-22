@@ -7,10 +7,12 @@ import SwiftUI
  The group tree with balances; a row opens the bookings. Every group is a section of its own, named
  by its path ("Privat › Sparen"), so that the accounts keep the full width at any depth.
  */
-struct AccountsView: View {
+public struct AccountsView: View {
     @Environment(AppSession.self) private var session
 
-    var body: some View {
+    public init() {}
+
+    public var body: some View {
         PageList {
             ForEach(session.data.accountSections(), id: \.treeKey) { section in
                 Section {

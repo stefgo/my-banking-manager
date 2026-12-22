@@ -1,10 +1,7 @@
 import MBMCore
 import MBMDesign
+import MBMFeatures
 import SwiftUI
-
-// SwiftUI has a Transaction and another framework a Category: within the app both mean MBM's.
-typealias Transaction = MBMCore.Transaction
-typealias Category = MBMCore.Category
 
 @main
 struct MBMApp: App {
@@ -13,8 +10,9 @@ struct MBMApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            RootView { MainView() }
                 .environment(session)
+                .environment(\.qrScanner, .camera)
                 .environment(\.amountsHidden, session.amountsHidden)
                 .tint(Palette.iris)
                 .background(WindowAppearance(style: interfaceStyle))
