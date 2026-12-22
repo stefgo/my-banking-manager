@@ -137,13 +137,16 @@ export interface Session {
     kind: "web" | "device";
     /** Locked after inactivity: only the password (or signing out) helps. */
     idleLocked: boolean;
+    /** When the session was last used before this request (ms); at most a minute behind. */
+    lastSeen: number;
 }
 
 /**
  * Resolves a token. A browser session ends after `sessionDays` without use; a device token lasts
- * until it is revoked. `last_seen_at` is written at most once a minute.
+ * until it is revoked. `last_seen_at` is written at most once a minute, and not without `touch`: a
+ * mere try to sign in is no use of the session and must not keep it from locking (autolock.ts).
  */
-export function resolveToken(db: Db, token: string, sessionDays: number): Session | null {
+export function resolveToken(db: Db, token: string, sessionDays: number, touch = true): Session | null {
     const row = db
         .prepare(
             `SELECT d.id, d.kind, d.last_seen_at, d.idle_locked_at, u.id AS user_id, u.name AS user_name
@@ -159,8 +162,8 @@ export function resolveToken(db: Db, token: string, sessionDays: number): Sessio
         db.prepare("UPDATE devices SET revoked_at = ? WHERE id = ?").run(nowIso(), row.id);
         return null;
     }
-    if (Date.now() - lastSeen > 60_000) db.prepare("UPDATE devices SET last_seen_at = ? WHERE id = ?").run(nowIso(), row.id);
-    return { userId: row.user_id, userName: row.user_name, deviceId: row.id, kind: row.kind, idleLocked: row.idle_locked_at !== null };
+    if (touch && Date.now() - lastSeen > 60_000) db.prepare("UPDATE devices SET last_seen_at = ? WHERE id = ?").run(nowIso(), row.id);
+    return { userId: row.user_id, userName: row.user_name, deviceId: row.id, kind: row.kind, idleLocked: row.idle_locked_at !== null, lastSeen };
 }
 
 /**

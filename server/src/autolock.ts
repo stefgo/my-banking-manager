@@ -63,17 +63,17 @@ export class AutoLock {
 
     /**
      * Whether the idle time of the session ran out; locks nothing. The caller locks it with
-     * lockSession. Only notes the first request since start or unlock: the time counts from then.
+     * lockSession. At the first request since the server started or was unlocked, the time counts from
+     * the last use before it: a lock of the server must not open a session left alone for long.
      * Browsers and device tokens (apps) alike: Face ID in the app does not replace it (plans/ios-app.md).
      */
     idleExpired(session: Session): boolean {
         if (this.idleMs === 0) return false;
+        const now = this.deps.clock.now();
         const last = this.lastActive.get(session.deviceId);
-        if (last === undefined) {
-            this.lastActive.set(session.deviceId, this.deps.clock.now());
-            return false;
-        }
-        return this.deps.clock.now() - last > this.idleMs + REPORT_INTERVAL_MS;
+        const expired = now - (last ?? session.lastSeen) > this.idleMs + REPORT_INTERVAL_MS;
+        if (last === undefined && !expired) this.lastActive.set(session.deviceId, now);
+        return expired;
     }
 
     /** Locks the session when its idle time ran out; true when it is locked (before or now). */
@@ -95,6 +95,11 @@ export class AutoLock {
 
     unlockSession(deviceId: number): void {
         setIdleLocked(this.deps.vault.database, deviceId, false);
+        this.noteInput(deviceId);
+    }
+
+    /** The user of this session just did something, e.g. signed in: the time counts from now. */
+    noteInput(deviceId: number): void {
         this.lastActive.set(deviceId, this.deps.clock.now());
     }
 

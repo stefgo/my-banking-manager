@@ -155,6 +155,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         const kind = client === "web" ? "web" : "device";
         const name = deviceName || (client === "web" ? browserName(request.headers["user-agent"]) : CLIENT_LABELS[client]);
         const { device, token } = createDevice(db, user.id, name, kind);
+        autoLock.noteInput(device.id);
         if (userKey) attachUserKey(db, device.id, token, userKey);
         ensureCards(db, user.id);
         logActivity(db, { userId: user.id, userName: user.name, deviceId: device.id }, "login", name, via);
@@ -309,7 +310,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
             const db = vault.database;
             const user = findUserByName(db, name);
             const token = tokenOf(request);
-            const session = token ? resolveToken(db, token, config.sessionDays) : null;
+            const session = token ? resolveToken(db, token, config.sessionDays, false) : null;
             // An unknown name is whatever the client sent: it is not written into the log
             const actor = { userId: user?.id ?? null, userName: user?.name ?? null, deviceId: null };
             logActivity(db, actor, "login_failed", "Passwort", user ? null : "unbekannter Name");
@@ -345,7 +346,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
                 const user = getUserRow(db, userId);
                 if (!user) throw new WrongSecretError();
                 const token = tokenOf(request);
-                const session = token ? resolveToken(db, token, config.sessionDays) : null;
+                const session = token ? resolveToken(db, token, config.sessionDays, false) : null;
                 if (session && session.userId === user.id) return { keep: true, value: { kind: "resumed", user, session, wasLocked } };
                 if (!user.totp_secret) return { keep: true, value: { kind: "totp_setup", user, wasLocked } };
                 if (!body.code) return { keep: false, value: { kind: "code_required" } };
@@ -424,7 +425,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
                 const user = getUserRow(db, userId);
                 if (!row || row.user_id !== userId || !user) return { keep: false, value: { kind: "gone" } };
                 const token = tokenOf(request);
-                const session = token ? resolveToken(db, token, config.sessionDays) : null;
+                const session = token ? resolveToken(db, token, config.sessionDays, false) : null;
                 if (session && session.userId === user.id) return { keep: true, value: { kind: "resumed", user, session, wasLocked } };
                 return { keep: true, value: { kind: "signed_in", user, wasLocked } };
             });
