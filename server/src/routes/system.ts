@@ -14,6 +14,7 @@ import { countOlder, listActivity, listRefs } from "../services/activitylog.js";
 import { getInstanceSetting } from "../services/instancesettings.js";
 import { attachUserKey, forgetUserKey, rewrapForPassword, storeRewrappedKey, userKeyAtLogin, userKeyOfPasskey, userKeyOfSession } from "../services/userkey.js";
 import { deleteUserPasskeys, markPasskeyUsed, passkeyByCredential } from "../services/passkeys.js";
+import type { FailureKind } from "../services/lockedfailures.js";
 import { prfBytes } from "../crypto/webauthn.js";
 import { expectedFor, limitKey, rpIdOf } from "../http/network.js";
 import {
@@ -100,6 +101,20 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         };
     }
 
+    /**
+     * A failed sign-in leaves a trace: in the activity log, or while the database is closed in the
+     * server log and at the next opening in the activity log. Never with a name that is not known.
+     */
+    function noteFailure(request: FastifyRequest, kind: FailureKind, user?: Pick<UserRow, "id" | "name">, details: string | null = null): void {
+        if (ctx.vault.state() === "ready") {
+            logActivity(ctx.vault.database, { userId: user?.id ?? null, userName: user?.name ?? null, deviceId: null }, "login_failed", kind, details);
+            ctx.events.changed("activity");
+            return;
+        }
+        ctx.lockedFailures.note(kind);
+        request.log.warn({ kind, address: request.ip }, "sign-in failed while locked");
+    }
+
     /** One try with the recovery key: wrong keys of a client count together, on every route. */
     async function withRecoveryThrottle<T>(request: FastifyRequest, attempt: () => Promise<T>): Promise<T> {
         const guess = beginTry(request, throttleKey(request, "recovery-key"));
@@ -108,6 +123,8 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
             guess.succeed();
             return result;
         } catch (err) {
+            // A wrong key in a session has its own entry (Reauth)
+            if (err instanceof AppError && err.code === "wrong_secret") noteFailure(request, "Wiederherstellung");
             if (err instanceof AppError && (err.code === "wrong_secret" || err.code === "wrong_recovery_key")) guess.fail();
             throw err;
         } finally {
@@ -330,11 +347,9 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
             const token = tokenOf(request);
             const session = token ? resolveToken(db, token, config.sessionDays, false) : null;
             // An unknown name is whatever the client sent: it is not written into the log
-            const actor = { userId: user?.id ?? null, userName: user?.name ?? null, deviceId: null };
-            logActivity(db, actor, "login_failed", "Passwort", user ? null : "unbekannter Name");
-            events.changed("activity");
+            noteFailure(request, "Passwort", user, user ? null : "unbekannter Name");
             if (session && session.userId === user?.id) reauth.countFailure(db, session, reply);
-        }
+        } else noteFailure(request, "Passwort");
         throw new AppError("unauthorized", "wrong_login", "Name oder Passwort stimmt nicht.");
     };
 
@@ -455,12 +470,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
             const wrong = err instanceof WrongSecretError || (err instanceof AppError && err.code === "wrong_passkey");
             if (!wrong) throw err;
             guess.fail();
-            if (vault.state() === "ready") {
-                const db = vault.database;
-                const user = slot ? getUserRow(db, slot.userId) : undefined;
-                logActivity(db, { userId: user?.id ?? null, userName: user?.name ?? null, deviceId: null }, "login_failed", "Passkey");
-                events.changed("activity");
-            }
+            noteFailure(request, "Passkey", slot && vault.state() === "ready" ? getUserRow(vault.database, slot.userId) : undefined);
             throw new AppError("unauthorized", "wrong_passkey", "Der Passkey wurde nicht erkannt.");
         } finally {
             guess.release();

@@ -135,7 +135,9 @@ sips --resampleWidth 780 konten.png --out docs/assets/screenshots/ios-konten-dar
 ```
 
 `ios-uebersicht` entsteht mit `MBM_TAB=overview`, `ios-umsaetze` mit `MBM_TAB=accounts MBM_ACCOUNT=2`
-(Haushaltskasse).
+(Haushaltskasse), `ios-ueberweisen` mit `MBM_TAB=transfers MBM_TRANSFER=review` und `ios-auftraege` mit
+`MBM_TAB=transfers MBM_ORDER=list`. Die App muss dafür signiert gebaut sein (ad hoc genügt), sonst scheitert das
+Koppeln am Schlüsselbund.
 
 ## Tests
 

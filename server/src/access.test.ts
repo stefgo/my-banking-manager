@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { totpCode, totpStep } from "./crypto/secrets.js";
 import { confirmCode, createTestApp, lockAndUnlock, nextCode, setUpSignedIn, signInCreatedUser, type TestApp } from "./testing/testApp.js";
 
@@ -216,6 +216,37 @@ describe("way back in at the sign-in screen", () => {
         const res = await post("/api/recover", { recoveryKey, name: "Anna", password: NEXT });
         expect(res.json()).toEqual({ ok: true });
         expect((await post("/api/auth/login", { name: "Anna", password: NEXT })).json()).toMatchObject({ status: "code_required" });
+    });
+});
+
+describe("failed sign-ins leave a trace", () => {
+    const failed = () => db().prepare("SELECT user_name, target, details FROM activity_log WHERE action = 'login_failed' ORDER BY id").all() as { user_name: string | null; target: string; details: string | null }[];
+
+    it("while the server is locked: one entry per kind at the next opening, a line each in the server log, no name", async () => {
+        const { secret, session } = await setUpSignedIn(t);
+        t.vault.lock();
+        const lines: unknown[] = [];
+        const warn = vi.spyOn(Object.getPrototypeOf(t.app.log), "warn").mockImplementation((...args: unknown[]) => void lines.push(args));
+        for (const name of ["Anna", "mein-passwort-im-namensfeld", "Anna"]) expect((await post("/api/auth/login", { name, password: "falsch-falsch" })).statusCode).toBe(401);
+        expect((await post("/api/recover", { recoveryKey: "AAAA-BBBB", name: "Anna", password: NEXT })).statusCode).toBe(401);
+        warn.mockRestore();
+        expect(t.vault.state()).toBe("locked");
+        expect(lines).toHaveLength(4);
+        expect(lines[0]).toEqual([{ kind: "Passwort", address: "127.0.0.1" }, "sign-in failed while locked"]);
+        expect((await post("/api/auth/login", { name: "Anna", password: PASSWORD }, session)).statusCode).toBe(200);
+        const entries = failed();
+        expect(entries.map((e) => [e.user_name, e.target])).toEqual([[null, "Passwort"], [null, "Wiederherstellung"]]);
+        expect(entries[0]!.details).toMatch(/^3-mal am gesperrten Server, \d\d\.\d\d\.\d{4}, \d\d:\d\d/);
+        expect(JSON.stringify([lines, db().prepare("SELECT * FROM activity_log").all()])).not.toContain("namensfeld");
+        // Written once
+        await lockAndUnlock(t, secret);
+        expect(failed()).toHaveLength(2);
+    });
+
+    it("with a wrong recovery key at the open server", async () => {
+        await setUpSignedIn(t);
+        await post("/api/recover/totp", { recoveryKey: "AAAA-BBBB", name: "Anna", password: PASSWORD });
+        expect(failed()).toEqual([{ user_name: null, target: "Wiederherstellung", details: null }]);
     });
 });
 

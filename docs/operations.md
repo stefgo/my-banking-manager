@@ -62,6 +62,10 @@ noch offen ist, prüft der Server mit einem Ping alle 30 Sekunden über den WebS
 Abruf oder eine Überweisung auf eine Freigabe wartet, warten beide Sperren (höchstens bis zu deren
 Ablauf nach fünf Minuten).
 
+Die Zeit ohne Eingabe zählt über eine Serversperre und einen Neustart hinweg ab der letzten Nutzung.
+Öffnet ein Benutzer den Server, bleibt eine zu lange unbenutzte Sitzung also gesperrt, bis ihr Passwort
+oder ein Passkey kommt. Ein Geräte-Token, das erst später gekoppelt wird, zählt ab dem Erzeugen.
+
 ## Startwerte des Profils
 
 Unter *Einstellungen → Profil* stellt jeder Benutzer Darstellung, „Beträge beim Start
@@ -143,6 +147,10 @@ dann. Ein Code gilt nur einmal; direkt nach der Anmeldung wartet man also bis zu
 Ein neues Geräte-Token gilt nicht als „Passwort gerade eingegeben“: Vor seiner ersten Überweisung
 fragt MBM das Passwort ab.
 
+Eine begonnene TOTP-Einrichtung verfällt nach zehn Minuten. Sie endet sofort, wenn der Benutzer ein neues
+Passwort bekommt, sein Authenticator zurückgesetzt wird, er entfernt wird oder der Server sich sperrt. Wer
+mit dem alten Passwort begonnen hat, kann sie danach nicht mehr abschließen.
+
 **Passkeys.** Ein Passkey (WebAuthn) ersetzt Passwort und Code beim Anmelden, Entsperren und
 Bestätigen. Er braucht die Erweiterung PRF: Das Gerät liefert zu jedem Passkey ein festes Geheimnis,
 aus dem der Server per HKDF einen Schlüssel ableitet. Damit ist in `keystore.json` je Passkey der
@@ -161,6 +169,7 @@ samt ihren Einträgen in `keystore.json`.
 **Fehlversuche je Sitzung.** Falsche Codes, Passwörter und Wiederherstellungsschlüssel einer
 angemeldeten Sitzung zählen zusammen: beim Entsperren, bei den Bestätigungen oben und vor einer
 Überweisung. Der fünfte meldet die Sitzung ab. Eine richtige Eingabe setzt die Zählung zurück.
+Je Sitzung prüft der Server nur eine Eingabe zur selben Zeit, eine weitere lehnt er sofort ab (429).
 Jeder Fehlversuch steht im Aktivitätsprotokoll.
 
 Ab M4 hinterlegt jeder Benutzer seine eigene Anmeldung bei der Bank (Anmeldename und PIN). Sie ist

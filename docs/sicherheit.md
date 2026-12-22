@@ -92,6 +92,10 @@ Wichtigste in Kürze; alle Einzelheiten stehen unter [Technische Details](operat
 | **10 Minuten** ohne offenes, aktives Fenster | Der Server sperrt sich und vergisst den Schlüssel | Passwort oder Passkey |
 | **Sperren** von Hand (++l++ oder *Einstellungen → System*) | MBM ist für alle gesperrt | Passwort oder Passkey |
 
+Öffnet jemand den gesperrten Server, gehen nur die Fenster und Apps ohne Weiteres weiter, die zuletzt in
+Benutzung waren. War deine Sitzung länger als erlaubt unbenutzt, fragt sie trotzdem nach dem Passwort. Das
+gilt auch für ein Geräte-Token, das du erst später koppelst.
+
 Die Zeiten stellst du unter [Konfiguration](konfiguration.md) ein. Solange ein Abruf oder eine
 Überweisung auf eine Freigabe wartet, warten die automatischen Sperren. Sperrst du von Hand, bricht ein
 Abruf ab, der auf die TAN wartet; während eine Überweisung läuft, lehnt MBM das Sperren ab.

@@ -11,6 +11,7 @@ import { BankDirectory } from "./services/bankdirectory.js";
 import type { Db } from "./db/database.js";
 import { BankSessions } from "./services/banksessions.js";
 import { ConnectorRegistry, type EmbeddableConnector, type EmbeddedLoader } from "./connectors/client.js";
+import { LockedFailures } from "./services/lockedfailures.js";
 import { SyncManager } from "./services/sync.js";
 import { TransferManager } from "./services/transfers.js";
 import type { Config } from "./config.js";
@@ -60,6 +61,9 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
     const transfers = new TransferManager({ vault, notify: events, connectors, sync, transferConfirmMinutes: config.transferConfirmMinutes, clock }, { pollMs: config.bankPollMs, log: logger });
     // Transfers that were waiting when the server stopped end as cancelled or unknown
     vault.onOpen((db) => transfers.recover(db));
+    // Failed sign-ins while the database was closed
+    const lockedFailures = new LockedFailures(clock);
+    vault.onOpen((db) => lockedFailures.write(db));
     // The log keeps its entries as long as the installation says: at each opening and once a day
     const pruneLog = (db: Db) => {
         if (pruneActivity(db, new Date())) events.changed("activity");
@@ -97,7 +101,7 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
     // Encrypted backups into <dataDir>/backups/ every backupHours hours, open or locked
     const backupSchedule = new BackupSchedule(vault, config, logger);
     backupSchedule.start();
-    const ctx: AppContext = { config, vault, events, autoLock, connectors, sync, transfers, bankDirectory, bankSessions, reauth, webauthn, network, webClient: loadWebClient(config.webRoot) };
+    const ctx: AppContext = { config, vault, events, autoLock, connectors, sync, transfers, bankDirectory, bankSessions, reauth, webauthn, network, lockedFailures, webClient: loadWebClient(config.webRoot) };
     app.addHook("onClose", async () => {
         clearInterval(pruneDaily);
         backupSchedule.stop();
