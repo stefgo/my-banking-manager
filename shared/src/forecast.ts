@@ -3,6 +3,7 @@
 // months. Of the past year only what the year before had on the same days as well. Pure: everything comes in as a parameter, "today" included, so that the same bookings
 // always give the same line.
 
+import { dayNumber as toDay, isoOfDay as toIso } from "./dates.js";
 import { isBankingDay, toBankingDay } from "./orders.js";
 
 export const FORECAST_DAYS = 30;
@@ -127,8 +128,6 @@ export interface ForecastOptions {
 // ---------- Days ----------
 
 const DAY = 86_400_000;
-const toDay = (iso: string): number => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / DAY;
-const toIso = (day: number): string => new Date(day * DAY).toISOString().slice(0, 10);
 
 /** The day `dayOfMonth` (at most its last) of the month `month`, counted in months since year 0. */
 function dayIn(month: number, dayOfMonth: number): number {

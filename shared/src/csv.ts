@@ -9,24 +9,6 @@ import { BIC_PATTERN } from "./sepa.js";
 export const IMPORT_FIELDS = ["date", "valueDate", "amount", "name", "iban", "purpose", "bookingText", "reference", "customerReference", "bankReference", "mandateId", "creditorId", "counterpartyBic", "status", "category"] as const;
 export type ImportField = (typeof IMPORT_FIELDS)[number];
 
-export const IMPORT_FIELD_LABELS: Record<ImportField, string> = {
-    date: "Buchungstag",
-    valueDate: "Wertstellung",
-    amount: "Betrag",
-    name: "Gegenseite",
-    iban: "IBAN oder Kontonummer der Gegenseite",
-    purpose: "Verwendungszweck",
-    bookingText: "Umsatzart",
-    reference: "End-to-End-Referenz",
-    customerReference: "Kundenreferenz",
-    bankReference: "Bankreferenz",
-    mandateId: "Mandat",
-    creditorId: "Gläubiger-ID",
-    counterpartyBic: "BIC oder BLZ der Gegenseite",
-    status: "Status (vorgemerkt)",
-    category: "Kategorie",
-};
-
 /** Column index per field; null = not in the file. */
 export type ColumnMap = Record<ImportField, number | null>;
 

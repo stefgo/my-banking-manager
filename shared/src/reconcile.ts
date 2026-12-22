@@ -4,6 +4,8 @@
 // are a question of when the bank counts a booking, and cancel out. Pure: the caller gives the
 // balances per day and the bookings (or their sums per day). Nothing here knows a bank.
 
+import { dayNumber as dayOf } from "./dates.js";
+
 /** Days after its end before a section counts: until then a booking may still come or move. */
 export const RECONCILE_WAIT_DAYS = 13;
 
@@ -44,8 +46,6 @@ export interface ReconcileSection {
     rest: number;
     status: ReconcileStatus;
 }
-
-const dayOf = (date: string): number => Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / 86_400_000;
 
 /** The sections between the days with a balance, oldest first, with what is left over and their status. */
 export function reconcile(balances: readonly ReconcileBalance[], bookings: readonly ReconcileBooking[], today: string, wait = RECONCILE_WAIT_DAYS): ReconcileSection[] {

@@ -15,6 +15,7 @@
 // under another. The start knowledge is a set of distributions; the user's decisions add counts to
 // them (`learnWeights`). Nothing here knows a bank: the marks come from the connector.
 
+import { dayNumber as dayOf } from "./dates.js";
 import type { ReconcileSection } from "./reconcile.js";
 import { foldText, parseTxQuery, txQueryHas, type TxQueryResult } from "./txquery.js";
 
@@ -398,8 +399,6 @@ export function levelOf(p: number, s: FundingSettings): FundingLevel {
 const reaches = (p: number, s: FundingSettings) => p >= s.levels[s.assignLevel];
 
 // ---------- Helpers ----------
-
-const dayOf = (date: string): number => Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / 86_400_000;
 
 /** Legal forms written with dots or spaces ("S.à r.l.", "B.V."), removed before the words. */
 const SPELT_FORMS = /\b(s a r l|s r l|s p a|s a|b v|n v|co kg)\b/g;

@@ -1,11 +1,10 @@
-import { matchTxQueryAny, type Account, type AccountGroup, type Category, type CounterLinkPair, type CounterLinkSide } from "@mbm/shared";
+import { daysBetween, matchTxQueryAny, type Account, type AccountGroup, type Category, type CounterLinkPair, type CounterLinkSide } from "@mbm/shared";
 import { describe, expect, it } from "vitest";
 import {
     alternativesOf,
     carryChoice,
     choosePair,
     chosenCount,
-    daysBetween,
     deviationsOf,
     gapText,
     gapToShared,

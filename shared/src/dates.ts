@@ -32,6 +32,15 @@ export function addDaysIso(s: string, days: number): string {
     return toIsoDate(d);
 }
 
+/** A day as a number that grows by one per day, for distances and calculations. */
+export const dayNumber = (iso: string): number => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))) / 86_400_000;
+
+/** The day of a `dayNumber`. */
+export const isoOfDay = (day: number): string => new Date(day * 86_400_000).toISOString().slice(0, 10);
+
+/** Days from `from` to `to`; positive when `to` is later. */
+export const daysBetween = (from: string, to: string): number => dayNumber(to) - dayNumber(from);
+
 /**
  * Reads a date as banks write it into CSV files: "31.12.2026", "31.12.26", "2026-12-31",
  * "12/31/2026" is not accepted (ambiguous). Returns "YYYY-MM-DD" or null.
