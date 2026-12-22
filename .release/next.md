@@ -114,3 +114,14 @@ Nothing inside an HTML comment is published.
   negative Beträge jetzt wie positive (−1,50 € ist „−2 €“) und zeigt kein „−0 €“ mehr. Die iPhone-App
   trennt Betrag und „€“ nicht mehr beim Umbruch und kürzt den Monat in der Datumskachel wie der Web-Client
   („Mär“ statt „März“). Ein Test vergleicht beide jetzt laufend.
+
+### Behoben
+
+- **Daueraufträge mit späterem Beginn:** Ein Dauerauftrag, dessen erste Ausführung noch weit in der Zukunft
+  liegt, stand als „beendet“ da und ließ sich nicht ändern oder löschen. Jetzt zeigt MBM den ersten Termin.
+- **Herkunft: mehrmals „Falsch zugeordnet“:** Hast du bei einer Zahlung nacheinander alle Herkünfte verworfen,
+  brach MBM mit einem Fehler ab. Jetzt bleibt der Fall offen, mit „Andere Quelle“ als Vorschlag.
+- **Datum statt Betrag:** Punkte und Kommas trennen in Beträgen nur noch Tausender ab. Eine Suche wie
+  `>1.3.2026` suchte nach Beträgen über 132.026 €; jetzt weist MBM auf `datum>1.3.2026` hin. Das gilt auch
+  für Formulare und den Import.
+- **CSV-Import:** MBM erkennt die Spalten „Value Date“ und „EndToEndId“ von selbst.

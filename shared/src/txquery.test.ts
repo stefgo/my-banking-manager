@@ -332,6 +332,7 @@ describe("errors", () => {
         expect(error("zweck:")).toBe("Nach „zweck:“ fehlt ein Wert");
         expect(error(">abc")).toBe("„abc“ ist kein gültiger Betrag");
         expect(error(">2026-03")).toBe("„2026-03“ ist kein gültiger Betrag – für ein Datum: datum>2026-03");
+        expect(error(">1.3.2026")).toBe("„1.3.2026“ ist kein gültiger Betrag – für ein Datum: datum>1.3.2026");
         expect(error("datum:31.2.2026")).toMatch(/^„31.2.2026“ ist kein gültiges Datum/);
         expect(error("datum>morgen")).toMatch(/kein gültiges Datum/);
         expect(error("zweck>5")).toBe("Vergleiche gehen nur bei betrag und datum, nicht bei zweck");

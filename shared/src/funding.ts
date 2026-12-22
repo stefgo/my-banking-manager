@@ -839,14 +839,15 @@ export function runFunding(input: FundingInput): FundingResult {
         const scores = allowed.map(score);
         const probs = softmax(scores);
         const order = allowed.map((src, i) => ({ source: src, probability: probs[i]! })).sort((a, b) => b.probability - a.probability);
-        const top = order[0]!;
+        // The user threw out every source: only one MBM does not know is left, as an open proposal
+        const top = order[0] ?? { source: "external" as const, probability: 0 };
         const second = order[1];
         // The repayment's pairing counts as well: a credit is no surer than its repayment
         const probability = top.source === "credit" && rep ? top.probability * rep.probability : top.probability;
         // A credit from the gap alone is a proposal unless the user lets the balance close it; another
         // source is always one: the gap may as well be a debit a rule missed
         const assigned = reaches(probability, s) && (top.source !== "credit" || rep !== undefined || s.creditFromGap) && top.source !== "external";
-        const priorOnly = !rep && (values.M3 === "none" || values.M3 === "pending") && !values.M5 && values.M8 !== "yes" && !values.M6;
+        const priorOnly = order.length > 0 && !rep && (values.M3 === "none" || values.M3 === "pending") && !values.M5 && values.M8 !== "yes" && !values.M6;
         const points = Object.entries(values).map(([key, value]) => ({
             key,
             value,

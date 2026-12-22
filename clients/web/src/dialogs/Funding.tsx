@@ -251,7 +251,8 @@ function Why({ c }: { c: FundingCaseView }) {
             {c.points.length > 0 && <Points title={`Für „${SOURCE_NAME[c.source ?? "settled"]}“ gegen die nächstbeste Herkunft`} points={c.points} />}
             {c.repaymentPoints.length > 0 && <Points title="Rückzahlung zum Kauf" points={c.repaymentPoints} />}
             {c.neverCredit && <p className="muted small">Nie auf Kredit: Die Zahlung passt zur Suche in den Einstellungen, „Später bezahlen“ kommt nicht in Frage.</p>}
-            {c.source === "external" && c.madeBy === "auto" && (
+            {c.source === "external" && c.madeBy === "auto" && c.probability === 0 && <p className="muted small">Alle anderen Herkünfte hast du verworfen. „{SOURCE_NAME.external}“ bucht MBM nie von selbst.</p>}
+            {c.source === "external" && c.madeBy === "auto" && c.probability > 0 && (
                 <p className="muted small">
                     Dem Saldo der Bank fehlt genau dieser Betrag{c.points.some((p) => p.key === "R" && p.value === "no") ? ", und eine Rückzahlung kam auch nach dem Suchfenster nicht" : ""}. „{SOURCE_NAME.external}“ bucht MBM nie von selbst: Die Lücke kann auch eine Abbuchung sein, die eine Regel übersehen hat.
                 </p>

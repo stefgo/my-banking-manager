@@ -14,11 +14,13 @@ describe("parseAmount", () => {
         ["+7", 700],
         ["12,00-", -1200],
         ["100 EUR", 10000],
+        ["1.234.567", 123456700],
+        ["1'234'567.80", 123456780],
     ])("%s → %d", (input, cents) => {
         expect(parseAmount(input)).toBe(cents);
     });
 
-    it.each(["", "abc", "1,234,5x", "12,345"])("rejects %s", (input) => {
+    it.each(["", "abc", "1,234,5x", "12,345", "1.3.2026", "1,2,3", "12.34,5", "1.234'567,00"])("rejects %s", (input) => {
         expect(parseAmount(input)).toBeNull();
     });
 });

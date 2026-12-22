@@ -232,6 +232,8 @@ extension Money {
             whole = String(s[..<at])
             fraction = String(s[s.index(after: at)...])
         }
+        // Separators before the decimal one group thousands: "1.3.2026" is no amount
+        guard whole.wholeMatch(of: /[0-9]*|[0-9]{1,3}([.,'])[0-9]{3}(\1[0-9]{3})*/) != nil else { return nil }
         whole = whole.replacing(/[.,']/, with: "")
         guard fraction.allSatisfy(\.isNumber), fraction.count <= 2, !(whole.isEmpty && fraction.isEmpty) else { return nil }
         let padded = fraction.padding(toLength: 2, withPad: "0", startingAt: 0)

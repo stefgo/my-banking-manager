@@ -78,6 +78,14 @@ describe("nextStandingOrderDate", () => {
         expect(nextStandingOrderDate(order({ unit: "week", every: 52, executionDay: 3, firstDate: "2026-01-07" }), "2026-01-08")).toBe("2027-01-06");
         expect(nextStandingOrderDate(order({ lastDate: "2026-11-30" }), "2026-11-17")).toBeNull();
     });
+
+    it("finds the first run however far ahead it is", () => {
+        expect(nextStandingOrderDate(order({ firstDate: "2027-07-01" }), "2026-12-22")).toBe("2027-07-01");
+        expect(nextStandingOrderDate(order({ unit: "week", executionDay: 5, firstDate: "2027-02-05" }), "2026-12-22")).toBe("2027-02-05");
+        expect(nextStandingOrderDate(order({ every: 12, executionDay: 15, firstDate: "2029-06-15" }), "2026-12-22")).toBe("2029-06-15");
+        // The end of the month moves back from a Saturday, before the first date
+        expect(nextStandingOrderDate(order({ executionDay: 99, firstDate: "2027-07-31" }), "2026-12-22")).toBe("2027-07-30");
+    });
 });
 
 describe("recurrenceLabel", () => {
