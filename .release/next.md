@@ -34,6 +34,10 @@ Nothing inside an HTML comment is published.
   Passwort, genügt Face ID, wenn du damit entsperrst. Schließt du die App währenddessen, zeigt sie die laufende
   Überweisung beim nächsten Öffnen wieder. Darunter steht der Verlauf; abgelehnte und abgebrochene
   Überweisungen änderst du dort und sendest sie neu.
+- **iPhone-App: Aufträge:** Im Tab **Überweisen** zeigt **Aufträge** deine Daueraufträge und Terminüberweisungen
+  nach Konto, mit Turnus und nächster Ausführung. In den Details stehen die nächsten Termine. Erlaubt es die Bank,
+  änderst oder löschst du den Auftrag dort; vor dem Senden zeigt die App jede Änderung mit altem und neuem Wert.
+  **Aufträge abrufen** holt den Stand bei der Bank.
 - **iPhone-App: Mit Face ID entsperren:** Auf Wunsch legt die App dein Passwort im Schlüsselbund des
   iPhones ab, nur mit Face ID lesbar. Ist die Sitzung oder der Server gesperrt, öffnet Face ID beides
   dann ohne Tippen. Du schaltest es unter **Gerät**, beim Anmelden oder auf der Sperrseite ein. Hast du

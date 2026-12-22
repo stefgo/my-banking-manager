@@ -229,19 +229,35 @@ public enum OrderDates {
         public let label: String
     }
 
-    /** The rhythms the bank allows, as choices. */
-    public static func rhythms(_ rules: RhythmRules?) -> [Rhythm] {
-        (rules?.months ?? []).map { Rhythm(unit: .month, every: $0, label: every(.month, $0)) }
+    /** The rhythms the bank allows, as choices; `keep`, that of the order a change is about, in any case. */
+    public static func rhythms(_ rules: RhythmRules?, keep: Recurrence? = nil) -> [Rhythm] {
+        let out = (rules?.months ?? []).map { Rhythm(unit: .month, every: $0, label: every(.month, $0)) }
             + (rules?.weeks ?? []).map { Rhythm(unit: .week, every: $0, label: every(.week, $0)) }
+        guard let keep, !out.contains(where: { $0.unit == keep.unit && $0.every == keep.every }) else { return out }
+        return [Rhythm(unit: keep.unit, every: keep.every, label: every(keep.unit, keep.every))] + out
     }
 
-    /** The days of execution the bank allows: „am 15.“, „am Monatsende“, „Freitag“. */
-    public static func days(_ unit: Recurrence.Unit, _ rules: RhythmRules?) -> [ExecutionDay] {
+    private static func dayLabel(_ unit: Recurrence.Unit, _ day: Int) -> String {
         if unit == .week {
             let names = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
-            return (rules?.weekDays ?? []).map { ExecutionDay(value: $0, label: (1...7).contains($0) ? names[$0 - 1] : String($0)) }
+            return (1...7).contains(day) ? names[day - 1] : String(day)
         }
-        return (rules?.monthDays ?? []).filter { $0 <= 31 || $0 == 99 }.map { ExecutionDay(value: $0, label: $0 == 99 ? "am Monatsende" : "am \($0).") }
+        return switch day {
+        case 99: "am Monatsende"
+        case 98: "am vorletzten Tag"
+        case 97: "am drittletzten Tag"
+        default: "am \(day)."
+        }
+    }
+
+    /**
+     * The days of execution the bank allows: „am 15.“, „am Monatsende“, „Freitag“. 97 and 98, counted from
+     * the end of the month, only to `keep` them.
+     */
+    public static func days(_ unit: Recurrence.Unit, _ rules: RhythmRules?, keep: Int? = nil) -> [ExecutionDay] {
+        let days = unit == .week ? rules?.weekDays ?? [] : (rules?.monthDays ?? []).filter { $0 <= 31 || $0 == 99 }
+        let all = keep.map { days.contains($0) ? days : [$0] + days } ?? days
+        return all.map { ExecutionDay(value: $0, label: dayLabel(unit, $0)) }
     }
 
     /** The earliest and latest date an order may be given for; never today. */
@@ -277,16 +293,21 @@ public enum OrderDates {
         return date
     }
 
-    /** Why the bank would refuse a standing order, and at which field to say so; nil if it fits. */
-    static func standingProblem(_ rules: RhythmRules, _ r: Recurrence, today: String) -> (field: TransferField, text: String)? {
+    /**
+     * Why the bank would refuse a standing order, and at which field to say so; nil if it fits.
+     * `firstDateFixed`: a change that keeps the first run, which may long be over.
+     */
+    static func standingProblem(_ rules: RhythmRules, _ r: Recurrence, today: String, firstDateFixed: Bool = false) -> (field: TransferField, text: String)? {
         guard (r.unit == .month ? rules.months : rules.weeks).contains(r.every) else {
             return (.rhythm, r.unit == .week && rules.weeks.isEmpty ? "Wöchentliche Daueraufträge bietet die Bank nicht an." : "Diesen Turnus bietet die Bank nicht an.")
         }
         guard (r.unit == .month ? rules.monthDays : rules.weekDays).contains(r.executionDay) else {
             return (.rhythm, "An diesem Ausführungstag führt die Bank keine Daueraufträge aus.")
         }
-        if let problem = rangeProblem(rules.lead, r.firstDate, today, "Erste Ausführung") { return (.first, problem) }
-        guard isPlanned(r.unit, r.executionDay, on: r.firstDate) else { return (.first, "Erste Ausführung: Das Datum passt nicht zum Ausführungstag.") }
+        if !firstDateFixed {
+            if let problem = rangeProblem(rules.lead, r.firstDate, today, "Erste Ausführung") { return (.first, problem) }
+            guard isPlanned(r.unit, r.executionDay, on: r.firstDate) else { return (.first, "Erste Ausführung: Das Datum passt nicht zum Ausführungstag.") }
+        }
         if let last = r.lastDate {
             if Civil(last) == nil { return (.last, "Letzte Ausführung: kein gültiges Datum.") }
             if last < r.firstDate { return (.last, "Die letzte Ausführung liegt vor der ersten.") }

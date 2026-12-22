@@ -23,7 +23,7 @@ const port = portArg >= 0 ? Number(args[portArg + 1]) : run ? 0 : 3041;
 
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
-const bank = await startFakeBank({ approvalPolls: run ? 3 : 8 });
+const bank = await startFakeBank({ approvalPolls: run ? 3 : 8, orders: !run });
 const t = await createTestApp({ connectors: { fints: { socket: bank.socket } }, bankPollMs: run ? 50 : 1000 });
 const { api, secret } = await setUpSignedIn(t, "Anna", PASSWORD, { defaultCategories: true, defaultAccountGroups: true });
 

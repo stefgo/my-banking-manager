@@ -12,13 +12,13 @@ import {
 } from "@mbm/shared";
 import { dateText, fmt, fmtSigned, monthYearShort, shortDate, shortEuro } from "../../clients/web/src/lib/format";
 import { comingDates } from "../../clients/web/src/lib/info";
-import { chipDate } from "../../clients/web/src/lib/orders";
+import { chipDate, orderRhythm, orderWrites } from "../../clients/web/src/lib/orders";
 import { groupSeries, periodOf } from "../../clients/web/src/lib/seriesGroups";
 import {
     checkTransfer, dateWithBankingDay, dayOptions, earliestFirstRun, emptyForm, EXECUTION_LABEL, executedTitle, executionChoicesOf, executionText, ibanAsTyped, kindLabel, nextRuns, rhythmOptions,
     rhythmText, STATUS_LABEL, VOP_VIEW, needsSecondConfirm, type TransferForm,
 } from "../../clients/web/src/lib/transfer";
-import { defaultRhythm } from "../../clients/web/src/lib/transferForm";
+import { changeableOf, changedFields, defaultRhythm, formOf } from "../../clients/web/src/lib/transferForm";
 import { accountsInScope, groupRows, groupSubtree, hasBalance, scopeName, sumBalance, type GroupCardConfig } from "../../clients/web/src/lib/tree";
 import { forecastFlags } from "../../clients/web/src/pages/overview/forecast";
 import { periodBounds, type Period } from "../../clients/web/src/pages/overview/period";
@@ -249,6 +249,30 @@ const FORMS: Partial<TransferForm>[] = [
     { execution: "standing", unit: "week", every: 2, executionDay: 5, firstDate: "2027-01-02" },
 ];
 const formRules = { scheduled: { minDays: 2, maxDays: 360 }, scheduledChange: null, standing: RULES.standing, standingChange: null };
+/** Changing an order: its own rules, the first run it keeps, and what differs. */
+const ALL_PARTS = { payeeAccount: true, payeeName: true, amount: true, remittance: true, firstDate: true, unit: false, every: true, executionDay: true, lastDate: true };
+const changeRules = { ...formRules, scheduledChange: { minDays: 5, maxDays: 90 }, standingChange: { ...RULES.standing, minDays: 4, changeable: { ...ALL_PARTS, payeeAccount: false } } };
+const PAYMENT = { bankOrderId: "S-1", payeeName: "Erika Mustermann", payeeIban: "DE89370400440532013000", payeeBic: null, amount: 1_250, remittance: "Miete Haus" };
+const ORDERS_BEFORE = {
+    standing: { ...PAYMENT, executionDate: null, recurrence: rhythm("month", 1, 1, "2024-01-01") },
+    ultimo: { ...PAYMENT, executionDate: null, recurrence: rhythm("month", 4, 98, "2024-01-30", "2027-12-30") },
+    scheduled: { ...PAYMENT, executionDate: "2027-01-15", recurrence: null },
+};
+const CHANGED: { order: keyof typeof ORDERS_BEFORE; over: Partial<TransferForm> }[] = [
+    ...(["standing", "ultimo", "scheduled"] as const).map((order) => ({ order, over: {} })),
+    { order: "standing", over: { amount: "13", payeeName: "Erika Musterfrau", remittance: ["Miete", "Garage", "", ""] } }, { order: "standing", over: { payeeIban: "CH93 0076 2011 6238 5295 7", amount: "" } },
+    { order: "standing", over: { executionDay: 15 } }, { order: "standing", over: { firstDate: "2026-12-24" } }, { order: "standing", over: { firstDate: "2027-01-01" } }, { order: "standing", over: { firstDate: "2027-01-02" } },
+    { order: "standing", over: { lastDate: "2026-12-22" } }, { order: "standing", over: { every: 3, lastDate: "2027-12-01", remittance: ["", "", "", ""] } }, { order: "ultimo", over: { every: 1, executionDay: 99 } },
+    { order: "scheduled", over: { date: "2026-12-25" } }, { order: "scheduled", over: { date: "2026-12-28" } }, { order: "scheduled", over: { date: "2027-04-01" } }, { order: "scheduled", over: { date: "" } },
+];
+/** What the bank says of an order, and what the login may do. */
+const WRITES = [{}, { bankOrderId: null }, { bankOrderId: "" }, { nextDate: null }, { canChange: false }, { canDelete: false }, { canChange: null, canDelete: null }].flatMap((over) =>
+    (["standing", "scheduled"] as const).flatMap((kind) =>
+        [null, { changeScheduled: true, deleteScheduled: false, changeStanding: false, deleteStanding: true }, { changeScheduled: true, deleteScheduled: true, changeStanding: true, deleteStanding: true }].map((account) => ({
+            kind, account, bankOrderId: "S-1" as string | null, nextDate: "2027-01-01" as string | null, canChange: true as boolean | null, canDelete: true as boolean | null, ...over,
+        })),
+    ),
+);
 const ACCOUNTS_ALLOW = [
     { transfer: true, instant: true, scheduled: true, standing: true, orderRules: formRules },
     { transfer: true, instant: false, scheduled: true, standing: true, orderRules: null },
@@ -292,6 +316,29 @@ const transfer = {
         const problems = checkTransfer(form, pinRequired, formRules, "2026-12-22");
         return { form, pinRequired, problems: Object.fromEntries(Object.entries(problems).filter(([, v]) => v !== undefined)) };
     }),
+    changeRules,
+    changes: CHANGED.map(({ order, over }) => {
+        const previous = ORDERS_BEFORE[order];
+        const kind = previous.recurrence ? ("standing" as const) : ("scheduled" as const);
+        const change = { kind, orderId: 1, previous, nextDate: null };
+        const account = { id: 1, orderRules: changeRules } as unknown as Parameters<typeof changeableOf>[1];
+        const form = { ...formOf({ accountId: 1, change }, [account!]), ...over };
+        const problems = checkTransfer(form, false, changeRules, "2026-12-22", { change: true, firstDateFixed: !!previous.recurrence && form.firstDate === previous.recurrence.firstDate });
+        return {
+            kind, previous, form,
+            what: kindLabel({ execution: form.execution, action: "change", instant: false }),
+            changeable: changeableOf(change, account),
+            problems: Object.fromEntries(Object.entries(problems).filter(([, v]) => v !== undefined)),
+            changed: changedFields(form, previous),
+            rhythms: rhythmOptions(changeRules.standingChange, { unit: form.unit, every: form.every }),
+            days: dayOptions(form.unit, changeRules.standingChange, form.executionDay),
+        };
+    }),
+    writes: WRITES.map((c) => ({ ...c, may: orderWrites(c as unknown as Parameters<typeof orderWrites>[0], (c.account ?? undefined) as Parameters<typeof orderWrites>[1]) })),
+    orderRhythms: [
+        ...RHYTHMS.map((recurrence) => ({ recurrence, executionDate: null, text: orderRhythm({ kind: "standing", ...recurrence } as Parameters<typeof orderRhythm>[0]) })),
+        { recurrence: null, executionDate: "2027-01-15", text: orderRhythm({ kind: "scheduled", executionDate: "2027-01-15" } as Parameters<typeof orderRhythm>[0]) },
+    ],
     choices: ACCOUNTS_ALLOW.map((account) => ({ account, choices: executionChoicesOf(account) })),
     choiceLabels: EXECUTION_LABEL,
     statusLabels: STATUS_LABEL,

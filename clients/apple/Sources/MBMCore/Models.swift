@@ -53,6 +53,7 @@ extension Transfer.ExecutionPayload: OpenEnum {}
 extension Transfer.ActionPayload: OpenEnum {}
 extension Transfer.RecurrencePayload.UnitPayload: OpenEnum {}
 extension Transfer.VopPayload.ResultPayload: OpenEnum {}
+extension Transfer.PreviousPayload.RecurrencePayload.UnitPayload: OpenEnum {}
 
 extension Transaction {
     /**

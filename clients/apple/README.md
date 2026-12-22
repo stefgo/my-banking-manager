@@ -64,6 +64,9 @@ Name des Empfängers bestimmt den Ablauf:
 | Unbekannt | die Antwort der Bank geht verloren |
 | jeder andere | Name passt, die Freigabe kommt von selbst |
 
+Im Simulator hat die Bank schon zwei Daueraufträge und eine Terminüberweisung. Du kannst sie ändern und
+löschen; Änderungen laufen nach derselben Tabelle.
+
 Ohne Tippen im Simulator: Debug-Builds lesen beim Start diese Umgebungsvariablen (in Release-Builds fehlt der
 Code dafür):
 
@@ -72,6 +75,8 @@ Code dafür):
 - `MBM_ACCOUNT` öffnet im Tab „Konten“ die Umsätze des Kontos mit dieser ID.
 - `MBM_TRANSFER` öffnet im Tab „Überweisen“ das Formular (`edit`), die Prüfung mit erfundenen Angaben
   (`review`) oder den Eintrag des Verlaufs mit dieser ID. Gesendet wird dabei nichts.
+- `MBM_ORDER` öffnet im Tab „Überweisen“ die Aufträge (`list`), die Details eines Auftrags (`standing:1`) oder
+  Ändern und Löschen des ersten (`change`, `remove`). `change` mit `MBM_TRANSFER=review` springt zur Prüfung.
 - `MBM_EXECUTION` wählt zu `review` die Ausführung (`now`, `instant`, `date`, `standing`).
 
 ```bash

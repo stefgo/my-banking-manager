@@ -10,4 +10,4 @@ whether fixtures.ts or the diagrams need it. Example:
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
 
-- iPhone-App: Tab „Überweisen“ mit Formular, Prüfung, Freigabe und Verlauf (Seite der iPhone-App, neues Bild ios-ueberweisen; die übrigen ios-Bilder neu, weil die Tab-Leiste jetzt drei Tabs hat)
+- iPhone-App: Tab „Überweisen“ mit Formular, Prüfung, Freigabe und Verlauf, dazu „Aufträge“ mit Details, Ändern und Löschen (Seite der iPhone-App, neue Bilder ios-ueberweisen und ios-auftraege; die übrigen ios-Bilder neu, weil die Tab-Leiste jetzt drei Tabs hat)

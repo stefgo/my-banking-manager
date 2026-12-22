@@ -4300,6 +4300,4511 @@
             }
         }
     ],
+    "changeRules": {
+        "scheduled": {
+            "minDays": 2,
+            "maxDays": 360
+        },
+        "scheduledChange": {
+            "minDays": 5,
+            "maxDays": 90
+        },
+        "standing": {
+            "minDays": 2,
+            "maxDays": 400,
+            "months": [
+                1,
+                2,
+                3,
+                6,
+                12
+            ],
+            "monthDays": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15,
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23,
+                24,
+                25,
+                26,
+                27,
+                28,
+                29,
+                30,
+                97,
+                99
+            ],
+            "weeks": [
+                1,
+                2
+            ],
+            "weekDays": [
+                1,
+                5
+            ]
+        },
+        "standingChange": {
+            "minDays": 4,
+            "maxDays": 400,
+            "months": [
+                1,
+                2,
+                3,
+                6,
+                12
+            ],
+            "monthDays": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15,
+                16,
+                17,
+                18,
+                19,
+                20,
+                21,
+                22,
+                23,
+                24,
+                25,
+                26,
+                27,
+                28,
+                29,
+                30,
+                97,
+                99
+            ],
+            "weeks": [
+                1,
+                2
+            ],
+            "weekDays": [
+                1,
+                5
+            ],
+            "changeable": {
+                "payeeAccount": false,
+                "payeeName": true,
+                "amount": true,
+                "remittance": true,
+                "firstDate": true,
+                "unit": false,
+                "every": true,
+                "executionDay": true,
+                "lastDate": true
+            }
+        }
+    },
+    "changes": [
+        {
+            "kind": "standing",
+            "previous": {
+                "bankOrderId": "S-1",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89370400440532013000",
+                "payeeBic": null,
+                "amount": 1250,
+                "remittance": "Miete Haus",
+                "executionDate": null,
+                "recurrence": {
+                    "unit": "month",
+                    "every": 1,
+                    "executionDay": 1,
+                    "firstDate": "2024-01-01",
+                    "lastDate": null
+                }
+            },
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "Miete Haus",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2024-01-01",
+                "lastDate": ""
+            },
+            "what": "Änderung des Dauerauftrags",
+            "changeable": {
+                "payeeAccount": false,
+                "payeeName": true,
+                "amount": true,
+                "remittance": true,
+                "firstDate": true,
+                "unit": false,
+                "every": true,
+                "executionDay": true,
+                "lastDate": true
+            },
+            "problems": {},
+            "changed": [],
+            "rhythms": [
+                {
+                    "unit": "month",
+                    "every": 1,
+                    "label": "monatlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 2,
+                    "label": "alle 2 Monate"
+                },
+                {
+                    "unit": "month",
+                    "every": 3,
+                    "label": "vierteljährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 6,
+                    "label": "halbjährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 12,
+                    "label": "jährlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 1,
+                    "label": "wöchentlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 2,
+                    "label": "alle 2 Wochen"
+                }
+            ],
+            "days": [
+                {
+                    "value": 1,
+                    "label": "am 1."
+                },
+                {
+                    "value": 2,
+                    "label": "am 2."
+                },
+                {
+                    "value": 3,
+                    "label": "am 3."
+                },
+                {
+                    "value": 4,
+                    "label": "am 4."
+                },
+                {
+                    "value": 5,
+                    "label": "am 5."
+                },
+                {
+                    "value": 6,
+                    "label": "am 6."
+                },
+                {
+                    "value": 7,
+                    "label": "am 7."
+                },
+                {
+                    "value": 8,
+                    "label": "am 8."
+                },
+                {
+                    "value": 9,
+                    "label": "am 9."
+                },
+                {
+                    "value": 10,
+                    "label": "am 10."
+                },
+                {
+                    "value": 11,
+                    "label": "am 11."
+                },
+                {
+                    "value": 12,
+                    "label": "am 12."
+                },
+                {
+                    "value": 13,
+                    "label": "am 13."
+                },
+                {
+                    "value": 14,
+                    "label": "am 14."
+                },
+                {
+                    "value": 15,
+                    "label": "am 15."
+                },
+                {
+                    "value": 16,
+                    "label": "am 16."
+                },
+                {
+                    "value": 17,
+                    "label": "am 17."
+                },
+                {
+                    "value": 18,
+                    "label": "am 18."
+                },
+                {
+                    "value": 19,
+                    "label": "am 19."
+                },
+                {
+                    "value": 20,
+                    "label": "am 20."
+                },
+                {
+                    "value": 21,
+                    "label": "am 21."
+                },
+                {
+                    "value": 22,
+                    "label": "am 22."
+                },
+                {
+                    "value": 23,
+                    "label": "am 23."
+                },
+                {
+                    "value": 24,
+                    "label": "am 24."
+                },
+                {
+                    "value": 25,
+                    "label": "am 25."
+                },
+                {
+                    "value": 26,
+                    "label": "am 26."
+                },
+                {
+                    "value": 27,
+                    "label": "am 27."
+                },
+                {
+                    "value": 28,
+                    "label": "am 28."
+                },
+                {
+                    "value": 29,
+                    "label": "am 29."
+                },
+                {
+                    "value": 30,
+                    "label": "am 30."
+                },
+                {
+                    "value": 99,
+                    "label": "am Monatsende"
+                }
+            ]
+        },
+        {
+            "kind": "standing",
+            "previous": {
+                "bankOrderId": "S-1",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89370400440532013000",
+                "payeeBic": null,
+                "amount": 1250,
+                "remittance": "Miete Haus",
+                "executionDate": null,
+                "recurrence": {
+                    "unit": "month",
+                    "every": 4,
+                    "executionDay": 98,
+                    "firstDate": "2024-01-30",
+                    "lastDate": "2027-12-30"
+                }
+            },
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "Miete Haus",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 4,
+                "executionDay": 98,
+                "firstDate": "2024-01-30",
+                "lastDate": "2027-12-30"
+            },
+            "what": "Änderung des Dauerauftrags",
+            "changeable": {
+                "payeeAccount": false,
+                "payeeName": true,
+                "amount": true,
+                "remittance": true,
+                "firstDate": true,
+                "unit": false,
+                "every": true,
+                "executionDay": true,
+                "lastDate": true
+            },
+            "problems": {
+                "tr-rhythm": "Diesen Turnus bietet die Bank nicht an."
+            },
+            "changed": [],
+            "rhythms": [
+                {
+                    "unit": "month",
+                    "every": 4,
+                    "label": "alle 4 Monate"
+                },
+                {
+                    "unit": "month",
+                    "every": 1,
+                    "label": "monatlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 2,
+                    "label": "alle 2 Monate"
+                },
+                {
+                    "unit": "month",
+                    "every": 3,
+                    "label": "vierteljährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 6,
+                    "label": "halbjährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 12,
+                    "label": "jährlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 1,
+                    "label": "wöchentlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 2,
+                    "label": "alle 2 Wochen"
+                }
+            ],
+            "days": [
+                {
+                    "value": 98,
+                    "label": "am vorletzten Tag"
+                },
+                {
+                    "value": 1,
+                    "label": "am 1."
+                },
+                {
+                    "value": 2,
+                    "label": "am 2."
+                },
+                {
+                    "value": 3,
+                    "label": "am 3."
+                },
+                {
+                    "value": 4,
+                    "label": "am 4."
+                },
+                {
+                    "value": 5,
+                    "label": "am 5."
+                },
+                {
+                    "value": 6,
+                    "label": "am 6."
+                },
+                {
+                    "value": 7,
+                    "label": "am 7."
+                },
+                {
+                    "value": 8,
+                    "label": "am 8."
+                },
+                {
+                    "value": 9,
+                    "label": "am 9."
+                },
+                {
+                    "value": 10,
+                    "label": "am 10."
+                },
+                {
+                    "value": 11,
+                    "label": "am 11."
+                },
+                {
+                    "value": 12,
+                    "label": "am 12."
+                },
+                {
+                    "value": 13,
+                    "label": "am 13."
+                },
+                {
+                    "value": 14,
+                    "label": "am 14."
+                },
+                {
+                    "value": 15,
+                    "label": "am 15."
+                },
+                {
+                    "value": 16,
+                    "label": "am 16."
+                },
+                {
+                    "value": 17,
+                    "label": "am 17."
+                },
+                {
+                    "value": 18,
+                    "label": "am 18."
+                },
+                {
+                    "value": 19,
+                    "label": "am 19."
+                },
+                {
+                    "value": 20,
+                    "label": "am 20."
+                },
+                {
+                    "value": 21,
+                    "label": "am 21."
+                },
+                {
+                    "value": 22,
+                    "label": "am 22."
+                },
+                {
+                    "value": 23,
+                    "label": "am 23."
+                },
+                {
+                    "value": 24,
+                    "label": "am 24."
+                },
+                {
+                    "value": 25,
+                    "label": "am 25."
+                },
+                {
+                    "value": 26,
+                    "label": "am 26."
+                },
+                {
+                    "value": 27,
+                    "label": "am 27."
+                },
+                {
+                    "value": 28,
+                    "label": "am 28."
+                },
+                {
+                    "value": 29,
+                    "label": "am 29."
+                },
+                {
+                    "value": 30,
+                    "label": "am 30."
+                },
+                {
+                    "value": 99,
+                    "label": "am Monatsende"
+                }
+            ]
+        },
+        {
+            "kind": "scheduled",
+            "previous": {
+                "bankOrderId": "S-1",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89370400440532013000",
+                "payeeBic": null,
+                "amount": 1250,
+                "remittance": "Miete Haus",
+                "executionDate": "2027-01-15",
+                "recurrence": null
+            },
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "Miete Haus",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "date",
+                "date": "2027-01-15",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2027-01-01",
+                "lastDate": ""
+            },
+            "what": "Änderung der Terminüberweisung",
+            "changeable": {
+                "payeeAccount": true,
+                "payeeName": true,
+                "amount": true,
+                "remittance": true,
+                "firstDate": true,
+                "unit": false,
+                "every": true,
+                "executionDay": true,
+                "lastDate": true
+            },
+            "problems": {},
+            "changed": [],
+            "rhythms": [
+                {
+                    "unit": "month",
+                    "every": 1,
+                    "label": "monatlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 2,
+                    "label": "alle 2 Monate"
+                },
+                {
+                    "unit": "month",
+                    "every": 3,
+                    "label": "vierteljährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 6,
+                    "label": "halbjährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 12,
+                    "label": "jährlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 1,
+                    "label": "wöchentlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 2,
+                    "label": "alle 2 Wochen"
+                }
+            ],
+            "days": [
+                {
+                    "value": 1,
+                    "label": "am 1."
+                },
+                {
+                    "value": 2,
+                    "label": "am 2."
+                },
+                {
+                    "value": 3,
+                    "label": "am 3."
+                },
+                {
+                    "value": 4,
+                    "label": "am 4."
+                },
+                {
+                    "value": 5,
+                    "label": "am 5."
+                },
+                {
+                    "value": 6,
+                    "label": "am 6."
+                },
+                {
+                    "value": 7,
+                    "label": "am 7."
+                },
+                {
+                    "value": 8,
+                    "label": "am 8."
+                },
+                {
+                    "value": 9,
+                    "label": "am 9."
+                },
+                {
+                    "value": 10,
+                    "label": "am 10."
+                },
+                {
+                    "value": 11,
+                    "label": "am 11."
+                },
+                {
+                    "value": 12,
+                    "label": "am 12."
+                },
+                {
+                    "value": 13,
+                    "label": "am 13."
+                },
+                {
+                    "value": 14,
+                    "label": "am 14."
+                },
+                {
+                    "value": 15,
+                    "label": "am 15."
+                },
+                {
+                    "value": 16,
+                    "label": "am 16."
+                },
+                {
+                    "value": 17,
+                    "label": "am 17."
+                },
+                {
+                    "value": 18,
+                    "label": "am 18."
+                },
+                {
+                    "value": 19,
+                    "label": "am 19."
+                },
+                {
+                    "value": 20,
+                    "label": "am 20."
+                },
+                {
+                    "value": 21,
+                    "label": "am 21."
+                },
+                {
+                    "value": 22,
+                    "label": "am 22."
+                },
+                {
+                    "value": 23,
+                    "label": "am 23."
+                },
+                {
+                    "value": 24,
+                    "label": "am 24."
+                },
+                {
+                    "value": 25,
+                    "label": "am 25."
+                },
+                {
+                    "value": 26,
+                    "label": "am 26."
+                },
+                {
+                    "value": 27,
+                    "label": "am 27."
+                },
+                {
+                    "value": 28,
+                    "label": "am 28."
+                },
+                {
+                    "value": 29,
+                    "label": "am 29."
+                },
+                {
+                    "value": 30,
+                    "label": "am 30."
+                },
+                {
+                    "value": 99,
+                    "label": "am Monatsende"
+                }
+            ]
+        },
+        {
+            "kind": "standing",
+            "previous": {
+                "bankOrderId": "S-1",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89370400440532013000",
+                "payeeBic": null,
+                "amount": 1250,
+                "remittance": "Miete Haus",
+                "executionDate": null,
+                "recurrence": {
+                    "unit": "month",
+                    "every": 1,
+                    "executionDay": 1,
+                    "firstDate": "2024-01-01",
+                    "lastDate": null
+                }
+            },
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Musterfrau",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "13",
+                "remittance": [
+                    "Miete",
+                    "Garage",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2024-01-01",
+                "lastDate": ""
+            },
+            "what": "Änderung des Dauerauftrags",
+            "changeable": {
+                "payeeAccount": false,
+                "payeeName": true,
+                "amount": true,
+                "remittance": true,
+                "firstDate": true,
+                "unit": false,
+                "every": true,
+                "executionDay": true,
+                "lastDate": true
+            },
+            "problems": {},
+            "changed": [
+                {
+                    "label": "Empfänger",
+                    "before": "Erika Mustermann",
+                    "after": "Erika Musterfrau"
+                },
+                {
+                    "label": "Betrag",
+                    "before": "12,50 €",
+                    "after": "13,00 €"
+                },
+                {
+                    "label": "Verwendungszweck",
+                    "before": "Miete Haus",
+                    "after": "Miete Garage"
+                }
+            ],
+            "rhythms": [
+                {
+                    "unit": "month",
+                    "every": 1,
+                    "label": "monatlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 2,
+                    "label": "alle 2 Monate"
+                },
+                {
+                    "unit": "month",
+                    "every": 3,
+                    "label": "vierteljährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 6,
+                    "label": "halbjährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 12,
+                    "label": "jährlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 1,
+                    "label": "wöchentlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 2,
+                    "label": "alle 2 Wochen"
+                }
+            ],
+            "days": [
+                {
+                    "value": 1,
+                    "label": "am 1."
+                },
+                {
+                    "value": 2,
+                    "label": "am 2."
+                },
+                {
+                    "value": 3,
+                    "label": "am 3."
+                },
+                {
+                    "value": 4,
+                    "label": "am 4."
+                },
+                {
+                    "value": 5,
+                    "label": "am 5."
+                },
+                {
+                    "value": 6,
+                    "label": "am 6."
+                },
+                {
+                    "value": 7,
+                    "label": "am 7."
+                },
+                {
+                    "value": 8,
+                    "label": "am 8."
+                },
+                {
+                    "value": 9,
+                    "label": "am 9."
+                },
+                {
+                    "value": 10,
+                    "label": "am 10."
+                },
+                {
+                    "value": 11,
+                    "label": "am 11."
+                },
+                {
+                    "value": 12,
+                    "label": "am 12."
+                },
+                {
+                    "value": 13,
+                    "label": "am 13."
+                },
+                {
+                    "value": 14,
+                    "label": "am 14."
+                },
+                {
+                    "value": 15,
+                    "label": "am 15."
+                },
+                {
+                    "value": 16,
+                    "label": "am 16."
+                },
+                {
+                    "value": 17,
+                    "label": "am 17."
+                },
+                {
+                    "value": 18,
+                    "label": "am 18."
+                },
+                {
+                    "value": 19,
+                    "label": "am 19."
+                },
+                {
+                    "value": 20,
+                    "label": "am 20."
+                },
+                {
+                    "value": 21,
+                    "label": "am 21."
+                },
+                {
+                    "value": 22,
+                    "label": "am 22."
+                },
+                {
+                    "value": 23,
+                    "label": "am 23."
+                },
+                {
+                    "value": 24,
+                    "label": "am 24."
+                },
+                {
+                    "value": 25,
+                    "label": "am 25."
+                },
+                {
+                    "value": 26,
+                    "label": "am 26."
+                },
+                {
+                    "value": 27,
+                    "label": "am 27."
+                },
+                {
+                    "value": 28,
+                    "label": "am 28."
+                },
+                {
+                    "value": 29,
+                    "label": "am 29."
+                },
+                {
+                    "value": 30,
+                    "label": "am 30."
+                },
+                {
+                    "value": 99,
+                    "label": "am Monatsende"
+                }
+            ]
+        },
+        {
+            "kind": "standing",
+            "previous": {
+                "bankOrderId": "S-1",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89370400440532013000",
+                "payeeBic": null,
+                "amount": 1250,
+                "remittance": "Miete Haus",
+                "executionDate": null,
+                "recurrence": {
+                    "unit": "month",
+                    "every": 1,
+                    "executionDay": 1,
+                    "firstDate": "2024-01-01",
+                    "lastDate": null
+                }
+            },
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "CH93 0076 2011 6238 5295 7",
+                "payeeBic": "",
+                "amount": "",
+                "remittance": [
+                    "Miete Haus",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2024-01-01",
+                "lastDate": ""
+            },
+            "what": "Änderung des Dauerauftrags",
+            "changeable": {
+                "payeeAccount": false,
+                "payeeName": true,
+                "amount": true,
+                "remittance": true,
+                "firstDate": true,
+                "unit": false,
+                "every": true,
+                "executionDay": true,
+                "lastDate": true
+            },
+            "problems": {
+                "tr-amount": "Bitte einen Betrag größer als 0 eingeben."
+            },
+            "changed": [
+                {
+                    "label": "IBAN",
+                    "before": "DE89 3704 0044 0532 0130 00",
+                    "after": "CH93 0076 2011 6238 5295 7"
+                },
+                {
+                    "label": "Betrag",
+                    "before": "12,50 €",
+                    "after": "0,00 €"
+                }
+            ],
+            "rhythms": [
+                {
+                    "unit": "month",
+                    "every": 1,
+                    "label": "monatlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 2,
+                    "label": "alle 2 Monate"
+                },
+                {
+                    "unit": "month",
+                    "every": 3,
+                    "label": "vierteljährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 6,
+                    "label": "halbjährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 12,
+                    "label": "jährlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 1,
+                    "label": "wöchentlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 2,
+                    "label": "alle 2 Wochen"
+                }
+            ],
+            "days": [
+                {
+                    "value": 1,
+                    "label": "am 1."
+                },
+                {
+                    "value": 2,
+                    "label": "am 2."
+                },
+                {
+                    "value": 3,
+                    "label": "am 3."
+                },
+                {
+                    "value": 4,
+                    "label": "am 4."
+                },
+                {
+                    "value": 5,
+                    "label": "am 5."
+                },
+                {
+                    "value": 6,
+                    "label": "am 6."
+                },
+                {
+                    "value": 7,
+                    "label": "am 7."
+                },
+                {
+                    "value": 8,
+                    "label": "am 8."
+                },
+                {
+                    "value": 9,
+                    "label": "am 9."
+                },
+                {
+                    "value": 10,
+                    "label": "am 10."
+                },
+                {
+                    "value": 11,
+                    "label": "am 11."
+                },
+                {
+                    "value": 12,
+                    "label": "am 12."
+                },
+                {
+                    "value": 13,
+                    "label": "am 13."
+                },
+                {
+                    "value": 14,
+                    "label": "am 14."
+                },
+                {
+                    "value": 15,
+                    "label": "am 15."
+                },
+                {
+                    "value": 16,
+                    "label": "am 16."
+                },
+                {
+                    "value": 17,
+                    "label": "am 17."
+                },
+                {
+                    "value": 18,
+                    "label": "am 18."
+                },
+                {
+                    "value": 19,
+                    "label": "am 19."
+                },
+                {
+                    "value": 20,
+                    "label": "am 20."
+                },
+                {
+                    "value": 21,
+                    "label": "am 21."
+                },
+                {
+                    "value": 22,
+                    "label": "am 22."
+                },
+                {
+                    "value": 23,
+                    "label": "am 23."
+                },
+                {
+                    "value": 24,
+                    "label": "am 24."
+                },
+                {
+                    "value": 25,
+                    "label": "am 25."
+                },
+                {
+                    "value": 26,
+                    "label": "am 26."
+                },
+                {
+                    "value": 27,
+                    "label": "am 27."
+                },
+                {
+                    "value": 28,
+                    "label": "am 28."
+                },
+                {
+                    "value": 29,
+                    "label": "am 29."
+                },
+                {
+                    "value": 30,
+                    "label": "am 30."
+                },
+                {
+                    "value": 99,
+                    "label": "am Monatsende"
+                }
+            ]
+        },
+        {
+            "kind": "standing",
+            "previous": {
+                "bankOrderId": "S-1",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89370400440532013000",
+                "payeeBic": null,
+                "amount": 1250,
+                "remittance": "Miete Haus",
+                "executionDate": null,
+                "recurrence": {
+                    "unit": "month",
+                    "every": 1,
+                    "executionDay": 1,
+                    "firstDate": "2024-01-01",
+                    "lastDate": null
+                }
+            },
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "Miete Haus",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 15,
+                "firstDate": "2024-01-01",
+                "lastDate": ""
+            },
+            "what": "Änderung des Dauerauftrags",
+            "changeable": {
+                "payeeAccount": false,
+                "payeeName": true,
+                "amount": true,
+                "remittance": true,
+                "firstDate": true,
+                "unit": false,
+                "every": true,
+                "executionDay": true,
+                "lastDate": true
+            },
+            "problems": {},
+            "changed": [
+                {
+                    "label": "Turnus",
+                    "before": "monatlich am 1., ab 01.01.2024, unbefristet",
+                    "after": "monatlich am 15., ab 01.01.2024, unbefristet"
+                }
+            ],
+            "rhythms": [
+                {
+                    "unit": "month",
+                    "every": 1,
+                    "label": "monatlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 2,
+                    "label": "alle 2 Monate"
+                },
+                {
+                    "unit": "month",
+                    "every": 3,
+                    "label": "vierteljährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 6,
+                    "label": "halbjährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 12,
+                    "label": "jährlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 1,
+                    "label": "wöchentlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 2,
+                    "label": "alle 2 Wochen"
+                }
+            ],
+            "days": [
+                {
+                    "value": 1,
+                    "label": "am 1."
+                },
+                {
+                    "value": 2,
+                    "label": "am 2."
+                },
+                {
+                    "value": 3,
+                    "label": "am 3."
+                },
+                {
+                    "value": 4,
+                    "label": "am 4."
+                },
+                {
+                    "value": 5,
+                    "label": "am 5."
+                },
+                {
+                    "value": 6,
+                    "label": "am 6."
+                },
+                {
+                    "value": 7,
+                    "label": "am 7."
+                },
+                {
+                    "value": 8,
+                    "label": "am 8."
+                },
+                {
+                    "value": 9,
+                    "label": "am 9."
+                },
+                {
+                    "value": 10,
+                    "label": "am 10."
+                },
+                {
+                    "value": 11,
+                    "label": "am 11."
+                },
+                {
+                    "value": 12,
+                    "label": "am 12."
+                },
+                {
+                    "value": 13,
+                    "label": "am 13."
+                },
+                {
+                    "value": 14,
+                    "label": "am 14."
+                },
+                {
+                    "value": 15,
+                    "label": "am 15."
+                },
+                {
+                    "value": 16,
+                    "label": "am 16."
+                },
+                {
+                    "value": 17,
+                    "label": "am 17."
+                },
+                {
+                    "value": 18,
+                    "label": "am 18."
+                },
+                {
+                    "value": 19,
+                    "label": "am 19."
+                },
+                {
+                    "value": 20,
+                    "label": "am 20."
+                },
+                {
+                    "value": 21,
+                    "label": "am 21."
+                },
+                {
+                    "value": 22,
+                    "label": "am 22."
+                },
+                {
+                    "value": 23,
+                    "label": "am 23."
+                },
+                {
+                    "value": 24,
+                    "label": "am 24."
+                },
+                {
+                    "value": 25,
+                    "label": "am 25."
+                },
+                {
+                    "value": 26,
+                    "label": "am 26."
+                },
+                {
+                    "value": 27,
+                    "label": "am 27."
+                },
+                {
+                    "value": 28,
+                    "label": "am 28."
+                },
+                {
+                    "value": 29,
+                    "label": "am 29."
+                },
+                {
+                    "value": 30,
+                    "label": "am 30."
+                },
+                {
+                    "value": 99,
+                    "label": "am Monatsende"
+                }
+            ]
+        },
+        {
+            "kind": "standing",
+            "previous": {
+                "bankOrderId": "S-1",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89370400440532013000",
+                "payeeBic": null,
+                "amount": 1250,
+                "remittance": "Miete Haus",
+                "executionDate": null,
+                "recurrence": {
+                    "unit": "month",
+                    "every": 1,
+                    "executionDay": 1,
+                    "firstDate": "2024-01-01",
+                    "lastDate": null
+                }
+            },
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "Miete Haus",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2026-12-24",
+                "lastDate": ""
+            },
+            "what": "Änderung des Dauerauftrags",
+            "changeable": {
+                "payeeAccount": false,
+                "payeeName": true,
+                "amount": true,
+                "remittance": true,
+                "firstDate": true,
+                "unit": false,
+                "every": true,
+                "executionDay": true,
+                "lastDate": true
+            },
+            "problems": {
+                "tr-first": "Erste Ausführung: frühestens am 26.12.2026."
+            },
+            "changed": [
+                {
+                    "label": "Turnus",
+                    "before": "monatlich am 1., ab 01.01.2024, unbefristet",
+                    "after": "monatlich am 1., ab 24.12.2026, unbefristet"
+                }
+            ],
+            "rhythms": [
+                {
+                    "unit": "month",
+                    "every": 1,
+                    "label": "monatlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 2,
+                    "label": "alle 2 Monate"
+                },
+                {
+                    "unit": "month",
+                    "every": 3,
+                    "label": "vierteljährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 6,
+                    "label": "halbjährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 12,
+                    "label": "jährlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 1,
+                    "label": "wöchentlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 2,
+                    "label": "alle 2 Wochen"
+                }
+            ],
+            "days": [
+                {
+                    "value": 1,
+                    "label": "am 1."
+                },
+                {
+                    "value": 2,
+                    "label": "am 2."
+                },
+                {
+                    "value": 3,
+                    "label": "am 3."
+                },
+                {
+                    "value": 4,
+                    "label": "am 4."
+                },
+                {
+                    "value": 5,
+                    "label": "am 5."
+                },
+                {
+                    "value": 6,
+                    "label": "am 6."
+                },
+                {
+                    "value": 7,
+                    "label": "am 7."
+                },
+                {
+                    "value": 8,
+                    "label": "am 8."
+                },
+                {
+                    "value": 9,
+                    "label": "am 9."
+                },
+                {
+                    "value": 10,
+                    "label": "am 10."
+                },
+                {
+                    "value": 11,
+                    "label": "am 11."
+                },
+                {
+                    "value": 12,
+                    "label": "am 12."
+                },
+                {
+                    "value": 13,
+                    "label": "am 13."
+                },
+                {
+                    "value": 14,
+                    "label": "am 14."
+                },
+                {
+                    "value": 15,
+                    "label": "am 15."
+                },
+                {
+                    "value": 16,
+                    "label": "am 16."
+                },
+                {
+                    "value": 17,
+                    "label": "am 17."
+                },
+                {
+                    "value": 18,
+                    "label": "am 18."
+                },
+                {
+                    "value": 19,
+                    "label": "am 19."
+                },
+                {
+                    "value": 20,
+                    "label": "am 20."
+                },
+                {
+                    "value": 21,
+                    "label": "am 21."
+                },
+                {
+                    "value": 22,
+                    "label": "am 22."
+                },
+                {
+                    "value": 23,
+                    "label": "am 23."
+                },
+                {
+                    "value": 24,
+                    "label": "am 24."
+                },
+                {
+                    "value": 25,
+                    "label": "am 25."
+                },
+                {
+                    "value": 26,
+                    "label": "am 26."
+                },
+                {
+                    "value": 27,
+                    "label": "am 27."
+                },
+                {
+                    "value": 28,
+                    "label": "am 28."
+                },
+                {
+                    "value": 29,
+                    "label": "am 29."
+                },
+                {
+                    "value": 30,
+                    "label": "am 30."
+                },
+                {
+                    "value": 99,
+                    "label": "am Monatsende"
+                }
+            ]
+        },
+        {
+            "kind": "standing",
+            "previous": {
+                "bankOrderId": "S-1",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89370400440532013000",
+                "payeeBic": null,
+                "amount": 1250,
+                "remittance": "Miete Haus",
+                "executionDate": null,
+                "recurrence": {
+                    "unit": "month",
+                    "every": 1,
+                    "executionDay": 1,
+                    "firstDate": "2024-01-01",
+                    "lastDate": null
+                }
+            },
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "Miete Haus",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2027-01-01",
+                "lastDate": ""
+            },
+            "what": "Änderung des Dauerauftrags",
+            "changeable": {
+                "payeeAccount": false,
+                "payeeName": true,
+                "amount": true,
+                "remittance": true,
+                "firstDate": true,
+                "unit": false,
+                "every": true,
+                "executionDay": true,
+                "lastDate": true
+            },
+            "problems": {},
+            "changed": [
+                {
+                    "label": "Turnus",
+                    "before": "monatlich am 1., ab 01.01.2024, unbefristet",
+                    "after": "monatlich am 1., ab 01.01.2027, unbefristet"
+                }
+            ],
+            "rhythms": [
+                {
+                    "unit": "month",
+                    "every": 1,
+                    "label": "monatlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 2,
+                    "label": "alle 2 Monate"
+                },
+                {
+                    "unit": "month",
+                    "every": 3,
+                    "label": "vierteljährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 6,
+                    "label": "halbjährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 12,
+                    "label": "jährlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 1,
+                    "label": "wöchentlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 2,
+                    "label": "alle 2 Wochen"
+                }
+            ],
+            "days": [
+                {
+                    "value": 1,
+                    "label": "am 1."
+                },
+                {
+                    "value": 2,
+                    "label": "am 2."
+                },
+                {
+                    "value": 3,
+                    "label": "am 3."
+                },
+                {
+                    "value": 4,
+                    "label": "am 4."
+                },
+                {
+                    "value": 5,
+                    "label": "am 5."
+                },
+                {
+                    "value": 6,
+                    "label": "am 6."
+                },
+                {
+                    "value": 7,
+                    "label": "am 7."
+                },
+                {
+                    "value": 8,
+                    "label": "am 8."
+                },
+                {
+                    "value": 9,
+                    "label": "am 9."
+                },
+                {
+                    "value": 10,
+                    "label": "am 10."
+                },
+                {
+                    "value": 11,
+                    "label": "am 11."
+                },
+                {
+                    "value": 12,
+                    "label": "am 12."
+                },
+                {
+                    "value": 13,
+                    "label": "am 13."
+                },
+                {
+                    "value": 14,
+                    "label": "am 14."
+                },
+                {
+                    "value": 15,
+                    "label": "am 15."
+                },
+                {
+                    "value": 16,
+                    "label": "am 16."
+                },
+                {
+                    "value": 17,
+                    "label": "am 17."
+                },
+                {
+                    "value": 18,
+                    "label": "am 18."
+                },
+                {
+                    "value": 19,
+                    "label": "am 19."
+                },
+                {
+                    "value": 20,
+                    "label": "am 20."
+                },
+                {
+                    "value": 21,
+                    "label": "am 21."
+                },
+                {
+                    "value": 22,
+                    "label": "am 22."
+                },
+                {
+                    "value": 23,
+                    "label": "am 23."
+                },
+                {
+                    "value": 24,
+                    "label": "am 24."
+                },
+                {
+                    "value": 25,
+                    "label": "am 25."
+                },
+                {
+                    "value": 26,
+                    "label": "am 26."
+                },
+                {
+                    "value": 27,
+                    "label": "am 27."
+                },
+                {
+                    "value": 28,
+                    "label": "am 28."
+                },
+                {
+                    "value": 29,
+                    "label": "am 29."
+                },
+                {
+                    "value": 30,
+                    "label": "am 30."
+                },
+                {
+                    "value": 99,
+                    "label": "am Monatsende"
+                }
+            ]
+        },
+        {
+            "kind": "standing",
+            "previous": {
+                "bankOrderId": "S-1",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89370400440532013000",
+                "payeeBic": null,
+                "amount": 1250,
+                "remittance": "Miete Haus",
+                "executionDate": null,
+                "recurrence": {
+                    "unit": "month",
+                    "every": 1,
+                    "executionDay": 1,
+                    "firstDate": "2024-01-01",
+                    "lastDate": null
+                }
+            },
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "Miete Haus",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2027-01-02",
+                "lastDate": ""
+            },
+            "what": "Änderung des Dauerauftrags",
+            "changeable": {
+                "payeeAccount": false,
+                "payeeName": true,
+                "amount": true,
+                "remittance": true,
+                "firstDate": true,
+                "unit": false,
+                "every": true,
+                "executionDay": true,
+                "lastDate": true
+            },
+            "problems": {
+                "tr-first": "Erste Ausführung: Das Datum passt nicht zum Ausführungstag."
+            },
+            "changed": [
+                {
+                    "label": "Turnus",
+                    "before": "monatlich am 1., ab 01.01.2024, unbefristet",
+                    "after": "monatlich am 1., ab 02.01.2027, unbefristet"
+                }
+            ],
+            "rhythms": [
+                {
+                    "unit": "month",
+                    "every": 1,
+                    "label": "monatlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 2,
+                    "label": "alle 2 Monate"
+                },
+                {
+                    "unit": "month",
+                    "every": 3,
+                    "label": "vierteljährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 6,
+                    "label": "halbjährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 12,
+                    "label": "jährlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 1,
+                    "label": "wöchentlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 2,
+                    "label": "alle 2 Wochen"
+                }
+            ],
+            "days": [
+                {
+                    "value": 1,
+                    "label": "am 1."
+                },
+                {
+                    "value": 2,
+                    "label": "am 2."
+                },
+                {
+                    "value": 3,
+                    "label": "am 3."
+                },
+                {
+                    "value": 4,
+                    "label": "am 4."
+                },
+                {
+                    "value": 5,
+                    "label": "am 5."
+                },
+                {
+                    "value": 6,
+                    "label": "am 6."
+                },
+                {
+                    "value": 7,
+                    "label": "am 7."
+                },
+                {
+                    "value": 8,
+                    "label": "am 8."
+                },
+                {
+                    "value": 9,
+                    "label": "am 9."
+                },
+                {
+                    "value": 10,
+                    "label": "am 10."
+                },
+                {
+                    "value": 11,
+                    "label": "am 11."
+                },
+                {
+                    "value": 12,
+                    "label": "am 12."
+                },
+                {
+                    "value": 13,
+                    "label": "am 13."
+                },
+                {
+                    "value": 14,
+                    "label": "am 14."
+                },
+                {
+                    "value": 15,
+                    "label": "am 15."
+                },
+                {
+                    "value": 16,
+                    "label": "am 16."
+                },
+                {
+                    "value": 17,
+                    "label": "am 17."
+                },
+                {
+                    "value": 18,
+                    "label": "am 18."
+                },
+                {
+                    "value": 19,
+                    "label": "am 19."
+                },
+                {
+                    "value": 20,
+                    "label": "am 20."
+                },
+                {
+                    "value": 21,
+                    "label": "am 21."
+                },
+                {
+                    "value": 22,
+                    "label": "am 22."
+                },
+                {
+                    "value": 23,
+                    "label": "am 23."
+                },
+                {
+                    "value": 24,
+                    "label": "am 24."
+                },
+                {
+                    "value": 25,
+                    "label": "am 25."
+                },
+                {
+                    "value": 26,
+                    "label": "am 26."
+                },
+                {
+                    "value": 27,
+                    "label": "am 27."
+                },
+                {
+                    "value": 28,
+                    "label": "am 28."
+                },
+                {
+                    "value": 29,
+                    "label": "am 29."
+                },
+                {
+                    "value": 30,
+                    "label": "am 30."
+                },
+                {
+                    "value": 99,
+                    "label": "am Monatsende"
+                }
+            ]
+        },
+        {
+            "kind": "standing",
+            "previous": {
+                "bankOrderId": "S-1",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89370400440532013000",
+                "payeeBic": null,
+                "amount": 1250,
+                "remittance": "Miete Haus",
+                "executionDate": null,
+                "recurrence": {
+                    "unit": "month",
+                    "every": 1,
+                    "executionDay": 1,
+                    "firstDate": "2024-01-01",
+                    "lastDate": null
+                }
+            },
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "Miete Haus",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2024-01-01",
+                "lastDate": "2026-12-22"
+            },
+            "what": "Änderung des Dauerauftrags",
+            "changeable": {
+                "payeeAccount": false,
+                "payeeName": true,
+                "amount": true,
+                "remittance": true,
+                "firstDate": true,
+                "unit": false,
+                "every": true,
+                "executionDay": true,
+                "lastDate": true
+            },
+            "problems": {
+                "tr-last": "Die letzte Ausführung muss in der Zukunft liegen."
+            },
+            "changed": [
+                {
+                    "label": "Turnus",
+                    "before": "monatlich am 1., ab 01.01.2024, unbefristet",
+                    "after": "monatlich am 1., ab 01.01.2024, bis 22.12.2026"
+                }
+            ],
+            "rhythms": [
+                {
+                    "unit": "month",
+                    "every": 1,
+                    "label": "monatlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 2,
+                    "label": "alle 2 Monate"
+                },
+                {
+                    "unit": "month",
+                    "every": 3,
+                    "label": "vierteljährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 6,
+                    "label": "halbjährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 12,
+                    "label": "jährlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 1,
+                    "label": "wöchentlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 2,
+                    "label": "alle 2 Wochen"
+                }
+            ],
+            "days": [
+                {
+                    "value": 1,
+                    "label": "am 1."
+                },
+                {
+                    "value": 2,
+                    "label": "am 2."
+                },
+                {
+                    "value": 3,
+                    "label": "am 3."
+                },
+                {
+                    "value": 4,
+                    "label": "am 4."
+                },
+                {
+                    "value": 5,
+                    "label": "am 5."
+                },
+                {
+                    "value": 6,
+                    "label": "am 6."
+                },
+                {
+                    "value": 7,
+                    "label": "am 7."
+                },
+                {
+                    "value": 8,
+                    "label": "am 8."
+                },
+                {
+                    "value": 9,
+                    "label": "am 9."
+                },
+                {
+                    "value": 10,
+                    "label": "am 10."
+                },
+                {
+                    "value": 11,
+                    "label": "am 11."
+                },
+                {
+                    "value": 12,
+                    "label": "am 12."
+                },
+                {
+                    "value": 13,
+                    "label": "am 13."
+                },
+                {
+                    "value": 14,
+                    "label": "am 14."
+                },
+                {
+                    "value": 15,
+                    "label": "am 15."
+                },
+                {
+                    "value": 16,
+                    "label": "am 16."
+                },
+                {
+                    "value": 17,
+                    "label": "am 17."
+                },
+                {
+                    "value": 18,
+                    "label": "am 18."
+                },
+                {
+                    "value": 19,
+                    "label": "am 19."
+                },
+                {
+                    "value": 20,
+                    "label": "am 20."
+                },
+                {
+                    "value": 21,
+                    "label": "am 21."
+                },
+                {
+                    "value": 22,
+                    "label": "am 22."
+                },
+                {
+                    "value": 23,
+                    "label": "am 23."
+                },
+                {
+                    "value": 24,
+                    "label": "am 24."
+                },
+                {
+                    "value": 25,
+                    "label": "am 25."
+                },
+                {
+                    "value": 26,
+                    "label": "am 26."
+                },
+                {
+                    "value": 27,
+                    "label": "am 27."
+                },
+                {
+                    "value": 28,
+                    "label": "am 28."
+                },
+                {
+                    "value": 29,
+                    "label": "am 29."
+                },
+                {
+                    "value": 30,
+                    "label": "am 30."
+                },
+                {
+                    "value": 99,
+                    "label": "am Monatsende"
+                }
+            ]
+        },
+        {
+            "kind": "standing",
+            "previous": {
+                "bankOrderId": "S-1",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89370400440532013000",
+                "payeeBic": null,
+                "amount": 1250,
+                "remittance": "Miete Haus",
+                "executionDate": null,
+                "recurrence": {
+                    "unit": "month",
+                    "every": 1,
+                    "executionDay": 1,
+                    "firstDate": "2024-01-01",
+                    "lastDate": null
+                }
+            },
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 3,
+                "executionDay": 1,
+                "firstDate": "2024-01-01",
+                "lastDate": "2027-12-01"
+            },
+            "what": "Änderung des Dauerauftrags",
+            "changeable": {
+                "payeeAccount": false,
+                "payeeName": true,
+                "amount": true,
+                "remittance": true,
+                "firstDate": true,
+                "unit": false,
+                "every": true,
+                "executionDay": true,
+                "lastDate": true
+            },
+            "problems": {},
+            "changed": [
+                {
+                    "label": "Verwendungszweck",
+                    "before": "Miete Haus",
+                    "after": ""
+                },
+                {
+                    "label": "Turnus",
+                    "before": "monatlich am 1., ab 01.01.2024, unbefristet",
+                    "after": "vierteljährlich am 1., ab 01.01.2024, bis 01.12.2027"
+                }
+            ],
+            "rhythms": [
+                {
+                    "unit": "month",
+                    "every": 1,
+                    "label": "monatlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 2,
+                    "label": "alle 2 Monate"
+                },
+                {
+                    "unit": "month",
+                    "every": 3,
+                    "label": "vierteljährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 6,
+                    "label": "halbjährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 12,
+                    "label": "jährlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 1,
+                    "label": "wöchentlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 2,
+                    "label": "alle 2 Wochen"
+                }
+            ],
+            "days": [
+                {
+                    "value": 1,
+                    "label": "am 1."
+                },
+                {
+                    "value": 2,
+                    "label": "am 2."
+                },
+                {
+                    "value": 3,
+                    "label": "am 3."
+                },
+                {
+                    "value": 4,
+                    "label": "am 4."
+                },
+                {
+                    "value": 5,
+                    "label": "am 5."
+                },
+                {
+                    "value": 6,
+                    "label": "am 6."
+                },
+                {
+                    "value": 7,
+                    "label": "am 7."
+                },
+                {
+                    "value": 8,
+                    "label": "am 8."
+                },
+                {
+                    "value": 9,
+                    "label": "am 9."
+                },
+                {
+                    "value": 10,
+                    "label": "am 10."
+                },
+                {
+                    "value": 11,
+                    "label": "am 11."
+                },
+                {
+                    "value": 12,
+                    "label": "am 12."
+                },
+                {
+                    "value": 13,
+                    "label": "am 13."
+                },
+                {
+                    "value": 14,
+                    "label": "am 14."
+                },
+                {
+                    "value": 15,
+                    "label": "am 15."
+                },
+                {
+                    "value": 16,
+                    "label": "am 16."
+                },
+                {
+                    "value": 17,
+                    "label": "am 17."
+                },
+                {
+                    "value": 18,
+                    "label": "am 18."
+                },
+                {
+                    "value": 19,
+                    "label": "am 19."
+                },
+                {
+                    "value": 20,
+                    "label": "am 20."
+                },
+                {
+                    "value": 21,
+                    "label": "am 21."
+                },
+                {
+                    "value": 22,
+                    "label": "am 22."
+                },
+                {
+                    "value": 23,
+                    "label": "am 23."
+                },
+                {
+                    "value": 24,
+                    "label": "am 24."
+                },
+                {
+                    "value": 25,
+                    "label": "am 25."
+                },
+                {
+                    "value": 26,
+                    "label": "am 26."
+                },
+                {
+                    "value": 27,
+                    "label": "am 27."
+                },
+                {
+                    "value": 28,
+                    "label": "am 28."
+                },
+                {
+                    "value": 29,
+                    "label": "am 29."
+                },
+                {
+                    "value": 30,
+                    "label": "am 30."
+                },
+                {
+                    "value": 99,
+                    "label": "am Monatsende"
+                }
+            ]
+        },
+        {
+            "kind": "standing",
+            "previous": {
+                "bankOrderId": "S-1",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89370400440532013000",
+                "payeeBic": null,
+                "amount": 1250,
+                "remittance": "Miete Haus",
+                "executionDate": null,
+                "recurrence": {
+                    "unit": "month",
+                    "every": 4,
+                    "executionDay": 98,
+                    "firstDate": "2024-01-30",
+                    "lastDate": "2027-12-30"
+                }
+            },
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "Miete Haus",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "standing",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 99,
+                "firstDate": "2024-01-30",
+                "lastDate": "2027-12-30"
+            },
+            "what": "Änderung des Dauerauftrags",
+            "changeable": {
+                "payeeAccount": false,
+                "payeeName": true,
+                "amount": true,
+                "remittance": true,
+                "firstDate": true,
+                "unit": false,
+                "every": true,
+                "executionDay": true,
+                "lastDate": true
+            },
+            "problems": {},
+            "changed": [
+                {
+                    "label": "Turnus",
+                    "before": "alle 4 Monate am vorletzten Tag des Monats, ab 30.01.2024, bis 30.12.2027",
+                    "after": "monatlich am Monatsende, ab 30.01.2024, bis 30.12.2027"
+                }
+            ],
+            "rhythms": [
+                {
+                    "unit": "month",
+                    "every": 1,
+                    "label": "monatlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 2,
+                    "label": "alle 2 Monate"
+                },
+                {
+                    "unit": "month",
+                    "every": 3,
+                    "label": "vierteljährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 6,
+                    "label": "halbjährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 12,
+                    "label": "jährlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 1,
+                    "label": "wöchentlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 2,
+                    "label": "alle 2 Wochen"
+                }
+            ],
+            "days": [
+                {
+                    "value": 1,
+                    "label": "am 1."
+                },
+                {
+                    "value": 2,
+                    "label": "am 2."
+                },
+                {
+                    "value": 3,
+                    "label": "am 3."
+                },
+                {
+                    "value": 4,
+                    "label": "am 4."
+                },
+                {
+                    "value": 5,
+                    "label": "am 5."
+                },
+                {
+                    "value": 6,
+                    "label": "am 6."
+                },
+                {
+                    "value": 7,
+                    "label": "am 7."
+                },
+                {
+                    "value": 8,
+                    "label": "am 8."
+                },
+                {
+                    "value": 9,
+                    "label": "am 9."
+                },
+                {
+                    "value": 10,
+                    "label": "am 10."
+                },
+                {
+                    "value": 11,
+                    "label": "am 11."
+                },
+                {
+                    "value": 12,
+                    "label": "am 12."
+                },
+                {
+                    "value": 13,
+                    "label": "am 13."
+                },
+                {
+                    "value": 14,
+                    "label": "am 14."
+                },
+                {
+                    "value": 15,
+                    "label": "am 15."
+                },
+                {
+                    "value": 16,
+                    "label": "am 16."
+                },
+                {
+                    "value": 17,
+                    "label": "am 17."
+                },
+                {
+                    "value": 18,
+                    "label": "am 18."
+                },
+                {
+                    "value": 19,
+                    "label": "am 19."
+                },
+                {
+                    "value": 20,
+                    "label": "am 20."
+                },
+                {
+                    "value": 21,
+                    "label": "am 21."
+                },
+                {
+                    "value": 22,
+                    "label": "am 22."
+                },
+                {
+                    "value": 23,
+                    "label": "am 23."
+                },
+                {
+                    "value": 24,
+                    "label": "am 24."
+                },
+                {
+                    "value": 25,
+                    "label": "am 25."
+                },
+                {
+                    "value": 26,
+                    "label": "am 26."
+                },
+                {
+                    "value": 27,
+                    "label": "am 27."
+                },
+                {
+                    "value": 28,
+                    "label": "am 28."
+                },
+                {
+                    "value": 29,
+                    "label": "am 29."
+                },
+                {
+                    "value": 30,
+                    "label": "am 30."
+                },
+                {
+                    "value": 99,
+                    "label": "am Monatsende"
+                }
+            ]
+        },
+        {
+            "kind": "scheduled",
+            "previous": {
+                "bankOrderId": "S-1",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89370400440532013000",
+                "payeeBic": null,
+                "amount": 1250,
+                "remittance": "Miete Haus",
+                "executionDate": "2027-01-15",
+                "recurrence": null
+            },
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "Miete Haus",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "date",
+                "date": "2026-12-25",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2027-01-01",
+                "lastDate": ""
+            },
+            "what": "Änderung der Terminüberweisung",
+            "changeable": {
+                "payeeAccount": true,
+                "payeeName": true,
+                "amount": true,
+                "remittance": true,
+                "firstDate": true,
+                "unit": false,
+                "every": true,
+                "executionDay": true,
+                "lastDate": true
+            },
+            "problems": {
+                "tr-date": "Ausführung: frühestens am 27.12.2026."
+            },
+            "changed": [
+                {
+                    "label": "Ausführung",
+                    "before": "15.01.2027",
+                    "after": "25.12.2026"
+                }
+            ],
+            "rhythms": [
+                {
+                    "unit": "month",
+                    "every": 1,
+                    "label": "monatlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 2,
+                    "label": "alle 2 Monate"
+                },
+                {
+                    "unit": "month",
+                    "every": 3,
+                    "label": "vierteljährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 6,
+                    "label": "halbjährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 12,
+                    "label": "jährlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 1,
+                    "label": "wöchentlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 2,
+                    "label": "alle 2 Wochen"
+                }
+            ],
+            "days": [
+                {
+                    "value": 1,
+                    "label": "am 1."
+                },
+                {
+                    "value": 2,
+                    "label": "am 2."
+                },
+                {
+                    "value": 3,
+                    "label": "am 3."
+                },
+                {
+                    "value": 4,
+                    "label": "am 4."
+                },
+                {
+                    "value": 5,
+                    "label": "am 5."
+                },
+                {
+                    "value": 6,
+                    "label": "am 6."
+                },
+                {
+                    "value": 7,
+                    "label": "am 7."
+                },
+                {
+                    "value": 8,
+                    "label": "am 8."
+                },
+                {
+                    "value": 9,
+                    "label": "am 9."
+                },
+                {
+                    "value": 10,
+                    "label": "am 10."
+                },
+                {
+                    "value": 11,
+                    "label": "am 11."
+                },
+                {
+                    "value": 12,
+                    "label": "am 12."
+                },
+                {
+                    "value": 13,
+                    "label": "am 13."
+                },
+                {
+                    "value": 14,
+                    "label": "am 14."
+                },
+                {
+                    "value": 15,
+                    "label": "am 15."
+                },
+                {
+                    "value": 16,
+                    "label": "am 16."
+                },
+                {
+                    "value": 17,
+                    "label": "am 17."
+                },
+                {
+                    "value": 18,
+                    "label": "am 18."
+                },
+                {
+                    "value": 19,
+                    "label": "am 19."
+                },
+                {
+                    "value": 20,
+                    "label": "am 20."
+                },
+                {
+                    "value": 21,
+                    "label": "am 21."
+                },
+                {
+                    "value": 22,
+                    "label": "am 22."
+                },
+                {
+                    "value": 23,
+                    "label": "am 23."
+                },
+                {
+                    "value": 24,
+                    "label": "am 24."
+                },
+                {
+                    "value": 25,
+                    "label": "am 25."
+                },
+                {
+                    "value": 26,
+                    "label": "am 26."
+                },
+                {
+                    "value": 27,
+                    "label": "am 27."
+                },
+                {
+                    "value": 28,
+                    "label": "am 28."
+                },
+                {
+                    "value": 29,
+                    "label": "am 29."
+                },
+                {
+                    "value": 30,
+                    "label": "am 30."
+                },
+                {
+                    "value": 99,
+                    "label": "am Monatsende"
+                }
+            ]
+        },
+        {
+            "kind": "scheduled",
+            "previous": {
+                "bankOrderId": "S-1",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89370400440532013000",
+                "payeeBic": null,
+                "amount": 1250,
+                "remittance": "Miete Haus",
+                "executionDate": "2027-01-15",
+                "recurrence": null
+            },
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "Miete Haus",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "date",
+                "date": "2026-12-28",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2027-01-01",
+                "lastDate": ""
+            },
+            "what": "Änderung der Terminüberweisung",
+            "changeable": {
+                "payeeAccount": true,
+                "payeeName": true,
+                "amount": true,
+                "remittance": true,
+                "firstDate": true,
+                "unit": false,
+                "every": true,
+                "executionDay": true,
+                "lastDate": true
+            },
+            "problems": {},
+            "changed": [
+                {
+                    "label": "Ausführung",
+                    "before": "15.01.2027",
+                    "after": "28.12.2026"
+                }
+            ],
+            "rhythms": [
+                {
+                    "unit": "month",
+                    "every": 1,
+                    "label": "monatlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 2,
+                    "label": "alle 2 Monate"
+                },
+                {
+                    "unit": "month",
+                    "every": 3,
+                    "label": "vierteljährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 6,
+                    "label": "halbjährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 12,
+                    "label": "jährlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 1,
+                    "label": "wöchentlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 2,
+                    "label": "alle 2 Wochen"
+                }
+            ],
+            "days": [
+                {
+                    "value": 1,
+                    "label": "am 1."
+                },
+                {
+                    "value": 2,
+                    "label": "am 2."
+                },
+                {
+                    "value": 3,
+                    "label": "am 3."
+                },
+                {
+                    "value": 4,
+                    "label": "am 4."
+                },
+                {
+                    "value": 5,
+                    "label": "am 5."
+                },
+                {
+                    "value": 6,
+                    "label": "am 6."
+                },
+                {
+                    "value": 7,
+                    "label": "am 7."
+                },
+                {
+                    "value": 8,
+                    "label": "am 8."
+                },
+                {
+                    "value": 9,
+                    "label": "am 9."
+                },
+                {
+                    "value": 10,
+                    "label": "am 10."
+                },
+                {
+                    "value": 11,
+                    "label": "am 11."
+                },
+                {
+                    "value": 12,
+                    "label": "am 12."
+                },
+                {
+                    "value": 13,
+                    "label": "am 13."
+                },
+                {
+                    "value": 14,
+                    "label": "am 14."
+                },
+                {
+                    "value": 15,
+                    "label": "am 15."
+                },
+                {
+                    "value": 16,
+                    "label": "am 16."
+                },
+                {
+                    "value": 17,
+                    "label": "am 17."
+                },
+                {
+                    "value": 18,
+                    "label": "am 18."
+                },
+                {
+                    "value": 19,
+                    "label": "am 19."
+                },
+                {
+                    "value": 20,
+                    "label": "am 20."
+                },
+                {
+                    "value": 21,
+                    "label": "am 21."
+                },
+                {
+                    "value": 22,
+                    "label": "am 22."
+                },
+                {
+                    "value": 23,
+                    "label": "am 23."
+                },
+                {
+                    "value": 24,
+                    "label": "am 24."
+                },
+                {
+                    "value": 25,
+                    "label": "am 25."
+                },
+                {
+                    "value": 26,
+                    "label": "am 26."
+                },
+                {
+                    "value": 27,
+                    "label": "am 27."
+                },
+                {
+                    "value": 28,
+                    "label": "am 28."
+                },
+                {
+                    "value": 29,
+                    "label": "am 29."
+                },
+                {
+                    "value": 30,
+                    "label": "am 30."
+                },
+                {
+                    "value": 99,
+                    "label": "am Monatsende"
+                }
+            ]
+        },
+        {
+            "kind": "scheduled",
+            "previous": {
+                "bankOrderId": "S-1",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89370400440532013000",
+                "payeeBic": null,
+                "amount": 1250,
+                "remittance": "Miete Haus",
+                "executionDate": "2027-01-15",
+                "recurrence": null
+            },
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "Miete Haus",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "date",
+                "date": "2027-04-01",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2027-01-01",
+                "lastDate": ""
+            },
+            "what": "Änderung der Terminüberweisung",
+            "changeable": {
+                "payeeAccount": true,
+                "payeeName": true,
+                "amount": true,
+                "remittance": true,
+                "firstDate": true,
+                "unit": false,
+                "every": true,
+                "executionDay": true,
+                "lastDate": true
+            },
+            "problems": {
+                "tr-date": "Ausführung: höchstens bis 22.03.2027."
+            },
+            "changed": [
+                {
+                    "label": "Ausführung",
+                    "before": "15.01.2027",
+                    "after": "01.04.2027"
+                }
+            ],
+            "rhythms": [
+                {
+                    "unit": "month",
+                    "every": 1,
+                    "label": "monatlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 2,
+                    "label": "alle 2 Monate"
+                },
+                {
+                    "unit": "month",
+                    "every": 3,
+                    "label": "vierteljährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 6,
+                    "label": "halbjährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 12,
+                    "label": "jährlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 1,
+                    "label": "wöchentlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 2,
+                    "label": "alle 2 Wochen"
+                }
+            ],
+            "days": [
+                {
+                    "value": 1,
+                    "label": "am 1."
+                },
+                {
+                    "value": 2,
+                    "label": "am 2."
+                },
+                {
+                    "value": 3,
+                    "label": "am 3."
+                },
+                {
+                    "value": 4,
+                    "label": "am 4."
+                },
+                {
+                    "value": 5,
+                    "label": "am 5."
+                },
+                {
+                    "value": 6,
+                    "label": "am 6."
+                },
+                {
+                    "value": 7,
+                    "label": "am 7."
+                },
+                {
+                    "value": 8,
+                    "label": "am 8."
+                },
+                {
+                    "value": 9,
+                    "label": "am 9."
+                },
+                {
+                    "value": 10,
+                    "label": "am 10."
+                },
+                {
+                    "value": 11,
+                    "label": "am 11."
+                },
+                {
+                    "value": 12,
+                    "label": "am 12."
+                },
+                {
+                    "value": 13,
+                    "label": "am 13."
+                },
+                {
+                    "value": 14,
+                    "label": "am 14."
+                },
+                {
+                    "value": 15,
+                    "label": "am 15."
+                },
+                {
+                    "value": 16,
+                    "label": "am 16."
+                },
+                {
+                    "value": 17,
+                    "label": "am 17."
+                },
+                {
+                    "value": 18,
+                    "label": "am 18."
+                },
+                {
+                    "value": 19,
+                    "label": "am 19."
+                },
+                {
+                    "value": 20,
+                    "label": "am 20."
+                },
+                {
+                    "value": 21,
+                    "label": "am 21."
+                },
+                {
+                    "value": 22,
+                    "label": "am 22."
+                },
+                {
+                    "value": 23,
+                    "label": "am 23."
+                },
+                {
+                    "value": 24,
+                    "label": "am 24."
+                },
+                {
+                    "value": 25,
+                    "label": "am 25."
+                },
+                {
+                    "value": 26,
+                    "label": "am 26."
+                },
+                {
+                    "value": 27,
+                    "label": "am 27."
+                },
+                {
+                    "value": 28,
+                    "label": "am 28."
+                },
+                {
+                    "value": 29,
+                    "label": "am 29."
+                },
+                {
+                    "value": 30,
+                    "label": "am 30."
+                },
+                {
+                    "value": 99,
+                    "label": "am Monatsende"
+                }
+            ]
+        },
+        {
+            "kind": "scheduled",
+            "previous": {
+                "bankOrderId": "S-1",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89370400440532013000",
+                "payeeBic": null,
+                "amount": 1250,
+                "remittance": "Miete Haus",
+                "executionDate": "2027-01-15",
+                "recurrence": null
+            },
+            "form": {
+                "kind": "transfer",
+                "accountId": "1",
+                "toAccountId": "",
+                "payeeName": "Erika Mustermann",
+                "payeeIban": "DE89 3704 0044 0532 0130 00",
+                "payeeBic": "",
+                "amount": "12,50",
+                "remittance": [
+                    "Miete Haus",
+                    "",
+                    "",
+                    ""
+                ],
+                "instant": false,
+                "pin": "",
+                "execution": "date",
+                "date": "",
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2027-01-01",
+                "lastDate": ""
+            },
+            "what": "Änderung der Terminüberweisung",
+            "changeable": {
+                "payeeAccount": true,
+                "payeeName": true,
+                "amount": true,
+                "remittance": true,
+                "firstDate": true,
+                "unit": false,
+                "every": true,
+                "executionDay": true,
+                "lastDate": true
+            },
+            "problems": {
+                "tr-date": "Bitte das Datum wählen."
+            },
+            "changed": [
+                {
+                    "label": "Ausführung",
+                    "before": "15.01.2027",
+                    "after": ""
+                }
+            ],
+            "rhythms": [
+                {
+                    "unit": "month",
+                    "every": 1,
+                    "label": "monatlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 2,
+                    "label": "alle 2 Monate"
+                },
+                {
+                    "unit": "month",
+                    "every": 3,
+                    "label": "vierteljährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 6,
+                    "label": "halbjährlich"
+                },
+                {
+                    "unit": "month",
+                    "every": 12,
+                    "label": "jährlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 1,
+                    "label": "wöchentlich"
+                },
+                {
+                    "unit": "week",
+                    "every": 2,
+                    "label": "alle 2 Wochen"
+                }
+            ],
+            "days": [
+                {
+                    "value": 1,
+                    "label": "am 1."
+                },
+                {
+                    "value": 2,
+                    "label": "am 2."
+                },
+                {
+                    "value": 3,
+                    "label": "am 3."
+                },
+                {
+                    "value": 4,
+                    "label": "am 4."
+                },
+                {
+                    "value": 5,
+                    "label": "am 5."
+                },
+                {
+                    "value": 6,
+                    "label": "am 6."
+                },
+                {
+                    "value": 7,
+                    "label": "am 7."
+                },
+                {
+                    "value": 8,
+                    "label": "am 8."
+                },
+                {
+                    "value": 9,
+                    "label": "am 9."
+                },
+                {
+                    "value": 10,
+                    "label": "am 10."
+                },
+                {
+                    "value": 11,
+                    "label": "am 11."
+                },
+                {
+                    "value": 12,
+                    "label": "am 12."
+                },
+                {
+                    "value": 13,
+                    "label": "am 13."
+                },
+                {
+                    "value": 14,
+                    "label": "am 14."
+                },
+                {
+                    "value": 15,
+                    "label": "am 15."
+                },
+                {
+                    "value": 16,
+                    "label": "am 16."
+                },
+                {
+                    "value": 17,
+                    "label": "am 17."
+                },
+                {
+                    "value": 18,
+                    "label": "am 18."
+                },
+                {
+                    "value": 19,
+                    "label": "am 19."
+                },
+                {
+                    "value": 20,
+                    "label": "am 20."
+                },
+                {
+                    "value": 21,
+                    "label": "am 21."
+                },
+                {
+                    "value": 22,
+                    "label": "am 22."
+                },
+                {
+                    "value": 23,
+                    "label": "am 23."
+                },
+                {
+                    "value": 24,
+                    "label": "am 24."
+                },
+                {
+                    "value": 25,
+                    "label": "am 25."
+                },
+                {
+                    "value": 26,
+                    "label": "am 26."
+                },
+                {
+                    "value": 27,
+                    "label": "am 27."
+                },
+                {
+                    "value": 28,
+                    "label": "am 28."
+                },
+                {
+                    "value": 29,
+                    "label": "am 29."
+                },
+                {
+                    "value": 30,
+                    "label": "am 30."
+                },
+                {
+                    "value": 99,
+                    "label": "am Monatsende"
+                }
+            ]
+        }
+    ],
+    "writes": [
+        {
+            "kind": "standing",
+            "account": null,
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "standing",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": false,
+                "changeStanding": false,
+                "deleteStanding": true
+            },
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": true
+            }
+        },
+        {
+            "kind": "standing",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": true,
+                "changeStanding": true,
+                "deleteStanding": true
+            },
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": true,
+                "remove": true
+            }
+        },
+        {
+            "kind": "scheduled",
+            "account": null,
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "scheduled",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": false,
+                "changeStanding": false,
+                "deleteStanding": true
+            },
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": true,
+                "remove": false
+            }
+        },
+        {
+            "kind": "scheduled",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": true,
+                "changeStanding": true,
+                "deleteStanding": true
+            },
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": true,
+                "remove": true
+            }
+        },
+        {
+            "kind": "standing",
+            "account": null,
+            "bankOrderId": null,
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "standing",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": false,
+                "changeStanding": false,
+                "deleteStanding": true
+            },
+            "bankOrderId": null,
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "standing",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": true,
+                "changeStanding": true,
+                "deleteStanding": true
+            },
+            "bankOrderId": null,
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "scheduled",
+            "account": null,
+            "bankOrderId": null,
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "scheduled",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": false,
+                "changeStanding": false,
+                "deleteStanding": true
+            },
+            "bankOrderId": null,
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "scheduled",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": true,
+                "changeStanding": true,
+                "deleteStanding": true
+            },
+            "bankOrderId": null,
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "standing",
+            "account": null,
+            "bankOrderId": "",
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "standing",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": false,
+                "changeStanding": false,
+                "deleteStanding": true
+            },
+            "bankOrderId": "",
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "standing",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": true,
+                "changeStanding": true,
+                "deleteStanding": true
+            },
+            "bankOrderId": "",
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "scheduled",
+            "account": null,
+            "bankOrderId": "",
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "scheduled",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": false,
+                "changeStanding": false,
+                "deleteStanding": true
+            },
+            "bankOrderId": "",
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "scheduled",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": true,
+                "changeStanding": true,
+                "deleteStanding": true
+            },
+            "bankOrderId": "",
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "standing",
+            "account": null,
+            "bankOrderId": "S-1",
+            "nextDate": null,
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "standing",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": false,
+                "changeStanding": false,
+                "deleteStanding": true
+            },
+            "bankOrderId": "S-1",
+            "nextDate": null,
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "standing",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": true,
+                "changeStanding": true,
+                "deleteStanding": true
+            },
+            "bankOrderId": "S-1",
+            "nextDate": null,
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "scheduled",
+            "account": null,
+            "bankOrderId": "S-1",
+            "nextDate": null,
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "scheduled",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": false,
+                "changeStanding": false,
+                "deleteStanding": true
+            },
+            "bankOrderId": "S-1",
+            "nextDate": null,
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "scheduled",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": true,
+                "changeStanding": true,
+                "deleteStanding": true
+            },
+            "bankOrderId": "S-1",
+            "nextDate": null,
+            "canChange": true,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "standing",
+            "account": null,
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": false,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "standing",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": false,
+                "changeStanding": false,
+                "deleteStanding": true
+            },
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": false,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": true
+            }
+        },
+        {
+            "kind": "standing",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": true,
+                "changeStanding": true,
+                "deleteStanding": true
+            },
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": false,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": true
+            }
+        },
+        {
+            "kind": "scheduled",
+            "account": null,
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": false,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "scheduled",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": false,
+                "changeStanding": false,
+                "deleteStanding": true
+            },
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": false,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "scheduled",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": true,
+                "changeStanding": true,
+                "deleteStanding": true
+            },
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": false,
+            "canDelete": true,
+            "may": {
+                "change": false,
+                "remove": true
+            }
+        },
+        {
+            "kind": "standing",
+            "account": null,
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": false,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "standing",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": false,
+                "changeStanding": false,
+                "deleteStanding": true
+            },
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": false,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "standing",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": true,
+                "changeStanding": true,
+                "deleteStanding": true
+            },
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": false,
+            "may": {
+                "change": true,
+                "remove": false
+            }
+        },
+        {
+            "kind": "scheduled",
+            "account": null,
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": false,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "scheduled",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": false,
+                "changeStanding": false,
+                "deleteStanding": true
+            },
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": false,
+            "may": {
+                "change": true,
+                "remove": false
+            }
+        },
+        {
+            "kind": "scheduled",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": true,
+                "changeStanding": true,
+                "deleteStanding": true
+            },
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": true,
+            "canDelete": false,
+            "may": {
+                "change": true,
+                "remove": false
+            }
+        },
+        {
+            "kind": "standing",
+            "account": null,
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": null,
+            "canDelete": null,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "standing",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": false,
+                "changeStanding": false,
+                "deleteStanding": true
+            },
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": null,
+            "canDelete": null,
+            "may": {
+                "change": false,
+                "remove": true
+            }
+        },
+        {
+            "kind": "standing",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": true,
+                "changeStanding": true,
+                "deleteStanding": true
+            },
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": null,
+            "canDelete": null,
+            "may": {
+                "change": true,
+                "remove": true
+            }
+        },
+        {
+            "kind": "scheduled",
+            "account": null,
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": null,
+            "canDelete": null,
+            "may": {
+                "change": false,
+                "remove": false
+            }
+        },
+        {
+            "kind": "scheduled",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": false,
+                "changeStanding": false,
+                "deleteStanding": true
+            },
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": null,
+            "canDelete": null,
+            "may": {
+                "change": true,
+                "remove": false
+            }
+        },
+        {
+            "kind": "scheduled",
+            "account": {
+                "changeScheduled": true,
+                "deleteScheduled": true,
+                "changeStanding": true,
+                "deleteStanding": true
+            },
+            "bankOrderId": "S-1",
+            "nextDate": "2027-01-01",
+            "canChange": null,
+            "canDelete": null,
+            "may": {
+                "change": true,
+                "remove": true
+            }
+        }
+    ],
+    "orderRhythms": [
+        {
+            "recurrence": {
+                "unit": "month",
+                "every": 1,
+                "executionDay": 1,
+                "firstDate": "2026-01-01",
+                "lastDate": null
+            },
+            "executionDate": null,
+            "text": "monatlich am 1."
+        },
+        {
+            "recurrence": {
+                "unit": "month",
+                "every": 1,
+                "executionDay": 30,
+                "firstDate": "2025-11-30",
+                "lastDate": null
+            },
+            "executionDate": null,
+            "text": "monatlich am 30."
+        },
+        {
+            "recurrence": {
+                "unit": "month",
+                "every": 1,
+                "executionDay": 99,
+                "firstDate": "2026-01-31",
+                "lastDate": null
+            },
+            "executionDate": null,
+            "text": "monatlich am Monatsende"
+        },
+        {
+            "recurrence": {
+                "unit": "month",
+                "every": 2,
+                "executionDay": 98,
+                "firstDate": "2026-01-15",
+                "lastDate": null
+            },
+            "executionDate": null,
+            "text": "alle 2 Monate am vorletzten Tag des Monats"
+        },
+        {
+            "recurrence": {
+                "unit": "month",
+                "every": 3,
+                "executionDay": 97,
+                "firstDate": "2025-10-01",
+                "lastDate": "2026-12-31"
+            },
+            "executionDate": null,
+            "text": "vierteljährlich am drittletzten Tag des Monats"
+        },
+        {
+            "recurrence": {
+                "unit": "month",
+                "every": 12,
+                "executionDay": 29,
+                "firstDate": "2024-02-29",
+                "lastDate": null
+            },
+            "executionDate": null,
+            "text": "jährlich am 29."
+        },
+        {
+            "recurrence": {
+                "unit": "month",
+                "every": 5,
+                "executionDay": 15,
+                "firstDate": "2027-01-15",
+                "lastDate": null
+            },
+            "executionDate": null,
+            "text": "alle 5 Monate am 15."
+        },
+        {
+            "recurrence": {
+                "unit": "week",
+                "every": 1,
+                "executionDay": 5,
+                "firstDate": "2026-01-02",
+                "lastDate": null
+            },
+            "executionDate": null,
+            "text": "wöchentlich freitags"
+        },
+        {
+            "recurrence": {
+                "unit": "week",
+                "every": 2,
+                "executionDay": 1,
+                "firstDate": "2026-03-25",
+                "lastDate": "2026-06-01"
+            },
+            "executionDate": null,
+            "text": "alle 2 Wochen montags"
+        },
+        {
+            "recurrence": {
+                "unit": "week",
+                "every": 3,
+                "executionDay": 7,
+                "firstDate": "2025-12-31",
+                "lastDate": null
+            },
+            "executionDate": null,
+            "text": "alle 3 Wochen sonntags"
+        },
+        {
+            "recurrence": null,
+            "executionDate": "2027-01-15",
+            "text": "einmalig am 15.01.2027"
+        }
+    ],
     "choices": [
         {
             "account": {

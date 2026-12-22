@@ -8,12 +8,14 @@ import SwiftUI
 struct TransferSheet: View {
     enum Step: Equatable {
         case edit, review
+        /** Instead of entering and checking: the order that shall go. */
+        case remove(OrderRef)
         case run(Int)
 
         var number: Int {
             switch self {
             case .edit: 0
-            case .review: 1
+            case .review, .remove: 1
             case .run: 2
             }
         }
@@ -39,6 +41,11 @@ struct TransferSheet: View {
         case let .run(id):
             _step = State(initialValue: .run(id))
             _form = State(initialValue: TransferForm())
+        case let .remove(order):
+            _step = State(initialValue: .remove(order))
+            var form = TransferForm()
+            form.accountId = order.accountId
+            _form = State(initialValue: form)
         }
     }
 
@@ -50,6 +57,7 @@ struct TransferSheet: View {
                 switch step {
                 case .edit: TransferEditView(form: $form, problems: $problems)
                 case .review: TransferReviewView(form: $form, problems: $problems, source: source, sending: sending) { Task { await send() } }
+                case let .remove(order): OrderRemoveView(order: order, pin: $form.pin, problem: $problems[.pin], source: source, sending: sending) { Task { await send() } }
                 case let .run(id): TransferRunView(id: id, edit: startOver, close: { dismiss() })
                 }
             }
@@ -61,6 +69,7 @@ struct TransferSheet: View {
                     switch step {
                     case .edit: Button("Abbrechen") { if started { confirmDiscard = true } else { dismiss() } }
                     case .review: Button("Ändern", systemImage: "chevron.backward") { step = .edit }.disabled(sending)
+                    case .remove: Button("Abbrechen") { dismiss() }.disabled(sending)
                     case .run: Button("Schließen") { dismiss() }
                     }
                 }
@@ -72,7 +81,7 @@ struct TransferSheet: View {
                 Button("Verwerfen", role: .destructive) { dismiss() }
             }
         }
-        .interactiveDismissDisabled(step == .review || (step == .edit && started))
+        .interactiveDismissDisabled(step == .review || sending || (step == .edit && started))
         .errorAlert($error)
         .sheet(isPresented: $askPassword) { ConfirmPasswordSheet { Task { await send(asked: true) } } }
         .onAppear(perform: chooseFirstAccount)
@@ -83,14 +92,18 @@ struct TransferSheet: View {
 
     private var title: String {
         switch step {
-        case .edit: form.isRebooking ? "Umbuchung" : "Überweisung"
+        case .edit: form.change != nil ? "Auftrag ändern" : form.isRebooking ? "Umbuchung" : "Überweisung"
         case .review: "Prüfen"
-        case .run: "Überweisung"
+        case .remove: "Auftrag löschen"
+        case let .run(id): session.data.transfer(id)?.navigationTitle ?? "Überweisung"
         }
     }
 
     /** Something was entered that closing would lose. */
-    private var started: Bool { !form.payeeName.isEmpty || !form.payeeIban.isEmpty || !form.amount.isEmpty || form.remittance.contains { !$0.isEmpty } }
+    private var started: Bool {
+        guard form.change == nil else { return !form.changes.isEmpty }
+        return !form.payeeName.isEmpty || !form.payeeIban.isEmpty || !form.amount.isEmpty || form.remittance.contains { !$0.isEmpty }
+    }
 
     private func chooseFirstAccount() {
         guard step == .edit, form.accountId == nil, let first = session.data.transferAccounts.first else { return }
@@ -108,18 +121,28 @@ struct TransferSheet: View {
     /** `asked`: the password has just been entered. */
     private func send(asked: Bool = false) async {
         guard !sending, let service = session.service else { return }
-        problems = check()
-        if problems.keys.contains(where: { !$0.belongsToReview }) {
-            step = .edit
-            return
+        let submit: () async throws -> TransferSender.Outcome
+        let isOrder: Bool
+        if case let .remove(order) = step {
+            problems = source?.pinRequired == true && form.pin.isEmpty ? [.pin: "Bitte die PIN eingeben."] : [:]
+            submit = { try await sender.delete(order, pin: form.pin, with: service) }
+            isOrder = true
+        } else {
+            problems = check()
+            if problems.keys.contains(where: { !$0.belongsToReview }) {
+                step = .edit
+                return
+            }
+            submit = { try await sender.send(form, with: service) }
+            isOrder = form.execution == .date || form.execution == .standing
         }
         guard problems.isEmpty else { return }
         sending = true
         defer { sending = false }
         do {
-            var outcome = try await sender.send(form, with: service)
-            if outcome == .passwordRequired, !asked, try await session.confirmWithStoredPassword(reason: "Überweisung bestätigen") {
-                outcome = try await sender.send(form, with: service)
+            var outcome = try await submit()
+            if outcome == .passwordRequired, !asked, try await session.confirmWithStoredPassword(reason: isOrder ? "Auftrag bestätigen" : "Überweisung bestätigen") {
+                outcome = try await submit()
             }
             switch outcome {
             case let .sent(transfer):
@@ -196,8 +219,16 @@ private struct TransferEditView: View {
         session.data.accountSections().flatMap(\.accounts).filter { $0.canFetch && $0.iban != nil && $0.id != form.accountId }
     }
 
-    var body: some View {
-        PageForm {
+    /** The change of an order: only what the bank lets be changed. */
+    private var can: ChangeableParts? { form.changeable(sources.first { $0.id == form.accountId }?.rules) }
+
+    @ViewBuilder private var accounts: some View {
+        if form.change != nil {
+            Section {
+                LabeledContent("Auftrag", value: form.execution.kind)
+                LabeledContent("Von Konto", value: form.accountId.flatMap(session.data.account)?.name ?? "–")
+            }
+        } else {
             Section {
                 Picker("Von Konto", selection: Binding(get: { form.accountId }, set: pickSource)) {
                     ForEach(sources) { Text(label($0.id, $0.name)).tag(Optional($0.id)) }
@@ -214,24 +245,39 @@ private struct TransferEditView: View {
                     FieldProblem(text: problems[.target])
                 }
             }
+        }
+    }
+
+    var body: some View {
+        PageForm {
+            accounts
             payee
             Section("Betrag") {
-                HStack {
-                    TextField("0,00", text: $form.amount)
-                        .keyboardType(.decimalPad)
-                        .focused($focus, equals: .amount)
-                        .font(.title2.monospacedDigit())
-                        .accessibilityLabel("Betrag in Euro")
-                    Text("€").font(.title2).foregroundStyle(.secondary)
+                if can?.amount == false {
+                    Text(Money.format(form.cents ?? 0)).foregroundStyle(.secondary)
+                } else {
+                    HStack {
+                        TextField("0,00", text: $form.amount)
+                            .keyboardType(.decimalPad)
+                            .focused($focus, equals: .amount)
+                            .font(.title2.monospacedDigit())
+                            .accessibilityLabel("Betrag in Euro")
+                        Text("€").font(.title2).foregroundStyle(.secondary)
+                    }
                 }
                 FieldProblem(text: problems[.amount])
             }
             Section {
-                ForEach(0..<shownLines, id: \.self) { i in
-                    TextField(i == 0 ? "optional" : "Zeile \(i + 1)", text: Binding(get: { form.remittance[i] }, set: { type($0, at: i) }))
-                        .focused($focus, equals: .line(i))
-                        .submitLabel(i < Sepa.lines - 1 ? .next : .done)
-                        .onSubmit { if i + 1 < shownLines { focus = .line(i + 1) } }
+                if can?.remittance == false {
+                    let remittance = Sepa.join(form.remittance)
+                    Text(remittance.isEmpty ? "ohne" : remittance).foregroundStyle(.secondary)
+                } else {
+                    ForEach(0..<shownLines, id: \.self) { i in
+                        TextField(i == 0 ? "optional" : "Zeile \(i + 1)", text: Binding(get: { form.remittance[i] }, set: { type($0, at: i) }))
+                            .focused($focus, equals: .line(i))
+                            .submitLabel(i < Sepa.lines - 1 ? .next : .done)
+                            .onSubmit { if i + 1 < shownLines { focus = .line(i + 1) } }
+                    }
                 }
                 FieldProblem(text: problems[.remittance])
             } header: {
@@ -277,7 +323,8 @@ private struct TransferEditView: View {
                         let plain = Sepa.plain(new)
                         if plain != new { form.payeeName = plain }
                     }
-                if !form.isRebooking {
+                    .disabled(can?.payeeName == false)
+                if !form.isRebooking, can?.payeeName != false, can?.payeeAccount != false {
                     Button("Empfänger wählen", systemImage: "person.crop.circle.badge.plus") { showPayees = true }
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
@@ -293,7 +340,7 @@ private struct TransferEditView: View {
                 }
                 .tint(.primary)
             }
-            if form.isRebooking {
+            if form.isRebooking || can?.payeeAccount == false {
                 LabeledContent("IBAN", value: form.payeeIban)
             } else {
                 TextField("IBAN", text: $form.payeeIban)
@@ -478,6 +525,7 @@ private struct TransferReviewView: View {
                 }
                 .padding(.vertical, 4)
             }
+            if form.change != nil { ChangesSection(changes: form.changes) }
             Section {
                 LabeledContent("IBAN", value: form.payeeIban)
                 if let bic = form.bicToSend { LabeledContent("BIC", value: bic) }
@@ -488,30 +536,12 @@ private struct TransferReviewView: View {
                 LabeledContent("Verwendungszweck", value: remittance.isEmpty ? "ohne" : remittance)
             }
             execution
-            if source?.pinRequired == true {
-                Section {
-                    SecureField("PIN", text: $form.pin).onChange(of: form.pin) { problems[.pin] = nil }
-                    FieldProblem(text: problems[.pin])
-                } footer: {
-                    Text("Die PIN ist nicht gespeichert und gilt nur für diesen Auftrag.")
-                }
-            }
+            if source?.pinRequired == true { PinSection(pin: $form.pin, problem: $problems[.pin]) }
             Section {
-                Button(action: send) {
-                    HStack {
-                        Spacer()
-                        if sending { ProgressView() } else { Label("An die Bank senden", systemImage: "paperplane.fill") }
-                        Spacer()
-                    }
-                    .font(.headline)
-                    .padding(.vertical, 6)
-                }
-                .buttonStyle(.glassProminent)
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .disabled(sending)
+                SendButton(title: "An die Bank senden", symbol: "paperplane.fill", sending: sending, action: send)
+                    .disabled(form.change != nil && form.changes.isEmpty)
             } footer: {
-                Text(source?.payeeVerification == true
+                Text(form.change != nil && form.changes.isEmpty ? "Es ist noch nichts geändert." : source?.payeeVerification == true
                     ? "Die Bank prüft zuerst, ob der Name zur IBAN passt. Danach gibst du den Auftrag in der App deiner Bank frei."
                     : "Danach gibst du den Auftrag in der App deiner Bank frei. Diese Bank meldet keine Empfängerüberprüfung.")
             }
@@ -523,26 +553,31 @@ private struct TransferReviewView: View {
     }
 
     @ViewBuilder private var execution: some View {
-        let choices = source?.choices ?? [.now]
+        let choices = form.change == nil ? source?.choices ?? [.now] : [form.execution]
         Section {
             if choices.count > 1 {
                 Picker("Ausführung", selection: Binding(get: { form.execution }, set: choose)) {
                     ForEach(choices, id: \.self) { Text($0.label).tag($0) }
                 }
-            } else {
+            } else if form.change == nil || (form.scheduledRules(source?.rules) == nil && form.standingRules(source?.rules) == nil) {
                 LabeledContent("Ausführung", value: form.executionText)
             }
-            if form.execution == .date, let rules = source?.rules?.scheduled {
+            if form.execution == .date, let rules = form.scheduledRules(source?.rules) {
                 DayPicker(title: "Ausführen am", day: $form.date, range: OrderDates.range(rules))
                 FieldProblem(text: problems[.date])
             }
-            if form.execution == .standing, let rules = source?.rules?.standing {
-                RhythmFields(form: $form, problems: problems, rules: rules)
+            if form.execution == .standing, let rules = form.standingRules(source?.rules) {
+                RhythmFields(form: $form, problems: problems, rules: rules, can: form.changeable(source?.rules))
             }
         } footer: {
             if form.execution == .standing {
                 let runs = OrderDates.nextRuns(form.recurrence)
-                if !runs.isEmpty { Text("Nächste Termine: \(runs.map(Day.short).joined(separator: ", "))") }
+                VStack(alignment: .leading, spacing: 4) {
+                    if !runs.isEmpty { Text("Nächste Termine: \(runs.map(Day.short).joined(separator: ", "))") }
+                    if form.change != nil { Text(Self.changeNote) }
+                }
+            } else if form.change != nil {
+                Text(Self.changeNote)
             } else if choices.count > 1 {
                 Text(form.executionText)
             }
@@ -553,11 +588,9 @@ private struct TransferReviewView: View {
         }
     }
 
-    private func choose(_ choice: ExecutionChoice) {
-        form.execution = choice
-        // The picker always shows a day: start with the first one the bank takes
-        if choice == .date, form.date.isEmpty, let rules = source?.rules?.scheduled { form.date = OrderDates.toBankingDay(OrderDates.range(rules).earliest) }
-    }
+    private static let changeNote = "Die Bank bekommt den vollständigen Auftrag mit den Änderungen. Sie gelten ab der nächsten Ausführung."
+
+    private func choose(_ choice: ExecutionChoice) { form.choose(execution: choice, rules: source?.rules) }
 }
 
 /** A day as the server writes it, picked in a calendar. */
@@ -567,8 +600,11 @@ struct DayPicker: View {
     let range: (earliest: String, latest: String)
 
     var body: some View {
-        let from = Day.date(range.earliest) ?? .distantPast
-        let to = max(Day.date(range.latest) ?? .distantFuture, from)
+        // An order that is changed may start outside of what the bank takes today: show its real day, the check says why
+        let current = Day.date(day)
+        let earliest = Day.date(range.earliest) ?? .distantPast
+        let from = min(earliest, current ?? earliest)
+        let to = max(Day.date(range.latest) ?? .distantFuture, current ?? from, from)
         DatePicker(title, selection: Binding(get: { Day.date(day) ?? from }, set: { day = Day.string($0) }), in: from...to, displayedComponents: .date)
             .environment(\.locale, Locale(identifier: "de_DE"))
     }
@@ -579,27 +615,140 @@ private struct RhythmFields: View {
     @Binding var form: TransferForm
     let problems: [TransferField: String]
     let rules: RhythmRules
+    /** A change: only what the bank lets be changed; the order's own rhythm and day stay on offer. */
+    let can: ChangeableParts?
 
     var body: some View {
         let r = form.recurrence
+        let rhythms = OrderDates.rhythms(rules, keep: can == nil ? nil : r).filter { can?.unit != false || $0.unit == r.unit }
         let lead = OrderDates.range(rules.lead)
         Picker("Turnus", selection: Binding(
-            get: { OrderDates.rhythms(rules).first { $0.unit == r.unit && $0.every == r.every } },
+            get: { rhythms.first { $0.unit == r.unit && $0.every == r.every } },
             set: { if let new = $0 { form.choose(unit: new.unit, every: new.every, executionDay: r.executionDay, rules: rules) } }
         )) {
-            ForEach(OrderDates.rhythms(rules), id: \.self) { Text($0.label).tag(Optional($0)) }
+            ForEach(rhythms, id: \.self) { Text($0.label).tag(Optional($0)) }
         }
+        .disabled(can?.every == false)
         Picker("Ausführungstag", selection: Binding(get: { r.executionDay }, set: { form.choose(unit: r.unit, every: r.every, executionDay: $0, rules: rules) })) {
-            ForEach(OrderDates.days(r.unit, rules), id: \.self) { Text($0.label).tag($0.value) }
+            ForEach(OrderDates.days(r.unit, rules, keep: can == nil ? nil : r.executionDay), id: \.self) { Text($0.label).tag($0.value) }
         }
+        .disabled(can?.executionDay == false)
         FieldProblem(text: problems[.rhythm])
         DayPicker(title: "Erste Ausführung", day: $form.recurrence.firstDate, range: lead)
+            .disabled(can?.firstDate == false)
         FieldProblem(text: problems[.first])
         Toggle("Unbefristet", isOn: Binding(get: { r.lastDate == nil }, set: { form.recurrence.lastDate = $0 ? nil : OrderDates.nextRuns(r, count: 12).last ?? r.firstDate }))
+            .disabled(can?.lastDate == false)
         if let last = r.lastDate {
             DayPicker(title: "Letzte Ausführung", day: Binding(get: { last }, set: { form.recurrence.lastDate = $0 }), range: (r.firstDate, "2099-12-31"))
+                .disabled(can?.lastDate == false)
             FieldProblem(text: problems[.last])
         }
+    }
+}
+
+/** What a change touches: before and after. */
+struct ChangesSection: View {
+    let changes: [OrderChange]
+
+    var body: some View {
+        if !changes.isEmpty {
+            Section("Änderungen") {
+                ForEach(changes, id: \.label) { c in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(c.label).font(.footnote).foregroundStyle(.secondary)
+                        Text(c.before.isEmpty ? "–" : c.before).strikethrough().foregroundStyle(.secondary)
+                        Text(c.after.isEmpty ? "–" : c.after).fontWeight(.semibold)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(c.label): vorher \(c.before.isEmpty ? "leer" : c.before), jetzt \(c.after.isEmpty ? "leer" : c.after)")
+                }
+            }
+        }
+    }
+}
+
+private struct PinSection: View {
+    @Binding var pin: String
+    @Binding var problem: String?
+
+    var body: some View {
+        Section {
+            SecureField("PIN", text: $pin).onChange(of: pin) { problem = nil }
+            FieldProblem(text: problem)
+        } footer: {
+            Text("Die PIN ist nicht gespeichert und gilt nur für diesen Auftrag.")
+        }
+    }
+}
+
+/** The button that hands it to the bank, as wide as the cards. */
+private struct SendButton: View {
+    let title: String
+    let symbol: String
+    let sending: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack {
+                Spacer()
+                if sending { ProgressView() } else { Label(title, systemImage: symbol) }
+                Spacer()
+            }
+            .font(.headline)
+            .padding(.vertical, 6)
+        }
+        .buttonStyle(.glassProminent)
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.clear)
+        .disabled(sending)
+    }
+}
+
+// ---------- Delete an order ----------
+
+/** What goes, and the confirmation; the bank then asks for the approval. */
+private struct OrderRemoveView: View {
+    @Environment(AppSession.self) private var session
+    let order: OrderRef
+    @Binding var pin: String
+    @Binding var problem: String?
+    let source: TransferAccount?
+    let sending: Bool
+    let send: () -> Void
+
+    var body: some View {
+        let p = order.previous
+        PageForm {
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("\(order.kind.label) löschen").font(.footnote).foregroundStyle(.secondary)
+                    Text(p.payeeName).font(.title3.weight(.semibold))
+                    Text(Money.format(p.amount)).font(.largeTitle.bold()).monospacedDigit()
+                }
+                .padding(.vertical, 4)
+            }
+            Section {
+                LabeledContent("IBAN", value: formatIban(p.payeeIban))
+                LabeledContent("Von Konto", value: session.data.account(order.accountId)?.name ?? "–")
+                LabeledContent("Verwendungszweck", value: p.remittance.isEmpty ? "ohne" : p.remittance)
+                LabeledContent("Ausführung", value: order.kind.execution.text(date: p.executionDate, recurrence: p.recurrence))
+            }
+            if order.runsSoon(), let next = order.nextDate {
+                Section {
+                    Label("Die nächste Ausführung am \(Day.short(next)) steht kurz bevor. Die Bank führt sie womöglich noch aus.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout)
+                }
+            }
+            if source?.pinRequired == true { PinSection(pin: $pin, problem: $problem) }
+            Section {
+                SendButton(title: "Bei der Bank löschen", symbol: "trash.fill", sending: sending, action: send).tint(Palette.negative)
+            } footer: {
+                Text("Die Bank führt den Auftrag danach nicht mehr aus. Rückgängig machen lässt sich das nicht; neu anlegen geht jederzeit.")
+            }
+        }
+        .disabled(sending)
     }
 }
 
@@ -625,7 +774,7 @@ private struct ConfirmPasswordSheet: View {
                         .onSubmit { Task { await confirm() } }
                     FieldProblem(text: error)
                 } footer: {
-                    Text(session.unlockNotice ?? "Deine letzte Passworteingabe ist eine Weile her. Bitte bestätige vor der Überweisung, dass du es bist.")
+                    Text(session.unlockNotice ?? "Deine letzte Passworteingabe ist eine Weile her. Bitte bestätige, dass du es bist.")
                 }
             }
             .navigationTitle("Passwort bestätigen")
@@ -665,7 +814,7 @@ extension TransferForm {
         form.take(payee: "Erika Mustermann", iban: "DE89370400440532013000", bic: nil)
         form.amount = "42,50"
         form.remittance[0] = "Rechnung 4711"
-        if let choice = ProcessInfo.processInfo.environment["MBM_EXECUTION"].flatMap(ExecutionChoice.init) { form.execution = choice }
+        if let choice = ProcessInfo.processInfo.environment["MBM_EXECUTION"].flatMap(ExecutionChoice.init) { form.choose(execution: choice, rules: accounts.first?.rules) }
         return form
     }
 }

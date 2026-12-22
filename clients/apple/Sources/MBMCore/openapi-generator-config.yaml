@@ -39,3 +39,7 @@ filter:
     - listPayees
     - confirmPassword
     - searchBanks
+    - listOrders
+    - fetchOrders
+    - changeOrder
+    - deleteOrder

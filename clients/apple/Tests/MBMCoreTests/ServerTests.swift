@@ -238,7 +238,7 @@ struct ServerTests {
     // ---------- Transfers, to an invented bank (scripts/apple-fake-bank.ts) ----------
 
     /** The invented payee of the IBAN standard's example; the name decides how the transfer goes. */
-    private func form(_ payee: String, _ change: (inout TransferForm) -> Void = { _ in }) async throws -> TransferForm {
+    private func form(_ payee: String, _ change: @Sendable (inout TransferForm) -> Void = { _ in }) async throws -> TransferForm {
         let source = try #require(try await service.transferAccounts().first)
         var form = TransferForm()
         form.choose(accountId: source.id, source: source, before: nil)
@@ -335,6 +335,88 @@ struct ServerTests {
         #expect(standing.outcomeTitle == "Dauerauftrag angelegt")
         let instant = try await wait(try await send(try await form("Erika Mustermann") { $0.execution = .instant }).id, for: .executed)
         #expect(instant.instant)
+    }
+
+    /** The orders once `done` holds: the server fetches them again after each one that was written. */
+    private func orders(until done: @Sendable ([BankOrder]) -> Bool) async throws -> [BankOrder] {
+        for _ in 0..<200 {
+            let orders = try await service.orders().orders
+            if done(orders) { return orders }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        Issue.record("Aufträge nicht wie erwartet")
+        return []
+    }
+
+    /** Deletes an order and waits until it is gone. */
+    @MainActor private func remove(_ order: BankOrder) async throws {
+        try await service.confirmPassword(TestServer.password!)
+        guard case let .sent(sent) = try await TransferSender().delete(order.ref, pin: "", with: service) else { Issue.record("nicht gesendet"); return }
+        let gone = try await wait(sent.id, for: .executed)
+        #expect(gone.kindLabel.hasPrefix("Löschung"))
+        #expect(gone.vop == nil || gone.vop?.result.known == VopResult.none)
+        _ = try await orders { !$0.contains { $0.id == order.id } }
+    }
+
+    @MainActor @Test func standingOrderChangedAndDeleted() async throws {
+        let created = try await wait(try await send(try await form("Dauer Muster") { $0.execution = .standing }).id, for: .executed)
+        let order = try #require(try await orders { $0.contains { $0.payeeName == "Dauer Muster" } }.first { $0.payeeName == "Dauer Muster" })
+        #expect(order.kind == .standing)
+        #expect(order.recurrence == created.rhythm)
+        #expect(order.amount == 1_234)
+        let accounts = try await service.orders().accounts
+        #expect(accounts.count == 2)
+        let may = order.writes(accounts.first { $0.accountId == order.accountId })
+        #expect(may.change && may.remove)
+
+        // Refused by the user first; as a form again it stays a change of the same order
+        let source = try #require(try await service.transferAccounts().first)
+        var form = TransferForm(changing: order.ref)
+        #expect(form.changes.isEmpty)
+        form.payeeName = "Passt nicht"
+        form.amount = "50,00"
+        #expect(form.problems(pinRequired: false, rules: source.rules).isEmpty)
+        let asked = try await wait(try await send(form).id, for: .awaitingVopConfirm)
+        _ = try await service.cancelTransfer(id: asked.id)
+        var again = try await wait(asked.id, for: .cancelled).form(accounts: [source])
+        #expect(again.change?.orderId == order.orderId)
+        #expect(again.changes == form.changes)
+
+        again.payeeName = "Dauer Muster"
+        again.recurrence.lastDate = OrderDates.adding(400, to: Day.today())
+        let changed = try await wait(try await send(again).id, for: .executed)
+        #expect(changed.outcomeTitle == "Dauerauftrag geändert")
+        #expect(changed.kindLabel == "Änderung des Dauerauftrags")
+        let now = try #require(try await orders { $0.contains { $0.id == order.id && $0.amount == 5_000 } }.first { $0.id == order.id })
+        #expect(now.recurrence == again.recurrence)
+        try await remove(now)
+    }
+
+    @MainActor @Test func scheduledTransferChangedAndDeleted() async throws {
+        let day = OrderDates.adding(40, to: Day.today())
+        _ = try await wait(try await send(try await form("Termin Muster") { $0.execution = .date; $0.date = day }).id, for: .executed)
+        let order = try #require(try await orders { $0.contains { $0.payeeName == "Termin Muster" } }.first { $0.payeeName == "Termin Muster" })
+        #expect(order.kind == .scheduled)
+        #expect(order.executionDate == day)
+        var form = TransferForm(changing: order.ref)
+        form.date = OrderDates.adding(1, to: day)
+        #expect(form.changes.map(\.label) == ["Ausführung"])
+        let moved = form.date
+        _ = try await wait(try await send(form).id, for: .executed)
+        try await remove(try #require(try await orders { $0.contains { $0.id == order.id && $0.executionDate == moved } }.first { $0.id == order.id }))
+    }
+
+    /// „Aufträge abrufen“ shows its run at once and counts as a fetch of orders only.
+    @MainActor @Test func ordersAreFetched() async throws {
+        let session = AppSession(store: MemoryStore(), deviceName: "Test")
+        session.start()
+        try await session.pair(PairingLink(server: TestServer.url!, token: TestServer.token!))
+        #expect(session.data.orderAccounts.count == 2)
+        try await session.data.fetchOrders()
+        #expect(session.data.syncRuns.contains { $0.ordersOnly })
+        session.lockApp()
+        #expect(session.data.orderAccounts.isEmpty)
+        #expect(session.data.orders.isEmpty)
     }
 
     /// A retry after a lost answer must never send twice; other data under the same ID is refused once.

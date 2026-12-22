@@ -162,6 +162,32 @@ struct ParityTests {
         struct Choices: Decodable { let account: Source; let choices: [ExecutionChoice] }
         struct Vop: Decodable { let result: String; let title: String?; let second: Bool }
         struct Name: Decodable { let execution: String; let instant: Bool; let action: String; let unconfirmed: Bool; let kind: String; let executed: String; let when: String }
+        struct Change: Decodable {
+            struct Field: Decodable { let label, before, after: String }
+            let kind: OrderKind
+            let previous: OrderSnapshot
+            let form: Form
+            let what: String
+            let changeable: ChangeableParts
+            let problems: [String: String]
+            let changed: [Field]
+            let rhythms: [Option]
+            let days: [DayOption]
+        }
+        struct Writes: Decodable {
+            struct May: Decodable { let change, remove: Bool }
+            struct Account: Decodable, OrderPermissions { let changeScheduled, deleteScheduled, changeStanding, deleteStanding: Bool }
+            let kind: OrderKind
+            let account: Account?
+            let bankOrderId, nextDate: String?
+            let canChange, canDelete: Bool?
+            let may: May
+        }
+        struct OrderRhythm: Decodable { let recurrence: Recurrence?; let executionDate: String?; let text: String }
+        let changeRules: OrderRules
+        let changes: [Change]
+        let writes: [Writes]
+        let orderRhythms: [OrderRhythm]
         let ibans: [Iban_]
         let texts: [Text]
         let lines: [Lines]
@@ -239,6 +265,39 @@ struct ParityTests {
             #expect(Dictionary(uniqueKeysWithValues: problems.map { ($0.key.rawValue, $0.value) }) == c.problems, "\(c.form)")
         }
         for c in f.choices { #expect(c.account.choices == c.choices) }
+    }
+
+    /// The change of an order: what the form starts with, the bank's rules for changes, before and after.
+    @Test func orderChanges() throws {
+        let f = try fixture("transfer", as: Transfer_.self)
+        for c in f.changes {
+            let ref = OrderRef(kind: c.kind, orderId: 1, accountId: 1, previous: c.previous, nextDate: nil)
+            let start = TransferForm(changing: ref)
+            var form = c.form.form
+            form.change = ref
+            if c.changed.isEmpty { #expect(start.payeeIban == form.payeeIban && start.amount == form.amount && start.remittance == form.remittance && start.date == form.date && start.execution == form.execution) }
+            if c.changed.isEmpty, c.kind == .standing { #expect(start.recurrence == form.recurrence) }
+            #expect(form.kindLabel == c.what)
+            #expect(form.changeable(f.changeRules) == c.changeable)
+            let problems = form.problems(pinRequired: false, rules: f.changeRules, today: f.today)
+            #expect(Dictionary(uniqueKeysWithValues: problems.map { ($0.key.rawValue, $0.value) }) == c.problems, "\(c.form)")
+            #expect(form.changes == c.changed.map { OrderChange(label: $0.label, before: $0.before, after: $0.after) })
+            let rules = f.changeRules.standingChange?.rhythm
+            #expect(OrderDates.rhythms(rules, keep: form.recurrence).map { Transfer_.Option(unit: $0.unit, every: $0.every, label: $0.label) } == c.rhythms)
+            #expect(OrderDates.days(form.recurrence.unit, rules, keep: form.recurrence.executionDay).map { Transfer_.DayOption(value: $0.value, label: $0.label) } == c.days)
+        }
+    }
+
+    @Test func orderTexts() throws {
+        let f = try fixture("transfer", as: Transfer_.self)
+        for c in f.writes {
+            let order = BankOrder.sample(c.kind, nextDate: c.nextDate, bankOrderId: c.bankOrderId, canChange: c.canChange, canDelete: c.canDelete)
+            let may = order.writes(c.account)
+            #expect(may.change == c.may.change && may.remove == c.may.remove, "\(c)")
+        }
+        for c in f.orderRhythms {
+            #expect(BankOrder.sample(c.recurrence == nil ? .scheduled : .standing, executionDate: c.executionDate, recurrence: c.recurrence).rhythmText == c.text)
+        }
     }
 
     @Test func transferNames() throws {

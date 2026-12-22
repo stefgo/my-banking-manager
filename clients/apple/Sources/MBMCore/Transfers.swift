@@ -13,6 +13,17 @@ extension TransferAccount: TransferSource {
                 scheduled: r.scheduled.map { LeadTime(minDays: $0.minDays, maxDays: $0.maxDays) },
                 standing: r.standing.map {
                     RhythmRules(minDays: $0.minDays, maxDays: $0.maxDays, months: $0.months, monthDays: $0.monthDays, weeks: $0.weeks, weekDays: $0.weekDays)
+                },
+                scheduledChange: r.scheduledChange.map { LeadTime(minDays: $0.minDays, maxDays: $0.maxDays) },
+                standingChange: r.standingChange.map {
+                    let c = $0.changeable
+                    return StandingChangeRules(
+                        rhythm: RhythmRules(minDays: $0.minDays, maxDays: $0.maxDays, months: $0.months, monthDays: $0.monthDays, weeks: $0.weeks, weekDays: $0.weekDays),
+                        changeable: ChangeableParts(
+                            payeeAccount: c.payeeAccount, payeeName: c.payeeName, amount: c.amount, remittance: c.remittance,
+                            firstDate: c.firstDate, unit: c.unit, every: c.every, executionDay: c.executionDay, lastDate: c.lastDate
+                        )
+                    )
                 }
             )
         }
@@ -112,10 +123,9 @@ extension Transfer {
     /** „Überweisung“, „Dauerauftrag“, „Änderung des Dauerauftrags“, … */
     public var kindLabel: String {
         guard execution.known != .now else { return choice.kind }
-        let of = execution.known == .date ? "der Terminüberweisung" : "des Dauerauftrags"
         return switch action.known {
-        case .change: "Änderung \(of)"
-        case .delete: "Löschung \(of)"
+        case .change: choice.changeKind
+        case .delete: "Löschung \(choice.ofKind)"
         default: choice.kind
         }
     }
@@ -143,8 +153,21 @@ extension Transfer {
         return String(until.dropFirst(11).prefix(5))
     }
 
+    /** The order it changed, as it was; nil unless it is a change of an order that is still there. */
+    public var changedOrder: OrderRef? {
+        guard action.known == .change, let orderId, let p = previous else { return nil }
+        let r = p.recurrence.flatMap { r in
+            r.unit.known.map { Recurrence(unit: $0 == .month ? .month : .week, every: r.every, executionDay: r.executionDay, firstDate: r.firstDate, lastDate: r.lastDate) }
+        }
+        return OrderRef(
+            kind: execution.known == .standing ? .standing : .scheduled, orderId: orderId, accountId: accountId,
+            previous: OrderSnapshot(payeeName: p.payeeName, payeeIban: p.payeeIban, payeeBic: p.payeeBic, amount: p.amount, remittance: p.remittance, executionDate: p.executionDate, recurrence: r),
+            nextDate: nil
+        )
+    }
+
     /**
-     * As a form again, for „Ändern und neu senden“. The accounts decide what it may do; a transfer from an
+     * As a form again, for „Ändern und neu senden“; a change stays a change of the same order. The accounts decide what it may do; a transfer from an
      * account that sends no more starts with the first one.
      */
     public func form(accounts: [TransferAccount], name: String? = nil, today: String = Day.today()) -> TransferForm {
@@ -152,7 +175,11 @@ extension Transfer {
         form.take(payee: name ?? payeeName, iban: payeeIban, bic: payeeBic)
         form.amount = Money.input(amount)
         form.remittance = Sepa.split(remittance)
-        if let account = accounts.first(where: { $0.id == accountId }) ?? accounts.first {
+        if let changedOrder {
+            form.change = changedOrder
+            form.accountId = accountId
+            form.execution = choice
+        } else if let account = accounts.first(where: { $0.id == accountId }) ?? accounts.first {
             form.execution = choice
             form.choose(accountId: account.id, source: account, before: nil, today: today)
         }
@@ -181,9 +208,18 @@ public final class TransferSender {
 
     private static func newId() -> String { UUID().uuidString.lowercased() }
 
+    /** A new transfer or order, or the change of one. */
     public func send(_ form: TransferForm, with service: MBMService) async throws -> Outcome {
+        try await submit { try await form.change == nil ? service.createTransfer(form, requestId: $0) : service.changeOrder(form, requestId: $0) }
+    }
+
+    public func delete(_ order: OrderRef, pin: String, with service: MBMService) async throws -> Outcome {
+        try await submit { try await service.deleteOrder(order, pin: pin, requestId: $0) }
+    }
+
+    private func submit(_ call: (String) async throws -> Transfer) async throws -> Outcome {
         do {
-            return .sent(try await service.createTransfer(form, requestId: requestId))
+            return .sent(try await call(requestId))
         } catch let error as APIError where error.code == "confirm_required" {
             return .passwordRequired
         } catch let error as APIError where error.code == "request_id_conflict" {

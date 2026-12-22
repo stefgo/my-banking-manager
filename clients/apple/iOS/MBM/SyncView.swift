@@ -101,7 +101,7 @@ private struct RunRow: View {
                 }
             }
             if run.status.known == .done {
-                Text(run.newTransactions == 1 ? "1 neuer Umsatz" : "\(run.newTransactions) neue Umsätze")
+                Text(run.ordersOnly ? "Aufträge abgerufen" : run.newTransactions == 1 ? "1 neuer Umsatz" : "\(run.newTransactions) neue Umsätze")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             if let message = run.message ?? run.ordersMessage, run.status.known == .error || run.ordersMessage != nil {

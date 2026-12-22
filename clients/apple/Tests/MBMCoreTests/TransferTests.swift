@@ -18,6 +18,16 @@ extension Transfer {
     }
 }
 
+extension BankOrder {
+    /** An order to an invented payee. */
+    static func sample(_ kind: OrderKind, nextDate: String? = "2027-01-01", bankOrderId: String? = "S-1", canChange: Bool? = true, canDelete: Bool? = true, executionDate: String? = nil, recurrence: Recurrence? = nil) -> BankOrder {
+        BankOrder(
+            kind: kind, orderId: 1, accountId: 1, payeeName: "Erika Mustermann", payeeIban: "DE89370400440532013000", payeeBic: nil, amount: 1_250, remittance: "Miete", payeeAccountId: nil,
+            nextDate: nextDate, bankOrderId: bankOrderId, canChange: canChange, canDelete: canDelete, fetchedAt: "2026-12-22T10:00:00Z", executionDate: executionDate, recurrence: recurrence
+        )
+    }
+}
+
 @Suite("Überweisung erfassen")
 struct TransferTests {
     /// What is typed past the end of a line goes on in the next one, without losing what stood there.
@@ -50,6 +60,27 @@ struct TransferTests {
         form.sendToAnyone()
         #expect(!form.isRebooking)
         #expect(form.payeeIban.isEmpty)
+    }
+
+    /// Another rhythm moves the first run of a new order; the change of one keeps it.
+    @Test func changeKeepsTheFirstRun() throws {
+        let rules = RhythmRules(minDays: 1, maxDays: 360, months: [1, 3], monthDays: [1, 15, 99], weeks: [], weekDays: [])
+        let old = Recurrence(unit: .month, every: 1, executionDay: 98, firstDate: "2024-01-30", lastDate: nil)
+        var form = TransferForm(changing: BankOrder.sample(.standing, recurrence: old).ref)
+        // A day the bank no longer lists stays when only the rhythm changes
+        form.choose(unit: .month, every: 3, executionDay: 98, rules: rules, today: "2026-12-22")
+        #expect(form.recurrence == Recurrence(unit: .month, every: 3, executionDay: 98, firstDate: "2024-01-30", lastDate: nil))
+        form.choose(unit: .month, every: 3, executionDay: 15, rules: rules, today: "2026-12-22")
+        #expect(form.recurrence.firstDate == "2024-01-30")
+        form.change = nil
+        form.choose(unit: .month, every: 1, executionDay: 15, rules: rules, today: "2026-12-22")
+        #expect(form.recurrence.firstDate == "2027-01-15")
+    }
+
+    @Test func runsSoon() {
+        #expect(BankOrder.sample(.standing, nextDate: "2026-12-25").ref.runsSoon(today: "2026-12-22"))
+        #expect(!BankOrder.sample(.standing, nextDate: "2026-12-26").ref.runsSoon(today: "2026-12-22"))
+        #expect(!BankOrder.sample(.standing, nextDate: nil).ref.runsSoon(today: "2026-12-22"))
     }
 
     /// „unbefristet“ has to reach the server as null; the generated encoder leaves it out.

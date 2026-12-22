@@ -254,6 +254,45 @@ public final class MBMService: Sendable {
         return try await run { try await client.createTransfer(body: .json(body)).ok.body.json }
     }
 
+    /** Changes an order at the bank; from there it runs like a transfer. */
+    public func changeOrder(_ form: TransferForm, requestId: String) async throws -> Transfer {
+        guard let order = form.change, let amount = form.cents else { throw APIError.server(status: 400, code: "invalid", message: "Bitte den Betrag prüfen.") }
+        let r = form.recurrence
+        let execution: Operations.ChangeOrder.Input.Body.JsonPayload.ExecutionPayload = switch order.kind {
+        case .scheduled: .case1(.init(kind: .date, date: form.date))
+        case .standing:
+            .case2(.init(firstDate: r.firstDate, unit: r.unit == .month ? .month : .week, every: r.every, executionDay: r.executionDay, lastDate: r.lastDate, kind: .standing))
+        }
+        let body = Operations.ChangeOrder.Input.Body.JsonPayload(
+            requestId: requestId,
+            payeeName: form.payeeName.trimmed,
+            payeeIban: Iban.clean(form.payeeIban),
+            payeeBic: form.bicToSend,
+            amount: amount,
+            remittance: Sepa.join(form.remittance),
+            execution: execution,
+            pin: form.pin.isEmpty ? nil : form.pin
+        )
+        return try await run { try await client.changeOrder(path: .init(kind: order.kind == .standing ? .standing : .scheduled, id: order.orderId), body: .json(body)).ok.body.json }
+    }
+
+    /** Deletes an order at the bank; from there it runs like a transfer. */
+    public func deleteOrder(_ order: OrderRef, pin: String, requestId: String) async throws -> Transfer {
+        let body = Operations.DeleteOrder.Input.Body.JsonPayload(requestId: requestId, pin: pin.isEmpty ? nil : pin)
+        return try await run { try await client.deleteOrder(path: .init(kind: order.kind == .standing ? .standing : .scheduled, id: order.orderId), body: .json(body)).ok.body.json }
+    }
+
+    /** The orders of all accounts as last fetched, next run first, and the accounts whose orders the user can fetch. */
+    public func orders() async throws -> (orders: [BankOrder], accounts: [OrderAccount]) {
+        let answer = try await run { try await client.listOrders().ok.body.json }
+        return (answer.orders.map(BankOrder.init), answer.accounts)
+    }
+
+    /** Fetches only the orders of these accounts from their banks, in the background like a fetch. */
+    public func fetchOrders(accountIds: [Int]) async throws -> [SyncRun] {
+        try await run { try await client.fetchOrders(body: .json(.init(accountIds: accountIds))).ok.body.json }
+    }
+
     /** Goes on although the payee's name differs or could not be checked. */
     public func confirmTransfer(id: Int) async throws -> Transfer {
         try await run { try await client.confirmTransfer(path: .init(id: id)).ok.body.json }
@@ -326,7 +365,7 @@ struct ServerMiddleware: ClientMiddleware {
     /// Request fields the server requires but that may be null. The generated encoder leaves a nil
     /// out entirely, so they are put back as an explicit null here.
     /// `execution.lastDate`: the key within the object `execution`, filled only for a standing order.
-    static let requiredNullKeys: [String: [String]] = ["assignCategory": ["categoryId"], "createTransfer": ["execution.lastDate"]]
+    static let requiredNullKeys: [String: [String]] = ["assignCategory": ["categoryId"], "createTransfer": ["execution.lastDate"], "changeOrder": ["execution.lastDate"]]
 
     static func fillNulls(_ data: Data, keys: [String]) -> Data {
         guard var object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return data }

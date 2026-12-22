@@ -20,9 +20,12 @@ public enum TransferField: String, Sendable, CaseIterable {
 }
 
 /** The bank's rules for orders from an account; nil where it does not offer them. */
-public struct OrderRules: Codable, Hashable, Sendable {
+public struct OrderRules: Decodable, Hashable, Sendable {
     public let scheduled: LeadTime?
     public let standing: RhythmRules?
+    /** The same for changing an existing order. */
+    public let scheduledChange: LeadTime?
+    public let standingChange: StandingChangeRules?
 }
 
 /** How a transfer is carried out, as the form offers it. */
@@ -47,6 +50,10 @@ public enum ExecutionChoice: String, Codable, Sendable, CaseIterable {
         case .standing: recurrence.map(OrderDates.text) ?? ""
         }
     }
+
+    /** „Änderung des Dauerauftrags“. */
+    var changeKind: String { "Änderung \(ofKind)" }
+    var ofKind: String { self == .date ? "der Terminüberweisung" : "des Dauerauftrags" }
 
     /** What it is called: „Überweisung“, „Dauerauftrag“ … */
     public var kind: String {
@@ -95,6 +102,8 @@ public struct TransferForm: Equatable, Sendable {
     /** `date`: the day; "" while none is chosen. */
     public var date = ""
     public var recurrence = Recurrence(unit: .month, every: 1, executionDay: 1, firstDate: "", lastDate: nil)
+    /** The order this changes; nil: a new transfer or order. */
+    public var change: OrderRef?
 
     public init() {}
 
@@ -108,7 +117,7 @@ public struct TransferForm: Equatable, Sendable {
     }
 
     /** What it is called at the check. */
-    public var kindLabel: String { isRebooking && execution == .now ? "Umbuchung" : execution.kind }
+    public var kindLabel: String { change != nil ? execution.changeKind : isRebooking && execution == .now ? "Umbuchung" : execution.kind }
 
     /** When it runs, in words. */
     public var executionText: String { execution.text(date: date.isEmpty ? nil : date, recurrence: recurrence) }
@@ -143,18 +152,22 @@ public struct TransferForm: Equatable, Sendable {
         case .date:
             if date.isEmpty {
                 out[.date] = "Bitte das Datum wählen."
-            } else if let r = rules?.scheduled {
+            } else if let r = scheduledRules(rules) {
                 out[.date] = OrderDates.scheduledProblem(r, date, today: today)
             }
         case .standing:
             if recurrence.firstDate.isEmpty {
                 out[.first] = "Bitte die erste Ausführung wählen."
-            } else if let r = rules?.standing, let problem = OrderDates.standingProblem(r, recurrence, today: today) {
+            } else if let r = standingRules(rules), let problem = OrderDates.standingProblem(r, recurrence, today: today, firstDateFixed: recurrence.firstDate == change?.previous.recurrence?.firstDate) {
                 out[problem.field] = problem.text
             }
         }
         return out
     }
+
+    /** The bank's rules that count here: those for changes, or those for new orders. */
+    public func scheduledRules(_ rules: OrderRules?) -> LeadTime? { change != nil ? rules?.scheduledChange : rules?.scheduled }
+    public func standingRules(_ rules: OrderRules?) -> RhythmRules? { change != nil ? rules?.standingChange?.rhythm : rules?.standing }
 
     /** Texts as they go to the check: trimmed, the IBAN in groups. */
     public mutating func tidy() {
@@ -186,14 +199,20 @@ public struct TransferForm: Equatable, Sendable {
         return Recurrence(unit: unit, every: first?.every ?? 1, executionDay: day, firstDate: rules.map { OrderDates.earliestFirstRun($0, unit, day, today: today) } ?? "", lastDate: nil)
     }
 
-    /** Another rhythm or day: the first run follows. */
-    public mutating func choose(unit: Recurrence.Unit, every: Int, executionDay: Int, rules: RhythmRules, today: String = Day.today()) {
-        let days = OrderDates.days(unit, rules)
+    /** Another way to run it. The calendar always shows a day: a date starts with the first the bank takes. */
+    public mutating func choose(execution choice: ExecutionChoice, rules: OrderRules?, today: String = Day.today()) {
+        execution = choice
+        if choice == .date, date.isEmpty, let rules = rules?.scheduled { date = OrderDates.toBankingDay(OrderDates.range(rules, today: today).earliest) }
+    }
+
+    /** Another rhythm or day. The first run of a new order follows; a change keeps its own unless asked to. */
+    public mutating func choose(unit: Recurrence.Unit, every: Int, executionDay: Int, rules: RhythmRules?, today: String = Day.today()) {
+        let days = OrderDates.days(unit, rules, keep: change != nil && unit == recurrence.unit ? executionDay : nil)
         let keep = unit == recurrence.unit && days.contains { $0.value == executionDay }
         recurrence.unit = unit
         recurrence.every = every
         recurrence.executionDay = keep ? executionDay : days.first?.value ?? 1
-        recurrence.firstDate = OrderDates.earliestFirstRun(rules, unit, recurrence.executionDay, today: today)
+        if change == nil, let rules { recurrence.firstDate = OrderDates.earliestFirstRun(rules, unit, recurrence.executionDay, today: today) }
     }
 
     public mutating func take(payee name: String, iban: String, bic: String?) {

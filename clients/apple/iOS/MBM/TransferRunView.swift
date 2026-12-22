@@ -167,10 +167,16 @@ struct TransferRunView: View {
                     .symbolRenderingMode(.monochrome).font(.system(size: 52)).foregroundStyle(t.status.known?.color ?? Palette.muted)
             }
         } footer: {
-            if t.status.known == .executed { Text(after(t)) }
+            Text(after(t))
         }
         Section {
-            if t.mine, t.action.known == .create, let status = t.status.known {
+            if t.execution.known != .now, orderStateMatters(t), session.data.orderAccount(t.accountId)?.needsApproval == true {
+                Button("Aufträge abrufen", systemImage: "arrow.triangle.2.circlepath") {
+                    run { _ in try await session.data.fetchOrders(accountIds: [t.accountId]) }
+                }
+                .disabled(session.data.fetchingOrders)
+            }
+            if t.mine, t.action.known != .delete, let status = t.status.known {
                 switch status {
                 case .rejected, .failed, .cancelled:
                     Button("Ändern und neu senden", systemImage: "pencil") { edit(t.form(accounts: session.data.transferAccounts), false) }
@@ -191,10 +197,19 @@ struct TransferRunView: View {
     }
 
     private func after(_ t: Transfer) -> String {
-        if t.execution.known != .now { return "MBM ruft die Aufträge des Kontos neu ab." }
+        if t.execution.known != .now {
+            guard orderStateMatters(t) else { return "" }
+            return session.data.orderAccount(t.accountId)?.needsApproval == true
+                ? "Deine Bank verlangt für den Abruf der Aufträge eine Freigabe. Ruf sie ab, um den neuen Stand zu sehen."
+                : "MBM ruft die Aufträge des Kontos neu ab und zeigt dort den Stand der Bank."
+        }
+        guard t.status.known == .executed else { return "" }
         if t.unconfirmed { return "Die Bank hat den Eingang beim Empfänger noch nicht bestätigt. Bitte beim nächsten Abruf in den Umsätzen prüfen." }
         return t.transactionId == nil ? "Die Buchung erscheint beim nächsten Abruf." : ""
     }
+
+    /** The bank's list of orders shows what became of it. */
+    private func orderStateMatters(_ t: Transfer) -> Bool { [.executed, .unknown, .failed].contains(t.status.known) }
 
     private func foreign(_ t: Transfer) -> some View {
         Section { Text("Gestartet von \(t.createdByName). Nur \(t.createdByName) kann bestätigen oder abbrechen.").font(.callout) }

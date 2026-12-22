@@ -38,7 +38,9 @@ const ACCOUNTS = [
 ];
 
 type Payment = { payeeName: string; instant?: boolean };
-type Operation = { payment: Payment; polls: number; data: () => object };
+type Vop = ReturnType<typeof vop>;
+type Operation = { payment: Payment; vop: Vop; polls: number; data: () => object };
+type Order = Payment & { iban: string; bankOrderId: string };
 
 const vop = (result: string, payeeName: string | null = null, explanation = "") => ({ result, payeeName, reason: null, explanation, structured: explanation !== "" });
 const vopOf = (p: Payment) =>
@@ -55,23 +57,37 @@ const challengeOf = (p: Payment) => ({
     methodName: p.payeeName === "TAN" ? "chipTAN" : "pushTAN",
 });
 
-export async function startFakeBank({ approvalPolls }: { approvalPolls: number }): Promise<FakeConnector> {
+/** Days from today, and the first of a month so many months ago. */
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+const firstOfMonth = (monthsAgo: number) => {
+    const now = new Date();
+    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - monthsAgo, 1)).toISOString().slice(0, 10);
+};
+const held = { canChange: true, canDelete: true, currency: "EUR", payeeBic: null, endToEndId: null };
+/** Orders the bank holds from the start, for the simulator. */
+const STANDING = [
+    { ...held, iban: GIRO_IBAN, bankOrderId: "S-1", payeeName: "Hausverwaltung Beispiel", payeeIban: "DE89370400440532013000", amount: 85_000, remittance: "Miete Wohnung 7", firstDate: firstOfMonth(8), unit: "month", every: 1, executionDay: 1, lastDate: null },
+    { ...held, iban: GIRO_IBAN, bankOrderId: "S-2", payeeName: "Anna Muster", payeeIban: SAVINGS_IBAN, amount: 15_000, remittance: "Sparrate", firstDate: firstOfMonth(5), unit: "month", every: 1, executionDay: 99, lastDate: null },
+];
+const SCHEDULED = [{ ...held, iban: GIRO_IBAN, bankOrderId: "D-1", payeeName: "Fahrrad Muster", payeeIban: "DE89370400440532013000", amount: 24_900, remittance: "Rechnung 1234", executionDate: inDays(12) }];
+
+/** `orders`: the bank holds orders already. */
+export async function startFakeBank({ approvalPolls, orders: withOrders }: { approvalPolls: number; orders: boolean }): Promise<FakeConnector> {
     const fc = await startFakeConnector();
     const operations = new Map<string, Operation>();
-    const standing: object[] = [];
-    const scheduled: object[] = [];
-    let orders = 0;
+    const standing: Order[] = withOrders ? [...STANDING] : [];
+    const scheduled: Order[] = withOrders ? [...SCHEDULED] : [];
+    let created = 0;
 
     const today = () => new Date().toISOString().slice(0, 10);
     const done = (data: object) => ({ status: "done", data, state: "S" });
-    const approval = (id: string, op: Operation) => ({ status: "approval", operationId: id, challenge: challengeOf(op.payment), vop: vopOf(op.payment) });
+    const approval = (id: string, op: Operation) => ({ status: "approval", operationId: id, challenge: challengeOf(op.payment), vop: op.vop });
     const lost = { status: 502, json: { error: "operation_unknown", message: "Unbekannter Vorgang." } };
-    const submit = (payment: Payment, data: () => object) => {
+    const submit = (payment: Payment, data: () => object, check = vopOf(payment)) => {
         const id = randomUUID();
-        const op: Operation = { payment, polls: 0, data };
+        const op: Operation = { payment, vop: check, polls: 0, data };
         operations.set(id, op);
-        const check = vopOf(payment);
-        return check.result === "match" ? approval(id, op) : { status: "confirm", operationId: id, vop: check };
+        return check.result === "match" || check.result === "none" ? approval(id, op) : { status: "confirm", operationId: id, vop: check };
     };
     const finish = (id: string, op: Operation) => {
         operations.delete(id);
@@ -87,20 +103,52 @@ export async function startFakeBank({ approvalPolls }: { approvalPolls: number }
         done({ balances: b.accounts.map((a) => ({ externalId: a.iban, booked: a.iban === GIRO_IBAN ? 248_350 : 750_000, currency: "EUR", date: today(), pending: null, available: null, creditLine: null })) }),
     );
     fc.on("transactions", () => done({ transactions: [] }));
-    fc.on("standingOrders", () => done({ orders: standing }));
-    fc.on("scheduledTransfers", () => done({ orders: scheduled }));
+    const listed = (list: Order[]) => (b: { account: { iban: string } }) => done({ orders: list.filter((o) => o.iban === b.account.iban).map(({ iban: _, ...order }) => order) });
+    fc.on("standingOrders", listed(standing));
+    fc.on("scheduledTransfers", listed(scheduled));
 
     fc.on("transfer", (b: { transfer: Payment }) =>
         submit(b.transfer, () => ({ bankMessage: "Auftrag ausgeführt.", reference: "TEST-1", vop: vopOf(b.transfer), unconfirmed: false, converted: false })),
     );
-    const create = (list: object[]) => (b: { order: Payment }) =>
+    type Write = { account: { iban: string }; order: Payment & { recurrence?: object }; expected: { bankOrderId: string; payeeName: string } };
+    const written = (bankMessage: string, bankOrderId: string, check: Vop) => ({ bankMessage, reference: null, bankOrderId, vop: check });
+    /** As the bank lists it: the rhythm beside the payment, not inside. */
+    const asListed = ({ recurrence, ...payment }: Write["order"]) => ({ ...payment, ...recurrence });
+    const create = (list: Order[]) => (b: Write) =>
         submit(b.order, () => {
-            const bankOrderId = `T-${++orders}`;
-            list.push({ canChange: true, canDelete: true, currency: "EUR", payeeBic: null, ...b.order, bankOrderId });
-            return { bankMessage: "Auftrag vorgemerkt.", reference: null, bankOrderId, vop: vopOf(b.order) };
+            const bankOrderId = `T-${++created}`;
+            list.push({ ...held, ...asListed(b.order), iban: b.account.iban, bankOrderId });
+            return written("Auftrag vorgemerkt.", bankOrderId, vopOf(b.order));
         });
+    /** What the user saw is no longer what the bank holds: nothing is written. */
+    const gone = { status: 409, json: { error: "order_changed", message: "Der Auftrag ist bei der Bank nicht mehr so vorhanden." } };
+    const find = (list: Order[], b: Write) => list.findIndex((o) => o.bankOrderId === b.expected.bankOrderId);
+    const change = (list: Order[]) => (b: Write) => {
+        if (find(list, b) < 0) return gone;
+        return submit(b.order, () => {
+            const at = find(list, b);
+            list[at] = { ...list[at]!, ...asListed(b.order) };
+            return written("Auftrag geändert.", b.expected.bankOrderId, vopOf(b.order));
+        });
+    };
+    const remove = (list: Order[]) => (b: Write) => {
+        if (find(list, b) < 0) return gone;
+        const none = vop("none");
+        return submit(
+            b.expected,
+            () => {
+                list.splice(find(list, b), 1);
+                return written("Auftrag gelöscht.", b.expected.bankOrderId, none);
+            },
+            none,
+        );
+    };
     fc.on("createStandingOrder", create(standing));
+    fc.on("changeStandingOrder", change(standing));
+    fc.on("deleteStandingOrder", remove(standing));
     fc.on("createScheduledTransfer", create(scheduled));
+    fc.on("changeScheduledTransfer", change(scheduled));
+    fc.on("deleteScheduledTransfer", remove(scheduled));
 
     fc.on("operation", (_, id) => {
         const op = operations.get(id!);

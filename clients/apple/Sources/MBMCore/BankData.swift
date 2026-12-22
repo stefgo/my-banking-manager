@@ -30,6 +30,10 @@ public final class BankData {
     /** The history of transfers of all users, newest first: as many as `showMoreTransfers` asked for. */
     public private(set) var transfers: [Transfer] = []
     public private(set) var hasMoreTransfers = false
+    /** Standing orders and scheduled transfers as last fetched, next run first, ended ones last. */
+    public private(set) var orders: [BankOrder] = []
+    /** The bank accounts whose orders the user can fetch, and what may be written there. */
+    public private(set) var orderAccounts: [OrderAccount] = []
     /** Counts up whenever bookings may have changed; lists of bookings load again then. */
     public private(set) var revision = 0
     public private(set) var loaded = false
@@ -66,6 +70,7 @@ public final class BankData {
             async let syncRuns = runs ? service.syncRuns() : nil
             async let sources = topics.isDisjoint(with: [.accounts, .connections]) ? nil : service.transferAccounts()
             async let history = topics.contains(.transfers) ? loadTransfers(service) : nil
+            async let orders = topics.isDisjoint(with: [.orders, .accounts, .connections]) ? nil : service.orders()
             if let a = try await accounts { self.accounts = a }
             if let g = try await groups { self.groups = g }
             if let c = try await categories {
@@ -81,6 +86,7 @@ public final class BankData {
             if let r = try await syncRuns { self.syncRuns = r }
             if let s = try await sources { transferAccounts = s }
             if let h = try await history { setTransfers(h) }
+            if let o = try await orders { (self.orders, orderAccounts) = o }
             if !topics.isDisjoint(with: [.transactions, .unread, .categories, .accounts, .orders]) { revision += 1 }
         } catch {
             onError?(error)
@@ -159,6 +165,15 @@ public final class BankData {
         return started
     }
 
+    /**
+     * Fetches the orders of all accounts shown. They are named one by one: „alle“ would leave out the bank
+     * accesses that take no part in „Alle abrufen“.
+     */
+    public func fetchOrders(accountIds: [Int]? = nil) async throws {
+        guard let service else { return }
+        addRuns(try await service.fetchOrders(accountIds: accountIds ?? orderAccounts.map(\.accountId)))
+    }
+
     /** Adds runs not known yet; of a known one, an event may already have brought a newer state. */
     func addRuns(_ runs: [SyncRun]) {
         syncRuns = runs.filter { run in !syncRuns.contains { $0.id == run.id } } + syncRuns
@@ -180,6 +195,8 @@ public final class BankData {
         syncRuns = []
         transferAccounts = []
         transfers = []
+        orders = []
+        orderAccounts = []
         hasMoreTransfers = false
         transferCount = Self.firstTransfers
         loaded = false
@@ -287,6 +304,10 @@ public final class BankData {
 
     /** An own transfer waits for the confirmation or the approval. */
     public var transferWaits: Bool { transfers.contains { $0.mine && $0.needsUser } }
+
+    public func order(_ id: String) -> BankOrder? { orders.first { $0.id == id } }
+    public func orderAccount(_ accountId: Int) -> OrderAccount? { orderAccounts.first { $0.accountId == accountId } }
+    public var fetchingOrders: Bool { syncRuns.contains { $0.isActive && $0.ordersOnly } }
 
     public var runningSync: Bool { syncRuns.contains(where: \.isActive) }
 
