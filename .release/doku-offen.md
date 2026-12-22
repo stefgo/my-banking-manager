@@ -10,3 +10,5 @@ whether fixtures.ts or the diagrams need it. Example:
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
 - Warnung bei `http://`: iOS-App fragt vor Koppeln und Anmelden, Web-Client zeigt unter „Meine Geräte“ einen Hinweis (Seiten zur iOS-App und zum Profil, sicherheit.md; kein Bild, die Aufnahmen laufen über localhost)
+- Zugang wiederherstellen, „Telefon“: Passkeys werden mit der neuen Authenticator-App entfernt (sicherheit.md „Zugang wiederherstellen“, operations.md „Passkeys“; Text auf dem Anmeldebildschirm länger, Bild prüfen)
+- Anmeldung: Grenze von zehn falschen Codes je Benutzer über alle Adressen, IPv6 zählt je /64 (operations.md, Tabelle „Grenzen für Anmeldeversuche“; sicherheit.md „Anmelden“; kein Bild)

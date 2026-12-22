@@ -74,8 +74,8 @@ Liegt deine letzte Passworteingabe länger zurück (Standard 15 Minuten), fragt 
 einmal danach. Nutzt du [Mit Face ID entsperren](#mit-face-id-entsperren), genügt Face ID.
 
 Schließt du die App, während eine Überweisung läuft, zeigt sie sie beim nächsten Öffnen wieder; auch
-**Laufende Überweisung** führt zu ihr zurück. Im Verlauf öffnet ein Tipp die Details. Eine abgelehnte oder
-abgebrochene Überweisung sendest du dort mit **Erneut überweisen** noch einmal, auf Wunsch geändert.
+**Laufende Überweisung** führt zu ihr zurück. Im Verlauf öffnet ein Tipp die Details. **Erneut
+überweisen** öffnet dort eine neue Überweisung mit denselben Angaben, etwa wenn die Bank eine abgelehnt hat.
 
 ### Aufträge
 
