@@ -1,5 +1,5 @@
 // The answers of the VW Bank's online banking, as far as the connector reads them. Taken from a
-// recorded session (plans/vwbank-konnektor.md, Schritt 0), only fields and codes, no contents.
+// recorded session, only fields and codes, no contents.
 // Objects stay open: fields the bank adds do not break the fetch, missing or changed ones do.
 
 import { z } from "zod";

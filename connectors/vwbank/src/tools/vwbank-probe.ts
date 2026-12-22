@@ -1,10 +1,10 @@
-// The one test against the real VW Bank (plans/vwbank-konnektor.md, Schritt 2a): signs in with the
+// The one test against the real VW Bank: signs in with the
 // connector's own code, waits for the approval in the app, reads the account list and the bookings,
 // signs out. Shows only the form of the answers (fields, kinds, lengths; values only for codes such
 // as Category or PaymentNotes[].Type) and whether the connector can read them. Of the sign-in and of
 // every refused answer it shows header names, cookie names with their scope and the form of the body
 // (diagnose.ts). Per account it also asks for periods into the future and shows how far ahead the
-// bank's bookings lie and which balance holds them (plans/vwbank-kuenftige-buchungen.md, Schritt 0).
+// bank's bookings lie and which balance holds them.
 // Writes nothing to disk; user name and password are asked for and held in memory only.
 //
 //   npm run vwbank-probe
@@ -160,7 +160,7 @@ function counted(values: string[]): string {
 }
 
 /**
- * What the bank holds after today (plans/vwbank-kuenftige-buchungen.md, Schritt 0): whether it takes
+ * What the bank holds after today: whether it takes
  * a period into the future, how far ahead its bookings lie, and which of its balances holds them.
  * Only flags, counts, days relative to today and yes/no; no amount, no name, no date.
  */

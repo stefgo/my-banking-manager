@@ -1,4 +1,4 @@
-// Comparison data for the reordering of the database (plans/datenbank-neuordnung.md, step 0c): an
+// Comparison data for the reordering of the database: an
 // instance with invented data that holds every case the steps touch, and the answers of the routes
 // that show them. Each step must give exactly these answers; where a step changes one on purpose, it
 // updates __snapshots__/neuordnung.json and says why in its commit.

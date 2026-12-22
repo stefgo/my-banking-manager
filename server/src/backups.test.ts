@@ -1,4 +1,4 @@
-// Backups while the server runs (plans/gesamtanalyse-massnahmen.md, P7): encrypted copies of key store
+// Backups while the server runs: encrypted copies of key store
 // and database below <dataDir>/backups/, by hand and every backupHours hours.
 
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync } from "node:fs";

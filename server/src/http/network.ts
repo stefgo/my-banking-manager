@@ -1,4 +1,4 @@
-// Where a request comes from (plans/passkeys-prf.md): with `passwordNetworks` set, password, TOTP
+// Where a request comes from: with `passwordNetworks` set, password, TOTP
 // and recovery key work only from these networks; from everywhere else only a passkey signs in.
 // The address is the client's as Fastify sees it: behind a reverse proxy only with `trustProxy`.
 

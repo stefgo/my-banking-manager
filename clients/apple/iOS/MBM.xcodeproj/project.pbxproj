@@ -160,7 +160,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# The app carries the version of the repository (plans/app-kompatibilitaet.md, step 4): a release\n# writes it into package.json, which it can, and not into this project, which it cannot.\nset -e\nversion=$(/usr/bin/plutil -extract version raw -o - \"$SRCROOT/../../../package.json\")\nplist=\"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\n# CFBundleShortVersionString takes digits and dots only: a beta (0.14.0-beta.1) goes there as\n# 0.14.0, and whole into MBMVersion, which the app shows.\nfor entry in \"CFBundleShortVersionString string ${version%%-*}\" \"MBMVersion string $version\"; do\n    /usr/libexec/PlistBuddy -c \"Delete :${entry%% *}\" \"$plist\" 2>/dev/null || true\n    /usr/libexec/PlistBuddy -c \"Add :$entry\" \"$plist\"\ndone\necho \"$version\" > \"$DERIVED_FILE_DIR/app-version.stamp\"\n";
+			shellScript = "# The app carries the version of the repository: a release\n# writes it into package.json, which it can, and not into this project, which it cannot.\nset -e\nversion=$(/usr/bin/plutil -extract version raw -o - \"$SRCROOT/../../../package.json\")\nplist=\"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\n# CFBundleShortVersionString takes digits and dots only: a beta (0.14.0-beta.1) goes there as\n# 0.14.0, and whole into MBMVersion, which the app shows.\nfor entry in \"CFBundleShortVersionString string ${version%%-*}\" \"MBMVersion string $version\"; do\n    /usr/libexec/PlistBuddy -c \"Delete :${entry%% *}\" \"$plist\" 2>/dev/null || true\n    /usr/libexec/PlistBuddy -c \"Add :$entry\" \"$plist\"\ndone\necho \"$version\" > \"$DERIVED_FILE_DIR/app-version.stamp\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

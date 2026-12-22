@@ -1,4 +1,4 @@
-// The copy of the database before migrations (plans/datenbank-neuordnung.md, step 0a): made before
+// The copy of the database before migrations: made before
 // the first due migration of a database that holds data, encrypted like the database, and only the
 // newest one stays.
 

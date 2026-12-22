@@ -289,7 +289,7 @@ export function linkByRules(db: Db, ids: readonly number[]): number {
 // ---------- The payment a counter booking paid ----------
 
 /**
- * "Zahlung suchen" (plans/herkunft-schritt-4b-5-6.md, B): per booking, the search of the rule that made its
+ * "Zahlung suchen": per booking, the search of the rule that made its
  * counter booking, with the values it reads from the booking. Missing where the rule has no search,
  * no longer hits the booking or misses a value.
  */

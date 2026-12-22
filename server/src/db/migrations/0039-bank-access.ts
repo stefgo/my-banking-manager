@@ -1,7 +1,7 @@
 import type { Migration } from "./index.js";
 import { keepSequence, sequence } from "./rebuild.js";
 
-// Step 2 of plans/datenbank-neuordnung.md: what only one connector has gets a table of its own.
+// What only one connector has gets a table of its own.
 // - fints_connections: bank code, address and BIC of a FinTS access; psd2_connections: the bank as
 //   Enable Banking names it and its country. Each access has exactly one row in the table of its
 //   connector (createConnection and createPsd2Connection see to it). bank_connections keeps what

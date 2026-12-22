@@ -110,7 +110,7 @@ export function createCounterByRule(db: Db, txId: number, targetId: number, rule
 // ---------- Counter bookings that paid a payment ----------
 
 /**
- * Counter booking `counterId` paid payment `paymentId` (plans/herkunft-schritt-4b-5-6.md, B): it moves to the
+ * Counter booking `counterId` paid payment `paymentId`: it moves to the
  * payment's day, within its account; the balance stays as it is.
  */
 export function linkPaid(db: Db, counterId: number, paymentId: number): void {

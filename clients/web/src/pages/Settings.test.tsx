@@ -1,5 +1,5 @@
 // The settings page: one flat title for the page, and each tab with a head of its own that names
-// the tab, says what it holds and carries its action (plans/einstellungen-bereichskoepfe.md).
+// the tab, says what it holds and carries its action.
 
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";

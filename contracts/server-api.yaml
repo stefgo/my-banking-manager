@@ -1824,7 +1824,7 @@ components:
             - repaymentId
             - refundIds
             - overdueDays
-          description: The origin of the payment this booking belongs to (plans/herkunft-zuordner.md); null where the matcher decided nothing
+          description: The origin of the payment this booking belongs to; null where the matcher decided nothing
         paidId:
           type:
             - integer
@@ -8845,7 +8845,7 @@ paths:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
-                    description: "Bookings settled in the balance: a counter booking MBM made in the same account, by the matcher or (before plans/herkunft-andere-quelle.md) by hand"
+                    description: "Bookings settled in the balance: a counter booking MBM made in the same account, by the matcher or (in older entries) by hand"
                 required:
                   - auto
                   - manual

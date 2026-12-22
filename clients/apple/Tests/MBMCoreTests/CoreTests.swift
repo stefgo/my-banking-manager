@@ -128,7 +128,7 @@ struct ProtocolTests {
         #expect(Int(match.1) == AppAPI.level)
     }
 
-    /** A newer server may add fields and enum values (plans/app-kompatibilitaet.md): the answer still reads. */
+    /** A newer server may add fields and enum values: the answer still reads. */
     @Test func laterAnswers() throws {
         let json = """
         {"id":"a","connectionId":1,"connectionName":"Musterbank","status":"paused","challenge":null,"accountIds":[7],

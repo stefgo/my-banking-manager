@@ -1,4 +1,4 @@
-// Rules of the server's architecture (plans/server-architektur.md). Each list of exceptions holds
+// Rules of the server's architecture. Each list of exceptions holds
 // what was there when the rule came; it only shrinks. A new violation fails the test, and so does
 // an exception that is gone: then strike it from the list.
 
@@ -127,7 +127,7 @@ function callsIn(file: string, names: ReadonlySet<string>): Record<string, numbe
 const files = sourceFiles();
 
 /**
- * Entries of the log about bookings and imports (plans/protokoll-umsatzaenderungen.md): each names its
+ * Entries of the log about bookings and imports: each names its
  * records, so that the log shows what changed and links to it.
  */
 const ACTIONS_WITH_RECORDS = new Set([

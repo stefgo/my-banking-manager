@@ -85,8 +85,8 @@ export function SystemTab() {
 }
 
 /**
- * Backups of database and key store below <dataDir>/backups/, by hand and every backupHours hours
- * (plans/gesamtanalyse-massnahmen.md, P7). Nothing of them comes to the browser.
+ * Backups of database and key store below <dataDir>/backups/, by hand and every backupHours hours.
+ * Nothing of them comes to the browser.
  */
 function BackupPanel() {
     const action = useAction();
@@ -129,7 +129,7 @@ function BackupPanel() {
 
 /**
  * How the server sees this connection: to check once over the mobile network and once at home that
- * proxy and passwordNetworks are right (plans/passkeys-prf.md). The address is not stored.
+ * proxy and passwordNetworks are right. The address is not stored.
  */
 function ConnectionPanel() {
     const conn = useConnection();

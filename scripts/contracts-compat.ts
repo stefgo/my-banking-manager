@@ -1,5 +1,5 @@
 // Checks that contracts/server-api.yaml still serves apps built from the last release, or that
-// APP_API in shared/src/appApi.ts says otherwise (plans/app-kompatibilitaet.md, step 3).
+// APP_API in shared/src/appApi.ts says otherwise.
 //
 //   npm run contracts:compat                  against the last release tag reachable from HEAD
 //   npm run contracts:compat -- --base <ref>  against any commit, tag or branch

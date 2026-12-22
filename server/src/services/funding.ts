@@ -1,4 +1,4 @@
-// The origin of payments (plans/herkunft-zuordner.md): runs the matcher of `@mbm/shared` on the
+// The origin of payments: runs the matcher of `@mbm/shared` on the
 // bookings of an account, keeps its decisions in funding_decisions and books what follows from them:
 // a credit at a purchase paid later, a settlement at a refunded payment, at one paid from another
 // source and at each refund. It replaces the fixed settling of migration 0033, whose result is its
@@ -123,7 +123,7 @@ export const decisionsOf = (db: Db, accountId: number): FundingDecision[] => rea
 /** A decision the user left as it was counts this much once the quiet days are over (F4). */
 const QUIET_WEIGHT = 0.25;
 
-/** The examples the decisions of an account give (plans/herkunft-zuordner.md, section 4). */
+/** The examples the decisions of an account give. */
 export function fundingExamples(rows: readonly FundingDecision[], today: string, quietDays: number): FundingExample[] {
     const examples: FundingExample[] = [];
     const quietBefore = new Date(Date.parse(`${today}T00:00:00Z`) - quietDays * 86_400_000).toISOString();
@@ -136,7 +136,7 @@ export function fundingExamples(rows: readonly FundingDecision[], today: string,
         if (!r.learn) continue;
         const f = parse<Features>(r.features, {});
         if (r.state === "active" && r.madeBy === "user" && r.source !== null) add(f, r.source, 1);
-        // A confirmed decision counts like the user's own (plans/herkunft-bestaetigen.md, E2)
+        // A confirmed decision counts like the user's own
         else if (r.state === "active" && r.madeBy === "auto" && r.confirmedAt !== null && !r.priorOnly && !r.open && r.source !== null) add(f, r.source, 1);
         else if (r.state === "active" && r.madeBy === "auto" && !r.priorOnly && !r.open && !r.stale && r.source !== null && r.createdAt < quietBefore) add(f, r.source, QUIET_WEIGHT);
         else if (r.state === "rejected") {
@@ -465,8 +465,8 @@ function decideSource(db: Db, p: Booking, source: FundingSource, userId: number 
 
 /**
  * "Herkunft ändern", "Herkunft festlegen": the money of payment `paymentId` came from `source`. With
- * `counterId` (only for a debit) the user picked the counter booking of the debit
- * (plans/herkunft-guthaben-und-abbuchung.md): it pays the payment, whole or in part, the rest came
+ * `counterId` (only for a debit) the user picked the counter booking of the debit:
+ * it pays the payment, whole or in part, the rest came
  * from the balance. That is a proof, not a correction: the decision of the payment ends, and the
  * matcher finds the origin from it as from a counter booking a rule gave the payment.
  */

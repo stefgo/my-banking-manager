@@ -20,14 +20,14 @@ const CHOICES: SourceChoice[] = FUNDING_SOURCES.flatMap((s): SourceChoice[] => (
 const idValue = (id: number | null) => (id === null ? "none" : String(id));
 const valueId = (value: string) => (value === "none" ? null : Number(value));
 const choiceName = (c: SourceChoice): string => (c === "mixed" ? MIXED_NAME : SOURCE_NAME[c]);
-/** The full text for the choice picked, one line for the others (plans/herkunft-dialog-kompakt.md). */
+/** The full text for the choice picked, one line for the others. */
 const choiceText = (c: SourceChoice, full: boolean): string => (c === "mixed" ? (full ? MIXED_TEXT : MIXED_SHORT) : full ? SOURCE_TEXT[c] : SOURCE_SHORT[c]);
 
 /**
  * "Herkunft ändern", "Herkunft festlegen": where the money of a payment came from, or of several
  * picked ones (`skipped`: picked bookings that cannot have one). MBM keeps it and learns from it. For
  * one payment, a debit can name the counter booking that paid it, in part with "Abbuchung und
- * Guthaben" (plans/herkunft-guthaben-und-abbuchung.md): that is a proof, not a correction. Any other
+ * Guthaben": that is a proof, not a correction. Any other
  * choice lets the counter booking that paid it go, for good. A proposal of the matcher that is not
  * sure enough is "festlegen", unchanged its decision is "Bestätigen".
  */

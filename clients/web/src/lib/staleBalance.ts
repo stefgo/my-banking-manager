@@ -1,6 +1,5 @@
 // A bank account whose balance rests on an older balance of the bank: a fetch without a balance
-// brought booked bookings the balance leaves out until a fetch brings one again
-// (plans/saldo-nicht-aktuell.md).
+// brought booked bookings the balance leaves out until a fetch brings one again.
 
 import type { Account, AccountBankBalance } from "@mbm/shared";
 import { shortDay, fmt, fmtSigned, plural } from "./format";

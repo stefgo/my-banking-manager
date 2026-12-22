@@ -41,7 +41,7 @@ const ConfigSchema = z.object({
         .array(z.string().url().refine((u) => /^https?:$/.test(new URL(u).protocol), "nur http:// oder https://"))
         .default([]),
     /**
-     * Networks from which password, TOTP and recovery key are allowed (plans/passkeys-prf.md); from
+     * Networks from which password, TOTP and recovery key are allowed; from
      * everywhere else only a passkey signs in. Empty: no restriction.
      */
     passwordNetworks: z.array(Network).default([]),

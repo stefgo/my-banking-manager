@@ -1,7 +1,7 @@
 import type { Migration } from "./index.js";
 
-// Payments the bank reported as rejected or cancelled and refunds are settled in the balance
-// (plans/paypal-ausgleich-abgelehnt-erstattung.md). PayPal reports a payment as booked first and as
+// Payments the bank reported as rejected or cancelled and refunds are settled in the balance.
+// PayPal reports a payment as booked first and as
 // rejected once it is refunded.
 // - transactions.refund: the bank reported the booking as a refund; the next fetch sets it.
 // - The same payment stored twice, once as booked and once, by a later fetch, as rejected (same

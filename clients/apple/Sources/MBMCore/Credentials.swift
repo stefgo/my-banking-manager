@@ -1,7 +1,7 @@
 // Server address and device token of the app: only in the keychain, on this device only, and
 // readable only after Face ID, Touch ID or the device passcode (plans/ios-app.md). No bank data.
 // On request also the password, readable only with Face ID, so that it opens a locked session or a
-// locked server without typing (plans/ios-face-id-passwort.md).
+// locked server without typing.
 
 import Foundation
 import LocalAuthentication

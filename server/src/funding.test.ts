@@ -1,4 +1,4 @@
-// The matcher for the origin of payments in the server (plans/herkunft-zuordner.md): a fetch runs it,
+// The matcher for the origin of payments in the server: a fetch runs it,
 // it keeps its decisions and books what follows; corrections of the user stay and are not undone.
 // On a FinTS account here: the matcher knows no bank (G1).
 
@@ -225,7 +225,7 @@ describe("corrections of the user", () => {
 
 // Changing an amount or a link changes the matcher's result (see the tests of corrections and
 // rulepaid.test.ts); a booking by hand or an import changes what it reads (the gap in the balance)
-describe("each change of bookings brings the matcher up to date (plans/vertikale-analyse.md, V1)", () => {
+describe("each change of bookings brings the matcher up to date", () => {
     /** One more run of the matcher would change nothing. */
     const upToDate = () => expect(outdatedFunding(db())).toEqual([]);
     // The balance is 100 € on 1 October and on 1 November; the payment of 30 € between came from elsewhere

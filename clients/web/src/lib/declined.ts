@@ -1,6 +1,6 @@
 // What the bank reported about a payment and its refund. PayPal reports a payment as booked first
 // and as rejected once it is refunded, in full or in part. These are facts; what MBM books about
-// them the matcher decides (plans/herkunft-zuordner.md), the details show it under "Herkunft".
+// them the matcher decides, the details show it under "Herkunft".
 
 import type { Declined } from "@mbm/shared";
 

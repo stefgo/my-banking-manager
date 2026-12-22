@@ -323,7 +323,7 @@ describe("fetching", () => {
         expect(started.body).toHaveLength(1);
         const [run] = await waitFor((r) => r[0]?.status === "done");
         expect(run).toMatchObject({ newTransactions: 5, newAccounts: ["Zweitkonto"], missingAccounts: [], error: null });
-        // The rules gave categories: their counts change (plans/vertikale-analyse.md, V2)
+        // The rules gave categories: their counts change
         expect(changed.mock.calls.flat()).toContain("categories");
         expect((await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.id === energy)?.count).toBe(1);
 

@@ -20,7 +20,7 @@ const STATUS_NAME: Record<ReconcileSectionView["status"], string> = {
 };
 
 /**
- * "Abgleich mit dem Saldo der Bank" (plans/herkunft-schritt-4b-5-6.md, C1): for every two days with
+ * "Abgleich mit dem Saldo der Bank": for every two days with
  * a balance, whether the bookings in between explain its change, and what is left over once
  * differences a few days apart cancelled out.
  */

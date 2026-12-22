@@ -480,7 +480,7 @@ describe("a gap in the balance (C3)", () => {
     });
 });
 
-describe("another source (plans/herkunft-andere-quelle.md)", () => {
+describe("another source", () => {
     const gap = (from: number, to: number, rest: number): FundingSection => ({ from: d(from), to: d(to), rest, status: "unproven" });
 
     it("is the proposal where the window passed without a repayment and the balance lacks the amount; never booked by itself", () => {
@@ -533,7 +533,7 @@ describe("another source (plans/herkunft-andere-quelle.md)", () => {
     });
 });
 
-describe("a debit that paid the payment (plans/herkunft-guthaben-und-abbuchung.md)", () => {
+describe("a debit that paid the payment", () => {
     const paidCase = (debitAmount: number) => {
         const p = payment(1, -10000, "Spielwerk", { declined: true });
         const e = refund(9, 10000, "Spielwerk");

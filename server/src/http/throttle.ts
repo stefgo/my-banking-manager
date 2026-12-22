@@ -5,7 +5,7 @@ import { AppError } from "../errors.js";
 
 /** Failures before waiting starts, per address and name. */
 export const MAX_FAILURES = 5;
-/** Failures of one address, whatever the names, before it waits (plans/gesamtanalyse-massnahmen.md, P3). */
+/** Failures of one address, whatever the names, before it waits. */
 export const MAX_ADDRESS_FAILURES = 20;
 /** Tries of one address that derive a key at the same time. */
 export const MAX_TRIES_PER_ADDRESS = 2;

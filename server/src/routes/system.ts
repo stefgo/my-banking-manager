@@ -278,7 +278,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         return { recoveryKey };
     });
 
-    // ---------- Backups (plans/gesamtanalyse-massnahmen.md, P7) ----------
+    // ---------- Backups ----------
 
     const backups = () => ({ hours: config.backupHours, keep: config.backupKeep, backups: listBackups(config.dataDir) });
     handle(app, ctx, routes.backups, () => backups());
@@ -396,7 +396,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         return { status: "ok" as const, user: meOf(user.id, user.name, session.deviceId) };
     };
 
-    // ---------- Passkeys (plans/passkeys-prf.md) ----------
+    // ---------- Passkeys ----------
 
     const PASSKEY_TIMEOUT_MS = 2 * 60_000;
 

@@ -1,5 +1,5 @@
 // Links between bookings (migration 0041): only linkstore.ts writes them, and it keeps a booking in
-// one pair at most, which no index can say (plans/datenbank-neuordnung.md, E4).
+// one pair at most, which no index can say.
 
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

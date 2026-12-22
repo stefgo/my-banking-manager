@@ -1,4 +1,4 @@
-// What the bank or the file sent for a booking, kept in raw as it came (plans/rohdaten-umsaetze.md).
+// What the bank or the file sent for a booking, kept in raw as it came.
 
 import { ConnectorTransaction, type TxTechnical } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

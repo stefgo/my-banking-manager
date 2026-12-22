@@ -1,6 +1,6 @@
 import type { Migration } from "./index.js";
 
-// Step 1 of plans/datenbank-neuordnung.md: the state of fetching an account gets a table of its own.
+// The state of fetching an account gets a table of its own.
 // - account_sync_state: one row per account that was fetched or is to be fetched again; without a
 //   row, never fetched and nothing pending. refetch: 'all' (once as far back as the bank allows) or
 //   a day (once back to it); NULL: as always.

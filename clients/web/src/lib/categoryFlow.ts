@@ -1,4 +1,4 @@
-// How a category counts in income and expenses (plans/kategorie-art.md, plans/kategorie-auswertung-menue.md):
+// How a category counts in income and expenses:
 // words, the choices of the menu "Auswertungen" and the menu itself, for the sidebar and the head of the category.
 
 import { routes, type Category, type CategoryFlow } from "@mbm/shared";

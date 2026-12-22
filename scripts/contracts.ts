@@ -54,8 +54,8 @@ const nullableAsTypeList = (node: unknown): unknown => {
 };
 
 /**
- * Answers of the server API are read by apps built from an older contract
- * (plans/app-kompatibilitaet.md). Two changes let such an app read a newer answer: no
+ * Answers of the server API are read by apps built from an older contract.
+ * Two changes let such an app read a newer answer: no
  * `additionalProperties: false` (the Swift generator rejects unknown keys otherwise), and open
  * string enums, `anyOf: [enum, string]`, so that a value the app does not know yet arrives as text
  * instead of failing. Requests keep both; the server checks them with Zod anyway.

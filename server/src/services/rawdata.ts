@@ -1,5 +1,5 @@
-// What the bank or the file sent for a booking, kept in transactions.raw as it came
-// (plans/rohdaten-umsaetze.md). The server stores it and never reads it; the booking details show it.
+// What the bank or the file sent for a booking, kept in transactions.raw as it came.
+// The server stores it and never reads it; the booking details show it.
 
 import type { ConnectorRaw, ConnectorTransaction } from "@mbm/shared";
 

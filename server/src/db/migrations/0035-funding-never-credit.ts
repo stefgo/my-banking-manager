@@ -1,6 +1,6 @@
 import type { Migration } from "./index.js";
 
-// The origin of payments (plans/herkunft-schritt-4b-5-6.md, A): payments that never run on credit.
+// The origin of payments: payments that never run on credit.
 // - funding_settings.never_credit_query: a search; payments it finds get no repayment and never the
 //   origin "credit". NULL: none.
 export const fundingNeverCredit: Migration = {

@@ -1,6 +1,6 @@
 import type { Migration } from "./index.js";
 
-// The refund of a rejected payment becomes a hint (plans/paypal-e9.md, E9). The connector used to mark
+// The refund of a rejected payment becomes a hint. The connector used to mark
 // such a credit as a move between own pockets ("refund" in raw) and to replace PayPal's booking text
 // with "Erstattung zu abgelehnter Zahlung", although it found the pair by a time window only.
 // - The mark becomes the hint `voided` without day and status: older connectors did not keep them.

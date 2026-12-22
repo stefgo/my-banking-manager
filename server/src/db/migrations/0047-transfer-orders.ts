@@ -1,7 +1,7 @@
 import type { Migration } from "./index.js";
 import { keepSequence, sequence } from "./rebuild.js";
 
-// Step 6 of plans/objektmodell-bereinigung.md: the order a transfer created, changed or deleted.
+// The order a transfer created, changed or deleted.
 // transfers.order_id named a row of standing_orders or of scheduled_transfers, by the kind of the
 // transfer, without a foreign key; when a fetch no longer finds an order, its row goes and the id
 // pointed nowhere. Two columns, each with a foreign key ON DELETE SET NULL, take its place:

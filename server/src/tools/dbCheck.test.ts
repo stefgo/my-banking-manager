@@ -1,4 +1,4 @@
-// The checks of db-check (plans/datenbank-neuordnung.md, step 0b): they count contradictions in the
+// The checks of db-check: they count contradictions in the
 // schema of 0037 and never print names, amounts or texts. The database stops at that migration.
 
 import Database from "better-sqlite3-multiple-ciphers";

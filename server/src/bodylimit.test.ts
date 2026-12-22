@@ -1,4 +1,4 @@
-// Limits on the size of requests (plans/gesamtanalyse-massnahmen.md, P4): 1 MiB everywhere, 25 MiB
+// Limits on the size of requests: 1 MiB everywhere, 25 MiB
 // only for CSV files and long lists of choices, 64 KiB per message on the event socket.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

@@ -20,8 +20,7 @@ export async function fetchAccounts(http: BankHttp): Promise<VwAccount[]> {
 
 /**
  * How far ahead the connector asks for bookings the bank dated after today: an instant credit on a
- * weekend counts in the balance at once but is dated the next working day (probe 2026-12-19;
- * plans/vwbank-kuenftige-buchungen.md, D1).
+ * weekend counts in the balance at once but is dated the next working day (probe 2026-12-19).
  */
 export const LOOKAHEAD_DAYS = 30;
 

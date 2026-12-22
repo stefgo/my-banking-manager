@@ -1,7 +1,7 @@
 import type { Migration } from "./index.js";
 import { keepSequence, sequence } from "./rebuild.js";
 
-// Step 4 of plans/objektmodell-bereinigung.md (E4): one word for the kind of a bank access.
+// One word for the kind of a bank access.
 // bank_connections.connector says 'fints' or 'psd2', as the API does; until now a PSD2 access said
 // 'enablebanking', the name of the connector service that talks to Enable Banking (which keeps its
 // name). The CHECK changes, so the table is rebuilt; ids and everything that names them stay.

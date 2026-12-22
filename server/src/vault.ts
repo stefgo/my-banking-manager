@@ -287,7 +287,7 @@ export class Vault {
                 const user = findUser(opened.db);
                 if (!user) throw new AppError("not_found", "not_found", "Diesen Benutzer gibt es nicht.");
                 await Vault.withKeyCopy(opened.dataKey, (key) => this.keystore.setUser(key, user.id, user.name, password));
-                // Whoever lost the password starts over: the passkeys go as well (plans/passkeys-prf.md)
+                // Whoever lost the password starts over: the passkeys go as well
                 this.keystore.removeUserPasskeys(user.id);
                 then?.(opened.db, user);
                 if (fresh) {

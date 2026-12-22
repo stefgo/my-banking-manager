@@ -1,6 +1,6 @@
 // Sign-in, locks and connection of the app (plans/ios-app.md): pairing with a device token, the
 // app lock with Face ID, the session and server locks of the server, the event connection. On request
-// a password behind Face ID opens those locks without typing (plans/ios-face-id-passwort.md).
+// a password behind Face ID opens those locks without typing.
 
 import Foundation
 import Observation

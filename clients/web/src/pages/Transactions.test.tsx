@@ -1,5 +1,5 @@
 // The list of bookings as it behaves today: search, filters per view, picking rows, keyboard and
-// the notice of a list cut short. Phase E of plans/web-client-architektur.md must keep all of it.
+// the notice of a list cut short. Rebuilding the page must keep all of it.
 
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

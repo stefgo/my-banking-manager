@@ -1,5 +1,5 @@
 // Limits of inputs that the schemas check and the forms of the clients enforce while typing, so both
-// say the same (plans/vertikale-analyse.md, V7). Further limits: INFO_LIMITS, RULE_FIELD_LIMITS.
+// say the same. Further limits: INFO_LIMITS, RULE_FIELD_LIMITS.
 
 import { TXQUERY_MAX_LENGTH } from "./txquery.js";
 

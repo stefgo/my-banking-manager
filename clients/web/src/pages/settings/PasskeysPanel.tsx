@@ -1,4 +1,4 @@
-// The own passkeys in the profile (plans/passkeys-prf.md): list, add (password and code, then the
+// The own passkeys in the profile: list, add (password and code, then the
 // device asks twice: create and the sign-in that brings the PRF output), rename, remove.
 
 import { useState } from "react";

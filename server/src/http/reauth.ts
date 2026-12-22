@@ -1,5 +1,5 @@
 // Confirmation of sensitive steps by the signed-in user: the current TOTP code, the password, or one
-// of the own passkeys in place of either or both (plans/passkeys-prf.md).
+// of the own passkeys in place of either or both.
 // Wrong codes and passwords of a session count together, also wrong passwords when unlocking
 // it; the fifth signs the session out. The counters live in memory only.
 

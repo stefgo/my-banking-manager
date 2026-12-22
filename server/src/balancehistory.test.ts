@@ -1,4 +1,4 @@
-// The bank's balance per account and day (plans/salden-historie.md, migration 0044): kept by each
+// The bank's balance per account and day (migration 0044): kept by each
 // fetch; the newest fetch is the account's balance.
 
 import { ConnectorTransaction } from "@mbm/shared";

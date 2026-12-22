@@ -1,5 +1,5 @@
-// The activity log as clients read it, the records its entries name and how long it keeps them
-// (plans/protokoll-umsatzaenderungen.md). Entries are written by `logActivity` (users.ts); the records
+// The activity log as clients read it, the records its entries name and how long it keeps them.
+// Entries are written by `logActivity` (users.ts); the records
 // of an entry by `runChange` (change.ts), which compares the bookings before and after the change.
 
 import {

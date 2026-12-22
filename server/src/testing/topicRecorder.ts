@@ -1,5 +1,5 @@
 // Records which topics each write route announces, for comparing before and after a change of the
-// server (plans/server-architektur.md, phase B). Only on with MBM_RECORD_TOPICS=<directory>: each
+// server. Only on with MBM_RECORD_TOPICS=<directory>: each
 // test app then writes what it saw there as one JSON file when it closes.
 
 import { writeFileSync } from "node:fs";

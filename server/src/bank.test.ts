@@ -195,7 +195,7 @@ describe("taking over accounts", () => {
         expect(list.body[0]).toMatchObject({ myLogin: { status: "ready" }, accountCount: 1 });
     });
 
-    it("hands in the TAN of an operation and keeps the account list; another user cannot (plans/vertikale-analyse.md, V4)", async () => {
+    it("hands in the TAN of an operation and keeps the account list; another user cannot", async () => {
         const id = await connectionWithLogin();
         const opId = "33333333-3333-4333-8333-333333333333";
         fc.on("accounts", () => ({ status: "approval", operationId: opId, challenge: { ...challenge, decoupled: false, text: "TAN eingeben." } }));

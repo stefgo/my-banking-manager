@@ -44,7 +44,7 @@ export const ACTIVITY_LABELS = {
     counter_linked: "Umsätze verknüpft",
     counter_unlinked: "Verknüpfung gelöst",
     paid_released: "Zuordnung zur Zahlung gelöst",
-    // Settlements by hand, before "Andere Quelle" (plans/herkunft-andere-quelle.md): older entries only
+    // Settlements by hand, before "Andere Quelle": older entries only
     settled: "Von Hand im Saldo ausgeglichen",
     settled_many: "Mehrere Umsätze im Saldo ausgeglichen",
     counter_links: "Vorhandene Umsätze verknüpft",
@@ -91,7 +91,7 @@ export type ActivityAction = keyof typeof ACTIVITY_LABELS;
 /** What a client shows for an action of the log; an unknown one (older version) as it is. */
 export const activityLabel = (action: string): string => (ACTIVITY_LABELS as Record<string, string>)[action] ?? action;
 
-// ---------- Records an entry refers to (plans/protokoll-umsatzaenderungen.md) ----------
+// ---------- Records an entry refers to ----------
 
 /**
  * Kinds of records an entry of the log can name. A new kind is one more entry here and a describer in

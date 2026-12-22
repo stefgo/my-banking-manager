@@ -1,5 +1,5 @@
 // Bookings and their records (migration 0043): only bookingstore.ts makes, replaces and removes them,
-// so that every booking has exactly one record in its own account (plans/datenbank-neuordnung.md, E4).
+// so that every booking has exactly one record in its own account.
 
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

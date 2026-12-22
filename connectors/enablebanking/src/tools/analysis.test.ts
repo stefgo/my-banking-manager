@@ -100,7 +100,7 @@ describe("Pay in 30 days and refunded payments", () => {
     });
 
     it("counts what the matcher decided, without amounts", () => {
-        expect(text).toMatch(/-- Matcher: origin of payments \(plans\/herkunft-zuordner\.md\) --\n\s+cases\s+3\n\s+by origin\s+pay later 2, refunded, origin open 1\n\s+decided \/ open \/ start knowledge\s+decided 2, start knowledge 1\n\s+level \(beyond the start knowledge\)\s+sure 2\n\s+repayments paired\s+2 of 2\n\s+refunds paired\s+2 of 2/);
+        expect(text).toMatch(/-- Matcher: origin of payments --\n\s+cases\s+3\n\s+by origin\s+pay later 2, refunded, origin open 1\n\s+decided \/ open \/ start knowledge\s+decided 2, start knowledge 1\n\s+level \(beyond the start knowledge\)\s+sure 2\n\s+repayments paired\s+2 of 2\n\s+refunds paired\s+2 of 2/);
     });
 
     it("finds refunded payments among the rejected ones and payouts that cannot be", () => {

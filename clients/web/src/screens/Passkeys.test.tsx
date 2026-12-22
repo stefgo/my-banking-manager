@@ -1,4 +1,4 @@
-// Passkeys in the browser (plans/passkeys-prf.md): signing in with one, the login screen from outside
+// Passkeys in the browser: signing in with one, the login screen from outside
 // (no password there), and the own passkeys in the profile. navigator.credentials is a stand-in.
 
 import { screen, waitFor, within } from "@testing-library/react";

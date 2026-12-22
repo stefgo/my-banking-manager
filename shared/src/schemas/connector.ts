@@ -538,7 +538,7 @@ export const Psd2TransactionsData = TransactionsData.extend({
 });
 
 // ---------- Web access: a bank's online banking, read only ----------
-// Own routes under /v1/web, for banks without FinTS or PSD2 (plans/vwbank-konnektor.md). Only
+// Own routes under /v1/web, for banks without FinTS or PSD2. Only
 // reading: there are no web routes for payments or orders. Each fetch run signs in anew and needs
 // the approval in the bank's app once; the open session stays in the connector's memory, named to
 // the server only by a random key in the opaque state, until /v1/web/close or a short time limit.

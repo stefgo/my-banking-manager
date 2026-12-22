@@ -170,7 +170,7 @@ jobs:
                   labels: ${{ steps.meta.outputs.labels }}
                   # Where and from what each image was built (SLSA provenance) and what it holds (SBOM),
                   # attached to the image. The provenance names build arguments and the ids of secrets,
-                  # never the value of a secret (checked for the product ID, plans/gesamtanalyse-massnahmen.md).
+                  # never the value of a secret (checked for the product ID).
                   provenance: mode=max
                   sbom: true
                   outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true

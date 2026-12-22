@@ -1,4 +1,4 @@
-// The origin of payments (plans/herkunft-zuordner.md): what the matcher decided per account, the
+// The origin of payments: what the matcher decided per account, the
 // corrections of the user, its settings and what it learnt.
 
 import { z } from "zod";

@@ -1,7 +1,7 @@
 import type { Migration } from "./index.js";
 
 // The marks of the connector get columns of their own and raw holds what the bank or the file sent
-// for the booking (plans/rohdaten-umsaetze.md).
+// for the booking.
 // - transactions.declined: the bank reported the payment as rejected or cancelled; '' for none.
 // - transactions.transfer: a move between own pockets (PayPal: repayment, credit, payout); '' for none.
 // - Both taken from raw, only valid values. Then raw is emptied: the rest of it were copies of

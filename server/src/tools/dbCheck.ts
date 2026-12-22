@@ -1,4 +1,4 @@
-// What db-check counts (plans/datenbank-neuordnung.md, step 0b): for each step of the reordering, how
+// What db-check counts: for each step of the reordering, how
 // many rows the migration has to take over, and how many contradict each other and need a repair
 // rule (E3). Only counts: no names, amounts, dates, texts or ids leave this file. Reads the schema
 // as migration 0037 leaves it and writes nothing.

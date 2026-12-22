@@ -1,6 +1,6 @@
 // The transfer form as it behaves today: checks at the fields, the check step, and sending with
-// one request ID per form, also after a password prompt or a failure. Phase E of
-// plans/web-client-architektur.md must keep all of it.
+// one request ID per form, also after a password prompt or a failure. Rebuilding
+// the form must keep all of it.
 
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";

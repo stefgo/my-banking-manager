@@ -1,5 +1,5 @@
 // Windows whose subject is gone close with a note instead of staying open unseen, which kept the
-// keyboard shortcuts off (plans/fehler-saldo-monat-und-tastenkuerzel.md, Teil 2). Made-up data only.
+// keyboard shortcuts off. Made-up data only.
 
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";

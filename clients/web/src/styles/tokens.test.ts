@@ -1,4 +1,4 @@
-// Keeps the design values of app.css in one place (plans/ui-einheitlichkeit.md, step 1.1): rules
+// Keeps the design values of app.css in one place: rules
 // take font sizes and corner radii from the tokens on :root, and light and dark are one block of
 // light-dark() values, not two copies that drift apart. Text colours keep AA contrast (step 1.2).
 
@@ -26,7 +26,7 @@ function linesOf(pattern: RegExp): string[] {
 
 const defined = new Set([...root.matchAll(/(--[a-z0-9-]+):/g)].map((m) => m[1]));
 
-/** Tokens used as text colour, and the backgrounds text sits on (plans/ui-einheitlichkeit.md, step 1.2). */
+/** Tokens used as text colour, and the backgrounds text sits on. */
 const TEXT = ["--fg", "--muted", "--faint", "--iris", "--pos", "--warn", "--neg"];
 const BACKGROUNDS = ["--bg", "--surface", "--surface-2"];
 

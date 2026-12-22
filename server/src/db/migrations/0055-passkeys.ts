@@ -1,6 +1,6 @@
 import type { Migration } from "./index.js";
 
-// plans/passkeys-prf.md: passkeys of a user. The key store holds what opens the database (credential
+// Passkeys of a user. The key store holds what opens the database (credential
 // id, public key, the wrapped data key); this table what the user sees and the user key wrapped with
 // the passkey's PRF output.
 export const passkeys: Migration = {

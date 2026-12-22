@@ -25,8 +25,8 @@ export const AppApiLevel = z.object({
 export type AppApiLevel = z.infer<typeof AppApiLevel>;
 
 /**
- * The apps read this answer from servers of every version, before they know whether they fit
- * (plans/app-kompatibilitaet.md): change it only by adding optional fields.
+ * The apps read this answer from servers of every version, before they know whether they fit:
+ * change it only by adding optional fields.
  */
 export const StatusResponse = z.object({
     state: ServerState,
@@ -35,7 +35,7 @@ export const StatusResponse = z.object({
     /** Password, TOTP and recovery key are allowed for this connection (passwordNetworks). */
     passwordAllowed: z.boolean(),
     /**
-     * Visible without sign-in on purpose (plans/gesamtanalyse-massnahmen.md, P9b): the web client is
+     * Visible without sign-in on purpose: the web client is
      * delivered without sign-in as well, and its build (`webBuild`, the files) can be matched against the
      * public images, so leaving the version out would hide nothing. What keeps it from strangers is not
      * delivering MBM to them at all: home network, VPN or a sign-in at the proxy (docs/sicherheit.md).
@@ -108,7 +108,7 @@ export const RecoverTotpRequest = z.object({
     password: z.string().min(1).max(1024),
 });
 
-// ---------- Passkeys (plans/passkeys-prf.md) ----------
+// ---------- Passkeys ----------
 
 const Base64Url = z.string().max(16_384).regex(/^[A-Za-z0-9_-]*$/, "base64url");
 const CredentialId = Base64Url.min(1).max(1024);
@@ -213,7 +213,7 @@ export const Connection = z.object({
     address: z.string().describe("The client address the server sees"),
 });
 
-/** A backup of key store and database below <dataDir>/backups/ (plans/gesamtanalyse-massnahmen.md, P7). */
+/** A backup of key store and database below <dataDir>/backups/. */
 export const BackupInfo = z.object({
     name: z.string().describe("Its directory below backups/: JJJJ-MM-TT-hhmmss in UTC"),
     at: Timestamp.describe("When it was made"),

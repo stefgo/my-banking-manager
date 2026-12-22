@@ -1,5 +1,5 @@
-// The error codes clients act on (shared/src/errorCodes.ts) are given by the server or a connector
-// (plans/vertikale-analyse.md, V7): a code renamed on one side only fails here, not in the browser.
+// The error codes clients act on (shared/src/errorCodes.ts) are given by the server or a connector:
+// a code renamed on one side only fails here, not in the browser.
 
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

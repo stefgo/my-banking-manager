@@ -1,4 +1,4 @@
-// Bookings as the services read them (plans/objektmodell-bereinigung.md, step 1): one type for a
+// Bookings as the services read them: one type for a
 // booking with its record, the connector's marks and its links, and one way to read it. Whoever
 // needs a booking as an object reads it here; SQL that only sums, counts or filters stays where it
 // is. Writing stays with bookingstore.ts (bookings and records), linkstore.ts (links) and

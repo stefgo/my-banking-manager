@@ -1,7 +1,7 @@
 // Links between bookings (transaction_links), migration 0041: pairs ('counter'), returns and the
 // bookings they gave back ('return'), counter bookings and the payments they paid ('paid'). Only
 // this module writes them: a booking is in one pair at most, which no index can say, so
-// `insertCounterLink` checks it before every pair (plans/datenbank-neuordnung.md, E4). A test looks
+// `insertCounterLink` checks it before every pair. A test looks
 // for writes elsewhere. Deleting a booking takes its links along (ON DELETE CASCADE).
 
 import type { CounterOrigin } from "@mbm/shared";

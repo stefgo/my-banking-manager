@@ -40,7 +40,7 @@ export function BigAmount({ cents, className = "" }: { cents: number; className?
 }
 
 /**
- * The buttons at the end of a dialog or a step (plans/ui-einheitlichkeit.md, Z6): a side action
+ * The buttons at the end of a dialog or a step: a side action
  * such as "Zurück" on the left (`aside`), then the buttons in `children` on the right, "Abbrechen"
  * before the main button, which comes last. As the bar below a step of a page (`bar`, "narrow" for
  * the small steps), `info` stands between the two: a short summary of what the main button does.

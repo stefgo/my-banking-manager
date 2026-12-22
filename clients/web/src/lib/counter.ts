@@ -20,7 +20,7 @@ export const counterTargets = (tx: Transaction, accounts: Account[]): Account[] 
 export const canLinkPair = (a: Transaction, b: Transaction): boolean => a.id !== b.id && isLinkable(a) && isLinkable(b) && a.amount === -b.amount;
 
 /**
- * A payment whose origin can be set ("Herkunft festlegen", plans/herkunft-andere-quelle.md): booked,
+ * A payment whose origin can be set ("Herkunft festlegen"): booked,
  * from the bank or a file, money out, no transfer or refund, linked to nothing but a booking of the
  * matcher, on an account the matcher works on (the server checks it again).
  */

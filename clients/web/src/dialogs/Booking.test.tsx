@@ -1,4 +1,4 @@
-// Booking by hand and changing a booking (plans/web-uneinheitlichkeiten.md, Punkt 6): errors at the
+// Booking by hand and changing a booking: errors at the
 // fields, what goes to the server, and what was typed survives a refetch. Made-up data only.
 
 import { act, screen, waitFor } from "@testing-library/react";

@@ -32,17 +32,17 @@
 //   keep the mark in the column transfer. A fetch from the start (`refetchAll`) gives stored bookings
 //   the marks too. Where the money came from is up to the rules.
 // - A payment the bank reported as rejected or cancelled comes as booked with the mark `declined`,
-//   kept in its column and shown; the user decides whether it moved money (plans/paypal-abgelehnte-zahlungen.md).
+//   kept in its column and shown; the user decides whether it moved money.
 //   The mark goes into its fingerprint, so that it never shifts the running number of a stored booking.
 //   The hint `voided` of older connectors is ignored.
 // - After each fetch the matcher works out where the money of payments came from and books what
 //   follows: a credit at a purchase paid later, a settlement at rejected payments and refunds
-//   (plans/herkunft-zuordner.md, services/funding.ts). What the user removed does not come back.
+//   (services/funding.ts). What the user removed does not come back.
 // - A bank that changes bookings later and keeps each one's reference (PayPal: a payment turns rejected
 //   once refunded; `byReference`): a booking with a bank reference is known by it, its fingerprint is
 //   "r:" and a hash of it. A booking stored before by its content takes that fingerprint when the
 //   bank sends it again. On each match the bank's marks and raw data are taken; amount and day stay.
-// - What the bank sent for a booking goes into raw as it came (plans/rohdaten-umsaetze.md). A stored
+// - What the bank sent for a booking goes into raw as it came. A stored
 //   booking without it gets it when the bank sends the booking again; what raw holds stays.
 
 import { createHash } from "node:crypto";
@@ -79,7 +79,7 @@ export const fingerprintBase = (t: ConnectorTransaction): string =>
         .digest("hex")
         .slice(0, 32);
 
-/** The fingerprint of a booking known by its bank reference (plans/paypal-ausgleich-abgelehnt-erstattung.md, Nachtrag 1). */
+/** The fingerprint of a booking known by its bank reference. */
 export const referenceFingerprint = (reference: string): string => `r:${createHash("sha256").update(reference).digest("hex").slice(0, 32)}`;
 
 /**
@@ -469,7 +469,7 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
 
         const toCheck = [...newIds, ...adoptedIds];
         if (balance) {
-            // The balance of each day stays (plans/salden-historie.md): the bank's date, else today; the
+            // The balance of each day stays: the bank's date, else today; the
             // last fetch of a day wins. The newest is the account's balance (migration 0044).
             db.prepare(
                 `INSERT INTO balance_points (account_id, day, amount, fetched_at) VALUES (?, ?, ?, ?)
@@ -478,14 +478,14 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         }
         // Each booking is checked once, when a fetch brings it as booked: counter bookings the rules
         // make first, then the fixed features, then the links of the rules
-        // The matcher first (plans/herkunft-zuordner.md): a booking with its settling booking is no
+        // The matcher first: a booking with its settling booking is no
         // candidate for the links that follow
         runAccountFunding(db, accountId);
         createByRules(db, toCheck);
         autoLinkCounters(db, toCheck);
         linkByRules(db, toCheck);
         // Counter bookings find the payment they paid, also those made before the payment came; the
-        // matcher of those accounts looks again (plans/herkunft-schritt-4b-5-6.md, B)
+        // matcher of those accounts looks again
         for (const id of linkPaidCounters(db, PAID_CATCH_UP_DAYS)) runAccountFunding(db, id);
         return { newTransactions: newBooked, newIds };
     })();

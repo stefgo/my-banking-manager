@@ -1,7 +1,7 @@
 import type { Migration } from "./index.js";
 
-// Payments the bank reported as rejected or cancelled come as booked with the mark `declined`
-// (plans/paypal-abgelehnte-zahlungen.md). Up to now the connector left them out.
+// Payments the bank reported as rejected or cancelled come as booked with the mark `declined`.
+// Up to now the connector left them out.
 // - accounts.refetch_from: the next fetch reaches back once to that day, then it is cleared.
 // - Set for every account of a PSD2 access to the day of its oldest booked booking from the bank: the
 //   fetch brings the rejected payments of the time fetched before and never reaches into a time only

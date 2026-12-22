@@ -129,7 +129,6 @@ Socket) und eingebaut in `mbm-server-full`.
   wieder und zählt als Korrektur. Eigene Entscheidungen ändert ein neuer Lauf nur, wo sie unter
   „möglich“ fallen und die neue die Schwelle erreicht, sonst markiert er sie (`stale`). Aus
   Korrekturen und, nach der Ruhezeit mit Gewicht 0,25, aus stehen gelassenen Entscheidungen lernt er.
-  Plan: `plans/herkunft-zuordner.md`.
 - **Nachträglich geändert:** PayPal meldet eine Zahlung erst als gebucht und nach einer Erstattung als
   abgelehnt, mit derselben Transaktionsnummer (`bank_reference`). Der Konnektor setzt für
   PayPal-Konten die Fähigkeit `restatesBookings`. Der Server erkennt Umsätze solcher Konten an der
@@ -257,7 +256,7 @@ Laufzeit anwenden und die Typdatei laden; deshalb nutzen das Dev-Skript und der 
 
 Der Konnektor `connectors/vwbank` liest Tages- und Festgeld der Volkswagen Bank über die
 JSON-Schnittstelle ihres Online-Bankings (`services.banking.volkswagenbank.de`), ohne Browser und
-nur lesend. Plan und Erkundung: `plans/vwbank-konnektor.md`. `npm run dev:vwbank` startet ihn auf
+nur lesend. `npm run dev:vwbank` startet ihn auf
 `.run/vwbank.sock`, wo ihn `npm run dev:server` erwartet; `dev:full` bettet ihn ein. Images:
 `mbm-vwbank` (allein, über den Socket) und eingebaut in `mbm-server-full`.
 
@@ -573,7 +572,7 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
   bleibt der Wert der Datei; Betrag und Tag bleiben die gegebenen. Vorgemerkte CSV-Zeilen nimmt ein
   Bankkonto nicht an.
 - **Neue Umsätze** gelten je Benutzer (`transaction_unread`, nur ungelesene Buchungen haben eine Zeile;
-  `services/unread.ts`, Plan `plans/neue-umsaetze.md`):
+  `services/unread.ts`):
   - Abruf: neu für alle Benutzer; ein vorgemerkter Umsatz, der gebucht wird, bleibt dieselbe
     Buchung und behält seinen Lesestand (`fetchimport.ts`).
   - CSV-Import: neu für alle außer dem Importierenden. Von Hand und Gegenbuchungen: nie neu.
@@ -625,8 +624,6 @@ Abfrage höchstens passen kann.
     `localStorage`) gehören je einer Ansicht; den Schlüssel liefert `viewKeyOf` in `lib/search.ts`.
     `usePruneViews` entfernt, was zu gelöschten Konten, Gruppen und Kategorien gehört.
   - Das Info-Popover mit der Syntax ist `components/QueryHelp.tsx`.
-- Hintergrund: `plans/suchsyntax-plan.md`, `plans/suche-regeln-plan.md` und
-  `plans/regelbasierte-anpassungen.md`.
 
 ## Termin- und Daueraufträge
 
@@ -670,7 +667,6 @@ nichts bearbeitet. Anlegen, ändern und löschen schickt MBM an die Bank und ruf
   `change` bzw. `remove`); die Formular-Logik steht in `lib/transfer.ts`.
 - Die simulierte Bank spielt das Schreiben mit `orderWrites` (`testing/personal-bank.ts`), mit
   Parametern wie bei einer Sparkasse und einem Bestand, den die Aufträge wirklich ändern.
-- Hintergrund: `plans/m5b-umsetzung.md` und `plans/m5b-teil2-schreiben.md`.
 
 ## Überweisungen
 
@@ -720,12 +716,10 @@ endet sie als `unknown` („Ausgang unbekannt“).
   der Seite wieder. Details eines Eintrags: `pages/TransferDrawer.tsx`. Vorbelegen geht nur über den
   Arbeitsspeicher (`ui.newTransfer`, `useStartTransfer`), nie über die URL. Den Aufklärungstext der Bank zeigt
   `components/BankText.tsx` ohne HTML (`lib/bankText.ts`).
-- Hintergrund: `plans/m5a-umsetzung.md`.
 
 ## Bedienmuster im Web-Client
 
-Neue Oberflächen folgen diesen Bausteinen, damit sich alles gleich bedient (Plan
-`plans/ergonomie-konsistenz.md`):
+Neue Oberflächen folgen diesen Bausteinen, damit sich alles gleich bedient:
 
 - **Tastenkürzel** stehen einmal in `lib/keys.ts` (`KEYS`, `GO_KEYS`). Hilfe, Palette, Seitenleiste
   und Tipps (`Tip` mit `keys`) lesen daraus; `shell/shortcuts.ts` führt sie aus.

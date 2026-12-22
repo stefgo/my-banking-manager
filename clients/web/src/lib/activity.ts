@@ -1,4 +1,4 @@
-// How the log shows what an entry changed (plans/protokoll-umsatzaenderungen.md): the raw values of
+// How the log shows what an entry changed: the raw values of
 // a change as text, amounts apart (they hide with the amounts).
 
 import { activityFieldLabel, type ActivityChange, type ActivityValue, type FundingSource } from "@mbm/shared";

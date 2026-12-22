@@ -5,7 +5,7 @@ const json = (status: number, body: unknown, headers: Record<string, string> = {
 
 describe("allow list", () => {
     it("holds only the sign-in calls, the account list and the bookings", () => {
-        // A change here is a change of what the connector may do at the bank: read-only, plans/vwbank-konnektor.md D3.
+        // A change here is a change of what the connector may do at the bank: read-only.
         expect([...ALLOWED].sort()).toEqual(
             [
                 "GET /AccountListService/accountlist",

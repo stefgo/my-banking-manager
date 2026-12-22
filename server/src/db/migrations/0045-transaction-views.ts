@@ -1,6 +1,6 @@
 import type { Migration } from "./index.js";
 
-// Step 3 of plans/objektmodell-bereinigung.md: transactions_full and live_transactions without old
+// transactions_full and live_transactions without old
 // names and without folding. A booking with its record, the columns as the tables name them: first
 // those of transactions, then those of transaction_records. `source` is the record's own (bank,
 // import, manual, counter, matcher, adjustment); the record's day and amount are record_date and

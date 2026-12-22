@@ -1,4 +1,4 @@
-// What goes into the activity log (plans/vertikale-analyse.md, V5): every deletion, and bookings the
+// What goes into the activity log: every deletion, and bookings the
 // user enters or changes by hand. Target and details hold names and days; what changed, with the
 // texts and values, is in the records of an entry (activityrefs.test.ts).
 

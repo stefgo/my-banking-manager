@@ -1,6 +1,6 @@
 import type { Migration } from "./index.js";
 
-// The origin of payments (plans/herkunft-zuordner.md): the matcher decides where the money of a
+// The origin of payments: the matcher decides where the money of a
 // payment came from and books what follows; it replaces the settling of migration 0033.
 // - funding_decisions: one row per decision about a case (a payment with its refunds and repayment,
 //   or a refund without a payment), by the matcher (auto) or the user.

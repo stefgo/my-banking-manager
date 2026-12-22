@@ -4,7 +4,7 @@
 // "Pay in 30 days" is paid by the credit and takes nothing; its repayment about 30 days later is
 // what PayPal fetches. An assumption, not a fact: MBM no longer books by it; only eb-info shows
 // whether the balance would add up this way. Which purchases were paid later, the matcher of
-// @mbm/shared works out (plans/herkunft-zuordner.md).
+// @mbm/shared works out.
 
 export interface FundingItem {
     /** Signed, in cents. */

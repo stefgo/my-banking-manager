@@ -49,7 +49,7 @@ interface ApiExtras {
 type ApiBooking = Booking & ApiExtras;
 
 /**
- * The active decision of the matcher a booking belongs to (plans/herkunft-zuordner.md): as its
+ * The active decision of the matcher a booking belongs to: as its
  * payment, repayment or one of its refunds, or as the credit or settlement it booked. Only bookings
  * that can belong to one look (a refund among the refunds of its account's decisions).
  */

@@ -1,7 +1,7 @@
 // Who takes part in a decision of the matcher (funding_decision_members) and what the user threw out
 // of it (funding_rejections), migration 0040. Only this module writes both tables and the state of a
 // decision: `active` of the members copies the state, for the index that keeps a booking in one
-// active decision at most (plans/datenbank-neuordnung.md, E4). A test looks for writes elsewhere.
+// active decision at most. A test looks for writes elsewhere.
 // `readDecisions` reads a decision with both, as rows.
 
 import type { FundingRejection, FundingSource } from "@mbm/shared";
@@ -38,7 +38,7 @@ export interface FundingDecision extends DecisionCase {
     confidence: number;
     /** The user who made it; null for the matcher. */
     userId: number | null;
-    /** Who confirmed a decision of the matcher (null also for a removed user) and when; null: not confirmed (plans/herkunft-bestaetigen.md). */
+    /** Who confirmed a decision of the matcher (null also for a removed user) and when; null: not confirmed. */
     confirmedBy: number | null;
     confirmedAt: string | null;
     createdAt: string;
@@ -155,7 +155,7 @@ export function setDecisionState(db: Db, id: number, state: DecisionState, rejec
     }
 }
 
-/** SQL over funding_decisions as `d`: a decision that can be confirmed (plans/herkunft-bestaetigen.md); the CHECK of migration 0050 holds the same. */
+/** SQL over funding_decisions as `d`: a decision that can be confirmed; the CHECK of migration 0050 holds the same. */
 export const TO_CONFIRM = "d.state = 'active' AND d.made_by = 'auto' AND d.open = 0 AND d.prior_only = 0";
 
 /**

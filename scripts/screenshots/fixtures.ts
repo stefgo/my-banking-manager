@@ -488,7 +488,7 @@ if (voucher && roastery) {
 }
 
 // ---------- Origin of payments ----------
-// What the matcher decided about the PayPal bookings (plans/herkunft-zuordner.md): the two refunded
+// What the matcher decided about the PayPal bookings: the two refunded
 // payments stay at the start knowledge (settled, as before); the purchase at Eichenhain was paid
 // later, so it gets a credit and its repayment belongs to it.
 const byRef = (ref: string) => transactions.find((t) => t.bankReference === ref);

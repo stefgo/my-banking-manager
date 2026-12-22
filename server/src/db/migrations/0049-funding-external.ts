@@ -1,7 +1,7 @@
 import type { Migration } from "./index.js";
 import { keepSequence, sequence } from "./rebuild.js";
 
-// The origin "external" (plans/herkunft-andere-quelle.md): the money of a payment came from a source
+// The origin "external": the money of a payment came from a source
 // MBM does not fetch. It replaces "Mit unbekannter Buchung ausgleichen".
 // 1. funding_decisions.source allows 'external' (a CHECK changes only by rebuilding the table).
 // 2. A settlement by hand at a payment in an open account with a bank balance becomes the user's

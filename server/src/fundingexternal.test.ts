@@ -1,4 +1,4 @@
-// The origin "Andere Quelle" (plans/herkunft-andere-quelle.md): the money of a payment came from a
+// The origin "Andere Quelle": the money of a payment came from a
 // source MBM does not fetch. MBM settles the payment and each refund in the balance, without a
 // category; bookings of the matcher never count in figures. It replaces "Mit unbekannter Buchung
 // ausgleichen": only in accounts the matcher works on, for one payment or a selection.

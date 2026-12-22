@@ -1,6 +1,6 @@
 import type { Migration } from "./index.js";
 
-// Step 8 of plans/objektmodell-bereinigung.md (E5 a, E1 a): what was written and never read goes.
+// What was written and never read goes.
 // - sync_runs: every fetch is in the activity log already, with its result;
 // - balance_points.currency, pending, available, credit_line: only the booked balance and its day
 //   count (the balance of an account is the bank's plus the pending bookings MBM holds);

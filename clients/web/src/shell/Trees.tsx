@@ -110,7 +110,7 @@ function targetIndex(n: DragNode, parentId: number | null, index: number, pos: "
 // ---------- Account tree ----------
 
 /** Shown on a row while a fetch updates its account. */
-/** The balance rests on an older balance of the bank (plans/saldo-nicht-aktuell.md). */
+/** The balance rests on an older balance of the bank. */
 function StaleMark({ account }: { account: Account }) {
     const stale = staleBalance(account);
     if (!stale) return null;

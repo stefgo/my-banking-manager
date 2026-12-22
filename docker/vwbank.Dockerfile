@@ -1,5 +1,5 @@
 # My Banking Manager: VW Bank connector (image mbm-vwbank), read-only access to the online banking
-# of the Volkswagen Bank (plans/vwbank-konnektor.md). No port, no data on disk: it listens on a Unix
+# of the Volkswagen Bank. No port, no data on disk: it listens on a Unix
 # socket in a tmpfs volume that only the server mounts as well, and reaches out only to the online
 # banking of the VW Bank (HTTPS), and only for users who set up that access. User name and password
 # come with every call from the server; an open session lives in memory only, for one fetch.

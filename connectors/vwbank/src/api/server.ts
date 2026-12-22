@@ -120,7 +120,7 @@ export function buildApi(o: ApiOptions): { app: FastifyInstance; store: Store } 
         if (!found) throw new ApiError(422, { error: "not_supported", message: "Die VW Bank führt dieses Konto nicht (mehr) für diesen Zugang." });
         return found;
     };
-    /** The bookings the bank dated after today (plans/vwbank-kuenftige-buchungen.md), once per session and account. */
+    /** The bookings the bank dated after today, once per session and account. */
     const futureOf = async (s: OpenSession, a: VwAccount): Promise<FutureBookings> => {
         const known = s.future.get(a.AccountNumber);
         if (known) return known;

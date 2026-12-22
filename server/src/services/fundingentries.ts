@@ -1,4 +1,4 @@
-// Bookings the matcher of the origin of payments books (plans/herkunft-zuordner.md): a credit at a
+// Bookings the matcher of the origin of payments books: a credit at a
 // purchase paid later, a settlement at rejected payments and refunds.
 
 import type { Db } from "../db/database.js";
@@ -25,13 +25,13 @@ function canGetEntry(db: Db, b: Booking): boolean {
     return !!account?.bank && account.closed_on === null;
 }
 
-/** Kind of booking of a credit the matcher books (plans/herkunft-zuordner.md, F1 a). */
+/** Kind of booking of a credit the matcher books. */
 export const CREDIT_TEXT = "Kredit";
 
 /**
  * Books what the matcher decided for booking `txId`: the opposite amount in the same account, on its
  * day, linked, with its counterparty, the kind "Kredit" or "Ausgleich" and decision `decisionId`,
- * without a category: it never counts in figures (plans/herkunft-andere-quelle.md, F4, F7). Returns
+ * without a category: it never counts in figures. Returns
  * its id; null where the booking cannot get one (pending, linked already …).
  */
 export function insertFundingEntry(db: Db, txId: number, kind: "credit" | "settle", decisionId: number): number | null {

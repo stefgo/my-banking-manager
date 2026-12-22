@@ -3,7 +3,7 @@
 // which features find PayPal's debits there, how far they lie from the payment, how repayments of
 // "Pay in 30 days" are fetched, where refunds go, what is linked already, which rules hit these
 // bookings and which PayPal account each mandate and card belongs to; which payments PayPal reported
-// as rejected and what lies around them (plans/paypal-abgelehnte-zahlungen.md); and what came from a
+// as rejected and what lies around them; and what came from a
 // fetch and what from a CSV import. The output holds counts, day spans,
 // shares and ids only: never names, shops, purposes, amounts, dates, IBANs, mandates or references.
 // Used by paypal-info; reads nothing itself.
@@ -647,7 +647,7 @@ export function analyse(input: Input): string[] {
     line("Transaktionsnummer doppelt", twice);
 
     // ---------- Q ----------
-    head("Q — Zuordner: Herkunft von Zahlungen (plans/herkunft-zuordner.md), Vergleich mit heute");
+    head("Q — Zuordner: Herkunft von Zahlungen, Vergleich mit heute");
     const ORIGIN_TEXT: Record<FundingSource, string> = { credit: "Später bezahlen", balance: "Guthaben", debit: "Abbuchung", external: "andere Quelle", settled: "erstattet, Herkunft offen" };
     const LEVEL_TEXT: Record<string, string> = { sure: "sicher", likely: "wahrscheinlich", possible: "möglich", low: "darunter" };
     const SECTION_TEXT: Record<string, string> = { pending: "vorläufig", proven: "belegt", unproven: "nicht belegt", overproven: "überbelegt" };

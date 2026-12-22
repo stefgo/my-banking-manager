@@ -1,4 +1,4 @@
-// Backups while the server runs (plans/gesamtanalyse-massnahmen.md, P7): the encrypted database and the
+// Backups while the server runs: the encrypted database and the
 // key store that opens it, copied together into <dataDir>/backups/<JJJJ-MM-TT-hhmmss>/. Nothing
 // unencrypted reaches the disk: as backupBeforeMigration, the WAL goes into the database file first and
 // that file is copied. Not db.backup(): it would create the target without the key.

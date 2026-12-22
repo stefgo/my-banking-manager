@@ -1,5 +1,5 @@
 // A simulated online banking of the VW Bank for tests, as a fetch function: the calls the connector
-// makes, with made-up data in the form found in Schritt 0 (plans/vwbank-konnektor.md). How the bank
+// makes, with made-up data in the form found in a recorded session. How the bank
 // answers a wrong password or a refused approval was not recorded; the fake picks plausible forms.
 // As the probe of 2026-12-16 showed, the session is a token in the header `authorization` (no cookie),
 // and X-CHALLENGES names the ways of approval; the key of PushTan there equals X-REQUEST-KEY.

@@ -1,5 +1,5 @@
-// "Zahlung suchen ergänzen" for rules made from the PayPal drafts before they carried the search
-// (plans/herkunft-schritt-4b-5-6.md, B and F5 a): MBM changes no rule by itself; it fills in the form,
+// "Zahlung suchen ergänzen" for rules made from the PayPal drafts before they carried the search:
+// MBM changes no rule by itself; it fills in the form,
 // the user checks the sample and saves.
 
 import { extractPieces, type Account, type PaypalTemplate, type Rule, type RuleCreate, type RuleExtract } from "@mbm/shared";

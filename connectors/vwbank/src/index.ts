@@ -1,4 +1,4 @@
-// Starts the VW Bank connector on its Unix socket (image mbm-vwbank, plans/vwbank-konnektor.md D6).
+// Starts the VW Bank connector on its Unix socket (image mbm-vwbank).
 // Configuration from the environment: MBM_VWBANK_SOCKET, the path of the socket (default
 // /run/mbm/vwbank.sock), and what setup.ts reads.
 

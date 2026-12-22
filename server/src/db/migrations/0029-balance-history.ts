@@ -1,7 +1,7 @@
 import type { Migration } from "./index.js";
 
-// The bank's balance per account and day (plans/salden-historie.md). balances keeps only the last one;
-// this keeps each day's, for a later reconciliation of balance and bookings (plans/paypal-baustein3.md).
+// The bank's balance per account and day. balances keeps only the last one;
+// this keeps each day's, for a later reconciliation of balance and bookings (plans/paypal-belege.md, Anhang B).
 // - One row per account and day: the last fetch of a day wins. The day is the bank's date of the
 //   balance, else the day of the fetch (local time, as todayIso in the server).
 // - The unique index also serves the foreign key.

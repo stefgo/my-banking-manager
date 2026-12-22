@@ -1,5 +1,5 @@
-// "Mit Passkey bestätigen": a passkey of the signed-in user in place of code and/or password
-// (plans/passkeys-prf.md). Shown only when the browser can and the user has a passkey.
+// "Mit Passkey bestätigen": a passkey of the signed-in user in place of code and/or password.
+// Shown only when the browser can and the user has a passkey.
 
 import { useState } from "react";
 import { FingerprintPattern } from "lucide-react";

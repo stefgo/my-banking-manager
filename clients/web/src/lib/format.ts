@@ -3,7 +3,7 @@ import { fromIsoDate, todayIso, addDaysIso } from "@mbm/shared";
 
 export { formatCents as fmt, formatSignedCents as fmtSigned } from "@mbm/shared";
 
-// Dates on screen take one of these forms (plans/ui-einheitlichkeit.md, step 1.3):
+// Dates on screen take one of these forms:
 //   day heading   dayLabel   "Heute", "Gestern", "Mittwoch, 18. November"   lists grouped by day
 //   full          dateText   "18.11.2026"                                     the default, in rows and sentences
 //   short         shortDay   "18.11." this year, else "18.11.2025"           a date as side note in a tight row

@@ -1,4 +1,4 @@
-// The passkeys of a user as the user sees them (plans/passkeys-prf.md). What opens the database lies
+// The passkeys of a user as the user sees them. What opens the database lies
 // in the key store; a passkey without a row opens nothing (the sign-in removes its slot).
 
 import type { Passkey } from "@mbm/shared";

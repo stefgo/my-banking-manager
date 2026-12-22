@@ -131,7 +131,7 @@ export const routes = {
     releasePaid: r({ method: "DELETE", path: "/api/transactions/:id/paid", summary: "Take the payment away from the counter booking that paid it, from either side; the search never gives it one again", tag: "Transactions", access: "user", params: IdParam, response: Ok }),
     deleteCounterBooking: r({ method: "DELETE", path: "/api/transactions/:id/counter", summary: "Separate a booking from its counter booking, or delete the counter booking", tag: "Transactions", access: "user", params: IdParam, query: B.DeleteCounterQuery, response: Ok }),
 
-    // ---------- Origin of payments (plans/herkunft-zuordner.md) ----------
+    // ---------- Origin of payments ----------
     fundingSummary: r({ method: "GET", path: "/api/funding", summary: "Accounts with decisions of the matcher: new, changed, open, stale ones and credits without a repayment", tag: "Funding", access: "user", response: F.FundingSummary }),
     funding: r({ method: "GET", path: "/api/accounts/:id/funding", summary: "What the matcher decided for an account, with why, and the repayments without a purchase", tag: "Funding", access: "user", params: IdParam, response: F.FundingOverview }),
     confirmFunding: r({ method: "POST", path: "/api/funding/confirm", summary: "Confirm decisions of the matcher: no longer new or changed, for every user; who confirmed and when is kept", tag: "Funding", access: "user", body: F.FundingConfirmRequest, response: F.FundingConfirmResponse }),

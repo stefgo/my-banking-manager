@@ -23,7 +23,7 @@ import type { WebClient } from "./webclient.js";
 
 export const SESSION_COOKIE = "mbm_session";
 
-/** Largest body of a request (plans/gesamtanalyse-massnahmen.md, P4); also for requests without a sign-in. */
+/** Largest body of a request; also for requests without a sign-in. */
 export const BODY_LIMIT = 1024 * 1024;
 /** Largest body of the routes below: a CSV file (up to 20 MB) or a long list of choices. */
 export const LARGE_BODY_LIMIT = 25 * 1024 * 1024;

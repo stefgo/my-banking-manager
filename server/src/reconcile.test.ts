@@ -1,4 +1,4 @@
-// The bank's balance against the bookings (plans/herkunft-schritt-4b-5-6.md, C): the sections of the
+// The bank's balance against the bookings: the sections of the
 // reconciliation, the hint at the account, and what the matcher makes of a gap over a payment's
 // amount: a proposal, or with "Kredit aus dem Saldo schließen" a credit; a credit still without its
 // repayment after the window is shown, never taken away. On a FinTS account: nothing knows a bank.
