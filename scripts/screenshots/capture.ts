@@ -463,6 +463,7 @@ const ANSWERS: Partial<Record<keyof typeof routes, Answer>> = {
     listDevices: () => fx.devices,
     listPasskeys: () => fx.passkeys,
     connection: () => fx.connection,
+    backups: () => fx.backups,
     activity: (r) => (r.query.kind ? fx.activityOf(r.query.kind as ActivityRefKind, Number(r.query.ref)) : fx.activity),
     activityRefs: (r) => fx.activity.find((e) => e.id === Number(r.params.id))?.refs ?? [],
     activitySettings: () => fx.activitySettings,

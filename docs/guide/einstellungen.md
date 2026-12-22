@@ -204,11 +204,20 @@ Datenbank; deshalb sind mindestens 12 Zeichen Pflicht.
 
 ![Einstellungen, System](../assets/screenshots/einstellungen-system-dark.png)
 
-*Der Wiederherstellungsschlüssel, die Sperre für alle und wie der Server diese Verbindung sieht.*
+*Der Wiederherstellungsschlüssel, die Sicherungen, wie der Server diese Verbindung sieht, und die Sperre für alle.*
 
 Es gibt **einen Wiederherstellungsschlüssel für die ganze Installation**. Ein neuer Schlüssel macht
 den alten für alle ungültig; du bestätigst ihn mit Passwort und Code. Bewahre ihn wie den ersten
 getrennt vom Backup auf. Mehr unter [Sicherheit](../sicherheit.md).
+
+**Sicherung** zeigt die vorhandenen Sicherungen mit Zeit und Größe. **Jetzt sichern** kopiert Datenbank und
+Schlüsselspeicher verschlüsselt ins Datenverzeichnis des Servers, ohne MBM anzuhalten. In den Browser kommt
+davon nichts. Oben rechts steht, ob MBM auch automatisch sichert; das stellst du mit
+[`backupHours`](../konfiguration.md#die-wichtigsten-einstellungen) ein. Es bleiben die letzten 7, wenn du
+nichts anderes einstellst. Eine Sicherung öffnen die Passwörter, Passkeys und der
+Wiederherstellungsschlüssel, die beim Sichern galten. Kopiere die Sicherungen auch auf ein anderes Gerät.
+Wie das geht und wie du eine Sicherung zurückspielst, steht unter
+[Technische Details](../operations.md#backup).
 
 **Diese Verbindung** zeigt die Adresse, von der der Server deinen Browser sieht, und was von dort
 geht. Ist [`passwordNetworks`](../konfiguration.md#die-wichtigsten-einstellungen) nicht gesetzt,

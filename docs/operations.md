@@ -104,6 +104,21 @@ Minute über den WebSocket. Nach fünf
 Fehlversuchen wartet die Anmeldung, jedes Mal doppelt so lange; das gilt auch, solange der Server
 gesperrt ist. Jede Passwortprüfung rechnet scrypt mit 128 MiB, der Server prüft sie nacheinander.
 
+**Grenzen für Anmeldeversuche.** Damit niemand mit vielen Versuchen die Anmeldung der anderen aufhält,
+zählt der Server auch je Adresse:
+
+| Grenze | Wert | Danach |
+|---|---|---|
+| Fehlversuche je Adresse und Name | 5 | 30 Sekunden warten, jedes Mal doppelt so lange, höchstens 15 Minuten |
+| Fehlversuche je Adresse, gleich mit welchen Namen | 20 | ebenso; eine erfolgreiche Anmeldung setzt diese Zählung nicht zurück |
+| Passwortprüfungen gleichzeitig je Adresse | 2 | weitere lehnt der Server sofort ab (429) |
+| Passwortprüfungen gleichzeitig insgesamt | 8 | weitere lehnt der Server sofort ab (429) |
+
+Die Zählung liegt nur im Arbeitsspeicher. Ein Passkey braucht kein scrypt und zählt nicht zu den
+gleichzeitigen Prüfungen, seine Fehlversuche zählen aber mit. Hinter einem Reverse Proxy gehört
+`trustProxy` gesetzt ([Netz](#netz)): Sonst kommt jede Anfrage von der Adresse des Proxys, und alle
+teilen sich diese Grenzen.
+
 **Bestätigung folgenreicher Schritte.** Eine offene Sitzung allein genügt nicht, um sich einen
 dauerhaften Zugang zu verschaffen. Der angemeldete Benutzer bestätigt jedes Mal selbst:
 
@@ -155,10 +170,38 @@ neu, muss er Anmeldename und PIN bei der Bank neu eingeben.
 
 ## Backup
 
-Sichere den Inhalt von `/data` (Datenbank und `keystore.json`), am besten bei gestopptem Container
-oder während er gesperrt ist. Das Backup ist ohne ein Benutzerpasswort oder den Wiederherstellungsschlüssel nicht
+MBM sichert Datenbank und `keystore.json` im laufenden Betrieb, verschlüsselt wie die Originale, nach
+`backups/<JJJJ-MM-TT-hhmmss>/` im Datenverzeichnis (Zeit in UTC):
+
+- **Von Hand:** *Einstellungen → System → Jetzt sichern*. Das steht im Aktivitätsprotokoll.
+- **Automatisch:** `backupHours` (`MBM_BACKUP_HOURS`), etwa `24` für täglich; Standard ist aus. Das läuft
+  auch, während MBM gesperrt ist, dann aber nur, wenn sich seit der letzten Sicherung etwas geändert hat.
+  Der Server sieht alle 15 Minuten nach, ob eine Sicherung fällig ist.
+
+Es bleiben die letzten `backupKeep` (`MBM_BACKUP_KEEP`, Standard 7), die von Hand mitgezählt.
+
+**Kopiere die Sicherungen auch auf ein anderes Gerät.** Auf derselben Platte helfen sie nicht, wenn die
+ausfällt. Aus dem Container holst du sie im laufenden Betrieb:
+
+```bash
+docker compose cp server:/data/backups ./mbm-backups
+```
+
+Kopierst du stattdessen `/data` selbst, dann bei gestopptem Container oder während MBM gesperrt ist.
+
+Ein Backup ist ohne ein Benutzerpasswort oder den Wiederherstellungsschlüssel nicht
 lesbar. Bewahre den Wiederherstellungsschlüssel getrennt vom Backup auf. Datenbank und
-`keystore.json` gehören zusammen: Ein Backup gilt mit den Passwörtern vom Zeitpunkt der Sicherung.
+`keystore.json` gehören zusammen: Ein Backup gilt mit den Passwörtern,
+Passkeys und dem Wiederherstellungsschlüssel vom Zeitpunkt der Sicherung.
+
+**Wiederherstellen:**
+
+1. Den Server stoppen.
+2. `keystore.json`, `mbm.db`, `mbm.db-wal` und `mbm.db-shm` aus dem Datenverzeichnis an einen anderen Ort
+   verschieben. Eine übrig gebliebene `mbm.db-wal` gehört nicht zur Sicherung und darf nicht liegen bleiben.
+3. Alle Dateien aus `backups/<Name>/` direkt in das Datenverzeichnis kopieren, nicht den Ordner selbst. Sie
+   müssen dem Benutzer mit der UID 1000 gehören ([Dateirechte](#dateirechte)).
+4. Den Server in derselben oder einer neueren Version starten und mit einem Passwort von damals entsperren.
 
 Vor einem Update, das die Datenbank umbaut, kopiert der Server `mbm.db` selbst nach
 `mbm.db.before-<Migration>` im Datenverzeichnis, verschlüsselt wie die Datenbank. Es bleibt nur die
@@ -174,7 +217,8 @@ das `node` (UID 1000). Nur er darf es lesen und schreiben:
 | Pfad | Rechte |
 |---|---|
 | `/data` | `700` |
-| `keystore.json`, `mbm.db` samt `-wal` und `-shm`, `blz.json` | `600` |
+| `/data/backups` und die Ordner darin | `700` |
+| `keystore.json`, `mbm.db` samt `-wal` und `-shm`, `blz.json`, die Dateien der Sicherungen | `600` |
 
 Der Server setzt das selbst: Er legt alle Dateien nur für seinen Benutzer an und schränkt beim Start
 auch ein schon vorhandenes Datenverzeichnis auf `700` ein. Schreibrecht auf das Verzeichnis braucht er,
@@ -194,8 +238,17 @@ Passwörter offline durchprobieren.
 
 Betrieb nur im Heimnetz hinter einem Reverse Proxy mit HTTPS. Der Server liefert eine strenge
 Content-Security-Policy aus und lädt nichts von fremden Servern (Schriften sind mitgeliefert).
+`'unsafe-inline'` kommt darin nicht vor: Eingefügte Styles gelten nur mit der Nonce, die der Server für
+jede Auslieferung der Seite neu erzeugt. Die Seite geht deshalb mit `Cache-Control: no-store` hinaus. Ein
+Proxy darf sie weder zwischenspeichern noch die Policy überschreiben.
 Einzige Ausnahme: das BLZ-Verzeichnis von bundesbank.de (abschaltbar, siehe unten). Dafür braucht der
 Server ausgehend HTTPS zu `www.bundesbank.de`.
+
+**Port und Container:** Beide Compose-Dateien geben Port 3040 auf allen Netzwerkadressen des Rechners
+frei. Läuft der Reverse Proxy auf demselben Rechner, beschränkt `MBM_LISTEN=127.0.0.1:3040` in der `.env`
+den Port auf ihn. Die Container laufen als Benutzer `node`, mit nur lesbarem Dateisystem,
+`no-new-privileges` und ohne Linux-Capabilities (`cap_drop: ALL`). Hast du eine eigene `compose.yaml`,
+übernimm `cap_drop` dort.
 
 **Proxy-Header:** Der Server vertraut `X-Forwarded-For` und `X-Forwarded-Proto` nur, wenn
 `trustProxy` es erlaubt (`config.yaml` oder `MBM_TRUST_PROXY`). Standard ist `false`: Ohne diese
@@ -293,6 +346,28 @@ Geht beim Anzeigen etwas schief, bleibt der Rest bedienbar:
   Navigation und Seitenleiste bleiben bedienbar.
 - Nur wenn auch der Rahmen der App nicht angezeigt werden kann, steht dort „MBM konnte nicht angezeigt
   werden“ mit **Neu laden**.
+
+## Images prüfen
+
+Die Images auf ghcr.io sind mit [cosign](https://docs.sigstore.dev/) signiert, ohne eigenen Schlüssel über
+Sigstore. Das Zertifikat nennt den Workflow, der sie gebaut hat. So prüfst du ein Image, bevor du es
+startest:
+
+```bash
+cosign verify ghcr.io/stefgo/mbm-server-full:<version> \
+    --certificate-identity-regexp "^https://github.com/stefgo/my-banking-manager/.github/workflows/build.yml@" \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+Dazu trägt jedes Image eine SBOM (was es enthält) und eine Provenance (wo und woraus es gebaut wurde):
+
+```bash
+docker buildx imagetools inspect ghcr.io/stefgo/mbm-server-full:<version> --format '{{ json .SBOM }}'
+docker buildx imagetools inspect ghcr.io/stefgo/mbm-server-full:<version> --format '{{ json .Provenance }}'
+```
+
+Vor dem Veröffentlichen prüft der Build jedes Image auf bekannte Schwachstellen
+([Entwicklung](development.md#veröffentlichung-images)). Ältere Images tragen weder Signatur noch SBOM.
 
 ## Bankzugänge und FinTS-Konnektor
 

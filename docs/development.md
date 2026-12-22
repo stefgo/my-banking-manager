@@ -339,6 +339,12 @@ eintragen und `MBMService` ergänzen.
 - **Tests:** `npm run test:apple` startet einen Server mit temporärem Datenverzeichnis und erfundenen
   Daten (`scripts/apple-test-server.ts`) und führt `swift test` gegen ihn aus. `npm run dev:apple-server`
   lässt ihn für den Simulator laufen; Debug-Builds koppeln über die Umgebungsvariable `MBM_PAIR`.
+- **Gleiche Ergebnisse wie im Web-Client:** Beträge, Daten, Zeiträume, Saldoverlauf, Prognose und
+  Kontogruppen rechnet MBMCore in Swift nach. `npm run parity` ruft dafür die Funktionen des Web-Clients
+  mit erfundenen Eingaben auf (`scripts/parity/cases.ts`) und schreibt die Ergebnisse nach
+  `Tests/MBMCoreTests/Fixtures/parity/`; `ParityTests.swift` erwartet dieselben. Änderst du eine dieser
+  Funktionen im Web-Client, führst du `npm run parity` aus und ziehst MBMCore nach.
+  `npm run parity:check` prüft in der CI, ob die Dateien aktuell sind.
 - **Signatur:** Team-ID und Bundle-ID stehen in `iOS/Signing.local.xcconfig`, die nicht im Repository
   liegt (Vorlage `Signing.local.example.xcconfig`).
 - **Version:** Die App trägt die Version des Repositorys. Die Build-Phase „Version aus package.json“
@@ -938,9 +944,9 @@ Requests.
 
 | Workflow | Wann | Was |
 |---|---|---|
-| `ci.yml` „Check Code“ | Push auf Themen-Branches, Pull Requests; von den anderen aufgerufen | build, typecheck, lint, test, `contracts:check`, `contracts:compat`; Commit-Nachrichten (nur PR); deckt `cleanup-packages.yml` alle Images ab? |
+| `ci.yml` „Check Code“ | Push auf Themen-Branches, Pull Requests; von den anderen aufgerufen | build, typecheck, lint, test, `contracts:check`, `parity:check`, `contracts:compat`; Commit-Nachrichten (nur PR); deckt `cleanup-packages.yml` alle Images ab? |
 | `apple.yml` „Check Apple Client“ | Push auf `main`/`dev` und Pull Requests mit Änderungen an `clients/apple`, `contracts/server-api.yaml` oder dem Testserver; von Hand | auf `macos-26`: MBMCore-Tests gegen den Testserver, Bau der iOS-App ohne Signatur; nicht in der Kette der Releases |
-| `build.yml` „Build Images“ | Push auf `main`/`dev` (nicht bei reinen `.md`-Änderungen), Versions-Tag, von Hand | Prüfungen, dann alle fünf Images je Architektur auf eigenem Runner (amd64, arm64 nativ), Push nur per Digest, Smoke-Test, erst dann Tags |
+| `build.yml` „Build Images“ | Push auf `main`/`dev` (nicht bei reinen `.md`-Änderungen), Versions-Tag, von Hand | Prüfungen, dann alle fünf Images je Architektur auf eigenem Runner (amd64, arm64 nativ), Push nur per Digest, Smoke-Test und Schwachstellen-Scan, erst dann Tags und Signatur |
 | `release.yml` „Create Release“ | nur von Hand im Actions-Tab | Release von `main` oder Beta von `dev` (siehe unten) |
 | `cleanup-packages.yml` „Prune Registry“ | nachts, von Hand (Standard: Probelauf) | löscht alte, unmarkierte Images in ghcr.io, prüft die geschützten Tags |
 
@@ -962,13 +968,23 @@ Requests.
 
 Der **Smoke-Test** startet `mbm-server`, `mbm-fints`, `mbm-enablebanking` und `mbm-vwbank` so wie
 `compose.split.yaml` und daneben `mbm-server-full` so wie `compose.yaml` (nur lesbares
-Dateisystem, tmpfs für `/tmp` und die Sockets, `no-new-privileges`, ohne Abruf bei bundesbank.de).
+Dateisystem, tmpfs für `/tmp` und die Sockets, `no-new-privileges`, ohne Linux-Capabilities, ohne Abruf bei bundesbank.de).
 Er prüft `/api/health` beider Server, die drei Konnektoren über den gemeinsamen Socket aus dem
 Server-Container und die Startzeilen der Konnektoren: `mbm-fints` immer „no product ID“,
 `mbm-server-full` „embedded (product ID of this build)“ in offiziellen Images, sonst „embedded (no
 product ID …)“; der Enable-Banking-Konnektor „listening on /run/mbm/enablebanking.sock“ bzw.
 „embedded“, der VW-Bank-Konnektor „listening on /run/mbm/vwbank.sock“ bzw. „embedded“. Schlägt er fehl, bleiben die
 Images ohne Tag; „Prune Registry“ räumt sie weg.
+
+Neben dem Smoke-Test prüft **Trivy** jedes Image auf bekannte Schwachstellen (das für amd64, stellvertretend
+für beide Architekturen). Eine kritische mit verfügbarer Korrektur hält den Build vor dem Taggen an. Alle
+hohen und kritischen stehen im Repository unter Security → Code scanning.
+
+Nach dem Taggen signiert `build.yml` alle fünf Images mit **cosign**, ohne eigenen Schlüssel: Die Identität ist
+das OIDC-Token des Workflows. Signiert wird der Digest, die Signatur gilt also für jeden Tag darauf. Jedes
+Image trägt außerdem SBOM und Provenance (`mode=max`); die Provenance nennt die Namen der Build-Secrets, nie
+ihren Wert. Wie man das prüft, steht unter [Images prüfen](operations.md#images-prüfen). Die Actions in den
+Workflows pinnt Renovate per Commit, nur die eigenen aus `stefgo/release-workflows` bleiben beim Tag.
 
 **Release erstellen:**
 
