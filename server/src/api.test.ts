@@ -11,7 +11,7 @@ import { confirmCode, createTestApp, nextCode, setUpSignedIn, type TestApp } fro
 import { RECORD_OF } from "./testing/bookings.js";
 import { insertReturnLink } from "./services/linkstore.js";
 import { WrongSecretError } from "./crypto/keystore.js";
-import { MAX_ADDRESS_FAILURES } from "./http/throttle.js";
+import { MAX_ADDRESS_FAILURES, MAX_CODE_FAILURES } from "./http/throttle.js";
 
 let t: TestApp;
 
@@ -1736,6 +1736,30 @@ describe("races, limits and headers", () => {
         expect(codes.every((c) => c === 401)).toBe(true);
         expect((await login("yet-another-name", "203.0.113.7")).statusCode).toBe(429);
         expect((await login("yet-another-name", "198.51.100.4")).statusCode).toBe(401);
+    });
+
+    it("counts the addresses of one IPv6 network as one", async () => {
+        await setUpSignedIn(t);
+        const login = (remoteAddress: string) => t.app.inject({ method: "POST", url: "/api/auth/login", payload: { name: "Anna", password: "falsch-falsch-falsch" }, remoteAddress });
+        const codes: number[] = [];
+        for (let i = 1; i <= 6; i++) codes.push((await login(`2001:db8:0:1::${i}`)).statusCode);
+        expect(codes).toEqual([401, 401, 401, 401, 401, 429]);
+        expect((await login("2001:db8:0:2::1")).statusCode).toBe(401);
+    });
+
+    it("makes the codes of a user wait after ten wrong ones from any addresses, but only after the right password", async () => {
+        const { api, secret } = await setUpSignedIn(t);
+        let n = 0;
+        const login = (password: string, code?: string) => t.app.inject({ method: "POST", url: "/api/auth/login", payload: { name: "Anna", password, code }, remoteAddress: `198.51.100.${++n}` });
+        // Wrong passwords of strangers do not count
+        for (let i = 0; i < MAX_CODE_FAILURES + 1; i++) expect((await login("falsch-falsch-falsch", "000000")).statusCode).toBe(401);
+        expect((await login(PASSWORD, confirmCode(t, secret))).json()).toMatchObject({ status: "ok" });
+        const valid = new Set([-1, 0, 1].map((o) => nextCode(secret, o)));
+        const wrong = ["000000", "000001", "000002", "000003"].find((c) => !valid.has(c))!;
+        for (let i = 0; i < MAX_CODE_FAILURES; i++) expect((await login(PASSWORD, wrong)).json()).toMatchObject({ error: "wrong_code" });
+        expect((await login(PASSWORD, confirmCode(t, secret))).statusCode).toBe(429);
+        // An open session goes on
+        expect((await api("POST", "/api/auth/login", { name: "Anna", password: PASSWORD })).status).toBe(200);
     });
 
     it("lets an address derive only two keys at a time, so new names cannot hold up everybody else", async () => {

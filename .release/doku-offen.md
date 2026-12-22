@@ -14,3 +14,4 @@ whether fixtures.ts or the diagrams need it. Example:
 - CI: „Check Apple Client“ läuft auf `xcode-27` statt `macos-26` (development.md, Tabelle der Workflows; kein Bild)
 - Sitzungen: nach einer Serversperre verlangen zu lange unbenutzte Sitzungen und spät gekoppelte Geräte-Tokens das Passwort; je Sitzung nur eine Prüfung gleichzeitig (429); begonnene TOTP-Einrichtungen enden mit neuem Passwort, Reset und Sperre (sicherheit.md „Sperren“, operations.md „Anmeldung“; kein Bild)
 - Zugang wiederherstellen, „Telefon“: Passkeys werden mit der neuen Authenticator-App entfernt (sicherheit.md „Zugang wiederherstellen“, operations.md „Passkeys“; Text auf dem Anmeldebildschirm länger, Bild prüfen)
+- Anmeldung: Grenze von zehn falschen Codes je Benutzer über alle Adressen, IPv6 zählt je /64 (operations.md, Tabelle „Grenzen für Anmeldeversuche“; sicherheit.md „Anmelden“; kein Bild)

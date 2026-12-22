@@ -139,3 +139,6 @@ Nothing inside an HTML comment is published.
 - **Telefon verloren: Passkeys gehen mit:** Richtest du nach **Zugang wiederherstellen → Telefon** eine neue
   Authenticator-App ein, entfernt MBM deine Passkeys. Bisher blieb auch der auf dem verlorenen Telefon gültig.
   Du legst sie unter **Einstellungen → Profil** neu an.
+- **Anmeldung: Codes zählen je Konto:** Wer dein Passwort kennt, konnte von immer neuen Adressen aus Codes
+  durchprobieren. Nach zehn falschen Codes wartet jetzt das Konto, gleich von welcher Adresse sie kamen. Falsche
+  Passwörter sperren dich so nicht aus. IPv6-Adressen desselben Netzes (`/64`) zählen bei allen Grenzen als eine.

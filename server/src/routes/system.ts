@@ -5,7 +5,7 @@ import { newToken, newTotpSecret, totpUri, verifyTotp } from "../crypto/secrets.
 import { listBackups } from "../db/backup.js";
 import { conflict, AppError } from "../errors.js";
 import { handle, SESSION_COOKIE, tokenOf, type AppContext } from "../http/route.js";
-import { AttemptGate, MAX_ADDRESS_FAILURES, Throttle } from "../http/throttle.js";
+import { AttemptGate, MAX_ADDRESS_FAILURES, MAX_CODE_FAILURES, Throttle } from "../http/throttle.js";
 import { ensureCards } from "../services/profile.js";
 import { serverVersion } from "../version.js";
 import * as userCases from "../usecases/users.js";
@@ -15,7 +15,7 @@ import { getInstanceSetting } from "../services/instancesettings.js";
 import { attachUserKey, forgetUserKey, rewrapForPassword, storeRewrappedKey, userKeyAtLogin, userKeyOfPasskey, userKeyOfSession } from "../services/userkey.js";
 import { deleteUserPasskeys, markPasskeyUsed, passkeyByCredential } from "../services/passkeys.js";
 import { prfBytes } from "../crypto/webauthn.js";
-import { expectedFor, rpIdOf } from "../http/network.js";
+import { expectedFor, limitKey, rpIdOf } from "../http/network.js";
 import {
     createDevice,
     createUser,
@@ -53,11 +53,14 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
     const throttle = new Throttle();
     // Failures of an address, whatever the names it tries; a success does not reset them
     const addressThrottle = new Throttle(Date.now, 10_000, MAX_ADDRESS_FAILURES);
+    // Wrong codes of a user, from any address. Only after the right password: a stranger who knows the
+    // name alone must not be able to lock the user out
+    const codeThrottle = new Throttle(Date.now, 10_000, MAX_CODE_FAILURES);
     // Tries that derive a key with scrypt at the same time (passkeys need none)
     const gate = new AttemptGate();
 
     function throttleKey(request: FastifyRequest, name: string): string {
-        return `${request.ip}|${name.trim().toLowerCase()}`;
+        return `${limitKey(request.ip)}|${name.trim().toLowerCase()}`;
     }
 
     interface Try {
@@ -78,9 +81,9 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
             for (const release of releases.splice(0).reverse()) release();
         };
         try {
-            releases.push(addressThrottle.begin(request.ip));
+            releases.push(addressThrottle.begin(limitKey(request.ip)));
             releases.push(throttle.begin(key));
-            if (derivesKey) releases.push(gate.enter(request.ip));
+            if (derivesKey) releases.push(gate.enter(limitKey(request.ip)));
         } catch (err) {
             releaseAll();
             throw err;
@@ -88,7 +91,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         return {
             fail() {
                 throttle.fail(key);
-                addressThrottle.fail(request.ip);
+                addressThrottle.fail(limitKey(request.ip));
             },
             succeed() {
                 throttle.succeed(key);
@@ -365,12 +368,16 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
                 if (session && session.userId === user.id) return { keep: true, value: { kind: "resumed", user, session, wasLocked } };
                 if (!user.totp_secret) return { keep: true, value: { kind: "totp_setup", user, wasLocked } };
                 if (!body.code) return { keep: false, value: { kind: "code_required" } };
+                // Throws 429 while the user's codes wait, also for a right one. Nothing below waits
+                codeThrottle.begin(String(user.id))();
                 const step = verifyTotp(fields.open(user.totp_secret), body.code, user.totp_last_step);
                 if (step === null) {
                     guess.fail();
+                    codeThrottle.fail(String(user.id));
                     logActivity(db, { userId: user.id, userName: user.name, deviceId: null }, "login_failed", "Code");
                     throw new AppError("unauthorized", "wrong_code", "Der Code stimmt nicht. Bitte den aktuellen Code aus der App eingeben.");
                 }
+                codeThrottle.succeed(String(user.id));
                 setTotpStep(db, user.id, step);
                 return { keep: true, value: { kind: "signed_in", user, wasLocked } };
             });
@@ -428,7 +435,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
     // output opens the database, and the user key, if the passkey holds one.
     handle(app, ctx, routes.passkeyLogin, async ({ body, request, reply }) => {
         // HKDF instead of scrypt: no place in the gate, but the failures count for the address as well
-        const guess = beginTry(request, `${request.ip}|passkey`, false);
+        const guess = beginTry(request, `${limitKey(request.ip)}|passkey`, false);
         const credentialId = body.assertion.id;
         const slot = vault.passkey(credentialId);
         let outcome: PasskeyOutcome;

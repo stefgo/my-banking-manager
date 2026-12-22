@@ -7,6 +7,8 @@ import { AppError } from "../errors.js";
 export const MAX_FAILURES = 5;
 /** Failures of one address, whatever the names, before it waits. */
 export const MAX_ADDRESS_FAILURES = 20;
+/** Wrong codes after the right password of one user, whatever the addresses, before codes wait. */
+export const MAX_CODE_FAILURES = 10;
 /** Tries of one address that derive a key at the same time. */
 export const MAX_TRIES_PER_ADDRESS = 2;
 /** Tries that derive a key at the same time, of all addresses together. */
