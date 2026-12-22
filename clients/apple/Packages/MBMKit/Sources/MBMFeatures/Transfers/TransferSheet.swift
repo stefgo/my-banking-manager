@@ -272,7 +272,7 @@ private struct TransferEditView: View {
             }
             Section {
                 if can?.remittance == false {
-                    let remittance = Sepa.join(form.remittance)
+                    let remittance = form.remittanceText
                     Text(remittance.isEmpty ? "ohne" : remittance).foregroundStyle(.secondary)
                 } else {
                     ForEach(0..<shownLines, id: \.self) { i in
@@ -286,7 +286,7 @@ private struct TransferEditView: View {
             } header: {
                 Text("Verwendungszweck")
             } footer: {
-                Text("\(Sepa.join(form.remittance).utf16.count) von \(Sepa.remittanceMax) Zeichen")
+                Text("\(form.remittanceText.utf16.count) von \(Sepa.remittanceMax) Zeichen")
             }
         }
         .scrollDismissesKeyboard(.interactively)
@@ -511,14 +511,14 @@ private struct TransferReviewView: View {
                 }
                 .padding(.vertical, 4)
             }
-            if form.change != nil { ChangesSection(changes: form.changes) }
+            if form.change != nil { ChangesSection(changes: form.changes, alwaysShowsAmounts: true) }
             Section {
                 LabeledContent("IBAN", value: form.payeeIban)
                 if let bic = form.bicToSend { LabeledContent("BIC", value: bic) }
                 if let bank { LabeledContent("Bank", value: bank) }
                 if let to = form.toAccountId.flatMap(session.data.account) { LabeledContent("Auf Konto", value: to.name) }
                 LabeledContent("Von Konto", value: source?.name ?? "–")
-                let remittance = Sepa.join(form.remittance)
+                let remittance = form.remittanceText
                 LabeledContent("Verwendungszweck", value: remittance.isEmpty ? "ohne" : remittance)
             }
             execution
@@ -635,19 +635,25 @@ private struct RhythmFields: View {
 
 /** What a change touches: before and after. */
 struct ChangesSection: View {
+    @Environment(\.amountsHidden) private var amountsHidden
     let changes: [OrderChange]
+    /** At the check the amounts always show: they are what gets approved. */
+    var alwaysShowsAmounts = false
 
     var body: some View {
         if !changes.isEmpty {
             Section("Änderungen") {
                 ForEach(changes, id: \.label) { c in
+                    let hidden = c.isAmount && amountsHidden && !alwaysShowsAmounts
+                    let before = hidden ? Money.hiddenText : c.before
+                    let after = hidden ? Money.hiddenText : c.after
                     VStack(alignment: .leading, spacing: 2) {
                         Text(c.label).font(.footnote).foregroundStyle(.secondary)
-                        Text(c.before.isEmpty ? "–" : c.before).strikethrough().foregroundStyle(.secondary)
-                        Text(c.after.isEmpty ? "–" : c.after).fontWeight(.semibold)
+                        Text(before.isEmpty ? "–" : before).strikethrough().foregroundStyle(.secondary)
+                        Text(after.isEmpty ? "–" : after).fontWeight(.semibold)
                     }
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(c.label): vorher \(c.before.isEmpty ? "leer" : c.before), jetzt \(c.after.isEmpty ? "leer" : c.after)")
+                    .accessibilityLabel("\(c.label): vorher \(before.isEmpty ? "leer" : before), jetzt \(after.isEmpty ? "leer" : after)")
                 }
             }
         }

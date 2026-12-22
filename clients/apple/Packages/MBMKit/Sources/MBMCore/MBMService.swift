@@ -242,7 +242,7 @@ package final class MBMService: Sendable {
             payeeIban: Iban.clean(form.payeeIban),
             payeeBic: form.bicToSend,
             amount: amount,
-            remittance: Sepa.join(form.remittance),
+            remittance: form.remittanceText,
             instant: form.execution == .instant,
             execution: execution,
             pin: form.pin.isEmpty ? nil : form.pin
@@ -265,7 +265,7 @@ package final class MBMService: Sendable {
             payeeIban: Iban.clean(form.payeeIban),
             payeeBic: form.bicToSend,
             amount: amount,
-            remittance: Sepa.join(form.remittance),
+            remittance: form.remittanceText,
             execution: execution,
             pin: form.pin.isEmpty ? nil : form.pin
         )

@@ -48,6 +48,29 @@ extension View {
             Text(error.wrappedValue ?? "")
         }
     }
+
+    /** Shows why a started fetch of orders failed: the bank answers long after the call that started it. */
+    func reportsOrderFailures(of runs: Binding<Set<String>>, in error: Binding<String?>) -> some View {
+        modifier(OrderFailures(runs: runs, error: error))
+    }
+}
+
+private struct OrderFailures: ViewModifier {
+    @Environment(AppSession.self) private var session
+    @Binding var runs: Set<String>
+    @Binding var error: String?
+
+    private var failed: [SyncRun] { session.data.syncRuns.filter { runs.contains($0.id) && $0.ordersFailure != nil } }
+
+    func body(content: Content) -> some View {
+        content.onChange(of: failed.map(\.id)) {
+            let new = failed
+            guard !new.isEmpty else { return }
+            runs.subtract(new.map(\.id))
+            // Several bank accesses may fail one after the other: a later one joins the open alert
+            error = ([error] + new.map { "\($0.connectionName): \($0.ordersFailure ?? "")" }).compactMap(\.self).joined(separator: "\n")
+        }
+    }
 }
 
 extension AppSession {

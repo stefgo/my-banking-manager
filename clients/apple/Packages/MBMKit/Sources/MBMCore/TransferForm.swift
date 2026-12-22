@@ -97,6 +97,8 @@ public struct TransferForm: Equatable, Sendable {
     package var payeeBic = ""
     public var amount = ""
     public var remittance = Array(repeating: "", count: Sepa.lines)
+    /** The text the lines were made from; it goes to the bank as it is while no line is edited. */
+    private var storedRemittance: String?
     package var pin = ""
     package var execution = ExecutionChoice.now
     /** `date`: the day; "" while none is chosen. */
@@ -109,6 +111,15 @@ public struct TransferForm: Equatable, Sendable {
 
     package var isRebooking: Bool { toAccountId != nil }
     package var cents: Int? { Money.parse(amount) }
+
+    /** The remittance information as the bank gets it. */
+    package var remittanceText: String { Sepa.text(remittance, stored: storedRemittance) }
+
+    /** Starts the lines with a stored text. */
+    mutating func take(remittance text: String) {
+        remittance = Sepa.split(text)
+        storedRemittance = text
+    }
 
     /** The BIC the transfer carries: only where the form offers it, and only if one is entered. */
     package var bicToSend: String? {
@@ -144,7 +155,7 @@ public struct TransferForm: Equatable, Sendable {
             out[.amount] = "Bitte einen Betrag größer als 0 eingeben."
         }
 
-        out[.remittance] = Sepa.problem(remittance)
+        out[.remittance] = Sepa.problem(remittance, stored: storedRemittance)
         if pinRequired, pin.isEmpty { out[.pin] = "Bitte die PIN eingeben." }
 
         switch execution {

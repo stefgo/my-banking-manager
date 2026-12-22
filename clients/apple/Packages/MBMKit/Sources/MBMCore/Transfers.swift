@@ -213,14 +213,14 @@ extension Transfer {
 
     /**
      * As a form again, for „Ändern und neu senden“; a change stays a change of the same order. The accounts decide what it may do; a transfer from an
-     * account that sends no more starts with the first one.
+     * account that sends no more starts with the first one. `asNew`: from a change, too, a new transfer.
      */
-    package func form(accounts: [TransferAccount], name: String? = nil, today: String = Day.today()) -> TransferForm {
+    package func form(accounts: [TransferAccount], name: String? = nil, asNew: Bool = false, today: String = Day.today()) -> TransferForm {
         var form = TransferForm()
         form.take(payee: name ?? payeeName, iban: payeeIban, bic: payeeBic)
         form.amount = Money.input(amount)
-        form.remittance = Sepa.split(remittance)
-        if let changedOrder {
+        form.take(remittance: remittance)
+        if let changedOrder, !asNew {
             form.change = changedOrder
             form.accountId = accountId
             form.execution = choice

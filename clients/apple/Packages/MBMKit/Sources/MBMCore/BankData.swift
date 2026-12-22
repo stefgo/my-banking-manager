@@ -169,9 +169,12 @@ public final class BankData {
      * Fetches the orders of all accounts shown. They are named one by one: „alle“ would leave out the bank
      * accesses that take no part in „Alle abrufen“.
      */
-    package func fetchOrders(accountIds: [Int]? = nil) async throws {
-        guard let service else { return }
-        addRuns(try await service.fetchOrders(accountIds: accountIds ?? orderAccounts.map(\.accountId)))
+    @discardableResult
+    package func fetchOrders(accountIds: [Int]? = nil) async throws -> [SyncRun] {
+        guard let service else { return [] }
+        let started = try await service.fetchOrders(accountIds: accountIds ?? orderAccounts.map(\.accountId))
+        addRuns(started)
+        return started
     }
 
     /** Adds runs not known yet; of a known one, an event may already have brought a newer state. */

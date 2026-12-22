@@ -123,6 +123,17 @@ package enum Sepa {
         lines.map(\.trimmed).filter { !$0.isEmpty }.joined(separator: " ")
     }
 
+    /**
+     * The text a transfer carries when the form started with `stored`: that very text while its lines are
+     * as `split` made them, since joining them would put a space into every word cut at the end of a line.
+     * Without `stored`, or once a line was edited, the joined lines.
+     */
+    package static func text(_ lines: [String], stored: String?) -> String {
+        guard let stored, lines.map(\.trimmed) == split(stored).map(\.trimmed) else { return join(lines) }
+        // A line break is no SEPA character; anything else stays as the bank has it
+        return stored.replacing(/[\r\n\t]+/, with: " ").trimmed
+    }
+
     /** Lines of at most `width` characters, broken between words; a longer word is cut. */
     static func wrap(_ text: String, width: Int = lineMax) -> [String] {
         var out: [String] = []
@@ -184,7 +195,10 @@ package enum Sepa {
     }
 
     /** The error of the lines, as the form shows it. */
-    static func problem(_ lines: [String]) -> String? {
+    static func problem(_ lines: [String], stored: String? = nil) -> String? {
+        let whole = text(lines, stored: stored)
+        // An untouched text counts as it is, not as its lines
+        if stored != nil, whole != join(lines), whole.length <= remittanceMax { return charsMessage(whole) }
         if let long = lines.firstIndex(where: { $0.trimmed.length > lineMax }) { return "Zeile \(long + 1) hat mehr als \(lineMax) Zeichen." }
         let text = join(lines)
         if text.length > remittanceMax { return "Höchstens \(remittanceMax) Zeichen, mit je einem Leerzeichen zwischen den Zeilen." }

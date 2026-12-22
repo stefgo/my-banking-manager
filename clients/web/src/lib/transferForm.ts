@@ -6,8 +6,8 @@ import {
     centsToInput,
     cleanIban,
     groupIban,
-    joinRemittance,
     parseAmount,
+    remittanceText,
     SEPA_NAME_MAX,
     splitRemittance,
     toIsoDate,
@@ -30,7 +30,7 @@ export type PayeePick = { name: string; iban: string; bic: string | null };
 
 /** The ID of each form field, so an error can be shown at it and focused. */
 export const FIELD_ID: Record<keyof TransferForm, string> = {
-    kind: "tr-kind", toAccountId: "tr-to", accountId: "tr-acc", payeeName: "tr-name", payeeIban: "tr-iban", payeeBic: "tr-bic", amount: "tr-amount", remittance: "tr-purpose", instant: "tr-instant", pin: "tr-pin",
+    kind: "tr-kind", toAccountId: "tr-to", accountId: "tr-acc", payeeName: "tr-name", payeeIban: "tr-iban", payeeBic: "tr-bic", amount: "tr-amount", remittance: "tr-purpose", storedRemittance: "tr-purpose", instant: "tr-instant", pin: "tr-pin",
     execution: "tr-exec", date: EXEC_FIELD.date, unit: EXEC_FIELD.rhythm, every: EXEC_FIELD.rhythm, executionDay: EXEC_FIELD.rhythm, firstDate: EXEC_FIELD.first, lastDate: EXEC_FIELD.last,
 };
 
@@ -64,6 +64,7 @@ export function formOf(d: TransferDraft | null, accounts: TransferAccount[], tod
         payeeBic: src.payeeBic ?? "",
         amount: src.amount ? centsToInput(src.amount) : "",
         remittance: splitRemittance(src.remittance ?? ""),
+        ...(src.remittance ? { storedRemittance: src.remittance } : {}),
         instant: execution === "now" && !!account?.instant && (!!d?.instant || !account.transfer),
         execution,
         date: d?.executionDate ?? prev?.executionDate ?? "",
@@ -101,7 +102,7 @@ export function changedFields(f: TransferForm, prev: OrderRef["previous"]): { la
     add("Empfänger", prev.payeeName, f.payeeName.trim());
     add("IBAN", groupIban(prev.payeeIban), groupIban(cleanIban(f.payeeIban)));
     add("Betrag", fmt(prev.amount), fmt(parseAmount(f.amount) ?? 0));
-    add("Verwendungszweck", prev.remittance, joinRemittance(f.remittance));
+    add("Verwendungszweck", prev.remittance, remittanceText(f.remittance, f.storedRemittance));
     if (prev.executionDate) add("Ausführung", dateText(prev.executionDate), f.date ? dateText(f.date) : "");
     if (prev.recurrence) add("Turnus", rhythmText(prev.recurrence), rhythmText(recurrenceOfForm(f)));
     return out;

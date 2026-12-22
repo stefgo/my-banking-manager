@@ -4488,7 +4488,8 @@
                 "every": 1,
                 "executionDay": 1,
                 "firstDate": "2024-01-01",
-                "lastDate": ""
+                "lastDate": "",
+                "storedRemittance": "Miete Haus"
             },
             "what": "Änderung des Dauerauftrags",
             "changeable": {
@@ -4708,7 +4709,8 @@
                 "every": 4,
                 "executionDay": 98,
                 "firstDate": "2024-01-30",
-                "lastDate": "2027-12-30"
+                "lastDate": "2027-12-30",
+                "storedRemittance": "Miete Haus"
             },
             "what": "Änderung des Dauerauftrags",
             "changeable": {
@@ -4933,7 +4935,8 @@
                 "every": 1,
                 "executionDay": 1,
                 "firstDate": "2027-01-01",
-                "lastDate": ""
+                "lastDate": "",
+                "storedRemittance": "Miete Haus"
             },
             "what": "Änderung der Terminüberweisung",
             "changeable": {
@@ -5153,7 +5156,8 @@
                 "every": 1,
                 "executionDay": 1,
                 "firstDate": "2024-01-01",
-                "lastDate": ""
+                "lastDate": "",
+                "storedRemittance": "Miete Haus"
             },
             "what": "Änderung des Dauerauftrags",
             "changeable": {
@@ -5389,7 +5393,8 @@
                 "every": 1,
                 "executionDay": 1,
                 "firstDate": "2024-01-01",
-                "lastDate": ""
+                "lastDate": "",
+                "storedRemittance": "Miete Haus"
             },
             "what": "Änderung des Dauerauftrags",
             "changeable": {
@@ -5622,7 +5627,8 @@
                 "every": 1,
                 "executionDay": 15,
                 "firstDate": "2024-01-01",
-                "lastDate": ""
+                "lastDate": "",
+                "storedRemittance": "Miete Haus"
             },
             "what": "Änderung des Dauerauftrags",
             "changeable": {
@@ -5848,7 +5854,8 @@
                 "every": 1,
                 "executionDay": 1,
                 "firstDate": "2026-12-24",
-                "lastDate": ""
+                "lastDate": "",
+                "storedRemittance": "Miete Haus"
             },
             "what": "Änderung des Dauerauftrags",
             "changeable": {
@@ -6076,7 +6083,8 @@
                 "every": 1,
                 "executionDay": 1,
                 "firstDate": "2027-01-01",
-                "lastDate": ""
+                "lastDate": "",
+                "storedRemittance": "Miete Haus"
             },
             "what": "Änderung des Dauerauftrags",
             "changeable": {
@@ -6302,7 +6310,8 @@
                 "every": 1,
                 "executionDay": 1,
                 "firstDate": "2027-01-02",
-                "lastDate": ""
+                "lastDate": "",
+                "storedRemittance": "Miete Haus"
             },
             "what": "Änderung des Dauerauftrags",
             "changeable": {
@@ -6530,7 +6539,8 @@
                 "every": 1,
                 "executionDay": 1,
                 "firstDate": "2024-01-01",
-                "lastDate": "2026-12-22"
+                "lastDate": "2026-12-22",
+                "storedRemittance": "Miete Haus"
             },
             "what": "Änderung des Dauerauftrags",
             "changeable": {
@@ -6758,7 +6768,8 @@
                 "every": 3,
                 "executionDay": 1,
                 "firstDate": "2024-01-01",
-                "lastDate": "2027-12-01"
+                "lastDate": "2027-12-01",
+                "storedRemittance": "Miete Haus"
             },
             "what": "Änderung des Dauerauftrags",
             "changeable": {
@@ -6989,7 +7000,8 @@
                 "every": 1,
                 "executionDay": 99,
                 "firstDate": "2024-01-30",
-                "lastDate": "2027-12-30"
+                "lastDate": "2027-12-30",
+                "storedRemittance": "Miete Haus"
             },
             "what": "Änderung des Dauerauftrags",
             "changeable": {
@@ -7209,7 +7221,8 @@
                 "every": 1,
                 "executionDay": 1,
                 "firstDate": "2027-01-01",
-                "lastDate": ""
+                "lastDate": "",
+                "storedRemittance": "Miete Haus"
             },
             "what": "Änderung der Terminüberweisung",
             "changeable": {
@@ -7431,7 +7444,8 @@
                 "every": 1,
                 "executionDay": 1,
                 "firstDate": "2027-01-01",
-                "lastDate": ""
+                "lastDate": "",
+                "storedRemittance": "Miete Haus"
             },
             "what": "Änderung der Terminüberweisung",
             "changeable": {
@@ -7651,7 +7665,8 @@
                 "every": 1,
                 "executionDay": 1,
                 "firstDate": "2027-01-01",
-                "lastDate": ""
+                "lastDate": "",
+                "storedRemittance": "Miete Haus"
             },
             "what": "Änderung der Terminüberweisung",
             "changeable": {
@@ -7873,7 +7888,8 @@
                 "every": 1,
                 "executionDay": 1,
                 "firstDate": "2027-01-01",
-                "lastDate": ""
+                "lastDate": "",
+                "storedRemittance": "Miete Haus"
             },
             "what": "Änderung der Terminüberweisung",
             "changeable": {

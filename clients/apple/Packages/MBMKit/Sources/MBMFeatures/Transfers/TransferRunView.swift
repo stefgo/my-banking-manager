@@ -15,6 +15,7 @@ struct TransferRunView: View {
     @State private var busy = false
     @State private var confirmAgain = false
     @State private var error: String?
+    @State private var orderRuns: Set<String> = []
 
     var body: some View {
         PageForm {
@@ -32,6 +33,7 @@ struct TransferRunView: View {
             }
         }
         .errorAlert($error)
+        .reportsOrderFailures(of: $orderRuns, in: $error)
         .task(id: id) { await follow() }
     }
 
@@ -173,7 +175,7 @@ struct TransferRunView: View {
         Section {
             if t.execution.known != .now, orderStateMatters(t), session.data.orderAccount(t.accountId)?.needsApproval == true {
                 Button("Aufträge abrufen", systemImage: "arrow.triangle.2.circlepath") {
-                    run { _ in try await session.data.fetchOrders(accountIds: [t.accountId]) }
+                    run { _ in orderRuns.formUnion(try await session.data.fetchOrders(accountIds: [t.accountId]).map(\.id)) }
                 }
                 .disabled(session.data.fetchingOrders)
             }

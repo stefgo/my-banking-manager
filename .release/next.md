@@ -125,3 +125,6 @@ Nothing inside an HTML comment is published.
   `>1.3.2026` suchte nach Beträgen über 132.026 €; jetzt weist MBM auf `datum>1.3.2026` hin. Das gilt auch
   für Formulare und den Import.
 - **CSV-Import:** MBM erkennt die Spalten „Value Date“ und „EndToEndId“ von selbst.
+- **Langer Verwendungszweck beim Ändern und erneuten Senden:** Brauchte ein Verwendungszweck mehr als vier
+  Zeilen, gingen beim Ändern eines Auftrags oder beim erneuten Überweisen Leerzeichen mitten in Wörtern an die
+  Bank, im Web-Client und in der iPhone-App. Solange du den Text nicht bearbeitest, bleibt er jetzt, wie er war.

@@ -7,6 +7,7 @@ struct OrderSections: View {
     @Environment(AppSession.self) private var session
     @Environment(Router.self) private var router
     @State private var error: String?
+    @State private var startedRuns: Set<String> = []
 
     private var accounts: [OrderAccount] { session.data.orderAccounts }
 
@@ -17,7 +18,7 @@ struct OrderSections: View {
             }
             if !accounts.isEmpty {
                 Button {
-                    Task { error = await session.perform { _ in try await session.data.fetchOrders() } }
+                    Task { error = await session.perform { _ in startedRuns.formUnion(try await session.data.fetchOrders().map(\.id)) } }
                 } label: {
                     if session.data.fetchingOrders {
                         HStack(spacing: 12) {
@@ -39,6 +40,7 @@ struct OrderSections: View {
             }
         }
         .errorAlert($error)
+        .reportsOrderFailures(of: $startedRuns, in: $error)
         if session.data.orders.isEmpty { Section { empty } }
         ForEach(groups, id: \.account) { group in
             Section(session.data.account(group.account)?.name ?? "Konto") {

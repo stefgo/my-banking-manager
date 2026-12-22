@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ConnectorOrderRules, StandingOrderChangeable } from "@mbm/shared";
 import { account, transfer, transferAccount } from "../testing/fixtures";
-import { emptyForm } from "./transfer";
+import { checkTransfer, emptyForm } from "./transfer";
 import { changeableOf, changedFields, defaultRhythm, draftOf, executionFor, formOf, rebookPayee, rebookTo, statusTone, toAccountOptions, transferToAnyone } from "./transferForm";
 import type { OrderRef } from "./ui";
 
@@ -75,6 +75,15 @@ describe("changes of an order", () => {
 
     it("lists nothing when nothing changed", () => {
         expect(changedFields(unchanged, previous)).toEqual([]);
+    });
+
+    it("leaves a long purpose alone when only the amount changes", () => {
+        // 139 characters in five lines: cut inside words, and too long once joined with spaces
+        const remittance = "Kundennummer 1234567890123 Rechnungsnummer 20261234567890 Vertragsnummer 98765432101234 Zahlungsreferenz RF18539007547034 Dezember Beitrag1";
+        const before = { ...previous, remittance };
+        const f = { ...formOf({ accountId: 2, change: { ...changeOf("standing"), previous: before } }, [orders], TODAY), amount: "60,00" };
+        expect(changedFields(f, before).map((c) => c.label)).toEqual(["Betrag"]);
+        expect(checkTransfer(f, false)["tr-purpose"]).toBeUndefined();
     });
 
     it("lists each changed field with before and after", () => {

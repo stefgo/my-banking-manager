@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BIC_PATTERN, joinRemittance, needsBic, REMITTANCE_LINE_MAX, splitRemittance, wrapRemittance } from "./sepa.js";
+import { BIC_PATTERN, joinRemittance, needsBic, REMITTANCE_LINE_MAX, remittanceText, splitRemittance, wrapRemittance } from "./sepa.js";
 
 describe("remittance lines", () => {
     it("joins lines with one space and drops empty ones", () => {
@@ -31,6 +31,24 @@ describe("remittance lines", () => {
     it("round-trips lines that are joined and split again", () => {
         const lines = ["Rechnung 2026-117", "Kundennummer 88231", "Danke", ""];
         expect(splitRemittance(joinRemittance(lines))).toEqual(["Rechnung 2026-117 Kundennummer", "88231 Danke", "", ""]);
+    });
+});
+
+describe("remittance of a stored text", () => {
+    const stored = "Kundennummer 1234567890123 Rechnungsnummer 20261234567890 Vertragsnummer 98765432101234 Zahlungsreferenz RF18539007547034 Dezember";
+
+    it("stays as it is while no line is edited, also with trimmed lines", () => {
+        const lines = splitRemittance(stored);
+        expect(joinRemittance(lines)).not.toBe(stored);
+        expect(remittanceText(lines, stored)).toBe(stored);
+        expect(remittanceText(lines.map((l) => l.trim()), stored)).toBe(stored);
+        expect(remittanceText(splitRemittance("Miete  Haus\nMai"), "Miete  Haus\nMai")).toBe("Miete  Haus Mai");
+    });
+
+    it("follows the lines once one is edited, and without a stored text", () => {
+        expect(remittanceText(["Miete", "Mai", "", ""], stored)).toBe("Miete Mai");
+        expect(remittanceText(["", "", "", ""], stored)).toBe("");
+        expect(remittanceText(["Miete", "Mai", "", ""])).toBe("Miete Mai");
     });
 });
 

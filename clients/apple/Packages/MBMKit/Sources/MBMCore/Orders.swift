@@ -145,6 +145,10 @@ package struct OrderChange: Hashable, Sendable {
     package let label: String
     package let before: String
     package let after: String
+    /** The two texts are amounts, which „Beträge ausblenden“ covers. */
+    package var isAmount: Bool { label == Self.amountLabel }
+
+    static let amountLabel = "Betrag"
 }
 
 extension TransferForm {
@@ -156,7 +160,7 @@ extension TransferForm {
         accountId = order.accountId
         take(payee: p.payeeName, iban: p.payeeIban, bic: p.payeeBic)
         amount = Money.input(p.amount)
-        remittance = Sepa.split(p.remittance)
+        take(remittance: p.remittance)
         execution = order.kind.execution
         date = p.executionDate ?? ""
         if let r = p.recurrence { recurrence = r }
@@ -177,8 +181,8 @@ extension TransferForm {
         }
         add("Empfänger", p.payeeName, payeeName.trimmed)
         add("IBAN", formatIban(p.payeeIban), formatIban(Iban.clean(payeeIban)))
-        add("Betrag", Money.format(p.amount), Money.format(cents ?? 0))
-        add("Verwendungszweck", p.remittance, Sepa.join(remittance))
+        add(OrderChange.amountLabel, Money.format(p.amount), Money.format(cents ?? 0))
+        add("Verwendungszweck", p.remittance, remittanceText)
         if let day = p.executionDate { add("Ausführung", Day.short(day), date.isEmpty ? "" : Day.short(date)) }
         if let r = p.recurrence { add("Turnus", OrderDates.text(r), OrderDates.text(recurrence)) }
         return out

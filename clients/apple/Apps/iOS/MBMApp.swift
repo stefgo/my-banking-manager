@@ -17,7 +17,7 @@ struct MBMApp: App {
                 .tint(Palette.iris)
                 .background(WindowAppearance(style: interfaceStyle))
                 // In the app switcher and while the system asks for Face ID: a cover, never the content
-                .overlay { if scenePhase != .active { PrivacyCover() } }
+                .background(PrivacyShield { PrivacyCover() })
                 .background(ActivityTracker { session.userActive() })
                 .task {
                     session.start()

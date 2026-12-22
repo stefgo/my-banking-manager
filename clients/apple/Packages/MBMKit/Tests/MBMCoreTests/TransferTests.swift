@@ -6,12 +6,12 @@ import Testing
 
 extension Transfer {
     /** An executed transfer to an invented payee. */
-    static func sample(execution: String = "now", instant: Bool = false, action: String = "create", unconfirmed: Bool = false, executionDate: String? = nil, recurrence: Recurrence? = nil) -> Transfer {
+    static func sample(execution: String = "now", instant: Bool = false, action: String = "create", unconfirmed: Bool = false, executionDate: String? = nil, recurrence: Recurrence? = nil, accountId: Int = 1, remittance: String = "Rechnung 4711", previous: OrderSnapshot? = nil) -> Transfer {
         Transfer(
-            id: 1, accountId: 1, createdByName: "Anna", mine: true, payeeName: "Erika Mustermann", payeeIban: "DE89370400440532013000", payeeBic: nil, amount: 123_456,
-            remittance: "Rechnung 4711", endToEndId: "MBM-1", instant: instant,
+            id: 1, accountId: accountId, createdByName: "Anna", mine: true, payeeName: "Erika Mustermann", payeeIban: "DE89370400440532013000", payeeBic: nil, amount: 123_456,
+            remittance: remittance, endToEndId: "MBM-1", instant: instant,
             execution: Open(text: execution), action: Open(text: action), executionDate: executionDate, rhythm: recurrence,
-            orderId: nil, bankOrderId: nil, previous: nil, status: Open(.executed), vop: nil, challenge: nil, bankMessage: nil, bankReference: nil,
+            orderId: previous == nil ? nil : 1, bankOrderId: nil, previous: previous, status: Open(.executed), vop: nil, challenge: nil, bankMessage: nil, bankReference: nil,
             unconfirmed: unconfirmed, transactionId: nil, createdAt: "2026-12-22T10:00:00Z", finishedAt: nil
         )
     }
@@ -43,6 +43,34 @@ struct TransferTests {
         #expect(much.lines.count == 4)
         #expect(Sepa.join(much.lines).split(separator: " ").count == 40)
         #expect(Sepa.problem(much.lines) != nil)
+    }
+
+    /// A long purpose is cut inside words for the four lines; unedited it goes back as it was.
+    @Test func untouchedRemittanceStays() {
+        let stored = "Kundennummer 1234567890123 Rechnungsnummer 20261234567890 Vertragsnummer 98765432101234 Zahlungsreferenz RF18539007547034 Dezember Beitrag1"
+        var form = Transfer.sample(remittance: stored).form(accounts: [])
+        #expect(Sepa.join(form.remittance) != stored)
+        #expect(form.remittanceText == stored)
+        form.tidy()
+        #expect(form.remittanceText == stored)
+        #expect(form.problems(pinRequired: false, rules: nil)[.remittance] == nil)
+        form.remittance = ["Miete", "Mai", "", ""]
+        #expect(form.remittanceText == "Miete Mai")
+    }
+
+    /// „Erneut überweisen“ from the change of an order in someone else's account: the first own account.
+    @Test func againFromAForeignChange() {
+        let old = Recurrence(unit: .month, every: 1, executionDay: 1, firstDate: "2027-01-01", lastDate: nil)
+        let before = OrderSnapshot(payeeName: "Erika Mustermann", payeeIban: "DE89370400440532013000", payeeBic: nil, amount: 1_000, remittance: "Miete", executionDate: nil, recurrence: old)
+        let sent = Transfer.sample(execution: "standing", action: "change", recurrence: old, accountId: 9, previous: before)
+        let own = TransferAccount(id: 2, name: "Girokonto", payeeVerification: true, pinRequired: false, transfer: true, instant: false, scheduled: false, standing: false, rules: nil)
+        let new = sent.form(accounts: [own], asNew: true)
+        #expect(new.change == nil)
+        #expect(new.accountId == 2)
+        #expect(new.execution == .now)
+        // „Ändern und neu senden“ stays the change of that order
+        #expect(sent.form(accounts: [own]).change != nil)
+        #expect(sent.form(accounts: [own]).accountId == 9)
     }
 
     @Test func plainCharacters() {

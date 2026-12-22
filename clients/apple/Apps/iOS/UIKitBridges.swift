@@ -82,3 +82,56 @@ struct WindowAppearance: UIViewRepresentable {
         }
     }
 }
+
+/**
+ * Covers the whole scene while it is not active. In a window of its own above all others: an overlay
+ * in SwiftUI lies below every open sheet, and the picture for the app switcher would show a transfer.
+ */
+struct PrivacyShield<Cover: View>: UIViewRepresentable {
+    @ViewBuilder let cover: () -> Cover
+
+    func makeUIView(context: Context) -> ShieldView {
+        let view = ShieldView()
+        view.isUserInteractionEnabled = false
+        view.makeCover = { UIHostingController(rootView: cover()) }
+        return view
+    }
+
+    func updateUIView(_ uiView: ShieldView, context: Context) {}
+
+    static func dismantleUIView(_ uiView: ShieldView, coordinator: ()) { uiView.uncover() }
+
+    final class ShieldView: UIView {
+        var makeCover: () -> UIViewController = { UIViewController() }
+        private var shield: UIWindow?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            let center = NotificationCenter.default
+            center.removeObserver(self)
+            guard let scene = window?.windowScene else { return uncover() }
+            // The scene's own notifications come before the system takes its picture
+            center.addObserver(self, selector: #selector(cover), name: UIScene.willDeactivateNotification, object: scene)
+            center.addObserver(self, selector: #selector(cover), name: UIScene.didEnterBackgroundNotification, object: scene)
+            center.addObserver(self, selector: #selector(uncover), name: UIScene.didActivateNotification, object: scene)
+            if scene.activationState == .foregroundActive { uncover() } else { cover() }
+        }
+
+        @objc private func cover() {
+            guard shield == nil, let window, let scene = window.windowScene else { return }
+            let new = UIWindow(windowScene: scene)
+            new.windowLevel = .alert + 1
+            new.overrideUserInterfaceStyle = window.overrideUserInterfaceStyle
+            new.rootViewController = makeCover()
+            // Shown, but never the key window: the field being typed in keeps the focus
+            new.isHidden = false
+            new.layoutIfNeeded()
+            shield = new
+        }
+
+        @objc func uncover() {
+            shield?.isHidden = true
+            shield = nil
+        }
+    }
+}

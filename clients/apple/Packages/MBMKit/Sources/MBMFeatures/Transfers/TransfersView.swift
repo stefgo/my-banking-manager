@@ -194,9 +194,7 @@ struct TransferDetailView: View {
                 if t.action.known != .delete, !t.isRunning, !session.data.transferAccounts.isEmpty {
                     Section {
                         Button("Erneut überweisen", systemImage: "paperplane") {
-                            var form = t.form(accounts: session.data.transferAccounts)
-                            // From a change, too: a new transfer
-                            form.change = nil
+                            var form = t.form(accounts: session.data.transferAccounts, asNew: true)
                             let choices = session.data.transferAccounts.first { $0.id == form.accountId }?.choices ?? []
                             if form.execution != .instant, choices.contains(.now) { form.execution = .now }
                             router.start(.new(form))

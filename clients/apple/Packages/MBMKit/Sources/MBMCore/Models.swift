@@ -153,6 +153,9 @@ public struct SyncRun: Identifiable, Hashable, Sendable {
         guard status.known == .error, error != "cancelled" else { return nil }
         return message ?? "Der Abruf ist fehlgeschlagen."
     }
+
+    /** Why the orders did not come: the run failed, or only their part of it. */
+    package var ordersFailure: String? { failure ?? (status.known == .done ? ordersMessage : nil) }
 }
 
 /** The signed-in user, and the state of this session. */
