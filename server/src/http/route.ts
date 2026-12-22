@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import type { RouteBody, RouteDef, RouteParams, RouteQuery, RouteResponse } from "@mbm/shared";
+import { routes, type RouteBody, type RouteDef, type RouteParams, type RouteQuery, type RouteResponse } from "@mbm/shared";
 import type { Config } from "../config.js";
 import type { Db } from "../db/database.js";
 import type { FieldCipher } from "../crypto/secrets.js";
@@ -22,6 +22,27 @@ import type { WebAuthn } from "../crypto/webauthn.js";
 import type { WebClient } from "./webclient.js";
 
 export const SESSION_COOKIE = "mbm_session";
+
+/** Largest body of a request (plans/gesamtanalyse-massnahmen.md, P4); also for requests without a sign-in. */
+export const BODY_LIMIT = 1024 * 1024;
+/** Largest body of the routes below: a CSV file (up to 20 MB) or a long list of choices. */
+export const LARGE_BODY_LIMIT = 25 * 1024 * 1024;
+
+/** The routes whose bodies may exceed `BODY_LIMIT`. Each needs a signed-in user. */
+export const LARGE_BODY_ROUTES: readonly RouteDef[] = [
+    // The CSV file as text
+    routes.importPreview,
+    routes.importCommit,
+    routes.detectImportFormat,
+    // The choices that differ from a preview, one per booking or pair
+    routes.applyRules,
+    routes.applyCounterLinks,
+];
+
+const largeBodyPaths = new Set(LARGE_BODY_ROUTES.map((r) => `${r.method} ${r.path}`));
+
+/** True for a request to one of `LARGE_BODY_ROUTES` (by its route, not its URL). */
+export const allowsLargeBody = (request: FastifyRequest): boolean => largeBodyPaths.has(`${request.method} ${request.routeOptions.url}`);
 
 export interface AppContext {
     config: Config;
@@ -119,6 +140,7 @@ export function handle<R extends RouteDef>(
     app.route({
         method: def.method,
         url: def.path,
+        ...(LARGE_BODY_ROUTES.includes(def) ? { bodyLimit: LARGE_BODY_LIMIT } : {}),
         handler: async (request, reply) => {
             let session: Session | null = null;
             if (def.access !== "none") {

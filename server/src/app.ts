@@ -21,7 +21,7 @@ import { NetworkPolicy } from "./http/network.js";
 import { WebAuthn } from "./crypto/webauthn.js";
 import { Reauth } from "./http/reauth.js";
 import { loadWebClient } from "./http/webclient.js";
-import { SESSION_COOKIE, sessionOf, type AppContext } from "./http/route.js";
+import { allowsLargeBody, BODY_LIMIT, SESSION_COOKIE, sessionOf, type AppContext } from "./http/route.js";
 import { registerBankRoutes } from "./routes/bank.js";
 import { registerDataRoutes } from "./routes/data.js";
 import { registerFundingRoutes } from "./routes/funding.js";
@@ -46,7 +46,8 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
     const app = Fastify({
         loggerInstance: logger,
         trustProxy: config.trustProxy,
-        bodyLimit: 25 * 1024 * 1024,
+        // Larger only for the routes in LARGE_BODY_ROUTES (CSV files, long lists of choices)
+        bodyLimit: BODY_LIMIT,
         logController: new LogController({ disableRequestLogging: true }),
     });
     const clock = opts.clock ?? systemClock;
@@ -101,7 +102,8 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
     });
 
     await app.register(cookie);
-    await app.register(websocket);
+    // Clients send only short events (ClientEvent); ws would take up to 100 MiB per message
+    await app.register(websocket, { options: { maxPayload: 64 * 1024 } });
     // Requests of other pages in a signed-in browser (same site, other origin) go no further
     registerOriginCheck(app, config.allowedOrigins);
 
@@ -125,7 +127,8 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
         }
         const status = (err as { statusCode?: number }).statusCode;
         if (status && status >= 400 && status < 500) {
-            return reply.status(status).send({ error: "invalid", message: status === 413 ? "Die Datei ist zu groß." : "Ungültige Anfrage." });
+            const message = status !== 413 ? "Ungültige Anfrage." : allowsLargeBody(request) ? "Die Datei ist zu groß." : "Die Anfrage ist zu groß.";
+            return reply.status(status).send({ error: "invalid", message });
         }
         request.log.error({ err }, "request failed");
         return reply.status(500).send({ error: "internal", message: "Auf dem Server ist ein Fehler aufgetreten." });
