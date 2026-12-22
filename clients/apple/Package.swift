@@ -29,6 +29,7 @@ let package = Package(
             ],
             plugins: [.plugin(name: "OpenAPIGenerator", package: "swift-openapi-generator")]
         ),
-        .testTarget(name: "MBMCoreTests", dependencies: ["MBMCore"]),
+        // Fixtures/parity: what the web client returns for invented inputs (npm run parity, ParityTests)
+        .testTarget(name: "MBMCoreTests", dependencies: ["MBMCore"], resources: [.copy("Fixtures")]),
     ]
 )

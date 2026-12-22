@@ -15,11 +15,11 @@ public enum Money {
         return f
     }()
 
-    /** `-123456` → `−1.234,56 €`, with a real minus sign. */
+    /** `-123456` → `−1.234,56 €`, with a real minus sign and a no-break space before the currency, as the web client. */
     public static func format(_ cents: Int, currency: String = "EUR", signed: Bool = false) -> String {
         let text = number.string(from: NSNumber(value: Double(cents.magnitude) / 100)) ?? "0,00"
         let sign = cents < 0 ? "−" : (signed && cents > 0 ? "+" : "")
-        return "\(sign)\(text) \(symbol(currency))"
+        return "\(sign)\(text)\u{00A0}\(symbol(currency))"
     }
 
     private static let whole: NumberFormatter = {
@@ -34,7 +34,7 @@ public enum Money {
     public static func short(_ cents: Int, currency: String = "EUR") -> String {
         let euros = (Double(cents.magnitude) / 100).rounded()
         let text = whole.string(from: NSNumber(value: euros)) ?? "0"
-        return "\(cents < 0 && euros > 0 ? "−" : "")\(text) \(symbol(currency))"
+        return "\(cents < 0 && euros > 0 ? "−" : "")\(text)\u{00A0}\(symbol(currency))"
     }
 
     public static func symbol(_ currency: String) -> String {
@@ -93,14 +93,14 @@ public enum Day {
         return f.string(from: d)
     }
 
-    /** Day and short month for the date tile: („01“, „Dez“) (web client: chipDate). */
+    /** Day and short month for the date tile: („01“, „Dez“), the month in its standalone form „Mär“ (web client: chipDate). */
     public static func chip(_ day: String) -> (day: String, month: String) {
         guard let d = date(day) else { return (day, "") }
         let f = DateFormatter()
         f.calendar = calendar
         f.locale = calendar.locale
         f.timeZone = calendar.timeZone
-        f.dateFormat = "MMM"
+        f.dateFormat = "LLL"
         return (String(day.dropFirst(8).prefix(2)), f.string(from: d).replacingOccurrences(of: ".", with: ""))
     }
 

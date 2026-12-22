@@ -86,3 +86,7 @@ Nothing inside an HTML comment is published.
 - **Übersicht ohne Lücken:** Eine Karte rückt in eine frühere Lücke, wenn sie dort hineinpasst. Die
   Karten stehen dadurch dichter, ihre Reihenfolge auf dem Bildschirm kann aber von der beim Anordnen
   abweichen.
+- **Gleiche Beträge und Daten in Web und iPhone-App:** Auf den Achsen der Diagramme rundet der Web-Client
+  negative Beträge jetzt wie positive (−1,50 € ist „−2 €“) und zeigt kein „−0 €“ mehr. Die iPhone-App
+  trennt Betrag und „€“ nicht mehr beim Umbruch und kürzt den Monat in der Datumskachel wie der Web-Client
+  („Mär“ statt „März“). Ein Test vergleicht beide jetzt laufend.

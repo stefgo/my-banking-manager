@@ -45,9 +45,12 @@ export function dayLabel(iso: string, today = todayIso()): string {
     return iso.slice(0, 4) === today.slice(0, 4) ? fDay.format(d) : fDayYear.format(d);
 }
 
-/** Cents as "1.234 €" (whole euros, for chart axes), in one piece. */
-export const shortEuro = (cents: number): string =>
-    (cents < 0 ? "−" : "") + new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 }).format(Math.abs(Math.round(cents / 100))) + "\u00a0€";
+/** Cents as "1.234 €" (whole euros, for chart axes), in one piece. Halves round away from zero, and what rounds to
+ *  nothing has no sign: −0,50 € is "−1 €", −0,40 € is "0 €" (as MBMCore, scripts/parity). */
+export function shortEuro(cents: number): string {
+    const euros = Math.round(Math.abs(cents) / 100);
+    return (cents < 0 && euros > 0 ? "−" : "") + new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 }).format(euros) + "\u00a0€";
+}
 
 /** An estimate: "870 €", rounded to ten euros, small ones to one. */
 export function roughly(cents: number): string {
