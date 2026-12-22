@@ -12,3 +12,4 @@ whether fixtures.ts or the diagrams need it. Example:
 - Übersicht: Kartenüberschriften leiser (Web und iOS), iOS-Karten Demnächst/Termine mit Datumskachel (Bilder uebersicht, handy-uebersicht, ios-uebersicht)
 - iOS-App: Farben wie im Web-Client (Hintergrund, Karten, Listen, Nebentexte; Bilder ios-uebersicht, ios-konten, ios-umsaetze)
 - Anmeldung: Grenzen je Adresse (20 Fehlversuche, 2 gleichzeitig, 8 insgesamt) und Hinweis, dass ohne `trustProxy` alle die Adresse des Proxys teilen (sicherheit.md „Anmelden“, operations.md Zeile ~104, konfiguration.md bei `trustProxy`; kein Bild)
+- Docker: `MBM_LISTEN` (Port nur auf 127.0.0.1) und `cap_drop: ALL` in beiden Compose-Dateien (schnellstart.md „Hinter dem Reverse Proxy“, operations.md Docker/Netz, konfiguration.md Tabelle der Umgebungsvariablen; kein Bild)

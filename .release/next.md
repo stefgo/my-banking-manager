@@ -61,6 +61,12 @@ Nothing inside an HTML comment is published.
   Web-Clients, im Dunkeln das bläuliche Schwarz statt reinem Schwarz und Grau, oben mit dem leichten Schein in
   Iris. Karten der Übersicht und Zeilen der Listen stehen als Flächen mit feinem Rand darauf.
 
+- **Port nur für den eigenen Rechner:** Läuft der Reverse Proxy auf demselben Rechner wie MBM, setzt
+  du in der `.env` `MBM_LISTEN=127.0.0.1:3040`. Dann erreicht den Port 3040 nur noch der Rechner
+  selbst, nicht mehr das ganze Netz. Ohne Eintrag bleibt es wie bisher. Außerdem laufen alle
+  Container jetzt ganz ohne Linux-Capabilities (`cap_drop: ALL`); übernimm das in deine eigene
+  `compose.yaml`, wenn du sie angepasst hast.
+
 ### Geändert
 
 - **Anmeldung: Grenzen auch je Adresse:** Wer von einer Adresse aus einen Namen nach dem anderen

@@ -12,7 +12,10 @@ services:
     image: ${MBM_IMAGE_SERVER_FULL:-mbm-server-full:local}
     restart: unless-stopped
     ports:
-      - "3040:3040"
+      # MBM_LISTEN in .env: where the port is published on the host. Default 3040: on every interface
+      # of the host. With the reverse proxy on the same host, MBM_LISTEN=127.0.0.1:3040 publishes it
+      # to the host itself only.
+      - "${MBM_LISTEN:-3040}:3040"
     environment:
       # FinTS product registration number (fints.org). The official images carry one; leave this
       # empty for them. Building yourself: register your own and put it into .env next to this
@@ -34,6 +37,9 @@ services:
       - /tmp
     security_opt:
       - no-new-privileges:true
+    # The images run as the user "node" and need no Linux capability
+    cap_drop:
+      - ALL
 
 volumes:
   mbm-data:

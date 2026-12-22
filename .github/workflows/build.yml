@@ -246,31 +246,31 @@ jobs:
                   echo "FULL_REF=$FULL_IMAGE@sha256:$full" >> "$GITHUB_ENV"
 
             # Started the way compose.yaml starts them: read-only root file system, /tmp in
-            # memory, no new privileges, the sockets in a tmpfs volume owned by uid 1000 that only
-            # these four mount, an empty data volume for the server. No download of the bank
-            # directory from bundesbank.de in a test. An image that needs more fails here, before
-            # anything is tagged. mbm-server-full runs next to them on its own port, with a data
-            # volume of its own and no socket.
+            # memory, no new privileges, no Linux capability, the sockets in a tmpfs volume owned
+            # by uid 1000 that only these four mount, an empty data volume for the server. No
+            # download of the bank directory from bundesbank.de in a test. An image that needs more
+            # fails here, before anything is tagged. mbm-server-full runs next to them on its own
+            # port, with a data volume of its own and no socket.
             - name: Start the images
               run: |
                   docker volume create mbm-smoke-sockets \
                     --opt type=tmpfs --opt device=tmpfs --opt o=uid=1000,gid=1000,mode=0770
                   docker run -d --name mbm-smoke-fints \
-                    --read-only --tmpfs /tmp --security-opt no-new-privileges:true \
+                    --read-only --tmpfs /tmp --security-opt no-new-privileges:true --cap-drop ALL \
                     -v mbm-smoke-sockets:/run/mbm "$FINTS_REF"
                   docker run -d --name mbm-smoke-eb \
-                    --read-only --tmpfs /tmp --security-opt no-new-privileges:true \
+                    --read-only --tmpfs /tmp --security-opt no-new-privileges:true --cap-drop ALL \
                     -v mbm-smoke-sockets:/run/mbm "$EB_REF"
                   docker run -d --name mbm-smoke-vw \
-                    --read-only --tmpfs /tmp --security-opt no-new-privileges:true \
+                    --read-only --tmpfs /tmp --security-opt no-new-privileges:true --cap-drop ALL \
                     -v mbm-smoke-sockets:/run/mbm "$VW_REF"
                   docker run -d --name mbm-smoke-server -p 127.0.0.1:3040:3040 \
-                    --read-only --tmpfs /tmp --security-opt no-new-privileges:true \
+                    --read-only --tmpfs /tmp --security-opt no-new-privileges:true --cap-drop ALL \
                     -e MBM_FINTS_SOCKET=/run/mbm/fints.sock -e MBM_ENABLEBANKING_SOCKET=/run/mbm/enablebanking.sock \
                     -e MBM_VWBANK_SOCKET=/run/mbm/vwbank.sock -e MBM_BANK_DIRECTORY_UPDATE=false \
                     -v /data -v mbm-smoke-sockets:/run/mbm "$SERVER_REF"
                   docker run -d --name mbm-smoke-full -p 127.0.0.1:3041:3040 \
-                    --read-only --tmpfs /tmp --security-opt no-new-privileges:true \
+                    --read-only --tmpfs /tmp --security-opt no-new-privileges:true --cap-drop ALL \
                     -e MBM_BANK_DIRECTORY_UPDATE=false -v /data "$FULL_REF"
 
             - name: Wait for all to answer

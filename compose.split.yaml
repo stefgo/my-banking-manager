@@ -21,7 +21,10 @@ services:
     image: ${MBM_IMAGE_SERVER:-mbm-server:local}
     restart: unless-stopped
     ports:
-      - "3040:3040"
+      # MBM_LISTEN in .env: where the port is published on the host. Default 3040: on every interface
+      # of the host. With the reverse proxy on the same host, MBM_LISTEN=127.0.0.1:3040 publishes it
+      # to the host itself only.
+      - "${MBM_LISTEN:-3040}:3040"
     # Behind your reverse proxy: trust its X-Forwarded-* headers (its address or network,
     # see docs/operations.md). Without it, HTTPS is not recognized and the cookie lacks "Secure".
     # environment:
@@ -38,6 +41,9 @@ services:
       - /tmp
     security_opt:
       - no-new-privileges:true
+    # The images run as the user "node" and need no Linux capability
+    cap_drop:
+      - ALL
 
   # FinTS connector. Publishes no port (it only reaches out to the banks): server and connector
   # talk over a Unix socket in a tmpfs volume that only these two containers mount. It keeps
@@ -59,6 +65,9 @@ services:
       - /tmp
     security_opt:
       - no-new-privileges:true
+    # The images run as the user "node" and need no Linux capability
+    cap_drop:
+      - ALL
 
   # Enable Banking connector (PSD2). Like the FinTS connector: no port, nothing kept, the socket in
   # the same tmpfs volume. It reaches out only to api.enablebanking.com, and only for users who set
@@ -76,6 +85,9 @@ services:
       - /tmp
     security_opt:
       - no-new-privileges:true
+    # The images run as the user "node" and need no Linux capability
+    cap_drop:
+      - ALL
 
   # VW Bank connector (online banking of the Volkswagen Bank, read only). Like the others: no port,
   # nothing kept, the socket in the same tmpfs volume. It reaches out only to the online banking of
@@ -94,6 +106,9 @@ services:
       - /tmp
     security_opt:
       - no-new-privileges:true
+    # The images run as the user "node" and need no Linux capability
+    cap_drop:
+      - ALL
 
 volumes:
   mbm-data:
