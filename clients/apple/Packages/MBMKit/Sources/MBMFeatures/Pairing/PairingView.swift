@@ -16,6 +16,7 @@ struct PairingView: View {
     @State private var found: PairingLink?
     @State private var error: String?
     @State private var busy = false
+    @State private var unencrypted = UnencryptedGuard()
 
     var body: some View {
         NavigationStack {
@@ -40,6 +41,7 @@ struct PairingView: View {
                 .ignoresSafeArea()
             }
             .errorAlert($error)
+            .asksBeforeUnencrypted($unencrypted)
         }
     }
 
@@ -86,7 +88,7 @@ struct PairingView: View {
                 .multilineTextAlignment(.center)
                 .textSelection(.enabled)
             Button {
-                Task { await pair(link) }
+                unencrypted.connect(to: link.server) { Task { await pair(link) } }
             } label: {
                 Text("Koppeln").frame(maxWidth: .infinity)
             }
@@ -138,6 +140,7 @@ struct ManualPairingView: View {
     @State private var token: String
     @State private var error: String?
     @State private var busy = false
+    @State private var unencrypted = UnencryptedGuard()
 
     /** Empty, or filled from a scanned QR code whose address is to be changed. */
     init(server: String = "", token: String = "") {
@@ -167,7 +170,7 @@ struct ManualPairingView: View {
             }
             Section {
                 Button {
-                    Task { await pair() }
+                    start()
                 } label: {
                     if busy { ProgressView() } else { Text("Koppeln") }
                 }
@@ -176,13 +179,18 @@ struct ManualPairingView: View {
         }
         .navigationTitle("Von Hand koppeln")
         .errorAlert($error)
+        .asksBeforeUnencrypted($unencrypted)
     }
 
-    private func pair() async {
+    private func start() {
         guard let url = PairingLink.origin(server) else {
             error = "Bitte eine Adresse wie https://mbm.example.de eingeben, ohne Pfad."
             return
         }
+        unencrypted.connect(to: url) { Task { await pair(url) } }
+    }
+
+    private func pair(_ url: URL) async {
         busy = true
         defer { busy = false }
         do {
@@ -201,9 +209,12 @@ struct SignInView: View {
     @State private var password = ""
     @State private var code = ""
     @State private var needsCode = false
+    /** The address the user chose to connect to, asked about if it is unencrypted. */
+    @State private var agreed: URL?
     @State private var remember = false
     @State private var error: String?
     @State private var busy = false
+    @State private var unencrypted = UnencryptedGuard()
 
     var body: some View {
         PageForm {
@@ -238,7 +249,7 @@ struct SignInView: View {
             }
             Section {
                 Button {
-                    Task { await signIn() }
+                    start()
                 } label: {
                     if busy { ProgressView() } else { Text("Anmelden") }
                 }
@@ -249,13 +260,24 @@ struct SignInView: View {
         }
         .navigationTitle("Anmelden")
         .errorAlert($error)
+        .asksBeforeUnencrypted($unencrypted)
     }
 
-    private func signIn() async {
+    private func start() {
         guard let url = PairingLink.origin(server) else {
             error = "Bitte eine Adresse wie https://mbm.example.de eingeben, ohne Pfad."
             return
         }
+        // Agreed to for the password already: not again for the code or after a typing error
+        if url == agreed { Task { await signIn(url) } } else {
+            unencrypted.connect(to: url) {
+                agreed = url
+                Task { await signIn(url) }
+            }
+        }
+    }
+
+    private func signIn(_ url: URL) async {
         busy = true
         defer { busy = false }
         do {

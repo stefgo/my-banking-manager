@@ -55,6 +55,31 @@ extension View {
     }
 }
 
+/**
+ * Runs what connects to a server at once, or, if the connection would not be encrypted (HTTP), only after the
+ * user agreed to that.
+ */
+struct UnencryptedGuard {
+    /** What waits for the user's answer. */
+    fileprivate var waiting: (() -> Void)?
+
+    mutating func connect(to server: URL, _ action: @escaping () -> Void) {
+        if PairingLink.isUnencrypted(server) { waiting = action } else { action() }
+    }
+}
+
+extension View {
+    /** Asks before an unencrypted connection; see UnencryptedGuard. */
+    func asksBeforeUnencrypted(_ guarded: Binding<UnencryptedGuard>) -> some View {
+        alert("Verbindung nicht verschlüsselt", isPresented: Binding(get: { guarded.wrappedValue.waiting != nil }, set: { if !$0 { guarded.wrappedValue.waiting = nil } }), presenting: guarded.wrappedValue.waiting) { action in
+            Button("Trotzdem verbinden", role: .destructive, action: action)
+            Button("Abbrechen", role: .cancel) {}
+        } message: { _ in
+            Text("Die Adresse beginnt mit http://. Wer im selben Netz mitliest, sieht dein Passwort, den Zugang dieses Geräts und deine Bankdaten. Besser ist eine Adresse mit https://.")
+        }
+    }
+}
+
 private struct OrderFailures: ViewModifier {
     @Environment(AppSession.self) private var session
     @Binding var runs: Set<String>

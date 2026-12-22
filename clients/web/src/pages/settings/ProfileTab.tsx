@@ -3,10 +3,11 @@ import { KeyRound, ShieldCheck, Smartphone } from "lucide-react";
 import { CLIENT_LABELS, ClientKind, MAX_WIDTHS, pairUri, routes, SETTINGS, Theme, type MaxWidth, type Me, type PasskeyAssertion } from "@mbm/shared";
 import { call } from "../../lib/api";
 import { showSecretError } from "../../lib/accessForm";
+import { isUnencrypted } from "../../lib/connection";
 import { codeProblem, fieldProps, focusFirstError, type FieldErrors } from "../../lib/fields";
 import { saveSetting, useAction, useClientSettings, useDevices, useMe } from "../../lib/queries";
 import { THEME_LABELS } from "../../lib/theme";
-import { Button, Switch } from "../../components/common";
+import { Button, Hint, Switch } from "../../components/common";
 import { CodeInput, Field } from "../../components/form";
 import { SkeletonRows } from "../../components/Skeleton";
 import { Ic } from "../../components/icons";
@@ -100,6 +101,12 @@ function MyDevicesPanel() {
             <div className="panel-head mt-[18px]">
                 <h3>Geräte-Token für die Apps (iOS, macOS)</h3>
             </div>
+            {isUnencrypted(window.location) && (
+                <Hint tone="bad">
+                    Diese Seite ist über http:// geöffnet. Ein hier gekoppeltes Gerät verbindet sich ebenso unverschlüsselt: Wer im
+                    selben Netz mitliest, sieht Zugang und Bankdaten. Öffne MBM zum Koppeln über https://.
+                </Hint>
+            )}
             {token ? (
                 <div className="form-grid">
                     <QrCode uri={pairUri(window.location.origin, token)} label="QR-Code zum Koppeln der iOS-App" />

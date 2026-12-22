@@ -145,3 +145,5 @@ Nothing inside an HTML comment is published.
 - **Fehlversuche am gesperrten Server:** Bisher hinterließen sie keine Spur. Jetzt stehen sie nach dem nächsten
   Entsperren im Aktivitätsprotokoll, mit Anzahl und Zeitraum, und sofort mit der Adresse im Server-Log. Auch ein
   falscher Wiederherstellungsschlüssel auf dem Anmeldebildschirm steht jetzt im Protokoll.
+- **Warnung bei unverschlüsselter Verbindung:** Die iOS-App fragt nach, bevor sie sich mit einer Adresse koppelt oder dort
+  anmeldet, die mit `http://` beginnt. Im Web-Client steht beim Koppeln ein Hinweis, wenn du ihn über `http://` geöffnet hast.

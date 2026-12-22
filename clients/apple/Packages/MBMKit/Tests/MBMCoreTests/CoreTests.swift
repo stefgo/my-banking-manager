@@ -72,6 +72,15 @@ struct PairingTests {
         #expect(PairingLink("mbm://pair?server=ftp%3A%2F%2Fa.invalid&token=t") == nil)
     }
 
+    @Test func knowsUnencryptedAddresses() throws {
+        for text in ["http://mbm.local:3040", "http://192.168.178.20:3040", "HTTP://mbm", "http://127.0.0.1.example.invalid"] {
+            #expect(PairingLink.isUnencrypted(try #require(PairingLink.origin(text))), "\(text)")
+        }
+        for text in ["https://mbm.example.invalid", "192.168.178.20", "http://127.0.0.1:3041", "http://localhost:3041", "http://[::1]:3041"] {
+            #expect(!PairingLink.isUnencrypted(try #require(PairingLink.origin(text))), "\(text)")
+        }
+    }
+
     @Test func typedAddress() {
         #expect(PairingLink.origin("mbm.example.invalid/")?.absoluteString == "https://mbm.example.invalid")
         #expect(PairingLink.origin("http://127.0.0.1:3040")?.absoluteString == "http://127.0.0.1:3040")

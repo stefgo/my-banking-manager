@@ -27,6 +27,16 @@ public struct PairingLink: Equatable, Sendable {
     }
 
     /**
+     * Whether everything sent to this address, password and bank data included, can be read on the way:
+     * HTTP to anything but the own machine (test server, simulator).
+     */
+    package static func isUnencrypted(_ server: URL) -> Bool {
+        guard server.scheme?.lowercased() != "https" else { return false }
+        let host = server.host()?.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        return !["localhost", "127.0.0.1", "::1"].contains(host)
+    }
+
+    /**
      * The server address as typed or scanned: `https://host[:port]` without a path. Without a scheme
      * HTTPS is meant; HTTP only where it is written out (a test server on the own machine).
      */
