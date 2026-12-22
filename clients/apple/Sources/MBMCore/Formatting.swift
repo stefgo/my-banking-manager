@@ -93,6 +93,17 @@ public enum Day {
         return f.string(from: d)
     }
 
+    /** Day and short month for the date tile: („01“, „Dez“) (web client: chipDate). */
+    public static func chip(_ day: String) -> (day: String, month: String) {
+        guard let d = date(day) else { return (day, "") }
+        let f = DateFormatter()
+        f.calendar = calendar
+        f.locale = calendar.locale
+        f.timeZone = calendar.timeZone
+        f.dateFormat = "MMM"
+        return (String(day.dropFirst(8).prefix(2)), f.string(from: d).replacingOccurrences(of: ".", with: ""))
+    }
+
     /** A day on a chart axis: „25. Okt.“ */
     public static func axis(_ date: Date) -> String {
         let f = DateFormatter()

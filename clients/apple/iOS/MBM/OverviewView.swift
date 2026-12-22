@@ -172,7 +172,10 @@ private struct CardTitle: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(text).font(.headline)
+            // Quieter than the content, so that what the card shows catches the eye
+            Text(text)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
             Spacer(minLength: 0)
             if linked {
                 Image(systemName: "chevron.right")
@@ -464,14 +467,19 @@ private struct UpcomingCard: View {
         let days = card.int("days") ?? 30
         let count = card.int("count") ?? 5
         CardLoader(key: "upcoming:\(scope.query):\(days):\(count)", load: { try await $0.upcoming(scope: scope, days: days, count: count) }) { items in
-            if items.isEmpty {
-                Text("In den nächsten \(days) Tagen steht nichts an.").foregroundStyle(.secondary)
-            }
-            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                let account = session.data.account(item.accountId)
-                BookingsLink(target: account.map { BookingsTarget(scope: .account($0.id)) }) {
-                    CardEntryRow(title: item.payeeName, detail: "\(Day.title(item.date)) · \(account?.name ?? "")") {
-                        AmountText(cents: -item.amount)
+            // The account only when the orders come from more than one (web client: UpcomingCard)
+            let several = Set(items.map(\.accountId)).count > 1
+            VStack(alignment: .leading, spacing: 10) {
+                if items.isEmpty {
+                    Text("In den nächsten \(days) Tagen steht nichts an.").foregroundStyle(.secondary)
+                }
+                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                    let account = session.data.account(item.accountId)
+                    let detail = [item.remittance, several ? account?.name ?? "" : ""].filter { !$0.isEmpty }.joined(separator: " · ")
+                    BookingsLink(target: account.map { BookingsTarget(scope: .account($0.id)) }) {
+                        CardEntryRow(date: item.date, title: item.payeeName.isEmpty ? "—" : item.payeeName, detail: detail) {
+                            AmountText(cents: -item.amount)
+                        }
                     }
                 }
             }
@@ -523,7 +531,7 @@ private struct DatesCard: View {
             }
             ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
                 BookingsLink(target: BookingsTarget(scope: entry.scope)) {
-                    CardEntryRow(title: entry.key, detail: "\(Day.short(entry.date)) · \(entry.owner)") {
+                    CardEntryRow(date: entry.date, title: entry.key, detail: entry.owner) {
                         if let value = entry.value { AmountText(cents: value, colored: false) }
                     }
                 }
@@ -533,29 +541,58 @@ private struct DatesCard: View {
 }
 
 /**
- An entry of the cards "Demnächst" and "Termine", laid out as the rows of "Kontogruppen": the title on
- its own line, below it the detail and the amount. Title and detail wrap and are never cut off.
+ An entry of the cards "Demnächst" and "Termine": the date as a tile in front, which is what these cards
+ are about (web client: OrderRow). Beside it the title on its own line, below it the detail and the
+ amount. The title wraps and is never cut off; the detail, often a long remittance, takes two lines.
  */
 private struct CardEntryRow<Trailing: View>: View {
+    let date: String
     let title: String
     let detail: String
     @ViewBuilder let trailing: () -> Trailing
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(detail)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        HStack(alignment: .center, spacing: 12) {
+            DateTile(date: date)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
-                trailing()
-                    .lineLimit(1)
-                    .fixedSize()
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                    Spacer(minLength: 8)
+                    trailing()
+                        .lineLimit(1)
+                        .fixedSize()
+                }
             }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/** Day and month of a date to come, large enough to be read at a glance (web client: .datechip). */
+private struct DateTile: View {
+    let date: String
+
+    var body: some View {
+        let chip = Day.chip(date)
+        VStack(spacing: 0) {
+            Text(chip.day)
+                .font(.title3.weight(.semibold))
+                .monospacedDigit()
+            Text(chip.month.uppercased())
+                .font(.caption2.weight(.medium))
+                .tracking(0.6)
+                .foregroundStyle(.secondary)
+        }
+        .lineLimit(1)
+        .frame(minWidth: 44, minHeight: 44)
+        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        // Read as „Morgen“ or „Do., 14. Jan.“, not as two numbers
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Day.title(date))
     }
 }

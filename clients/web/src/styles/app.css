@@ -1668,6 +1668,8 @@ body { margin: 0; }
 .card-grid { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: 4px; grid-auto-flow: row dense; gap: 0 20px; align-items: start; }
 .card-cell { position: relative; grid-column: span var(--w, 4); min-width: 0; }
 .card-cell.fixed { height: var(--h); }
+/* The head of a card is quieter than what it shows, so that its content catches the eye */
+.card-cell .panel-head h3 { font-size: var(--fs-3); color: var(--muted); }
 .card-cell.fixed > section { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
 .card-cell.fixed .card-body { flex: 1; min-height: 0; overflow: auto; }
 .card-cell.fixed .grp-rows { margin-inline: 0; }

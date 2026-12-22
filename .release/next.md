@@ -54,9 +54,14 @@ Nothing inside an HTML comment is published.
   Umsätze** nehmen Zeitraum und Filter der Karte mit; ein Tipp auf einen Filter über der Liste entfernt ihn.
   Neu als Zeitraum sind **Dieser Monat** und **Letzter Monat**. Die Karte **Kategorie im Monat** zählt
   „Ohne Kategorie“ mit, wenn es unter ihrer Kategorie einsortiert ist, wie im Web-Client.
+- **iPhone-App: Termine auf einen Blick:** In **Demnächst** und **Termine** steht das Datum als Kachel vor
+  jeder Zeile, wie im Web-Client. **Demnächst** zeigt darunter den Verwendungszweck, das Konto nur, wenn die
+  Aufträge von mehreren Konten kommen.
 
 ### Geändert
 
+- **Übersicht: leisere Überschriften:** Die Überschriften der Karten sind kleiner und grau, im Web-Client
+  wie in der iPhone-App. So hebt sich der Inhalt der Karte deutlicher davon ab.
 - **Überweisung: Schritte bleiben stehen:** Passt der Überweisungsdialog nicht ganz auf den Bildschirm,
   scrollt nur noch sein Inhalt. Die Schritte **Erfassen – Prüfen – Freigeben** und der Knopf zum Schließen
   bleiben oben sichtbar.

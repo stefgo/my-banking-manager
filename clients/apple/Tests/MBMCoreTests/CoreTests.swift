@@ -24,6 +24,8 @@ struct FormattingTests {
         #expect(Day.adding(days: 1, to: "2026-12-31") == "2027-01-01")
         #expect(Day.monthStart("2026-12-20") == "2026-12-01")
         #expect(Day.short("2026-12-20") == "20.12.2026")
+        #expect(Day.chip("2026-12-01") == ("01", "Dez"))
+        #expect(Day.chip("2027-03-14") == ("14", "März"))
         #expect(Day.axis(try #require(Day.date("2026-10-25"))) == "25. Okt.")
         #expect(Day.monthAxis(try #require(Day.date("2026-10-01"))) == "Okt. 26")
         #expect(Day.monthEnd("2026-02-10") == "2026-02-28")
