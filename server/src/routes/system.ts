@@ -128,12 +128,26 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
 
     const pendingTotp = new Map<string, PendingTotp>();
 
+    /** Forgets set-ups under way and overwrites the user keys they hold. */
+    function dropTotpSetups(which: (p: PendingTotp) => boolean): void {
+        for (const [k, p] of pendingTotp) {
+            if (!which(p)) continue;
+            p.userKey?.fill(0);
+            pendingTotp.delete(k);
+        }
+    }
+
+    /** Password or second factor set anew, or the user removed: who began with the old ones must not finish. */
+    const dropTotpSetupsOf = (userId: number) => dropTotpSetups((p) => p.userId === userId);
+
+    ctx.vault.onLock(() => dropTotpSetups(() => true));
+
     function startTotpSetup(
         user: Pick<UserRow, "id" | "name">,
         userKey: Buffer | null = null,
         { replaces = false, deviceId = null }: { replaces?: boolean; deviceId?: number | null } = {},
     ): { setupToken: string; secret: string; uri: string } {
-        for (const [k, v] of pendingTotp) if (v.expires < Date.now() || v.userId === user.id) pendingTotp.delete(k);
+        dropTotpSetups((p) => p.expires < Date.now() || p.userId === user.id);
         const setupToken = newToken();
         const secret = newTotpSecret();
         pendingTotp.set(setupToken, { userId: user.id, secret, expires: Date.now() + 10 * 60_000, userKey, replaces, deviceId });
@@ -226,6 +240,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
                     // Whoever knew the old password is out; the user signs in again with the second factor
                     for (const id of revokeUserDevices(db, user.id)) events.signOutDevice(id);
                     forgetUserKey(db, user.id);
+                    dropTotpSetupsOf(user.id);
                     // Their slots went with the new password (Vault.recover)
                     deleteUserPasskeys(db, user.id);
                     logActivity(db, { userId: user.id, userName: user.name, deviceId: null }, "password_recovered", null, "mit Wiederherstellungsschlüssel");
@@ -546,6 +561,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
             user: (db) => requireUser(db, session.userId),
             then: (db, user) => {
                 if (rewrapped) storeRewrappedKey(db, rewrapped);
+                dropTotpSetupsOf(user.id);
                 // Other sessions of the user end; this one stays
                 for (const id of revokeUserDevices(db, user.id, session.deviceId)) events.signOutDevice(id);
                 logActivity(db, actor, "password_changed");
@@ -582,6 +598,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         // The slots go first: a removed user's password and passkeys must never open the database again
         await vault.removeUser(user.id, (open) => {
             deleteUser(open, user.id);
+            dropTotpSetupsOf(user.id);
             logActivity(open, actor, "user_deleted", user.name);
         });
         events.signOutUser(params.id);
@@ -604,6 +621,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
                 for (const id of revokeUserDevices(db, user.id)) events.signOutDevice(id);
                 // Nobody else may open this user's bank logins: the key goes, the PIN is asked for again
                 forgetUserKey(db, user.id);
+                dropTotpSetupsOf(user.id);
                 deleteUserPasskeys(db, user.id);
                 logActivity(db, actor, "password_set", user.name);
             },
@@ -621,6 +639,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         await vault.removeUserPasskeys(params.id);
         // A change opens the database anew: it may have been locked while the password was checked
         req.change((c) => userCases.resetTotp(c, params.id));
+        dropTotpSetupsOf(params.id);
         return { ok: true as const };
     });
 

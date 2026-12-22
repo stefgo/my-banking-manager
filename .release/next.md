@@ -133,3 +133,6 @@ Nothing inside an HTML comment is published.
   sie nach Passwort oder Passkey. Das gilt auch für ein Geräte-Token, das du erst später koppelst.
 - **Fehlversuche je Sitzung:** Gleichzeitig abgeschickte Passwörter umgingen die Grenze von fünf Fehlversuchen.
   Jetzt prüft MBM je Sitzung nur noch eines zur selben Zeit.
+- **Zurückgesetztes Passwort:** Wer mit dem alten Passwort schon begonnen hatte, eine Authenticator-App
+  einzurichten, konnte das danach noch abschließen und sich anmelden. Eine begonnene Einrichtung endet jetzt mit
+  einem neuen Passwort, einem zurückgesetzten Authenticator und beim Sperren des Servers.

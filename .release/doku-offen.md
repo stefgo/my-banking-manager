@@ -12,3 +12,4 @@ whether fixtures.ts or the diagrams need it. Example:
 
 - iPhone-App: Tab „Überweisen“ mit Formular, Prüfung, Freigabe und Verlauf, dazu „Aufträge“ mit Details, Ändern und Löschen (Seite der iPhone-App, neue Bilder ios-ueberweisen und ios-auftraege; die übrigen ios-Bilder neu, weil die Tab-Leiste jetzt drei Tabs hat)
 - CI: „Check Apple Client“ läuft auf `xcode-27` statt `macos-26` (development.md, Tabelle der Workflows; kein Bild)
+- Sitzungen: nach einer Serversperre verlangen zu lange unbenutzte Sitzungen und spät gekoppelte Geräte-Tokens das Passwort; je Sitzung nur eine Prüfung gleichzeitig (429); begonnene TOTP-Einrichtungen enden mit neuem Passwort, Reset und Sperre (sicherheit.md „Sperren“, operations.md „Anmeldung“; kein Bild)

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { totpCode, totpStep } from "./crypto/secrets.js";
-import { confirmCode, createTestApp, nextCode, setUpSignedIn, signInCreatedUser, type TestApp } from "./testing/testApp.js";
+import { confirmCode, createTestApp, lockAndUnlock, nextCode, setUpSignedIn, signInCreatedUser, type TestApp } from "./testing/testApp.js";
 
 const PASSWORD = "sehr-geheimes-passwort";
 const NEXT = "ein-neues-langes-passwort";
@@ -216,5 +216,62 @@ describe("way back in at the sign-in screen", () => {
         const res = await post("/api/recover", { recoveryKey, name: "Anna", password: NEXT });
         expect(res.json()).toEqual({ ok: true });
         expect((await post("/api/auth/login", { name: "Anna", password: NEXT })).json()).toMatchObject({ status: "code_required" });
+    });
+});
+
+describe("a second factor being set up", () => {
+    type Setup = { setupToken: string; secret: string };
+    const confirm = async (s: Setup) => {
+        const res = await post("/api/auth/totp", { setupToken: s.setupToken, code: nextCode(s.secret) });
+        return { status: res.statusCode, error: (res.json() as { error?: string }).error };
+    };
+    const over = { status: 401, error: "setup_expired" };
+
+    /** Ben without a second factor; whoever knows his password began to set one up. */
+    async function begun() {
+        const { api, secret, recoveryKey } = await setUpSignedIn(t);
+        const { body } = await api<{ id: number }>("POST", "/api/users", { name: "Ben", password: BEN_PASSWORD, code: confirmCode(t, secret) });
+        const setup = (await post("/api/auth/login", { name: "Ben", password: BEN_PASSWORD })).json() as Setup;
+        expect(setup.setupToken).toBeTruthy();
+        return { api, secret, recoveryKey, id: body.id, setup };
+    }
+
+    it("ends when another user sets the password", async () => {
+        const { api, secret, id, setup } = await begun();
+        expect((await api("POST", `/api/users/${id}/password`, { password: NEXT, code: confirmCode(t, secret) })).status).toBe(200);
+        expect(await confirm(setup)).toEqual(over);
+        expect(activeDevices(id)).toBe(0);
+    });
+
+    it("ends when another user resets the second factor", async () => {
+        const { api, id, setup } = await begun();
+        expect((await api("POST", `/api/users/${id}/reset-totp`, { password: PASSWORD })).status).toBe(200);
+        expect(await confirm(setup)).toEqual(over);
+    });
+
+    it("ends with its user", async () => {
+        const { api, secret, id, setup } = await begun();
+        expect((await api("DELETE", `/api/users/${id}`, { code: confirmCode(t, secret) })).status).toBe(200);
+        expect(await confirm(setup)).toEqual(over);
+    });
+
+    it("ends with the recovery key, which starts one of its own", async () => {
+        const { recoveryKey, setup } = await begun();
+        const { totp } = (await post("/api/recover", { name: "Ben", password: NEXT, recoveryKey, resetTotp: true })).json() as { totp: Setup };
+        expect(await confirm(setup)).toEqual(over);
+        expect((await confirm(totp)).status).toBe(200);
+    });
+
+    it("ends when the own password changes", async () => {
+        const { api, secret, recoveryKey } = await setUpSignedIn(t);
+        const setup = (await post("/api/recover/totp", { name: "Anna", password: PASSWORD, recoveryKey })).json() as Setup;
+        expect((await api("POST", "/api/auth/password", { current: PASSWORD, next: NEXT, code: confirmCode(t, secret) })).status).toBe(200);
+        expect(await confirm(setup)).toEqual(over);
+    });
+
+    it("ends when the server locks", async () => {
+        const { secret, setup } = await begun();
+        await lockAndUnlock(t, secret);
+        expect(await confirm(setup)).toEqual(over);
     });
 });
