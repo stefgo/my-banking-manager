@@ -1,5 +1,6 @@
 import Charts
 import MBMCore
+import MBMDesign
 import SwiftUI
 
 /**

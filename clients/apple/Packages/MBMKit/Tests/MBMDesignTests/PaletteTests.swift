@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import MBMCore
+@testable import MBMDesign
 
 /** The colours of the apps are those of the web client: compared with its stylesheet. */
 @Suite("Palette")

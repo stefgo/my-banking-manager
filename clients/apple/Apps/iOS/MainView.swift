@@ -1,4 +1,5 @@
 import MBMCore
+import MBMDesign
 import SwiftUI
 
 struct MainView: View {

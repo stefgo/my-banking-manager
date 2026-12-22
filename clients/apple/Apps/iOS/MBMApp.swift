@@ -1,4 +1,5 @@
 import MBMCore
+import MBMDesign
 import SwiftUI
 
 // SwiftUI has a Transaction and another framework a Category: within the app both mean MBM's.
@@ -14,6 +15,7 @@ struct MBMApp: App {
         WindowGroup {
             RootView()
                 .environment(session)
+                .environment(\.amountsHidden, session.amountsHidden)
                 .tint(Palette.iris)
                 .background(WindowAppearance(style: interfaceStyle))
                 // In the app switcher and while the system asks for Face ID: a cover, never the content

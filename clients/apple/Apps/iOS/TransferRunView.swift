@@ -1,4 +1,5 @@
 import MBMCore
+import MBMDesign
 import SwiftUI
 
 /** A sent transfer until it is over: the check of the name, the approval, how it went. */

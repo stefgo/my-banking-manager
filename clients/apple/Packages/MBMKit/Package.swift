@@ -1,15 +1,16 @@
 // swift-tools-version: 6.2
-// MBMCore: what the iOS app and the macOS client (M6) share — API client generated from
-// contracts/server-api.yaml, sign-in with a device token, events, formatting (plans/ios-app.md).
+// What the apps share, in layers: MBMDesign (colours, symbols, small views) above MBMCore (API client
+// generated from contracts/server-api.yaml, sign-in with a device token, events, rules, formatting).
 
 import PackageDescription
 
 let package = Package(
-    name: "MBM",
+    name: "MBMKit",
     defaultLocalization: "de",
     platforms: [.iOS(.v26), .macOS(.v26)],
     products: [
-        .library(name: "MBMCore", targets: ["MBMCore"]),
+        // One product for the apps: they link all layers and import what they need
+        .library(name: "MBMKit", targets: ["MBMCore", "MBMDesign"]),
     ],
     dependencies: [
         // Build time: generates the client from the contract
@@ -29,7 +30,9 @@ let package = Package(
             ],
             plugins: [.plugin(name: "OpenAPIGenerator", package: "swift-openapi-generator")]
         ),
+        .target(name: "MBMDesign", dependencies: ["MBMCore"]),
         // Fixtures/parity: what the web client returns for invented inputs (npm run parity, ParityTests)
         .testTarget(name: "MBMCoreTests", dependencies: ["MBMCore"], resources: [.copy("Fixtures")]),
+        .testTarget(name: "MBMDesignTests", dependencies: ["MBMDesign"]),
     ]
 )

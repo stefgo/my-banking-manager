@@ -1,4 +1,5 @@
 import MBMCore
+import MBMDesign
 import SwiftUI
 
 /** One booking with everything the bank gave; opening it marks it as read, as in the web client. */

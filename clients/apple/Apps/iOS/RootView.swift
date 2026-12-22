@@ -1,4 +1,5 @@
 import MBMCore
+import MBMDesign
 import SwiftUI
 
 /** One screen per state of the session (AppSession.Phase), like the web client's own views per state. */
@@ -42,30 +43,6 @@ struct RootView: View {
         case .ready:
             EmptyView()
         }
-    }
-}
-
-/** A whole screen for one state: symbol, title, text and what to do next. */
-struct StateView<Actions: View>: View {
-    let symbol: String
-    let title: String
-    var text: String? = nil
-    @ViewBuilder var actions: Actions
-
-    var body: some View {
-        VStack(spacing: 18) {
-            Image(systemName: symbol)
-                .font(.system(size: 48, weight: .regular))
-                .foregroundStyle(Palette.iris)
-                .symbolRenderingMode(.hierarchical)
-            Text(title).font(.title2.bold()).multilineTextAlignment(.center)
-            if let text {
-                Text(text).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            }
-            actions
-        }
-        .padding(32)
-        .frame(maxWidth: 460)
     }
 }
 

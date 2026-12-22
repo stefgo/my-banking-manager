@@ -1,4 +1,5 @@
 import MBMCore
+import MBMDesign
 import SwiftUI
 
 /** A strip above the tab bar while a fetch runs or waits for the approval. */

@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		4D424D000000000000000001 /* MBMCore in Frameworks */ = {isa = PBXBuildFile; productRef = 4D424D000000000000000010 /* MBMCore */; };
+		4D424D000000000000000001 /* MBMKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4D424D000000000000000010 /* MBMKit */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -42,7 +42,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				4D424D000000000000000001 /* MBMCore in Frameworks */,
+				4D424D000000000000000001 /* MBMKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -87,7 +87,7 @@
 			);
 			name = MBM;
 			packageProductDependencies = (
-				4D424D000000000000000010 /* MBMCore */,
+				4D424D000000000000000010 /* MBMKit */,
 			);
 			productName = MBM;
 			productReference = 4D424D000000000000000002 /* MBM.app */;
@@ -315,9 +315,9 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		4D424D000000000000000010 /* MBMCore */ = {
+		4D424D000000000000000010 /* MBMKit */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = MBMCore;
+			productName = MBMKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

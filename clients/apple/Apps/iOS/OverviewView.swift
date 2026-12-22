@@ -1,4 +1,5 @@
 import MBMCore
+import MBMDesign
 import OpenAPIRuntime
 import SwiftUI
 
