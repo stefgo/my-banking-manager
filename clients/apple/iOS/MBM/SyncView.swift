@@ -34,7 +34,7 @@ struct SyncView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            PageList {
                 Section {
                     Button {
                         Task { error = await session.perform { _ in try await session.data.startSync(.all) } }
@@ -145,7 +145,7 @@ struct DeviceView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            PageList {
                 Section {
                     LabeledContent("Benutzer", value: session.userName ?? "–")
                     LabeledContent("Server", value: session.serverHost ?? "–")
@@ -246,7 +246,7 @@ private struct PasswordUnlockSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PageForm {
                 Section {
                     LabeledContent("Benutzer", value: session.userName ?? "–")
                     SecureField("Passwort", text: $password)

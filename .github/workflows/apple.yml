@@ -14,12 +14,16 @@ on:
             - "clients/apple/**"
             - "contracts/server-api.yaml"
             - "scripts/apple-test-server.ts"
+            # The apps take their colours from it (PaletteTests)
+            - "clients/web/src/styles/app.css"
             - ".github/workflows/apple.yml"
     pull_request:
         paths:
             - "clients/apple/**"
             - "contracts/server-api.yaml"
             - "scripts/apple-test-server.ts"
+            # The apps take their colours from it (PaletteTests)
+            - "clients/web/src/styles/app.css"
             - ".github/workflows/apple.yml"
     workflow_dispatch:
 

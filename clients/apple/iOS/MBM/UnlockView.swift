@@ -21,7 +21,7 @@ struct UnlockView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            PageForm {
                 Section {
                     StateView(
                         symbol: kind == .server ? "lock.shield" : "lock",

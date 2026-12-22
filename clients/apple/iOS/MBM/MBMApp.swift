@@ -60,7 +60,7 @@ struct MBMApp: App {
 private struct PrivacyCover: View {
     var body: some View {
         ZStack {
-            Rectangle().fill(.background)
+            Rectangle().fill(Palette.bg)
             Image(systemName: "lock.fill")
                 .font(.system(size: 44))
                 .foregroundStyle(Palette.iris)

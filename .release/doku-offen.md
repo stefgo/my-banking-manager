@@ -10,3 +10,4 @@ whether fixtures.ts or the diagrams need it. Example:
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
 - Übersicht: Kartenüberschriften leiser (Web und iOS), iOS-Karten Demnächst/Termine mit Datumskachel (Bilder uebersicht, handy-uebersicht, ios-uebersicht)
+- iOS-App: Farben wie im Web-Client (Hintergrund, Karten, Listen, Nebentexte; Bilder ios-uebersicht, ios-konten, ios-umsaetze)

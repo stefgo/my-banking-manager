@@ -14,7 +14,7 @@ struct AccountsView: View {
     #endif
 
     var body: some View {
-        List {
+        PageList {
             ForEach(session.data.accountSections(), id: \.treeKey) { section in
                 Section {
                     ForEach(section.accounts, id: \.treeKey) { AccountRow(account: $0) }

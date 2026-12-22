@@ -24,6 +24,7 @@ struct OverviewView: View {
             }
             .padding()
         }
+        .pageBackground()
         .navigationTitle("Übersicht")
         .bookingDestinations()
         .refreshable { await session.data.refresh() }
@@ -140,7 +141,9 @@ private struct CardView: View {
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        // A card as in the web client (.panel): --surface with a fine border of --line-soft
+        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Palette.lineSoft) }
     }
 
     /** What the card stands for; nil without accounts, and for all groups, whose rows lead on. */
@@ -595,8 +598,8 @@ private struct DateTile: View {
         .lineLimit(1)
         .padding(.horizontal, 4)
         .frame(width: size, height: size)
-        // Just set off from the card, as in the web client (--surface-2 on --surface)
-        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        // Just set off from the card, as in the web client
+        .background(Palette.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         // Read as „Morgen“ or „Do., 14. Jan.“, not as two numbers
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Day.title(date))

@@ -57,6 +57,9 @@ Nothing inside an HTML comment is published.
 - **iPhone-App: Termine auf einen Blick:** In **Demnächst** und **Termine** steht das Datum als Kachel vor
   jeder Zeile, wie im Web-Client. **Demnächst** zeigt darunter den Verwendungszweck, das Konto nur, wenn die
   Aufträge von mehreren Konten kommen.
+- **iPhone-App: Farben wie im Web-Client:** Hintergrund, Karten, Listen und Nebentexte tragen die Farben des
+  Web-Clients, im Dunkeln das bläuliche Schwarz statt reinem Schwarz und Grau, oben mit dem leichten Schein in
+  Iris. Karten der Übersicht und Zeilen der Listen stehen als Flächen mit feinem Rand darauf.
 
 ### Geändert
 
