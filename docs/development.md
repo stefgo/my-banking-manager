@@ -10,7 +10,7 @@
 | `connectors/enablebanking` | Enable-Banking-Konnektor (PSD2, nur lesend), siehe „Enable Banking lokal“ |
 | `connectors/vwbank` | VW-Bank-Konnektor (Online-Banking der Volkswagen Bank, nur lesend), siehe „VW Bank lokal“ |
 | `clients/web` | React 19, Vite, TanStack Router/Query/Virtual, Tailwind 4 (nur Utilities), Radix, cmdk, Recharts, React Hook Form |
-| `clients/apple` | Swift-Paket `MBMCore` (API-Client aus dem Vertrag, Sitzung, Schlüsselbund, Ereignisse) und die iOS-App in `Apps/iOS/` (SwiftUI), siehe „Apps für iOS“ |
+| `clients/apple` | Swift-Paket `Packages/MBMKit` in vier Schichten (API-Client aus dem Vertrag, Kern, Gestaltung, Ansichten) und die iOS-App in `Apps/iOS/` als dünne Hülle, siehe „Apps für iOS“ |
 
 ## VS Code
 
@@ -323,11 +323,17 @@ Eine neue Route ist damit: Schema und Eintrag in `api.ts`, Handler im Server, Au
 
 ## Apps für iOS
 
-`clients/apple` enthält das Swift-Paket `Packages/MBMKit` mit dem Kern `MBMCore`, den später auch eine macOS-App nutzt, und
-der iOS-App in `Apps/iOS/` (Xcode-Projekt mit synchronisiertem Ordner). Den API-Client erzeugt
-`swift-openapi-generator` beim Bauen aus `contracts/server-api.yaml`; welche Routen er enthält, steht in
-`Packages/MBMKit/Sources/MBMAPI/openapi-generator-config.yaml`. Eine neue Route für die App: `operationId` dort
-eintragen und `MBMService` ergänzen.
+`clients/apple` enthält das Swift-Paket `Packages/MBMKit` und die iOS-App in `Apps/iOS/` (Xcode-Projekt mit
+synchronisiertem Ordner). Fast alles liegt im Paket, in vier Schichten: `MBMFeatures` (Ansichten) über
+`MBMDesign` (Farben, Symbole, Bausteine) über `MBMCore` (Modelle, Regeln, Sitzung, `Router`) über `MBMAPI`.
+Die App ist nur die Hülle mit Einstieg, Tabs, Kamera und Brücken zu UIKit. Für ein eigenes iPad-Layout und
+eine Mac-App gibt es die Ordner `Apps/iOS/iPad/` und `Apps/macOS/`, noch ohne Code.
+
+`MBMAPI` ist der API-Client, den `swift-openapi-generator` beim Bauen aus `contracts/server-api.yaml` erzeugt.
+Welche Routen er enthält, steht in `Packages/MBMKit/Sources/MBMAPI/openapi-generator-config.yaml`. Nur
+`MBMCore` kennt ihn und übersetzt seine Antworten in eigene Modelle; `LayerTests` prüft das. Die Schritte für
+eine neue Route und alle Regeln der Schichten stehen in der
+[README](https://github.com/stefgo/my-banking-manager/blob/main/clients/apple/README.md#neue-route-in-der-app).
 
 - **Anmeldung:** Die App schickt ein Geräte-Token als `Authorization: Bearer`, ohne `Origin`. Gekoppelt
   wird über `mbm://pair?server=…&token=…` (`shared/src/pairing.ts`), das der Web-Client als QR-Code
@@ -366,8 +372,8 @@ Image unabhängig davon. Drei Dinge halten beide zusammen.
 **Nachsichtig lesen.** `scripts/contracts.ts` schreibt Antworten ohne `additionalProperties: false`, sonst
 lehnt der erzeugte Swift-Client jedes unbekannte Feld ab. String-Enums in Antworten stehen offen als
 `anyOf` aus dem Enum und `string`. Swift macht daraus eine Struktur mit dem bekannten Wert (`value1`)
-und dem Text (`value2`); MBMCore bindet sie über das Protokoll `OpenEnum` an (`known`, `text`). Ein Wert,
-den die App noch nicht kennt, kommt so als Text an: ein unbekanntes Symbol als Kreis, eine unbekannte
+und dem Text (`value2`). `OpenEnum` bindet sie an, und in den Modellen von MBMCore steht dafür `Open<…>`
+(`known`, `text`). Ein Wert, den die App noch nicht kennt, kommt so als Text an: ein unbekanntes Symbol als Kreis, eine unbekannte
 Kartenart fällt aus der Übersicht. `null` in einem `anyOf` versteht der Generator nicht, er ließe die
 Eigenschaft weg. Ein Enum, das `null` sein darf, steht deshalb offen ohne `null` und ist nicht Pflicht;
 `null` liest Swift dann als fehlend. Anfragen bleiben, wie sie sind, der Server prüft sie mit Zod.

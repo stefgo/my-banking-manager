@@ -1,9 +1,35 @@
-# Apps für iOS (und später macOS)
+# Apps für iOS
 
-- `Packages/MBMKit`: das Swift-Paket mit `MBMCore`, dem gemeinsamen Kern. Er enthält den API-Client, der beim Bauen aus
-  `contracts/server-api.yaml` entsteht (`swift-openapi-generator`), dazu Anmeldung mit Geräte-Token,
-  Schlüsselbund, Ereignisse und Formatierung.
-- `Apps/iOS/`: die App für iPhone und iPad (SwiftUI, ab iOS 26.1). Plan und Umfang stehen in `plans/ios-app.md`.
+Fast der ganze Code liegt im Swift-Paket `Packages/MBMKit`. Die App darüber ist nur eine dünne Hülle.
+
+```
+MBM.xcodeproj           ein Ziel „MBM“ für iPhone und iPad (SwiftUI, ab iOS 26.1)
+Apps/iOS/               Einstieg, Kamera, Brücken zu UIKit, Debug-Variablen
+  iPhone/               Tabs; vorerst auch auf dem iPad
+  iPad/                 Platz für ein eigenes Layout, noch ohne Code
+Apps/macOS/             Platz für die Mac-App, noch ohne Code und ohne Ziel
+Packages/MBMKit/        das Paket mit vier Schichten
+```
+
+| Schicht | Inhalt | kennt |
+| --- | --- | --- |
+| `MBMFeatures` | die Ansichten, ein Ordner je Bereich | `MBMDesign`, `MBMCore` |
+| `MBMDesign` | Farben, Symbole, Beträge, Kacheln, Listen | `MBMCore` |
+| `MBMCore` | Modelle, Regeln, Sitzung, Schlüsselbund, Ereignisse, `Router` | `MBMAPI` |
+| `MBMAPI` | der API-Client, beim Bauen aus `contracts/server-api.yaml` erzeugt | – |
+
+Regeln dazu:
+
+1. `MBMCore` importiert kein SwiftUI, UIKit oder AppKit.
+2. Nur `MBMCore` importiert `MBMAPI`. Ansichten sehen nur eigene Modelle (`Models.swift`).
+3. Ansichten melden dem `Router`, was gewählt wurde. Die Hülle macht daraus Tabs und Stapel, später Spalten
+   oder Fenster. Nur Blätter mit eigenen Schritten (Koppeln, Überweisen) führen ihren Stapel selbst.
+4. Was es nur auf einer Plattform gibt, reicht die Hülle herein, etwa die Kamera. Unterschiede in einzelnen
+   Modifiern stehen gesammelt in `MBMFeatures/Platform.swift`.
+5. `public` ist nur, was die Apps brauchen. Zwischen den Schichten gilt `package`.
+
+`LayerTests` prüft die Importe und die Fundstelle der Plattformabfragen. `swift test` läuft auf dem Mac und
+übersetzt dabei alle Schichten; die Ansichten müssen also ohne UIKit auskommen.
 
 Die App speichert keine Bankdaten. Im Schlüsselbund liegen nur Server-Adresse, Geräte-Token und Benutzername,
 geschützt mit Face ID. Alles andere hält sie im Arbeitsspeicher.
@@ -124,14 +150,18 @@ Die Tests laufen nie gegen eine echte Installation oder eine echte Bank. In der 
 
 ## Neue Route in der App
 
-Trage die `operationId` aus `shared/src/api.ts` in `Packages/MBMKit/Sources/MBMAPI/openapi-generator-config.yaml` ein und
-ergänze `MBMService`. Nach Änderungen an Schemas läuft wie immer `npm run contracts`.
+1. Trage die `operationId` aus `shared/src/api.ts` in
+   `Packages/MBMKit/Sources/MBMAPI/openapi-generator-config.yaml` ein.
+2. Lege das Modell in `MBMCore/Models.swift` (oder beim Thema) an und übersetze die Antwort in `Answers.swift`.
+3. Ergänze den Aufruf in `MBMService`. Er gibt das eigene Modell zurück, nie den erzeugten Typ.
+
+Nach Änderungen an Schemas läuft wie immer `npm run contracts`.
 
 Ändert sich, was die App aufruft oder liest, steigt `APP_API.level` in `shared/src/appApi.ts` und mit ihm
 `AppAPI.level` in `Packages/MBMKit/Sources/MBMCore/AppAPI.swift`; bricht die Änderung ältere Apps, steigt auch
 `APP_API.min`. `npm run contracts:compat` vergleicht mit dem letzten Release und sagt, was fehlt
 (`docs/development.md`, „Apps und Server passen zusammen“).
 
-Enums in Antworten sind offen: Ein generierter Typ hat dann `value1` und `value2` statt Fällen. Binde ihn
-mit `extension …: OpenEnum {}` in `Models.swift` an und frage `known` (bekannter Wert oder `nil`) oder
-`text` ab.
+Enums in Antworten sind offen: Ein erzeugter Typ hat dann `value1` und `value2` statt Fällen. Binde ihn
+in `MBMAPI/OpenEnum.swift` an. Im Modell steht dafür `Open<…>` mit einem eigenen Enum; frage dort `known`
+(bekannter Wert oder `nil`) oder `text` ab.

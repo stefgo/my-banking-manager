@@ -32,7 +32,8 @@ Maßgeblich für das Design ist der Web-Client selbst. Antworten an den Nutzer a
 `shared` (Zod-Schemas, Routenliste `src/api.ts`, Ereignisse, CSV, Symbole), `server` (Fastify 5,
 better-sqlite3-multiple-ciphers, Umzug, Pino), `clients/web` (React 19, Vite, TanStack, Radix,
 Tailwind 4 nur Utilities, Design-CSS in `src/styles/app.css`), `clients/apple` (Swift-Paket
-`MBMCore` mit API-Client aus `contracts/server-api.yaml`, iOS-App in `Apps/iOS/`, `clients/apple/README.md`),
+`Packages/MBMKit` in Schichten: `MBMAPI` erzeugt aus `contracts/server-api.yaml`, `MBMCore` ohne SwiftUI,
+`MBMDesign`, `MBMFeatures`; iOS-App in `Apps/iOS/` nur als Hülle; Regeln in `clients/apple/README.md`),
 `contracts` (erzeugte OpenAPI-Datei). Details: `docs/development.md`.
 
 ## Befehle
