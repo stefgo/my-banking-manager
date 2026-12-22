@@ -11,3 +11,4 @@ whether fixtures.ts or the diagrams need it. Example:
 -->
 
 - iPhone-App: Tab „Überweisen“ mit Formular, Prüfung, Freigabe und Verlauf, dazu „Aufträge“ mit Details, Ändern und Löschen (Seite der iPhone-App, neue Bilder ios-ueberweisen und ios-auftraege; die übrigen ios-Bilder neu, weil die Tab-Leiste jetzt drei Tabs hat)
+- CI: „Check Apple Client“ läuft auf `xcode-27` statt `macos-26` (development.md, Tabelle der Workflows; kein Bild)
