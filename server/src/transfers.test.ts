@@ -442,7 +442,7 @@ describe("transfers", () => {
         await waitFor(body.id, (x) => x.status === "awaiting_tan");
         const conn = (await api<{ id: number }[]>("GET", "/api/bank-connections")).body[0]!.id;
         expect(await api<{ error: string }>("POST", "/api/lock")).toMatchObject({ status: 409, body: { error: "transfer_running" } });
-        expect(await api<{ error: string }>("DELETE", `/api/bank-connections/${conn}?accounts=delete`)).toMatchObject({ status: 409, body: { error: "transfer_running" } });
+        expect(await api<{ error: string }>("DELETE", `/api/bank-connections/${conn}?accounts=delete`, { password: "sehr-geheimes-passwort" })).toMatchObject({ status: 409, body: { error: "transfer_running" } });
         release = true;
         expect((await waitFor(body.id, (x) => x.finishedAt !== null)).status).toBe("executed");
         expect((await api("POST", "/api/lock")).status).toBe(200);

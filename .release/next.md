@@ -114,6 +114,8 @@ Nothing inside an HTML comment is published.
   negative Beträge jetzt wie positive (−1,50 € ist „−2 €“) und zeigt kein „−0 €“ mehr. Die iPhone-App
   trennt Betrag und „€“ nicht mehr beim Umbruch und kürzt den Monat in der Datumskachel wie der Web-Client
   („Mär“ statt „März“). Ein Test vergleicht beide jetzt laufend.
+- **Löschen nur mit Passwort:** Wer ein Offline-Konto löscht oder einen Bankzugang entfernt, bestätigt das jetzt mit
+  Passwort oder Passkey. Ein offener Browser reicht dafür nicht mehr.
 
 ### Behoben
 

@@ -93,7 +93,11 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     handle(app, ctx, routes.updateAccount, ({ change, params, body }) => change((c) => accountCases.updateAccount(c, params.id, body)));
 
-    handle(app, ctx, routes.deleteAccount, ({ change, params }) => {
+    handle(app, ctx, routes.deleteAccount, async (req) => {
+        const { change, params, body } = req;
+        // What cannot be deleted anyway asks for no password
+        accounts.requireDeletableAccount(req.db, params.id);
+        await ctx.reauth.passwordOrPasskey(req, body);
         change((c) => accountCases.deleteAccount(c, params.id));
         return OK;
     });

@@ -323,12 +323,27 @@ describe("taking over accounts", () => {
         expect(fc.received.filter((r) => r.route === "accounts")).toHaveLength(asked);
     });
 
+    it("removes the access only with the own password, and not once a fetch runs", async () => {
+        const url = `/api/bank-connections/${await connectionWithLogin()}?accounts=keep`;
+        const left = async () => (await api<unknown[]>("GET", "/api/bank-connections")).body.length;
+        expect((await api("DELETE", url)).status).toBe(400);
+        expect(await api("DELETE", url, { password: "falsch-falsch-falsch" })).toMatchObject({ status: 401, body: { error: "wrong_password" } });
+        expect(await left()).toBe(1);
+        // The fetch starts while the password is checked
+        const active = vi.spyOn(t.ctx.sync, "active").mockReturnValueOnce(false).mockReturnValue(true);
+        expect(await api("DELETE", url, { password: "sehr-geheimes-passwort" })).toMatchObject({ status: 409, body: { error: "sync_running" } });
+        active.mockRestore();
+        expect(await left()).toBe(1);
+        expect((await api("DELETE", url, { password: "sehr-geheimes-passwort" })).status).toBe(200);
+        expect(await left()).toBe(0);
+    });
+
     it("keeps accounts as offline accounts when the access goes", async () => {
         const id = await connectionWithLogin();
         fc.on("accounts", () => ({ status: "done", data: { accounts: [giro] }, state: "S" }));
         await api("POST", `/api/bank-connections/${id}/login/accounts`);
         const { body } = await api<{ created: number[] }>("POST", `/api/bank-connections/${id}/accounts`, { accounts: [{ externalId: giro.externalId }] });
-        expect((await api("DELETE", `/api/bank-connections/${id}?accounts=keep`)).status).toBe(200);
+        expect((await api("DELETE", `/api/bank-connections/${id}?accounts=keep`, { password: "sehr-geheimes-passwort" })).status).toBe(200);
         const accounts = await api<{ id: number; kind: string; connectionId: null }[]>("GET", "/api/accounts");
         expect(accounts.body.find((a) => a.id === body.created[0])).toMatchObject({ kind: "giro", connectionId: null });
         expect((await api<unknown[]>("GET", "/api/bank-connections")).body).toEqual([]);

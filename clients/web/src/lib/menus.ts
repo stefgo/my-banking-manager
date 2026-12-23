@@ -5,7 +5,7 @@
 import { Archive, ArchiveRestore, ArrowDown, ArrowLeftRight, ArrowUp, CheckCheck, CircleDot, Coins, Copy, FileUp, FolderPlus, Link2, MoveRight, NotebookPen, Palette, Pencil, Plus, Route, Scale, Send, Trash2, Ungroup, Wand2 } from "lucide-react";
 import { isClosed, isOffline, routes, type Account, type AccountGroup } from "@mbm/shared";
 import { call } from "./api";
-import type { useAction } from "./queries";
+import { invalidate, type useAction } from "./queries";
 import { plural } from "./format";
 import { openImport } from "./importNav";
 import { createGroupAndRename } from "./treeCreate";
@@ -78,7 +78,7 @@ export function accountMenu(a: Account, action: Action, openStyle: () => void, o
                       label: "Konto löschen",
                       icon: Trash2,
                       danger: true,
-                      run: () => confirmDeleteAccount(a, action),
+                      run: () => confirmDeleteAccount(a),
                   },
               ]
             : [
@@ -102,13 +102,18 @@ export function confirmReopenAccount(a: Account, action: Action) {
 }
 
 /** Asks before deleting an offline account with all its bookings. */
-export function confirmDeleteAccount(a: Account, action: Action) {
-    ui.confirm({
+export function confirmDeleteAccount(a: Account) {
+    ui.confirmSecret({
+        secret: "password",
         title: `„${a.name}“ löschen?`,
         text: `Das Offline-Konto und ${a.transactionCount === 1 ? "seine Buchung wird" : `seine ${plural(a.transactionCount, "Buchung", "Buchungen")} werden`} gelöscht. Das lässt sich nicht rückgängig machen.`,
         confirm: "Konto löschen",
         danger: true,
-        onConfirm: () => action.succeeds(() => call(routes.deleteAccount, { params: { id: a.id } }), { topics: ["accounts", "transactions", "categories"], ok: "Konto gelöscht" }),
+        run: (proof) => call(routes.deleteAccount, { params: { id: a.id }, body: proof }),
+        onDone: () => {
+            invalidate("accounts", "transactions", "categories");
+            ui.toast("Konto gelöscht");
+        },
     });
 }
 

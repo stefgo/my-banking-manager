@@ -244,7 +244,7 @@ describe("web access", () => {
     it("deletes the access with its login and site", async () => {
         const id = await access();
         await takeOverAll(id);
-        expect((await api("DELETE", `/api/bank-connections/${id}?accounts=keep`)).status).toBe(200);
+        expect((await api("DELETE", `/api/bank-connections/${id}?accounts=keep`, { password: "sehr-geheimes-passwort" })).status).toBe(200);
         const db = t.vault.database;
         expect(db.prepare("SELECT (SELECT count(*) FROM web_connections) AS site, (SELECT count(*) FROM bank_logins) AS logins, (SELECT count(*) FROM accounts WHERE connection_id IS NULL) AS offline").get()).toEqual({ site: 0, logins: 0, offline: 2 });
     });

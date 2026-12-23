@@ -334,9 +334,15 @@ export function reopenAccount(db: Db, id: number): Account {
     return getAccount(db, id);
 }
 
-export function deleteAccount(db: Db, id: number): AccountRow {
+/** An account that may be deleted on its own; throws for a missing one and for an account of a bank access. */
+export function requireDeletableAccount(db: Db, id: number): AccountRow {
     const row = requireAccount(db, id);
     if (row.connection_id !== null) throw conflict("Bankkonten verschwinden mit ihrem Bankzugang.", "not_offline");
+    return row;
+}
+
+export function deleteAccount(db: Db, id: number): AccountRow {
+    const row = requireDeletableAccount(db, id);
     releaseRuleRefs(db, { accounts: [id] });
     // Counter bookings in other accounts lose their partner; their category stays as it is
     db.prepare("DELETE FROM accounts WHERE id = ?").run(id);

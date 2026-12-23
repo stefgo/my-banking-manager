@@ -94,7 +94,7 @@ describe("the action", () => {
         const cat = await addCategory("Bargeld");
         const only = await addRule(cashRule());
         const more = await addRule(cashRule({ name: "Mit Kategorie", categoryId: cat }));
-        expect((await api("DELETE", `/api/accounts/${cash}`)).status).toBe(200);
+        expect((await api("DELETE", `/api/accounts/${cash}`, { password: "sehr-geheimes-passwort" })).status).toBe(200);
         const rules = (await api<Rule[]>("GET", "/api/rules")).body;
         expect(rules.find((r) => r.id === only.id)).toMatchObject({ create: null, active: false });
         expect(rules.find((r) => r.id === more.id)).toMatchObject({ create: null, active: true, categoryId: cat });

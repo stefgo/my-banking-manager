@@ -466,13 +466,15 @@ describe("ids of deleted rows", () => {
             { url: "/api/account-groups", body: { parentId: null, name: "Reise" } },
             { url: "/api/categories", body: { parentId: null, name: "Reise" } },
         ];
+        // Only the account asks for it; the others ignore it
+        const proof = { password: "sehr-geheimes-passwort" };
         for (const { url, body } of cases) {
             const first = await api<{ id: number }>("POST", url, body);
             expect(first.status, url).toBe(200);
-            expect((await api("DELETE", `${url}/${first.body.id}`)).status, url).toBe(200);
+            expect((await api("DELETE", `${url}/${first.body.id}`, proof)).status, url).toBe(200);
             const second = await api<{ id: number }>("POST", url, body);
             expect(second.body.id, url).toBe(first.body.id + 1);
-            expect((await api("DELETE", `${url}/${first.body.id}`)).status, url).toBe(404);
+            expect((await api("DELETE", `${url}/${first.body.id}`, proof)).status, url).toBe(404);
         }
     });
 });
