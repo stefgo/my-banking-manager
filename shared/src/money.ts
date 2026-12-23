@@ -15,9 +15,13 @@ export function formatSignedCents(cents: number): string {
 /** The decimal separator of an amount; "auto" tells it from the form of the number. */
 export type DecimalSeparator = "auto" | "," | ".";
 
+/** Whole euros: digits alone, or in groups of three behind one and the same separator. */
+const WHOLE = /^(\d*|\d{1,3}([.,'])\d{3}(\2\d{3})*)$/;
+
 /**
  * Reads an amount as people and banks write it: "1.234,56", "-12,3", "12.30", "1,234.56",
- * "−5 €", "(12,00)". Returns cents, or null when the text is no amount.
+ * "−5 €", "(12,00)". Returns cents, or null when the text is no amount, also where separators do
+ * not group thousands ("1.3.2026" is a date).
  */
 export function parseAmount(input: string, decimal: DecimalSeparator = "auto"): number | null {
     let s = input.trim().replace(/[\s\u00a0€]|EUR/gi, "").replace(/[−–]/g, "-");
@@ -61,8 +65,9 @@ export function parseAmount(input: string, decimal: DecimalSeparator = "auto"): 
         intPart = s.slice(0, at);
         fracPart = s.slice(at + 1);
     }
+    if (!WHOLE.test(intPart)) return null;
     intPart = intPart.replace(/[.,']/g, "");
-    if (!/^\d*$/.test(intPart) || !/^\d*$/.test(fracPart) || fracPart.length > 2) return null;
+    if (!/^\d*$/.test(fracPart) || fracPart.length > 2) return null;
     if (!intPart && !fracPart) return null;
     const cents = Number(intPart || "0") * 100 + Number(fracPart.padEnd(2, "0") || "0");
     if (!Number.isSafeInteger(cents)) return null;

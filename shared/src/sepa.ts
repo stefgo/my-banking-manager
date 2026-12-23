@@ -88,6 +88,19 @@ export function splitRemittance(text: string): string[] {
 }
 
 /**
+ * The text a transfer carries when the form started with `stored`: that very text while its lines are
+ * as `splitRemittance` made them, since joining them would put a space into every word cut at the end
+ * of a line. Without `stored`, or once a line was edited, the joined lines.
+ */
+export function remittanceText(lines: readonly string[], stored?: string): string {
+    if (stored === undefined) return joinRemittance(lines);
+    const start = splitRemittance(stored);
+    const untouched = lines.length === start.length && lines.every((l, i) => l.trim() === start[i]!.trim());
+    // A line break is no SEPA character; anything else stays as the bank has it
+    return untouched ? stored.replace(/[\r\n\t]+/g, " ").trim() : joinRemittance(lines);
+}
+
+/**
  * SEPA countries outside the EEA (EPC list of SEPA countries). Transfers there may need the
  * payee's BIC; within the EEA the IBAN is enough.
  */

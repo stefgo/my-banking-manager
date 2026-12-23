@@ -1,22 +1,30 @@
 // Runs the pure functions of the web client that MBMCore repeats in Swift on invented inputs and writes
-// what they return to clients/apple/Tests/MBMCoreTests/Fixtures/parity/<topic>.json. ParityTests.swift
+// what they return to clients/apple/Packages/MBMKit/Tests/MBMCoreTests/Fixtures/parity/<topic>.json. ParityTests.swift
 // gives MBMCore the same inputs and expects the same results. With --check it only compares and fails
 // when a file is out of date (CI), so a change on the web side shows up in the Swift tests.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { addDaysIso, groupIban, type Account, type AccountGroup, type ForecastResponse } from "@mbm/shared";
+import {
+    addDaysIso, centsToInput, completeAmountInput, groupIban, ibanProblem, isBankingDay, joinRemittance, needsBic, orderDateRange, parseAmount, recurrenceLabel, sepaCharsMessage,
+    splitRemittance, standingOrderDates, toBankingDay, wrapRemittance, type Account, type AccountGroup, type ConnectorRecurrence, type ForecastResponse,
+} from "@mbm/shared";
 import { dateText, fmt, fmtSigned, monthYearShort, shortDate, shortEuro } from "../../clients/web/src/lib/format";
 import { comingDates } from "../../clients/web/src/lib/info";
-import { chipDate } from "../../clients/web/src/lib/orders";
+import { chipDate, orderRhythm, orderWrites } from "../../clients/web/src/lib/orders";
 import { groupSeries, periodOf } from "../../clients/web/src/lib/seriesGroups";
+import {
+    checkTransfer, dateWithBankingDay, dayOptions, earliestFirstRun, emptyForm, EXECUTION_LABEL, executedTitle, executionChoicesOf, executionText, ibanAsTyped, kindLabel, nextRuns, rhythmOptions,
+    rhythmText, STATUS_LABEL, VOP_VIEW, needsSecondConfirm, type TransferForm,
+} from "../../clients/web/src/lib/transfer";
+import { changeableOf, changedFields, defaultRhythm, formOf } from "../../clients/web/src/lib/transferForm";
 import { accountsInScope, groupRows, groupSubtree, hasBalance, scopeName, sumBalance, type GroupCardConfig } from "../../clients/web/src/lib/tree";
 import { forecastFlags } from "../../clients/web/src/pages/overview/forecast";
 import { periodBounds, type Period } from "../../clients/web/src/pages/overview/period";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const target = path.join(root, "clients/apple/Tests/MBMCoreTests/Fixtures/parity");
+const target = path.join(root, "clients/apple/Packages/MBMKit/Tests/MBMCoreTests/Fixtures/parity");
 
 // ---------- Amounts ----------
 
@@ -185,9 +193,171 @@ const tree = {
     })),
 };
 
+// ---------- Transfers ----------
+
+/** The invented bank account of the standard's own example, and what can be wrong with an IBAN. */
+const IBANS = [
+    "DE89370400440532013000", "de89 3704 0044 0532 0130 00", "DE88370400440532013000", "DE8937040044053201300", "DE893704004405320130001", "", "D", "12", "XX12", "DE", "DEAB",
+    "CH9300762011623852957", "GB29NWBK60161331926819", "AT611904300234573201", "FR1420041010050500013M02606", "FR142004101", "NO9386011117947", "ch93-0076.2011",
+];
+const TEXTS = [
+    "", "Miete Dezember", "Größe & Söhne, Straße 5 (50%)", "Zeile mit Tab\tund „Anführung“", "Euro € und €", "Rechnung 4711/2026: Dachrinne, Regenrohr und Schneefanggitter am Haupthaus erneuert",
+    "Donaudampfschifffahrtsgesellschaftskapitänspatent verlängert", "a b  c\nd\r\n\n e", "x".repeat(150), "Wort ".repeat(40), "é ñ",
+];
+const LINES = [["", "", "", ""], ["Miete", "", " Dezember ", ""], ["x".repeat(35), "y".repeat(35), "z".repeat(35), "w".repeat(35)], ["x".repeat(36), "", "", ""], ["a", "", "", "€"]];
+const AMOUNTS = [
+    "", "1", "1,1", "1,10", "1.234", "1.234,56", "1,234.56", "12.3", "12.30", "12.345", "1.234.567", "1.3.2026", "12.34,5", "1.234'567,00", "1234.567,00", "-5", "−5 €", "5-", "(12,00)", "+3", "abc", "1,234", "1,2,3", "0", "0,00", ",5", ".5", "5,", ",", "1'000,00",
+    " 42 EUR ", "12,345", "999999999,99", "1000000000,00", "99999999999999999", "--5", "1 000,5", "()",
+];
+const RULES = {
+    standing: { minDays: 2, maxDays: 400, months: [1, 2, 3, 6, 12], monthDays: [...Array.from({ length: 30 }, (_, i) => i + 1), 97, 99], weeks: [1, 2], weekDays: [1, 5] },
+    monthsOnly: { minDays: 0, maxDays: 9999, months: [3], monthDays: [15], weeks: [], weekDays: [] },
+};
+const ORDER_TODAYS = ["2026-01-30", "2026-04-01", "2026-12-22", "2028-02-28"];
+const rhythm = (unit: "month" | "week", every: number, executionDay: number, firstDate: string, lastDate: string | null = null): ConnectorRecurrence => ({ unit, every, executionDay, firstDate, lastDate });
+const RHYTHMS = [
+    rhythm("month", 1, 1, "2026-01-01"),
+    rhythm("month", 1, 30, "2025-11-30"),
+    rhythm("month", 1, 99, "2026-01-31"),
+    rhythm("month", 2, 98, "2026-01-15"),
+    rhythm("month", 3, 97, "2025-10-01", "2026-12-31"),
+    rhythm("month", 12, 29, "2024-02-29"),
+    rhythm("month", 5, 15, "2027-01-15"),
+    rhythm("week", 1, 5, "2026-01-02"),
+    rhythm("week", 2, 1, "2026-03-25", "2026-06-01"),
+    rhythm("week", 3, 7, "2025-12-31"),
+];
+/** Every day of two turns of the year, the days around Easter 2026 to 2028, and May Day. */
+const BANKING = [
+    ...Array.from({ length: 14 }, (_, i) => addDaysIso("2026-12-22", i)), ...Array.from({ length: 7 }, (_, i) => addDaysIso("2026-04-02", i)),
+    ...Array.from({ length: 7 }, (_, i) => addDaysIso("2027-03-25", i)), ...Array.from({ length: 6 }, (_, i) => addDaysIso("2028-04-13", i)), "2026-05-01", "2028-02-29",
+];
+
+const FORM: TransferForm = { ...emptyForm("1"), payeeName: "Erika Mustermann", payeeIban: "DE89 3704 0044 0532 0130 00", amount: "12,50" };
+const FORMS: Partial<TransferForm>[] = [
+    {},
+    { accountId: "", payeeName: " ", payeeIban: "", amount: "" },
+    { payeeName: "x".repeat(71) }, { payeeName: "Müller „Bau“" }, { payeeIban: "DE88370400440532013000" },
+    { payeeIban: "CH93 0076 2011 6238 5295 7", payeeBic: "ubswchzh80a" }, { payeeIban: "CH93 0076 2011 6238 5295 7", payeeBic: "1234" }, { payeeBic: "1234" },
+    { amount: "0" }, { amount: "-5" }, { amount: "1000000000,00" }, { amount: "999999999,99" },
+    ...LINES.map((remittance) => ({ remittance })), { remittance: ["x".repeat(35), "y".repeat(35), "z".repeat(35), "w".repeat(33)] },
+    { kind: "rebook", toAccountId: "2" }, { kind: "rebook", toAccountId: "2", payeeIban: "DE88370400440532013000", payeeName: "" },
+    { execution: "date", date: "" }, { execution: "date", date: "2026-12-22" }, { execution: "date", date: "2026-12-23" }, { execution: "date", date: "2026-12-24" }, { execution: "date", date: "2028-12-24" },
+    { execution: "standing" }, { execution: "standing", firstDate: "2027-01-01" }, { execution: "standing", firstDate: "2027-01-02" }, { execution: "standing", firstDate: "2026-12-01" },
+    { execution: "standing", firstDate: "2027-01-01", every: 5 }, { execution: "standing", firstDate: "2027-01-31", executionDay: 31 }, { execution: "standing", firstDate: "2027-01-01", lastDate: "2026-12-30" },
+    { execution: "standing", firstDate: "2027-01-01", lastDate: "2027-01-01" }, { execution: "standing", unit: "week", every: 2, executionDay: 5, firstDate: "2027-01-01" },
+    { execution: "standing", unit: "week", every: 2, executionDay: 5, firstDate: "2027-01-02" },
+];
+const formRules = { scheduled: { minDays: 2, maxDays: 360 }, scheduledChange: null, standing: RULES.standing, standingChange: null };
+/** Changing an order: its own rules, the first run it keeps, and what differs. */
+const ALL_PARTS = { payeeAccount: true, payeeName: true, amount: true, remittance: true, firstDate: true, unit: false, every: true, executionDay: true, lastDate: true };
+const changeRules = { ...formRules, scheduledChange: { minDays: 5, maxDays: 90 }, standingChange: { ...RULES.standing, minDays: 4, changeable: { ...ALL_PARTS, payeeAccount: false } } };
+const PAYMENT = { bankOrderId: "S-1", payeeName: "Erika Mustermann", payeeIban: "DE89370400440532013000", payeeBic: null, amount: 1_250, remittance: "Miete Haus" };
+const ORDERS_BEFORE = {
+    standing: { ...PAYMENT, executionDate: null, recurrence: rhythm("month", 1, 1, "2024-01-01") },
+    ultimo: { ...PAYMENT, executionDate: null, recurrence: rhythm("month", 4, 98, "2024-01-30", "2027-12-30") },
+    scheduled: { ...PAYMENT, executionDate: "2027-01-15", recurrence: null },
+};
+const CHANGED: { order: keyof typeof ORDERS_BEFORE; over: Partial<TransferForm> }[] = [
+    ...(["standing", "ultimo", "scheduled"] as const).map((order) => ({ order, over: {} })),
+    { order: "standing", over: { amount: "13", payeeName: "Erika Musterfrau", remittance: ["Miete", "Garage", "", ""] } }, { order: "standing", over: { payeeIban: "CH93 0076 2011 6238 5295 7", amount: "" } },
+    { order: "standing", over: { executionDay: 15 } }, { order: "standing", over: { firstDate: "2026-12-24" } }, { order: "standing", over: { firstDate: "2027-01-01" } }, { order: "standing", over: { firstDate: "2027-01-02" } },
+    { order: "standing", over: { lastDate: "2026-12-22" } }, { order: "standing", over: { every: 3, lastDate: "2027-12-01", remittance: ["", "", "", ""] } }, { order: "ultimo", over: { every: 1, executionDay: 99 } },
+    { order: "scheduled", over: { date: "2026-12-25" } }, { order: "scheduled", over: { date: "2026-12-28" } }, { order: "scheduled", over: { date: "2027-04-01" } }, { order: "scheduled", over: { date: "" } },
+];
+/** What the bank says of an order, and what the login may do. */
+const WRITES = [{}, { bankOrderId: null }, { bankOrderId: "" }, { nextDate: null }, { canChange: false }, { canDelete: false }, { canChange: null, canDelete: null }].flatMap((over) =>
+    (["standing", "scheduled"] as const).flatMap((kind) =>
+        [null, { changeScheduled: true, deleteScheduled: false, changeStanding: false, deleteStanding: true }, { changeScheduled: true, deleteScheduled: true, changeStanding: true, deleteStanding: true }].map((account) => ({
+            kind, account, bankOrderId: "S-1" as string | null, nextDate: "2027-01-01" as string | null, canChange: true as boolean | null, canDelete: true as boolean | null, ...over,
+        })),
+    ),
+);
+const ACCOUNTS_ALLOW = [
+    { transfer: true, instant: true, scheduled: true, standing: true, orderRules: formRules },
+    { transfer: true, instant: false, scheduled: true, standing: true, orderRules: null },
+    { transfer: false, instant: true, scheduled: false, standing: true, orderRules: formRules },
+    { transfer: false, instant: false, scheduled: false, standing: false, orderRules: formRules },
+    { transfer: true, instant: false, scheduled: true, standing: true, orderRules: { ...formRules, standing: null } },
+];
+const EXECUTIONS = (["now", "date", "standing"] as const).flatMap((execution) => (execution === "now" ? [false, true] : [false]).map((instant) => ({ execution, instant })));
+
+const transfer = {
+    ibans: IBANS.map((iban) => ({ iban, problem: ibanProblem(iban), typed: ibanAsTyped(iban, iban.length).value, needsBic: needsBic(iban) })),
+    texts: TEXTS.map((text) => ({ text, message: sepaCharsMessage(text), wrap: wrapRemittance(text), split: splitRemittance(text) })),
+    lines: LINES.map((lines) => ({ lines, joined: joinRemittance(lines) })),
+    amounts: AMOUNTS.map((text) => ({ text, cents: parseAmount(text), completed: completeAmountInput(text) })),
+    inputs: CENTS.map((cents) => ({ cents, text: centsToInput(cents) })),
+    bankingDays: BANKING.map((day) => ({ day, banking: isBankingDay(day), next: toBankingDay(day), text: dateWithBankingDay(day) })),
+    rhythms: RHYTHMS.map((r) => ({
+        recurrence: r,
+        label: recurrenceLabel(r),
+        text: rhythmText(r),
+        runs: ORDER_TODAYS.map((today) => ({ today, year: standingOrderDates(r, today, addDaysIso(today, 366)), next: nextRuns(r, 3, today) })),
+    })),
+    rules: Object.values(RULES).map((rules) => ({
+        rules,
+        rhythms: rhythmOptions(rules),
+        monthDays: dayOptions("month", rules),
+        weekDays: dayOptions("week", rules),
+        starts: ORDER_TODAYS.map((today) => ({
+            today,
+            ...orderDateRange(rules, today),
+            first: earliestFirstRun(rules, { unit: "month", executionDay: 15 }, today),
+            ultimo: earliestFirstRun(rules, { unit: "month", executionDay: 99 }, today),
+            friday: earliestFirstRun(rules, { unit: "week", executionDay: 5 }, today),
+            fresh: defaultRhythm({ orderRules: { ...formRules, standing: rules } } as unknown as Parameters<typeof defaultRhythm>[0], today),
+        })),
+    })),
+    today: "2026-12-22",
+    formRules,
+    forms: FORMS.flatMap((over) => [false, true].map((pinRequired) => ({ over, pinRequired }))).map(({ over, pinRequired }) => {
+        const form = { ...FORM, ...over };
+        const problems = checkTransfer(form, pinRequired, formRules, "2026-12-22");
+        return { form, pinRequired, problems: Object.fromEntries(Object.entries(problems).filter(([, v]) => v !== undefined)) };
+    }),
+    changeRules,
+    changes: CHANGED.map(({ order, over }) => {
+        const previous = ORDERS_BEFORE[order];
+        const kind = previous.recurrence ? ("standing" as const) : ("scheduled" as const);
+        const change = { kind, orderId: 1, previous, nextDate: null };
+        const account = { id: 1, orderRules: changeRules } as unknown as Parameters<typeof changeableOf>[1];
+        const form = { ...formOf({ accountId: 1, change }, [account!]), ...over };
+        const problems = checkTransfer(form, false, changeRules, "2026-12-22", { change: true, firstDateFixed: !!previous.recurrence && form.firstDate === previous.recurrence.firstDate });
+        return {
+            kind, previous, form,
+            what: kindLabel({ execution: form.execution, action: "change", instant: false }),
+            changeable: changeableOf(change, account),
+            problems: Object.fromEntries(Object.entries(problems).filter(([, v]) => v !== undefined)),
+            changed: changedFields(form, previous),
+            rhythms: rhythmOptions(changeRules.standingChange, { unit: form.unit, every: form.every }),
+            days: dayOptions(form.unit, changeRules.standingChange, form.executionDay),
+        };
+    }),
+    writes: WRITES.map((c) => ({ ...c, may: orderWrites(c as unknown as Parameters<typeof orderWrites>[0], (c.account ?? undefined) as Parameters<typeof orderWrites>[1]) })),
+    orderRhythms: [
+        ...RHYTHMS.map((recurrence) => ({ recurrence, executionDate: null, text: orderRhythm({ kind: "standing", ...recurrence } as Parameters<typeof orderRhythm>[0]) })),
+        { recurrence: null, executionDate: "2027-01-15", text: orderRhythm({ kind: "scheduled", executionDate: "2027-01-15" } as Parameters<typeof orderRhythm>[0]) },
+    ],
+    choices: ACCOUNTS_ALLOW.map((account) => ({ account, choices: executionChoicesOf(account) })),
+    choiceLabels: EXECUTION_LABEL,
+    statusLabels: STATUS_LABEL,
+    vop: Object.entries(VOP_VIEW).map(([result, view]) => ({ result, title: view?.title ?? null, second: needsSecondConfirm(result as keyof typeof VOP_VIEW) })),
+    names: EXECUTIONS.flatMap((e) =>
+        (["create", "change", "delete"] as const).flatMap((action) =>
+            [false, true].map((unconfirmed) => ({
+                ...e, action, unconfirmed,
+                kind: kindLabel({ ...e, action }),
+                executed: executedTitle({ ...e, action, unconfirmed }),
+                when: executionText({ ...e, executionDate: "2026-12-26", recurrence: RHYTHMS[0]! }),
+            })),
+        ),
+    ),
+};
+
 // ---------- Write or check ----------
 
-const files: Record<string, unknown> = { money, days, series, periods, forecast, tree };
+const files: Record<string, unknown> = { money, days, series, periods, forecast, tree, transfer };
 const check = process.argv.includes("--check");
 const stale: string[] = [];
 if (!check) mkdirSync(target, { recursive: true });

@@ -2002,6 +2002,489 @@ components:
         - edits
         - original
         - deletedAt
+    Transfer:
+      type: object
+      properties:
+        id:
+          type: integer
+          exclusiveMinimum: 0
+          maximum: 9007199254740991
+        accountId:
+          type: integer
+          exclusiveMinimum: 0
+          maximum: 9007199254740991
+        createdByName:
+          type: string
+          description: Who started it; stays when the user is deleted
+        mine:
+          type: boolean
+        payeeName:
+          type: string
+        payeeIban:
+          type: string
+        payeeBic:
+          type:
+            - string
+            - "null"
+        amount:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+        remittance:
+          type: string
+        endToEndId:
+          type: string
+        instant:
+          type: boolean
+        execution:
+          anyOf:
+            - type: string
+              enum:
+                - now
+                - date
+                - standing
+            - type: string
+        action:
+          anyOf:
+            - type: string
+              enum:
+                - create
+                - change
+                - delete
+            - type: string
+        executionDate:
+          type:
+            - string
+            - "null"
+        recurrence:
+          type:
+            - object
+            - "null"
+          properties:
+            firstDate:
+              type: string
+            unit:
+              anyOf:
+                - type: string
+                  enum:
+                    - month
+                    - week
+                - type: string
+            every:
+              type: integer
+              minimum: 1
+              maximum: 99
+            executionDay:
+              type: integer
+              minimum: 1
+              maximum: 99
+            lastDate:
+              type:
+                - string
+                - "null"
+          required:
+            - firstDate
+            - unit
+            - every
+            - executionDay
+            - lastDate
+        orderId:
+          type:
+            - integer
+            - "null"
+          exclusiveMinimum: 0
+          maximum: 9007199254740991
+        bankOrderId:
+          type:
+            - string
+            - "null"
+        previous:
+          type:
+            - object
+            - "null"
+          properties:
+            bankOrderId:
+              type: string
+            payeeName:
+              type: string
+            payeeIban:
+              type: string
+            payeeBic:
+              type:
+                - string
+                - "null"
+            amount:
+              type: integer
+              minimum: -9007199254740991
+              maximum: 9007199254740991
+            remittance:
+              type: string
+            executionDate:
+              type:
+                - string
+                - "null"
+            recurrence:
+              type:
+                - object
+                - "null"
+              properties:
+                firstDate:
+                  type: string
+                unit:
+                  anyOf:
+                    - type: string
+                      enum:
+                        - month
+                        - week
+                    - type: string
+                every:
+                  type: integer
+                  minimum: 1
+                  maximum: 99
+                executionDay:
+                  type: integer
+                  minimum: 1
+                  maximum: 99
+                lastDate:
+                  type:
+                    - string
+                    - "null"
+              required:
+                - firstDate
+                - unit
+                - every
+                - executionDay
+                - lastDate
+          required:
+            - bankOrderId
+            - payeeName
+            - payeeIban
+            - payeeBic
+            - amount
+            - remittance
+            - executionDate
+            - recurrence
+        status:
+          anyOf:
+            - type: string
+              enum:
+                - submitting
+                - awaiting_vop_confirm
+                - awaiting_tan
+                - executed
+                - rejected
+                - failed
+                - cancelled
+                - unknown
+            - type: string
+        vop:
+          type:
+            - object
+            - "null"
+          properties:
+            result:
+              anyOf:
+                - type: string
+                  enum:
+                    - match
+                    - close_match
+                    - no_match
+                    - not_applicable
+                    - pending
+                    - none
+                - type: string
+            payeeName:
+              type:
+                - string
+                - "null"
+            reason:
+              type:
+                - string
+                - "null"
+            explanation:
+              type: string
+            structured:
+              type: boolean
+          required:
+            - result
+            - payeeName
+            - reason
+            - explanation
+            - structured
+        challenge:
+          type:
+            - object
+            - "null"
+          properties:
+            decoupled:
+              type: boolean
+            text:
+              type: string
+            medium:
+              type: string
+            validUntil:
+              type: string
+            methodName:
+              type: string
+          required:
+            - decoupled
+            - text
+            - medium
+            - validUntil
+            - methodName
+        bankMessage:
+          type:
+            - string
+            - "null"
+        bankReference:
+          type:
+            - string
+            - "null"
+        unconfirmed:
+          type: boolean
+        transactionId:
+          type:
+            - integer
+            - "null"
+          exclusiveMinimum: 0
+          maximum: 9007199254740991
+        createdAt:
+          type: string
+          description: ISO 8601 date and time
+        finishedAt:
+          type:
+            - string
+            - "null"
+          description: ISO 8601 date and time
+      required:
+        - id
+        - accountId
+        - createdByName
+        - mine
+        - payeeName
+        - payeeIban
+        - payeeBic
+        - amount
+        - remittance
+        - endToEndId
+        - instant
+        - execution
+        - action
+        - executionDate
+        - recurrence
+        - orderId
+        - bankOrderId
+        - previous
+        - status
+        - vop
+        - challenge
+        - bankMessage
+        - bankReference
+        - unconfirmed
+        - transactionId
+        - createdAt
+        - finishedAt
+    TransferAccount:
+      type: object
+      properties:
+        id:
+          type: integer
+          exclusiveMinimum: 0
+          maximum: 9007199254740991
+        name:
+          type: string
+        iban:
+          type:
+            - string
+            - "null"
+        connectionName:
+          type: string
+        instant:
+          type: boolean
+        payeeVerification:
+          type: boolean
+        pinRequired:
+          type: boolean
+        transfer:
+          type: boolean
+        scheduled:
+          type: boolean
+        standing:
+          type: boolean
+        orderRules:
+          type:
+            - object
+            - "null"
+          properties:
+            scheduled:
+              type:
+                - object
+                - "null"
+              properties:
+                minDays:
+                  type: integer
+                  minimum: 0
+                  maximum: 9007199254740991
+                maxDays:
+                  type: integer
+                  minimum: 0
+                  maximum: 9007199254740991
+              required:
+                - minDays
+                - maxDays
+            scheduledChange:
+              type:
+                - object
+                - "null"
+              properties:
+                minDays:
+                  type: integer
+                  minimum: 0
+                  maximum: 9007199254740991
+                maxDays:
+                  type: integer
+                  minimum: 0
+                  maximum: 9007199254740991
+              required:
+                - minDays
+                - maxDays
+            standing:
+              type:
+                - object
+                - "null"
+              properties:
+                minDays:
+                  type: integer
+                  minimum: 0
+                  maximum: 9007199254740991
+                maxDays:
+                  type: integer
+                  minimum: 0
+                  maximum: 9007199254740991
+                months:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                monthDays:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                weeks:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                weekDays:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+              required:
+                - minDays
+                - maxDays
+                - months
+                - monthDays
+                - weeks
+                - weekDays
+            standingChange:
+              type:
+                - object
+                - "null"
+              properties:
+                minDays:
+                  type: integer
+                  minimum: 0
+                  maximum: 9007199254740991
+                maxDays:
+                  type: integer
+                  minimum: 0
+                  maximum: 9007199254740991
+                months:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                monthDays:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                weeks:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                weekDays:
+                  type: array
+                  items:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                changeable:
+                  type: object
+                  properties:
+                    payeeAccount:
+                      type: boolean
+                    payeeName:
+                      type: boolean
+                    amount:
+                      type: boolean
+                    remittance:
+                      type: boolean
+                    firstDate:
+                      type: boolean
+                    unit:
+                      type: boolean
+                    every:
+                      type: boolean
+                    executionDay:
+                      type: boolean
+                    lastDate:
+                      type: boolean
+                  required:
+                    - payeeAccount
+                    - payeeName
+                    - amount
+                    - remittance
+                    - firstDate
+                    - unit
+                    - every
+                    - executionDay
+                    - lastDate
+              required:
+                - minDays
+                - maxDays
+                - months
+                - monthDays
+                - weeks
+                - weekDays
+                - changeable
+          required:
+            - scheduled
+            - scheduledChange
+            - standing
+            - standingChange
+      required:
+        - id
+        - name
+        - iban
+        - connectionName
+        - instant
+        - payeeVerification
+        - pinRequired
+        - transfer
+        - scheduled
+        - standing
+        - orderRules
 paths:
   /api/status:
     get:
@@ -3485,6 +3968,49 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /api/auth/pair:
+    post:
+      operationId: pair
+      summary: Exchange a pairing code for a device token
+      tags:
+        - Auth
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  description: The pairing code the web client shows
+              required:
+                - code
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: "#/components/schemas/Me"
+                  token:
+                    type: string
+                    description: The device token, only here
+                required:
+                  - user
+                  - token
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/auth/logout:
     post:
       operationId: logout
@@ -4353,9 +4879,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /api/pairing:
     post:
-      operationId: createDevice
-      summary: Create a device token (macOS client); confirmed with the signed-in user's TOTP code or a passkey
+      operationId: startPairing
+      summary: "Start pairing an app: a code for the QR code, for five minutes and one use. The device exists once an app uses it. Confirmed with the signed-in user's TOTP code or a passkey"
       tags:
         - Users
       security:
@@ -4373,6 +4900,7 @@ paths:
                       type: string
                       minLength: 1
                       maxLength: 80
+                      description: Name of the new device
                     code:
                       type: string
                       pattern: ^\d{6}$
@@ -4386,6 +4914,7 @@ paths:
                       type: string
                       minLength: 1
                       maxLength: 80
+                      description: Name of the new device
                     passkey:
                       type: object
                       properties:
@@ -4450,50 +4979,17 @@ paths:
               schema:
                 type: object
                 properties:
-                  device:
-                    type: object
-                    properties:
-                      id:
-                        type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      userId:
-                        type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      name:
-                        type: string
-                      kind:
-                        anyOf:
-                          - type: string
-                            enum:
-                              - web
-                              - device
-                          - type: string
-                      createdAt:
-                        type: string
-                        description: ISO 8601 date and time
-                      lastSeenAt:
-                        type:
-                          - string
-                          - "null"
-                        description: ISO 8601 date and time
-                      current:
-                        type: boolean
-                    required:
-                      - id
-                      - userId
-                      - name
-                      - kind
-                      - createdAt
-                      - lastSeenAt
-                      - current
-                  token:
+                  code:
                     type: string
-                    description: Shown once
+                    description: Shown once, as a QR code; works once
+                  validSeconds:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                    description: How long the code works
                 required:
-                  - device
-                  - token
+                  - code
+                  - validSeconds
         default:
           description: Error
           content:
@@ -19944,206 +20440,7 @@ paths:
               schema:
                 type: array
                 items:
-                  type: object
-                  properties:
-                    id:
-                      type: integer
-                      exclusiveMinimum: 0
-                      maximum: 9007199254740991
-                    name:
-                      type: string
-                    iban:
-                      type:
-                        - string
-                        - "null"
-                    connectionName:
-                      type: string
-                    instant:
-                      type: boolean
-                    payeeVerification:
-                      type: boolean
-                    pinRequired:
-                      type: boolean
-                    transfer:
-                      type: boolean
-                    scheduled:
-                      type: boolean
-                    standing:
-                      type: boolean
-                    orderRules:
-                      type:
-                        - object
-                        - "null"
-                      properties:
-                        scheduled:
-                          type:
-                            - object
-                            - "null"
-                          properties:
-                            minDays:
-                              type: integer
-                              minimum: 0
-                              maximum: 9007199254740991
-                            maxDays:
-                              type: integer
-                              minimum: 0
-                              maximum: 9007199254740991
-                          required:
-                            - minDays
-                            - maxDays
-                        scheduledChange:
-                          type:
-                            - object
-                            - "null"
-                          properties:
-                            minDays:
-                              type: integer
-                              minimum: 0
-                              maximum: 9007199254740991
-                            maxDays:
-                              type: integer
-                              minimum: 0
-                              maximum: 9007199254740991
-                          required:
-                            - minDays
-                            - maxDays
-                        standing:
-                          type:
-                            - object
-                            - "null"
-                          properties:
-                            minDays:
-                              type: integer
-                              minimum: 0
-                              maximum: 9007199254740991
-                            maxDays:
-                              type: integer
-                              minimum: 0
-                              maximum: 9007199254740991
-                            months:
-                              type: array
-                              items:
-                                type: integer
-                                minimum: -9007199254740991
-                                maximum: 9007199254740991
-                            monthDays:
-                              type: array
-                              items:
-                                type: integer
-                                minimum: -9007199254740991
-                                maximum: 9007199254740991
-                            weeks:
-                              type: array
-                              items:
-                                type: integer
-                                minimum: -9007199254740991
-                                maximum: 9007199254740991
-                            weekDays:
-                              type: array
-                              items:
-                                type: integer
-                                minimum: -9007199254740991
-                                maximum: 9007199254740991
-                          required:
-                            - minDays
-                            - maxDays
-                            - months
-                            - monthDays
-                            - weeks
-                            - weekDays
-                        standingChange:
-                          type:
-                            - object
-                            - "null"
-                          properties:
-                            minDays:
-                              type: integer
-                              minimum: 0
-                              maximum: 9007199254740991
-                            maxDays:
-                              type: integer
-                              minimum: 0
-                              maximum: 9007199254740991
-                            months:
-                              type: array
-                              items:
-                                type: integer
-                                minimum: -9007199254740991
-                                maximum: 9007199254740991
-                            monthDays:
-                              type: array
-                              items:
-                                type: integer
-                                minimum: -9007199254740991
-                                maximum: 9007199254740991
-                            weeks:
-                              type: array
-                              items:
-                                type: integer
-                                minimum: -9007199254740991
-                                maximum: 9007199254740991
-                            weekDays:
-                              type: array
-                              items:
-                                type: integer
-                                minimum: -9007199254740991
-                                maximum: 9007199254740991
-                            changeable:
-                              type: object
-                              properties:
-                                payeeAccount:
-                                  type: boolean
-                                payeeName:
-                                  type: boolean
-                                amount:
-                                  type: boolean
-                                remittance:
-                                  type: boolean
-                                firstDate:
-                                  type: boolean
-                                unit:
-                                  type: boolean
-                                every:
-                                  type: boolean
-                                executionDay:
-                                  type: boolean
-                                lastDate:
-                                  type: boolean
-                              required:
-                                - payeeAccount
-                                - payeeName
-                                - amount
-                                - remittance
-                                - firstDate
-                                - unit
-                                - every
-                                - executionDay
-                                - lastDate
-                          required:
-                            - minDays
-                            - maxDays
-                            - months
-                            - monthDays
-                            - weeks
-                            - weekDays
-                            - changeable
-                      required:
-                        - scheduled
-                        - scheduledChange
-                        - standing
-                        - standingChange
-                  required:
-                    - id
-                    - name
-                    - iban
-                    - connectionName
-                    - instant
-                    - payeeVerification
-                    - pinRequired
-                    - transfer
-                    - scheduled
-                    - standing
-                    - orderRules
+                  $ref: "#/components/schemas/TransferAccount"
         default:
           description: Error
           content:
@@ -20264,287 +20561,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  id:
-                    type: integer
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  accountId:
-                    type: integer
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  createdByName:
-                    type: string
-                    description: Who started it; stays when the user is deleted
-                  mine:
-                    type: boolean
-                  payeeName:
-                    type: string
-                  payeeIban:
-                    type: string
-                  payeeBic:
-                    type:
-                      - string
-                      - "null"
-                  amount:
-                    type: integer
-                    minimum: -9007199254740991
-                    maximum: 9007199254740991
-                  remittance:
-                    type: string
-                  endToEndId:
-                    type: string
-                  instant:
-                    type: boolean
-                  execution:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - now
-                          - date
-                          - standing
-                      - type: string
-                  action:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - create
-                          - change
-                          - delete
-                      - type: string
-                  executionDate:
-                    type:
-                      - string
-                      - "null"
-                  recurrence:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      firstDate:
-                        type: string
-                      unit:
-                        anyOf:
-                          - type: string
-                            enum:
-                              - month
-                              - week
-                          - type: string
-                      every:
-                        type: integer
-                        minimum: 1
-                        maximum: 99
-                      executionDay:
-                        type: integer
-                        minimum: 1
-                        maximum: 99
-                      lastDate:
-                        type:
-                          - string
-                          - "null"
-                    required:
-                      - firstDate
-                      - unit
-                      - every
-                      - executionDay
-                      - lastDate
-                  orderId:
-                    type:
-                      - integer
-                      - "null"
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  bankOrderId:
-                    type:
-                      - string
-                      - "null"
-                  previous:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      bankOrderId:
-                        type: string
-                      payeeName:
-                        type: string
-                      payeeIban:
-                        type: string
-                      payeeBic:
-                        type:
-                          - string
-                          - "null"
-                      amount:
-                        type: integer
-                        minimum: -9007199254740991
-                        maximum: 9007199254740991
-                      remittance:
-                        type: string
-                      executionDate:
-                        type:
-                          - string
-                          - "null"
-                      recurrence:
-                        type:
-                          - object
-                          - "null"
-                        properties:
-                          firstDate:
-                            type: string
-                          unit:
-                            anyOf:
-                              - type: string
-                                enum:
-                                  - month
-                                  - week
-                              - type: string
-                          every:
-                            type: integer
-                            minimum: 1
-                            maximum: 99
-                          executionDay:
-                            type: integer
-                            minimum: 1
-                            maximum: 99
-                          lastDate:
-                            type:
-                              - string
-                              - "null"
-                        required:
-                          - firstDate
-                          - unit
-                          - every
-                          - executionDay
-                          - lastDate
-                    required:
-                      - bankOrderId
-                      - payeeName
-                      - payeeIban
-                      - payeeBic
-                      - amount
-                      - remittance
-                      - executionDate
-                      - recurrence
-                  status:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - submitting
-                          - awaiting_vop_confirm
-                          - awaiting_tan
-                          - executed
-                          - rejected
-                          - failed
-                          - cancelled
-                          - unknown
-                      - type: string
-                  vop:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      result:
-                        anyOf:
-                          - type: string
-                            enum:
-                              - match
-                              - close_match
-                              - no_match
-                              - not_applicable
-                              - pending
-                              - none
-                          - type: string
-                      payeeName:
-                        type:
-                          - string
-                          - "null"
-                      reason:
-                        type:
-                          - string
-                          - "null"
-                      explanation:
-                        type: string
-                      structured:
-                        type: boolean
-                    required:
-                      - result
-                      - payeeName
-                      - reason
-                      - explanation
-                      - structured
-                  challenge:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      decoupled:
-                        type: boolean
-                      text:
-                        type: string
-                      medium:
-                        type: string
-                      validUntil:
-                        type: string
-                      methodName:
-                        type: string
-                    required:
-                      - decoupled
-                      - text
-                      - medium
-                      - validUntil
-                      - methodName
-                  bankMessage:
-                    type:
-                      - string
-                      - "null"
-                  bankReference:
-                    type:
-                      - string
-                      - "null"
-                  unconfirmed:
-                    type: boolean
-                  transactionId:
-                    type:
-                      - integer
-                      - "null"
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  createdAt:
-                    type: string
-                    description: ISO 8601 date and time
-                  finishedAt:
-                    type:
-                      - string
-                      - "null"
-                    description: ISO 8601 date and time
-                required:
-                  - id
-                  - accountId
-                  - createdByName
-                  - mine
-                  - payeeName
-                  - payeeIban
-                  - payeeBic
-                  - amount
-                  - remittance
-                  - endToEndId
-                  - instant
-                  - execution
-                  - action
-                  - executionDate
-                  - recurrence
-                  - orderId
-                  - bankOrderId
-                  - previous
-                  - status
-                  - vop
-                  - challenge
-                  - bankMessage
-                  - bankReference
-                  - unconfirmed
-                  - transactionId
-                  - createdAt
-                  - finishedAt
+                $ref: "#/components/schemas/Transfer"
         default:
           description: Error
           content:
@@ -20592,287 +20609,7 @@ paths:
               schema:
                 type: array
                 items:
-                  type: object
-                  properties:
-                    id:
-                      type: integer
-                      exclusiveMinimum: 0
-                      maximum: 9007199254740991
-                    accountId:
-                      type: integer
-                      exclusiveMinimum: 0
-                      maximum: 9007199254740991
-                    createdByName:
-                      type: string
-                      description: Who started it; stays when the user is deleted
-                    mine:
-                      type: boolean
-                    payeeName:
-                      type: string
-                    payeeIban:
-                      type: string
-                    payeeBic:
-                      type:
-                        - string
-                        - "null"
-                    amount:
-                      type: integer
-                      minimum: -9007199254740991
-                      maximum: 9007199254740991
-                    remittance:
-                      type: string
-                    endToEndId:
-                      type: string
-                    instant:
-                      type: boolean
-                    execution:
-                      anyOf:
-                        - type: string
-                          enum:
-                            - now
-                            - date
-                            - standing
-                        - type: string
-                    action:
-                      anyOf:
-                        - type: string
-                          enum:
-                            - create
-                            - change
-                            - delete
-                        - type: string
-                    executionDate:
-                      type:
-                        - string
-                        - "null"
-                    recurrence:
-                      type:
-                        - object
-                        - "null"
-                      properties:
-                        firstDate:
-                          type: string
-                        unit:
-                          anyOf:
-                            - type: string
-                              enum:
-                                - month
-                                - week
-                            - type: string
-                        every:
-                          type: integer
-                          minimum: 1
-                          maximum: 99
-                        executionDay:
-                          type: integer
-                          minimum: 1
-                          maximum: 99
-                        lastDate:
-                          type:
-                            - string
-                            - "null"
-                      required:
-                        - firstDate
-                        - unit
-                        - every
-                        - executionDay
-                        - lastDate
-                    orderId:
-                      type:
-                        - integer
-                        - "null"
-                      exclusiveMinimum: 0
-                      maximum: 9007199254740991
-                    bankOrderId:
-                      type:
-                        - string
-                        - "null"
-                    previous:
-                      type:
-                        - object
-                        - "null"
-                      properties:
-                        bankOrderId:
-                          type: string
-                        payeeName:
-                          type: string
-                        payeeIban:
-                          type: string
-                        payeeBic:
-                          type:
-                            - string
-                            - "null"
-                        amount:
-                          type: integer
-                          minimum: -9007199254740991
-                          maximum: 9007199254740991
-                        remittance:
-                          type: string
-                        executionDate:
-                          type:
-                            - string
-                            - "null"
-                        recurrence:
-                          type:
-                            - object
-                            - "null"
-                          properties:
-                            firstDate:
-                              type: string
-                            unit:
-                              anyOf:
-                                - type: string
-                                  enum:
-                                    - month
-                                    - week
-                                - type: string
-                            every:
-                              type: integer
-                              minimum: 1
-                              maximum: 99
-                            executionDay:
-                              type: integer
-                              minimum: 1
-                              maximum: 99
-                            lastDate:
-                              type:
-                                - string
-                                - "null"
-                          required:
-                            - firstDate
-                            - unit
-                            - every
-                            - executionDay
-                            - lastDate
-                      required:
-                        - bankOrderId
-                        - payeeName
-                        - payeeIban
-                        - payeeBic
-                        - amount
-                        - remittance
-                        - executionDate
-                        - recurrence
-                    status:
-                      anyOf:
-                        - type: string
-                          enum:
-                            - submitting
-                            - awaiting_vop_confirm
-                            - awaiting_tan
-                            - executed
-                            - rejected
-                            - failed
-                            - cancelled
-                            - unknown
-                        - type: string
-                    vop:
-                      type:
-                        - object
-                        - "null"
-                      properties:
-                        result:
-                          anyOf:
-                            - type: string
-                              enum:
-                                - match
-                                - close_match
-                                - no_match
-                                - not_applicable
-                                - pending
-                                - none
-                            - type: string
-                        payeeName:
-                          type:
-                            - string
-                            - "null"
-                        reason:
-                          type:
-                            - string
-                            - "null"
-                        explanation:
-                          type: string
-                        structured:
-                          type: boolean
-                      required:
-                        - result
-                        - payeeName
-                        - reason
-                        - explanation
-                        - structured
-                    challenge:
-                      type:
-                        - object
-                        - "null"
-                      properties:
-                        decoupled:
-                          type: boolean
-                        text:
-                          type: string
-                        medium:
-                          type: string
-                        validUntil:
-                          type: string
-                        methodName:
-                          type: string
-                      required:
-                        - decoupled
-                        - text
-                        - medium
-                        - validUntil
-                        - methodName
-                    bankMessage:
-                      type:
-                        - string
-                        - "null"
-                    bankReference:
-                      type:
-                        - string
-                        - "null"
-                    unconfirmed:
-                      type: boolean
-                    transactionId:
-                      type:
-                        - integer
-                        - "null"
-                      exclusiveMinimum: 0
-                      maximum: 9007199254740991
-                    createdAt:
-                      type: string
-                      description: ISO 8601 date and time
-                    finishedAt:
-                      type:
-                        - string
-                        - "null"
-                      description: ISO 8601 date and time
-                  required:
-                    - id
-                    - accountId
-                    - createdByName
-                    - mine
-                    - payeeName
-                    - payeeIban
-                    - payeeBic
-                    - amount
-                    - remittance
-                    - endToEndId
-                    - instant
-                    - execution
-                    - action
-                    - executionDate
-                    - recurrence
-                    - orderId
-                    - bankOrderId
-                    - previous
-                    - status
-                    - vop
-                    - challenge
-                    - bankMessage
-                    - bankReference
-                    - unconfirmed
-                    - transactionId
-                    - createdAt
-                    - finishedAt
+                  $ref: "#/components/schemas/Transfer"
         default:
           description: Error
           content:
@@ -20902,287 +20639,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  id:
-                    type: integer
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  accountId:
-                    type: integer
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  createdByName:
-                    type: string
-                    description: Who started it; stays when the user is deleted
-                  mine:
-                    type: boolean
-                  payeeName:
-                    type: string
-                  payeeIban:
-                    type: string
-                  payeeBic:
-                    type:
-                      - string
-                      - "null"
-                  amount:
-                    type: integer
-                    minimum: -9007199254740991
-                    maximum: 9007199254740991
-                  remittance:
-                    type: string
-                  endToEndId:
-                    type: string
-                  instant:
-                    type: boolean
-                  execution:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - now
-                          - date
-                          - standing
-                      - type: string
-                  action:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - create
-                          - change
-                          - delete
-                      - type: string
-                  executionDate:
-                    type:
-                      - string
-                      - "null"
-                  recurrence:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      firstDate:
-                        type: string
-                      unit:
-                        anyOf:
-                          - type: string
-                            enum:
-                              - month
-                              - week
-                          - type: string
-                      every:
-                        type: integer
-                        minimum: 1
-                        maximum: 99
-                      executionDay:
-                        type: integer
-                        minimum: 1
-                        maximum: 99
-                      lastDate:
-                        type:
-                          - string
-                          - "null"
-                    required:
-                      - firstDate
-                      - unit
-                      - every
-                      - executionDay
-                      - lastDate
-                  orderId:
-                    type:
-                      - integer
-                      - "null"
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  bankOrderId:
-                    type:
-                      - string
-                      - "null"
-                  previous:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      bankOrderId:
-                        type: string
-                      payeeName:
-                        type: string
-                      payeeIban:
-                        type: string
-                      payeeBic:
-                        type:
-                          - string
-                          - "null"
-                      amount:
-                        type: integer
-                        minimum: -9007199254740991
-                        maximum: 9007199254740991
-                      remittance:
-                        type: string
-                      executionDate:
-                        type:
-                          - string
-                          - "null"
-                      recurrence:
-                        type:
-                          - object
-                          - "null"
-                        properties:
-                          firstDate:
-                            type: string
-                          unit:
-                            anyOf:
-                              - type: string
-                                enum:
-                                  - month
-                                  - week
-                              - type: string
-                          every:
-                            type: integer
-                            minimum: 1
-                            maximum: 99
-                          executionDay:
-                            type: integer
-                            minimum: 1
-                            maximum: 99
-                          lastDate:
-                            type:
-                              - string
-                              - "null"
-                        required:
-                          - firstDate
-                          - unit
-                          - every
-                          - executionDay
-                          - lastDate
-                    required:
-                      - bankOrderId
-                      - payeeName
-                      - payeeIban
-                      - payeeBic
-                      - amount
-                      - remittance
-                      - executionDate
-                      - recurrence
-                  status:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - submitting
-                          - awaiting_vop_confirm
-                          - awaiting_tan
-                          - executed
-                          - rejected
-                          - failed
-                          - cancelled
-                          - unknown
-                      - type: string
-                  vop:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      result:
-                        anyOf:
-                          - type: string
-                            enum:
-                              - match
-                              - close_match
-                              - no_match
-                              - not_applicable
-                              - pending
-                              - none
-                          - type: string
-                      payeeName:
-                        type:
-                          - string
-                          - "null"
-                      reason:
-                        type:
-                          - string
-                          - "null"
-                      explanation:
-                        type: string
-                      structured:
-                        type: boolean
-                    required:
-                      - result
-                      - payeeName
-                      - reason
-                      - explanation
-                      - structured
-                  challenge:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      decoupled:
-                        type: boolean
-                      text:
-                        type: string
-                      medium:
-                        type: string
-                      validUntil:
-                        type: string
-                      methodName:
-                        type: string
-                    required:
-                      - decoupled
-                      - text
-                      - medium
-                      - validUntil
-                      - methodName
-                  bankMessage:
-                    type:
-                      - string
-                      - "null"
-                  bankReference:
-                    type:
-                      - string
-                      - "null"
-                  unconfirmed:
-                    type: boolean
-                  transactionId:
-                    type:
-                      - integer
-                      - "null"
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  createdAt:
-                    type: string
-                    description: ISO 8601 date and time
-                  finishedAt:
-                    type:
-                      - string
-                      - "null"
-                    description: ISO 8601 date and time
-                required:
-                  - id
-                  - accountId
-                  - createdByName
-                  - mine
-                  - payeeName
-                  - payeeIban
-                  - payeeBic
-                  - amount
-                  - remittance
-                  - endToEndId
-                  - instant
-                  - execution
-                  - action
-                  - executionDate
-                  - recurrence
-                  - orderId
-                  - bankOrderId
-                  - previous
-                  - status
-                  - vop
-                  - challenge
-                  - bankMessage
-                  - bankReference
-                  - unconfirmed
-                  - transactionId
-                  - createdAt
-                  - finishedAt
+                $ref: "#/components/schemas/Transfer"
         default:
           description: Error
           content:
@@ -21247,287 +20704,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  id:
-                    type: integer
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  accountId:
-                    type: integer
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  createdByName:
-                    type: string
-                    description: Who started it; stays when the user is deleted
-                  mine:
-                    type: boolean
-                  payeeName:
-                    type: string
-                  payeeIban:
-                    type: string
-                  payeeBic:
-                    type:
-                      - string
-                      - "null"
-                  amount:
-                    type: integer
-                    minimum: -9007199254740991
-                    maximum: 9007199254740991
-                  remittance:
-                    type: string
-                  endToEndId:
-                    type: string
-                  instant:
-                    type: boolean
-                  execution:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - now
-                          - date
-                          - standing
-                      - type: string
-                  action:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - create
-                          - change
-                          - delete
-                      - type: string
-                  executionDate:
-                    type:
-                      - string
-                      - "null"
-                  recurrence:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      firstDate:
-                        type: string
-                      unit:
-                        anyOf:
-                          - type: string
-                            enum:
-                              - month
-                              - week
-                          - type: string
-                      every:
-                        type: integer
-                        minimum: 1
-                        maximum: 99
-                      executionDay:
-                        type: integer
-                        minimum: 1
-                        maximum: 99
-                      lastDate:
-                        type:
-                          - string
-                          - "null"
-                    required:
-                      - firstDate
-                      - unit
-                      - every
-                      - executionDay
-                      - lastDate
-                  orderId:
-                    type:
-                      - integer
-                      - "null"
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  bankOrderId:
-                    type:
-                      - string
-                      - "null"
-                  previous:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      bankOrderId:
-                        type: string
-                      payeeName:
-                        type: string
-                      payeeIban:
-                        type: string
-                      payeeBic:
-                        type:
-                          - string
-                          - "null"
-                      amount:
-                        type: integer
-                        minimum: -9007199254740991
-                        maximum: 9007199254740991
-                      remittance:
-                        type: string
-                      executionDate:
-                        type:
-                          - string
-                          - "null"
-                      recurrence:
-                        type:
-                          - object
-                          - "null"
-                        properties:
-                          firstDate:
-                            type: string
-                          unit:
-                            anyOf:
-                              - type: string
-                                enum:
-                                  - month
-                                  - week
-                              - type: string
-                          every:
-                            type: integer
-                            minimum: 1
-                            maximum: 99
-                          executionDay:
-                            type: integer
-                            minimum: 1
-                            maximum: 99
-                          lastDate:
-                            type:
-                              - string
-                              - "null"
-                        required:
-                          - firstDate
-                          - unit
-                          - every
-                          - executionDay
-                          - lastDate
-                    required:
-                      - bankOrderId
-                      - payeeName
-                      - payeeIban
-                      - payeeBic
-                      - amount
-                      - remittance
-                      - executionDate
-                      - recurrence
-                  status:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - submitting
-                          - awaiting_vop_confirm
-                          - awaiting_tan
-                          - executed
-                          - rejected
-                          - failed
-                          - cancelled
-                          - unknown
-                      - type: string
-                  vop:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      result:
-                        anyOf:
-                          - type: string
-                            enum:
-                              - match
-                              - close_match
-                              - no_match
-                              - not_applicable
-                              - pending
-                              - none
-                          - type: string
-                      payeeName:
-                        type:
-                          - string
-                          - "null"
-                      reason:
-                        type:
-                          - string
-                          - "null"
-                      explanation:
-                        type: string
-                      structured:
-                        type: boolean
-                    required:
-                      - result
-                      - payeeName
-                      - reason
-                      - explanation
-                      - structured
-                  challenge:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      decoupled:
-                        type: boolean
-                      text:
-                        type: string
-                      medium:
-                        type: string
-                      validUntil:
-                        type: string
-                      methodName:
-                        type: string
-                    required:
-                      - decoupled
-                      - text
-                      - medium
-                      - validUntil
-                      - methodName
-                  bankMessage:
-                    type:
-                      - string
-                      - "null"
-                  bankReference:
-                    type:
-                      - string
-                      - "null"
-                  unconfirmed:
-                    type: boolean
-                  transactionId:
-                    type:
-                      - integer
-                      - "null"
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  createdAt:
-                    type: string
-                    description: ISO 8601 date and time
-                  finishedAt:
-                    type:
-                      - string
-                      - "null"
-                    description: ISO 8601 date and time
-                required:
-                  - id
-                  - accountId
-                  - createdByName
-                  - mine
-                  - payeeName
-                  - payeeIban
-                  - payeeBic
-                  - amount
-                  - remittance
-                  - endToEndId
-                  - instant
-                  - execution
-                  - action
-                  - executionDate
-                  - recurrence
-                  - orderId
-                  - bankOrderId
-                  - previous
-                  - status
-                  - vop
-                  - challenge
-                  - bankMessage
-                  - bankReference
-                  - unconfirmed
-                  - transactionId
-                  - createdAt
-                  - finishedAt
+                $ref: "#/components/schemas/Transfer"
         default:
           description: Error
           content:
@@ -21570,287 +20747,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  id:
-                    type: integer
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  accountId:
-                    type: integer
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  createdByName:
-                    type: string
-                    description: Who started it; stays when the user is deleted
-                  mine:
-                    type: boolean
-                  payeeName:
-                    type: string
-                  payeeIban:
-                    type: string
-                  payeeBic:
-                    type:
-                      - string
-                      - "null"
-                  amount:
-                    type: integer
-                    minimum: -9007199254740991
-                    maximum: 9007199254740991
-                  remittance:
-                    type: string
-                  endToEndId:
-                    type: string
-                  instant:
-                    type: boolean
-                  execution:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - now
-                          - date
-                          - standing
-                      - type: string
-                  action:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - create
-                          - change
-                          - delete
-                      - type: string
-                  executionDate:
-                    type:
-                      - string
-                      - "null"
-                  recurrence:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      firstDate:
-                        type: string
-                      unit:
-                        anyOf:
-                          - type: string
-                            enum:
-                              - month
-                              - week
-                          - type: string
-                      every:
-                        type: integer
-                        minimum: 1
-                        maximum: 99
-                      executionDay:
-                        type: integer
-                        minimum: 1
-                        maximum: 99
-                      lastDate:
-                        type:
-                          - string
-                          - "null"
-                    required:
-                      - firstDate
-                      - unit
-                      - every
-                      - executionDay
-                      - lastDate
-                  orderId:
-                    type:
-                      - integer
-                      - "null"
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  bankOrderId:
-                    type:
-                      - string
-                      - "null"
-                  previous:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      bankOrderId:
-                        type: string
-                      payeeName:
-                        type: string
-                      payeeIban:
-                        type: string
-                      payeeBic:
-                        type:
-                          - string
-                          - "null"
-                      amount:
-                        type: integer
-                        minimum: -9007199254740991
-                        maximum: 9007199254740991
-                      remittance:
-                        type: string
-                      executionDate:
-                        type:
-                          - string
-                          - "null"
-                      recurrence:
-                        type:
-                          - object
-                          - "null"
-                        properties:
-                          firstDate:
-                            type: string
-                          unit:
-                            anyOf:
-                              - type: string
-                                enum:
-                                  - month
-                                  - week
-                              - type: string
-                          every:
-                            type: integer
-                            minimum: 1
-                            maximum: 99
-                          executionDay:
-                            type: integer
-                            minimum: 1
-                            maximum: 99
-                          lastDate:
-                            type:
-                              - string
-                              - "null"
-                        required:
-                          - firstDate
-                          - unit
-                          - every
-                          - executionDay
-                          - lastDate
-                    required:
-                      - bankOrderId
-                      - payeeName
-                      - payeeIban
-                      - payeeBic
-                      - amount
-                      - remittance
-                      - executionDate
-                      - recurrence
-                  status:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - submitting
-                          - awaiting_vop_confirm
-                          - awaiting_tan
-                          - executed
-                          - rejected
-                          - failed
-                          - cancelled
-                          - unknown
-                      - type: string
-                  vop:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      result:
-                        anyOf:
-                          - type: string
-                            enum:
-                              - match
-                              - close_match
-                              - no_match
-                              - not_applicable
-                              - pending
-                              - none
-                          - type: string
-                      payeeName:
-                        type:
-                          - string
-                          - "null"
-                      reason:
-                        type:
-                          - string
-                          - "null"
-                      explanation:
-                        type: string
-                      structured:
-                        type: boolean
-                    required:
-                      - result
-                      - payeeName
-                      - reason
-                      - explanation
-                      - structured
-                  challenge:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      decoupled:
-                        type: boolean
-                      text:
-                        type: string
-                      medium:
-                        type: string
-                      validUntil:
-                        type: string
-                      methodName:
-                        type: string
-                    required:
-                      - decoupled
-                      - text
-                      - medium
-                      - validUntil
-                      - methodName
-                  bankMessage:
-                    type:
-                      - string
-                      - "null"
-                  bankReference:
-                    type:
-                      - string
-                      - "null"
-                  unconfirmed:
-                    type: boolean
-                  transactionId:
-                    type:
-                      - integer
-                      - "null"
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  createdAt:
-                    type: string
-                    description: ISO 8601 date and time
-                  finishedAt:
-                    type:
-                      - string
-                      - "null"
-                    description: ISO 8601 date and time
-                required:
-                  - id
-                  - accountId
-                  - createdByName
-                  - mine
-                  - payeeName
-                  - payeeIban
-                  - payeeBic
-                  - amount
-                  - remittance
-                  - endToEndId
-                  - instant
-                  - execution
-                  - action
-                  - executionDate
-                  - recurrence
-                  - orderId
-                  - bankOrderId
-                  - previous
-                  - status
-                  - vop
-                  - challenge
-                  - bankMessage
-                  - bankReference
-                  - unconfirmed
-                  - transactionId
-                  - createdAt
-                  - finishedAt
+                $ref: "#/components/schemas/Transfer"
         default:
           description: Error
           content:
@@ -21880,287 +20777,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  id:
-                    type: integer
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  accountId:
-                    type: integer
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  createdByName:
-                    type: string
-                    description: Who started it; stays when the user is deleted
-                  mine:
-                    type: boolean
-                  payeeName:
-                    type: string
-                  payeeIban:
-                    type: string
-                  payeeBic:
-                    type:
-                      - string
-                      - "null"
-                  amount:
-                    type: integer
-                    minimum: -9007199254740991
-                    maximum: 9007199254740991
-                  remittance:
-                    type: string
-                  endToEndId:
-                    type: string
-                  instant:
-                    type: boolean
-                  execution:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - now
-                          - date
-                          - standing
-                      - type: string
-                  action:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - create
-                          - change
-                          - delete
-                      - type: string
-                  executionDate:
-                    type:
-                      - string
-                      - "null"
-                  recurrence:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      firstDate:
-                        type: string
-                      unit:
-                        anyOf:
-                          - type: string
-                            enum:
-                              - month
-                              - week
-                          - type: string
-                      every:
-                        type: integer
-                        minimum: 1
-                        maximum: 99
-                      executionDay:
-                        type: integer
-                        minimum: 1
-                        maximum: 99
-                      lastDate:
-                        type:
-                          - string
-                          - "null"
-                    required:
-                      - firstDate
-                      - unit
-                      - every
-                      - executionDay
-                      - lastDate
-                  orderId:
-                    type:
-                      - integer
-                      - "null"
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  bankOrderId:
-                    type:
-                      - string
-                      - "null"
-                  previous:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      bankOrderId:
-                        type: string
-                      payeeName:
-                        type: string
-                      payeeIban:
-                        type: string
-                      payeeBic:
-                        type:
-                          - string
-                          - "null"
-                      amount:
-                        type: integer
-                        minimum: -9007199254740991
-                        maximum: 9007199254740991
-                      remittance:
-                        type: string
-                      executionDate:
-                        type:
-                          - string
-                          - "null"
-                      recurrence:
-                        type:
-                          - object
-                          - "null"
-                        properties:
-                          firstDate:
-                            type: string
-                          unit:
-                            anyOf:
-                              - type: string
-                                enum:
-                                  - month
-                                  - week
-                              - type: string
-                          every:
-                            type: integer
-                            minimum: 1
-                            maximum: 99
-                          executionDay:
-                            type: integer
-                            minimum: 1
-                            maximum: 99
-                          lastDate:
-                            type:
-                              - string
-                              - "null"
-                        required:
-                          - firstDate
-                          - unit
-                          - every
-                          - executionDay
-                          - lastDate
-                    required:
-                      - bankOrderId
-                      - payeeName
-                      - payeeIban
-                      - payeeBic
-                      - amount
-                      - remittance
-                      - executionDate
-                      - recurrence
-                  status:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - submitting
-                          - awaiting_vop_confirm
-                          - awaiting_tan
-                          - executed
-                          - rejected
-                          - failed
-                          - cancelled
-                          - unknown
-                      - type: string
-                  vop:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      result:
-                        anyOf:
-                          - type: string
-                            enum:
-                              - match
-                              - close_match
-                              - no_match
-                              - not_applicable
-                              - pending
-                              - none
-                          - type: string
-                      payeeName:
-                        type:
-                          - string
-                          - "null"
-                      reason:
-                        type:
-                          - string
-                          - "null"
-                      explanation:
-                        type: string
-                      structured:
-                        type: boolean
-                    required:
-                      - result
-                      - payeeName
-                      - reason
-                      - explanation
-                      - structured
-                  challenge:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      decoupled:
-                        type: boolean
-                      text:
-                        type: string
-                      medium:
-                        type: string
-                      validUntil:
-                        type: string
-                      methodName:
-                        type: string
-                    required:
-                      - decoupled
-                      - text
-                      - medium
-                      - validUntil
-                      - methodName
-                  bankMessage:
-                    type:
-                      - string
-                      - "null"
-                  bankReference:
-                    type:
-                      - string
-                      - "null"
-                  unconfirmed:
-                    type: boolean
-                  transactionId:
-                    type:
-                      - integer
-                      - "null"
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  createdAt:
-                    type: string
-                    description: ISO 8601 date and time
-                  finishedAt:
-                    type:
-                      - string
-                      - "null"
-                    description: ISO 8601 date and time
-                required:
-                  - id
-                  - accountId
-                  - createdByName
-                  - mine
-                  - payeeName
-                  - payeeIban
-                  - payeeBic
-                  - amount
-                  - remittance
-                  - endToEndId
-                  - instant
-                  - execution
-                  - action
-                  - executionDate
-                  - recurrence
-                  - orderId
-                  - bankOrderId
-                  - previous
-                  - status
-                  - vop
-                  - challenge
-                  - bankMessage
-                  - bankReference
-                  - unconfirmed
-                  - transactionId
-                  - createdAt
-                  - finishedAt
+                $ref: "#/components/schemas/Transfer"
         default:
           description: Error
           content:
@@ -22281,287 +20898,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  id:
-                    type: integer
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  accountId:
-                    type: integer
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  createdByName:
-                    type: string
-                    description: Who started it; stays when the user is deleted
-                  mine:
-                    type: boolean
-                  payeeName:
-                    type: string
-                  payeeIban:
-                    type: string
-                  payeeBic:
-                    type:
-                      - string
-                      - "null"
-                  amount:
-                    type: integer
-                    minimum: -9007199254740991
-                    maximum: 9007199254740991
-                  remittance:
-                    type: string
-                  endToEndId:
-                    type: string
-                  instant:
-                    type: boolean
-                  execution:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - now
-                          - date
-                          - standing
-                      - type: string
-                  action:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - create
-                          - change
-                          - delete
-                      - type: string
-                  executionDate:
-                    type:
-                      - string
-                      - "null"
-                  recurrence:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      firstDate:
-                        type: string
-                      unit:
-                        anyOf:
-                          - type: string
-                            enum:
-                              - month
-                              - week
-                          - type: string
-                      every:
-                        type: integer
-                        minimum: 1
-                        maximum: 99
-                      executionDay:
-                        type: integer
-                        minimum: 1
-                        maximum: 99
-                      lastDate:
-                        type:
-                          - string
-                          - "null"
-                    required:
-                      - firstDate
-                      - unit
-                      - every
-                      - executionDay
-                      - lastDate
-                  orderId:
-                    type:
-                      - integer
-                      - "null"
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  bankOrderId:
-                    type:
-                      - string
-                      - "null"
-                  previous:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      bankOrderId:
-                        type: string
-                      payeeName:
-                        type: string
-                      payeeIban:
-                        type: string
-                      payeeBic:
-                        type:
-                          - string
-                          - "null"
-                      amount:
-                        type: integer
-                        minimum: -9007199254740991
-                        maximum: 9007199254740991
-                      remittance:
-                        type: string
-                      executionDate:
-                        type:
-                          - string
-                          - "null"
-                      recurrence:
-                        type:
-                          - object
-                          - "null"
-                        properties:
-                          firstDate:
-                            type: string
-                          unit:
-                            anyOf:
-                              - type: string
-                                enum:
-                                  - month
-                                  - week
-                              - type: string
-                          every:
-                            type: integer
-                            minimum: 1
-                            maximum: 99
-                          executionDay:
-                            type: integer
-                            minimum: 1
-                            maximum: 99
-                          lastDate:
-                            type:
-                              - string
-                              - "null"
-                        required:
-                          - firstDate
-                          - unit
-                          - every
-                          - executionDay
-                          - lastDate
-                    required:
-                      - bankOrderId
-                      - payeeName
-                      - payeeIban
-                      - payeeBic
-                      - amount
-                      - remittance
-                      - executionDate
-                      - recurrence
-                  status:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - submitting
-                          - awaiting_vop_confirm
-                          - awaiting_tan
-                          - executed
-                          - rejected
-                          - failed
-                          - cancelled
-                          - unknown
-                      - type: string
-                  vop:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      result:
-                        anyOf:
-                          - type: string
-                            enum:
-                              - match
-                              - close_match
-                              - no_match
-                              - not_applicable
-                              - pending
-                              - none
-                          - type: string
-                      payeeName:
-                        type:
-                          - string
-                          - "null"
-                      reason:
-                        type:
-                          - string
-                          - "null"
-                      explanation:
-                        type: string
-                      structured:
-                        type: boolean
-                    required:
-                      - result
-                      - payeeName
-                      - reason
-                      - explanation
-                      - structured
-                  challenge:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      decoupled:
-                        type: boolean
-                      text:
-                        type: string
-                      medium:
-                        type: string
-                      validUntil:
-                        type: string
-                      methodName:
-                        type: string
-                    required:
-                      - decoupled
-                      - text
-                      - medium
-                      - validUntil
-                      - methodName
-                  bankMessage:
-                    type:
-                      - string
-                      - "null"
-                  bankReference:
-                    type:
-                      - string
-                      - "null"
-                  unconfirmed:
-                    type: boolean
-                  transactionId:
-                    type:
-                      - integer
-                      - "null"
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  createdAt:
-                    type: string
-                    description: ISO 8601 date and time
-                  finishedAt:
-                    type:
-                      - string
-                      - "null"
-                    description: ISO 8601 date and time
-                required:
-                  - id
-                  - accountId
-                  - createdByName
-                  - mine
-                  - payeeName
-                  - payeeIban
-                  - payeeBic
-                  - amount
-                  - remittance
-                  - endToEndId
-                  - instant
-                  - execution
-                  - action
-                  - executionDate
-                  - recurrence
-                  - orderId
-                  - bankOrderId
-                  - previous
-                  - status
-                  - vop
-                  - challenge
-                  - bankMessage
-                  - bankReference
-                  - unconfirmed
-                  - transactionId
-                  - createdAt
-                  - finishedAt
+                $ref: "#/components/schemas/Transfer"
         default:
           description: Error
           content:
@@ -22616,287 +20953,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  id:
-                    type: integer
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  accountId:
-                    type: integer
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  createdByName:
-                    type: string
-                    description: Who started it; stays when the user is deleted
-                  mine:
-                    type: boolean
-                  payeeName:
-                    type: string
-                  payeeIban:
-                    type: string
-                  payeeBic:
-                    type:
-                      - string
-                      - "null"
-                  amount:
-                    type: integer
-                    minimum: -9007199254740991
-                    maximum: 9007199254740991
-                  remittance:
-                    type: string
-                  endToEndId:
-                    type: string
-                  instant:
-                    type: boolean
-                  execution:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - now
-                          - date
-                          - standing
-                      - type: string
-                  action:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - create
-                          - change
-                          - delete
-                      - type: string
-                  executionDate:
-                    type:
-                      - string
-                      - "null"
-                  recurrence:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      firstDate:
-                        type: string
-                      unit:
-                        anyOf:
-                          - type: string
-                            enum:
-                              - month
-                              - week
-                          - type: string
-                      every:
-                        type: integer
-                        minimum: 1
-                        maximum: 99
-                      executionDay:
-                        type: integer
-                        minimum: 1
-                        maximum: 99
-                      lastDate:
-                        type:
-                          - string
-                          - "null"
-                    required:
-                      - firstDate
-                      - unit
-                      - every
-                      - executionDay
-                      - lastDate
-                  orderId:
-                    type:
-                      - integer
-                      - "null"
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  bankOrderId:
-                    type:
-                      - string
-                      - "null"
-                  previous:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      bankOrderId:
-                        type: string
-                      payeeName:
-                        type: string
-                      payeeIban:
-                        type: string
-                      payeeBic:
-                        type:
-                          - string
-                          - "null"
-                      amount:
-                        type: integer
-                        minimum: -9007199254740991
-                        maximum: 9007199254740991
-                      remittance:
-                        type: string
-                      executionDate:
-                        type:
-                          - string
-                          - "null"
-                      recurrence:
-                        type:
-                          - object
-                          - "null"
-                        properties:
-                          firstDate:
-                            type: string
-                          unit:
-                            anyOf:
-                              - type: string
-                                enum:
-                                  - month
-                                  - week
-                              - type: string
-                          every:
-                            type: integer
-                            minimum: 1
-                            maximum: 99
-                          executionDay:
-                            type: integer
-                            minimum: 1
-                            maximum: 99
-                          lastDate:
-                            type:
-                              - string
-                              - "null"
-                        required:
-                          - firstDate
-                          - unit
-                          - every
-                          - executionDay
-                          - lastDate
-                    required:
-                      - bankOrderId
-                      - payeeName
-                      - payeeIban
-                      - payeeBic
-                      - amount
-                      - remittance
-                      - executionDate
-                      - recurrence
-                  status:
-                    anyOf:
-                      - type: string
-                        enum:
-                          - submitting
-                          - awaiting_vop_confirm
-                          - awaiting_tan
-                          - executed
-                          - rejected
-                          - failed
-                          - cancelled
-                          - unknown
-                      - type: string
-                  vop:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      result:
-                        anyOf:
-                          - type: string
-                            enum:
-                              - match
-                              - close_match
-                              - no_match
-                              - not_applicable
-                              - pending
-                              - none
-                          - type: string
-                      payeeName:
-                        type:
-                          - string
-                          - "null"
-                      reason:
-                        type:
-                          - string
-                          - "null"
-                      explanation:
-                        type: string
-                      structured:
-                        type: boolean
-                    required:
-                      - result
-                      - payeeName
-                      - reason
-                      - explanation
-                      - structured
-                  challenge:
-                    type:
-                      - object
-                      - "null"
-                    properties:
-                      decoupled:
-                        type: boolean
-                      text:
-                        type: string
-                      medium:
-                        type: string
-                      validUntil:
-                        type: string
-                      methodName:
-                        type: string
-                    required:
-                      - decoupled
-                      - text
-                      - medium
-                      - validUntil
-                      - methodName
-                  bankMessage:
-                    type:
-                      - string
-                      - "null"
-                  bankReference:
-                    type:
-                      - string
-                      - "null"
-                  unconfirmed:
-                    type: boolean
-                  transactionId:
-                    type:
-                      - integer
-                      - "null"
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
-                  createdAt:
-                    type: string
-                    description: ISO 8601 date and time
-                  finishedAt:
-                    type:
-                      - string
-                      - "null"
-                    description: ISO 8601 date and time
-                required:
-                  - id
-                  - accountId
-                  - createdByName
-                  - mine
-                  - payeeName
-                  - payeeIban
-                  - payeeBic
-                  - amount
-                  - remittance
-                  - endToEndId
-                  - instant
-                  - execution
-                  - action
-                  - executionDate
-                  - recurrence
-                  - orderId
-                  - bankOrderId
-                  - previous
-                  - status
-                  - vop
-                  - challenge
-                  - bankMessage
-                  - bankReference
-                  - unconfirmed
-                  - transactionId
-                  - createdAt
-                  - finishedAt
+                $ref: "#/components/schemas/Transfer"
         default:
           description: Error
           content:

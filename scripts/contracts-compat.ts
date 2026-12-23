@@ -18,7 +18,9 @@ import { compareContracts, judge, levelOf, type Contract } from "./contractCompa
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CONTRACT = "contracts/server-api.yaml";
-const APP_FILTER = "clients/apple/Sources/MBMCore/openapi-generator-config.yaml";
+const APP_FILTER = "clients/apple/Packages/MBMKit/Sources/MBMAPI/openapi-generator-config.yaml";
+/** Where the same file was in earlier releases, the newest first. */
+const APP_FILTER_BEFORE = ["clients/apple/Sources/MBMCore/openapi-generator-config.yaml"];
 
 const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] }).trim();
 const atRef = (ref: string, file: string): string | undefined => {
@@ -55,7 +57,8 @@ if (baseText === undefined) {
 }
 const baseContract = parse(baseText) as Contract;
 const headContract = parse(readFileSync(path.join(root, CONTRACT), "utf8")) as Contract;
-const scope = [...scopeOf(readFileSync(path.join(root, APP_FILTER), "utf8")), ...scopeOf(atRef(base, APP_FILTER))];
+const filterAtBase = [APP_FILTER, ...APP_FILTER_BEFORE].map((file) => atRef(base, file)).find((text) => text !== undefined);
+const scope = [...scopeOf(readFileSync(path.join(root, APP_FILTER), "utf8")), ...scopeOf(filterAtBase)];
 
 const comparison = compareContracts(baseContract, headContract, scope);
 const baseLevel = levelOf(baseContract);

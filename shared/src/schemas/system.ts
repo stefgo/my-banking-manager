@@ -308,8 +308,13 @@ export const Device = z.object({
 });
 export type Device = z.infer<typeof Device>;
 
-export const CreateDeviceRequest = z.object({ name: Name }).and(CodeProof);
-export const CreateDeviceResponse = z.object({ device: Device, token: z.string().describe("Shown once") });
+export const StartPairingRequest = z.object({ name: Name.describe("Name of the new device") }).and(CodeProof);
+export const StartPairingResponse = z.object({
+    code: z.string().describe("Shown once, as a QR code; works once"),
+    validSeconds: z.number().int().positive().describe("How long the code works"),
+});
+export const PairRequest = z.object({ code: z.string().trim().min(1).max(200).describe("The pairing code the web client shows") });
+export const PairResponse = z.object({ user: Me, token: z.string().describe("The device token, only here") });
 
 export const ActivityRefKind = z.enum(ACTIVITY_REF_KINDS);
 export type ActivityRefKind = z.infer<typeof ActivityRefKind>;

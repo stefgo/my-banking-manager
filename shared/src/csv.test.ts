@@ -59,6 +59,13 @@ describe("MoneyMoney export", () => {
     });
 });
 
+describe("English column names", () => {
+    it("finds the value date and the end-to-end reference in any spelling", () => {
+        expect(guessColumns(["Date", "Value Date", "Amount", "EndToEndId"])).toMatchObject({ date: 0, valueDate: 1, amount: 2, reference: 3 });
+        expect(guessColumns(["Date", "End-to-End-ID"]).reference).toBe(1);
+    });
+});
+
 describe("counterparty account column", () => {
     it("takes \"Konto\" only as the whole name, not \"Auftragskonto\"", () => {
         expect(guessColumns(["Buchungstag", "Auftragskonto", "Betrag"]).iban).toBeNull();

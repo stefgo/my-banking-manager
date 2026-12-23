@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Id } from "./common.js";
 import { defineSettings } from "../settings.js";
+import { SCOPE_MAX_PARTS } from "../scope.js";
 
 // ---------- Settings of the user profile ----------
 
@@ -62,7 +63,7 @@ export const ClientQuery = z.object({ client: ClientKind.default("web") });
 export const AccountScope = z
     .string()
     .max(1000)
-    .regex(/^(all|(group|account):\d+(,(group|account):\d+){0,49})$/, "Konto, Gruppe, Auswahl oder alle");
+    .regex(new RegExp(`^(all|(group|account):\\d+(,(group|account):\\d+){0,${SCOPE_MAX_PARTS - 1}})$`), "Konto, Gruppe, Auswahl oder alle");
 export type AccountScope = z.infer<typeof AccountScope>;
 
 export const CARD_TYPES = ["balance", "recent", "groups", "cashflow", "upcoming", "category", "dates"] as const;

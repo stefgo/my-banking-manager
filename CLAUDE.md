@@ -32,7 +32,8 @@ Maßgeblich für das Design ist der Web-Client selbst. Antworten an den Nutzer a
 `shared` (Zod-Schemas, Routenliste `src/api.ts`, Ereignisse, CSV, Symbole), `server` (Fastify 5,
 better-sqlite3-multiple-ciphers, Umzug, Pino), `clients/web` (React 19, Vite, TanStack, Radix,
 Tailwind 4 nur Utilities, Design-CSS in `src/styles/app.css`), `clients/apple` (Swift-Paket
-`MBMCore` mit API-Client aus `contracts/server-api.yaml`, iOS-App in `iOS/`, `clients/apple/README.md`),
+`Packages/MBMKit` in Schichten: `MBMAPI` erzeugt aus `contracts/server-api.yaml`, `MBMCore` ohne SwiftUI,
+`MBMDesign`, `MBMFeatures`; iOS-App in `Apps/iOS/` nur als Hülle; Regeln in `clients/apple/README.md`),
 `contracts` (erzeugte OpenAPI-Datei). Details: `docs/development.md`.
 
 ## Befehle
@@ -53,7 +54,7 @@ npm run parity                   # Erwartungen für MBMCore aus dem Web-Client (
   Client → `npm run contracts`. Schreibend: Anwendungsfall in `server/src/usecases/` mit `change()`
   (Transaktion, Protokoll, Themen; `docs/development.md`, Schichten des Servers).
 - Ändert sich, was die Apps aufrufen oder lesen (Operationen in
-  `clients/apple/Sources/MBMCore/openapi-generator-config.yaml`): `APP_API` in `shared/src/appApi.ts`
+  `clients/apple/Packages/MBMKit/Sources/MBMAPI/openapi-generator-config.yaml`): `APP_API` in `shared/src/appApi.ts`
   anheben, bei einem Bruch auch `min`, und `AppAPI.level` in MBMCore mitziehen. `npm run
   contracts:compat` vergleicht mit dem letzten Release und sagt, was fehlt (läuft in der CI).
 - Neue Migration: Tabellen und Spalten in `docs/datenbankmodell.md` nachtragen (prüft

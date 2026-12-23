@@ -17,7 +17,7 @@ export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 /**
  * none:     reachable in every state
- * unlocked: needs the open database, no sign-in (confirming a new TOTP secret)
+ * unlocked: needs the open database, no sign-in (confirming a new TOTP secret, pairing an app)
  * user:     needs a signed-in user whose session is not locked after inactivity
  * session:  needs a signed-in user, also while the session is locked after inactivity
  */
@@ -63,6 +63,7 @@ export const routes = {
     passkeyLogin: r({ method: "POST", path: "/api/auth/passkey/login", summary: "Sign in with a passkey (its PRF output opens a locked database); also unlocks a locked session. No TOTP code", tag: "Auth", access: "none", body: S.PasskeyLoginRequest, response: S.LoginResponse }),
     passkeyChallenge: r({ method: "POST", path: "/api/auth/passkey/challenge", summary: "Challenge for confirming a step with one of the own passkeys", tag: "Auth", access: "user", response: S.PasskeyChallenge }),
     confirmTotp: r({ method: "POST", path: "/api/auth/totp", summary: "Confirm a new TOTP secret and sign in", tag: "Auth", access: "unlocked", body: S.TotpConfirmRequest, response: S.LoginResponse }),
+    pair: r({ method: "POST", path: "/api/auth/pair", summary: "Exchange a pairing code for a device token", tag: "Auth", access: "unlocked", body: S.PairRequest, response: S.PairResponse }),
     logout: r({ method: "POST", path: "/api/auth/logout", summary: "Sign out this device", tag: "Auth", access: "session", response: Ok }),
     me: r({ method: "GET", path: "/api/auth/me", summary: "The signed-in user and whether the session is locked", tag: "Auth", access: "session", response: S.Me }),
     lockSession: r({ method: "POST", path: "/api/auth/session/lock", summary: "Lock this session (no input for the configured time)", tag: "Auth", access: "session", response: Ok }),
@@ -77,7 +78,7 @@ export const routes = {
     setUserPassword: r({ method: "POST", path: "/api/users/:id/password", summary: "Reset another user's password; their bank logins need the credentials again. Confirmed with the signed-in user's TOTP code or a passkey. Their passkeys go. Refused for the own user", tag: "Users", access: "user", params: IdParam, body: S.SetPasswordRequest, response: Ok }),
     resetUserTotp: r({ method: "POST", path: "/api/users/:id/reset-totp", summary: "Another user sets up TOTP again at their next sign-in; their passkeys are removed. Confirmed with the signed-in user's password or a passkey. Refused for the own user", tag: "Users", access: "user", params: IdParam, body: S.ConfirmPasswordRequest, response: Ok }),
     listDevices: r({ method: "GET", path: "/api/devices", summary: "Signed-in browsers and device tokens of all users", tag: "Users", access: "user", response: List(S.Device) }),
-    createDevice: r({ method: "POST", path: "/api/devices", summary: "Create a device token (macOS client); confirmed with the signed-in user's TOTP code or a passkey", tag: "Users", access: "user", body: S.CreateDeviceRequest, response: S.CreateDeviceResponse }),
+    startPairing: r({ method: "POST", path: "/api/pairing", summary: "Start pairing an app: a code for the QR code, for five minutes and one use. The device exists once an app uses it. Confirmed with the signed-in user's TOTP code or a passkey", tag: "Users", access: "user", body: S.StartPairingRequest, response: S.StartPairingResponse }),
     revokeDevice: r({ method: "DELETE", path: "/api/devices/:id", summary: "Sign out a device", tag: "Users", access: "user", params: IdParam, response: Ok }),
 
     // ---------- Profile ----------

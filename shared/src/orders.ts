@@ -118,8 +118,9 @@ export function standingOrderDates(r: Recurrence, from: string, to: string): str
 
 /** The next date on or after `today` on which the order runs; null if it has ended. */
 export function nextStandingOrderDate(r: Recurrence, today: string): string | null {
-    // Two intervals ahead cover the longest gap (a year, or 52 weeks)
-    const horizon = toIso(toMs(today) + (r.unit === "month" ? r.every * 62 + 10 : r.every * 14 + 10) * DAY);
+    if (!ISO_DATE.test(r.firstDate)) return null;
+    // Two intervals ahead cover the longest gap (a year, or 52 weeks), counted from the first run where that is still to come
+    const horizon = toIso(toMs(r.firstDate > today ? r.firstDate : today) + (r.unit === "month" ? r.every * 62 + 10 : r.every * 14 + 10) * DAY);
     return standingOrderDates(r, today, horizon)[0] ?? null;
 }
 

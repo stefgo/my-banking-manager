@@ -324,6 +324,17 @@ describe("corrections by the matcher's service", () => {
         expect(decisions()[0]).toMatchObject({ state: "rejected", rejections: [SOURCE, { part: "repayment", transactionId: bankId("PayPal", -8000) }] });
     });
 
+    it("leaves the case open once every origin was thrown out", () => {
+        fetched([tx("2026-10-12", -2750, "Gartenwelt", { declined: "rejected", bankReference: "A1" })]);
+        const seen: (string | null)[] = [];
+        for (let i = 0; i < 5; i++) {
+            seen.push(active()[0]!.source);
+            retryFunding(db(), active()[0]!.id);
+        }
+        expect(seen).toEqual(["settled", "balance", "debit", "external", "external"]);
+        expect(active()).toEqual([expect.objectContaining({ payment: bankId("Gartenwelt", -2750), source: "external", by: "auto" })]);
+    });
+
     it("shows what it learnt and forgets it on reset", () => {
         fetched([tx("2026-10-12", -2750, "Gartenwelt", { declined: "rejected", bankReference: "A1" })]);
         setFundingSource(db(), bankId("Gartenwelt", -2750), "balance", null);

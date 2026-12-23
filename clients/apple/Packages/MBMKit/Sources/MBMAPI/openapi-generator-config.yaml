@@ -1,0 +1,46 @@
+# Generates only what the apps use. A further route: add its operationId. Only MBMCore sees the result.
+generate:
+  - types
+  - client
+accessModifier: package
+namingStrategy: idiomatic
+filter:
+  operations:
+    - status
+    - login
+    - pair
+    - logout
+    - me
+    - profile
+    - setSetting
+    - listGroups
+    - listAccounts
+    - listTransactions
+    - getTransaction
+    - markRead
+    - unreadCounts
+    - assignCategory
+    - listCategories
+    - series
+    - forecast
+    - cashflow
+    - categorySums
+    - upcomingOrders
+    - startSync
+    - listSync
+    - syncTan
+    - cancelSync
+    - transferAccounts
+    - createTransfer
+    - listTransfers
+    - getTransfer
+    - confirmTransfer
+    - transferTan
+    - cancelTransfer
+    - listPayees
+    - confirmPassword
+    - searchBanks
+    - listOrders
+    - fetchOrders
+    - changeOrder
+    - deleteOrder

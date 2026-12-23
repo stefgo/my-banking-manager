@@ -18,6 +18,7 @@ import type { EventHub } from "./events.js";
 import { AppError } from "../errors.js";
 import type { Reauth } from "./reauth.js";
 import type { NetworkPolicy } from "./network.js";
+import type { LockedFailures } from "../services/lockedfailures.js";
 import type { WebAuthn } from "../crypto/webauthn.js";
 import type { WebClient } from "./webclient.js";
 
@@ -61,6 +62,8 @@ export interface AppContext {
     webauthn: WebAuthn;
     /** Whether a request may use password, TOTP and recovery key (passwordNetworks). */
     network: NetworkPolicy;
+    /** Failed sign-ins while the server is locked, for the activity log. */
+    lockedFailures: LockedFailures;
     /** The built web client, if this server delivers one. */
     webClient: WebClient | null;
 }

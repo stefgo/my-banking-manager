@@ -23,11 +23,21 @@ Nothing inside an HTML comment is published.
   **Letzte 12 Monate** und **Alle** steht ein Balken je Monat für den Durchschnitt seiner Tagessalden, ein
   angeschnittener Monat blasser. Die Übersicht übernimmt die Einstellungen der Karten aus dem Web-Client, auch
   mehrere Konten und Gruppen in einer Karte und die Prognose auf der Saldokarte. Du koppelst sie mit
-  dem QR-Code, den der Web-Client unter **Einstellungen → Profil → Geräte-Token** zeigt, oder meldest dich
+  dem QR-Code, den der Web-Client unter **Einstellungen → Profil → App koppeln** zeigt, oder meldest dich
   in der App mit Passwort und Code an. Nach dem Scan zeigt die App die Server-Adresse aus dem QR-Code und koppelt
   erst, wenn du bestätigst. Erreicht das iPhone diese Adresse nicht, änderst du sie unter **Adresse ändern**. Face ID schützt den Zugang, Bankdaten speichert die App nicht. Die
-  App baust du selbst mit Xcode (`clients/apple/README.md`); Überweisungen kommen in einem späteren
-  Schritt.
+  App baust du selbst mit Xcode (`clients/apple/README.md`).
+- **iPhone-App: Überweisen:** Im neuen Tab **Überweisen** schickst du Überweisungen und Umbuchungen an deine
+  Bank: sofort, als Echtzeitüberweisung, zu einem Termin oder regelmäßig als Dauerauftrag, je nachdem, was die
+  Bank für das Konto anbietet. Empfänger wählst du aus deiner Liste. Die App zeigt, ob der Name zur IBAN passt,
+  und wartet auf deine Freigabe in der App der Bank oder auf die TAN. Fragt MBM vorher noch einmal nach dem
+  Passwort, genügt Face ID, wenn du damit entsperrst. Schließt du die App währenddessen, zeigt sie die laufende
+  Überweisung beim nächsten Öffnen wieder. Darunter steht der Verlauf; abgelehnte und abgebrochene
+  Überweisungen änderst du dort und sendest sie neu.
+- **iPhone-App: Aufträge:** Im Tab **Überweisen** zeigt **Aufträge** deine Daueraufträge und Terminüberweisungen
+  nach Konto, mit Turnus und nächster Ausführung. In den Details stehen die nächsten Termine. Erlaubt es die Bank,
+  änderst oder löschst du den Auftrag dort; vor dem Senden zeigt die App jede Änderung mit altem und neuem Wert.
+  **Aufträge abrufen** holt den Stand bei der Bank.
 - **iPhone-App: Mit Face ID entsperren:** Auf Wunsch legt die App dein Passwort im Schlüsselbund des
   iPhones ab, nur mit Face ID lesbar. Ist die Sitzung oder der Server gesperrt, öffnet Face ID beides
   dann ohne Tippen. Du schaltest es unter **Gerät**, beim Anmelden oder auf der Sperrseite ein. Hast du
@@ -104,3 +114,40 @@ Nothing inside an HTML comment is published.
   negative Beträge jetzt wie positive (−1,50 € ist „−2 €“) und zeigt kein „−0 €“ mehr. Die iPhone-App
   trennt Betrag und „€“ nicht mehr beim Umbruch und kürzt den Monat in der Datumskachel wie der Web-Client
   („Mär“ statt „März“). Ein Test vergleicht beide jetzt laufend.
+
+### Behoben
+
+- **Daueraufträge mit späterem Beginn:** Ein Dauerauftrag, dessen erste Ausführung noch weit in der Zukunft
+  liegt, stand als „beendet“ da und ließ sich nicht ändern oder löschen. Jetzt zeigt MBM den ersten Termin.
+- **Herkunft: mehrmals „Falsch zugeordnet“:** Hast du bei einer Zahlung nacheinander alle Herkünfte verworfen,
+  brach MBM mit einem Fehler ab. Jetzt bleibt der Fall offen, mit „Andere Quelle“ als Vorschlag.
+- **Datum statt Betrag:** Punkte und Kommas trennen in Beträgen nur noch Tausender ab. Eine Suche wie
+  `>1.3.2026` suchte nach Beträgen über 132.026 €; jetzt weist MBM auf `datum>1.3.2026` hin. Das gilt auch
+  für Formulare und den Import.
+- **CSV-Import:** MBM erkennt die Spalten „Value Date“ und „EndToEndId“ von selbst.
+- **Langer Verwendungszweck beim Ändern und erneuten Senden:** Brauchte ein Verwendungszweck mehr als vier
+  Zeilen, gingen beim Ändern eines Auftrags oder beim erneuten Überweisen Leerzeichen mitten in Wörtern an die
+  Bank, im Web-Client und in der iPhone-App. Solange du den Text nicht bearbeitest, bleibt er jetzt, wie er war.
+- **Alte Sitzungen nach einer Serversperre:** War ein Browser oder eine App länger unbenutzt als erlaubt, ging
+  die Sitzung ohne Passwort weiter, sobald ein anderes Gerät den gesperrten Server geöffnet hatte. Jetzt fragt
+  sie nach Passwort oder Passkey.
+- **Fehlversuche je Sitzung:** Gleichzeitig abgeschickte Passwörter umgingen die Grenze von fünf Fehlversuchen.
+  Jetzt prüft MBM je Sitzung nur noch eines zur selben Zeit.
+- **Zurückgesetztes Passwort:** Wer mit dem alten Passwort schon begonnen hatte, eine Authenticator-App
+  einzurichten, konnte das danach noch abschließen und sich anmelden. Eine begonnene Einrichtung endet jetzt mit
+  einem neuen Passwort, einem zurückgesetzten Authenticator und beim Sperren des Servers.
+- **Telefon verloren: Passkeys gehen mit:** Richtest du nach **Zugang wiederherstellen → Telefon** eine neue
+  Authenticator-App ein, entfernt MBM deine Passkeys. Bisher blieb auch der auf dem verlorenen Telefon gültig.
+  Du legst sie unter **Einstellungen → Profil** neu an.
+- **Anmeldung: Codes zählen je Konto:** Wer dein Passwort kennt, konnte von immer neuen Adressen aus Codes
+  durchprobieren. Nach zehn falschen Codes wartet jetzt das Konto, gleich von welcher Adresse sie kamen. Falsche
+  Passwörter sperren dich so nicht aus. IPv6-Adressen desselben Netzes (`/64`) zählen bei allen Grenzen als eine.
+- **Fehlversuche am gesperrten Server:** Bisher hinterließen sie keine Spur. Jetzt stehen sie nach dem nächsten
+  Entsperren im Aktivitätsprotokoll, mit Anzahl und Zeitraum, und sofort mit der Adresse im Server-Log. Auch ein
+  falscher Wiederherstellungsschlüssel auf dem Anmeldebildschirm steht jetzt im Protokoll.
+- **Warnung bei unverschlüsselter Verbindung:** Die iOS-App fragt nach, bevor sie sich mit einer Adresse koppelt oder dort
+  anmeldet, die mit `http://` beginnt. Im Web-Client steht beim Koppeln ein Hinweis, wenn du ihn über `http://` geöffnet hast.
+- **Koppeln mit Einmalcode:** Der QR-Code im Profil enthält kein dauerhaftes Geräte-Token mehr, sondern einen Code, der
+  fünf Minuten und für ein Gerät gilt. Ein Foto davon nützt danach niemandem. Der Web-Client zeigt die Restzeit und
+  meldet, sobald das Gerät gekoppelt ist. Schon gekoppelte Geräte und vorhandene Token gelten weiter; ein Token zum
+  Abschreiben erzeugt MBM nicht mehr (`POST /api/devices` entfällt).

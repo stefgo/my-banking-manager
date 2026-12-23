@@ -553,3 +553,15 @@ describe("a debit that paid the payment", () => {
         expect(c.source).toBe("debit");
     });
 });
+
+describe("every source thrown out", () => {
+    it.each([true, false])("leaves the case open with another source as the proposal (declined: %s)", (declined) => {
+        const p = payment(180, -5000, "Shop", { declined });
+        const sections: FundingSection[] = declined ? [] : [{ from: d(170), to: d(182), rest: 5000, status: "unproven" }];
+        const sources = (["credit", "balance", "debit", "settled"] as const).map((x) => [p.id, x] as const);
+        const c = caseOf(run([p], { sections, exclude: { sources } }), p.id);
+        expect(c).toMatchObject({ source: "external", assigned: false, priorOnly: false, probability: 0, level: "low", alternatives: [] });
+        // Nothing new is booked for it
+        expect(c.entries).toEqual(c.before);
+    });
+});

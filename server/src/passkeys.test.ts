@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { openForUser, sealForUser, userKeyOfSession } from "./services/userkey.js";
 import { resolveToken } from "./services/users.js";
 import { SoftPasskey } from "./testing/passkey.js";
-import { apiFor, confirmCode, createTestApp, setUpSignedIn, signInCreatedUser, type TestApp } from "./testing/testApp.js";
+import { apiFor, confirmCode, createTestApp, nextCode, setUpSignedIn, signInCreatedUser, type TestApp } from "./testing/testApp.js";
 import type { Config } from "./config.js";
 
 const PASSWORD = "sehr-geheimes-passwort";
@@ -275,6 +275,23 @@ describe("passkeys when password or authenticator are set anew", () => {
         expect((await passkeyLogin(own.pk)).json()).toMatchObject({ status: "ok" });
     });
 
+    it("go with a lost phone, once the new authenticator is confirmed, and only that user's", async () => {
+        const { api, secret, recoveryKey } = await start();
+        const { pk } = await addPasskey(api, secret);
+        const ben = await addBen(api, secret);
+        await addPasskey(ben.api, ben.secret, new SoftPasskey(), "Bens Telefon", 2, BEN_PASSWORD);
+        const setup = (await t.app.inject({ method: "POST", url: "/api/recover/totp", payload: { recoveryKey, name: "Anna", password: PASSWORD } })).json() as { setupToken: string; secret: string };
+        const confirm = (code: string) => t.app.inject({ method: "POST", url: "/api/auth/totp", payload: { setupToken: setup.setupToken, code } });
+        expect((await confirm("abcdef")).statusCode).toBe(400);
+        expect((await passkeyLogin(pk)).json()).toMatchObject({ status: "ok" });
+        // Sent twice, it counts once
+        const twice = await Promise.all([confirm(nextCode(setup.secret)), confirm(nextCode(setup.secret))]);
+        expect(twice.map((r) => r.statusCode).sort()).toEqual([200, 401]);
+        expect(rows().map((r) => r.name)).toEqual(["Bens Telefon"]);
+        expect(keystore().passkeys?.map((p) => p.userId)).toEqual([2]);
+        expect((await passkeyLogin(pk)).json()).toMatchObject({ error: "wrong_passkey" });
+    });
+
     it("go with their user", async () => {
         const { api, secret } = await start();
         const ben = await addBen(api, secret);
@@ -289,7 +306,7 @@ describe("confirming with a passkey", () => {
     it("stands in for the code and the password", async () => {
         const { api, secret } = await start();
         const { pk } = await addPasskey(api, secret);
-        expect((await api("POST", "/api/devices", { name: "Mac", ...(await passkeyProof(api, pk)) })).status).toBe(200);
+        expect((await api("POST", "/api/pairing", { name: "Mac", ...(await passkeyProof(api, pk)) })).status).toBe(200);
         expect((await api("POST", "/api/system/recovery-key", await passkeyProof(api, pk))).status).toBe(200);
         expect((await api("POST", "/api/session/password", await passkeyProof(api, pk))).status).toBe(200);
         expect((await api("PUT", "/api/activity/settings", { retention: null, ...(await passkeyProof(api, pk)) })).status).toBe(200);
@@ -299,13 +316,13 @@ describe("confirming with a passkey", () => {
         const { api, secret } = await start();
         const { pk } = await addPasskey(api, secret);
         const stranger = new SoftPasskey();
-        const res = await api("POST", "/api/devices", { name: "Mac", ...(await passkeyProof(api, stranger)) });
+        const res = await api("POST", "/api/pairing", { name: "Mac", ...(await passkeyProof(api, stranger)) });
         expect(res).toMatchObject({ status: 401, body: { error: "wrong_passkey" } });
         expect(actions().some((a) => a.action === "reauth_failed" && a.target === "Passkey")).toBe(true);
 
         const other = apiFor(t, cookieOf(await passkeyLogin(pk))!);
         const foreign = await passkeyProof(other, pk);
-        expect((await api("POST", "/api/devices", { name: "Mac", ...foreign })).body).toMatchObject({ error: "passkey_expired" });
+        expect((await api("POST", "/api/pairing", { name: "Mac", ...foreign })).body).toMatchObject({ error: "passkey_expired" });
     });
 });
 
@@ -357,7 +374,7 @@ describe("password only from internal networks", () => {
         const conn = await t.app.inject({ url: "/api/system/connection", headers: { cookie: session }, remoteAddress: OUTSIDE });
         expect(conn.json()).toEqual({ restricted: true, internal: false, address: OUTSIDE });
         const c = (await t.app.inject({ method: "POST", url: "/api/auth/passkey/challenge", headers: { cookie: session }, remoteAddress: OUTSIDE })).json() as { challenge: string };
-        const device = await t.app.inject({ method: "POST", url: "/api/devices", headers: { cookie: session }, remoteAddress: OUTSIDE, payload: { name: "Mac", passkey: pk.assert(c.challenge) } });
+        const device = await t.app.inject({ method: "POST", url: "/api/pairing", headers: { cookie: session }, remoteAddress: OUTSIDE, payload: { name: "Mac", passkey: pk.assert(c.challenge) } });
         expect(device.statusCode).toBe(200);
     });
 

@@ -10,7 +10,7 @@
 | `connectors/enablebanking` | Enable-Banking-Konnektor (PSD2, nur lesend), siehe „Enable Banking lokal“ |
 | `connectors/vwbank` | VW-Bank-Konnektor (Online-Banking der Volkswagen Bank, nur lesend), siehe „VW Bank lokal“ |
 | `clients/web` | React 19, Vite, TanStack Router/Query/Virtual, Tailwind 4 (nur Utilities), Radix, cmdk, Recharts, React Hook Form |
-| `clients/apple` | Swift-Paket `MBMCore` (API-Client aus dem Vertrag, Sitzung, Schlüsselbund, Ereignisse) und die iOS-App in `iOS/` (SwiftUI), siehe „Apps für iOS“ |
+| `clients/apple` | Swift-Paket `Packages/MBMKit` in vier Schichten (API-Client aus dem Vertrag, Kern, Gestaltung, Ansichten) und die iOS-App in `Apps/iOS/` als dünne Hülle, siehe „Apps für iOS“ |
 
 ## VS Code
 
@@ -323,15 +323,21 @@ Eine neue Route ist damit: Schema und Eintrag in `api.ts`, Handler im Server, Au
 
 ## Apps für iOS
 
-`clients/apple` ist ein Swift-Paket mit dem Kern `MBMCore`, den später auch eine macOS-App nutzt, und
-der iOS-App in `iOS/` (Xcode-Projekt mit synchronisiertem Ordner). Den API-Client erzeugt
-`swift-openapi-generator` beim Bauen aus `contracts/server-api.yaml`; welche Routen er enthält, steht in
-`Sources/MBMCore/openapi-generator-config.yaml`. Eine neue Route für die App: `operationId` dort
-eintragen und `MBMService` ergänzen.
+`clients/apple` enthält das Swift-Paket `Packages/MBMKit` und die iOS-App in `Apps/iOS/` (Xcode-Projekt mit
+synchronisiertem Ordner). Fast alles liegt im Paket, in vier Schichten: `MBMFeatures` (Ansichten) über
+`MBMDesign` (Farben, Symbole, Bausteine) über `MBMCore` (Modelle, Regeln, Sitzung, `Router`) über `MBMAPI`.
+Die App ist nur die Hülle mit Einstieg, Tabs, Kamera und Brücken zu UIKit. Für ein eigenes iPad-Layout und
+eine Mac-App gibt es die Ordner `Apps/iOS/iPad/` und `Apps/macOS/`, noch ohne Code.
+
+`MBMAPI` ist der API-Client, den `swift-openapi-generator` beim Bauen aus `contracts/server-api.yaml` erzeugt.
+Welche Routen er enthält, steht in `Packages/MBMKit/Sources/MBMAPI/openapi-generator-config.yaml`. Nur
+`MBMCore` kennt ihn und übersetzt seine Antworten in eigene Modelle; `LayerTests` prüft das. Die Schritte für
+eine neue Route und alle Regeln der Schichten stehen in der
+[README](https://github.com/stefgo/my-banking-manager/blob/main/clients/apple/README.md#neue-route-in-der-app).
 
 - **Anmeldung:** Die App schickt ein Geräte-Token als `Authorization: Bearer`, ohne `Origin`. Gekoppelt
-  wird über `mbm://pair?server=…&token=…` (`shared/src/pairing.ts`), das der Web-Client als QR-Code
-  zeigt, oder mit `login` und `client: "ios"`.
+  wird über `mbm://pair?server=…&code=…` (`shared/src/pairing.ts`), das der Web-Client als QR-Code
+  zeigt: `startPairing` erzeugt den Code, `pair` tauscht ihn gegen das Token. Ohne QR-Code geht es mit `login` und `client: "ios"`.
 - **Speicher:** Nur Server, Token und Benutzername im Schlüsselbund (`.userPresence`, nur dieses
   Gerät). `URLSession` ohne Cache und Cookies; Bankdaten nur im Arbeitsspeicher.
 - **Sperren:** `423 session_locked`, `423 locked` und `401 signed_out` führen zu eigenen Bildschirmen.
@@ -342,10 +348,10 @@ eintragen und `MBMService` ergänzen.
 - **Gleiche Ergebnisse wie im Web-Client:** Beträge, Daten, Zeiträume, Saldoverlauf, Prognose und
   Kontogruppen rechnet MBMCore in Swift nach. `npm run parity` ruft dafür die Funktionen des Web-Clients
   mit erfundenen Eingaben auf (`scripts/parity/cases.ts`) und schreibt die Ergebnisse nach
-  `Tests/MBMCoreTests/Fixtures/parity/`; `ParityTests.swift` erwartet dieselben. Änderst du eine dieser
+  `Packages/MBMKit/Tests/MBMCoreTests/Fixtures/parity/`; `ParityTests.swift` erwartet dieselben. Änderst du eine dieser
   Funktionen im Web-Client, führst du `npm run parity` aus und ziehst MBMCore nach.
   `npm run parity:check` prüft in der CI, ob die Dateien aktuell sind.
-- **Signatur:** Team-ID und Bundle-ID stehen in `iOS/Signing.local.xcconfig`, die nicht im Repository
+- **Signatur:** Team-ID und Bundle-ID stehen in `Signing.local.xcconfig`, die nicht im Repository
   liegt (Vorlage `Signing.local.example.xcconfig`).
 - **Version:** Die App trägt die Version des Repositorys. Die Build-Phase „Version aus package.json“
   liest sie beim Bauen aus der `package.json` im Projektordner, die der Release fortschreibt, und setzt
@@ -366,8 +372,8 @@ Image unabhängig davon. Drei Dinge halten beide zusammen.
 **Nachsichtig lesen.** `scripts/contracts.ts` schreibt Antworten ohne `additionalProperties: false`, sonst
 lehnt der erzeugte Swift-Client jedes unbekannte Feld ab. String-Enums in Antworten stehen offen als
 `anyOf` aus dem Enum und `string`. Swift macht daraus eine Struktur mit dem bekannten Wert (`value1`)
-und dem Text (`value2`); MBMCore bindet sie über das Protokoll `OpenEnum` an (`known`, `text`). Ein Wert,
-den die App noch nicht kennt, kommt so als Text an: ein unbekanntes Symbol als Kreis, eine unbekannte
+und dem Text (`value2`). `OpenEnum` bindet sie an, und in den Modellen von MBMCore steht dafür `Open<…>`
+(`known`, `text`). Ein Wert, den die App noch nicht kennt, kommt so als Text an: ein unbekanntes Symbol als Kreis, eine unbekannte
 Kartenart fällt aus der Übersicht. `null` in einem `anyOf` versteht der Generator nicht, er ließe die
 Eigenschaft weg. Ein Enum, das `null` sein darf, steht deshalb offen ohne `null` und ist nicht Pflicht;
 `null` liest Swift dann als fehlend. Anfragen bleiben, wie sie sind, der Server prüft sie mit Zod.
@@ -375,7 +381,7 @@ Eigenschaft weg. Ein Enum, das `null` sein darf, steht deshalb offen ohne `null`
 **Stufe der App-Schnittstelle.** `APP_API` in `shared/src/appApi.ts` hat zwei Zahlen:
 
 - `level` steigt mit jeder Änderung an dem, was die Apps aufrufen oder lesen (die Operationen in
-  `clients/apple/Sources/MBMCore/openapi-generator-config.yaml`), auch wenn sie nichts bricht.
+  `clients/apple/Packages/MBMKit/Sources/MBMAPI/openapi-generator-config.yaml`), auch wenn sie nichts bricht.
 - `min` ist die niedrigste Stufe, die der Server noch bedient. Sie steigt auf `level`, wenn eine Änderung
   ältere Apps bricht.
 
@@ -945,7 +951,7 @@ Requests.
 | Workflow | Wann | Was |
 |---|---|---|
 | `ci.yml` „Check Code“ | Push auf Themen-Branches, Pull Requests; von den anderen aufgerufen | build, typecheck, lint, test, `contracts:check`, `parity:check`, `contracts:compat`; Commit-Nachrichten (nur PR); deckt `cleanup-packages.yml` alle Images ab? |
-| `apple.yml` „Check Apple Client“ | Push auf `main`/`dev` und Pull Requests mit Änderungen an `clients/apple`, `contracts/server-api.yaml` oder dem Testserver; von Hand | auf `macos-26`: MBMCore-Tests gegen den Testserver, Bau der iOS-App ohne Signatur; nicht in der Kette der Releases |
+| `apple.yml` „Check Apple Client“ | Push auf `main`/`dev` und Pull Requests mit Änderungen an `clients/apple`, `contracts/server-api.yaml` oder dem Testserver; von Hand | auf `xcode-27` (macOS 27, Xcode 27): MBMCore-Tests gegen den Testserver, Bau der iOS-App ohne Signatur; nicht in der Kette der Releases |
 | `build.yml` „Build Images“ | Push auf `main`/`dev` (nicht bei reinen `.md`-Änderungen), Versions-Tag, von Hand | Prüfungen, dann alle fünf Images je Architektur auf eigenem Runner (amd64, arm64 nativ), Push nur per Digest, Smoke-Test und Schwachstellen-Scan, erst dann Tags und Signatur |
 | `release.yml` „Create Release“ | nur von Hand im Actions-Tab | Release von `main` oder Beta von `dev` (siehe unten) |
 | `cleanup-packages.yml` „Prune Registry“ | nachts, von Hand (Standard: Probelauf) | löscht alte, unmarkierte Images in ghcr.io, prüft die geschützten Tags |

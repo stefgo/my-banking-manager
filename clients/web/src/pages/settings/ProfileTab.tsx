@@ -1,20 +1,15 @@
 import { useState } from "react";
-import { KeyRound, ShieldCheck, Smartphone } from "lucide-react";
-import { CLIENT_LABELS, ClientKind, MAX_WIDTHS, pairUri, routes, SETTINGS, Theme, type MaxWidth, type Me, type PasskeyAssertion } from "@mbm/shared";
-import { call } from "../../lib/api";
-import { showSecretError } from "../../lib/accessForm";
-import { codeProblem, fieldProps, focusFirstError, type FieldErrors } from "../../lib/fields";
-import { saveSetting, useAction, useClientSettings, useDevices, useMe } from "../../lib/queries";
+import { KeyRound, Smartphone } from "lucide-react";
+import { CLIENT_LABELS, ClientKind, MAX_WIDTHS, SETTINGS, Theme, type MaxWidth, type Me } from "@mbm/shared";
+import { saveSetting, useClientSettings, useDevices, useMe } from "../../lib/queries";
 import { THEME_LABELS } from "../../lib/theme";
-import { Button, Switch } from "../../components/common";
-import { CodeInput, Field } from "../../components/form";
+import { Switch } from "../../components/common";
 import { SkeletonRows } from "../../components/Skeleton";
 import { Ic } from "../../components/icons";
 import { ChangePasswordDialog, ChangeTotpDialog } from "./AccessDialogs";
 import { DeviceRows } from "./DeviceRows";
+import { PairingPanel } from "./PairingPanel";
 import { PasskeysPanel } from "./PasskeysPanel";
-import { PasskeyConfirmButton } from "../../components/PasskeyConfirm";
-import { QrCode } from "../../components/QrCode";
 
 /** Everything that concerns only the signed-in user. */
 export function ProfileTab() {
@@ -70,23 +65,6 @@ function MyDevicesPanel() {
     const me = useMe(true).data as Me | undefined;
     const devices = (devicesQuery.data ?? []).filter((d) => d.userId === me?.id);
     const idleMinutes = me?.sessionIdleMinutes ?? 0;
-    const action = useAction();
-    const [token, setToken] = useState<string | null>(null);
-    const [name, setName] = useState("");
-    const [code, setCode] = useState("");
-    const [errors, setErrors] = useState<FieldErrors>({});
-    const createToken = async (proof: { code: string } | { passkey: PasskeyAssertion }) => {
-        const r = await action.run(() => call(routes.createDevice, { body: { name: name.trim(), ...proof } }), {
-            topics: ["devices"],
-            onError: (err) => showSecretError(err, setErrors, { code: { id: "dev-code", clear: () => setCode("") } }),
-        });
-        if (r) {
-            setToken(r.token);
-            setName("");
-            setCode("");
-        }
-    };
-    const nameProblem = () => (name.trim() ? undefined : "Bitte einen Namen für das Gerät eingeben.");
     return (
         <section className="panel">
             <div className="panel-head">
@@ -97,52 +75,7 @@ function MyDevicesPanel() {
             </div>
             {devicesQuery.isPending && <SkeletonRows rows={2} plain />}
             <DeviceRows devices={devices} />
-            <div className="panel-head mt-[18px]">
-                <h3>Geräte-Token für die Apps (iOS, macOS)</h3>
-            </div>
-            {token ? (
-                <div className="form-grid">
-                    <QrCode uri={pairUri(window.location.origin, token)} label="QR-Code zum Koppeln der iOS-App" />
-                    <div className="recovery">{token}</div>
-                    <p className="hint">
-                        <Ic icon={ShieldCheck} size={14} />
-                        Nur jetzt sichtbar und wie ein Passwort zu behandeln. Scanne den Code mit der iOS-App oder trage das Token im
-                        macOS-Client ein; dort liegt es im Schlüsselbund.
-                    </p>
-                    <button className="btn btn-sm justify-self-start" onClick={() => setToken(null)}>Fertig</button>
-                </div>
-            ) : (
-                <form
-                    className="form-grid"
-                    noValidate
-                    onSubmit={async (e) => {
-                        e.preventDefault();
-                        const next: FieldErrors = { "dev-name": nameProblem(), "dev-code": codeProblem(code) };
-                        setErrors(next);
-                        if (focusFirstError(next)) return;
-                        await createToken({ code });
-                    }}
-                >
-                    <Field id="dev-name" label="Gerätename" error={errors["dev-name"]}>
-                        <input className="inp inp-sm" placeholder="z. B. iPhone" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} {...fieldProps("dev-name", errors["dev-name"])} />
-                    </Field>
-                    <CodeInput id="dev-code" label="Dein Code aus der Authenticator-App" value={code} onChange={setCode} error={errors["dev-code"]} autoFocus={false} />
-                    <span className="row-actions justify-self-start">
-                        <Button className="btn-sm" type="submit" busy={action.pending}>Token erzeugen</Button>
-                        <PasskeyConfirmButton
-                            busy={action.pending}
-                            label="Mit Passkey erzeugen"
-                            onError={(m) => setErrors({ "dev-code": m })}
-                            onProof={async (proof) => {
-                                const next: FieldErrors = { "dev-name": nameProblem() };
-                                setErrors(next);
-                                if (focusFirstError(next)) return;
-                                await createToken(proof);
-                            }}
-                        />
-                    </span>
-                </form>
-            )}
+            <PairingPanel devices={devices} />
         </section>
     );
 }

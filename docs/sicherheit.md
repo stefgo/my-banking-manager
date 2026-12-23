@@ -67,18 +67,24 @@ Wichtigste in Kürze; alle Einzelheiten stehen unter [Technische Details](operat
 - Mit [`passwordNetworks`](konfiguration.md#die-wichtigsten-einstellungen) gehen Anmelden, Entsperren
   und Wiederherstellen mit Passwort, Code oder Wiederherstellungsschlüssel nur aus den genannten
   Netzen, etwa dem Heimnetz und dem VPN. Von außerhalb geht die Anmeldung dann nur mit Passkey;
-  Geräte-Tokens gelten weiter. Wer das Passwort kennt, kommt von außen also nicht hinein.
+  gekoppelte Apps bleiben angemeldet. Wer das Passwort kennt, kommt von außen also nicht hinein.
 - Nach fünf Fehlversuchen mit demselben Namen wartet die Anmeldung, jedes Mal doppelt so lange. Wer von
   einer Adresse aus einen Namen nach dem anderen ausprobiert, wartet nach 20 Fehlversuchen, gleich mit
-  welchen Namen. Hinter einem Reverse Proxy braucht MBM dafür
+  welchen Namen. Nach zehn falschen Codes zum richtigen Passwort wartet das Konto, gleich von welcher
+  Adresse sie kamen. Hinter einem Reverse Proxy braucht MBM dafür
   [`trustProxy`](konfiguration.md#hinter-dem-reverse-proxy), sonst teilen sich alle die Adresse des Proxys.
 - **Folgenreiche Schritte** bestätigst du jedes Mal selbst: Benutzer anlegen oder entfernen, das
-  Passwort eines anderen zurücksetzen und Geräte-Tokens erzeugen mit einem Code aus der
+  Passwort eines anderen zurücksetzen und eine App koppeln mit einem Code aus der
   Authenticator-App; den Authenticator eines anderen zurücksetzen mit deinem Passwort. Statt Code
   oder Passwort geht jeweils auch dein Passkey.
 - Dein **eigenes Passwort** änderst du nur mit Passwort und Code, deinen **eigenen Authenticator**
   und den **Wiederherstellungsschlüssel** mit Passwort und Code oder mit deinem Passkey. Ohne Telefon ersetzt der
   Wiederherstellungsschlüssel beim Wechsel des Authenticators den Code.
+- **Fehlversuche** stehen im Aktivitätsprotokoll. Die am gesperrten Server erscheinen dort nach dem nächsten
+  Entsperren, mit Anzahl und Zeitraum.
+- Der **QR-Code zum Koppeln** der App gilt fünf Minuten und für ein Gerät. Ein Foto davon nützt danach
+  niemandem. Über `http://` warnen App und Web-Client vor dem Koppeln: Dann ist die Verbindung nicht
+  verschlüsselt.
 - Vor einer **Überweisung** fragt MBM das Passwort oder den Passkey erneut, wenn die letzte Eingabe
   länger her ist.
   Freigegeben wird jede Überweisung ohnehin in der Banking-App.
@@ -92,6 +98,9 @@ Wichtigste in Kürze; alle Einzelheiten stehen unter [Technische Details](operat
 | **10 Minuten** ohne offenes, aktives Fenster | Der Server sperrt sich und vergisst den Schlüssel | Passwort oder Passkey |
 | **Sperren** von Hand (++l++ oder *Einstellungen → System*) | MBM ist für alle gesperrt | Passwort oder Passkey |
 
+Öffnet jemand den gesperrten Server, gehen nur die Fenster und Apps ohne Weiteres weiter, die zuletzt in
+Benutzung waren. War deine Sitzung länger als erlaubt unbenutzt, fragt sie trotzdem nach dem Passwort.
+
 Die Zeiten stellst du unter [Konfiguration](konfiguration.md) ein. Solange ein Abruf oder eine
 Überweisung auf eine Freigabe wartet, warten die automatischen Sperren. Sperrst du von Hand, bricht ein
 Abruf ab, der auf die TAN wartet; während eine Überweisung läuft, lehnt MBM das Sperren ab.
@@ -102,7 +111,7 @@ Kommst du nicht mehr hinein, wählst du auf dem Anmeldebildschirm **Zugang wiede
 
 | Was dir fehlt | Du gibst ein | Danach | Bankzugänge |
 |---|---|---|---|
-| **Telefon** | Name, Passwort, Wiederherstellungsschlüssel | Neue Authenticator-App einrichten | bleiben |
+| **Telefon** | Name, Passwort, Wiederherstellungsschlüssel | Neue Authenticator-App einrichten, Passkeys neu anlegen | bleiben |
 | **Passwort** | Name, Wiederherstellungsschlüssel, neues Passwort | Anmelden mit dem Code | Anmeldename und PIN neu eingeben |
 | **Beides** | Name, Wiederherstellungsschlüssel, neues Passwort | Neue Authenticator-App einrichten | Anmeldename und PIN neu eingeben |
 
@@ -113,7 +122,8 @@ ein anderer Benutzer helfen und dein Passwort oder deinen Authenticator zurücks
 Hast du noch einen [Passkey](guide/einstellungen.md#passkeys), kommst du damit ohne Passwort und
 Telefon hinein. Setzt ein anderer Benutzer dein Passwort oder deinen Authenticator zurück, oder setzt
 du mit dem Wiederherstellungsschlüssel ein neues Passwort, entfernt MBM alle deine Passkeys: Wer das
-alte Passwort hatte, könnte einen angelegt haben. Du legst sie danach neu an.
+alte Passwort hatte, könnte einen angelegt haben. Auch wenn du nach **Telefon** eine neue Authenticator-App
+einrichtest, entfernt MBM sie: Einer könnte auf dem verlorenen Telefon sein. Du legst sie danach neu an.
 
 !!! warning "Der Schlüssel ersetzt Passwort und Telefon"
     Wer Benutzername und Wiederherstellungsschlüssel hat, kommt ohne Telefon in MBM hinein. Deine

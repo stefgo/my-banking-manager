@@ -10,7 +10,7 @@ mit einem eigenen Kopf: sein Name, eine Zeile, worum es geht, und rechts seine A
 importieren** unter Importe.
 
 Wo MBM zum Bestätigen dein Passwort oder einen Code abfragt (Überweisung nach längerer Pause,
-Geräte-Token, Benutzer anlegen, Passwort oder Authenticator eines anderen zurücksetzen, neuer
+App koppeln, Benutzer anlegen, Passwort oder Authenticator eines anderen zurücksetzen, neuer
 Wiederherstellungsschlüssel, Aufbewahrung des Protokolls), steht daneben ein Knopf mit Passkey, etwa
 **Mit Passkey bestätigen** oder **Mit Passkey erzeugen**, sobald du einen [Passkey](#passkeys) hast.
 
@@ -175,10 +175,14 @@ Geräteklasse.
 [App für iPhone und iPad](ios-app.md#darstellung-und-aufgelöste-konten) blendet aufgelöste Konten und
 Kontogruppen, in denen alle Konten aufgelöst sind, sonst aus.
 
-Unter **Meine Geräte** stehen deine angemeldeten Browser und Geräte-Tokens. Ein **Geräte-Token**
-brauchst du für die [App für iPhone und iPad](ios-app.md) und den künftigen macOS-Client. Es gilt, bis du
-es abmeldest. Nach dem Erzeugen zeigt MBM das Token und einen QR-Code: Den scannst du in der iOS-App, und
-sie ist mit deinem Server gekoppelt. Das Token steht nur dieses eine Mal da.
+Unter **Meine Geräte** stehen deine angemeldeten Browser und Apps. Eine gekoppelte App bleibt
+angemeldet, bis du sie dort abmeldest.
+
+**App koppeln (iOS)** verbindet die [App für iPhone und iPad](ios-app.md) mit deinem Server: Du gibst dem
+Gerät einen Namen und bestätigst mit dem Code deiner Authenticator-App oder deinem Passkey. MBM zeigt dann
+einen QR-Code, den du in der App scannst, darunter denselben Code zum Eintippen. Er gilt fünf Minuten und für
+ein Gerät; die Restzeit steht daneben. Sobald das Gerät gekoppelt ist, meldet der Web-Client es. Hast du MBM
+über `http://` geöffnet, warnt ein Hinweis: Auch die App würde sich dann unverschlüsselt verbinden.
 
 Browser und Apps sperren sich nach einer Weile ohne Eingabe (Standard: 10 Minuten, siehe
 [Sperren](../sicherheit.md#sperren)). Dein Passwort öffnet sie wieder.

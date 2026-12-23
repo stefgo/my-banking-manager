@@ -4,8 +4,8 @@ import { WrongSecretError } from "../crypto/keystore.js";
 import { newToken, newTotpSecret, totpUri, verifyTotp } from "../crypto/secrets.js";
 import { listBackups } from "../db/backup.js";
 import { conflict, AppError } from "../errors.js";
-import { handle, SESSION_COOKIE, tokenOf, type AppContext } from "../http/route.js";
-import { AttemptGate, MAX_ADDRESS_FAILURES, Throttle } from "../http/throttle.js";
+import { announce, handle, SESSION_COOKIE, tokenOf, type AppContext } from "../http/route.js";
+import { AttemptGate, MAX_ADDRESS_FAILURES, MAX_CODE_FAILURES, Throttle } from "../http/throttle.js";
 import { ensureCards } from "../services/profile.js";
 import { serverVersion } from "../version.js";
 import * as userCases from "../usecases/users.js";
@@ -14,13 +14,16 @@ import { countOlder, listActivity, listRefs } from "../services/activitylog.js";
 import { getInstanceSetting } from "../services/instancesettings.js";
 import { attachUserKey, forgetUserKey, rewrapForPassword, storeRewrappedKey, userKeyAtLogin, userKeyOfPasskey, userKeyOfSession } from "../services/userkey.js";
 import { deleteUserPasskeys, markPasskeyUsed, passkeyByCredential } from "../services/passkeys.js";
+import { PAIRING_SECONDS, Pairings } from "../services/pairings.js";
+import { runChange } from "../services/change.js";
+import type { FailureKind } from "../services/lockedfailures.js";
 import { prfBytes } from "../crypto/webauthn.js";
-import { expectedFor, rpIdOf } from "../http/network.js";
+import { expectedFor, limitKey, rpIdOf } from "../http/network.js";
 import {
     createDevice,
     createUser,
     deleteUser,
-    deviceToApi,
+    deviceActive,
     findUserByName,
     getUserRow,
     listDevices,
@@ -53,11 +56,14 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
     const throttle = new Throttle();
     // Failures of an address, whatever the names it tries; a success does not reset them
     const addressThrottle = new Throttle(Date.now, 10_000, MAX_ADDRESS_FAILURES);
+    // Wrong codes of a user, from any address. Only after the right password: a stranger who knows the
+    // name alone must not be able to lock the user out
+    const codeThrottle = new Throttle(Date.now, 10_000, MAX_CODE_FAILURES);
     // Tries that derive a key with scrypt at the same time (passkeys need none)
     const gate = new AttemptGate();
 
     function throttleKey(request: FastifyRequest, name: string): string {
-        return `${request.ip}|${name.trim().toLowerCase()}`;
+        return `${limitKey(request.ip)}|${name.trim().toLowerCase()}`;
     }
 
     interface Try {
@@ -78,9 +84,9 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
             for (const release of releases.splice(0).reverse()) release();
         };
         try {
-            releases.push(addressThrottle.begin(request.ip));
+            releases.push(addressThrottle.begin(limitKey(request.ip)));
             releases.push(throttle.begin(key));
-            if (derivesKey) releases.push(gate.enter(request.ip));
+            if (derivesKey) releases.push(gate.enter(limitKey(request.ip)));
         } catch (err) {
             releaseAll();
             throw err;
@@ -88,13 +94,27 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         return {
             fail() {
                 throttle.fail(key);
-                addressThrottle.fail(request.ip);
+                addressThrottle.fail(limitKey(request.ip));
             },
             succeed() {
                 throttle.succeed(key);
             },
             release: releaseAll,
         };
+    }
+
+    /**
+     * A failed sign-in leaves a trace: in the activity log, or while the database is closed in the
+     * server log and at the next opening in the activity log. Never with a name that is not known.
+     */
+    function noteFailure(request: FastifyRequest, kind: FailureKind, user?: Pick<UserRow, "id" | "name">, details: string | null = null): void {
+        if (ctx.vault.state() === "ready") {
+            logActivity(ctx.vault.database, { userId: user?.id ?? null, userName: user?.name ?? null, deviceId: null }, "login_failed", kind, details);
+            ctx.events.changed("activity");
+            return;
+        }
+        ctx.lockedFailures.note(kind);
+        request.log.warn({ kind, address: request.ip }, "sign-in failed while locked");
     }
 
     /** One try with the recovery key: wrong keys of a client count together, on every route. */
@@ -105,6 +125,8 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
             guess.succeed();
             return result;
         } catch (err) {
+            // A wrong key in a session has its own entry (Reauth)
+            if (err instanceof AppError && err.code === "wrong_secret") noteFailure(request, "Wiederherstellung");
             if (err instanceof AppError && (err.code === "wrong_secret" || err.code === "wrong_recovery_key")) guess.fail();
             throw err;
         } finally {
@@ -128,12 +150,34 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
 
     const pendingTotp = new Map<string, PendingTotp>();
 
+    /** Forgets set-ups under way and overwrites the user keys they hold. */
+    function dropTotpSetups(which: (p: PendingTotp) => boolean): void {
+        for (const [k, p] of pendingTotp) {
+            if (!which(p)) continue;
+            p.userKey?.fill(0);
+            pendingTotp.delete(k);
+        }
+    }
+
+    const pairings = new Pairings();
+
+    /** Password or second factor set anew, or the user removed: who began with the old ones must not finish. */
+    const dropPendingOf = (userId: number) => {
+        dropTotpSetups((p) => p.userId === userId);
+        pairings.drop((p) => p.userId === userId);
+    };
+
+    ctx.vault.onLock(() => {
+        dropTotpSetups(() => true);
+        pairings.clear();
+    });
+
     function startTotpSetup(
         user: Pick<UserRow, "id" | "name">,
         userKey: Buffer | null = null,
         { replaces = false, deviceId = null }: { replaces?: boolean; deviceId?: number | null } = {},
     ): { setupToken: string; secret: string; uri: string } {
-        for (const [k, v] of pendingTotp) if (v.expires < Date.now() || v.userId === user.id) pendingTotp.delete(k);
+        dropTotpSetups((p) => p.expires < Date.now() || p.userId === user.id);
         const setupToken = newToken();
         const secret = newTotpSecret();
         pendingTotp.set(setupToken, { userId: user.id, secret, expires: Date.now() + 10 * 60_000, userKey, replaces, deviceId });
@@ -155,6 +199,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         const kind = client === "web" ? "web" : "device";
         const name = deviceName || (client === "web" ? browserName(request.headers["user-agent"]) : CLIENT_LABELS[client]);
         const { device, token } = createDevice(db, user.id, name, kind);
+        autoLock.noteInput(device.id);
         if (userKey) attachUserKey(db, device.id, token, userKey);
         ensureCards(db, user.id);
         logActivity(db, { userId: user.id, userName: user.name, deviceId: device.id }, "login", name, via);
@@ -225,6 +270,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
                     // Whoever knew the old password is out; the user signs in again with the second factor
                     for (const id of revokeUserDevices(db, user.id)) events.signOutDevice(id);
                     forgetUserKey(db, user.id);
+                    dropPendingOf(user.id);
                     // Their slots went with the new password (Vault.recover)
                     deleteUserPasskeys(db, user.id);
                     logActivity(db, { userId: user.id, userName: user.name, deviceId: null }, "password_recovered", null, "mit Wiederherstellungsschlüssel");
@@ -309,13 +355,11 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
             const db = vault.database;
             const user = findUserByName(db, name);
             const token = tokenOf(request);
-            const session = token ? resolveToken(db, token, config.sessionDays) : null;
+            const session = token ? resolveToken(db, token, config.sessionDays, false) : null;
             // An unknown name is whatever the client sent: it is not written into the log
-            const actor = { userId: user?.id ?? null, userName: user?.name ?? null, deviceId: null };
-            logActivity(db, actor, "login_failed", "Passwort", user ? null : "unbekannter Name");
-            events.changed("activity");
+            noteFailure(request, "Passwort", user, user ? null : "unbekannter Name");
             if (session && session.userId === user?.id) reauth.countFailure(db, session, reply);
-        }
+        } else noteFailure(request, "Passwort");
         throw new AppError("unauthorized", "wrong_login", "Name oder Passwort stimmt nicht.");
     };
 
@@ -345,16 +389,20 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
                 const user = getUserRow(db, userId);
                 if (!user) throw new WrongSecretError();
                 const token = tokenOf(request);
-                const session = token ? resolveToken(db, token, config.sessionDays) : null;
+                const session = token ? resolveToken(db, token, config.sessionDays, false) : null;
                 if (session && session.userId === user.id) return { keep: true, value: { kind: "resumed", user, session, wasLocked } };
                 if (!user.totp_secret) return { keep: true, value: { kind: "totp_setup", user, wasLocked } };
                 if (!body.code) return { keep: false, value: { kind: "code_required" } };
+                // Throws 429 while the user's codes wait, also for a right one. Nothing below waits
+                codeThrottle.begin(String(user.id))();
                 const step = verifyTotp(fields.open(user.totp_secret), body.code, user.totp_last_step);
                 if (step === null) {
                     guess.fail();
+                    codeThrottle.fail(String(user.id));
                     logActivity(db, { userId: user.id, userName: user.name, deviceId: null }, "login_failed", "Code");
                     throw new AppError("unauthorized", "wrong_code", "Der Code stimmt nicht. Bitte den aktuellen Code aus der App eingeben.");
                 }
+                codeThrottle.succeed(String(user.id));
                 setTotpStep(db, user.id, step);
                 return { keep: true, value: { kind: "signed_in", user, wasLocked } };
             });
@@ -412,7 +460,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
     // output opens the database, and the user key, if the passkey holds one.
     handle(app, ctx, routes.passkeyLogin, async ({ body, request, reply }) => {
         // HKDF instead of scrypt: no place in the gate, but the failures count for the address as well
-        const guess = beginTry(request, `${request.ip}|passkey`, false);
+        const guess = beginTry(request, `${limitKey(request.ip)}|passkey`, false);
         const credentialId = body.assertion.id;
         const slot = vault.passkey(credentialId);
         let outcome: PasskeyOutcome;
@@ -424,7 +472,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
                 const user = getUserRow(db, userId);
                 if (!row || row.user_id !== userId || !user) return { keep: false, value: { kind: "gone" } };
                 const token = tokenOf(request);
-                const session = token ? resolveToken(db, token, config.sessionDays) : null;
+                const session = token ? resolveToken(db, token, config.sessionDays, false) : null;
                 if (session && session.userId === user.id) return { keep: true, value: { kind: "resumed", user, session, wasLocked } };
                 return { keep: true, value: { kind: "signed_in", user, wasLocked } };
             });
@@ -432,12 +480,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
             const wrong = err instanceof WrongSecretError || (err instanceof AppError && err.code === "wrong_passkey");
             if (!wrong) throw err;
             guess.fail();
-            if (vault.state() === "ready") {
-                const db = vault.database;
-                const user = slot ? getUserRow(db, slot.userId) : undefined;
-                logActivity(db, { userId: user?.id ?? null, userName: user?.name ?? null, deviceId: null }, "login_failed", "Passkey");
-                events.changed("activity");
-            }
+            noteFailure(request, "Passkey", slot && vault.state() === "ready" ? getUserRow(vault.database, slot.userId) : undefined);
             throw new AppError("unauthorized", "wrong_passkey", "Der Passkey wurde nicht erkannt.");
         } finally {
             guess.release();
@@ -468,22 +511,30 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         timeout: PASSKEY_TIMEOUT_MS,
     }));
 
-    handle(app, ctx, routes.confirmTotp, ({ db, fields, body, request, reply }) => {
+    handle(app, ctx, routes.confirmTotp, async ({ body, request, reply }) => {
         network.requirePasswordAllowed(request);
         const pending = pendingTotp.get(body.setupToken);
         // A change started in a session is no way to sign in
         if (!pending || pending.expires < Date.now() || pending.deviceId !== null) throw new AppError("unauthorized", "setup_expired", "Die Einrichtung ist abgelaufen. Bitte noch einmal anmelden.");
         const step = verifyTotp(pending.secret, body.code, null);
         if (step === null) throw new AppError("unauthorized", "wrong_code", "Der Code stimmt nicht. Stimmt die Uhrzeit auf dem Telefon?");
+        // The phone is lost, and a passkey may be on it. The slots go first: they must not open the database
+        // again. Meanwhile the set-up may have ended (used, or a new password).
+        if (pending.replaces) {
+            await vault.removeUserPasskeys(pending.userId);
+            if (pendingTotp.get(body.setupToken) !== pending) throw new AppError("unauthorized", "setup_expired", "Die Einrichtung ist abgelaufen. Bitte noch einmal anmelden.");
+        }
         pendingTotp.delete(body.setupToken);
-        setTotp(db, pending.userId, fields.seal(pending.secret), step);
+        const db = vault.database;
+        setTotp(db, pending.userId, vault.fields.seal(pending.secret), step);
         const user = requireUser(db, pending.userId);
         setTotpStep(db, user.id, step);
         const who = { userId: user.id, userName: user.name, deviceId: null };
         if (pending.replaces) {
+            deleteUserPasskeys(db, user.id);
             for (const id of revokeUserDevices(db, user.id)) events.signOutDevice(id);
             logActivity(db, who, "totp_changed", null, "mit Wiederherstellungsschlüssel");
-            events.changed("users");
+            events.changed("users", "passkeys");
         } else {
             logActivity(db, who, "totp_set_up");
         }
@@ -512,6 +563,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         if (step === null) throw new AppError("unauthorized", "wrong_code", "Der Code stimmt nicht. Stimmt die Uhrzeit auf dem Telefon?");
         pendingTotp.delete(body.setupToken);
         setTotp(db, session.userId, fields.seal(pending.secret), step);
+        dropPendingOf(session.userId);
         // Other sessions end; this one stays
         for (const id of revokeUserDevices(db, session.userId, session.deviceId)) events.signOutDevice(id);
         logActivity(db, actor, "totp_changed");
@@ -545,6 +597,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
             user: (db) => requireUser(db, session.userId),
             then: (db, user) => {
                 if (rewrapped) storeRewrappedKey(db, rewrapped);
+                dropPendingOf(user.id);
                 // Other sessions of the user end; this one stays
                 for (const id of revokeUserDevices(db, user.id, session.deviceId)) events.signOutDevice(id);
                 logActivity(db, actor, "password_changed");
@@ -581,6 +634,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         // The slots go first: a removed user's password and passkeys must never open the database again
         await vault.removeUser(user.id, (open) => {
             deleteUser(open, user.id);
+            dropPendingOf(user.id);
             logActivity(open, actor, "user_deleted", user.name);
         });
         events.signOutUser(params.id);
@@ -603,6 +657,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
                 for (const id of revokeUserDevices(db, user.id)) events.signOutDevice(id);
                 // Nobody else may open this user's bank logins: the key goes, the PIN is asked for again
                 forgetUserKey(db, user.id);
+                dropPendingOf(user.id);
                 deleteUserPasskeys(db, user.id);
                 logActivity(db, actor, "password_set", user.name);
             },
@@ -620,19 +675,50 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         await vault.removeUserPasskeys(params.id);
         // A change opens the database anew: it may have been locked while the password was checked
         req.change((c) => userCases.resetTotp(c, params.id));
+        dropPendingOf(params.id);
         return { ok: true as const };
     });
 
     handle(app, ctx, routes.listDevices, ({ db, session }) => listDevices(db, session.deviceId));
 
-    handle(app, ctx, routes.createDevice, async (req) => {
+    // ---------- Pairing an app ----------
+
+    handle(app, ctx, routes.startPairing, async (req) => {
         const { db, session, body, request } = req;
         await reauth.codeOrPasskey(req, body);
-        // The device token gets the user key of the session that created it
+        // The device gets the user key of the session that lets it in
         const current = tokenOf(request);
         const userKey = current ? userKeyOfSession(db, session.deviceId, current) : null;
-        const { deviceId, token } = req.change((c) => userCases.createDevice(c, session.userId, body.name, userKey));
-        return { device: deviceToApi(db, deviceId, session.deviceId), token };
+        return { code: pairings.start({ userId: session.userId, deviceId: session.deviceId, name: body.name, userKey }), validSeconds: PAIRING_SECONDS };
+    });
+
+    // The code stands for the confirmation in the web client, like a passkey: it works from any network
+    handle(app, ctx, routes.pair, ({ body, db, request }) => {
+        const guess = beginTry(request, `${limitKey(request.ip)}|pairing`, false);
+        try {
+            const pairing = pairings.take(body.code);
+            if (pairing && "used" in pairing) {
+                noteFailure(request, "Kopplungscode", getUserRow(db, pairing.userId), "schon verwendet");
+                throw new AppError("unauthorized", "pairing_used", "Dieser Code wurde schon verwendet. Warst du das nicht, melde im Web-Client das neue Gerät unter „Meine Geräte“ ab. Erzeuge dort einen neuen Code.");
+            }
+            try {
+                if (!pairing || !deviceActive(db, pairing.deviceId)) {
+                    guess.fail();
+                    noteFailure(request, "Kopplungscode");
+                    throw new AppError("unauthorized", "pairing_expired", "Der Code ist abgelaufen oder stimmt nicht. Erzeuge im Web-Client einen neuen.");
+                }
+                const user = requireUser(db, pairing.userId);
+                const actor = { userId: user.id, userName: user.name, deviceId: pairing.deviceId };
+                const { value, changes } = runChange(db, actor, (c) => userCases.createDevice(c, user.id, pairing.name, pairing.userKey));
+                announce(events, null, changes);
+                guess.succeed();
+                return { user: meOf(user.id, user.name, value.deviceId), token: value.token };
+            } finally {
+                pairing?.userKey?.fill(0);
+            }
+        } finally {
+            guess.release();
+        }
     });
 
     handle(app, ctx, routes.revokeDevice, ({ change, params }) => {

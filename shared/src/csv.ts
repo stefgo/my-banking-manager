@@ -9,24 +9,6 @@ import { BIC_PATTERN } from "./sepa.js";
 export const IMPORT_FIELDS = ["date", "valueDate", "amount", "name", "iban", "purpose", "bookingText", "reference", "customerReference", "bankReference", "mandateId", "creditorId", "counterpartyBic", "status", "category"] as const;
 export type ImportField = (typeof IMPORT_FIELDS)[number];
 
-export const IMPORT_FIELD_LABELS: Record<ImportField, string> = {
-    date: "Buchungstag",
-    valueDate: "Wertstellung",
-    amount: "Betrag",
-    name: "Gegenseite",
-    iban: "IBAN oder Kontonummer der Gegenseite",
-    purpose: "Verwendungszweck",
-    bookingText: "Umsatzart",
-    reference: "End-to-End-Referenz",
-    customerReference: "Kundenreferenz",
-    bankReference: "Bankreferenz",
-    mandateId: "Mandat",
-    creditorId: "Gläubiger-ID",
-    counterpartyBic: "BIC oder BLZ der Gegenseite",
-    status: "Status (vorgemerkt)",
-    category: "Kategorie",
-};
-
 /** Column index per field; null = not in the file. */
 export type ColumnMap = Record<ImportField, number | null>;
 
@@ -142,14 +124,16 @@ export function readTable(text: string, options: TableOptions): CsvTable {
     return { delimiter, header, rows };
 }
 
+// Separators go first, so that "End-to-End" and "EndToEnd" read the same
 const norm = (s: string): string =>
-    s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ae/g, "a").replace(/oe/g, "o").replace(/ue/g, "u").replace(/[^a-z0-9]/g, "");
+    s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "").replace(/ae/g, "a").replace(/oe/g, "o").replace(/ue/g, "u");
 
-// Column names of common exports (Sparkasse CSV-CAMT, MoneyMoney, DKB, ING, PayPal …), normalized
+// Column names of common exports (Sparkasse CSV-CAMT, MoneyMoney, DKB, ING, PayPal …), in lower case
+// without separators; `norm` changes some of them ("valuedate"), so they are compared normalized
 const HINTS: Record<ImportField, string[]> = {
     date: ["buchungstag", "buchungsdatum", "datum", "date", "buchung", "belegdatum", "transaktionsdatum"],
     valueDate: ["valutadatum", "valuta", "wertstellung", "wertstellungsdatum", "valuedate"],
-    amount: ["betrag", "netto", "betrageur", "betrag€", "umsatz", "amount", "brutto", "umsatzineur"],
+    amount: ["betrag", "netto", "betrageur", "umsatz", "amount", "brutto", "umsatzineur"],
     name: [
         "begunstigterzahlungspflichtiger",
         "name",
@@ -188,6 +172,8 @@ const EXACT_FIELDS = new Set<ImportField>(["bookingText", "reference", "customer
 /** Never guessed by a part of its name: "Umsatztyp" contains "umsatz" but holds no amount. */
 const NOT_GUESSED = new Set(["umsatztyp"]);
 
+const NORMALIZED_HINTS = Object.fromEntries(IMPORT_FIELDS.map((f) => [f, HINTS[f].map(norm)])) as Record<ImportField, string[]>;
+
 /** Proposes which column holds which field, from the column names. */
 export function guessColumns(header: string[]): ColumnMap {
     const names = header.map(norm);
@@ -196,7 +182,7 @@ export function guessColumns(header: string[]): ColumnMap {
     // Fields with the most specific hints go first, so "Valutadatum" is not taken as "Datum"
     // and "Buchungstext" or "Umsatzart" not as date or amount
     for (const field of ["bookingText", "reference", "customerReference", "bankReference", "mandateId", "creditorId", "counterpartyBic", "valueDate", "iban", "date", "amount", "name", "purpose", "status", "category"] as ImportField[]) {
-        for (const hint of HINTS[field]) {
+        for (const hint of NORMALIZED_HINTS[field]) {
             const at = names.findIndex((n, i) => !used.has(i) && n === hint);
             if (at >= 0) {
                 map[field] = at;
@@ -205,7 +191,7 @@ export function guessColumns(header: string[]): ColumnMap {
             }
         }
         if (map[field] === null && !EXACT_FIELDS.has(field)) {
-            const at = names.findIndex((n, i) => !used.has(i) && !NOT_GUESSED.has(n) && HINTS[field].some((h) => h.length > 4 && !EXACT_ONLY.has(h) && n.includes(h)));
+            const at = names.findIndex((n, i) => !used.has(i) && !NOT_GUESSED.has(n) && NORMALIZED_HINTS[field].some((h) => h.length > 4 && !EXACT_ONLY.has(h) && n.includes(h)));
             if (at >= 0) {
                 map[field] = at;
                 used.add(at);

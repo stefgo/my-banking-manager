@@ -109,8 +109,8 @@ const toDevice = (r: DeviceRow, currentId: number): Device => ({
 
 /**
  * Creates a browser session or a device token. The token itself is returned once and never stored.
- * `passwordEntered`: the password was entered just now (sign-in); a device token created from a
- * session was not, so its first transfer asks for the password.
+ * `passwordEntered`: the password was entered just now (sign-in); a device paired from a
+ * session did not, so its first transfer asks for the password.
  */
 export function createDevice(db: Db, userId: number, name: string, kind: "web" | "device", passwordEntered = true): { device: DeviceRow; token: string } {
     const token = newToken();
@@ -120,10 +120,6 @@ export function createDevice(db: Db, userId: number, name: string, kind: "web" |
             .lastInsertRowid,
     );
     return { device: db.prepare("SELECT * FROM devices WHERE id = ?").get(id) as DeviceRow, token };
-}
-
-export function deviceToApi(db: Db, id: number, currentId: number): Device {
-    return toDevice(db.prepare("SELECT * FROM devices WHERE id = ?").get(id) as DeviceRow, currentId);
 }
 
 export function listDevices(db: Db, currentId: number): Device[] {
@@ -137,13 +133,16 @@ export interface Session {
     kind: "web" | "device";
     /** Locked after inactivity: only the password (or signing out) helps. */
     idleLocked: boolean;
+    /** When the session was last used before this request (ms); at most a minute behind. */
+    lastSeen: number;
 }
 
 /**
  * Resolves a token. A browser session ends after `sessionDays` without use; a device token lasts
- * until it is revoked. `last_seen_at` is written at most once a minute.
+ * until it is revoked. `last_seen_at` is written at most once a minute, and not without `touch`: a
+ * mere try to sign in is no use of the session and must not keep it from locking (autolock.ts).
  */
-export function resolveToken(db: Db, token: string, sessionDays: number): Session | null {
+export function resolveToken(db: Db, token: string, sessionDays: number, touch = true): Session | null {
     const row = db
         .prepare(
             `SELECT d.id, d.kind, d.last_seen_at, d.idle_locked_at, u.id AS user_id, u.name AS user_name
@@ -159,8 +158,8 @@ export function resolveToken(db: Db, token: string, sessionDays: number): Sessio
         db.prepare("UPDATE devices SET revoked_at = ? WHERE id = ?").run(nowIso(), row.id);
         return null;
     }
-    if (Date.now() - lastSeen > 60_000) db.prepare("UPDATE devices SET last_seen_at = ? WHERE id = ?").run(nowIso(), row.id);
-    return { userId: row.user_id, userName: row.user_name, deviceId: row.id, kind: row.kind, idleLocked: row.idle_locked_at !== null };
+    if (touch && Date.now() - lastSeen > 60_000) db.prepare("UPDATE devices SET last_seen_at = ? WHERE id = ?").run(nowIso(), row.id);
+    return { userId: row.user_id, userName: row.user_name, deviceId: row.id, kind: row.kind, idleLocked: row.idle_locked_at !== null, lastSeen };
 }
 
 /**
@@ -191,6 +190,11 @@ export function passwordEnteredAt(db: Db, deviceId: number): string | null {
 
 export function setIdleLocked(db: Db, deviceId: number, locked: boolean): void {
     db.prepare("UPDATE devices SET idle_locked_at = ? WHERE id = ?").run(locked ? nowIso() : null, deviceId);
+}
+
+/** Whether a session still exists: it may have been signed out while a request of it waited. */
+export function deviceActive(db: Db, deviceId: number): boolean {
+    return db.prepare("SELECT 1 FROM devices WHERE id = ? AND revoked_at IS NULL").get(deviceId) !== undefined;
 }
 
 /** Who a session belongs to, for the activity log. */

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { AlertTriangle, ArrowLeft, Send, ShieldCheck, Trash2 } from "lucide-react";
-import { completeAmountInput, cleanIban, groupIban, joinRemittance, needsBic, parseAmount, routes, SEPA_NAME_MAX, addDaysIso, todayIso, type Account } from "@mbm/shared";
+import { completeAmountInput, cleanIban, groupIban, needsBic, parseAmount, remittanceText, routes, SEPA_NAME_MAX, addDaysIso, todayIso, type Account } from "@mbm/shared";
 import { call } from "../../lib/api";
 import { fieldProps, focusFirstError, hasErrors, type FieldErrors } from "../../lib/fields";
 import { dateText, fmt } from "../../lib/format";
@@ -66,7 +66,7 @@ export function Composer({ draft, accounts, onSent, onCancel }: ComposerProps) {
             ui.toast("Es ist nichts geändert.", "info");
             return;
         }
-        const fields = { payeeName: form.payeeName.trim(), payeeIban: cleanIban(form.payeeIban), payeeBic: bicToSend(form), amount: parseAmount(form.amount)!, remittance: joinRemittance(form.remittance), ...(account?.pinRequired ? { pin: form.pin } : {}) };
+        const fields = { payeeName: form.payeeName.trim(), payeeIban: cleanIban(form.payeeIban), payeeBic: bicToSend(form), amount: parseAmount(form.amount)!, remittance: remittanceText(form.remittance, form.storedRemittance), ...(account?.pinRequired ? { pin: form.pin } : {}) };
         if (change) {
             const execution = executionOf(form);
             if (execution.kind === "now") return;
@@ -137,7 +137,7 @@ function ReviewStep({
     onBack: () => void;
     onSend: () => void;
 }) {
-    const remittance = joinRemittance(form.remittance);
+    const remittance = remittanceText(form.remittance, form.storedRemittance);
     const bic = bicToSend(form);
     const rebook = form.kind === "rebook";
     const what = change
@@ -234,7 +234,7 @@ function EditStep({
 }) {
     const can = changeableOf(change, account);
     const amountRef = useRef<HTMLInputElement>(null);
-    const remittance = joinRemittance(form.remittance);
+    const remittance = remittanceText(form.remittance, form.storedRemittance);
     const set = <K extends keyof TransferForm>(k: K, v: TransferForm[K]) => {
         setForm((f) => ({ ...f, [k]: v }));
         if (errors[FIELD_ID[k]]) setErrors((e) => ({ ...e, [FIELD_ID[k]]: undefined }));

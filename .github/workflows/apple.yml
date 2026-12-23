@@ -13,6 +13,7 @@ on:
             - "clients/apple/**"
             - "contracts/server-api.yaml"
             - "scripts/apple-test-server.ts"
+            - "scripts/apple-fake-bank.ts"
             # The apps take their colours from it (PaletteTests)
             - "clients/web/src/styles/app.css"
             - ".github/workflows/apple.yml"
@@ -21,6 +22,7 @@ on:
             - "clients/apple/**"
             - "contracts/server-api.yaml"
             - "scripts/apple-test-server.ts"
+            - "scripts/apple-fake-bank.ts"
             # The apps take their colours from it (PaletteTests)
             - "clients/web/src/styles/app.css"
             - ".github/workflows/apple.yml"
@@ -33,9 +35,10 @@ concurrency:
 jobs:
     verify:
         name: MBMCore tests and iOS build
-        # Xcode 26 or later: Swift 6.2 and the iOS 26 SDK (clients/apple/README.md). The image's
-        # default Xcode is used, not a pinned one.
-        runs-on: macos-26
+        # macOS 27 with Xcode 27. Not macos-26: its runners were often not available. So nothing
+        # here checks Xcode 26, the oldest one clients/apple/README.md names. The image's default
+        # Xcode is used, not a pinned one.
+        runs-on: xcode-27
         timeout-minutes: 30
         permissions:
             contents: read
@@ -73,7 +76,7 @@ jobs:
             - name: Build the iOS app
               working-directory: clients/apple
               run: >-
-                  xcodebuild -project iOS/MBM.xcodeproj -scheme MBM
+                  xcodebuild -project MBM.xcodeproj -scheme MBM
                   -destination 'generic/platform=iOS Simulator'
                   -skipPackagePluginValidation -skipMacroValidation
                   CODE_SIGNING_ALLOWED=NO build

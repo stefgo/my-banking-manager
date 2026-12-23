@@ -103,3 +103,11 @@ export async function signInCreatedUser(t: TestApp, name: string, password: stri
     const session = (confirm.headers["set-cookie"] as string).split(";")[0]!;
     return { api: apiFor(t, session), secret, session };
 }
+
+/** Pairs a device from the session of `api`, as an app does; returns its token. */
+export async function pairDevice(t: TestApp, api: ReturnType<typeof apiFor>, secret: string, name = "iPhone"): Promise<string> {
+    const { body } = await api<{ code: string }>("POST", "/api/pairing", { name, code: confirmCode(t, secret) });
+    const res = await t.app.inject({ method: "POST", url: "/api/auth/pair", payload: { code: body.code } });
+    if (res.statusCode !== 200) throw new Error(`pairing failed: ${res.body}`);
+    return (res.json() as { token: string }).token;
+}

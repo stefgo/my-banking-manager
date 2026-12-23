@@ -10,7 +10,7 @@
 // has terms relative to the booking a rule hits: betrag:gegen, abstand:5 (abstand>=-2 …),
 // konto:gleich and konto:anders, and {name} for a value the rule extracted.
 
-import { addDaysIso, isValidIsoDate, todayIso } from "./dates.js";
+import { addDaysIso, daysBetween, isValidIsoDate, todayIso } from "./dates.js";
 import type { FundingSource } from "./funding.js";
 import { formatCents, parseAmount } from "./money.js";
 
@@ -244,11 +244,6 @@ export function matchTxQueryAny(node: TxQueryNode | null, targets: readonly TxQu
             return targets.some((t) => matchTerm(node, t, ref));
     }
 }
-
-const dayNumber = (iso: string): number => Math.round(Date.parse(`${iso}T00:00:00Z`) / 86_400_000);
-
-/** Days from `from` to `to`; positive when `to` is later. */
-export const daysBetween = (from: string, to: string): number => dayNumber(to) - dayNumber(from);
 
 function matchTerm(node: Exclude<TxQueryNode, { k: "and" | "or" | "not" }>, t: TxQueryTarget, ref?: TxQueryRef): boolean {
     switch (node.k) {
@@ -679,9 +674,6 @@ const MAX_DISTANCE = 3660;
 /** The name of an extracted value, as rules name their pieces. */
 const PART_NAME = /^[A-Za-z][A-Za-z0-9_]{0,23}$/;
 const COUNTER_ONLY = "gibt es nur in der Suche der Gegenseite einer Regel";
-
-/** Field names and values of the search for the other side; for suggestions while typing. */
-export const TX_QUERY_COUNTER_TERMS = ["betrag:gegen", "abstand:3", "konto:gleich", "konto:anders"] as const;
 
 class Lexer {
     private i = 0;

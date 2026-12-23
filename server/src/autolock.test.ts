@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { WebSocket } from "ws";
-import { confirmCode, createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { confirmCode, createTestApp, lockAndUnlock, pairDevice, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
 const MINUTE = 60_000;
 const PASSWORD = "sehr-geheimes-passwort";
@@ -108,6 +108,54 @@ describe("session lock after inactivity", () => {
         expect((await api("GET", "/api/accounts")).status).toBe(200);
         now += 600 * MINUTE;
         expect((await api("GET", "/api/accounts")).status).toBe(200);
+    });
+});
+
+describe("a session after the server was locked", () => {
+    const bearer = async (token: string) => (await t.app.inject({ method: "GET", url: "/api/accounts", headers: { authorization: `Bearer ${token}` } })).statusCode;
+
+    it("asks for the password when left alone too long, though another session opened the server", async () => {
+        const { api, secret } = await setUpSignedIn(t);
+        expect((await api("GET", "/api/accounts")).status).toBe(200);
+        now += 11 * MINUTE + 1000;
+        const other = await lockAndUnlock(t, secret);
+        expect((await other("GET", "/api/accounts")).status).toBe(200);
+        expect(await api("GET", "/api/accounts")).toMatchObject({ status: 423, body: { error: "session_locked" } });
+        expect((await api("POST", "/api/auth/login", { name: "Anna", password: PASSWORD })).status).toBe(200);
+        expect((await api("GET", "/api/accounts")).status).toBe(200);
+    });
+
+    it("goes on when it was used just before", async () => {
+        const { api, secret } = await setUpSignedIn(t);
+        now += 5 * MINUTE;
+        await lockAndUnlock(t, secret);
+        expect((await api("GET", "/api/accounts")).status).toBe(200);
+    });
+
+    it("is not kept open by a failed sign-in with its cookie", async () => {
+        const { api, secret } = await setUpSignedIn(t);
+        t.vault.database.prepare("UPDATE devices SET last_seen_at = ?").run(new Date(now - 60 * MINUTE).toISOString());
+        await lockAndUnlock(t, secret);
+        expect((await api("POST", "/api/auth/login", { name: "Anna", password: "falsch-falsch" })).status).toBe(401);
+        expect((await api("GET", "/api/accounts")).status).toBe(423);
+    });
+
+    it("never asks when the time is 0", async () => {
+        await t.close();
+        t = await createTestApp({ sessionIdleMinutes: 0 }, { clock });
+        const { api, secret } = await setUpSignedIn(t);
+        now += 600 * MINUTE;
+        await lockAndUnlock(t, secret);
+        expect((await api("GET", "/api/accounts")).status).toBe(200);
+    });
+
+    it("locks a device token that is first used long after it was created", async () => {
+        const { api, secret } = await setUpSignedIn(t);
+        const create = () => pairDevice(t, api, secret);
+        const [early, late] = [await create(), await create()];
+        expect(await bearer(early)).toBe(200);
+        now += 11 * MINUTE + 1000;
+        expect(await bearer(late)).toBe(423);
     });
 });
 

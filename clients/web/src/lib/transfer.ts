@@ -19,6 +19,7 @@ import {
     ibanLength,
     ibanProblem,
     joinRemittance,
+    remittanceText,
     needsBic,
     parseAmount,
     REMITTANCE_LINE_MAX,
@@ -107,8 +108,10 @@ export interface TransferForm {
     /** Only sent for SEPA countries outside the EEA (`needsBic`). */
     payeeBic: string;
     amount: string;
-    /** The lines of the remittance information; the bank gets them joined (`joinRemittance`). */
+    /** The lines of the remittance information; the bank gets them as one text (`remittanceText`). */
     remittance: string[];
+    /** The text the lines were made from; it goes to the bank as it is while no line is edited. */
+    storedRemittance?: string;
     instant: boolean;
     pin: string;
     /** Now, on a date (scheduled transfer) or as a standing order. */
@@ -337,7 +340,10 @@ export function remittanceLeft(lines: readonly string[]): number {
     return Math.max(0, left);
 }
 
-function remittanceProblem(lines: string[]): string | undefined {
+function remittanceProblem(lines: string[], stored?: string): string | undefined {
+    const whole = remittanceText(lines, stored);
+    // An untouched text counts as it is, not as its lines
+    if (stored !== undefined && whole !== joinRemittance(lines) && whole.length <= SEPA_REMITTANCE_MAX) return sepaCharsMessage(whole) ?? undefined;
     const long = lines.findIndex((l) => l.trim().length > REMITTANCE_LINE_MAX);
     if (long >= 0) return `Zeile ${long + 1} hat mehr als ${REMITTANCE_LINE_MAX} Zeichen.`;
     const text = joinRemittance(lines);
@@ -363,7 +369,7 @@ export function checkTransfer(f: TransferForm, pinRequired: boolean, rules?: Con
         "tr-iban": rebook ? undefined : ibanError,
         "tr-bic": bicToSend(f) !== null && !BIC_PATTERN.test(bicToSend(f)!) ? "Die BIC hat 8 oder 11 Zeichen, die ersten 6 sind Buchstaben." : undefined,
         "tr-amount": cents === null || cents <= 0 ? "Bitte einen Betrag größer als 0 eingeben." : cents > TRANSFER_MAX_CENTS ? "Der Betrag ist zu groß." : undefined,
-        "tr-purpose": remittanceProblem(f.remittance),
+        "tr-purpose": remittanceProblem(f.remittance, f.storedRemittance),
         "tr-pin": pinRequired && !f.pin ? "Bitte die PIN eingeben." : undefined,
         ...executionProblems(f, rules, today, mode),
     };

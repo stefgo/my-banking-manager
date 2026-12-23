@@ -1,22 +1,24 @@
 # App für iPhone und iPad
 
 !!! note "Vorschau"
-    Die App ist neu und zeigt deine Daten an. Überweisen, Aufträge und Buchungen von Hand folgen
-    später; bis dahin machst du das im Web-Client. Einrichtung, Bankzugänge, Regeln und Einstellungen
-    bleiben im Web-Client.
+    Die App ist neu. Sie zeigt deine Daten, überweist und verwaltet deine Aufträge. Buchungen von Hand
+    folgen später; bis dahin machst du das im Web-Client. Einrichtung, Bankzugänge, Regeln und
+    Einstellungen bleiben im Web-Client.
 
 <div class="grid" markdown>
 
 ![Die Übersicht in der App](../assets/screenshots/ios-uebersicht-dark.png){ width="240" }
 ![Die Konten in der App](../assets/screenshots/ios-konten-dark.png){ width="240" }
 ![Die Umsätze in der App](../assets/screenshots/ios-umsaetze-dark.png){ width="240" }
+![Eine Überweisung prüfen in der App](../assets/screenshots/ios-ueberweisen-dark.png){ width="240" }
+![Die Aufträge in der App](../assets/screenshots/ios-auftraege-dark.png){ width="240" }
 
 </div>
 
-*Übersicht, Konten und die Umsätze eines Kontos in der App, mit erfundenen Daten.*
+*Übersicht, Konten, die Umsätze eines Kontos, das Prüfen einer Überweisung und die Aufträge in der App, mit erfundenen Daten.*
 
 Die App spricht nur mit deinem MBM-Server. Sie speichert keine Bankdaten: Im Schlüsselbund des iPhones
-liegen nur die Adresse deines Servers, das Geräte-Token und dein Benutzername, geschützt mit Face ID.
+liegen nur die Adresse deines Servers, der Zugang dieses Geräts und dein Benutzername, geschützt mit Face ID.
 Alles andere hält sie im Arbeitsspeicher, solange sie offen ist.
 
 ## Was die App kann
@@ -26,6 +28,7 @@ Alles andere hält sie im Arbeitsspeicher, solange sie offen ist.
 | **Übersicht** | Die Karten deiner [Übersicht](uebersicht.md) mit ihren Einstellungen aus dem Web-Client: mehrere Konten und Gruppen in einer Karte, der Filter der Kontogruppen und auf der Saldokarte die Prognose mit Legende. Die Karten stehen untereinander. Ein Tipp auf eine Karte öffnet [ihre Umsätze](#von-der-karte-zu-den-umsätzen). |
 | **Konten** | Jede Gruppe ist ein eigener Abschnitt mit ihrem Pfad (etwa „Privat › Alltag“) und ihrem Saldo, darunter ihre Konten mit IBAN und Saldo. Konten ohne Gruppe stehen unter **Ohne Gruppe**. Aufgelöste Konten sind [ausgeblendet](#darstellung-und-aufgelöste-konten). Ein Tipp auf eine Gruppe oder ein Konto öffnet die Umsätze, ein Wisch nach rechts ruft ein Konto ab. Die Zahl am Tab zeigt, wie viele Umsätze du noch nicht gelesen hast. |
 | **Umsätze** eines Kontos oder einer Gruppe | Oben der Saldo und sein Verlauf als Balken, darunter die Umsätze nach Tagen mit Tagessumme. Bei einem Konto steht die IBAN unter dem Namen. Die Balken umfassen denselben Zeitraum wie die Liste, ein Balken je Tag. Passen nicht alle auf den Bildschirm, wischst du seitlich zu den älteren. Bei **Letzte 12 Monate** und **Alle** steht ein Balken je Monat für den Durchschnitt seiner Tagessalden, ein angeschnittener Monat ist blasser. Das Suchfeld oben sucht wie im Web-Client, auch mit Angaben wie `betrag:>100` (siehe [Suche](umsaetze.md)). Unter **Filter** wählst du den Zeitraum, auch **Dieser Monat** und **Letzter Monat**, und **Nur vorgemerkte**. Wirkt ein Filter, steht er über der Liste, zusammen mit Anzahl und Summe der Umsätze; ein Tipp darauf entfernt ihn. Bei einem Konto mit Bankzugang ruft der Knopf mit den zwei Pfeilen oben rechts genau dieses Konto ab. Schlägt das fehl, sagt die App, warum. Ein Wisch nach rechts markiert einen Umsatz als gelesen oder neu, ein Tipp zeigt die Details; dort ordnest du eine Kategorie zu. |
+| **Überweisen** | Zwei Ansichten: **Überweisungen** mit **Neue Überweisung** und dem Verlauf, **Aufträge** mit deinen Daueraufträgen und Terminüberweisungen. Siehe [Überweisen](#überweisen) und [Aufträge](#aufträge). |
 
 Oben links blendet das **Auge** alle Beträge aus. Rechts daneben startet **Abrufen** den Abruf aller
 Konten; während er läuft, steht über der Tableiste „Wird abgerufen …“. Verlangt die Bank eine Freigabe,
@@ -53,6 +56,34 @@ Konten.
 
 Bringt die Karte einen Zeitraum mit, gilt er nur, bis du die Umsätze wieder verlässt. Den Zeitraum, den du
 sonst unter **Filter** gewählt hast, merkt sich die App weiter.
+
+### Überweisen
+
+**Neue Überweisung** führt dich wie im [Web-Client](ueberweisen.md) durch drei Schritte:
+
+1. **Erfassen:** Konto, Empfänger, IBAN, Betrag und Verwendungszweck. **Empfänger wählen** zeigt die
+   Empfänger früherer Überweisungen und Abbuchungen, mit Suche nach Name oder IBAN. Wählst du unter **An**
+   eines deiner eigenen Konten, wird daraus eine Umbuchung.
+2. **Prüfen:** Die App fasst alles zusammen. Unter **Ausführung** wählst du, was deine Bank für das Konto
+   anbietet: sofort, als Echtzeitüberweisung, zu einem Termin oder regelmäßig als Dauerauftrag. Ist die PIN
+   nicht gespeichert, gibst du sie hier ein.
+3. **Freigeben:** Du gibst die Überweisung in der App deiner Bank frei oder tippst die TAN ein. Passt der
+   Name nicht zur IBAN, zeigt die App das vorher, und du entscheidest, ob du trotzdem überweist.
+
+Liegt deine letzte Passworteingabe länger zurück (Standard 15 Minuten), fragt MBM vor dem Senden noch
+einmal danach. Nutzt du [Mit Face ID entsperren](#mit-face-id-entsperren), genügt Face ID.
+
+Schließt du die App, während eine Überweisung läuft, zeigt sie sie beim nächsten Öffnen wieder; auch
+**Laufende Überweisung** führt zu ihr zurück. Im Verlauf öffnet ein Tipp die Details. **Erneut
+überweisen** öffnet dort eine neue Überweisung mit denselben Angaben, etwa wenn die Bank eine abgelehnt hat.
+
+### Aufträge
+
+**Aufträge** zeigt je Konto deine Daueraufträge und Terminüberweisungen mit Turnus und der nächsten
+Ausführung als Datumskachel. **Aufträge abrufen** holt den Stand bei der Bank, **Neuer Auftrag** legt einen
+an. In den Details stehen die nächsten Termine. Erlaubt es deine Bank, findest du dort auch **Ändern** und
+**Löschen …**. Vor dem Senden zeigt die App jede Änderung mit altem und neuem Wert. Mehr dazu unter
+[Aufträge](auftraege.md).
 
 ### Darstellung und aufgelöste Konten
 
@@ -97,19 +128,27 @@ Welche Versionen laufen, steht unter **Gerät** in der Zeile **Version**, etwa �
 
 Beim ersten Start fragt die App, mit welchem Server sie sich verbinden soll. Dafür gibt es drei Wege:
 
-1. **QR-Code scannen:** Im Web-Client unter [Einstellungen → Profil](einstellungen.md#profil) ein
-   Geräte-Token erzeugen, etwa mit dem Namen „iPhone“. MBM zeigt dazu einen QR-Code, den du in der App
-   scannst.
-2. **Adresse und Token eingeben:** Dasselbe von Hand, falls die Kamera nicht geht.
+1. **QR-Code scannen:** Im Web-Client unter [Einstellungen → Profil](einstellungen.md#profil) bei
+   **App koppeln (iOS)** einen QR-Code erzeugen, etwa mit dem Namen „iPhone“, und ihn in der App
+   scannen.
+2. **Adresse und Code eingeben:** Dasselbe von Hand, falls die Kamera nicht geht. Der Code steht unter dem
+   QR-Code.
 3. **Mit Passwort anmelden:** Server-Adresse, Name, Passwort und den Code aus der Authenticator-App
-   eingeben. MBM legt dann für das iPhone ein eigenes Geräte-Token an.
+   eingeben. Das iPhone bekommt dann seinen eigenen Zugang.
+
+Der QR-Code gilt fünf Minuten und nur für ein Gerät. Meldet die App, der Code sei schon verwendet, und du
+warst das nicht, melde das neue Gerät im Web-Client unter **Meine Geräte** ab.
 
 Nach dem Scan zeigt die App die Server-Adresse aus dem QR-Code und koppelt erst, wenn du bestätigst.
 Erreicht das iPhone diese Adresse nicht, etwa weil der Web-Client über eine Adresse im Heimnetz oder
 `localhost` läuft, tippst du auf **Adresse ändern** und gibst die Adresse ein, unter der das iPhone den
 Server erreicht. Unterwegs ist das die öffentliche HTTPS-Adresse deines Servers.
 
-Das Token steht danach im Web-Client unter **Meine Geräte**. Dort meldest du das iPhone auch wieder ab,
+Beginnt die Adresse mit `http://`, fragt die App vor dem Koppeln und Anmelden nach: Wer im selben Netz
+mitliest, sieht dann dein Passwort, den Zugang des Geräts und deine Bankdaten. Nimm besser eine Adresse mit
+`https://`.
+
+Das iPhone steht danach im Web-Client unter **Meine Geräte**. Dort meldest du das iPhone auch wieder ab,
 etwa wenn es verloren geht.
 
 ## Sperren
@@ -123,7 +162,7 @@ etwa wenn es verloren geht.
 
 Im App-Umschalter zeigt die App nur ein Schloss, nie deine Daten. Unter dem Symbol oben rechts
 (**Gerät und Verbindung**) sperrst du die App von Hand (**App sperren**) oder entkoppelst das iPhone
-(**Gerät entkoppeln**): Dann meldet es sich beim Server ab und löscht Adresse und Token aus dem
+(**Gerät entkoppeln**): Dann meldet es sich beim Server ab und löscht Adresse und Zugang aus dem
 Schlüsselbund.
 
 Passkeys gehen in der App nicht, weil sie ohne Apple-Entwicklerprogramm nicht eingerichtet werden

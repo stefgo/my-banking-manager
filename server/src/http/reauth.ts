@@ -1,13 +1,14 @@
 // Confirmation of sensitive steps by the signed-in user: the current TOTP code, the password, or one
 // of the own passkeys in place of either or both.
 // Wrong codes and passwords of a session count together, also wrong passwords when unlocking
-// it; the fifth signs the session out. The counters live in memory only.
+// it; the fifth signs the session out. The counters live in memory only. A session has one check at a
+// time, so requests sent together get no more guesses than those sent one after another.
 
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { PasskeyAssertion } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { verifyTotp, type FieldCipher } from "../crypto/secrets.js";
-import { logActivity, requireUser, revokeDevice, setTotpLastStep, type Actor } from "../services/users.js";
+import { deviceActive, logActivity, requireUser, revokeDevice, setTotpLastStep, type Actor } from "../services/users.js";
 import type { Config } from "../config.js";
 import type { WebAuthn } from "../crypto/webauthn.js";
 import { passkeyByCredential } from "../services/passkeys.js";
@@ -33,6 +34,8 @@ type Proof<T> = T | { passkey: PasskeyAssertion };
 
 export class Reauth {
     private readonly failures = new Map<number, number>();
+    /** Sessions with a check under way. */
+    private readonly checking = new Set<number>();
 
     constructor(
         private readonly vault: Vault,
@@ -60,6 +63,23 @@ export class Reauth {
         throw new AppError("unauthorized", "signed_out", "Zu viele Fehlversuche. Bitte neu anmelden.");
     }
 
+    /**
+     * Runs the one check a session may have at a time; throws 429 for another one before any key is
+     * derived. If the session was signed out meanwhile, throws 401 `signed_out`, whatever the result.
+     */
+    private async checked<T>(deviceId: number, check: () => Promise<T>): Promise<T> {
+        if (this.checking.has(deviceId)) throw new AppError("too_many", "throttled", "Gerade läuft schon eine Prüfung. Bitte gleich noch einmal.");
+        this.checking.add(deviceId);
+        try {
+            const result = await check();
+            // The database may have been locked while the key was derived: then this throws 423
+            if (!deviceActive(this.vault.database, deviceId)) throw new AppError("unauthorized", "signed_out", "Bitte melde dich an.");
+            return result;
+        } finally {
+            this.checking.delete(deviceId);
+        }
+    }
+
     /** The session entered a right code or password: its count starts again. */
     succeeded(deviceId: number): void {
         this.failures.delete(deviceId);
@@ -67,11 +87,10 @@ export class Reauth {
 
     /** Checks the signed-in user's password; throws 401 `wrong_password` (or `signed_out`). */
     async password(req: ReauthRequest, password: string, message = "Das Passwort stimmt nicht."): Promise<void> {
-        if (await this.vault.checkPassword(req.session.userId, password)) {
+        if (await this.checked(req.session.deviceId, () => this.vault.checkPassword(req.session.userId, password))) {
             this.succeeded(req.session.deviceId);
             return;
         }
-        // The database may have been locked while the key was derived: then this throws 423
         const db = this.vault.database;
         logActivity(db, req.actor, "reauth_failed", "Passwort");
         this.events.changed("activity");
@@ -81,11 +100,10 @@ export class Reauth {
 
     /** Checks the recovery key in place of a code; throws 401 `wrong_recovery_key` (or `signed_out`). */
     async recoveryKey(req: ReauthRequest, recoveryKey: string): Promise<void> {
-        if (await this.vault.checkRecoveryKey(recoveryKey)) {
+        if (await this.checked(req.session.deviceId, () => this.vault.checkRecoveryKey(recoveryKey))) {
             this.succeeded(req.session.deviceId);
             return;
         }
-        // The database may have been locked while the key was derived: then this throws 423
         const db = this.vault.database;
         logActivity(db, req.actor, "reauth_failed", "Wiederherstellungsschlüssel");
         this.events.changed("activity");
@@ -127,7 +145,8 @@ export class Reauth {
             if (!slot || slot.userId !== req.session.userId || !passkeyByCredential(req.db, assertion.id)) {
                 throw new AppError("unauthorized", "wrong_passkey", "Der Passkey wurde nicht erkannt.");
             }
-            await this.passkeys.webauthn.assertion(assertion, slot, "confirm", req.session.deviceId, expectedFor(req.request, this.passkeys.config));
+            const expected = expectedFor(req.request, this.passkeys.config);
+            await this.checked(req.session.deviceId, () => this.passkeys.webauthn.assertion(assertion, slot, "confirm", req.session.deviceId, expected));
         } catch (err) {
             if (err instanceof AppError && err.code === "wrong_passkey") {
                 const db = this.vault.database;

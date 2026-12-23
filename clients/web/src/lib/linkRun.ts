@@ -1,7 +1,7 @@
 // The choice on the page "Umsätze verknüpfen": which pairs of a checked preview get linked. Only what
 // differs from the preview's own choice is kept and sent. A booking is never in two chosen pairs.
 
-import { cleanIban, toTxQueryTarget, type Account, type AccountGroup, type CounterLinkPair, type CounterLinkSide, type TxQueryTarget } from "@mbm/shared";
+import { cleanIban, daysBetween, toTxQueryTarget, type Account, type AccountGroup, type CounterLinkPair, type CounterLinkSide, type TxQueryTarget } from "@mbm/shared";
 import { accountPathOf, categoryNames } from "./querytarget";
 import type { CategoryIndex } from "./tree";
 
@@ -76,9 +76,6 @@ export function linkCounts(pairs: readonly CounterLinkPair[]): Record<LinkFilter
 export const chosenCount = (pairs: readonly CounterLinkPair[], choice: LinkChoice): number => pairs.filter((p) => isChosen(p, choice)).length;
 
 // ---------- Rivals of ambiguous pairs ----------
-
-/** Days from `a` to `b`; negative when `b` is earlier. */
-export const daysBetween = (a: string, b: string): number => (Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000;
 
 /** Days from the debit to the credit of a pair, by the bank's day; negative when the credit is earlier. */
 export const pairGap = (pair: CounterLinkPair): number => daysBetween(pair.out.bankDate, pair.in.bankDate);
