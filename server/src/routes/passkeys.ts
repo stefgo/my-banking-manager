@@ -59,6 +59,7 @@ export function registerPasskeyRoutes(app: FastifyInstance, ctx: AppContext): vo
             return passkey;
         } finally {
             userKey?.fill(0);
+            prf.fill(0);
         }
     });
 

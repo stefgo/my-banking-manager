@@ -139,7 +139,17 @@ export class Vault {
         }
     }
 
+    /** Takes the data key over: wiped if the database does not open, otherwise with `discard`. */
     private async open(dataKey: Buffer): Promise<Opened> {
+        try {
+            return await this.openWith(dataKey);
+        } catch (err) {
+            dataKey.fill(0);
+            throw err;
+        }
+    }
+
+    private async openWith(dataKey: Buffer): Promise<Opened> {
         const db = openDatabase(this.dbFile, dataKey);
         try {
             const { applied } = await migrate(db, undefined, (copy, file) => {
@@ -182,6 +192,7 @@ export class Vault {
     private static discard(o: Opened): void {
         o.db.close();
         o.dataKey.fill(0);
+        o.cipher.wipe();
     }
 
     /**

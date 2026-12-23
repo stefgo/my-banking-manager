@@ -14,6 +14,27 @@ export type Db = Database.Database;
  */
 const CACHE_KIB = 128 * 1024;
 
+const HEX = Buffer.from("0123456789abcdef");
+
+/**
+ * Hands the raw data key over as x'<hex>', which skips SQLCipher's own key derivation. As bytes, not
+ * in a PRAGMA: text cannot be overwritten and would stay in memory after the server locks.
+ */
+function useKey(db: Db, dataKey: Buffer): void {
+    const raw = Buffer.alloc(3 + 2 * dataKey.length);
+    raw.write("x'");
+    dataKey.forEach((byte, i) => {
+        raw[2 + 2 * i] = HEX[byte >> 4]!;
+        raw[3 + 2 * i] = HEX[byte & 15]!;
+    });
+    raw.write("'", raw.length - 1);
+    try {
+        db.key(raw);
+    } finally {
+        raw.fill(0);
+    }
+}
+
 /**
  * Opens (or creates) the database, encrypted as a whole with the data key: SQLCipher-compatible
  * AES-256 with HMAC, WAL and journal included. A wrong key fails on the first read.
@@ -23,7 +44,7 @@ export function openDatabase(file: string, dataKey: Buffer): Db {
     try {
         db.pragma("cipher = 'sqlcipher'");
         db.pragma("legacy = 4");
-        db.pragma(`key = "x'${dataKey.toString("hex")}'"`);
+        useKey(db, dataKey);
         db.prepare("SELECT count(*) FROM sqlite_master").get();
         db.pragma("journal_mode = WAL");
         // A stored change survives a power failure: a transfer sent to the bank must not vanish from the history
@@ -48,7 +69,7 @@ export function openDatabaseReadOnly(file: string, dataKey: Buffer): Db {
     try {
         db.pragma("cipher = 'sqlcipher'");
         db.pragma("legacy = 4");
-        db.pragma(`key = "x'${dataKey.toString("hex")}'"`);
+        useKey(db, dataKey);
         db.prepare("SELECT count(*) FROM sqlite_master").get();
         db.pragma("query_only = ON");
         db.pragma("busy_timeout = 5000");

@@ -26,3 +26,5 @@ whether fixtures.ts or the diagrams need it. Example:
 - cache_size, Umsatzliste ohne Suchtext zählt und summiert in SQL (development.md; kein Bild)
 - Hinweis „Keine Verbindung zum Server“ mit „Erneut versuchen“, Eingaben bleiben stehen (Anleitung Web-Client; kein Bild)
 - Verbindungszustand des Web-Clients: serverConnection.ts, socket.ts (development.md; kein Bild)
+- Schlüssel im Speicher: was MBM beim Sperren und nach der Anmeldung überschreibt; Grenze: Passwörter, PINs und Wiederherstellungsschlüssel als Text sowie entschlüsselte Datenbankseiten (sicherheit.md; kein Bild)
+- Passkeys: Der Zähler wird nicht geprüft, ein kopierter Hardware-Schlüssel fiele nicht auf (sicherheit.md; kein Bild)

@@ -80,12 +80,25 @@ export const hashToken = (token: string): string => createHash("sha256").update(
 /** Encrypts single values with a key derived from the data key (AES-256-GCM). */
 export class FieldCipher {
     private readonly key: Buffer;
+    private wiped = false;
 
     constructor(dataKey: Buffer) {
         this.key = Buffer.from(hkdfSync("sha256", dataKey, Buffer.alloc(0), Buffer.from("mbm-fields-v1"), 32));
     }
 
+    /** Overwrites the key when the server locks; afterwards the cipher refuses to work. */
+    wipe(): void {
+        this.wiped = true;
+        this.key.fill(0);
+    }
+
+    /** Never a value sealed with the zeros of a wiped key. */
+    private check(): void {
+        if (this.wiped) throw new Error("field key wiped");
+    }
+
     seal(plain: string): string {
+        this.check();
         const iv = randomBytes(12);
         const cipher = createCipheriv("aes-256-gcm", this.key, iv);
         const data = Buffer.concat([cipher.update(plain, "utf8"), cipher.final()]);
@@ -93,6 +106,7 @@ export class FieldCipher {
     }
 
     open(sealed: string): string {
+        this.check();
         const [v, iv, tag, data] = sealed.split(".");
         if (v !== "v1" || !iv || !tag || data === undefined) throw new Error("unknown field format");
         const decipher = createDecipheriv("aes-256-gcm", this.key, Buffer.from(iv, "base64"));

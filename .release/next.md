@@ -201,6 +201,8 @@ Nothing inside an HTML comment is published.
   Rückkehr zum Fenster und mit **Erneut versuchen** verbindet sich die App sofort neu.
 - **Vorleseprogramme:** Die Symbole in der Seitenleiste gelten nicht mehr als Tasten ohne Namen. Die Pfeile zum Auf- und
   Zuklappen nennen ihren Eintrag.
+- **Schlüssel im Arbeitsspeicher:** Nach dem Sperren und nach jeder Anmeldung blieben einzelne Schlüssel im Speicher liegen.
+  Jetzt überschreibt MBM sie alle, sobald es sie nicht mehr braucht.
 
 ### Upgrade
 
