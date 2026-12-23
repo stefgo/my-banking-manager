@@ -32,9 +32,10 @@ services:
       # The VW Bank (online banking, read only) is built in as well. "0" leaves it out: MBM then
       # offers no VW Bank access and never talks to its online banking.
       # MBM_VWBANK_EMBEDDED: "0"
-      # Encrypted backups into the volume (backups/) every so many hours, also while locked; the newest
-      # MBM_BACKUP_KEEP stay (default 7). Copy them off the host as well (docs/operations.md).
-      # MBM_BACKUP_HOURS: "24"
+      # Encrypted backups into the volume (backups/), also while locked: every 24 hours unless set
+      # otherwise, "0" turns them off. The newest MBM_BACKUP_KEEP stay (default 7). Copy them off the
+      # host as well (docs/operations.md).
+      # MBM_BACKUP_HOURS: "0"
       # The images count days in German time (TZ=Europe/Berlin); set another zone here.
       # TZ: "Europe/Vienna"
     volumes:

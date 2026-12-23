@@ -154,11 +154,12 @@ describe("backups every backupHours hours", () => {
         expect(await schedule.tick()).toBeNull();
     });
 
-    it("is off by default and set by the environment", () => {
+    it("is daily by default, set or turned off by the environment", () => {
         const cwd = mkdtempSync(path.join(tmpdir(), "mbm-config-"));
         restored.push(cwd);
-        expect(loadConfig({}, cwd)).toMatchObject({ backupHours: 0, backupKeep: 7 });
-        expect(loadConfig({ MBM_BACKUP_HOURS: "24", MBM_BACKUP_KEEP: "14" }, cwd)).toMatchObject({ backupHours: 24, backupKeep: 14 });
+        expect(loadConfig({}, cwd)).toMatchObject({ backupHours: 24, backupKeep: 7 });
+        expect(loadConfig({ MBM_BACKUP_HOURS: "0" }, cwd)).toMatchObject({ backupHours: 0 });
+        expect(loadConfig({ MBM_BACKUP_HOURS: "12", MBM_BACKUP_KEEP: "14" }, cwd)).toMatchObject({ backupHours: 12, backupKeep: 14 });
         expect(() => loadConfig({ MBM_BACKUP_KEEP: "0" }, cwd)).toThrow();
     });
 });
