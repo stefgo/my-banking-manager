@@ -236,14 +236,14 @@ function GroupRow({ node, depth, index, count, parentId, groups, accounts, searc
                 >
                     {editing && <span className="grip" aria-hidden="true"><Ic icon={GripVertical} size={14} /></span>}
                     <span className="tr-main">
-                        <button className="tw" aria-expanded={!collapsed} aria-label="Auf- oder zuklappen" onClick={toggle} tabIndex={-1}>
+                        <button className="tw" aria-expanded={!collapsed} aria-label={`${g.name} auf- oder zuklappen`} onClick={toggle} tabIndex={-1}>
                             <Ic icon={ChevronDown} size={14} />
                         </button>
                         <StylePicker
                             side="right"
                             open={styleOpen}
                             onOpenChange={setStyleOpen}
-                            trigger={<span role="button" tabIndex={-1} className="grid"><Tile icon={g.icon} color={g.color} /></span>}
+                            trigger={<span data-control className="grid"><Tile icon={g.icon} color={g.color} /></span>}
                             name={g.name}
                             kindName="Kontogruppe"
                             icon={g.icon}
@@ -318,7 +318,7 @@ function AccountRow({ account: a, depth, index, count, parentId, groups, account
                         side="right"
                         open={styleOpen}
                         onOpenChange={setStyleOpen}
-                        trigger={<span role="button" tabIndex={-1} title={isClosed(a) ? `Aufgelöst am ${dateText(a.closedOn!)}` : isOffline(a) ? "Offline-Konto, ohne Abruf" : undefined} className="grid"><Tile icon={a.icon} color={a.color} /></span>}
+                        trigger={<span data-control title={isClosed(a) ? `Aufgelöst am ${dateText(a.closedOn!)}` : isOffline(a) ? "Offline-Konto, ohne Abruf" : undefined} className="grid"><Tile icon={a.icon} color={a.color} /></span>}
                         name={a.name}
                         kindName={isOffline(a) ? "Offline-Konto" : "Konto"}
                         icon={a.icon}
@@ -506,14 +506,14 @@ function CategoryRow({ c, idx, depth, position, count, search }: { c: Category; 
                 >
                     {editing && <span className="grip" aria-hidden="true"><Ic icon={GripVertical} size={14} /></span>}
                     <span className="tr-main">
-                        <button className={`tw ${hasRows ? "" : "ph"}`} aria-expanded={open} aria-label="Auf- oder zuklappen" onClick={hasRows ? toggle : undefined} tabIndex={-1}>
+                        <button className={`tw ${hasRows ? "" : "ph"}`} aria-expanded={open} aria-label={`${c.name} auf- oder zuklappen`} onClick={hasRows ? toggle : undefined} tabIndex={-1}>
                             <Ic icon={ChevronDown} size={14} />
                         </button>
                         <StylePicker
                             side="right"
                             open={styleOpen}
                             onOpenChange={setStyleOpen}
-                            trigger={<span role="button" tabIndex={-1} className="grid"><CatTile idx={idx} id={c.id} /></span>}
+                            trigger={<span data-control className="grid"><CatTile idx={idx} id={c.id} /></span>}
                             name={c.name}
                             kindName={kindName}
                             icon={c.icon}

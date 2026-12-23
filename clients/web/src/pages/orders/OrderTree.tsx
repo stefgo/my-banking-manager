@@ -64,7 +64,7 @@ function GroupRow({ node, depth, scope, groups, accounts, pick }: { node: Extrac
                 style={{ "--d": Math.min(depth, MAX_INDENT) } as React.CSSProperties}
             >
                 <span className="tr-main">
-                    <button className="tw" aria-expanded={!collapsed} aria-label="Auf- oder zuklappen" onClick={toggle} tabIndex={-1}>
+                    <button className="tw" aria-expanded={!collapsed} aria-label={`${g.name} auf- oder zuklappen`} onClick={toggle} tabIndex={-1}>
                         <Ic icon={ChevronDown} size={14} />
                     </button>
                     <Tile icon={g.icon} color={g.color} />

@@ -199,6 +199,8 @@ Nothing inside an HTML comment is published.
 - **Server kurz nicht erreichbar:** Eine Fehlerseite ersetzte die ganze App, und angefangene Eingaben waren weg, oder die
   App zeigte ohne Hinweis alte Daten. Jetzt bleibt alles stehen, und ein Hinweis sagt, dass die Verbindung fehlt. Bei der
   Rückkehr zum Fenster und mit **Erneut versuchen** verbindet sich die App sofort neu.
+- **Vorleseprogramme:** Die Symbole in der Seitenleiste gelten nicht mehr als Tasten ohne Namen. Die Pfeile zum Auf- und
+  Zuklappen nennen ihren Eintrag.
 
 ### Upgrade
 

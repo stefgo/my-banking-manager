@@ -103,7 +103,7 @@ function openMenu(row: HTMLElement): void {
 }
 
 // A row's own controls; a click on them does not pick the row
-const CONTROL = "button:not(.tr-name):not(.ph), [role=button], input, a:not(.tr-link)";
+const CONTROL = "button:not(.tr-name):not(.ph), [data-control], input, a:not(.tr-link)";
 
 /**
  * Props of a row; inner controls take tabIndex -1, the row is the stop. A click anywhere on the row
