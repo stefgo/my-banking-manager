@@ -196,6 +196,9 @@ Nothing inside an HTML comment is published.
 - **Viele Umsätze:** Mit sehr vielen Umsätzen, etwa 100.000, brauchten Konten, Saldoverlauf und Umsatzliste je rund eine
   Sekunde und hielten so lange alles andere auf. Jetzt sind es weniger als 0,1 Sekunden. Der Server darf dafür mehr
   Arbeitsspeicher nutzen: je nach Größe der Datenbank bis zu 128 MB statt 16 MB.
+- **Server kurz nicht erreichbar:** Eine Fehlerseite ersetzte die ganze App, und angefangene Eingaben waren weg, oder die
+  App zeigte ohne Hinweis alte Daten. Jetzt bleibt alles stehen, und ein Hinweis sagt, dass die Verbindung fehlt. Bei der
+  Rückkehr zum Fenster und mit **Erneut versuchen** verbindet sich die App sofort neu.
 
 ### Upgrade
 

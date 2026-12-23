@@ -24,3 +24,5 @@ whether fixtures.ts or the diagrams need it. Example:
 - Konnektoren: Felder unreadable und incomplete, 500 Seiten bei FinTS, Tage außerhalb des Kalenders (development.md; kein Bild)
 - Speicherbedarf: Zwischenspeicher der Datenbank bis 128 MB, wächst mit den gelesenen Daten (operations.md; kein Bild)
 - cache_size, Umsatzliste ohne Suchtext zählt und summiert in SQL (development.md; kein Bild)
+- Hinweis „Keine Verbindung zum Server“ mit „Erneut versuchen“, Eingaben bleiben stehen (Anleitung Web-Client; kein Bild)
+- Verbindungszustand des Web-Clients: serverConnection.ts, socket.ts (development.md; kein Bild)

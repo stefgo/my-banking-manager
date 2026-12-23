@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "./queries";
 import { connectEvents } from "./socket";
+import { eventsLost, reconnect } from "./serverConnection";
 
 /** A WebSocket that opens, closes and receives only when the test says so. */
 class FakeSocket {
@@ -39,6 +40,8 @@ describe("connectEvents", () => {
         vi.useFakeTimers();
         FakeSocket.all = [];
         vi.stubGlobal("WebSocket", FakeSocket);
+        vi.stubGlobal("window", new EventTarget());
+        vi.stubGlobal("document", Object.assign(new EventTarget(), { visibilityState: "visible" }));
         vi.stubGlobal("location", { protocol: "http:", host: "mbm.test" });
         invalidate = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue(undefined);
     });
@@ -98,6 +101,67 @@ describe("connectEvents", () => {
         last().drop(code);
         vi.advanceTimersByTime(60_000);
         expect(FakeSocket.all).toHaveLength(1);
+    });
+
+    it("tells that events are missing after 5 seconds, until connected again", () => {
+        stop = connectEvents();
+        last().open();
+        last().drop();
+        vi.advanceTimersByTime(1000);
+        last().open();
+        vi.advanceTimersByTime(10_000);
+        expect(eventsLost()).toBe(false);
+        last().drop();
+        vi.advanceTimersByTime(1000);
+        last().drop();
+        vi.advanceTimersByTime(3900);
+        expect(eventsLost()).toBe(false);
+        vi.advanceTimersByTime(200);
+        expect(eventsLost()).toBe(true);
+        last().open();
+        expect(eventsLost()).toBe(false);
+    });
+
+    it("tells it as well when no connection ever comes about", () => {
+        stop = connectEvents();
+        vi.advanceTimersByTime(5000);
+        expect(eventsLost()).toBe(true);
+    });
+
+    it("connects at once on a return to the window, a network that is back and by hand, never twice", () => {
+        stop = connectEvents();
+        last().open();
+        const triggers = [() => window.dispatchEvent(new Event("focus")), () => window.dispatchEvent(new Event("online")), () => document.dispatchEvent(new Event("visibilitychange")), reconnect];
+        for (const trigger of triggers) {
+            const before = FakeSocket.all.length;
+            last().drop();
+            trigger();
+            expect(FakeSocket.all).toHaveLength(before + 1);
+            trigger();
+            last().open();
+            trigger();
+            vi.advanceTimersByTime(60_000);
+            expect(FakeSocket.all).toHaveLength(before + 1);
+        }
+    });
+
+    it.each([4401, 4403, 4423])("misses nothing after the server closed with %i or the app stopped", (code) => {
+        stop = connectEvents();
+        last().open();
+        last().drop();
+        vi.advanceTimersByTime(6000);
+        expect(eventsLost()).toBe(true);
+        last().drop(code);
+        reconnect();
+        window.dispatchEvent(new Event("focus"));
+        const sockets = FakeSocket.all.length;
+        vi.advanceTimersByTime(60_000);
+        expect([eventsLost(), FakeSocket.all.length]).toEqual([false, sockets]);
+        const again = connectEvents();
+        vi.advanceTimersByTime(6000);
+        expect(eventsLost()).toBe(true);
+        again();
+        expect(eventsLost()).toBe(false);
     });
 
     it("passes over a message it cannot read", () => {
