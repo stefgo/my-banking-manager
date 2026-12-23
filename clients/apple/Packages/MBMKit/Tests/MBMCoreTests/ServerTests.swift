@@ -188,6 +188,35 @@ struct ServerTests {
         #expect(session.phase == .ready)
     }
 
+    /// Every lock takes the bank data out of the memory, late answers do not bring them back, and the
+    /// appearance stays for the lock screen.
+    @MainActor @Test func locksClearTheData() async throws {
+        let session = AppSession(store: MemoryStore(), deviceName: "Test")
+        session.start()
+        try await session.pair(PairingLink(server: TestServer.url!, secret: .token(TestServer.token!)))
+        let theme = try #require(session.data.theme)
+        for lock in [ServerEvent.sessionLocked, .locked, .signedOut] {
+            #expect(!session.data.accounts.isEmpty)
+            // Asked for before the lock, answered after it
+            let late = Task { await session.data.reloadAll() }
+            await Task.yield()
+            await session.receive(lock)
+            await late.value
+            #expect(session.phase != .ready)
+            #expect(session.data.accounts.isEmpty)
+            #expect(session.data.transferAccounts.isEmpty)
+            #expect(session.data.profile == nil)
+            #expect(!session.data.loaded)
+            await session.data.reloadAll()
+            #expect(session.data.accounts.isEmpty)
+            #expect(session.data.theme == theme)
+            await session.retry()
+            #expect(session.phase == .ready)
+        }
+        session.forget()
+        #expect(session.data.theme == nil)
+    }
+
     /// The lock screen unlocks from its `.task`, and the phase change takes that view away: the
     /// cancelled view task must not cancel the connection with it.
     @MainActor @Test func unlockOutlivesTheViewTask() async throws {

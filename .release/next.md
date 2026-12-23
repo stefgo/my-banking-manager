@@ -208,6 +208,7 @@ Nothing inside an HTML comment is published.
   internen Fehler zu melden.
 - **FinTS-Adressen im eigenen Netz:** Über die FinTS-Adresse eines Bankzugangs ließ sich prüfen, welche Geräte in deinem Netz
   antworten. MBM spricht jetzt nur noch mit Banken im Internet.
+- **iPhone-App:** Sperrt sich die Sitzung oder der Server, behält die App keine Bankdaten mehr im Speicher.
 
 ### Upgrade
 

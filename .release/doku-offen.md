@@ -31,3 +31,4 @@ whether fixtures.ts or the diagrams need it. Example:
 - Antworten der Banken höchstens 20 MB, bei FinTS 100 MB je Verbindung; FinTS-Adressen im eigenen Netz nur mit MBM_FINTS_PRIVATE_ADDRESSES=1 (konfiguration.md, operations.md; kein Bild)
 - Schwärzung im Log auf fünf Ebenen, logRedact.ts (development.md; kein Bild)
 - Wöchentlicher Workflow audit.yml, Wartezeit für Action-Updates (development.md; kein Bild)
+- iPhone-App: Sperre von Sitzung und Server leert die Bankdaten, die Darstellung bleibt (guide/ios-app.md, development.md; kein Bild)

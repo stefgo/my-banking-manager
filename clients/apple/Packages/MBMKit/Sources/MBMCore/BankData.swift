@@ -24,6 +24,9 @@ public final class BankData {
     package private(set) var unread: [Int: Int] = [:]
     public private(set) var unreadTotal = 0
     public private(set) var profile: Profile?
+    /** Light or dark, kept when the data go: the lock screens look like the app before. */
+    @ObservationIgnored private var themeBefore: Open<Theme>?
+    public var theme: Open<Theme>? { profile?.settings.theme ?? themeBefore }
     public private(set) var syncRuns: [SyncRun] = []
     /** The accounts the user can send transfers from. */
     public private(set) var transferAccounts: [TransferAccount] = []
@@ -42,7 +45,11 @@ public final class BankData {
     static let firstTransfers = 20
     static let moreTransfers = 50
 
-    @ObservationIgnored var service: MBMService?
+    /** Counts up with every `clear`: an answer asked for before it is dropped. */
+    @ObservationIgnored private(set) var generation = 0
+    /** Between a lock and the next connection nothing is taken in, whoever brings it. */
+    @ObservationIgnored private var closed = false
+    @ObservationIgnored var service: MBMService? { didSet { if service != nil { closed = false } } }
     @ObservationIgnored var onError: ((Error) -> Void)?
 
     package init() {}
@@ -55,12 +62,14 @@ public final class BankData {
     }
 
     func reloadAll() async {
+        let asked = generation
         await reload(Set(Topic.allCases), profile: true, runs: true)
-        loaded = true
+        if asked == generation { loaded = true }
     }
 
     func reload(_ topics: Set<Topic>, profile reloadProfile: Bool = false, runs: Bool = false) async {
-        guard let service else { return }
+        guard !closed, let service else { return }
+        let asked = generation
         do {
             async let accounts = topics.contains(.accounts) ? service.accounts() : nil
             async let groups = topics.contains(.groups) ? service.groups() : nil
@@ -71,25 +80,26 @@ public final class BankData {
             async let sources = topics.isDisjoint(with: [.accounts, .connections]) ? nil : service.transferAccounts()
             async let history = topics.contains(.transfers) ? loadTransfers(service) : nil
             async let orders = topics.isDisjoint(with: [.orders, .accounts, .connections]) ? nil : service.orders()
-            if let a = try await accounts { self.accounts = a }
-            if let g = try await groups { self.groups = g }
-            if let c = try await categories {
+            if let a = try await accounts, asked == generation { self.accounts = a }
+            if let g = try await groups, asked == generation { self.groups = g }
+            if let c = try await categories, asked == generation {
                 self.categories = c.items
                 uncategorizedParentId = c.uncategorizedParentId
                 uncategorizedCount = c.uncategorized
             }
-            if let u = try await unread {
+            if let u = try await unread, asked == generation {
                 self.unread = u.accounts
                 unreadTotal = u.total
             }
-            if let p = try await profile { self.profile = p }
-            if let r = try await syncRuns { self.syncRuns = r }
-            if let s = try await sources { transferAccounts = s }
-            if let h = try await history { setTransfers(h) }
-            if let o = try await orders { (self.orders, orderAccounts) = o }
-            if !topics.isDisjoint(with: [.transactions, .unread, .categories, .accounts, .orders]) { revision += 1 }
+            if let p = try await profile, asked == generation { self.profile = p }
+            if let r = try await syncRuns, asked == generation { self.syncRuns = r }
+            if let s = try await sources, asked == generation { transferAccounts = s }
+            if let h = try await history, asked == generation { setTransfers(h) }
+            if let o = try await orders, asked == generation { (self.orders, orderAccounts) = o }
+            if asked == generation, !topics.isDisjoint(with: [.transactions, .unread, .categories, .accounts, .orders]) { revision += 1 }
         } catch {
-            onError?(error)
+            // Of a request from before a lock, nobody waits for the error any more
+            if asked == generation { onError?(error) }
         }
     }
 
@@ -125,6 +135,7 @@ public final class BankData {
 
     /** Takes over the state of one transfer, as an answer of the server brought it. */
     package func update(_ transfer: Transfer) {
+        guard !closed else { return }
         if let at = transfers.firstIndex(where: { $0.id == transfer.id }) {
             transfers[at] = transfer
         } else {
@@ -179,14 +190,20 @@ public final class BankData {
 
     /** Adds runs not known yet; of a known one, an event may already have brought a newer state. */
     func addRuns(_ runs: [SyncRun]) {
+        guard !closed else { return }
         syncRuns = runs.filter { run in !syncRuns.contains { $0.id == run.id } } + syncRuns
     }
 
     func setRuns(_ runs: [SyncRun]) {
+        guard !closed else { return }
         syncRuns = runs
     }
 
+    /** Drops everything of the bank and the user but the appearance; the next connection loads it again. */
     func clear() {
+        themeBefore = theme
+        generation += 1
+        closed = true
         accounts = []
         groups = []
         categories = []
@@ -203,6 +220,12 @@ public final class BankData {
         hasMoreTransfers = false
         transferCount = Self.firstTransfers
         loaded = false
+    }
+
+    /** Another user may come next: not even the appearance stays. */
+    func forget() {
+        clear()
+        themeBefore = nil
     }
 
     // ---------- Reading ----------

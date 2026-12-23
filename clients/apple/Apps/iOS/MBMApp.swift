@@ -35,9 +35,9 @@ struct MBMApp: App {
         }
     }
 
-    /** Darstellung from the profile (device class iOS); the system's until signed in. */
+    /** Darstellung from the profile (device class iOS); the system's until signed in. It stays while locked. */
     private var interfaceStyle: UIUserInterfaceStyle {
-        switch session.data.profile?.settings.theme.known {
+        switch session.data.theme?.known {
         case .dark: .dark
         case .light: .light
         default: .unspecified

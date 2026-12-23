@@ -305,6 +305,7 @@ public final class AppSession {
         try? store.deletePassword()
         credentials = nil
         lockApp()
+        data.forget()
         phase = .unpaired
     }
 
@@ -313,6 +314,7 @@ public final class AppSession {
         try? store.delete()
         try? store.deletePassword()
         lockApp()
+        data.forget()
         phase = .unpaired
     }
 
@@ -352,14 +354,14 @@ public final class AppSession {
                 return
             }
             if status.state.known == .locked {
-                phase = .serverLocked
+                enterLock(.serverLocked)
                 await openWithPendingPassword()
                 return
             }
             let me = try await service.me()
             self.me = me
             if me.sessionLocked {
-                phase = .sessionLocked
+                enterLock(.sessionLocked)
                 await openWithPendingPassword()
                 return
             }
@@ -427,8 +429,10 @@ public final class AppSession {
         }
     }
 
+    /** A lock of the session or the server, or the end of the session: the bank data leave the memory. */
     private func enterLock(_ lock: Phase) {
         stopEvents()
+        data.clear()
         phase = lock
     }
 
