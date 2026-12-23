@@ -4,7 +4,11 @@ import { FintsTransportError } from "../transport/http.js";
 
 /** The bank rejected a message or a job; `codes` are its error codes with its own text. */
 export class FintsBankError extends Error {
-    constructor(readonly codes: ReturnCode[]) {
+    constructor(
+        readonly codes: ReturnCode[],
+        /** The bank took the job itself (0010, 0020) and reports its errors elsewhere in the answer. */
+        readonly jobAccepted = false,
+    ) {
         super(codes.map((c) => `${c.code} ${c.text}`).join("; ") || "The bank rejected the message");
         this.name = "FintsBankError";
     }
@@ -36,11 +40,14 @@ export class FintsSetupError extends Error {
 }
 
 /** Throws the fitting error for the error codes of a bank message, if there are any. */
-export function throwIfErrors(errors: ReturnCode[]): void {
+export function throwIfErrors(errors: ReturnCode[], jobAccepted = false): void {
     if (errors.length === 0) return;
     if (errors.some((c) => PIN_ERROR_CODES.includes(c.code))) throw new FintsPinError(errors);
-    throw new FintsBankError(errors);
+    throw new FintsBankError(errors, jobAccepted);
 }
+
+/** Errors beside an accepted job: for a payment that says neither "refused" nor "executed". */
+export const isMixed = (e: unknown): e is FintsBankError => e instanceof FintsBankError && !(e instanceof FintsPinError) && e.jobAccepted;
 
 /**
  * Where a payment's outcome became unknown, for the log:
@@ -76,8 +83,9 @@ export function errorKind(e: unknown): string {
     return e instanceof Error ? e.name : typeof e;
 }
 
-/** For payments: a lost or unreadable answer becomes "outcome unknown"; anything else stays. */
+/** For payments: a lost, unreadable or contradictory answer (`isMixed`) becomes "outcome unknown"; anything else stays. */
 export function lostAnswer(e: unknown, step: OutcomeUnknownStep = "send"): unknown {
+    if (isMixed(e)) return new FintsOutcomeUnknownError(step, `mixed:${e.codes.map((c) => c.code).join(",")}`);
     return e instanceof FintsTransportError || e instanceof FintsSyntaxError ? new FintsOutcomeUnknownError(step, errorKind(e)) : e;
 }
 

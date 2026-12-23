@@ -5,6 +5,7 @@ import { systemClock } from "./clock.js";
 import { startFakeConnector, type FakeConnector } from "./testing/fakeConnector.js";
 import { ConnectorClient } from "./connectors/client.js";
 import { TransferManager } from "./services/transfers.js";
+import { linkBookedTransfers } from "./services/transferlinks.js";
 import { insertTestBooking } from "./testing/bookings.js";
 
 let t: TestApp;
@@ -313,6 +314,105 @@ describe("transfers", () => {
         await api("POST", `/api/transfers/${body.id}/cancel`);
         expect((await waitFor(body.id, (x) => x.finishedAt !== null)).status).toBe("executed");
         expect(calls("cancelOperation")).toHaveLength(0);
+    });
+
+    it.each([
+        ["approved meanwhile", () => ({ ok: true, outcome: DONE }), { status: "executed", bankMessage: "Auftrag zur Ausführung vorgemerkt.", bankReference: "REF-1" }],
+        ["still open", () => ({ ok: true }), { status: "cancelled", bankMessage: "Abgebrochen. Bitte die Anfrage in der App jetzt nicht mehr freigeben." }],
+        ["refused", () => ({ status: 422, json: { error: "bank_error", message: "x", bankCodes: [{ code: "9230", text: "Unzureichendes Guthaben" }] } }), { status: "rejected" }],
+        ["without a clear answer", () => ({ status: 502, json: { error: "outcome_unknown", message: "lost" } }), { status: "unknown" }],
+    ])("ends a cancelled approval in the app as the bank's last answer says: %s", async (_, answer, expected) => {
+        const { giro } = await setUpAccess();
+        fc.on("transfer", () => ({ status: "approval", operationId: OP, challenge: decoupled, vop: MATCH }));
+        fc.on("operation", () => ({ status: "approval", operationId: OP, challenge: decoupled, vop: MATCH }));
+        fc.on("cancelOperation", answer);
+        slowRoute("cancelOperation", 100);
+        const { body } = await api<T>("POST", "/api/transfers", request(giro));
+        await waitFor(body.id, (x) => x.status === "awaiting_tan");
+        // The answer waits for the result
+        expect((await api<T>("POST", `/api/transfers/${body.id}/cancel`)).body).toMatchObject(expected);
+        expect(calls("cancelOperation")).toHaveLength(1);
+    });
+
+    it("stays unknown when cancelled while the confirmation is on its way and the last answer is lost", async () => {
+        const { giro } = await setUpAccess();
+        fc.on("transfer", () => ({ status: "confirm", operationId: OP, vop: CLOSE }));
+        fc.on("confirmOperation", () => ({ status: "approval", operationId: OP, challenge: decoupled, vop: CLOSE }));
+        fc.on("cancelOperation", () => ({ status: 502, json: { error: "outcome_unknown", message: "lost" } }));
+        const log = slowRoute("confirmOperation", 150);
+        const { body } = await api<T>("POST", "/api/transfers", request(giro));
+        await waitFor(body.id, (x) => x.status === "awaiting_vop_confirm");
+        await api("POST", `/api/transfers/${body.id}/confirm`);
+        while (log.at(-1) !== "confirmOperation:start") await sleep(5);
+        expect((await api<T>("POST", `/api/transfers/${body.id}/cancel`)).body.status).toBe("unknown");
+    });
+
+    it("does not call a transfer cancelled when the server stops between the confirmation and the bank's answer", async () => {
+        const { giro } = await setUpAccess();
+        fc.on("transfer", () => ({ status: "confirm", operationId: OP, vop: CLOSE }));
+        fc.on("confirmOperation", () => DONE);
+        const log = slowRoute("confirmOperation", 300);
+        const { body } = await api<T>("POST", "/api/transfers", request(giro));
+        await waitFor(body.id, (x) => x.status === "awaiting_vop_confirm");
+        await api("POST", `/api/transfers/${body.id}/confirm`);
+        while (log.at(-1) !== "confirmOperation:start") await sleep(5);
+        // A new manager knows no run, like a server that starts again
+        new TransferManager(transferDeps()).recover(t.vault.database);
+        expect((await api<T>("GET", `/api/transfers/${body.id}`)).body.status).toBe("unknown");
+        await waitFor(body.id, (x) => x.status === "executed");
+    });
+
+    it("ends as cancelled when the connector had dropped the operation before the confirmation came", async () => {
+        const { giro } = await setUpAccess();
+        fc.on("transfer", () => ({ status: "confirm", operationId: OP, vop: CLOSE }));
+        fc.on("confirmOperation", () => ({ status: 404, json: { error: "operation_unknown", message: "x" } }));
+        fc.on("cancelOperation", () => ({ status: 404, json: { error: "operation_unknown", message: "x" } }));
+        const { body } = await api<T>("POST", "/api/transfers", request(giro));
+        await waitFor(body.id, (x) => x.status === "awaiting_vop_confirm");
+        await api("POST", `/api/transfers/${body.id}/confirm`);
+        expect(await waitFor(body.id, (x) => x.finishedAt !== null)).toMatchObject({ status: "cancelled", bankMessage: "Abgebrochen: Die Bestätigung kam nicht rechtzeitig." });
+    });
+
+    it.each(["cancelled", "rejected", "failed"])("counts a %s transfer as executed once its own booking arrives", async (status) => {
+        const { giro } = await setUpAccess();
+        const db = t.vault.database;
+        const insert = db.prepare(
+            "INSERT INTO transfers (request_id, account_id, created_by, created_by_name, payee_name, payee_iban, amount, remittance, end_to_end_id, status, created_at, updated_at) VALUES (?, ?, 1, 'Anna', 'X', ?, 500, '', ?, ?, '2026-11-17', '2026-11-17')",
+        );
+        const ids = ["MBM-BOOKED", "MBM-PENDING", "MBM-RETURN", "MBM-NONE"];
+        for (const e2e of ids) insert.run(randomUUID(), giro, PAYEE_IBAN, e2e, status);
+        const booking = (e2e: string, extra: Record<string, unknown> = {}) =>
+            insertTestBooking(db, { account_id: giro, fingerprint: e2e, booking_date: "2026-11-18", amount: -500, counterparty_name: "X", end_to_end_id: e2e, source: "bank", ...extra });
+        booking("MBM-BOOKED");
+        booking("MBM-PENDING", { status: "pending" });
+        booking("MBM-RETURN", { amount: 500, is_return: 1 });
+        booking("ANOTHER");
+        expect(linkBookedTransfers(db, giro)).toBe(1);
+        const rows = db.prepare("SELECT status, bank_message AS message FROM transfers ORDER BY id").all();
+        expect(rows).toEqual([{ status: "executed", message: "Die Buchung ist angekommen: Die Überweisung wurde doch ausgeführt." }, ...[1, 2, 3].map(() => ({ status, message: null }))]);
+        expect(db.prepare("SELECT details FROM activity_log WHERE action = 'transfer_executed'").all()).toEqual([{ details: expect.stringContaining("durch die Buchung berichtigt") }]);
+    });
+
+    it("refuses a repeat of a request whose transfer was removed from the history", async () => {
+        const { giro } = await setUpAccess();
+        fc.on("transfer", () => DONE);
+        const req = request(giro);
+        const { body } = await api<T>("POST", "/api/transfers", req);
+        await waitFor(body.id, (x) => x.status === "executed");
+        expect((await api("DELETE", `/api/transfers/${body.id}`)).status).toBe(200);
+        expect(await api<{ error: string }>("POST", "/api/transfers", req)).toMatchObject({ status: 409, body: { error: "request_id_conflict" } });
+        expect(calls("transfer")).toHaveLength(1);
+    });
+
+    it("counts a transfer that is only starting as active", async () => {
+        const { giro } = await setUpAccess();
+        fc.on("transfer", () => DONE);
+        const log = slowRoute("info", 150);
+        const sent = api<T>("POST", "/api/transfers", request(giro));
+        while (log.at(-1) !== "info:start") await sleep(5);
+        expect(t.ctx.transfers.active(1)).toBe(true);
+        expect(t.ctx.transfers.active(2)).toBe(false);
+        await waitFor((await sent).body.id, (x) => x.status === "executed");
     });
 
     it("refuses to lock the server or delete the connection while a transfer runs", async () => {

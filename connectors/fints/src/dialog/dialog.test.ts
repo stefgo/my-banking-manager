@@ -160,7 +160,7 @@ describe("OperationStore", () => {
         const dialog = { end: async () => void ended++ } as unknown as Dialog;
         const challenge = { decoupled: true, text: "", medium: "", validUntil: "", methodName: "", polling: null };
         let aborted: unknown = null;
-        const op = store.add({ kind: "accounts", payment: false, dialog, challenge, vop: null, nextPollAt: now, resume: () => undefined, abort: (e) => void (aborted = e) });
+        const op = store.add({ kind: "accounts", payment: false, submitted: false, dialog, challenge, vop: null, nextPollAt: now, resume: () => undefined, abort: (e) => void (aborted = e) });
         expect(store.get(op.id)).toBe(op);
         now += 60_001;
         expect(store.get(op.id)).toBeUndefined();

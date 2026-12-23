@@ -630,7 +630,13 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         const { db, session, actor, params, body } = req;
         if (params.id === session.userId) throw conflict("Du kannst dich nicht selbst entfernen.", "self");
         const user = requireDeletableUser(db, params.id);
+        // Nobody else can give its approval or see it through
+        const refuseWhileTransferring = () => {
+            if (ctx.transfers.active(params.id)) throw new AppError("conflict", "transfer_running", `Eine Überweisung von ${user.name} läuft noch. Bitte warte, bis sie fertig ist.`);
+        };
+        refuseWhileTransferring();
         await reauth.codeOrPasskey(req, body);
+        refuseWhileTransferring();
         // The slots go first: a removed user's password and passkeys must never open the database again
         await vault.removeUser(user.id, (open) => {
             deleteUser(open, user.id);

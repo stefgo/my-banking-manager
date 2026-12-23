@@ -9,3 +9,8 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
+- Überweisung abbrechen: letzte Nachfrage bei der Bank, mögliche Ergebnisse, dauert einige Sekunden (Anleitung Überweisen; operations.md, Überweisungen; kein Bild)
+- Buchung oder Auftragsliste berichtigt abgebrochene, abgelehnte und nicht gesendete Überweisungen (Anleitung Überweisen; operations.md, Überweisungen; kein Bild)
+- Löschung ohne Antwort: Ausgang bleibt unbekannt, wenn der Auftrag schon ausgeführt sein kann (Anleitung Aufträge; kein Bild)
+- Benutzer entfernen: abgelehnt, solange eine Überweisung von ihm läuft (Anleitung Benutzer; kein Bild)
+- Ausgang unbekannt auch bei Neustart nach bestätigter Namensabweichung und bei widersprüchlicher Antwort der Bank (operations.md, Überweisungen; kein Bild)

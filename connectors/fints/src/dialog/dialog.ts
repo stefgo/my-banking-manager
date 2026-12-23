@@ -12,6 +12,7 @@ import { parseBpd } from "../segments/bpd.js";
 import { hkend, hkidn, hkvvb, type Product } from "../segments/dialog.js";
 import type { Signer } from "../segments/envelope.js";
 import { hksyn, hktan4, hktanFollowUp, parseHisynSystemId, parseHitan, parseTanMethods, type TanMethod } from "../segments/tan.js";
+import { returnClass, returnCodes } from "../segments/common.js";
 import { parseUpd, updVersionToAnnounce } from "../segments/upd.js";
 import type { SegmentInput } from "../syntax/types.js";
 import type { Transport } from "../transport/http.js";
@@ -60,6 +61,19 @@ interface Pending {
     challenge: Challenge;
     /** Segments that go along with every HKTAN of this approval (HKVPA). */
     followUp: SegmentInput[];
+}
+
+/**
+ * The bank took the job and names no error for it: any error in the answer is about something else.
+ * In the answer to an approval, a success code for its HKTAN may mean the approval alone, and the bank
+ * may refer to the job by its number in the earlier message: only an error for the whole message or
+ * for a segment sent along (HKVPA) is about something else there.
+ */
+function jobAccepted(m: BankMessage, numbers: number[], job: number, approval: boolean): boolean {
+    const ref = numbers[job];
+    if (ref === undefined) return false;
+    const about = approval ? m.findAll("HIRMS").filter((s) => s.ref !== undefined && !numbers.slice(0, job).includes(s.ref)).flatMap(returnCodes) : m.segmentCodes(ref);
+    return m.segmentCodes(ref).some((c) => c.code === "0010" || c.code === "0020") && !about.some((c) => returnClass(c.code) === "error");
 }
 
 export class Dialog {
@@ -138,7 +152,7 @@ export class Dialog {
         const target = opts.scaFor ?? segments[0]?.id;
         const needsTan = target !== undefined && this.state.bpd?.pinTan?.tanRequired[target] === true;
         const tan = needsTan ? this.hktan(target) : null;
-        return this.run(tan ? [...segments, tan] : segments);
+        return this.run(tan ? [...segments, tan] : segments, { job: segments.findIndex((s) => s.id === target) });
     }
 
     /** Segments to send along with every HKTAN of the pending approval (VoP: HKVPA). */
@@ -149,13 +163,13 @@ export class Dialog {
     /** Status query of a decoupled approval (HKTAN process S). */
     async poll(): Promise<ScaResult> {
         const p = this.requirePending();
-        return this.run([...p.followUp, hktanFollowUp(p.hktanVersion, "S", p.orderRef)]);
+        return this.run([...p.followUp, hktanFollowUp(p.hktanVersion, "S", p.orderRef)], { approval: true });
     }
 
     /** Hands in a TAN (HKTAN process 2, TAN in the signature closing). */
     async submitTan(tan: string): Promise<ScaResult> {
         const p = this.requirePending();
-        return this.run([...p.followUp, hktanFollowUp(p.hktanVersion, "2", p.orderRef)], tan);
+        return this.run([...p.followUp, hktanFollowUp(p.hktanVersion, "2", p.orderRef)], { tan, approval: true });
     }
 
     /** Ends the dialog; errors are ignored, the bank ends it on its own after a while. */
@@ -183,11 +197,14 @@ export class Dialog {
         return this.pending;
     }
 
-    /** Sends, reads the answer; `numbers` are the segment numbers of `segments` in the message. */
-    private async run(segments: SegmentInput[], tan?: string): Promise<ScaResult> {
+    /**
+     * Sends, reads the answer; `numbers` are the segment numbers of `segments` in the message. `job` is
+     * the index of the segment that carries the job; for an `approval` the last one, its HKTAN.
+     */
+    private async run(segments: SegmentInput[], { tan, job = -1, approval = false }: { tan?: string; job?: number; approval?: boolean } = {}): Promise<ScaResult> {
         const { message, numbers } = await this.exchange(segments, tan);
         try {
-            throwIfErrors(message.errors);
+            throwIfErrors(message.errors, jobAccepted(message, numbers, approval ? segments.length - 1 : job, approval));
         } catch (e) {
             this.pending = null;
             throw e;

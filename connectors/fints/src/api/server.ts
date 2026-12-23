@@ -54,7 +54,7 @@ type Handler<K extends keyof ConnectorRoutes> = (req: { body: Body<K>; params: P
 export function buildApi(o: ApiOptions): { app: FastifyInstance; store: OperationStore } {
     const app = Fastify({ logger: false, bodyLimit: 4 * 1024 * 1024 });
     const store = o.store ?? new OperationStore();
-    const runner = new JobRunner(store);
+    const runner = new JobRunner(store, o.payments?.sleep);
     const transport = o.transport ?? ((url: string) => httpTransport(url));
     const log = o.log ?? ((line: string) => console.error(line));
 
@@ -203,8 +203,9 @@ export function buildApi(o: ApiOptions): { app: FastifyInstance; store: Operatio
     route("operationTan", async ({ params, body }) => (await runner.advance(params.id, body.tan)) ?? Promise.reject(unknownOperation()));
     route("confirmOperation", async ({ params }) => (await runner.confirm(params.id)) ?? Promise.reject(unknownOperation()));
     route("cancelOperation", async ({ params }) => {
-        if (!(await runner.cancel(params.id))) throw unknownOperation();
-        return { ok: true };
+        const cancelled = await runner.cancel(params.id);
+        if (!cancelled) throw unknownOperation();
+        return { ok: true, ...cancelled };
     });
 
     app.addHook("onClose", async () => store.close());

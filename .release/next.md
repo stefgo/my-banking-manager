@@ -151,3 +151,20 @@ Nothing inside an HTML comment is published.
   fünf Minuten und für ein Gerät gilt. Ein Foto davon nützt danach niemandem. Der Web-Client zeigt die Restzeit und
   meldet, sobald das Gerät gekoppelt ist. Schon gekoppelte Geräte und vorhandene Token gelten weiter; ein Token zum
   Abschreiben erzeugt MBM nicht mehr (`POST /api/devices` entfällt).
+- **Überweisung nach Namensabweichung und Neustart:** Startete der Server neu, nachdem du „Trotzdem überweisen“ bestätigt
+  hattest, aber bevor die Bank geantwortet hatte, stand die Überweisung als abgebrochen da. Jetzt steht dort
+  „Ausgang unbekannt“, und MBM warnt vor dem erneuten Senden.
+- **Überweisung abbrechen:** Wartet eine Überweisung auf die Freigabe in der App der Bank, fragt MBM beim Abbrechen dort
+  noch einmal nach. Hast du inzwischen freigegeben, steht sie als ausgeführt da und nicht als abgebrochen. Das Abbrechen
+  kann dadurch einige Sekunden dauern.
+- **Die Buchung hat das letzte Wort:** Kommt zu einer abgebrochenen, abgelehnten oder nicht gesendeten Überweisung doch die
+  Buchung, gilt sie als ausgeführt. Dasselbe gilt für einen neuen Auftrag, den die Bank in ihrer Liste führt. Verlauf und
+  Aktivitätsprotokoll nennen die Berichtigung.
+- **Auftrag gelöscht oder schon ausgeführt?** Kam auf eine Löschung keine Antwort der Bank und fehlte der Auftrag danach,
+  meldete MBM ihn immer als gelöscht. Kann er schon ausgeführt sein, bleibt der Ausgang jetzt unbekannt, mit dem Hinweis,
+  in den Umsätzen nachzusehen.
+- **Widersprüchliche Antwort der Bank:** Nimmt die Bank einen Auftrag an und meldet zugleich an anderer Stelle einen Fehler,
+  gilt er nicht mehr als abgelehnt, sondern als „Ausgang unbekannt“.
+- **Benutzer entfernen:** Das geht erst, wenn keine Überweisung des Benutzers mehr läuft.
+- **Gelöschter Verlaufseintrag:** Kommt dieselbe Anfrage danach noch einmal an, etwa nach einer schlechten Verbindung,
+  überweist MBM nicht ein zweites Mal. Das gilt bis zum Neustart des Servers.

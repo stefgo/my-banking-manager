@@ -330,6 +330,9 @@ export type ConnectorOutcome<T = unknown> =
 
 export const AnyOutcomeData = z.unknown();
 
+/** `outcome`: a payment approved just before the cancellation, found by the last status query; without it, it ended unapproved. */
+export const CancelOperationResponse = z.object({ ok: z.literal(true), outcome: doneOutcome(AnyOutcomeData).optional() });
+
 // ---------- Requests and data ----------
 
 export const BankCheckRequest = z.object({ bank: ConnectorBank });

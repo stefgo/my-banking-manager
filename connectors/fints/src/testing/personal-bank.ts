@@ -128,6 +128,8 @@ export interface PaymentScript {
     reject?: [string, string];
     /** The connection drops on the answer that executes the payment (the payment is executed). */
     dropOnExecute?: boolean;
+    /** The payment is executed, but the answer also names this error: for HKVPA/HKVPP or for the whole message. */
+    errorBeside?: "vop" | "message";
     /** Instant: the bank cannot confirm the arrival yet (3045). */
     unconfirmed?: boolean;
 }
@@ -362,6 +364,13 @@ export async function startPersonalBank(o: PersonalBankOptions = {}): Promise<Pe
         ];
     };
 
+    const errorBeside = (m: BankMessage): BankSegment[] => {
+        if (!pay?.errorBeside) return [];
+        const about = pay.errorBeside === "vop" ? (m.find("HKVPA") ?? m.find("HKVPP")) : undefined;
+        const elements = [["9010", "", "Verarbeitung nicht möglich."]];
+        return [about ? { id: "HIRMS", version: 2, ref: about.number, elements } : { id: "HIRMG", version: 2, elements }];
+    };
+
     const handle = (m: BankMessage, ctx: SimContext): BankSegment[] | "close" => {
         const sha = m.find("HNSHA");
         const sig = sha ? (sha.elements[2] ?? []).map((_, i) => text(sha.elements[2], i)) : [];
@@ -432,7 +441,7 @@ export async function startPersonalBank(o: PersonalBankOptions = {}): Promise<Pe
             if (vopMode === "bagatelle") {
                 out.push({ id: "HIRMS", version: 2, ref: vpp.number, elements: [["3091", "", "VOP-Ausführungsauftrag nicht benötigt."]] }, hivpp({ id: true, single: single("RCVC") }));
                 if (t !== undefined) out.push(ok(t, "3076", "Keine starke Authentifizierung erforderlich."));
-                return [...out, ...jobs(m, ctx)];
+                return [...out, ...jobs(m, ctx), ...errorBeside(m)];
             }
             if (vopMode === "match" || vopMode === "match_vpa") {
                 out.push(hivpp({ id: true, single: single("RCVC") }));
@@ -478,7 +487,7 @@ export async function startPersonalBank(o: PersonalBankOptions = {}): Promise<Pe
                 return "close";
             }
             out.push(ok(t, "0020", "Sicherheitsfreigabe gültig."), { id: "HITAN", version: 7, ref: t, elements: [process, "", "noref"] });
-            return [...out, ...jobs(p.message, p.ctx)];
+            return [...out, ...jobs(p.message, p.ctx), ...errorBeside(m)];
         }
         return [...out, ...jobs(m, ctx)];
     };

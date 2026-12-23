@@ -4710,7 +4710,7 @@ paths:
                 $ref: "#/components/schemas/ConnectorError"
     delete:
       operationId: cancelOperation
-      summary: Cancel an operation and end its dialog
+      summary: Cancel an operation and end its dialog; a payment waiting for an approval in the app is queried once more before
       parameters:
         - name: id
           in: path
@@ -4730,6 +4730,20 @@ paths:
                   ok:
                     type: boolean
                     const: true
+                  outcome:
+                    type: object
+                    properties:
+                      status:
+                        type: string
+                        const: done
+                      data: {}
+                      state:
+                        type: string
+                    required:
+                      - status
+                      - data
+                      - state
+                    additionalProperties: false
                 required:
                   - ok
                 additionalProperties: false
