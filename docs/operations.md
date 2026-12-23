@@ -200,11 +200,14 @@ MBM sichert Datenbank und `keystore.json` im laufenden Betrieb, verschlüsselt w
 `backups/<JJJJ-MM-TT-hhmmss>/` im Datenverzeichnis (Zeit in UTC):
 
 - **Von Hand:** *Einstellungen → System → Jetzt sichern*. Das steht im Aktivitätsprotokoll.
-- **Automatisch:** `backupHours` (`MBM_BACKUP_HOURS`), etwa `24` für täglich; Standard ist aus. Das läuft
-  auch, während MBM gesperrt ist, dann aber nur, wenn sich seit der letzten Sicherung etwas geändert hat.
+- **Automatisch:** alle 24 Stunden, oder so oft, wie `backupHours` (`MBM_BACKUP_HOURS`) sagt; `0` schaltet
+  es ab. Gibt es noch keine Sicherung, entsteht die erste gleich beim Start. Das läuft auch, während MBM
+  gesperrt ist, dann aber nur, wenn sich seit der letzten Sicherung etwas geändert hat.
   Der Server sieht alle 15 Minuten nach, ob eine Sicherung fällig ist.
 
-Es bleiben die letzten `backupKeep` (`MBM_BACKUP_KEEP`, Standard 7), die von Hand mitgezählt.
+Es bleiben die letzten `backupKeep` (`MBM_BACKUP_KEEP`, Standard 7), die von Hand mitgezählt. Eine
+Sicherung, die du länger behalten willst, kopierst du deshalb woanders hin. Plane im Datenverzeichnis Platz
+für so viele Kopien der Datenbank ein.
 
 **Kopiere die Sicherungen auch auf ein anderes Gerät.** Auf derselben Platte helfen sie nicht, wenn die
 ausfällt. Aus dem Container holst du sie im laufenden Betrieb:
@@ -233,7 +236,8 @@ Passkeys und dem Wiederherstellungsschlüssel vom Zeitpunkt der Sicherung.
 
 Vor einem Update, das die Datenbank umbaut, kopiert der Server `mbm.db` selbst nach
 `mbm.db.before-<Migration>` im Datenverzeichnis, verschlüsselt wie die Datenbank. Es bleibt nur die
-jüngste Kopie. Sie ersetzt kein Backup, hilft aber, wenn nach einem Update etwas nicht stimmt:
+jüngste Kopie. Sie ersetzt kein Backup: Sie liegt auf derselben Platte und ist mit ihr
+verloren. Sie hilft, wenn nach einem Update etwas nicht stimmt:
 Server stoppen, `mbm.db` durch die Kopie ersetzen (`mbm.db-wal` und `mbm.db-shm` löschen) und die
 vorherige Version starten. Die Kopie gilt mit dem `keystore.json`, das daneben liegt.
 

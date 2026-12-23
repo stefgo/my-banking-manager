@@ -11,7 +11,7 @@ importieren** unter Importe.
 
 Wo MBM zum Bestätigen dein Passwort oder einen Code abfragt (Überweisung nach längerer Pause,
 App koppeln, Benutzer anlegen, Passwort oder Authenticator eines anderen zurücksetzen, neuer
-Wiederherstellungsschlüssel, Aufbewahrung des Protokolls), steht daneben ein Knopf mit Passkey, etwa
+Wiederherstellungsschlüssel, Aufbewahrung des Protokolls, Offline-Konto löschen, Bankzugang entfernen), steht daneben ein Knopf mit Passkey, etwa
 **Mit Passkey bestätigen** oder **Mit Passkey erzeugen**, sobald du einen [Passkey](#passkeys) hast.
 
 | Bereich | Inhalt |
@@ -142,7 +142,9 @@ zuletzt benutzt hast.
 **Passkey hinzufügen** fragt nach einem Namen (vorgeschlagen ist das Gerät, etwa „iPhone“), deinem
 Passwort und einem Code. Danach fragt dein Gerät zweimal nach: einmal zum Anlegen, einmal zum Prüfen.
 Mit dem Stift benennst du einen Passkey um, mit dem Papierkorb entfernst du ihn. Im Gerät selbst
-bleibt er, bis du ihn dort löschst.
+bleibt er, bis du ihn dort löschst. Ist es dein letzter, weist MBM darauf hin: Danach meldest du dich
+wieder mit Passwort und Code an. Gilt das Passwort nur im Heimnetz (`passwordNetworks`), kommst du dann von
+außerhalb nicht mehr hinein.
 
 - **Lege zwei an**, etwa auf Telefon und Rechner: Geht einer verloren, kommst du mit dem anderen
   hinein.
@@ -217,8 +219,9 @@ getrennt vom Backup auf. Mehr unter [Sicherheit](../sicherheit.md).
 
 **Sicherung** zeigt die vorhandenen Sicherungen mit Zeit und Größe. **Jetzt sichern** kopiert Datenbank und
 Schlüsselspeicher verschlüsselt ins Datenverzeichnis des Servers, ohne MBM anzuhalten. In den Browser kommt
-davon nichts. Oben rechts steht, ob MBM auch automatisch sichert; das stellst du mit
-[`backupHours`](../konfiguration.md#die-wichtigsten-einstellungen) ein. Es bleiben die letzten 7, wenn du
+davon nichts. Von selbst sichert MBM alle 24 Stunden. Oben rechts steht der Abstand; du änderst ihn mit
+[`backupHours`](../konfiguration.md#die-wichtigsten-einstellungen) oder schaltest die automatische Sicherung
+dort ab. Es bleiben die letzten 7, wenn du
 nichts anderes einstellst. Eine Sicherung öffnen die Passwörter, Passkeys und der
 Wiederherstellungsschlüssel, die beim Sichern galten. Kopiere die Sicherungen auch auf ein anderes Gerät.
 Wie das geht und wie du eine Sicherung zurückspielst, steht unter

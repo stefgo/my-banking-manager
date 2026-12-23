@@ -46,6 +46,10 @@ bei der VW Bank **Zugangsdaten ändern …**,
 dazu **Eigene Anmeldung entfernen** und **Bankzugang entfernen**. Jedes Konto hat sein eigenes Menü
 „…“.
 
+**Bankzugang entfernen** löscht die Anmeldungen aller Benutzer bei dieser Bank; die Konten bleiben als
+Offline-Konten mit ihren Buchungen. Du bestätigst es mit deinem Passwort oder Passkey. Es geht nur, wenn
+gerade kein Abruf und keine Überweisung läuft.
+
 Mit **Bei „Alle abrufen“ mitnehmen** im Menü „…“ nimmst du einen Bankzugang für deine Anmeldung aus
 dem Knopf **Alle abrufen** unten links heraus, etwa einen, der bei jedem Abruf eine Freigabe
 verlangt. Deine Anmeldung zeigt dann „nicht bei ‚Alle abrufen‘“. Über das Abruf-Symbol des
@@ -606,6 +610,10 @@ Im Kontenbaum ordnest du Konten in **Gruppen** und Untergruppen, unabhängig von
 Stift-Symbol über dem Baum schaltet in den Bearbeitungsmodus; dort ziehst du Konten und Gruppen
 an ihren Platz. Das Menü eines Kontos (Rechtsklick, am Handy langes Drücken) bietet unter anderem
 Umbenennen, Symbol und Farbe, Infos, Verschieben, [Auflösen](#konto-auflösen) und Löschen.
+
+**Konto löschen** gibt es nur bei Offline-Konten. Es löscht auch alle Buchungen des Kontos und lässt sich
+nicht rückgängig machen; deshalb bestätigst du es mit deinem Passwort oder Passkey. Willst du die Buchungen
+behalten, [löst du das Konto auf](#konto-auflösen).
 
 **Gruppe auflösen** im Menü einer Gruppe löscht nur die Gruppe: Ihre Konten und Untergruppen rücken eine
 Ebene nach oben. [Regeln](kategorien-regeln.md#regeln), die für die Gruppe galten, gelten danach für

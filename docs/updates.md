@@ -31,6 +31,9 @@ verloren: Die Kopie von vor dem Update liegt als `mbm.db.before-…` im Datenver
 ein Update ganz durchgelaufen ist. Beim nächsten Entsperren versucht MBM es noch einmal. Wie du die Kopie
 zurückspielst, steht unter [Technische Details](operations.md#kopie-vor-dem-update).
 
+Die Kopie liegt auf derselben Platte wie die Datenbank. Fällt die Platte aus, hilft sie nicht. Dagegen schützt
+nur ein [Backup](#backup) auf einem anderen Gerät.
+
 ### Zurück zu einer älteren Version
 
 Eine ältere Version öffnet eine Datenbank nicht, die eine neuere schon angepasst hat. Sie meldet das und
@@ -43,7 +46,11 @@ zurück.
 
 ## Backup
 
-Sichere den **Inhalt von `/data`** (im Volume `mbm-data`): die Datenbank `mbm.db` und
+MBM sichert von selbst alle 24 Stunden nach `/data/backups`, verschlüsselt und im laufenden Betrieb. Das schützt
+nicht vor einem Ausfall der Platte: Kopiere die Sicherungen regelmäßig auf ein anderes Gerät, siehe
+[Technische Details](operations.md#backup). Oder du sicherst alles selbst.
+
+Sichere dafür den **Inhalt von `/data`** (im Volume `mbm-data`): die Datenbank `mbm.db` und
 `keystore.json`. Am besten bei gestopptem Container oder während MBM gesperrt ist.
 
 ```bash
