@@ -4,6 +4,16 @@ import type { ConnectorTransaction } from "@mbm/shared";
 
 export type Transaction = ConnectorTransaction;
 
+/** What was lost while reading statements: nothing the bank sent goes missing without a word. */
+export interface Losses {
+    /** Bookings that could not be read. */
+    unreadable: number;
+    /** A whole document could not be read, or the bank did not send all of its answer. */
+    incomplete: boolean;
+}
+
+export const noLosses = (): Losses => ({ unreadable: 0, incomplete: false });
+
 export const emptyTransaction = (): Transaction => ({
     bookingDate: "",
     valueDate: null,

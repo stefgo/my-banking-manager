@@ -21,7 +21,7 @@
 
 import { dat, text, wrtCents } from "../syntax/formats.js";
 import type { Element, Segment } from "../syntax/types.js";
-import { emptyTransaction, type Transaction } from "./transaction.js";
+import { emptyTransaction, noLosses, type Losses, type Transaction } from "./transaction.js";
 
 export interface CardBalance {
     cents: number;
@@ -35,12 +35,17 @@ export interface CardStatement {
     transactions: Transaction[];
 }
 
-export function parseCardStatement(s: Segment): CardStatement {
+/** Reads one card statement; `losses` counts the bookings it could not read. */
+export function parseCardStatement(s: Segment, losses: Losses = noLosses()): CardStatement {
     const e = s.elements;
+    // Elements left empty are no bookings
+    const read = e.slice(5).filter((el) => el.some((_, i) => text(el, i).trim() !== "")).map(s.id === "DIKKU" ? dikkuBooking : hikkuBooking);
+    const transactions = read.filter((t): t is Transaction => t !== null);
+    losses.unreadable += read.length - transactions.length;
     return {
         cardNumber: text(e[0]),
         balance: balance(e[2]),
-        transactions: e.slice(5).map(s.id === "DIKKU" ? dikkuBooking : hikkuBooking).filter((t): t is Transaction => t !== null),
+        transactions,
     };
 }
 

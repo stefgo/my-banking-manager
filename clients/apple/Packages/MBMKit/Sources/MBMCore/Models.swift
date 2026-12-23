@@ -140,6 +140,12 @@ public struct SyncRun: Identifiable, Hashable, Sendable {
     package let newTransactions: Int
     package let ordersOnly: Bool
     package let ordersMessage: String?
+    /** Bookings left out: not in euro, or not readable. */
+    package let foreignCurrency: Int
+    package let unreadable: Int
+    /** Number of accounts of whose bookings only a part came, and of those not fetched as they are not in euro. */
+    package let incompleteAccounts: Int
+    package let foreignAccounts: Int
     /** Code of the error; nil without one. */
     package let error: String?
     package let message: String?
@@ -152,6 +158,19 @@ public struct SyncRun: Identifiable, Hashable, Sendable {
     package var failure: String? {
         guard status.known == .error, error != "cancelled" else { return nil }
         return message ?? "Der Abruf ist fehlgeschlagen."
+    }
+
+    /** What is missing after a run that went through; empty when all came. */
+    package var notes: [String] {
+        guard status.known == .done else { return [] }
+        let bookings = { (n: Int) in n == 1 ? "1 Umsatz" : "\(n) Umsätze" }
+        let accounts = { (n: Int) in n == 1 ? "1 Konto" : "\(n) Konten" }
+        return [
+            foreignCurrency > 0 ? "\(bookings(foreignCurrency)) in einer anderen Währung als Euro nicht übernommen." : nil,
+            unreadable > 0 ? "\(bookings(unreadable)) nicht lesbar, \(unreadable == 1 ? "er fehlt" : "sie fehlen") im Konto." : nil,
+            incompleteAccounts > 0 ? "Für \(accounts(incompleteAccounts)) kam nur ein Teil der Umsätze an. Der nächste Abruf holt den Zeitraum noch einmal." : nil,
+            foreignAccounts > 0 ? "\(accounts(foreignAccounts)) in anderer Währung als Euro nicht abgerufen. Der bisherige Saldo zählt weiter mit." : nil,
+        ].compactMap(\.self)
     }
 
     /** Why the orders did not come: the run failed, or only their part of it. */

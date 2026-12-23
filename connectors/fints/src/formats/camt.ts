@@ -2,10 +2,10 @@
 // Only the elements needed for a transaction list are read; names are matched without
 // namespace, so the schema versions differ only where noted.
 
-import { isReturnText } from "@mbm/shared";
+import { clampIsoDay, isReturnText } from "@mbm/shared";
 import { XMLParser } from "fast-xml-parser";
 import { arr, at, obj, str } from "./xml.js";
-import { cleanAccountId, cleanRef, emptyTransaction, partiesOf, splitSepaPurpose, type Transaction } from "./transaction.js";
+import { cleanAccountId, cleanRef, emptyTransaction, noLosses, partiesOf, splitSepaPurpose, type Losses, type Transaction } from "./transaction.js";
 
 const parser = new XMLParser({
     ignoreAttributes: false,
@@ -19,17 +19,33 @@ const parser = new XMLParser({
     htmlEntities: false,
 });
 
-/** Parses one camt.052 document; `status` applies when an entry does not say. */
-export function parseCamt(xml: string | Uint8Array, status: "booked" | "pending"): Transaction[] {
+/** Parses one camt.052 document; `status` applies when an entry does not say, `losses` counts what it could not read. */
+export function parseCamt(xml: string | Uint8Array, status: "booked" | "pending", losses: Losses = noLosses()): Transaction[] {
     const text = typeof xml === "string" ? xml : Buffer.from(xml).toString("utf8");
-    const doc = parser.parse(text) as Record<string, unknown>;
-    const root = obj(at(doc, "Document", "BkToCstmrAcctRpt")) ?? obj(at(doc, "Document", "BkToCstmrStmt"));
-    if (!root) return [];
-    const reports = [...arr(root.Rpt), ...arr(root.Stmt)];
+    if (text.trim() === "") return [];
+    const root = rootOf(text);
+    if (root === undefined) {
+        losses.incomplete = true;
+        return [];
+    }
+    const reports = [...arr(at(root, "Rpt")), ...arr(at(root, "Stmt"))];
     return reports.flatMap((r) => {
         const ownIban = str(at(r, "Acct", "Id", "IBAN"));
-        return arr(obj(r)?.Ntry).map((n) => entry(n, status, ownIban)).filter((t): t is Transaction => t !== null);
+        const read = arr(obj(r)?.Ntry).map((n) => entry(n, status, ownIban));
+        const readable = read.filter((t): t is Transaction => t !== null);
+        losses.unreadable += read.length - readable.length;
+        return readable;
     });
+}
+
+/** The report or statement in a document, which may be empty; undefined if the text holds none. */
+function rootOf(text: string): unknown {
+    try {
+        const doc: unknown = parser.parse(text);
+        return at(doc, "Document", "BkToCstmrAcctRpt") ?? at(doc, "Document", "BkToCstmrStmt");
+    } catch {
+        return undefined;
+    }
 }
 
 const partyNameOf = (parties: unknown, role: string): string => str(at(parties, role, "Nm")) || str(at(parties, role, "Pty", "Nm"));
@@ -105,7 +121,9 @@ function entry(n: unknown, fallback: "booked" | "pending", ownIban: string): Tra
     const [whole, frac = ""] = value.split(".");
     if (frac.replace(/0+$/, "").length > 2) return null;
     const cents = Number(whole) * 100 + Number(frac.padEnd(2, "0").slice(0, 2));
-    const credit = str(at(n, "CdtDbtInd")) === "CRDT";
+    const direction = str(at(n, "CdtDbtInd"));
+    if (direction !== "CRDT" && direction !== "DBIT") return null;
+    const credit = direction === "CRDT";
     // .02: <Sts>BOOK</Sts>; from .08: <Sts><Cd>BOOK</Cd></Sts>
     const sts = str(at(n, "Sts", "Cd")) || str(at(n, "Sts"));
     const status = sts === "PDNG" ? "pending" : sts === "BOOK" ? "booked" : fallback;
@@ -163,5 +181,5 @@ function entry(n: unknown, fallback: "booked" | "pending", ownIban: string): Tra
 
 function isoDate(v: unknown): string | null {
     const d = str(at(v, "Dt")) || str(at(v, "DtTm")).slice(0, 10);
-    return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
+    return clampIsoDay(d);
 }

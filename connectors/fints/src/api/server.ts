@@ -152,7 +152,7 @@ export function buildApi(o: ApiOptions): { app: FastifyInstance; store: Operatio
     route("transactions", async ({ body }) => {
         const d = dialogOptions(body);
         requireMethod(d);
-        return runner.run(d, "transactions", async (send) => ({ transactions: await fetchTransactions(send, d.state, body.bank.blz, body.account, body.from, body.to) }));
+        return runner.run(d, "transactions", async (send) => fetchTransactions(send, d.state, body.bank.blz, body.account, body.from, body.to));
     });
 
     route("cardTransactions", async ({ body }) => {

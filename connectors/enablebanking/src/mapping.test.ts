@@ -278,6 +278,19 @@ describe("connectorTransactions", () => {
         ]);
     });
 
+    it("moves a day the calendar does not have to the last of its month, and counts what it cannot read", () => {
+        const r = connectorTransactions(
+            [
+                { ...base("2", "2026-02-27", "CRDT", "BOOK", "Bank"), value_date: "2026-02-30" },
+                { ...base("1", "2026-02-27", "CRDT", "BOOK", "Bank"), transaction_amount: { currency: "EUR", amount: "n/a" } },
+            ],
+            "EUR",
+            TODAY,
+        );
+        expect(r.transactions.map((t) => t.valueDate)).toEqual(["2026-02-28"]);
+        expect(r.unreadable).toBe(1);
+    });
+
     it("leaves out what lies before the start and counts other currencies after it", () => {
         const { transactions, foreignCurrency } = connectorTransactions(
             [

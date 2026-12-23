@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseMt940 } from "./mt940.js";
 import { parseCamt } from "./camt.js";
 import { parseCardStatement } from "./kku.js";
-import { splitSepaPurpose } from "./transaction.js";
+import { noLosses, splitSepaPurpose } from "./transaction.js";
 import { parseSegments } from "../syntax/parse.js";
 import { buildPain001, parsePain001, pickPainFormat, type PaymentOrder } from "./pain001.js";
 import { parsePain002 } from "./pain002.js";
@@ -129,6 +129,48 @@ describe("MT940", () => {
         expect(repeated).toMatchObject({ customerReference: null, endToEndId: "VERTRAG-2026-000123" });
         expect(none).toMatchObject({ customerReference: null });
         expect(unstructured).toMatchObject({ customerReference: "KD-77", remittance: "Unstrukturierter Text" });
+    });
+});
+
+describe("days the calendar does not have, and what cannot be read", () => {
+    const camt = (entries: string) => `<Document><BkToCstmrAcctRpt><Rpt>${entries}</Rpt></BkToCstmrAcctRpt></Document>`;
+    const ntry = (value: string, over: { amount?: string; direction?: string } = {}) =>
+        `<Ntry><Amt Ccy="EUR">${over.amount ?? "5"}</Amt><CdtDbtInd>${over.direction ?? "CRDT"}</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>2026-02-27</Dt></BookgDt><ValDt><Dt>${value}</Dt></ValDt></Ntry>`;
+
+    it("moves the 30th of February to the last day of the month", () => {
+        const losses = noLosses();
+        const [day, both] = parseMt940([":60F:C260227EUR0,", ":61:2602300227C1,5NINTNONREF", ":61:2602300230C2,NINTNONREF", "-"].join("\n"), "booked", losses);
+        expect(day).toMatchObject({ bookingDate: "2026-02-27", valueDate: "2026-02-28", raw: { data: ":61:2602300227C1,5NINTNONREF" } });
+        expect(both).toMatchObject({ bookingDate: "2026-02-28", valueDate: "2026-02-28" });
+        expect(parseCamt(camt(ntry("2026-02-30")), "booked", losses)[0]).toMatchObject({ bookingDate: "2026-02-27", valueDate: "2026-02-28" });
+        const [card] = parseSegments("HIKKU:5:1:3+4111++D:1,:EUR:20260230+20261020+20261120+4111:20260227:20260227::20260230:::::54,:EUR:D:LADEN'");
+        expect(parseCardStatement(card!, losses)).toMatchObject({ balance: { date: "2026-02-28" }, transactions: [{ bookingDate: "2026-02-27", valueDate: "2026-02-28" }] });
+        expect(losses).toEqual(noLosses());
+    });
+
+    it("counts what it cannot read and keeps the rest", () => {
+        const mt = noLosses();
+        expect(parseMt940([":60F:C261110EUR0,", ":61:2611101110C1,NTRFNONREF", ":61:kaputt", ":86:166?20Text", ":61:2613101110C1,NTRFNONREF", "-"].join("\n"), "booked", mt)).toHaveLength(1);
+        expect(mt).toEqual({ unreadable: 2, incomplete: false });
+        const xml = noLosses();
+        expect(parseCamt(camt(ntry("2026-02-27") + ntry("2026-02-27", { amount: "1.234" }) + ntry("2026-02-27", { direction: "" })), "booked", xml)).toHaveLength(1);
+        expect(xml).toEqual({ unreadable: 2, incomplete: false });
+        const card = noLosses();
+        const [s] = parseSegments("HIKKU:5:1:3+4111++D:1,:EUR:20261115+20261020+20261120+4111:20261103:20261103::20261103:::::54,:EUR:D:LADEN+4111:20261103:20261103::20261103:::::x:EUR:D:LADEN+'");
+        expect(parseCardStatement(s!, card).transactions).toHaveLength(1);
+        expect(card).toEqual({ unreadable: 1, incomplete: false });
+    });
+
+    it("tells a document it cannot read from an empty one", () => {
+        const lost = (read: (l: ReturnType<typeof noLosses>) => unknown[]) => {
+            const losses = noLosses();
+            expect(read(losses)).toEqual([]);
+            return losses.incomplete;
+        };
+        expect(lost((l) => parseCamt("<Other/>", "booked", l))).toBe(true);
+        expect(lost((l) => parseMt940("Wartungsarbeiten", "booked", l))).toBe(true);
+        for (const empty of ["", "<Document><BkToCstmrAcctRpt/></Document>", camt("")]) expect(lost((l) => parseCamt(empty, "booked", l))).toBe(false);
+        for (const empty of ["", "\r\n-\r\n", ":20:STARTUMS\n:60F:C261110EUR0,\n:62F:C261110EUR0,\n-"]) expect(lost((l) => parseMt940(empty, "booked", l))).toBe(false);
     });
 });
 

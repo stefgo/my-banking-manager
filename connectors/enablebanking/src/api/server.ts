@@ -17,6 +17,8 @@ export interface ApiOptions {
     client?: Pick<ClientOptions, "fetch" | "baseUrl" | "timeoutMs">;
     /** For tests: the clock. */
     now?: () => number;
+    /** For tests: another bound for the pages of one call. */
+    maxPages?: number;
 }
 
 class ApiError extends Error {
@@ -255,9 +257,9 @@ export function buildApi(o: ApiOptions): { app: FastifyInstance } {
             raw.push(...(page.transactions ?? []));
             continuationKey = page.continuation_key || undefined;
             pages++;
-        } while (continuationKey && pages < MAX_PAGES);
-        const { transactions, foreignCurrency } = connectorTransactions(raw, account.currency, today(), body.from);
-        return { status: "done", data: { transactions, foreignCurrency }, state: serializeState(state) };
+        } while (continuationKey && pages < (o.maxPages ?? MAX_PAGES));
+        const { transactions, foreignCurrency, unreadable } = connectorTransactions(raw, account.currency, today(), body.from);
+        return { status: "done", data: { transactions, foreignCurrency, unreadable, incomplete: continuationKey !== undefined }, state: serializeState(state) };
     });
 
     return { app };

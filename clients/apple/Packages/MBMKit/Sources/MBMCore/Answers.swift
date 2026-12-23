@@ -68,7 +68,9 @@ extension SyncRun {
         self.init(
             id: r.id, connectionId: r.connectionId, connectionName: r.connectionName, status: Open(r.status),
             challenge: r.challenge.map { Challenge(decoupled: $0.decoupled, text: $0.text, medium: $0.medium, validUntil: $0.validUntil, methodName: $0.methodName) },
-            newTransactions: r.newTransactions, ordersOnly: r.ordersOnly, ordersMessage: r.ordersMessage, error: r.error, message: r.message
+            newTransactions: r.newTransactions, ordersOnly: r.ordersOnly, ordersMessage: r.ordersMessage,
+            foreignCurrency: r.foreignCurrency, unreadable: r.unreadable, incompleteAccounts: r.incompleteAccounts.count, foreignAccounts: r.foreignAccounts.count,
+            error: r.error, message: r.message
         )
     }
 }

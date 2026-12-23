@@ -149,7 +149,7 @@ struct ProtocolTests {
         let json = """
         {"id":"a","connectionId":1,"connectionName":"Musterbank","status":"paused","challenge":null,"accountIds":[7],
         "newTransactions":0,"newAccounts":[],"missingAccounts":[],"consentEndedAccounts":[],"ordersOnly":false,"ordersMessage":null,
-        "foreignCurrency":0,"noBalanceAccounts":[],"error":null,"message":null,
+        "foreignCurrency":0,"unreadable":0,"incompleteAccounts":[],"foreignAccounts":[],"noBalanceAccounts":[],"error":null,"message":null,
         "startedAt":"2026-12-20T10:00:00.000Z","finishedAt":null,"addedLater":{"nested":[1,2]}}
         """
         let run = try SyncRun(JSONDecoder().decode(Components.Schemas.SyncRun.self, from: Data(json.utf8)))
@@ -180,13 +180,28 @@ struct ProtocolTests {
             let json = """
             {"id":"\(id)","connectionId":1,"connectionName":"Musterbank","status":"\(status)","challenge":null,"accountIds":[7],
             "newTransactions":0,"newAccounts":[],"missingAccounts":[],"consentEndedAccounts":[],"ordersOnly":false,"ordersMessage":null,
-            "foreignCurrency":0,"noBalanceAccounts":[],"error":\(error.map { "\"\($0)\"" } ?? "null"),"message":\(error == nil ? "null" : "\"Text\""),
+            "foreignCurrency":0,"unreadable":0,"incompleteAccounts":[],"foreignAccounts":[],"noBalanceAccounts":[],"error":\(error.map { "\"\($0)\"" } ?? "null"),"message":\(error == nil ? "null" : "\"Text\""),
             "startedAt":"2026-12-20T10:00:00.000Z","finishedAt":null}
             """
             return try SyncRun(JSONDecoder().decode(Components.Schemas.SyncRun.self, from: Data(json.utf8)))
         }
         #expect(try run("a", "running", nil).failure == nil)
         #expect(try run("a", "done", nil).failure == nil)
+        #expect(try run("a", "done", nil).notes.isEmpty)
+        let losses = { (status: String) in
+            let json = """
+            {"id":"a","connectionId":1,"connectionName":"Musterbank","status":"\(status)","challenge":null,"accountIds":[7],
+            "newTransactions":0,"newAccounts":[],"missingAccounts":[],"consentEndedAccounts":[],"ordersOnly":false,"ordersMessage":null,
+            "foreignCurrency":0,"unreadable":2,"incompleteAccounts":[7],"foreignAccounts":[],"noBalanceAccounts":[],"error":null,"message":null,
+            "startedAt":"2026-12-20T10:00:00.000Z","finishedAt":null}
+            """
+            return try SyncRun(JSONDecoder().decode(Components.Schemas.SyncRun.self, from: Data(json.utf8)))
+        }
+        #expect(try losses("done").notes == [
+            "2 Umsätze nicht lesbar, sie fehlen im Konto.",
+            "Für 1 Konto kam nur ein Teil der Umsätze an. Der nächste Abruf holt den Zeitraum noch einmal.",
+        ])
+        #expect(try losses("running").notes.isEmpty)
         #expect(try run("a", "error", "bank_error").failure == "Text")
         #expect(try run("a", "error", "cancelled").failure == nil)
 

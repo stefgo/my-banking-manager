@@ -165,6 +165,19 @@ describe("fetching", () => {
         expect(txCalls.map((c) => c.query)).toEqual([{ date_from: "2026-11-11" }, { date_from: "2026-11-11", continuation_key: "3" }]);
     });
 
+    it("says when the bank has more pages than the connector follows", async () => {
+        const many = paypalAccount();
+        many.transactions = Array.from({ length: 4 }, (_, i) => ({ ...many.transactions[0]!, entry_reference: `REF${i}` }));
+        eb = fakeEnableBanking({ applicationId: APP_ID, accounts: [many], pageSize: 1, now: () => NOW });
+        api = buildApi({ version: "test", client: { fetch: eb.fetch }, now: () => NOW, maxPages: 3 }).app;
+        const login = { ...credentials, state: await approve() };
+        const fetched = async () => (await call("psd2Transactions", { bank, login, account: { accountNumber: "PAYPALACCOUNT00000000000001" } })).json.data as { transactions: unknown[]; incomplete: boolean };
+        const cut = await fetched();
+        expect([cut.transactions.length, cut.incomplete]).toEqual([3, true]);
+        many.transactions.pop();
+        expect((await fetched()).incomplete).toBe(false);
+    });
+
     it("asks a bank that changes bookings later for all it has, and leaves out what lies before the start", async () => {
         const state = await approve();
         const account = { accountNumber: "PAYPALACCOUNT00000000000001" };

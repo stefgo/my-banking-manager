@@ -18,6 +18,9 @@ const run = (patch: Partial<SyncRun>): SyncRun => ({
     ordersOnly: false,
     ordersMessage: null,
     foreignCurrency: 0,
+    unreadable: 0,
+    incompleteAccounts: [],
+    foreignAccounts: [],
     noBalanceAccounts: [],
     error: null,
     message: null,
@@ -72,6 +75,15 @@ describe("receiveSyncRuns", () => {
         receiveSyncRuns([run({ status: "error", error: "bank_error", message: "Die Freigabe in der App kam nicht rechtzeitig." })]);
         expect(currentDialog()).toBeNull();
         expect(toasts()).toEqual([["error", "Testbank: Die Freigabe in der App kam nicht rechtzeitig."]]);
+    });
+
+    it("names what a fetch could not bring", () => {
+        receiveSyncRuns([run({ status: "done", unreadable: 2, incompleteAccounts: [1], foreignAccounts: [2] })]);
+        expect(toasts()).toEqual([
+            ["error", "Testbank: 2 Umsätze nicht lesbar"],
+            ["error", "Testbank: Umsätze für 1 Konto unvollständig"],
+            ["error", "Testbank: 1 Konto in Fremdwährung nicht abgerufen"],
+        ]);
     });
 
     it("opens the fetch panel for a run that fails after the approval", () => {

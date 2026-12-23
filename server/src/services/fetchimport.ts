@@ -139,6 +139,8 @@ export interface FetchOptions {
      * a booking with a bank reference is known by it, not by its content.
      */
     byReference?: boolean;
+    /** Only a part of the bookings came: a pending one that is missing may be in the rest and stays. */
+    incomplete?: boolean;
 }
 
 /** The record of a booking the bank sent, as stored. */
@@ -448,9 +450,13 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
             if (fp.startsWith("r:") && existing.has(fp)) return;
             insert(t, fp, successorOf(t, fp));
         });
-        // Pending bookings the bank no longer sends go, as do their links
+        // Pending bookings the bank no longer sends go, as do their links; after a part of an answer nobody knows
         for (const p of oldPending) {
             if (usedPending.has(p.id)) continue;
+            if (options.incomplete) {
+                if (p.fingerprint && !existing.has(p.fingerprint)) db.prepare(`UPDATE transaction_records SET fingerprint = ? WHERE id = ${RECORD_OF_BOOKING}`).run(p.fingerprint, p.id);
+                continue;
+            }
             separateCounter(db, p.id);
             deleteBookings(db, [p.id]);
         }

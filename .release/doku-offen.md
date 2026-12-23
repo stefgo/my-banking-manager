@@ -19,3 +19,5 @@ whether fixtures.ts or the diagrams need it. Example:
 - Abgelehnte gespeicherte PIN geht nicht erneut an die Bank, bis sie neu eingetragen ist (Anleitung Bankzugänge; kein Bild)
 - Updates: Kopie vor dem Update bleibt bis zum Gelingen, Meldungen bei gescheitertem Update und neuerer Datenbank, Rückkehr zu 0.13.0 oder älter (operations.md, Kopie vor dem Update; updates.md; kein Bild)
 - Migrationen: Vermerk in derselben Transaktion, Merker user_version, synchronous = FULL, durable.ts (development.md; kein Bild)
+- Abruf: Hinweise auf nicht lesbare Umsätze, unvollständige Antworten und Konten in Fremdwährung; „Nur Euro“ gilt für alle Zugänge, Konten in anderer Währung stehen als „Nicht unterstützt“ in der Liste (guide/konten.md, Anleitung Bankzugänge; kein Bild)
+- Konnektoren: Felder unreadable und incomplete, 500 Seiten bei FinTS, Tage außerhalb des Kalenders (development.md; kein Bild)

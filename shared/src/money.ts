@@ -2,6 +2,9 @@
 
 const eur = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
 
+/** Whether a currency code of a bank means euro; banks leave it empty for their own currency. */
+export const isEuro = (currency: string): boolean => ["", "EUR"].includes(currency.trim().toUpperCase());
+
 /** "1.234,56 €", with a real minus sign for negative amounts. */
 export function formatCents(cents: number): string {
     return (cents < 0 ? "−" : "") + eur.format(Math.abs(cents) / 100);

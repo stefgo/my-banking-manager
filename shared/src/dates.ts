@@ -9,6 +9,18 @@ export function isValidIsoDate(s: string): boolean {
     return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
 }
 
+/**
+ * A day as banks send it, which need not exist in the calendar (interest dated the 30th of
+ * February): moved to the last day of its month. Null for what is no day at all (month 13, day 32).
+ */
+export function clampIsoDay(s: string): string | null {
+    if (!ISO_DATE.test(s)) return null;
+    const [y, m, d] = s.split("-").map(Number) as [number, number, number];
+    if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+    const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return `${s.slice(0, 8)}${String(Math.min(d, lastDay)).padStart(2, "0")}`;
+}
+
 /** Today in local time as "YYYY-MM-DD". */
 export function todayIso(now = new Date()): string {
     return toIsoDate(now);

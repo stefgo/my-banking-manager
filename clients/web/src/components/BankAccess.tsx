@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { EyeOff, KeyRound, Plus, RefreshCw, RotateCcw, ShieldCheck, Trash2, Unlink, Wand2 } from "lucide-react";
-import { groupCardNumber, groupIban, isClosed, routes, type Account, type BankConnection, type BankLogin, type OfferedAccount } from "@mbm/shared";
+import { groupCardNumber, groupIban, isClosed, isEuro, routes, type Account, type BankConnection, type BankLogin, type OfferedAccount } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { canFetch, isActive, refreshBank, startSync, useBankDirectory, useConnections, useOfferedAccounts, useSyncRuns } from "../lib/bank";
 import { consentText, hasSeveralConsents, isPaypalAccess, isPsd2, loginConsentText, psd2Approvals } from "../lib/psd2";
@@ -418,6 +418,7 @@ function AtBankRow({ connectionId, a }: { connectionId: number; a: OfferedAccoun
 
     const [state, tone] = !a.supported ? (["Nicht unterstützt", "off"] as const) : a.ignored ? (["Ausgeblendet", "off"] as const) : (["Neu", "warn"] as const);
     const kindName = a.supported ? null : KIND_NAME[a.kind];
+    const foreign = !a.supported && !isEuro(a.currency);
 
     return (
         <div className="cc-acc">
@@ -425,7 +426,7 @@ function AtBankRow({ connectionId, a }: { connectionId: number; a: OfferedAccoun
             <span className="cc-acc-main">
                 <b>{a.name}</b>
                 <small>{[(a.kind === "credit_card" && a.cardNumber ? groupCardNumber(a.cardNumber) : a.iban && groupIban(a.iban)) || a.externalId, a.owner].filter(Boolean).join(" · ")}</small>
-                {kindName && <small className="cc-acc-hint">{kindName}: kann MBM noch nicht übernehmen</small>}
+                {foreign ? <small className="cc-acc-hint">{a.currency}: MBM führt nur Konten in Euro</small> : kindName && <small className="cc-acc-hint">{kindName}: kann MBM noch nicht übernehmen</small>}
             </span>
             <Status tone={tone}>{state}</Status>
             <span className="cc-acc-actions">

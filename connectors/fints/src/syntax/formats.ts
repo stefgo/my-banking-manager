@@ -1,5 +1,6 @@
 // Data formats of FinTS (Formals B.4) and reading components by position.
 
+import { clampIsoDay } from "@mbm/shared";
 import { FintsSyntaxError, type Component, type Element } from "./types.js";
 
 /** Component `i` of an element as text; "" if absent. Binary data is decoded as latin1. */
@@ -28,12 +29,16 @@ export function num(element: Element | undefined, i = 0): number | null {
 export const jn = (element: Element | undefined, i = 0): boolean => text(element, i) === "J";
 export const toJn = (v: boolean): string => (v ? "J" : "N");
 
-/** Format dat (JJJJMMTT) → "JJJJ-MM-TT"; null if empty. */
+/**
+ * Formats dat and vdat (JJJJMMTT) → "JJJJ-MM-TT"; null if empty. A day the calendar does not have
+ * (vdat: the 30th of February for an order that runs on the 30th) becomes the last day of its month.
+ */
 export function dat(element: Element | undefined, i = 0): string | null {
     const t = text(element, i);
     if (t === "") return null;
-    if (!/^\d{8}$/.test(t)) throw new FintsSyntaxError(`Not a date: ${t}`);
-    return `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}`;
+    const day = /^\d{8}$/.test(t) ? clampIsoDay(`${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}`) : null;
+    if (day === null) throw new FintsSyntaxError(`Not a date: ${t}`);
+    return day;
 }
 
 /** "JJJJ-MM-TT" or Date (local time) → format dat. */

@@ -183,6 +183,14 @@ Nothing inside an HTML comment is published.
   nichts hinein.
 - **Stromausfall:** Schlüsseldatei, Sicherungen und jede Änderung an der Datenbank liegen jetzt sicher auf der Platte, bevor es
   weitergeht. Bisher konnte eine gerade gesendete Überweisung danach im Verlauf fehlen.
+- **Wertstellung am 30. Februar:** Banken nennen bei Zinsen manchmal Tage, die es nicht gibt. Eine solche Buchung ließ jeden
+  Abruf des Kontos scheitern. Jetzt zählt der letzte Tag des Monats.
+- **Nichts fehlt mehr ohne Hinweis:** Umsätze, die MBM nicht lesen konnte, fielen still weg. Jetzt nennt der Abruf ihre
+  Anzahl. Kommt von den Umsätzen eines Kontos nur ein Teil an, sagt MBM das, behält die vorgemerkten Umsätze und holt den
+  Zeitraum beim nächsten Abruf noch einmal. Eine unvollständige Liste von Daueraufträgen oder Terminüberweisungen ersetzt
+  die gespeicherte nicht mehr.
+- **Nur Euro:** Konten in anderer Währung ließen sich übernehmen, und 1.000 USD zählten als 1.000 €. Jetzt lehnt MBM solche
+  Konten ab. Umsätze in anderer Währung auf einem Euro-Konto lässt es bei jedem Bankzugang aus und nennt ihre Anzahl.
 
 ### Upgrade
 
@@ -193,3 +201,6 @@ Nothing inside an HTML comment is published.
   das Log nur.
 - **Zurück zu einer älteren Version:** Die neue Sperre für neuere Datenbanken wirkt erst ab dieser Version. Gehst du auf 0.13.0
   oder älter zurück, warnt noch nichts: Spiel dafür vorher die Kopie `mbm.db.before-…` oder eine Sicherung zurück.
+- **Konten in anderer Währung:** Hast du schon ein solches Konto in MBM, wird es nicht mehr abgerufen; der Abruf nennt es.
+  Gelöscht wird nichts, der bisherige Saldo zählt aber weiter mit, als wäre er in Euro. Löse das Konto vom Bankzugang und
+  lösche es, oder löse es auf.

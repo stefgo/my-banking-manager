@@ -11,7 +11,7 @@ import { Ic } from "../components/icons";
 import { Approval } from "../components/Approval";
 
 /** A finished run with nothing to read beyond its toast. */
-const quietlyDone = (r: SyncRun): boolean => r.status === "done" && r.newAccounts.length === 0 && r.missingAccounts.length === 0 && r.consentEndedAccounts.length === 0 && r.foreignCurrency === 0 && r.noBalanceAccounts.length === 0;
+const quietlyDone = (r: SyncRun): boolean => r.status === "done" && r.newAccounts.length === 0 && r.missingAccounts.length === 0 && r.consentEndedAccounts.length === 0 && r.foreignCurrency === 0 && r.unreadable === 0 && r.incompleteAccounts.length === 0 && r.foreignAccounts.length === 0 && r.noBalanceAccounts.length === 0;
 /** Whether a run failed with one of these codes. */
 const failedWith = (r: SyncRun, ...codes: ClientErrorCode[]): boolean => r.status === "error" && (codes as (string | null)[]).includes(r.error);
 /** The approval at the bank has ended (PSD2): fetching again does not help, approving again does. */
@@ -55,7 +55,8 @@ function RunRow({ run }: { run: SyncRun }) {
     // A web access refused user name or password: fetching again does not help, new ones do
     const web = (useConnections().data ?? []).find((c) => c.id === run.connectionId)?.kind === "web";
     const credentialsRefused = web && failedWith(run, "pin_wrong");
-    const ended = run.consentEndedAccounts.map((id) => accounts.find((a) => a.id === id)?.name ?? `Konto ${id}`);
+    const nameOf = (id: number) => accounts.find((a) => a.id === id)?.name ?? `Konto ${id}`;
+    const ended = run.consentEndedAccounts.map(nameOf);
     // Accounts the bank gave no balance for this time: their balance stays the older one
     const noBalance = run.noBalanceAccounts.map((id) => {
         const a = accounts.find((x) => x.id === id);
@@ -116,7 +117,14 @@ function RunRow({ run }: { run: SyncRun }) {
                 run.status === "error" && !failedWith(run, "pin_required") && <Button className="btn-sm justify-self-start" icon={RefreshCw} onClick={() => retry()}>Erneut abrufen</Button>
             )}
             {run.status === "done" && run.ordersMessage && <p className="muted small">{run.ordersMessage}</p>}
-            {run.foreignCurrency > 0 && <p className="muted small">{plural(run.foreignCurrency, "Umsatz", "Umsätze")} in einer anderen Währung als der des Kontos {run.foreignCurrency === 1 ? "hat" : "haben"} MBM nicht übernommen.</p>}
+            {run.foreignCurrency > 0 && <p className="muted small">{plural(run.foreignCurrency, "Umsatz", "Umsätze")} in einer anderen Währung als Euro {run.foreignCurrency === 1 ? "hat" : "haben"} MBM nicht übernommen.</p>}
+            {run.unreadable > 0 && <p className="muted small">{plural(run.unreadable, "Umsatz", "Umsätze")} konnte MBM nicht lesen, {run.unreadable === 1 ? "er fehlt" : "sie fehlen"} im Konto.</p>}
+            {run.incompleteAccounts.map((id) => <p key={id} className="muted small">Für „{nameOf(id)}“ kam nur ein Teil der Umsätze an. Der nächste Abruf holt den Zeitraum noch einmal.</p>)}
+            {run.foreignAccounts.map((id) => (
+                <p key={id} className="muted small">
+                    „{nameOf(id)}“ wird nicht in Euro geführt. MBM ruft es nicht mehr ab, der bisherige Saldo zählt aber weiter mit, als wäre er in Euro. Löse das Konto vom Bankzugang und lösche es, oder löse es auf.
+                </p>
+            ))}
             {noBalance.map((n) => (
                 <p key={n.name} className="muted small">
                     Für „{n.name}“ hat die Bank keinen Saldo geliefert. Der Kontostand bleibt {n.day ? `der vom ${shortDay(n.day)}` : "der bisherige"}; was seitdem gebucht wurde, fehlt darin bis zum nächsten Abruf mit Saldo.

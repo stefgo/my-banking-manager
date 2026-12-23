@@ -112,6 +112,7 @@ private struct RunRow: View {
             if let message = run.message ?? run.ordersMessage, run.status.known == .error || run.ordersMessage != nil {
                 Text(message).font(.footnote).foregroundStyle(run.status.known == .error ? Palette.negative : .secondary)
             }
+            ForEach(run.notes, id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary) }
             if run.isActive {
                 Button("Abbrechen", role: .destructive, action: cancel).font(.footnote)
             }
