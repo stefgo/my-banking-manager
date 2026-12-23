@@ -191,6 +191,8 @@ Nothing inside an HTML comment is published.
   die gespeicherte nicht mehr.
 - **Nur Euro:** Konten in anderer Währung ließen sich übernehmen, und 1.000 USD zählten als 1.000 €. Jetzt lehnt MBM solche
   Konten ab. Umsätze in anderer Währung auf einem Euro-Konto lässt es bei jedem Bankzugang aus und nennt ihre Anzahl.
+- **„Heute“ nach Mitternacht:** Im Container rechnete MBM von 0 bis 1 Uhr, im Sommer bis 2 Uhr, noch mit dem Vortag. Die
+  Images laufen jetzt in deutscher Zeit.
 
 ### Upgrade
 
@@ -204,3 +206,5 @@ Nothing inside an HTML comment is published.
 - **Konten in anderer Währung:** Hast du schon ein solches Konto in MBM, wird es nicht mehr abgerufen; der Abruf nennt es.
   Gelöscht wird nichts, der bisherige Saldo zählt aber weiter mit, als wäre er in Euro. Löse das Konto vom Bankzugang und
   lösche es, oder löse es auf.
+- **Zeitzone der Images:** Sie ist jetzt `Europe/Berlin` statt UTC. Eine andere setzt du mit `TZ` in Compose, bei getrennten
+  Containern in jedem.

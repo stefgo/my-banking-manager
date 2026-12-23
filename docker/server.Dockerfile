@@ -22,7 +22,9 @@ RUN npm run build -w shared && npm run build -w server && npm run build -w clien
     && npm prune --omit=dev
 
 FROM node:26-trixie-slim
+# "Today" is the day in Germany, as the banks count it; set TZ in Compose for another zone
 ENV NODE_ENV=production \
+    TZ=Europe/Berlin \
     MBM_DATA_DIR=/data \
     MBM_WEB_ROOT=/app/clients/web/dist \
     MBM_PORT=3040

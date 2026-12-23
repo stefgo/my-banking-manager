@@ -36,6 +36,8 @@ services:
       # Encrypted backups into the volume (backups/) every so many hours, also while locked; the newest
       # MBM_BACKUP_KEEP stay (default 7). Copy them off the host as well (docs/operations.md).
       # MBM_BACKUP_HOURS: "24"
+      # The images count days in German time (TZ=Europe/Berlin); set another zone here. Set it for every container.
+      # TZ: "Europe/Vienna"
     volumes:
       - mbm-data:/data
       - mbm-sockets:/run/mbm
