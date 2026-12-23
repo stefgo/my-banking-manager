@@ -168,3 +168,5 @@ Nothing inside an HTML comment is published.
 - **Benutzer entfernen:** Das geht erst, wenn keine Überweisung des Benutzers mehr läuft.
 - **Gelöschter Verlaufseintrag:** Kommt dieselbe Anfrage danach noch einmal an, etwa nach einer schlechten Verbindung,
   überweist MBM nicht ein zweites Mal. Das gilt bis zum Neustart des Servers.
+- **Anfragen fremder Seiten:** Eine andere Seite unter derselben Domain konnte die Prüfung mit einer anders geschriebenen
+  Adresse umgehen, MBM etwa sperren oder mitlesen, was sich ändert. Jetzt gilt die Prüfung für jede Schreibweise.

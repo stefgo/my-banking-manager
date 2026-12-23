@@ -18,7 +18,7 @@ import type { Config } from "./config.js";
 import { CLOSE_LOCKED, CLOSE_SESSION_LOCKED, CLOSE_SIGNED_OUT, EventHub } from "./http/events.js";
 import { AppError } from "./errors.js";
 import { httpStatus } from "./http/errors.js";
-import { registerOriginCheck } from "./http/origin.js";
+import { isApiRoute, registerOriginCheck } from "./http/origin.js";
 import { NetworkPolicy } from "./http/network.js";
 import { WebAuthn } from "./crypto/webauthn.js";
 import { Reauth } from "./http/reauth.js";
@@ -119,7 +119,7 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
     // Security headers for the API and the web client.
     app.addHook("onSend", async (request, reply, payload) => {
         // API answers hold bank data: the browser must not keep them in its cache
-        if (request.url.startsWith("/api/")) reply.header("Cache-Control", "no-store");
+        if (isApiRoute(request)) reply.header("Cache-Control", "no-store");
         reply.header("X-Content-Type-Options", "nosniff");
         reply.header("Referrer-Policy", "no-referrer");
         reply.header("X-Frame-Options", "DENY");

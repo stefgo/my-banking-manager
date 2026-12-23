@@ -32,9 +32,15 @@ export function originAllowed(origin: string | undefined, host: string, allowed:
     }
 }
 
-/** Checks `Origin` for every API request that changes something and for the event WebSocket. */
+/**
+ * True for a route of the API. Asks the route that was found, never the text of the address: the router
+ * decodes it first, so "/%61pi/lock" reaches "/api/lock" as well.
+ */
+export const isApiRoute = (request: FastifyRequest): boolean => request.routeOptions.url?.startsWith("/api/") === true;
+
+/** Checks `Origin` for every request that changes something, whatever its path, and for the event WebSocket. */
 export function registerOriginCheck(app: FastifyInstance, allowed: readonly string[]): void {
-    const checked = (request: FastifyRequest) => request.url.startsWith("/api/") && (!READING.has(request.method) || request.url.startsWith("/api/events"));
+    const checked = (request: FastifyRequest) => !READING.has(request.method) || request.routeOptions.url === "/api/events";
     app.addHook("onRequest", async (request) => {
         if (!checked(request)) return;
         const origin = request.headers.origin;
