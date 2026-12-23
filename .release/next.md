@@ -116,6 +116,8 @@ Nothing inside an HTML comment is published.
   („Mär“ statt „März“). Ein Test vergleicht beide jetzt laufend.
 - **Löschen nur mit Passwort:** Wer ein Offline-Konto löscht oder einen Bankzugang entfernt, bestätigt das jetzt mit
   Passwort oder Passkey. Ein offener Browser reicht dafür nicht mehr.
+- **Hinweis beim letzten Passkey:** Vor dem Entfernen sagt MBM, dass es dein letzter ist, und warnt, wenn du dich danach
+  außerhalb des Heimnetzes nicht mehr anmelden kannst.
 
 ### Behoben
 

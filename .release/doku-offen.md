@@ -11,3 +11,4 @@ whether fixtures.ts or the diagrams need it. Example:
 -->
 
 - Offline-Konto löschen und Bankzugang entfernen verlangen Passwort oder Passkey (sicherheit.md, guide/konten.md)
+- Hinweis beim Entfernen des letzten Passkeys (guide/einstellungen.md)
