@@ -3,8 +3,9 @@
 // unencrypted reaches the disk: as backupBeforeMigration, the WAL goes into the database file first and
 // that file is copied. Not db.backup(): it would create the target without the key.
 
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
+import { renameDurably, syncDir, syncFile } from "../durable.js";
 import type { Db } from "./database.js";
 
 export const BACKUP_DIR = "backups";
@@ -78,9 +79,12 @@ export function createBackup({ dataDir, db, keep, now }: BackupOptions): BackupI
             if (!existsSync(from) || (f === "mbm.db-wal" && statSync(from).size === 0)) continue;
             copyFileSync(from, path.join(tmp, f));
             chmodSync(path.join(tmp, f), 0o600);
+            syncFile(path.join(tmp, f));
         }
         if (!existsSync(path.join(tmp, "keystore.json")) || !existsSync(path.join(tmp, "mbm.db"))) throw new Error("key store or database missing");
-        renameSync(tmp, path.join(root, name));
+        // On the disk before an older backup goes
+        syncDir(tmp);
+        renameDurably(tmp, path.join(root, name));
     } catch (err) {
         rmSync(tmp, { recursive: true, force: true });
         throw err;

@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { APP_API, CLIENT_LABELS, routes, type ClientKind } from "@mbm/shared";
-import { WrongSecretError } from "../crypto/keystore.js";
+import { withKey, WrongSecretError } from "../crypto/keystore.js";
 import { newToken, newTotpSecret, totpUri, verifyTotp } from "../crypto/secrets.js";
 import { listBackups } from "../db/backup.js";
 import { conflict, AppError } from "../errors.js";
@@ -146,14 +146,18 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         replaces: boolean;
         /** Started in this signed-in session and confirmed only there, without a new sign-in. */
         deviceId: number | null;
+        /** Ends it when it expires, so its user key does not stay in memory. */
+        timer: NodeJS.Timeout;
     }
 
+    const TOTP_SETUP_MS = 10 * 60_000;
     const pendingTotp = new Map<string, PendingTotp>();
 
     /** Forgets set-ups under way and overwrites the user keys they hold. */
     function dropTotpSetups(which: (p: PendingTotp) => boolean): void {
         for (const [k, p] of pendingTotp) {
             if (!which(p)) continue;
+            clearTimeout(p.timer);
             p.userKey?.fill(0);
             pendingTotp.delete(k);
         }
@@ -180,7 +184,9 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         dropTotpSetups((p) => p.expires < Date.now() || p.userId === user.id);
         const setupToken = newToken();
         const secret = newTotpSecret();
-        pendingTotp.set(setupToken, { userId: user.id, secret, expires: Date.now() + 10 * 60_000, userKey, replaces, deviceId });
+        const timer = setTimeout(() => dropTotpSetups((p) => p.timer === timer), TOTP_SETUP_MS);
+        timer.unref();
+        pendingTotp.set(setupToken, { userId: user.id, secret, expires: Date.now() + TOTP_SETUP_MS, userKey, replaces, deviceId, timer });
         return { setupToken, secret, uri: totpUri(secret, user.name) };
     }
 
@@ -419,15 +425,22 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         const { user } = outcome;
         // The password is at hand only now: unwrap (or create) the key that seals bank logins
         const userKey = await userKeyAtLogin(db, user.id, body.password, vault.kdf);
-        if (outcome.wasLocked) logActivity(db, { userId: user.id, userName: user.name, deviceId: null }, "unlock");
-        if (outcome.kind === "totp_setup") {
-            events.changed("activity");
-            return { status: "totp_setup" as const, ...startTotpSetup(user, userKey) };
+        let handedOn = false;
+        try {
+            if (outcome.wasLocked) logActivity(db, { userId: user.id, userName: user.name, deviceId: null }, "unlock");
+            if (outcome.kind === "totp_setup") {
+                events.changed("activity");
+                const totp = startTotpSetup(user, userKey);
+                handedOn = true;
+                return { status: "totp_setup" as const, ...totp };
+            }
+            guess.succeed();
+            if (outcome.kind === "signed_in") return signIn(request, reply, user, body.client, body.deviceName, userKey);
+            return resume(request, user, outcome.session, userKey);
+        } finally {
+            // The set-up of the second factor keeps it until it is confirmed or ends
+            if (!handedOn) userKey.fill(0);
         }
-        guess.succeed();
-        if (outcome.kind === "signed_in") return signIn(request, reply, user, body.client, body.deviceName, userKey);
-
-        return resume(request, user, outcome.session, userKey);
     });
 
     /** The existing session of this user goes on: unlocked, its count of failures reset. */
@@ -450,7 +463,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
 
     handle(app, ctx, routes.passkeyLoginOptions, ({ request }) => {
         if (vault.state() === "setup") throw new AppError("conflict", "not_set_up", "MBM ist noch nicht eingerichtet.");
-        return { challenge: webauthn.challenge("login"), rpId: rpIdOf(request, config), prfSalt: vault.prfSalt(), timeout: PASSKEY_TIMEOUT_MS };
+        return { challenge: webauthn.loginChallenge(limitKey(request.ip)), rpId: rpIdOf(request, config), prfSalt: vault.prfSalt(), timeout: PASSKEY_TIMEOUT_MS };
     });
 
     type PasskeyOutcome = { kind: "resumed"; user: UserRow; session: Session; wasLocked: boolean } | { kind: "signed_in"; user: UserRow; wasLocked: boolean } | { kind: "gone" };
@@ -463,11 +476,13 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         const guess = beginTry(request, `${limitKey(request.ip)}|passkey`, false);
         const credentialId = body.assertion.id;
         const slot = vault.passkey(credentialId);
+        let prf: Buffer | undefined;
         let outcome: PasskeyOutcome;
         try {
             if (!slot) throw new AppError("unauthorized", "wrong_passkey", "Der Passkey wurde nicht erkannt.");
             await webauthn.assertion(body.assertion, slot, "login", null, expectedFor(request, config));
-            outcome = await vault.attemptWithPasskey<PasskeyOutcome>(credentialId, prfBytes(body.prf), ({ db, userId, wasLocked }) => {
+            prf = prfBytes(body.prf);
+            outcome = await vault.attemptWithPasskey<PasskeyOutcome>(credentialId, prf, ({ db, userId, wasLocked }) => {
                 const row = passkeyByCredential(db, credentialId);
                 const user = getUserRow(db, userId);
                 if (!row || row.user_id !== userId || !user) return { keep: false, value: { kind: "gone" } };
@@ -484,6 +499,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
             throw new AppError("unauthorized", "wrong_passkey", "Der Passkey wurde nicht erkannt.");
         } finally {
             guess.release();
+            prf?.fill(0);
         }
         if (outcome.kind === "gone") {
             // Removed meanwhile, or its user is gone: the slot must not open the database any more
@@ -493,7 +509,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         guess.succeed();
         const db = vault.database;
         const { user } = outcome;
-        const userKey = userKeyOfPasskey(db, credentialId, prfBytes(body.prf));
+        const userKey = withKey(prfBytes(body.prf), (key) => userKeyOfPasskey(db, credentialId, key));
         try {
             markPasskeyUsed(db, credentialId);
             if (outcome.wasLocked) logActivity(db, { userId: user.id, userName: user.name, deviceId: null }, "unlock", null, "Passkey");
@@ -524,21 +540,27 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
             await vault.removeUserPasskeys(pending.userId);
             if (pendingTotp.get(body.setupToken) !== pending) throw new AppError("unauthorized", "setup_expired", "Die Einrichtung ist abgelaufen. Bitte noch einmal anmelden.");
         }
+        // From here on the key is this request's to overwrite
+        clearTimeout(pending.timer);
         pendingTotp.delete(body.setupToken);
-        const db = vault.database;
-        setTotp(db, pending.userId, vault.fields.seal(pending.secret), step);
-        const user = requireUser(db, pending.userId);
-        setTotpStep(db, user.id, step);
-        const who = { userId: user.id, userName: user.name, deviceId: null };
-        if (pending.replaces) {
-            deleteUserPasskeys(db, user.id);
-            for (const id of revokeUserDevices(db, user.id)) events.signOutDevice(id);
-            logActivity(db, who, "totp_changed", null, "mit Wiederherstellungsschlüssel");
-            events.changed("users", "passkeys");
-        } else {
-            logActivity(db, who, "totp_set_up");
+        try {
+            const db = vault.database;
+            setTotp(db, pending.userId, vault.fields.seal(pending.secret), step);
+            const user = requireUser(db, pending.userId);
+            setTotpStep(db, user.id, step);
+            const who = { userId: user.id, userName: user.name, deviceId: null };
+            if (pending.replaces) {
+                deleteUserPasskeys(db, user.id);
+                for (const id of revokeUserDevices(db, user.id)) events.signOutDevice(id);
+                logActivity(db, who, "totp_changed", null, "mit Wiederherstellungsschlüssel");
+                events.changed("users", "passkeys");
+            } else {
+                logActivity(db, who, "totp_set_up");
+            }
+            return signIn(request, reply, user, body.client, body.deviceName, pending.userKey);
+        } finally {
+            pending.userKey?.fill(0);
         }
-        return signIn(request, reply, user, body.client, body.deviceName, pending.userKey);
     });
 
     // Changing the own second factor needs both factors; without the phone, the recovery key
@@ -561,6 +583,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         }
         const step = verifyTotp(pending.secret, body.code, null);
         if (step === null) throw new AppError("unauthorized", "wrong_code", "Der Code stimmt nicht. Stimmt die Uhrzeit auf dem Telefon?");
+        clearTimeout(pending.timer);
         pendingTotp.delete(body.setupToken);
         setTotp(db, session.userId, fields.seal(pending.secret), step);
         dropPendingOf(session.userId);
@@ -630,7 +653,13 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         const { db, session, actor, params, body } = req;
         if (params.id === session.userId) throw conflict("Du kannst dich nicht selbst entfernen.", "self");
         const user = requireDeletableUser(db, params.id);
+        // Nobody else can give its approval or see it through
+        const refuseWhileTransferring = () => {
+            if (ctx.transfers.active(params.id)) throw new AppError("conflict", "transfer_running", `Eine Überweisung von ${user.name} läuft noch. Bitte warte, bis sie fertig ist.`);
+        };
+        refuseWhileTransferring();
         await reauth.codeOrPasskey(req, body);
+        refuseWhileTransferring();
         // The slots go first: a removed user's password and passkeys must never open the database again
         await vault.removeUser(user.id, (open) => {
             deleteUser(open, user.id);

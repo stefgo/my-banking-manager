@@ -780,6 +780,92 @@ describe("fetching", () => {
     });
 });
 
+describe("what a fetch leaves out", () => {
+    const answer = (extra: object) => fc.on("transactions", (b: { account: { iban: string } }) => ({ status: "done", data: { transactions: b.account.iban === GIRO.iban ? giroTxs : [], ...(b.account.iban === GIRO.iban ? extra : {}) }, state: "S3" }));
+    const fetchGiro = async (accountId: number) => {
+        const started = await api<Run[]>("POST", "/api/sync", { accountId });
+        return (await waitFor((r) => r.some((x) => x.id === started.body[0]!.id && x.status === "done"))).find((x) => x.id === started.body[0]!.id)!;
+    };
+    const asked = () => (fc.received.filter((c) => c.route === "transactions").at(-1)!.body as { from?: string }).from;
+    const detail = () => (t.vault.database.prepare("SELECT details AS detail FROM activity_log WHERE action = 'sync' ORDER BY id DESC LIMIT 1").get() as { detail: string }).detail;
+
+    it("takes the rest over when bookings could not be read, and says how many are missing", async () => {
+        const { ids } = await setUpAccess();
+        answer({ unreadable: 2 });
+        expect(await fetchGiro(ids.giro!)).toMatchObject({ newTransactions: 3, unreadable: 2, incompleteAccounts: [] });
+        expect(detail()).toBe("3 neue Umsätze, 2 nicht lesbar");
+    });
+
+    it("keeps pending bookings and starts at the same day again after a part of an answer", async () => {
+        const { ids } = await setUpAccess();
+        await fetchGiro(ids.giro!);
+        await fetchGiro(ids.giro!);
+        const from = asked();
+        expect(from).toBeDefined();
+        const pending = () => txsOf(ids.giro!).filter((x) => x.status === "pending").map((x) => x.name);
+        const all = giroTxs;
+        giroTxs = [tx({ amount: -100, counterpartyName: "Neu", bookingDate: "2099-01-01", valueDate: null })];
+        answer({ incomplete: true });
+        expect(await fetchGiro(ids.giro!)).toMatchObject({ newTransactions: 1, incompleteAccounts: [ids.giro] });
+        expect(pending()).toEqual(["Kiosk"]);
+        // Cut off again: still from that day, however new the bookings are
+        await fetchGiro(ids.giro!);
+        expect(asked()).toBe(from);
+        // The whole answer: the pending booking is the same one, and the next fetch starts as usual
+        giroTxs = [...all, ...giroTxs];
+        answer({});
+        expect(await fetchGiro(ids.giro!)).toMatchObject({ newTransactions: 0, incompleteAccounts: [] });
+        expect(asked()).toBe(from);
+        expect(pending()).toEqual(["Kiosk"]);
+        await fetchGiro(ids.giro!);
+        expect(asked()! > from!).toBe(true);
+    });
+
+    it("keeps the stored orders when the bank sends only a part of the list", async () => {
+        const withOrders = { ...GIRO, capabilities: { ...caps, standingOrders: true } };
+        accountsAtBank = [withOrders, SAVINGS, CARD];
+        const { ids } = await setUpAccess();
+        const order = { bankOrderId: "D1", payeeName: "Vermieter", payeeIban: "DE89370400440532013000", payeeBic: null, amount: 85000, currency: "EUR", remittance: "Miete", endToEndId: null, canChange: true, canDelete: true, firstDate: "2026-01-01", unit: "month", every: 1, executionDay: 1, lastDate: null };
+        fc.on("standingOrders", () => ({ status: "done", data: { orders: [order] }, state: "S5" }));
+        await fetchGiro(ids.giro!);
+        const stored = () => (t.vault.database.prepare("SELECT COUNT(*) AS n FROM standing_orders WHERE account_id = ?").get(ids.giro) as { n: number }).n;
+        expect(stored()).toBe(1);
+        fc.on("standingOrders", () => ({ status: 422, json: { error: "not_supported", message: "Die Bank hat die Liste der Aufträge nicht vollständig geliefert." } }));
+        const run = await fetchGiro(ids.giro!) as Run & { ordersMessage: string | null };
+        expect(run.ordersMessage).toContain("nicht vollständig");
+        expect(stored()).toBe(1);
+    });
+
+    it("leaves out bookings and a balance that are not in euro, and counts the bookings", async () => {
+        const { ids } = await setUpAccess();
+        await fetchGiro(ids.giro!);
+        giroTxs = [...giroTxs, tx({ amount: -7777, currency: "USD", counterpartyName: "Shop", bookingDate: "2026-11-13" })];
+        fc.on("balances", () => ({ status: "done", data: { balances: [{ externalId: GIRO.iban, booked: 999, currency: "USD", date: "2026-11-16", pending: null, available: null, creditLine: null }] }, state: "S2" }));
+        expect(await fetchGiro(ids.giro!)).toMatchObject({ foreignCurrency: 1, noBalanceAccounts: [ids.giro] });
+        expect(txsOf(ids.giro!).some((x) => x.amount === -7777)).toBe(false);
+        expect(t.vault.database.prepare("SELECT COUNT(*) AS n FROM balance_points WHERE account_id = ? AND amount = 999").get(ids.giro)).toEqual({ n: 0 });
+    });
+
+    it("neither takes over nor reports an account in another currency", async () => {
+        const dollar = { ...NEW, name: "Dollarkonto", currency: "USD" };
+        accountsAtBank = [GIRO, SAVINGS, CARD, dollar];
+        const { id, ids } = await setUpAccess();
+        const offered = await api<{ data: { accounts: { externalId: string; supported: boolean }[] } }>("POST", `/api/bank-connections/${id}/login/accounts`);
+        expect(offered.body.data.accounts.map((a) => a.supported)).toEqual([true, true, true, false]);
+        const refused = await api<{ message: string }>("POST", `/api/bank-connections/${id}/accounts`, { accounts: [{ externalId: dollar.externalId }] });
+        expect(refused.status).toBe(422);
+        expect(refused.body.message).toContain("nur Konten in Euro");
+        expect((await fetchGiro(ids.giro!)).newAccounts).toEqual([]);
+    });
+
+    it("no longer fetches an account in another currency an earlier version took over, and names it", async () => {
+        const { ids } = await setUpAccess();
+        t.vault.database.prepare("UPDATE accounts SET currency = 'USD' WHERE id = ?").run(ids.giro);
+        expect(await fetchGiro(ids.giro!)).toMatchObject({ newTransactions: 0, foreignAccounts: [ids.giro] });
+        expect(txsOf(ids.giro!)).toEqual([]);
+    });
+});
+
 describe("fetchFrom", () => {
     it("takes the more recent of last fetch and newest booking, less two weeks", () => {
         expect(fetchFrom(null, null)).toBeUndefined();
@@ -827,5 +913,47 @@ describe("when the server locks", () => {
         expect((await again<Run[]>("GET", "/api/sync")).body).toEqual([]);
         for (let i = 0; i < 50 && !fc.received.some((r) => r.route === "cancelOperation"); i++) await new Promise((r) => setTimeout(r, 10));
         expect(fc.received.filter((r) => r.route === "cancelOperation").map((r) => r.id)).toEqual([opId]);
+    });
+});
+
+describe("a stored PIN the bank refused", () => {
+    const finished = (runs: Run[]) => runs.length > 0 && runs.every((r) => r.status === "done" || r.status === "error");
+    const latest = async (body: object) => {
+        const { body: started } = await api<Run[]>("POST", "/api/sync", body);
+        const ids = started.map((r) => r.id);
+        const runs = await waitFor((all) => finished(all.filter((r) => ids.includes(r.id))));
+        return ids.map((id) => runs.find((r) => r.id === id)!);
+    };
+    const refused = { status: 422, json: { error: "pin_wrong", message: "PIN", bankCodes: [{ code: "9942", text: "PIN ungültig." }] } };
+
+    it("goes to the bank once, not with every fetch, until it is entered anew; other accesses go on", async () => {
+        const { id, ids } = await setUpAccess();
+        const { body: other } = await api<{ id: number }>("POST", "/api/bank-connections", { blz: "10050000", fintsUrl: "https://other.example.invalid/fints" });
+        await api("PUT", `/api/bank-connections/${other.id}/login`, { loginName: "other", pin: "1234", savePin: true });
+        await api("PUT", `/api/bank-connections/${other.id}/login/tan-method`, { tanMethod: "923" });
+        await api("POST", `/api/bank-connections/${other.id}/login/accounts`);
+        await api("POST", `/api/bank-connections/${other.id}/accounts`, { accounts: [{ externalId: NEW.externalId }] });
+
+        fc.on("accounts", (b: { login: { userId: string } }) => (b.login.userId === "other" ? { status: "done", data: { accounts: accountsAtBank }, state: "S1" } : refused));
+        expect(await latest({ connectionId: id })).toMatchObject([{ status: "error", error: "pin_wrong" }]);
+        const sent = () => fc.received.filter((r) => (r.body as { login?: { userId: string } } | undefined)?.login?.userId === "anna1234567").length;
+        const before = sent();
+
+        expect(await latest({ accountId: ids.giro })).toMatchObject([{ status: "error", error: "pin_wrong", message: expect.stringContaining("nicht noch einmal") }]);
+        const all = await latest({});
+        expect(all.map((r) => r.status).sort()).toEqual(["done", "error"]);
+        expect(sent()).toBe(before);
+
+        await api("PATCH", `/api/bank-connections/${id}/login`, { pin: "4567" });
+        fc.on("accounts", () => ({ status: "done", data: { accounts: accountsAtBank }, state: "S1" }));
+        expect(await latest({ connectionId: id })).toMatchObject([{ status: "done" }]);
+    });
+
+    it("that is not stored may be entered again", async () => {
+        const { id } = await setUpAccess(false);
+        fc.on("accounts", () => refused);
+        expect(await latest({ connectionId: id, pins: { [id]: "falsch" } })).toMatchObject([{ status: "error", error: "pin_wrong" }]);
+        fc.on("accounts", () => ({ status: "done", data: { accounts: accountsAtBank }, state: "S1" }));
+        expect(await latest({ connectionId: id, pins: { [id]: "1234" } })).toMatchObject([{ status: "done" }]);
     });
 });

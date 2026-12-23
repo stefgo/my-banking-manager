@@ -341,6 +341,8 @@ eine neue Route und alle Regeln der Schichten stehen in der
 - **Speicher:** Nur Server, Token und Benutzername im Schlüsselbund (`.userPresence`, nur dieses
   Gerät). `URLSession` ohne Cache und Cookies; Bankdaten nur im Arbeitsspeicher.
 - **Sperren:** `423 session_locked`, `423 locked` und `401 signed_out` führen zu eigenen Bildschirmen.
+  Jede Sperre leert `BankData` (`clear`); Antworten auf Anfragen von davor verwirft es über seinen Zähler
+  `generation`. Nur `theme` bleibt, für die Sperrseite.
   Eingaben meldet die App höchstens einmal pro Minute als `{"type":"active"}` über den WebSocket.
 - **Tests:** `npm run test:apple` startet einen Server mit temporärem Datenverzeichnis und erfundenen
   Daten (`scripts/apple-test-server.ts`) und führt `swift test` gegen ihn aus. `npm run dev:apple-server`
@@ -410,11 +412,32 @@ liest beides als dieselbe Form. Die Logik steht in `scripts/contractCompat.ts`, 
 von Hand geschriebenen Verträgen. Grenze: Eine App, die zwischen zwei Releases aus `dev` gebaut wurde,
 erfährt nichts von einem späteren Bruch im selben Zyklus.
 
+## Antworten der Konnektoren
+
+- **Verluste melden:** `transactions` nennt mit `unreadable` die Zahl der Umsätze, die der Konnektor nicht lesen konnte, und
+  mit `incomplete`, dass nur ein Teil ankam. Bei `incomplete` behält der Server die vorgemerkten Umsätze und holt den
+  Zeitraum beim nächsten Abruf noch einmal. Der FinTS-Konnektor folgt höchstens 500 Fortsetzungen; was danach
+  fehlt, gilt als unvollständig.
+- **Tage außerhalb des Kalenders:** Banken nennen etwa den 30. Februar als Wertstellung. `shared/src/dates.ts` macht daraus
+  den letzten Tag des Monats.
+- **Obergrenze:** Antworten von außen liest jeder Konnektor mit `readAnswer` (`shared/src/readAnswer.ts`), nie mit
+  `text()` oder `arrayBuffer()`. Welche Adressen der FinTS-Konnektor ablehnt, steht in `transport/address.ts`.
+
+## Log
+
+`server/src/logRedact.ts` entfernt Felder wie `pin`, `password` und `credentials` auf fünf Ebenen aus jeder Zeile. Das ist
+nur eine zweite Schutzschicht: Geheimnisse und Bankdaten gehören gar nicht erst in einen Aufruf des Loggers. `code`
+entfernt es nur eine Ebene tief, weil Fehlercodes für die Diagnose nötig sind.
+
 ## Ereignisse
 
 Der Server meldet Änderungen über den WebSocket `/api/events` (`shared/src/events.ts`):
 `changed` mit Themen (`accounts`, `transactions`, …), `profile`, `locked`, `signed_out`. Der Web-Client
 lädt die betroffenen Abfragen neu (`clients/web/src/lib/socket.ts`).
+
+Fehlt die Verbindung fünf Sekunden, setzt `socket.ts` den Zustand in `lib/serverConnection.ts`; `shell/Gate.tsx` zeigt
+dann den Hinweis über der stehenden App, ebenso wenn `useStatus` scheitert, obwohl schon eine Antwort da ist.
+`reconnect()` verbindet sofort. Nach dem Abmelden und Sperren gilt der Zustand nicht.
 
 ## Schichten des Servers
 
@@ -480,7 +503,7 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
 
 - Migrationen führt Umzug aus (`server/src/db/database.ts`). Jede steht in einer eigenen Datei in
   `server/src/db/migrations/` (`0001-initial.ts`, …) und ist in `migrations/index.ts` eingetragen.
-  Jede läuft genau einmal in einer Transaktion. Eine ausgelieferte Migration wird nie geändert, nur
+  Jede läuft genau einmal in einer Transaktion, die auch ihren Eintrag in `migrations` schreibt. Eine ausgelieferte Migration wird nie geändert, nur
   eine weitere Datei angehängt. Vor der ersten Version wurden alle zu `0001-initial`
   zusammengefasst (zuletzt am 2026-11-20); ab der ersten Version wird nicht mehr zusammengefasst,
   sonst passen bestehende Datenbanken nicht mehr dazu.
@@ -488,6 +511,18 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
   `migrate` erst das WAL in die Datei und kopiert sie dann nach `mbm.db.before-<erste Migration>`
   (`backupBeforeMigration`). Die Kopie ist die verschlüsselte Datei selbst, nur die jüngste bleibt.
   Scheitert die Kopie, läuft keine Migration. Eine neue Datenbank bekommt keine Kopie.
+  `PRAGMA user_version` steht auf 1, solange ein Update nur zum Teil durchgelaufen ist: Der nächste Versuch behält
+  dann die Kopie von davor. Kennt die Datenbank Migrationen, die diese Version nicht hat, öffnet `migrate` sie
+  nicht (`NewerDatabaseError`), bevor etwas geschrieben ist.
+- **Haltbar geschrieben:** Die Datenbank läuft mit `synchronous = FULL`. Schlüsseldatei, Sicherungen und die Kopie vor
+  Migrationen gehen über `server/src/durable.ts`: temporäre Datei, `fsync`, umbenennen, `fsync` des Ordners.
+- **Schlüssel als Puffer:** `openDatabase` übergibt den Datenschlüssel mit `db.key()` statt im PRAGMA, denn Text lässt sich
+  nicht überschreiben. Wer einen Schlüssel ableitet oder auspackt, nullt ihn danach (`withKey` in
+  `crypto/keystore.ts`); `server/src/keywipe.test.ts` prüft das.
+- **Große Datenbestände:** `cache_size` erlaubt 128 MB entschlüsselte Seiten; mit den voreingestellten 16 MB
+  entschlüsselt SQLite bei 100.000 Umsätzen für jede schwere Abfrage fast die ganze Datei neu. Die Umsatzliste ohne
+  Suchtext zählt und summiert in SQL und liest nur die gezeigte Seite, mit Suchtext liest sie alle.
+  `server/src/largedata.test.ts` misst das mit 100.000 Umsätzen.
 - **Vergleichsdaten:** `server/src/neuordnung.test.ts` baut über Dienste und Routen eine Instanz mit
   erfundenen Daten. Sie enthält Paare, Rücklastschriften, „Zahlung suchen“, Entscheidungen des
   Zuordners, Importe, geänderte und gelöschte Buchungen und PSD2-Zustimmungen. Der Test vergleicht
@@ -704,6 +739,10 @@ endet sie als `unknown` („Ausgang unbekannt“).
     `outcome_unknown` (`lostAnswer` in `dialog/errors.ts`, auch bei den Statusabfragen einer
     Freigabe, `JobRunner.run(…, { payment: true })`). Jeder Fehler eines Zahlungsvorgangs, der
     keine Antwort der Bank ist, wird ebenfalls `outcome_unknown`.
+  - Nimmt die Bank den Auftrag an und meldet zugleich an anderer Stelle einen Fehler (`isMixed`), wird auch das
+    `outcome_unknown`.
+  - `cancelOperation` fragt bei einer Freigabe in der App den Status ein letztes Mal ab und liefert ein Ergebnis im
+    freiwilligen Feld `outcome`.
   - Solange eine Anfrage eines Vorgangs bei der Bank ist (TAN, Statusabfrage), läuft er nicht ab
     (`Operation.busy`), und `cancelOperation` wartet, bis sie beantwortet ist.
   - Die simulierte Bank spielt alle Fälle mit `payments` (`testing/personal-bank.ts`).
@@ -719,7 +758,7 @@ endet sie als `unknown` („Ausgang unbekannt“).
   Hängende Vorgänge schließt `recover` beim Öffnen der Datenbank ab. Jede Überweisung bekommt eine
   eigene End-to-End-ID (`MBM-…`); daran ordnet der Abruf die Buchung zu (`linkBookedTransfers` in
   `services/transferlinks.ts`), und ein „Ausgang unbekannt“ wird dann zu „ausgeführt“ (mit Empfänger
-  und Aktivitätseintrag). Wo
+  und Aktivitätseintrag), ebenso `cancelled`, `rejected` und `failed`. Wo
   der Ausgang offen blieb, steht im Log (siehe Diagnose oben).
   Ausgeführte Empfänger landen in `payees`.
 - **Web-Client:** Seite `pages/Transfer.tsx`: Kopf wie bei Aufträgen, darunter der Verlauf; eine
@@ -954,6 +993,7 @@ Requests.
 | `apple.yml` „Check Apple Client“ | Push auf `main`/`dev` und Pull Requests mit Änderungen an `clients/apple`, `contracts/server-api.yaml` oder dem Testserver; von Hand | auf `xcode-27` (macOS 27, Xcode 27): MBMCore-Tests gegen den Testserver, Bau der iOS-App ohne Signatur; nicht in der Kette der Releases |
 | `build.yml` „Build Images“ | Push auf `main`/`dev` (nicht bei reinen `.md`-Änderungen), Versions-Tag, von Hand | Prüfungen, dann alle fünf Images je Architektur auf eigenem Runner (amd64, arm64 nativ), Push nur per Digest, Smoke-Test und Schwachstellen-Scan, erst dann Tags und Signatur |
 | `release.yml` „Create Release“ | nur von Hand im Actions-Tab | Release von `main` oder Beta von `dev` (siehe unten) |
+| `audit.yml` „Audit Dependencies“ | montags, von Hand | `npm audit` über die ganze Lock-Datei, auch indirekte Pakete; hält keinen Build und kein Release auf |
 | `cleanup-packages.yml` „Prune Registry“ | nachts, von Hand (Standard: Probelauf) | löscht alte, unmarkierte Images in ghcr.io, prüft die geschützten Tags |
 
 **Images** (`ghcr.io/<owner>/…`, jeweils für amd64 und arm64):
@@ -990,7 +1030,9 @@ Nach dem Taggen signiert `build.yml` alle fünf Images mit **cosign**, ohne eige
 das OIDC-Token des Workflows. Signiert wird der Digest, die Signatur gilt also für jeden Tag darauf. Jedes
 Image trägt außerdem SBOM und Provenance (`mode=max`); die Provenance nennt die Namen der Build-Secrets, nie
 ihren Wert. Wie man das prüft, steht unter [Images prüfen](operations.md#images-prüfen). Die Actions in den
-Workflows pinnt Renovate per Commit, nur die eigenen aus `stefgo/release-workflows` bleiben beim Tag.
+Workflows pinnt Renovate per Commit und übernimmt neue Fassungen erst nach drei Tagen, nur die eigenen aus
+`stefgo/release-workflows` bleiben beim Tag. Das Basis-Image `node` bleibt beim Tag, damit jeder Build die neuesten
+Sicherheitsupdates enthält.
 
 **Release erstellen:**
 

@@ -66,8 +66,19 @@ export function invalidate(...topics: Topic[]): void {
 
 // ---------- Reads ----------
 
-/** Asked again on every return to the window: a new web client may wait on the server (see Gate). */
-export const useStatus = () => useQuery({ queryKey: ["status"], queryFn: () => call(routes.status), staleTime: 0, retry: 1, refetchOnWindowFocus: true });
+/**
+ * Asked again on every return to the window: a new web client may wait on the server (see Gate). Failed while the
+ * last answer is known, it asks on until the server answers.
+ */
+export const useStatus = () =>
+    useQuery({
+        queryKey: ["status"],
+        queryFn: () => call(routes.status),
+        staleTime: 0,
+        retry: 1,
+        refetchOnWindowFocus: true,
+        refetchInterval: (q) => (q.state.status === "error" && q.state.data ? 5000 : false),
+    });
 
 export const useMe = (enabled: boolean) =>
     useQuery({ queryKey: ["me"], queryFn: () => call(routes.me), enabled, retry: false, staleTime: Infinity });

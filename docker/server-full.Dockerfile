@@ -46,7 +46,9 @@ RUN --mount=type=secret,id=fints_product_id,required=false \
     fi
 
 FROM node:26-trixie-slim
+# "Today" is the day in Germany, as the banks count it; set TZ in Compose for another zone
 ENV NODE_ENV=production \
+    TZ=Europe/Berlin \
     MBM_DATA_DIR=/data \
     MBM_WEB_ROOT=/app/clients/web/dist \
     MBM_PORT=3040 \

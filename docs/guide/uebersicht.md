@@ -93,6 +93,14 @@ Die Seitenleiste führt zu Übersicht, Umsätzen, Überweisen und Aufträgen. Da
 schmalen Symbolspalte ein. Wartet eine deiner Überweisungen auf Bestätigung oder Freigabe, trägt
 „Überweisen“ einen Punkt.
 
+## Ohne Verbindung
+
+Erreicht MBM den Server länger als etwa fünf Sekunden nicht, steht oben **„Keine Verbindung zum Server. Die
+Anzeige ist vielleicht nicht aktuell.“** Du kannst weiterlesen, und was du gerade eintippst, bleibt stehen.
+**Erneut versuchen** und die Rückkehr zum Fenster verbinden sofort neu. Steht die Verbindung wieder,
+verschwindet der Hinweis von selbst, und MBM lädt den neuen Stand. Hat der Server neu gestartet, meldest du
+dich wieder an; Eingaben gehen dann verloren.
+
 ## Am Handy
 
 ![Die Übersicht am Handy mit der Tableiste unten](../assets/screenshots/handy-uebersicht-dark.png)

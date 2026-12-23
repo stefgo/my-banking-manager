@@ -382,12 +382,16 @@ export function listTransactions(db: Db, f: TxFilter, userId: number): Transacti
     if (f.pending) where.push("t.status = 'pending'");
     const parsed = f.q ? parseTxQuery(f.q.trim()) : null;
     if (parsed && !parsed.ok) throw badRequest(parsed.error);
-    let rows = readApiBookings(db, { where: where.join(" AND "), order: "t.booking_date DESC, t.id DESC" }, userId, ...args);
-    if (parsed?.query) {
-        const query = parsed.query;
-        const target = queryTargets(db);
-        rows = rows.filter((b) => matchTxQuery(query, target(b, queryState(b))));
+    const found: BookingQuery = { where: where.join(" AND "), order: "t.booking_date DESC, t.id DESC" };
+    if (!parsed?.query) {
+        // Nothing to search: the database counts and adds up, and only what is shown is read
+        const { count, total } = db.prepare(`SELECT COUNT(*) AS count, COALESCE(SUM(t.amount), 0) AS total FROM transactions_full t WHERE ${found.where}`).get(...args) as { count: number; total: number };
+        const items = count ? toTransactions(db, readApiBookings(db, { ...found, limit: f.limit }, userId, ...args)) : [];
+        return { items, total, count, truncated: count > f.limit };
     }
+    const query = parsed.query;
+    const target = queryTargets(db);
+    const rows = readApiBookings(db, found, userId, ...args).filter((b) => matchTxQuery(query, target(b, queryState(b))));
     const total = rows.reduce((s, r) => s + r.amount, 0);
     return {
         items: toTransactions(db, rows.slice(0, f.limit)),

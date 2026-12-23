@@ -127,3 +127,27 @@ describe("requests", () => {
         expect(seen).toEqual([["GET /AccountListService/accountlist", 401, { Status: "Unauthorized" }]]);
     });
 });
+
+/** An answer that never ends, and whether the connector let go of it. */
+function endless(): { body: ReadableStream<Uint8Array>; released: () => boolean } {
+    let released = false;
+    const body = new ReadableStream<Uint8Array>({ pull: (c) => c.enqueue(new Uint8Array(1024 * 1024)), cancel: () => void (released = true) });
+    return { body, released: () => released };
+}
+const broken = (e: Error) => new ReadableStream<Uint8Array>({ start: (c) => c.error(e) });
+
+describe("the body of an answer", () => {
+    const get = (body: ReadableStream<Uint8Array>, status = 200) => createHttp({ fetch: (async () => new Response(body, { status })) as typeof fetch }).request("GET /AccountListService/accountlist");
+
+    it("is not read beyond the upper bound", async () => {
+        const { body, released } = endless();
+        await expect(get(body)).rejects.toMatchObject({ code: "too_large" });
+        expect(released()).toBe(true);
+    });
+
+    it("that breaks off counts as no answer; of an error the status stays", async () => {
+        await expect(get(broken(new TypeError("terminated")))).rejects.toMatchObject({ code: "unreachable" });
+        await expect(get(broken(new DOMException("late", "TimeoutError")))).rejects.toMatchObject({ code: "timeout" });
+        await expect(get(broken(new TypeError("terminated")), 503)).rejects.toMatchObject({ code: "bank_error", status: 503 });
+    });
+});

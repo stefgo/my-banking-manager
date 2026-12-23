@@ -17,7 +17,7 @@ import { parseCamt } from "../formats/camt.js";
 import { parseMt940 } from "../formats/mt940.js";
 import { parseCardStatement } from "../formats/kku.js";
 import { parsePain001, type Payment } from "../formats/pain001.js";
-import type { Transaction } from "../formats/transaction.js";
+import { noLosses, type Losses, type Transaction } from "../formats/transaction.js";
 import type { FintsState } from "../state.js";
 
 export type Send = (segments: SegmentInput[]) => Promise<BankMessage>;
@@ -30,19 +30,32 @@ export class FintsNotSupportedError extends Error {
 }
 
 /** Upper bound for pages of one job, against a bank that never stops sending touchdowns. */
-const MAX_PAGES = 50;
+export const MAX_PAGES = 500;
 
-/** Sends a job again with each touchdown point (3040) until the bank has sent everything. */
-async function paged(send: Send, build: (touchdown?: string) => SegmentInput): Promise<BankMessage[]> {
-    const out: BankMessage[] = [];
+/**
+ * Sends a job again with each touchdown point (3040) until the bank has sent everything. `complete`
+ * is false when it did not: more pages than the bound, the same touchdown again, or none with 3040.
+ */
+async function paged(send: Send, build: (touchdown?: string) => SegmentInput): Promise<{ pages: BankMessage[]; complete: boolean }> {
+    const pages: BankMessage[] = [];
     let touchdown: string | undefined;
     for (let page = 0; page < MAX_PAGES; page++) {
         const m = await send([build(touchdown)]);
-        out.push(m);
-        touchdown = m.segmentCodes().find((c) => c.code === "3040")?.params[0];
-        if (!touchdown) return out;
+        pages.push(m);
+        const more = m.segmentCodes().find((c) => c.code === "3040");
+        if (!more) return { pages, complete: true };
+        const next = more.params[0];
+        if (!next || next === touchdown) break;
+        touchdown = next;
     }
-    return out;
+    return { pages, complete: false };
+}
+
+/** All pages of a list that replaces the stored one: half a list would remove the rest. */
+async function pagedOrders(send: Send, build: (touchdown?: string) => SegmentInput): Promise<BankMessage[]> {
+    const { pages, complete } = await paged(send, build);
+    if (!complete) throw new FintsNotSupportedError("Die Bank hat die Liste der Aufträge nicht vollständig geliefert.");
+    return pages;
 }
 
 /** Whether the login may run `jobId` on this account (UPD, Formals E.2 „UPD-Verwendung“). */
@@ -70,7 +83,7 @@ export async function fetchAccounts(send: Send, state: FintsState): Promise<Conn
     let sepa: SepaAccount[] = [];
     const spa = negotiate(state.bpd, "HKSPA", SPA_VERSIONS);
     if (spa) {
-        const pages = await paged(send, (td) => hkspa(spa.version, td));
+        const { pages } = await paged(send, (td) => hkspa(spa.version, td));
         sepa = pages.flatMap((m) => m.findAll("HISPA").flatMap(parseHispa));
     }
     const vop = vopParameters(state.bpd);
@@ -132,40 +145,47 @@ export async function fetchBalance(send: Send, state: FintsState, blz: string, a
 }
 
 /** Booked and pending transactions; camt where offered, MT940 otherwise. */
-export async function fetchTransactions(send: Send, state: FintsState, blz: string, account: ConnectorAccountRef, from?: string, to?: string): Promise<Transaction[]> {
+export async function fetchTransactions(send: Send, state: FintsState, blz: string, account: ConnectorAccountRef, from?: string, to?: string): Promise<{ transactions: Transaction[] } & Losses> {
+    const losses = noLosses();
     const a = jobAccount(account, blz);
     const caz = state.bpd ? negotiate(state.bpd, "HKCAZ", CAZ_VERSIONS) : null;
     const formats = caz ? camtFormats(caz.params) : [];
     if (caz && formats.length > 0) {
-        const pages = await paged(send, (td) => hkcaz(a, formats, from, to, td));
-        return pages.flatMap((m) =>
+        const { pages, complete } = await paged(send, (td) => hkcaz(a, formats, from, to, td));
+        losses.incomplete = !complete;
+        const transactions = pages.flatMap((m) =>
             m.findAll("HICAZ").flatMap((s) => {
                 const { booked, pending } = parseHicaz(s);
-                return [...booked.flatMap((d) => parseCamt(d, "booked")), ...(pending ? parseCamt(pending, "pending") : [])];
+                return [...booked.flatMap((d) => parseCamt(d, "booked", losses)), ...(pending ? parseCamt(pending, "pending", losses) : [])];
             }),
         );
+        return { transactions, ...losses };
     }
     const kaz = requireJob(state.bpd, "HKKAZ", KAZ_VERSIONS);
-    const pages = await paged(send, (td) => hkkaz(kaz.version, a, from, to, td));
-    return pages.flatMap((m) =>
+    const { pages, complete } = await paged(send, (td) => hkkaz(kaz.version, a, from, to, td));
+    losses.incomplete = !complete;
+    const transactions = pages.flatMap((m) =>
         m.findAll("HIKAZ").flatMap((s) => {
             const { booked, pending } = parseHikaz(s);
-            return [...(booked ? parseMt940(booked, "booked") : []), ...(pending ? parseMt940(pending, "pending") : [])];
+            return [...(booked ? parseMt940(booked, "booked", losses) : []), ...(pending ? parseMt940(pending, "pending", losses) : [])];
         }),
     );
+    return { transactions, ...losses };
 }
 
 /** Credit card transactions over HKKKU (standard) or DKKKU (older). */
-export async function fetchCardTransactions(send: Send, state: FintsState, blz: string, account: ConnectorAccountRef, from?: string, to?: string): Promise<{ transactions: Transaction[]; balance: ConnectorBalance | null }> {
+export async function fetchCardTransactions(send: Send, state: FintsState, blz: string, account: ConnectorAccountRef, from?: string, to?: string): Promise<{ transactions: Transaction[]; balance: ConnectorBalance | null } & Losses> {
     const a = jobAccount(account, blz);
     const standard = state.bpd ? negotiate(state.bpd, "HKKKU", [1]) : null;
     const old = state.bpd ? negotiate(state.bpd, "DKKKU", [2]) : null;
     if (!standard && !old) throw new FintsNotSupportedError("Die Bank bietet keine Kreditkartenumsätze an.");
-    const pages = await paged(send, (td) => (standard ? hkkku(a, from, to, td) : dkkku(a, from, td)));
-    const statements = pages.flatMap((m) => [...m.findAll("HIKKU"), ...m.findAll("DIKKU")]).map(parseCardStatement);
+    const { pages, complete } = await paged(send, (td) => (standard ? hkkku(a, from, to, td) : dkkku(a, from, td)));
+    const losses: Losses = { unreadable: 0, incomplete: !complete };
+    const statements = pages.flatMap((m) => [...m.findAll("HIKKU"), ...m.findAll("DIKKU")]).map((s) => parseCardStatement(s, losses));
     const first = statements[0]?.balance;
     return {
         transactions: statements.flatMap((s) => s.transactions),
+        ...losses,
         balance: first
             ? { externalId: externalIdOf({ ...account, subAccount: account.subAccount ?? "" }), booked: first.cents, currency: first.currency, date: first.date, pending: null, available: null, creditLine: null }
             : null,
@@ -213,7 +233,7 @@ export async function listStandingOrders(send: Send, state: FintsState, blz: str
     const job = requireJob(state.bpd, "HKCDB", CDB_VERSIONS);
     const formats = listFormats(state, job);
     const a = jobAccount(account, blz);
-    const pages = await paged(send, (td) => hkcdb(a, formats, td));
+    const pages = await pagedOrders(send, (td) => hkcdb(a, formats, td));
     return pages.flatMap((m) =>
         m.findAll("HICDB").map((seg) => {
             const s = parseHicdb(seg);
@@ -234,7 +254,7 @@ export async function listScheduledTransfers(send: Send, state: FintsState, blz:
     const job = requireJob(state.bpd, "HKCSB", CSB_VERSIONS);
     const formats = listFormats(state, job);
     const a = jobAccount(account, blz);
-    const pages = await paged(send, (td) => hkcsb(job.version, a, formats, td));
+    const pages = await pagedOrders(send, (td) => hkcsb(job.version, a, formats, td));
     return pages.flatMap((m) =>
         m.findAll("HICSB").map((seg) => {
             const s = parseHicsb(seg);

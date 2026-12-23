@@ -6,15 +6,15 @@
 //               ├─ approval ─▶ awaiting_tan ◀────────────────────────────┘
 //               └─ done ─────▶ executed
 //   awaiting_tan ── approved ─▶ executed | rejected | unknown (answer lost)
-//   any waiting state ── cancel ─▶ cancelled
+//   any waiting state ── cancel ─▶ cancelled; an approval in the app: what the bank says when asked once more
 //
 // Only the run itself talks to the connector about its operation (also to cancel it), so two
 // requests for the same operation never cross. A TAN on its way cannot be cancelled.
 //
 // Nothing is ever sent twice on its own: when it is unclear whether the bank executed a transfer,
 // it ends as "unknown" and the user checks the bookings. A fetch that brings the booking (found by
-// the end-to-end ID) turns "unknown" into "executed". An executed transfer fetches its account
-// again right away, if the login is one that "Alle abrufen" takes along.
+// the end-to-end ID) turns "unknown" into "executed", and also corrects a transfer that ended as
+// cancelled, rejected or failed. An executed transfer fetches its account again right away, if the login is one that "Alle abrufen" takes along.
 //
 // Orders run the same way: a scheduled transfer (execution "date") or a standing order
 // ("standing") that is created, changed or deleted (`action`). Afterwards the orders of the
@@ -198,7 +198,7 @@ export const orderIdOf = (r: Pick<TransferRow, "standing_order_id" | "scheduled_
 /** The column of transfers that names an order of this kind. */
 export const orderColumn = { standing: "standing_order_id", scheduled: "scheduled_transfer_id" } as const;
 
-const recurrenceOf = (r: TransferRow): ConnectorRecurrence | null =>
+export const recurrenceOf = (r: TransferRow): ConnectorRecurrence | null =>
     r.execution === "standing" && r.first_date && r.unit && r.every && r.execution_day
         ? { firstDate: r.first_date, unit: r.unit, every: r.every, executionDay: r.execution_day, lastDate: r.last_date }
         : null;
@@ -265,6 +265,9 @@ const draftOfRow = (r: TransferRow) => ({
     instant: r.instant === 1, execution: r.execution, action: r.action, executionDate: r.execution_date, recurrence: recurrenceOf(r), orderId: orderIdOf(r),
 });
 
+/** How long the answer to "Abbrechen" waits for the end of the transfer; it ends in the background otherwise. */
+const CANCEL_WAIT_MS = 10_000;
+
 /** States in which a transfer still waits for the user or the bank. */
 const RUNNING: ReadonlySet<TransferStatus> = new Set<TransferStatus>(["submitting", "awaiting_vop_confirm", "awaiting_tan"]);
 
@@ -278,6 +281,8 @@ export class TransferManager {
     private readonly runs = new Map<number, Run>();
     /** Requests being started, by request ID: a second one with the same ID waits for the first. */
     private readonly starting = new Map<string, { userId: number; accountId: number; done: Promise<unknown> }>();
+    /** Request IDs of transfers removed from the history: a late repeat of such a request must not pay again. */
+    private readonly removed = new Set<string>();
     private readonly pollMs: number;
     private readonly waitMs: number;
     private readonly log: Logger | undefined;
@@ -291,9 +296,9 @@ export class TransferManager {
         this.log = opts.log;
     }
 
-    /** True while a transfer of this user (or of anybody) waits or runs. */
+    /** True while a transfer of this user (or of anybody) starts, waits or runs. */
     active(userId?: number): boolean {
-        return [...this.runs.values()].some((r) => userId === undefined || r.userId === userId);
+        return [...this.runs.values(), ...this.starting.values()].some((r) => userId === undefined || r.userId === userId);
     }
 
     /** True while a transfer or order of any user from this account starts, waits or runs. */
@@ -334,6 +339,7 @@ export class TransferManager {
         if (this.runs.has(id) || RUNNING.has(row.status)) throw new AppError("conflict", "transfer_running", "Diese Überweisung läuft noch. Brich sie zuerst ab.");
         const account = (db.prepare("SELECT name FROM accounts WHERE id = ?").get(row.account_id) as { name: string } | undefined)?.name ?? null;
         db.prepare("DELETE FROM transfers WHERE id = ?").run(id);
+        this.removed.add(row.request_id);
         return { account, details: `${describeRow(row)} an ${row.payee_name}, ${formatCents(row.amount)}` };
     }
 
@@ -497,6 +503,9 @@ export class TransferManager {
             }
             return toApi(same, session.userId, this.runs.get(same.id)?.challenge ?? null);
         }
+        if (this.removed.has(d.requestId)) {
+            throw new AppError("conflict", "request_id_conflict", "Dieses Formular wurde schon einmal an die Bank gesendet, der Eintrag ist aus dem Verlauf gelöscht. Bitte zuerst in den Umsätzen nachsehen, bevor du erneut sendest.");
+        }
         this.requireRecentPassword(db, session);
 
         const target = db
@@ -630,7 +639,8 @@ export class TransferManager {
         if (run.busy) throw new AppError("conflict", "tan_in_flight", "Die TAN ist schon unterwegs zur Bank. Bitte einen Moment warten.");
         run.cancelled = true;
         run.wait.take()?.reject(new Cancelled());
-        await sleep(10);
+        // Usually over at once; the last status query of an approval in the app may take some seconds
+        for (let waited = 0; waited < CANCEL_WAIT_MS && this.runs.get(id) === run; waited += 10) await sleep(10);
         return this.view(this.deps.vault.database, id, userId);
     }
 
@@ -662,13 +672,9 @@ export class TransferManager {
         let final: { status: TransferStatus; message: string; data?: Result };
         let orderChanged = false;
         try {
-            const data = await this.submit(run, account);
+            const data = await this.submit(run, account).catch((e: unknown) => this.endWaiting(run, e));
             final = { status: "executed", message: data.bankMessage, data };
         } catch (e) {
-            // Cancelled or ran out while waiting for the user: end the operation (and its dialog) at the connector
-            if ((e instanceof Cancelled || e instanceof Expired) && run.operationId) {
-                await this.client(run).call("cancelOperation", { id: run.operationId }).catch(() => undefined);
-            }
             orderChanged = e instanceof ConnectorCallError && e.code === "order_changed";
             final = this.failure(run, e);
             if (final.status === "unknown") {
@@ -689,6 +695,24 @@ export class TransferManager {
         run.key.fill(0);
         run.pin = undefined;
         this.deps.notify.changed("transfers", "payees", "activity", "orders");
+    }
+
+    /**
+     * Cancelled or ran out while waiting for the user: ends the operation (and its dialog) at the
+     * connector. For an approval in the app the connector asks the bank once more: given meanwhile, the
+     * payment counts; without a clear answer its outcome is unknown. Throws what the transfer ends with.
+     */
+    private async endWaiting(run: Run, e: unknown): Promise<Result> {
+        if (!(e instanceof Cancelled || e instanceof Expired) || !run.operationId) throw e;
+        const inApp = run.challenge?.decoupled === true;
+        const ended = await this.client(run)
+            .call("cancelOperation", { id: run.operationId })
+            .catch((err: unknown) => {
+                if (inApp) throw err;
+                return null;
+            });
+        if (!ended?.outcome) throw e;
+        return bank.takeOutcome(this.deps.vault.database, run.loginId, run.key, ended.outcome) as TransferData | OrderWriteData;
     }
 
     /** Fetches the orders of the account again, unless the bank wants an approval for that. */
@@ -750,16 +774,22 @@ export class TransferManager {
             if (out.status === "done") break;
             run.operationId = out.operationId;
             if (out.status === "approval") run.approvalAsked = true;
+            run.challenge = out.status === "approval" ? out.challenge : null;
             if (run.cancelled) throw new Cancelled();
             if (out.status === "confirm") {
-                run.challenge = null;
                 this.update(run, "awaiting_vop_confirm", out.vop);
                 await run.wait.wait("confirm", this.waitMs);
                 if (run.cancelled) throw new Cancelled();
-                out = (await client.call("confirmOperation", { id: out.operationId })) as Outcome;
+                // From here on the bank may get it: a restart must not call it cancelled (see recover)
+                this.update(run, "submitting");
+                try {
+                    out = (await client.call("confirmOperation", { id: out.operationId })) as Outcome;
+                } catch (e) {
+                    // The connector had dropped it before the confirmation came: nothing was sent
+                    throw e instanceof ConnectorCallError && e.code === "operation_unknown" ? new Expired() : e;
+                }
                 continue;
             }
-            run.challenge = out.challenge;
             this.update(run, "awaiting_tan", out.vop);
             out = out.challenge.decoupled ? await pollDecoupled(client, out.operationId, this.pollMs, () => run.cancelled) : (await run.wait.wait("tan", this.waitMs))!;
         }
@@ -787,9 +817,7 @@ export class TransferManager {
             case "outcome_unknown":
                 return { status: "unknown", message: unknown };
             case "operation_unknown":
-                return run.status === "awaiting_vop_confirm"
-                    ? { status: "cancelled", message: "Abgebrochen: Die Bestätigung ist abgelaufen." }
-                    : { status: "unknown", message: `Die Freigabe ist abgelaufen oder der Konnektor wurde neu gestartet. ${unknown}` };
+                return { status: "unknown", message: `Die Freigabe ist abgelaufen oder der Konnektor wurde neu gestartet. ${unknown}` };
             case "bank_error":
                 return { status: "rejected", message: `Die Bank hat abgelehnt: ${bankText}` };
             case "pin_wrong":

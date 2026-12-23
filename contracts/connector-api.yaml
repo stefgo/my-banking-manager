@@ -1499,8 +1499,18 @@ paths:
                                 - voided
                                 - raw
                               additionalProperties: false
+                          unreadable:
+                            default: 0
+                            type: integer
+                            minimum: 0
+                            maximum: 9007199254740991
+                          incomplete:
+                            default: false
+                            type: boolean
                         required:
                           - transactions
+                          - unreadable
+                          - incomplete
                         additionalProperties: false
                       state:
                         type: string
@@ -1856,6 +1866,14 @@ paths:
                                 - voided
                                 - raw
                               additionalProperties: false
+                          unreadable:
+                            default: 0
+                            type: integer
+                            minimum: 0
+                            maximum: 9007199254740991
+                          incomplete:
+                            default: false
+                            type: boolean
                           balance:
                             type:
                               - object
@@ -1902,6 +1920,8 @@ paths:
                             additionalProperties: false
                         required:
                           - transactions
+                          - unreadable
+                          - incomplete
                           - balance
                         additionalProperties: false
                       state:
@@ -4710,7 +4730,7 @@ paths:
                 $ref: "#/components/schemas/ConnectorError"
     delete:
       operationId: cancelOperation
-      summary: Cancel an operation and end its dialog
+      summary: Cancel an operation and end its dialog; a payment waiting for an approval in the app is queried once more before
       parameters:
         - name: id
           in: path
@@ -4730,6 +4750,20 @@ paths:
                   ok:
                     type: boolean
                     const: true
+                  outcome:
+                    type: object
+                    properties:
+                      status:
+                        type: string
+                        const: done
+                      data: {}
+                      state:
+                        type: string
+                    required:
+                      - status
+                      - data
+                      - state
+                    additionalProperties: false
                 required:
                   - ok
                 additionalProperties: false
@@ -6703,6 +6737,14 @@ paths:
                                 - voided
                                 - raw
                               additionalProperties: false
+                          unreadable:
+                            default: 0
+                            type: integer
+                            minimum: 0
+                            maximum: 9007199254740991
+                          incomplete:
+                            default: false
+                            type: boolean
                           foreignCurrency:
                             default: 0
                             type: integer
@@ -6710,6 +6752,8 @@ paths:
                             maximum: 9007199254740991
                         required:
                           - transactions
+                          - unreadable
+                          - incomplete
                           - foreignCurrency
                         additionalProperties: false
                       state:
@@ -7750,8 +7794,18 @@ paths:
                                 - voided
                                 - raw
                               additionalProperties: false
+                          unreadable:
+                            default: 0
+                            type: integer
+                            minimum: 0
+                            maximum: 9007199254740991
+                          incomplete:
+                            default: false
+                            type: boolean
                         required:
                           - transactions
+                          - unreadable
+                          - incomplete
                         additionalProperties: false
                       state:
                         type: string

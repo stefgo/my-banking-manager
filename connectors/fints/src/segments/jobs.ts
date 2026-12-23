@@ -79,7 +79,16 @@ function sdo(el: Element | undefined): { cents: number; currency: string; date: 
     const mark = text(el, 0);
     const cents = wrtCents(el, 1);
     if (!mark || cents === null) return null;
-    return { cents: mark === "D" ? -cents : cents, currency: text(el, 2), date: dat(el, 3) };
+    return { cents: mark === "D" ? -cents : cents, currency: text(el, 2), date: dateOf(el, 3) };
+}
+
+/** The date of a balance; the balance counts without a readable one, too. */
+function dateOf(el: Element | undefined, i: number): string | null {
+    try {
+        return dat(el, i);
+    } catch {
+        return null;
+    }
 }
 
 /** Betrag (btg): amount, currency. */

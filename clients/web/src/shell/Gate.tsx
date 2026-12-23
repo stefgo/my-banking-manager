@@ -3,6 +3,7 @@ import { onAuthProblem } from "../lib/api";
 import { queryClient, useMe, useStatus } from "../lib/queries";
 import { LoginScreen, SetupScreen } from "../screens/Access";
 import { markSessionLocked } from "../lib/socket";
+import { reconnect, useEventsLost } from "../lib/serverConnection";
 import { ui } from "../lib/ui";
 import { Mark } from "../components/icons";
 import { Toasts } from "../components/common";
@@ -66,11 +67,19 @@ export function Gate() {
     const [closedFor, setClosedFor] = useState<string | null>(null);
     const update = outdated && webBuild !== closedFor ? { onClose: () => setClosedFor(webBuild ?? null) } : undefined;
 
+    // The server does not answer although it did before: the app stays, with what is typed in it, and says so
+    const eventsLost = useEventsLost();
+    const lost = (status.isError && !!status.data) || eventsLost;
+    const retry = () => {
+        reconnect();
+        void status.refetch();
+    };
+
     return (
         <TipProvider>
             <>
                 <Screen status={status} me={me} />
-                <Toasts update={update} />
+                <Toasts update={update} lost={lost ? { onRetry: retry } : undefined} />
             </>
         </TipProvider>
     );
@@ -78,7 +87,7 @@ export function Gate() {
 
 function Screen({ status, me }: { status: ReturnType<typeof useStatus>; me: ReturnType<typeof useMe> }) {
     if (status.isPending) return <Loading />;
-    if (status.isError || !status.data) {
+    if (!status.data) {
         return (
             <div className="center-screen">
                 <div className="lock-card">

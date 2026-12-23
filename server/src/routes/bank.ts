@@ -56,7 +56,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
                 owner: a.owner,
                 currency: a.currency,
                 kind: a.kind,
-                supported: bank.isSupportedKind(a.kind),
+                supported: bank.isSupported(a),
                 capabilities: a.capabilities,
                 accountId,
                 linked: accountId !== null && bank.isLinked(db, loginId, accountId),

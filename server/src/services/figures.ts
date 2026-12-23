@@ -2,7 +2,7 @@
 
 import { addDaysIso, todayIso, type AccountScope, type TxRange } from "@mbm/shared";
 import type { Db } from "../db/database.js";
-import { accountsInScope, balanceAt, getAccount } from "./accounts.js";
+import { accountsInScope, balanceAt, balancesOf } from "./accounts.js";
 import { live, notReturned } from "./bookingsql.js";
 import { notEntry } from "./fundingstore.js";
 import { pickedCategories, rangeBounds, reportableShare, shareSide } from "./transactions.js";
@@ -65,7 +65,7 @@ export function balanceSeries(db: Db, scope: AccountScope, days: number, range?:
     const ids = accountsInScope(db, scope);
     const bounds = seriesBounds(db, ids, days, range, today, span);
     if (!bounds) return [];
-    const accounts = ids.map((id) => getAccount(db, id));
+    const accounts = balancesOf(db, ids);
     const closed = accounts.filter((a) => a.closedOn !== null);
     const { from } = bounds;
     let { to } = bounds;

@@ -22,7 +22,9 @@ COPY connectors/vwbank connectors/vwbank
 RUN npm run build -w shared && npm run build -w connectors/vwbank
 
 FROM node:26-trixie-slim
+# "Today" is the day in Germany, as the banks count it; set TZ in Compose for another zone
 ENV NODE_ENV=production \
+    TZ=Europe/Berlin \
     MBM_VWBANK_SOCKET=/run/mbm/vwbank.sock
 WORKDIR /app
 COPY LICENSE NOTICE ./

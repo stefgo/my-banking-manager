@@ -106,10 +106,17 @@ export function Modal({
  * Messages: they pause while pointer or focus is on them; errors stay until closed. `update`: the
  * server delivers a new web client; a notice above the messages offers to reload.
  */
-export function Toasts({ update }: { update?: { onClose: () => void } }) {
+export function Toasts({ update, lost }: { update?: { onClose: () => void }; lost?: { onRetry: () => void } }) {
     const toasts = useUi((s) => s.toasts);
     return (
         <div className="toasts" aria-live="polite">
+            {lost && (
+                <div className="toast error update-notice" role="status">
+                    <Ic icon={AlertTriangle} size={16} />
+                    <span>Keine Verbindung zum Server. Die Anzeige ist vielleicht nicht aktuell.</span>
+                    <button type="button" className="btn btn-sm" onClick={lost.onRetry}>Erneut versuchen</button>
+                </div>
+            )}
             {update && (
                 <div className="toast update-notice" role="status">
                     <Ic icon={Info} size={16} />

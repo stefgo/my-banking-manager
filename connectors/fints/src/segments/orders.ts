@@ -2,8 +2,8 @@
 // Listing (HKCDB, HKCSB), and writing: HKCSE/HKCSA/HKCSL, HKCDE/HKCDN/HKCDL with their parameters.
 
 import type { ConnectorOrderRules, ConnectorRecurrence, OrderLeadTime, StandingOrderRules } from "@mbm/shared";
-import { bytes, jn, num, text, toDat } from "../syntax/formats.js";
-import { FintsSyntaxError, type Element, type Segment, type SegmentInput } from "../syntax/types.js";
+import { bytes, dat, jn, num, text, toDat } from "../syntax/formats.js";
+import type { Element, Segment, SegmentInput } from "../syntax/types.js";
 import { negotiate, type BankParameters, type JobParameters } from "./bpd.js";
 import { kti, type JobAccount } from "./jobs.js";
 
@@ -66,11 +66,11 @@ export function parseHicdb(s: Segment): StandingOrderSegment {
         details: d ?? [],
         pain: bytes(e[2]),
         orderId: text(e[3]) || null,
-        firstDate: vdat(d, 0),
+        firstDate: dat(d, 0),
         unit: unit === "M" ? "month" : unit === "W" ? "week" : null,
         every: num(d, 2),
         executionDay: num(d, 3),
-        lastDate: vdat(d, 4),
+        lastDate: dat(d, 4),
         canChange: flag(e[6]),
         canDelete: flag(e[8]),
     };
@@ -95,19 +95,6 @@ export function parseHicsb(s: Segment): ScheduledTransferSegment {
 
 /** An optional jn: null if the bank left it out. */
 const flag = (el: Element | undefined): boolean | null => (text(el) === "" ? null : text(el) === "J");
-
-/**
- * Format vdat: a date that need not exist in the calendar (the 30th of February for an order
- * that runs on the 30th). Such a day is moved to the last day of its month.
- */
-function vdat(el: Element | undefined, i: number): string | null {
-    const t = text(el, i);
-    if (t === "") return null;
-    const m = /^(\d{4})(\d{2})(\d{2})$/.exec(t);
-    if (!m || Number(m[2]) < 1 || Number(m[2]) > 12 || Number(m[3]) < 1 || Number(m[3]) > 31) throw new FintsSyntaxError(`Not a date: ${t}`);
-    const lastDay = new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).getUTCDate();
-    return `${m[1]}-${m[2]}-${String(Math.min(Number(m[3]), lastDay)).padStart(2, "0")}`;
-}
 
 // ---------- Writing ----------
 

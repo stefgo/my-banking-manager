@@ -12,7 +12,7 @@
 // at its end.
 
 import { randomUUID } from "node:crypto";
-import { ConnectorTransaction, type BankConnectionKind, type ConnectorAccount, type ConnectorAccountRef, type ConnectorBalance, type ConnectorLogin, type ConnectorOutcome, type ConnectorScheduledTransfer, type ConnectorStandingOrder, type SyncRun, type WebSite } from "@mbm/shared";
+import { ConnectorTransaction, isEuro, type BankConnectionKind, type ConnectorAccount, type ConnectorAccountRef, type ConnectorBalance, type ConnectorLogin, type ConnectorOutcome, type ConnectorScheduledTransfer, type ConnectorStandingOrder, type SyncRun, type WebSite } from "@mbm/shared";
 import { ConnectorCallError, type ConnectorClient, type ConnectorRegistry } from "../connectors/client.js";
 import { bankCodeText, Cancelled, Expired, pollDecoupled, sleep, UserWait, WAIT_MS } from "../connectors/operations.js";
 import type { Db } from "../db/database.js";
@@ -24,7 +24,7 @@ import * as bank from "./bankaccess.js";
 import { accountClosed, accountsInScope, isOpen, requireGroup } from "./accounts.js";
 import { applyFetch } from "./fetchimport.js";
 import { markOrdersFetched, replaceScheduledTransfers, replaceStandingOrders } from "./orders.js";
-import { hasBalances, markTransactionsFetched, newestBankDay, oldestBankDay, syncState } from "./syncstate.js";
+import { hasBalances, markTransactionsFetched, markTransactionsIncomplete, newestBankDay, oldestBankDay, syncState } from "./syncstate.js";
 import { resolveOrderTransfers } from "./transferlinks.js";
 import { logActivity } from "./users.js";
 
@@ -42,6 +42,21 @@ interface Target {
     ref: ConnectorAccountRef;
     caps: ConnectorAccount["capabilities"];
 }
+
+/** What is missing from the bookings of an answer (connector contract); older connectors say nothing. */
+interface Losses {
+    unreadable?: number;
+    incomplete?: boolean;
+}
+
+/** The result of a finished run for the activity log: numbers only. */
+const summaryOf = (r: SyncRun): string =>
+    [
+        `${r.newTransactions} neue Umsätze`,
+        r.unreadable > 0 && `${r.unreadable} nicht lesbar`,
+        r.foreignCurrency > 0 && `${r.foreignCurrency} in anderer Währung ausgelassen`,
+        r.incompleteAccounts.length > 0 && `bei ${r.incompleteAccounts.length} Konto/Konten unvollständig`,
+    ].filter(Boolean).join(", ");
 
 interface Run {
     api: SyncRun;
@@ -123,7 +138,7 @@ export class SyncManager {
             const run: Run = {
                 api: {
                     id: randomUUID(), connectionId: conn.id, connectionName: conn.name, status: "running", challenge: null, accountIds,
-                    newTransactions: 0, newAccounts: [], missingAccounts: [], consentEndedAccounts: [], ordersOnly: req.ordersOnly === true, ordersMessage: null, foreignCurrency: 0, noBalanceAccounts: [], error: null, message: null, startedAt: new Date().toISOString(), finishedAt: null,
+                    newTransactions: 0, newAccounts: [], missingAccounts: [], consentEndedAccounts: [], ordersOnly: req.ordersOnly === true, ordersMessage: null, foreignCurrency: 0, unreadable: 0, incompleteAccounts: [], foreignAccounts: [], noBalanceAccounts: [], error: null, message: null, startedAt: new Date().toISOString(), finishedAt: null,
                 },
                 userId: user.id,
                 userName: user.name,
@@ -266,7 +281,7 @@ export class SyncManager {
                 const status = failed.code === "pin_wrong" ? "pin_wrong" : failed.code === "consent_expired" ? "consent_needed" : failed.code === "pin_required" ? bank.loginById(db, run.loginId).status : "error";
                 bank.setLoginStatus(db, run.loginId, status, failed.message.slice(0, 300));
             }
-            logActivity(db, { userId: run.userId, userName: run.userName, deviceId: null }, failed ? "sync_failed" : "sync", run.api.connectionName, failed ? failed.message.slice(0, 200) : run.api.ordersOnly ? "Aufträge abgerufen" : `${run.api.newTransactions} neue Umsätze`);
+            logActivity(db, { userId: run.userId, userName: run.userName, deviceId: null }, failed ? "sync_failed" : "sync", run.api.connectionName, failed ? failed.message.slice(0, 200) : run.api.ordersOnly ? "Aufträge abgerufen" : summaryOf(run.api));
             // Rules give new bookings their categories, whose counts the category list shows
             this.deps.notify.changed("accounts", "transactions", "categories", "connections", "activity", "orders", "unread");
         } catch {
@@ -336,7 +351,7 @@ export class SyncManager {
             }
         }
         run.api.newAccounts = accounts
-            .filter((a) => bank.isSupportedKind(a.kind) && bank.accountIdOf(db(), conn.id, a.externalId) === null && !bank.isIgnored(db(), conn.id, a.externalId))
+            .filter((a) => bank.isSupported(a) && bank.accountIdOf(db(), conn.id, a.externalId) === null && !bank.isIgnored(db(), conn.id, a.externalId))
             .map((a) => a.name);
         this.emit(run);
 
@@ -345,6 +360,11 @@ export class SyncManager {
             .map((id) => {
                 const row = bank.fetchTarget(db(), run.loginId, id);
                 if (!row) return null;
+                // Taken over by an earlier version: its amounts would count as euro
+                if (!isEuro(row.currency)) {
+                    run.api.foreignAccounts.push(id);
+                    return null;
+                }
                 // PSD2: the approval of this account has ended, while another one of the access holds
                 if (psd2 && row.consentUntil && Date.parse(row.consentUntil) <= this.deps.clock.now()) {
                     run.api.consentEndedAccounts.push(id);
@@ -353,7 +373,7 @@ export class SyncManager {
                 return { id, kind: row.kind, ref: row.ref, caps: row.caps };
             })
             .filter((t): t is NonNullable<typeof t> => t !== null);
-        if (run.api.consentEndedAccounts.length) this.emit(run);
+        if (run.api.consentEndedAccounts.length || run.api.foreignAccounts.length) this.emit(run);
         return targets;
     }
 
@@ -380,24 +400,38 @@ export class SyncManager {
             const regular = oldest ?? fetchFrom(newest, fetchedAt);
             const from = refetchAll ? undefined : refetchFrom && (!regular || refetchFrom < regular) ? refetchFrom : regular;
             let txs: ConnectorTransaction[] = [];
+            let losses: Losses = {};
             let balance = balances[withBalance.indexOf(t)] ?? null;
             const fetchesBookings = (t.kind === "credit_card" && !!t.caps.cardTransactions) || !!t.caps.transactions;
             if (t.kind === "credit_card" && t.caps.cardTransactions) {
-                const r = await call<{ transactions: ConnectorTransaction[]; balance: ConnectorBalance | null }>("cardTransactions", { account: t.ref, ...(from ? { from } : {}) });
+                const r = await call<{ transactions: ConnectorTransaction[]; balance: ConnectorBalance | null } & Losses>("cardTransactions", { account: t.ref, ...(from ? { from } : {}) });
                 txs = r.transactions;
+                losses = r;
                 balance = r.balance;
             } else if (t.caps.transactions) {
-                const r = await call<{ transactions: ConnectorTransaction[]; foreignCurrency?: number }>("transactions", { account: t.ref, ...(from ? { from } : {}) });
+                const r = await call<{ transactions: ConnectorTransaction[]; foreignCurrency?: number } & Losses>("transactions", { account: t.ref, ...(from ? { from } : {}) });
                 txs = r.transactions;
+                losses = r;
                 run.api.foreignCurrency += r.foreignCurrency ?? 0;
             }
             // Data that comes after an approval has not been checked against the contract yet
             const checked = ConnectorTransaction.array().safeParse(txs);
             if (!checked.success) throw new ConnectorCallError("internal", "Die Antwort des Konnektors passt nicht zum Vertrag.");
             if (!isOpen(db(), t.id)) continue;
-            const result = applyFetch(db(), t.id, checked.data, balance, run.userId, { refetchAll, byReference: !!t.caps.restatesBookings });
-            // The start of the run: what the bank booked while it waited for an approval is not passed over
-            if (fetchesBookings) markTransactionsFetched(db(), t.id, run.api.startedAt);
+            // The account is kept in euro: nothing else may count in it
+            const inEuro = checked.data.filter((x) => isEuro(x.currency));
+            run.api.foreignCurrency += checked.data.length - inEuro.length;
+            if (balance && !isEuro(balance.currency)) balance = null;
+            const incomplete = losses.incomplete === true;
+            const result = applyFetch(db(), t.id, inEuro, balance, run.userId, { refetchAll, byReference: !!t.caps.restatesBookings, incomplete });
+            run.api.unreadable += losses.unreadable ?? 0;
+            if (incomplete) {
+                run.api.incompleteAccounts.push(t.id);
+                markTransactionsIncomplete(db(), t.id, from);
+            } else if (fetchesBookings) {
+                // The start of the run: what the bank booked while it waited for an approval is not passed over
+                markTransactionsFetched(db(), t.id, run.api.startedAt);
+            }
             run.api.newTransactions += result.newTransactions;
             // A balance was asked for and did not come: the account keeps its older one. Only worth a
             // note where the bank gave one before; an account it never gives one for has none to miss.

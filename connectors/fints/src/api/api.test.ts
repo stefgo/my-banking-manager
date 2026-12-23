@@ -24,8 +24,12 @@ let now = 0;
 let store: OperationStore;
 /** Holds every answer of the bank back by this many milliseconds (a request stays under way). */
 let slowMs = 0;
+/** The bank answers the message with this segment with more than the connector reads. */
+let hugeFor: string | null = null;
 /** The connector's diagnostic lines. */
 let logged: string[] = [];
+/** The connector's waits, which take no time here. */
+let slept: number[] = [];
 
 afterEach(async () => {
     await app?.close();
@@ -33,7 +37,9 @@ afterEach(async () => {
     if (dir) rmSync(dir, { recursive: true, force: true });
     app = bank = dir = undefined;
     slowMs = 0;
+    hugeFor = null;
     logged = [];
+    slept = [];
 });
 
 async function start(opts: PersonalBankOptions = {}, productId: string | null = "TESTPRODUKT") {
@@ -49,6 +55,7 @@ async function start(opts: PersonalBankOptions = {}, productId: string | null = 
             const http = httpTransport(sim, { allowInsecure: true });
             return {
                 send: async (m: Uint8Array) => {
+                    if (hugeFor && Buffer.from(m).toString("latin1").includes(hugeFor)) return httpTransport(sim, { allowInsecure: true, maxAnswerBytes: 10 }).send(m);
                     const answer = await http.send(m);
                     if (slowMs) await new Promise((r) => setTimeout(r, slowMs));
                     return answer;
@@ -56,7 +63,7 @@ async function start(opts: PersonalBankOptions = {}, productId: string | null = 
             };
         },
         store,
-        payments: { sleep: async () => undefined },
+        payments: { sleep: async (ms) => void slept.push(ms) },
         log: (line) => logged.push(line),
     });
     app = built.app;
@@ -473,6 +480,74 @@ describe("transfers", () => {
         const res = await approveDecoupled(first.json.operationId);
         expect(res).toMatchObject({ status: 422, json: { error: "bank_error", bankCodes: [{ code: "9230" }] } });
         expect(bank!.executed).toBe(0);
+    });
+
+    it.each([
+        ["for HKVPA, after the approval", { vop: "match_vpa", errorBeside: "vop" }],
+        ["for the whole message, after the approval", { vop: "match", errorBeside: "message" }],
+        ["for HKVPP, without an approval", { vop: "bagatelle", errorBeside: "vop" }],
+    ] as [string, PaymentScript][])("reports outcome unknown when the bank takes the payment and names an error %s", async (_, script) => {
+        const first = await submit(script);
+        const res = first.status === 200 ? await approveDecoupled(first.json.operationId) : first;
+        expect(res).toMatchObject({ status: 502, json: { error: "outcome_unknown" } });
+        expect(logged).toEqual([expect.stringMatching(/mixed:9010/)]);
+        expect(bank!.executed).toBe(1);
+    });
+
+    it("passes a refusal on that comes with an error for the whole message", async () => {
+        const first = await submit({ vop: "match", reject: ["9230", "Unzureichendes Guthaben des Kontos."], errorBeside: "message" });
+        expect(await approveDecoupled(first.json.operationId)).toMatchObject({ status: 422, json: { error: "bank_error" } });
+        expect(bank!.executed).toBe(0);
+    });
+
+    it("asks the bank once more before cancelling an approval in the app, and reports a payment approved meanwhile", async () => {
+        const first = await submit({ vop: "match" });
+        const res = await callRoute("cancelOperation", undefined, first.json.operationId);
+        expect(res.json).toMatchObject({ ok: true, outcome: { status: "done", data: { bankMessage: "Auftrag zur Ausführung vorgemerkt." } } });
+        // The bank's pause before the first query was kept
+        expect(slept).toEqual([1000]);
+        expect(bank!.executed).toBe(1);
+        expect(store.size).toBe(0);
+    });
+
+    it("cancels an approval that is still open, passes a refusal on, and reports a lost answer as unknown", async () => {
+        await start({ sca: "none", jobSca: "decoupled", payments: { vop: "match" }, pendingPolls: 5 });
+        const state = await setupLogin();
+        const open = await callRoute("transfer", { bank: bankRef, login: login({ state, tanMethod: "946", tanMedium: "Mein Telefon" }), account, transfer: transfer() });
+        now += 1500;
+        const queries = sentWith("HKTAN").length;
+        expect((await callRoute("cancelOperation", undefined, open.json.operationId)).json).toEqual({ ok: true });
+        expect(sentWith("HKTAN")).toHaveLength(queries + 1);
+        expect(slept).toEqual([]);
+        expect(bank!.received.at(-1)?.find("HKEND")).toBeDefined();
+        expect(bank!.executed).toBe(0);
+        expect(store.size).toBe(0);
+        await app!.close();
+        await bank!.close();
+
+        const refused = await submit({ vop: "match", reject: ["9230", "Unzureichendes Guthaben des Kontos."] });
+        expect(await callRoute("cancelOperation", undefined, refused.json.operationId)).toMatchObject({ status: 422, json: { error: "bank_error" } });
+        await app!.close();
+        await bank!.close();
+
+        const lost = await submit({ vop: "match", dropOnExecute: true });
+        expect(await callRoute("cancelOperation", undefined, lost.json.operationId)).toMatchObject({ status: 502, json: { error: "outcome_unknown" } });
+        expect(bank!.executed).toBe(1);
+    });
+
+    it("cancels a wait for a TAN without asking the bank", async () => {
+        const first = await submit({ vop: "match" }, { tan: true });
+        const queries = sentWith("HKTAN").length;
+        expect((await callRoute("cancelOperation", undefined, first.json.operationId)).json).toEqual({ ok: true });
+        expect(sentWith("HKTAN")).toHaveLength(queries);
+    });
+
+    it("reports outcome unknown when the answer to the payment is too large, and sends nothing again", async () => {
+        hugeFor = "HKCCS";
+        const res = await submit({ vop: "match" });
+        expect(res).toMatchObject({ status: 502, json: { error: "outcome_unknown" } });
+        expect(sentWith("HKCCS")).toHaveLength(1);
+        expect(logged.join()).toContain("too_large");
     });
 
     it("reports outcome unknown when the answer to the approval is lost, and sends nothing again", async () => {

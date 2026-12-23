@@ -5,6 +5,8 @@
 // never written anywhere.
 // Nothing of requests or answers is logged here or anywhere else.
 
+import { AnswerTooLargeError, readAnswer } from "@mbm/shared";
+
 export const API_BASE = "https://services.banking.volkswagenbank.de";
 
 /** The online banking the API belongs to; its origin goes along as a browser would send it (CORS). */
@@ -37,8 +39,9 @@ const ALLOWED_SET: ReadonlySet<string> = new Set(ALLOWED);
  * - `site_changed`: an answer is not as expected; the message names the call and the field, no value
  * - `bank_error`: the bank answered with a server error
  * - `unreachable`, `timeout`: no answer
+ * - `too_large`: an answer beyond the upper bound, not read to its end
  */
-export type VwBankErrorCode = "login_refused" | "no_push_approval" | "approval_rejected" | "approval_expired" | "session_ended" | "site_changed" | "bank_error" | "unreachable" | "timeout";
+export type VwBankErrorCode = "login_refused" | "no_push_approval" | "approval_rejected" | "approval_expired" | "session_ended" | "site_changed" | "bank_error" | "unreachable" | "timeout" | "too_large";
 
 export class VwBankError extends Error {
     constructor(
@@ -98,6 +101,11 @@ function expires(attributes: string[], now: number): boolean {
     return false;
 }
 
+function noAnswer(call: AllowedCall, e: unknown): VwBankError {
+    if ((e as { name?: string } | null)?.name === "TimeoutError") return new VwBankError("timeout", `${call}: the bank did not answer in time.`);
+    return new VwBankError("unreachable", `${call}: the bank is not reachable.`);
+}
+
 export function createHttp(options: HttpOptions = {}): BankHttp {
     const timeoutMs = options.timeoutMs ?? 60_000;
     const doFetch = options.fetch ?? fetch;
@@ -145,11 +153,17 @@ export function createHttp(options: HttpOptions = {}): BankHttp {
                 signal: AbortSignal.timeout(timeoutMs),
             });
         } catch (e) {
-            if ((e as { name?: string } | null)?.name === "TimeoutError") throw new VwBankError("timeout", `${call}: the bank did not answer in time.`);
-            throw new VwBankError("unreachable", `${call}: the bank is not reachable.`);
+            throw noAnswer(call, e);
         }
         remember(res.headers);
-        const text = await res.text().catch(() => "");
+        let text = "";
+        try {
+            text = (await readAnswer(res)).toString("utf8");
+        } catch (e) {
+            if (e instanceof AnswerTooLargeError) throw new VwBankError("too_large", `${call}: the answer is too large.`, res.status);
+            // Of an error the status is enough
+            if (res.ok) throw noAnswer(call, e);
+        }
         let json: unknown;
         try {
             json = text ? JSON.parse(text) : null;

@@ -3,7 +3,7 @@
 // Banking passes on; they hold for every bank, PayPal is the case they were checked against.
 
 import { createHash } from "node:crypto";
-import type { ConnectorAccount, ConnectorBalance, ConnectorTransaction } from "@mbm/shared";
+import { clampIsoDay, type ConnectorAccount, type ConnectorBalance, type ConnectorTransaction } from "@mbm/shared";
 import type { StoredAccount } from "./state.js";
 
 // ---------- Answers of Enable Banking (only the fields used) ----------
@@ -66,7 +66,7 @@ export interface EbTransaction {
 
 const text = (v: string | null | undefined): string => (typeof v === "string" ? v.trim() : "");
 const DATE = /^\d{4}-\d{2}-\d{2}/;
-const dateOf = (v: string | null | undefined): string | null => (typeof v === "string" && DATE.test(v) ? v.slice(0, 10) : null);
+const dateOf = (v: string | null | undefined): string | null => (typeof v === "string" && DATE.test(v) ? clampIsoDay(v.slice(0, 10)) : null);
 
 /** Amount as Enable Banking sends it ("12.5", "-3.00") in cents; null if it is no decimal. */
 export function decimalToCents(value: string | null | undefined): number | null {
@@ -206,7 +206,7 @@ export function bookingText(code: EbTransaction["bank_transaction_code"]): strin
     return text(code?.code);
 }
 
-export type MappedTransaction = { kind: "ok"; tx: ConnectorTransaction } | { kind: "skipped" } | { kind: "foreign_currency" };
+export type MappedTransaction = { kind: "ok"; tx: ConnectorTransaction } | { kind: "skipped" } | { kind: "unreadable" } | { kind: "foreign_currency" };
 
 /** PayPal itself as the counterparty, or none at all (as PayPal sends its own bookings). */
 const isPaypalOrNone = (party: EbParty | null | undefined): boolean => {
@@ -243,7 +243,7 @@ export function connectorTransaction(t: EbTransaction, accountCurrencyCode: stri
     const currency = text(t.transaction_amount?.currency).toUpperCase();
     if (currency && currency !== accountCurrencyCode) return { kind: "foreign_currency" };
     const cents = decimalToCents(t.transaction_amount?.amount);
-    if (cents === null) return { kind: "skipped" };
+    if (cents === null) return { kind: "unreadable" };
     const debit = text(t.credit_debit_indicator).toUpperCase() === "DBIT";
     // Banks send the amount without sign and the direction apart; a sign of their own is kept.
     const amount = debit ? -Math.abs(cents) : cents;
@@ -290,17 +290,19 @@ export function connectorTransaction(t: EbTransaction, accountCurrencyCode: stri
     };
 }
 
-/** All bookings of one answer; `from` leaves out what lies before it. */
-export function connectorTransactions(list: EbTransaction[], accountCurrencyCode: string, today: string, from?: string): { transactions: ConnectorTransaction[]; foreignCurrency: number } {
+/** All bookings of one answer; `from` leaves out what lies before it. Counts those it could not read. */
+export function connectorTransactions(list: EbTransaction[], accountCurrencyCode: string, today: string, from?: string): { transactions: ConnectorTransaction[]; foreignCurrency: number; unreadable: number } {
     const transactions: ConnectorTransaction[] = [];
     let foreignCurrency = 0;
+    let unreadable = 0;
     for (const t of list) {
         const m = connectorTransaction(t, accountCurrencyCode, today);
         if (m.kind === "skipped") continue;
         const date = m.kind === "ok" ? m.tx.bookingDate : (dateOf(t.booking_date) ?? dateOf(t.transaction_date) ?? today);
         if (from && date < from) continue;
         if (m.kind === "foreign_currency") foreignCurrency++;
+        else if (m.kind === "unreadable") unreadable++;
         else transactions.push(m.tx);
     }
-    return { transactions, foreignCurrency };
+    return { transactions, foreignCurrency, unreadable };
 }

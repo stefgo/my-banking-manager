@@ -35,6 +35,15 @@ services:
 | `sessionDays` | – | `30` | Eine Browser-Anmeldung endet nach so vielen Tagen ohne Nutzung |
 | `profileDefaults` | – | dunkel | Startwerte von Darstellung und „Beträge beim Start ausblenden“, siehe unten |
 
+MBM prüft die Konfiguration beim Start. Bei diesen Fehlern **startet es nicht** und nennt den Grund im Log:
+
+- ein unbekannter oder vertippter Schlüssel in `config.yaml`, etwa `passwordNetwork` statt `passwordNetworks`
+- eine Liste ohne Eintrag, etwa `MBM_PASSWORD_NETWORKS=","`
+- eine Ja/Nein-Variable mit einem anderen Wert als `1`, `true`, `yes`, `on` oder `0`, `false`, `no`, `off`
+- `MBM_TRUST_PROXY=1`: Dort gehört die Adresse oder das Netz des Proxys hin, sonst `true` oder `false`
+
+Vor unbekannten Umgebungsvariablen, die mit `MBM_` beginnen, warnt das Log nur.
+
 Bei den Zeiten der Sperren schaltet `0` die Sperre ab. Was die Sperren genau tun, steht unter
 [Sicherheit](sicherheit.md#sperren).
 
@@ -43,6 +52,14 @@ Diese Variable liest Docker Compose aus der `.env`, nicht MBM selbst:
 | Variable | Standard | Wirkung |
 |---|---|---|
 | `MBM_LISTEN` | `3040` | Wo der Rechner den Port von MBM freigibt. `3040`: auf allen Netzwerkadressen. `127.0.0.1:3040`: nur für den Rechner selbst, wenn der Reverse Proxy dort läuft |
+
+Diese Variablen setzt du beim Container mit dem Konnektor (`server` bei einem Container, `fints` bei zweien)
+bzw. bei jedem Container:
+
+| Variable | Standard | Wirkung |
+|---|---|---|
+| `MBM_FINTS_PRIVATE_ADDRESSES` | leer | `1` erlaubt FinTS-Adressen im eigenen Netz, etwa für einen Banksimulator. Sonst lehnt MBM sie ab und spricht nur mit Banken im Internet |
+| `TZ` | `Europe/Berlin` | Zeitzone, nach der sich „heute“ richtet, siehe [Technische Details](operations.md#zeitzone-und-speicher) |
 
 ## Hinter dem Reverse Proxy
 

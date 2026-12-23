@@ -1,28 +1,30 @@
 // S.W.I.F.T. MT940 (booked) and MT942 (pending) as German banks deliver them over FinTS
 // (HIKAZ, format "SRG 2001" with the SEPA allocation of the DFÜ-Abkommen).
 
-import { isReturnText } from "@mbm/shared";
-import { cleanAccountId, cleanRef, emptyTransaction, partiesOf, splitSepaPurpose, type Transaction } from "./transaction.js";
+import { clampIsoDay, isReturnText } from "@mbm/shared";
+import { cleanAccountId, cleanRef, emptyTransaction, noLosses, partiesOf, splitSepaPurpose, type Losses, type Transaction } from "./transaction.js";
 
 /** Business transaction code of a returned SEPA core direct debit. */
 const GVC_RETURN_DEBIT = "109";
 
-/** Parses all statements in an MT940/MT942 text into transactions. */
-export function parseMt940(data: string | Uint8Array, status: "booked" | "pending"): Transaction[] {
+/** Parses all statements in an MT940/MT942 text into transactions; `losses` counts what it could not read. */
+export function parseMt940(data: string | Uint8Array, status: "booked" | "pending", losses: Losses = noLosses()): Transaction[] {
     const text = typeof data === "string" ? data : Buffer.from(data).toString("latin1");
     const out: Transaction[] = [];
     let currency = "EUR";
     let current: Transaction | null = null;
     // The fields of the current booking as they came, kept as its raw data
     let fieldsText = "";
-    for (const field of fields(text)) {
+    const all = fields(text);
+    if (all.length === 0 && /[^\s-]/.test(text)) losses.incomplete = true;
+    for (const field of all) {
         if (field.tag === "61") {
             current = parse61(field.value, currency, status);
             if (current) {
                 fieldsText = `:61:${field.value}`;
                 current.raw = { format: "mt940", data: fieldsText };
                 out.push(current);
-            }
+            } else losses.unreadable++;
             continue;
         }
         // A :86: belongs to the :61: right before it. One after the closing balance (:62F:,
@@ -67,15 +69,17 @@ function parse61(value: string, currency: string, status: "booked" | "pending"):
     const m = /^(\d{6})(\d{4})?(RC|RD|C|D)([A-Z])?(\d+,\d*)([NSF][A-Z0-9]{3})(.*)$/.exec(firstLine);
     if (!m) return null;
     const [, vd, bd, mark, , amountText, , refs] = m;
-    const valueDate = yymmdd(vd!);
-    let bookingDate = valueDate;
+    const valueDate = clampIsoDay(yymmdd(vd!));
+    if (valueDate === null) return null;
+    let bookingDate: string | null = valueDate;
     if (bd) {
         // The booking date has no year: take the value date's year, across a year boundary if needed.
         const y = Number(valueDate.slice(0, 4));
         const vm = Number(valueDate.slice(5, 7));
         const bm = Number(bd.slice(0, 2));
         const year = vm === 12 && bm === 1 ? y + 1 : vm === 1 && bm === 12 ? y - 1 : y;
-        bookingDate = `${year}-${bd.slice(0, 2)}-${bd.slice(2, 4)}`;
+        bookingDate = clampIsoDay(`${year}-${bd.slice(0, 2)}-${bd.slice(2, 4)}`);
+        if (bookingDate === null) return null;
     }
     const [whole, frac = ""] = amountText!.split(",");
     const cents = Number(whole) * 100 + Number(frac.padEnd(2, "0").slice(0, 2));

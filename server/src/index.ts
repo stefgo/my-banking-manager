@@ -1,22 +1,38 @@
 import { pino } from "pino";
 import { buildApp } from "./app.js";
-import { loadConfig } from "./config.js";
+import { ConfigError, loadConfig, unknownEnv, type Config } from "./config.js";
 import { createPrettyOutput } from "./logFormat.js";
+import { redact } from "./logRedact.js";
 import { Vault } from "./vault.js";
 
 // Everything the server creates (database, WAL, key store, bank directory) is for its own user only
 process.umask(0o077);
 
-const config = loadConfig();
+/** A mistake in the configuration ends the start with what to correct, not with a stack trace. */
+function readConfig(): Config {
+    try {
+        return loadConfig();
+    } catch (e) {
+        if (!(e instanceof ConfigError)) throw e;
+        console.error(["MBM startet nicht, die Konfiguration hat Fehler:", ...e.problems.map((p) => `- ${p}`)].join("\n"));
+        process.exit(1);
+    }
+}
+
+const config = readConfig();
 const prettyOutput = process.stdout.isTTY ? await createPrettyOutput() : undefined;
 const logger = pino(
     {
         level: config.logLevel,
         // Never log credentials or bank data
-        redact: { paths: ["req.headers.cookie", "req.headers.authorization", "*.password", "*.recoveryKey", "*.pin", "*.code", "*.privateKey", "*.credentials", "*.state", "*.sessionId"], remove: true },
+        redact,
     },
     prettyOutput,
 );
+
+// The names only: a value could be a secret
+const unknown = unknownEnv();
+if (unknown.length) logger.warn(`Unknown environment variables, without effect: ${unknown.join(", ")}`);
 
 const vault = new Vault(config, logger);
 const { app } = await buildApp(config, vault, logger);

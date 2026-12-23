@@ -197,7 +197,8 @@ Jeder Benutzer kann weitere Benutzer anlegen und entfernen, das Passwort oder de
 eines anderen zurücksetzen und dessen Geräte abmelden. Du bestätigst das jedes Mal mit dem Code
 deiner Authenticator-App oder deinem Passwort, oder mit deinem Passkey. Setzt du Passwort oder
 Authenticator eines anderen zurück, entfernt MBM auch seine Passkeys. Jedes Passwort öffnet die ganze
-Datenbank; deshalb sind mindestens 12 Zeichen Pflicht.
+Datenbank; deshalb sind mindestens 12 Zeichen Pflicht. Einen Benutzer entfernst du erst, wenn keine
+Überweisung von ihm mehr läuft.
 
 !!! note "Passwort zurückgesetzt"
     Setzt ein anderer Benutzer dein Passwort zurück (oder du mit dem Wiederherstellungsschlüssel),

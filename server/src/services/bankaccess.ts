@@ -1,7 +1,7 @@
 // Bank accesses: connections (shared), logins (per user, sealed with the user key), and taking
 // over accounts. The bank directory is in bankdirectory.ts.
 
-import type { BankConnection, BankConnectionKind, BankLogin, ConnectorAccount, ConnectorAccountCapabilities, ConnectorAccountRef, ConnectorLogin, ConnectorOutcome, FintsBank, Psd2Bank, Psd2Credentials, Psd2Login, WebLogin, WebSite } from "@mbm/shared";
+import { isEuro, type BankConnection, type BankConnectionKind, type BankLogin, type ConnectorAccount, type ConnectorAccountCapabilities, type ConnectorAccountRef, type ConnectorLogin, type ConnectorOutcome, type FintsBank, type Psd2Bank, type Psd2Credentials, type Psd2Login, type WebLogin, type WebSite } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { AppError, notFound } from "../errors.js";
 import { deleteAccount, isOpen, nextPosition, requireAccount, requireGroup } from "./accounts.js";
@@ -296,6 +296,7 @@ export function setWebLogin(db: Db, connectionId: number, userId: number, userKe
 
 /** What the web connector needs for one call: user name, password and the key of the open session. */
 export function webLogin(row: LoginRow, userKey: Buffer): WebLogin {
+    requireNotRefused(row, "web");
     const lost = () => new AppError("conflict", "credentials_lost", "Bitte Benutzername und Passwort für diesen Bankzugang neu eingeben.");
     if (!row.sealed_credentials) throw lost();
     let creds: Partial<{ userName: string; password: string }>;
@@ -347,7 +348,7 @@ function consentId(db: Db, loginId: number, until: string | undefined): number |
 export function newAccountCount(db: Db, loginId: number, accounts: ConnectorAccount[]): number {
     const row = loginById(db, loginId);
     return accounts.filter((a) => {
-        if (!isSupportedKind(a.kind) || isIgnored(db, row.connection_id, a.externalId)) return false;
+        if (!isSupported(a) || isIgnored(db, row.connection_id, a.externalId)) return false;
         const accountId = accountIdOf(db, row.connection_id, a.externalId);
         return accountId === null || (!isLinked(db, loginId, accountId) && isOpen(db, accountId));
     }).length;
@@ -441,8 +442,21 @@ export function writeCredentials(db: Db, row: LoginRow, userKey: Buffer, creds: 
     db.prepare("UPDATE bank_logins SET sealed_credentials = ?, login_hint = ? WHERE id = ?").run(sealForUser(userKey, JSON.stringify(creds), credAad(row.id)), loginHint(creds.loginName), row.id);
 }
 
+/**
+ * Stored credentials the bank refused never go to it again: it blocks the access after a few tries. New
+ * ones (also the same again, once the bank lifted its block) end this. A PIN that is not stored is
+ * entered each time, so the user decides.
+ */
+function requireNotRefused(row: LoginRow, kind: "fints" | "web"): void {
+    if (row.status !== "pin_wrong" || row.save_pin === 0) return;
+    const [what, how] =
+        kind === "web" ? ["Benutzername oder Passwort", "sie unter Bankzugänge neu eintragen"] : ["die gespeicherte PIN", "die PIN unter Bankzugänge neu eintragen"];
+    throw new AppError("conflict", "pin_wrong", `Die Bank hat ${what} abgelehnt. MBM sendet sie nicht noch einmal, damit die Bank den Zugang nicht sperrt. Bitte ${how}.`);
+}
+
 /** What the connector needs for one call; `pin` overrides a PIN that is not stored. */
 export function connectorLogin(row: LoginRow, userKey: Buffer, pin?: string): ConnectorLogin {
+    requireNotRefused(row, "fints");
     const creds = readCredentials(row, userKey);
     const usePin = pin ?? creds.pin;
     if (!usePin) throw new AppError("conflict", "pin_required", "Bitte die PIN eingeben.");
@@ -510,7 +524,9 @@ export function markLoginAfterError(db: Db, loginId: number, e: { code: string; 
 // ---------- Taking over accounts ----------
 
 const SUPPORTED_KINDS = new Set(["giro", "savings", "credit_card", "loan"]);
-export const isSupportedKind = (kind: string): boolean => SUPPORTED_KINDS.has(kind);
+const isSupportedKind = (kind: string): boolean => SUPPORTED_KINDS.has(kind);
+/** Whether MBM can keep the account: a kind it knows, in euro (all sums are in euro). */
+export const isSupported = (acc: Pick<ConnectorAccount, "kind" | "currency">): boolean => isSupportedKind(acc.kind) && isEuro(acc.currency);
 
 export function isIgnored(db: Db, connectionId: number, externalId: string): boolean {
     return db.prepare("SELECT 1 FROM bank_ignored_accounts WHERE connection_id = ? AND external_id = ?").get(connectionId, externalId) !== undefined;
@@ -548,6 +564,7 @@ export function takeOverAccount(
     const created = accountId === null;
     if (accountId === null) {
         if (!isSupportedKind(acc.kind)) throw new AppError("unprocessable", "not_supported", `„${acc.name}“ kann MBM noch nicht übernehmen.`);
+        if (!isEuro(acc.currency)) throw new AppError("unprocessable", "not_supported", `„${acc.name}“ wird in ${acc.currency} geführt. MBM führt nur Konten in Euro.`);
         if (choice.groupId !== null) requireGroup(db, choice.groupId);
         const conn = requireConnection(db, connectionId);
         accountId = Number(
@@ -633,6 +650,7 @@ export function fetchableLogins(db: Db, userId: number, web: boolean): LoginRow[
 /** What a fetch needs of an account of the login; undefined when the login does not have it. */
 export interface FetchTarget {
     kind: string;
+    currency: string;
     ref: ConnectorAccountRef;
     caps: ConnectorAccount["capabilities"];
     /** PSD2: end of the approval of this account. */
@@ -642,11 +660,11 @@ export interface FetchTarget {
 export function fetchTarget(db: Db, loginId: number, accountId: number): FetchTarget | undefined {
     const row = db
         .prepare(
-            "SELECT a.kind, bla.account_ref, bla.allowed_operations, bc.valid_until AS consent_until FROM accounts a JOIN bank_login_accounts bla ON bla.account_id = a.id LEFT JOIN bank_consents bc ON bc.id = bla.consent_id WHERE a.id = ? AND bla.login_id = ?",
+            "SELECT a.kind, a.currency, bla.account_ref, bla.allowed_operations, bc.valid_until AS consent_until FROM accounts a JOIN bank_login_accounts bla ON bla.account_id = a.id LEFT JOIN bank_consents bc ON bc.id = bla.consent_id WHERE a.id = ? AND bla.login_id = ?",
         )
-        .get(accountId, loginId) as { kind: string; account_ref: string; allowed_operations: string; consent_until: string | null } | undefined;
+        .get(accountId, loginId) as { kind: string; currency: string; account_ref: string; allowed_operations: string; consent_until: string | null } | undefined;
     if (!row) return undefined;
-    return { kind: row.kind, ref: JSON.parse(row.account_ref) as ConnectorAccountRef, caps: JSON.parse(row.allowed_operations) as ConnectorAccount["capabilities"], consentUntil: row.consent_until };
+    return { kind: row.kind, currency: row.currency, ref: JSON.parse(row.account_ref) as ConnectorAccountRef, caps: JSON.parse(row.allowed_operations) as ConnectorAccount["capabilities"], consentUntil: row.consent_until };
 }
 
 /** The bank no longer lists the account: since when, kept from the first time. */

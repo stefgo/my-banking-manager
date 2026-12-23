@@ -5,7 +5,7 @@
 // neither another user nor the unlocked server alone can.
 
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
-import { scrypt, type KdfParams } from "../crypto/keystore.js";
+import { decrypted, scrypt, withKey, type KdfParams } from "../crypto/keystore.js";
 import type { Db } from "../db/database.js";
 
 const VERSION = "uk1";
@@ -24,7 +24,7 @@ function decrypt(key: Buffer, sealed: string, aad: string): Buffer {
     const d = createDecipheriv("aes-256-gcm", key, Buffer.from(iv, "base64"));
     d.setAAD(Buffer.from(aad));
     d.setAuthTag(Buffer.from(tag, "base64"));
-    return Buffer.concat([d.update(Buffer.from(data, "base64")), d.final()]);
+    return decrypted(d, Buffer.from(data, "base64"));
 }
 
 const passwordAad = (userId: number) => `mbm-user-key-v1:password:${userId}`;
@@ -36,14 +36,14 @@ const prfKey = (prf: Buffer, credentialId: string): Buffer => Buffer.from(hkdfSy
 async function sealWithPassword(userKey: Buffer, password: string, userId: number, kdf: KdfParams): Promise<string> {
     const salt = randomBytes(16);
     const kek = await scrypt(password, salt, kdf);
-    return `${VERSION}.${salt.toString("base64")}.${encrypt(kek, userKey, passwordAad(userId))}`;
+    return `${VERSION}.${salt.toString("base64")}.${withKey(kek, (k) => encrypt(k, userKey, passwordAad(userId)))}`;
 }
 
 async function openWithPassword(sealed: string, password: string, userId: number, kdf: KdfParams): Promise<Buffer> {
     const [v, salt, ...rest] = sealed.split(".");
     if (v !== VERSION || !salt) throw new Error("unknown format");
     const kek = await scrypt(password, Buffer.from(salt, "base64"), kdf);
-    return decrypt(kek, rest.join("."), passwordAad(userId));
+    return withKey(kek, (k) => decrypt(k, rest.join("."), passwordAad(userId)));
 }
 
 /**
@@ -61,18 +61,23 @@ export async function userKeyAtLogin(db: Db, userId: number, password: string, k
         }
     }
     const key = randomBytes(32);
-    db.prepare("UPDATE users SET sealed_user_key = ? WHERE id = ?").run(await sealWithPassword(key, password, userId, kdf), userId);
-    return key;
+    try {
+        db.prepare("UPDATE users SET sealed_user_key = ? WHERE id = ?").run(await sealWithPassword(key, password, userId, kdf), userId);
+        return key;
+    } catch (err) {
+        key.fill(0);
+        throw err;
+    }
 }
 
 /** Wraps the user key for a session or device token. */
 export function attachUserKey(db: Db, deviceId: number, token: string, userKey: Buffer): void {
-    db.prepare("UPDATE devices SET sealed_user_key = ? WHERE id = ?").run(`${VERSION}.${encrypt(tokenKey(token), userKey, deviceAad(deviceId))}`, deviceId);
+    db.prepare("UPDATE devices SET sealed_user_key = ? WHERE id = ?").run(`${VERSION}.${withKey(tokenKey(token), (k) => encrypt(k, userKey, deviceAad(deviceId)))}`, deviceId);
 }
 
 /** Wraps the user key for a passkey, with a key from its PRF output. */
 export function sealForPasskey(userKey: Buffer, prf: Buffer, credentialId: string): string {
-    return `${VERSION}.${encrypt(prfKey(prf, credentialId), userKey, passkeyAad(credentialId))}`;
+    return `${VERSION}.${withKey(prfKey(prf, credentialId), (k) => encrypt(k, userKey, passkeyAad(credentialId)))}`;
 }
 
 /** The user key a passkey opens; null if it has none (lost with a password set by someone else). */
@@ -81,7 +86,7 @@ export function userKeyOfPasskey(db: Db, credentialId: string, prf: Buffer): Buf
     const sealed = row?.sealed_user_key;
     if (!sealed?.startsWith(`${VERSION}.`)) return null;
     try {
-        return decrypt(prfKey(prf, credentialId), sealed.slice(VERSION.length + 1), passkeyAad(credentialId));
+        return withKey(prfKey(prf, credentialId), (k) => decrypt(k, sealed.slice(VERSION.length + 1), passkeyAad(credentialId)));
     } catch {
         return null;
     }
@@ -93,7 +98,7 @@ export function userKeyOfSession(db: Db, deviceId: number, token: string): Buffe
     const sealed = row?.sealed_user_key;
     if (!sealed?.startsWith(`${VERSION}.`)) return null;
     try {
-        return decrypt(tokenKey(token), sealed.slice(VERSION.length + 1), deviceAad(deviceId));
+        return withKey(tokenKey(token), (k) => decrypt(k, sealed.slice(VERSION.length + 1), deviceAad(deviceId)));
     } catch {
         return null;
     }

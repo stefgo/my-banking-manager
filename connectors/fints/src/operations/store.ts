@@ -13,6 +13,8 @@ export interface Operation {
     kind: string;
     /** A payment: lost answers mean "outcome unknown". */
     payment: boolean;
+    /** The approval is for the payment itself, which the bank holds: nothing is sent after it (unlike one for the sign-in or a list). */
+    submitted: boolean;
     expiresAt: number;
     dialog: Dialog;
     /** The approval the bank asks for; null while a payment waits for the user's confirmation. */

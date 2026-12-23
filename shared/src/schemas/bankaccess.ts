@@ -172,7 +172,7 @@ export const OfferedAccount = z.object({
     owner: z.string(),
     currency: z.string(),
     kind: z.enum(["giro", "savings", "credit_card", "loan", "depot", "other"]),
-    /** Giro, savings, credit card and loan accounts can be taken over; depots not yet. */
+    /** Giro, savings, credit card and loan accounts in euro can be taken over; depots and other currencies not. */
     supported: z.boolean(),
     capabilities: ConnectorAccountCapabilities,
     /** Already in MBM (through another login or earlier): its id. */
@@ -301,8 +301,14 @@ export const SyncRun = z.object({
     ordersOnly: z.boolean(),
     /** Set when bookings arrived but the orders could not be fetched; the run still counts as done. */
     ordersMessage: z.string().nullable(),
-    /** PSD2: bookings left out because their currency differs from the account's. */
+    /** Bookings left out because they are not in euro. */
     foreignCurrency: z.number().int(),
+    /** Bookings the connector could not read; they are missing from the accounts. */
+    unreadable: z.number().int(),
+    /** Accounts of whose bookings only a part came; the next fetch starts at the same day again. */
+    incompleteAccounts: z.array(Id),
+    /** Accounts in another currency than euro, taken over by an earlier version; they are not fetched. */
+    foreignAccounts: z.array(Id),
     /** Accounts that had a balance of the bank before but got none from this run; their balance stays the older one. */
     noBalanceAccounts: z.array(Id),
     /** Error code ("pin_required", "pin_wrong", "consent_expired", "bank_error", …) and text, if the run failed. */

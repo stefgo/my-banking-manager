@@ -330,6 +330,9 @@ export type ConnectorOutcome<T = unknown> =
 
 export const AnyOutcomeData = z.unknown();
 
+/** `outcome`: a payment approved just before the cancellation, found by the last status query; without it, it ended unapproved. */
+export const CancelOperationResponse = z.object({ ok: z.literal(true), outcome: doneOutcome(AnyOutcomeData).optional() });
+
 // ---------- Requests and data ----------
 
 export const BankCheckRequest = z.object({ bank: ConnectorBank });
@@ -353,10 +356,19 @@ export const TransactionsRequest = ConnectorRequest.extend({
     from: IsoDate.optional(),
     to: IsoDate.optional(),
 });
-export const TransactionsData = z.object({ transactions: z.array(ConnectorTransaction) });
+/** What is missing from the bookings of an answer. Older connectors leave it out. */
+const TransactionLosses = {
+    /** Bookings the connector could not read. */
+    unreadable: z.number().int().min(0).default(0),
+    /** The bank did not send all, or a part could not be read as a whole: the time has to be fetched again. */
+    incomplete: z.boolean().default(false),
+};
+
+export const TransactionsData = z.object({ transactions: z.array(ConnectorTransaction), ...TransactionLosses });
 
 export const CardTransactionsData = z.object({
     transactions: z.array(ConnectorTransaction),
+    ...TransactionLosses,
     balance: ConnectorBalance.nullable(),
 });
 

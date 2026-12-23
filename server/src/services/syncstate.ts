@@ -27,6 +27,14 @@ export function markTransactionsFetched(db: Db, accountId: number, at: string): 
     ).run(accountId, at);
 }
 
+/**
+ * Only a part of the bookings since `from` came (undefined: as far as the bank allows): the next
+ * fetch reaches back there again, and the last successful one stays.
+ */
+export function markTransactionsIncomplete(db: Db, accountId: number, from: string | undefined): void {
+    db.prepare("INSERT INTO account_sync_state (account_id, refetch) VALUES (?, ?) ON CONFLICT (account_id) DO UPDATE SET refetch = excluded.refetch").run(accountId, from ?? "all");
+}
+
 /** Attached again, the account starts from its newest booking. */
 export function forgetTransactionsFetched(db: Db, accountId: number): void {
     db.prepare("UPDATE account_sync_state SET transactions_fetched_at = NULL WHERE account_id = ?").run(accountId);

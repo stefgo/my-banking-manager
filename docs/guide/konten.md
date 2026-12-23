@@ -19,7 +19,9 @@ Volkswagen Bank über [„VW Bank (nur Umsätze)“](#vw-bank-nur-umsätze).
    deutschen Banken. Dazu die **FinTS-Adresse**: Sie steht im Online-Banking deiner Bank, meist
    unter „Online-Banking-Software“ oder „HBCI/FinTS“, und beginnt mit `https://`.
 2. **Anmeldename und PIN** deines Online-Bankings. „PIN speichern“ kannst du abwählen; dann fragt
-   MBM bei jedem Abruf nach der PIN und speichert sie nirgends.
+   MBM bei jedem Abruf nach der PIN und speichert sie nirgends. Lehnt die Bank eine gespeicherte PIN
+   ab, sendet MBM sie nicht noch einmal, damit die Bank den Zugang nicht sperrt. Weiter geht es, sobald
+   du sie mit **PIN ändern** neu eingetragen hast.
 3. **TAN-Verfahren** wählen. Damit gibst du Abrufe und Überweisungen frei. MBM zeigt die Verfahren,
    die deine Bank dir anbietet, und empfiehlt eines mit Freigabe in der App.
    Manche Verfahren gehören zu einem bestimmten Gerät, etwa deinem Handy mit der App: Dann holt
@@ -28,7 +30,11 @@ Volkswagen Bank über [„VW Bank (nur Umsätze)“](#vw-bank-nur-umsätze).
 4. MBM holt die **Liste deiner Konten**. Du wählst, welche es übernimmt und in welche Gruppe.
 
 Danach stehen die Konten im Kontenbaum. Konten, die MBM noch nicht übernehmen kann (etwa ein
-Depot), stehen unter „Weitere Konten bei der Bank“.
+Depot oder ein Konto in einer anderen Währung), stehen unter „Weitere Konten bei der Bank“ als „Nicht
+unterstützt“.
+
+**Nur Euro:** MBM führt bei jedem Bankzugang nur Konten in Euro. Einzelne Umsätze in einer anderen Währung auf
+einem Euro-Konto lässt der Abruf aus und nennt ihre Anzahl.
 
 Unter **Einstellungen → Konten** steht jeder Bankzugang als Karte: deine Anmeldung mit Status und
 wann du zuletzt abgerufen hast, die Anmeldungen der anderen Benutzer und die Konten. Alles, was abruft,
@@ -154,8 +160,8 @@ widerrufen.
 - Als **Umsatzart** „Zahlung“, „Erstattung“, „Rückzahlung Später bezahlen“ oder „Auszahlung auf
   Bankkonto“. Wird eine Zahlung erstattet, meldet PayPal sie von da an als abgelehnt
   ([Abgelehnte Zahlung und Erstattung](umsaetze.md#abgelehnte-zahlung-und-erstattung)).
-- **Nur Euro.** Umsätze in einer anderen Währung übernimmt MBM nicht und sagt beim Abruf, wie viele
-  es waren.
+- **Nur Euro**, wie bei [jedem Bankzugang](#bankzugang-einrichten): Umsätze in einer anderen Währung
+  übernimmt MBM nicht und sagt beim Abruf, wie viele es waren.
 - **Nicht, woher das Geld kam.** PayPal meldet die Zahlung an den Händler, aber nicht die Abbuchung
   von deinem Girokonto oder deiner Karte. Die bucht MBM über Regeln, die du einrichtest (siehe
   unten). Ob eine Zahlung über „Später bezahlen“ lief, aus dem Guthaben kam oder erstattet wurde,
@@ -556,6 +562,18 @@ Das zeigt MBM dir:
 
 Der nächste Abruf mit Saldo gleicht alles aus, dann verschwindet der Hinweis. Liefert die Bank für ein
 Konto nie einen Saldo, ist der Kontostand die Summe der Umsätze, und es gibt keinen Hinweis.
+
+### Wenn etwas fehlt
+
+Kommt nicht alles an, sagt das Ergebnis des Abrufs, was fehlt:
+
+| Hinweis | Bedeutung |
+|---|---|
+| Umsätze **nicht lesbar** | MBM konnte einzelne Umsätze der Bank nicht lesen. Sie fehlen im Konto. |
+| Umsätze **unvollständig** | Für ein Konto kam nur ein Teil an. Vorgemerkte Umsätze bleiben stehen, und der nächste Abruf holt den Zeitraum noch einmal. |
+| Umsätze **in einer anderen Währung** | MBM führt nur Euro und hat sie nicht übernommen. |
+
+Eine unvollständige Liste von Daueraufträgen oder Terminüberweisungen ersetzt die gespeicherte nicht.
 
 ## Offline-Konten
 

@@ -11,7 +11,7 @@ import type { ConnectorVop } from "@mbm/shared";
 import type { BankMessage } from "../message/read.js";
 import type { Challenge, Dialog, DialogOptions, ScaResult } from "../dialog/dialog.js";
 import { openDialog } from "../dialog/session.js";
-import { FintsBankError, FintsOrderChangedError, FintsOutcomeUnknownError, FintsSetupError, errorKind } from "../dialog/errors.js";
+import { FintsBankError, FintsOrderChangedError, FintsOutcomeUnknownError, FintsSetupError, errorKind, isMixed, lostAnswer } from "../dialog/errors.js";
 import { FintsNotSupportedError } from "../jobs/jobs.js";
 import type { SegmentInput } from "../syntax/types.js";
 import type { Operation, OperationStore } from "./store.js";
@@ -54,7 +54,10 @@ function emit(run: Run, o: Outcome<unknown> | { error: unknown }): void {
 export class JobRunner {
     private readonly runs = new Map<string, Run>();
 
-    constructor(private readonly store: OperationStore) {}
+    constructor(
+        private readonly store: OperationStore,
+        private readonly sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+    ) {}
 
     async run<T>(o: DialogOptions, kind: string, job: Job<T>, scaFor = "HKIDN", opts: { payment?: boolean } = {}): Promise<Outcome<T>> {
         const run: Run = { waiter: null };
@@ -62,16 +65,16 @@ export class JobRunner {
         const payment = opts.payment === true;
 
         // Registers the operation and reports what it waits for: an approval, or (challenge null) a confirmation.
-        const pause = (dialog: Dialog, challenge: Challenge | null, vop: ConnectorVop | null): Promise<ScaResult | null> =>
+        const pause = (dialog: Dialog, challenge: Challenge | null, vop: ConnectorVop | null, submitted = false): Promise<ScaResult | null> =>
             new Promise<ScaResult | null>((resume, abort) => {
                 const nextPollAt = this.store.clock() + (challenge?.polling?.first ?? 0) * 1000;
-                const op = this.store.add({ kind, payment, dialog, challenge, vop, nextPollAt, resume, abort });
+                const op = this.store.add({ kind, payment, submitted, dialog, challenge, vop, nextPollAt, resume, abort });
                 this.runs.set(op.id, run);
                 emit(run, challenge ? { status: "approval", operationId: op.id, challenge, ...(vop ? { vop } : {}) } : { status: "confirm", operationId: op.id, vop: vop! });
             });
 
-        const untilDone = async (dialog: Dialog, r: ScaResult, vop: ConnectorVop | null = null): Promise<BankMessage> => {
-            while (r.kind === "challenge") r = (await pause(dialog, r.challenge, vop))!;
+        const untilDone = async (dialog: Dialog, r: ScaResult, vop: ConnectorVop | null = null, submitted = false): Promise<BankMessage> => {
+            while (r.kind === "challenge") r = (await pause(dialog, r.challenge, vop, submitted))!;
             return r.message;
         };
 
@@ -85,7 +88,7 @@ export class JobRunner {
                     exchange: (segments, x) => d.send(segments, x),
                     approve: (r, x = {}) => {
                         if (r.kind === "challenge" && x.followUp?.length) d.setFollowUp(x.followUp);
-                        return untilDone(d, r, x.vop ?? null);
+                        return untilDone(d, r, x.vop ?? null, payment);
                     },
                     confirm: async (vop) => void (await pause(d, null, vop)),
                 };
@@ -145,19 +148,39 @@ export class JobRunner {
 
     /**
      * Ends the operation. A request already with the bank (a TAN, a status query) is answered
-     * first: cancelling never cuts it off. False if the operation is unknown or finished meanwhile.
+     * first: cancelling never cuts it off. A payment the bank holds for an approval in the app is
+     * queried once more, because the user may have approved it since the last query: then its outcome
+     * comes back, and an error of the bank or a lost answer is thrown as for a status query. False if
+     * the operation is unknown or finished meanwhile.
      */
-    async cancel(id: string): Promise<boolean> {
+    async cancel(id: string): Promise<false | { outcome?: Outcome<unknown> }> {
         const op = this.store.get(id);
+        const run = this.runs.get(id);
         if (!op) return false;
         for (let lock = op.lock; ; lock = op.lock) {
             await lock;
             if (op.lock === lock) break;
         }
         if (!this.store.holds(op)) return false;
+        if (run && op.submitted && op.challenge?.decoupled) {
+            const step = op.lock.then(async (): Promise<Outcome<unknown> | undefined> => {
+                if (!this.store.holds(op)) return undefined;
+                // The bank sets the pause between two queries
+                const early = op.nextPollAt - this.store.clock();
+                if (early > 0) await this.sleep(early);
+                const r = await op.dialog.poll();
+                if (r.kind === "challenge") return { status: "approval", operationId: op.id, challenge: r.challenge };
+                return this.resume(id, run, () => op.resume(r));
+            });
+            const last = await this.settle(op, step);
+            if (!last) return false;
+            if (last.status === "done") return { outcome: last };
+            // Should the bank ask for a further approval, that one ends
+            id = last.operationId;
+        }
         this.runs.delete(id);
         await this.store.remove(id);
-        return true;
+        return {};
     }
 
     private resume(id: string, run: Run, go: () => void): Promise<Outcome<unknown>> {
@@ -180,6 +203,7 @@ export class JobRunner {
             await this.store.remove(op.id, e);
             // A payment is with the bank: whatever is not the bank's own answer leaves the outcome open.
             // Checks before anything was sent (an order listed first, then compared) stay what they are.
+            if (op.submitted && isMixed(e)) throw lostAnswer(e, "approval");
             const known = e instanceof FintsBankError || e instanceof FintsOutcomeUnknownError || e instanceof FintsOrderChangedError || e instanceof FintsNotSupportedError;
             throw op.payment && !known ? new FintsOutcomeUnknownError("approval", errorKind(e)) : e;
         } finally {

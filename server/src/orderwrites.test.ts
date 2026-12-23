@@ -226,6 +226,49 @@ describe("writing orders", () => {
         expect((await api<{ payees: unknown[] }>("GET", "/api/transfers/payees")).body.payees).toHaveLength(0);
     });
 
+    it("leaves a deletion open when the order may have been executed instead", async () => {
+        // Tomorrow, one banking day ahead; and a standing order whose last run was on 2 November
+        scheduled = [{ ...BILL, executionDate: "2026-11-18" }];
+        standing = [{ ...RENT, lastDate: "2026-11-30" }, NO_ID];
+        await setUpAccess();
+        const list = await fetchOrders();
+        const lost = { status: 502, json: { error: "outcome_unknown", message: "lost" } };
+        fc.on("deleteScheduledTransfer", () => {
+            scheduled = [];
+            return lost;
+        });
+        fc.on("deleteStandingOrder", () => {
+            standing = [NO_ID];
+            return lost;
+        });
+        for (const [kind, name] of [["scheduled", "Handwerker"], ["standing", "Hausverwaltung"]]) {
+            const { body } = await api<T>("POST", `/api/orders/${kind}/${list.find((o) => o.payeeName === name)!.id}/delete`, { requestId: randomUUID() });
+            const open = await waitFor(body.id, (x) => x.bankMessage?.startsWith("Der Auftrag ist nicht mehr im Bestand") === true);
+            expect(open).toMatchObject({ status: "unknown", bankMessage: "Der Auftrag ist nicht mehr im Bestand der Bank. Er wurde gelöscht oder schon ausgeführt. Bitte in den Umsätzen prüfen." });
+        }
+    });
+
+    it("counts a cancelled new order after all once the bank lists it with its own end-to-end ID", async () => {
+        const giro = await setUpAccess();
+        let sent: Record<string, unknown> = {};
+        fc.on("createScheduledTransfer", (b: { order: { endToEndId: string } }) => {
+            sent = order({ bankOrderId: "TU-9", payeeName: "Erika Mustermann", amount: 2500, remittance: "Beitrag", endToEndId: b.order.endToEndId, executionDate: "2026-11-27" });
+            return { status: "approval", operationId: OP, challenge: decoupled, vop: MATCH };
+        });
+        fc.on("operation", () => ({ status: "approval", operationId: OP, challenge: decoupled, vop: MATCH }));
+        fc.on("cancelOperation", () => ({ ok: true }));
+        const { body } = await api<T>("POST", "/api/transfers", { requestId: randomUUID(), accountId: giro, ...payment, execution: { kind: "date", date: "2026-11-27" } });
+        await waitFor(body.id, (x) => x.status === "awaiting_tan");
+        expect((await api<T>("POST", `/api/transfers/${body.id}/cancel`)).body.status).toBe("cancelled");
+        // The same order without the ID proves nothing
+        scheduled = [BILL, { ...sent, endToEndId: null }];
+        await fetchOrders();
+        expect((await transfer(body.id)).status).toBe("cancelled");
+        scheduled = [BILL, sent];
+        await api("POST", "/api/orders/fetch", {});
+        expect(await waitFor(body.id, (x) => x.status === "executed")).toMatchObject({ bankOrderId: "TU-9", bankMessage: "Der Bestand der Bank zeigt den Auftrag: Er wurde doch ausgeführt." });
+    });
+
     it("settles a new standing order whose answer was lost by its end-to-end ID in the bank's list", async () => {
         const giro = await setUpAccess();
         fc.on("createStandingOrder", (b: { order: { endToEndId: string } }) => {

@@ -99,7 +99,7 @@ describe("connector configuration", () => {
         const file = path.join(cwd, "eb.yaml");
         writeFileSync(file, "connectors:\n  fints:\n    socket: /run/mbm/fints.sock\n  enablebanking:\n    embedded: true\n");
         expect(loadConfig({ MBM_CONFIG: file, MBM_ENABLEBANKING_EMBEDDED: "0", MBM_FINTS_EMBEDDED: "0" }, cwd).connectors).toEqual({ fints: { socket: "/run/mbm/fints.sock" } });
-        expect(() => loadConfig({ MBM_ENABLEBANKING_EMBEDDED: "1", MBM_ENABLEBANKING_SOCKET: "/x.sock" }, cwd)).toThrow("Enable Banking connector is either embedded or on its socket");
+        expect(() => loadConfig({ MBM_ENABLEBANKING_EMBEDDED: "1", MBM_ENABLEBANKING_SOCKET: "/x.sock" }, cwd)).toThrow("Der Konnektor für Enable Banking ist entweder eingebaut oder am Socket");
     });
 
     it("takes the VW Bank connector from the environment, and lets it be switched off", () => {
@@ -108,11 +108,11 @@ describe("connector configuration", () => {
         const file = path.join(cwd, "vw.yaml");
         writeFileSync(file, "connectors:\n  vwbank:\n    embedded: true\n");
         expect(loadConfig({ MBM_CONFIG: file, MBM_VWBANK_EMBEDDED: "0" }, cwd).connectors).toEqual({});
-        expect(() => loadConfig({ MBM_VWBANK_EMBEDDED: "1", MBM_VWBANK_SOCKET: "/x.sock" }, cwd)).toThrow("VW Bank connector is either embedded or on its socket");
+        expect(() => loadConfig({ MBM_VWBANK_EMBEDDED: "1", MBM_VWBANK_SOCKET: "/x.sock" }, cwd)).toThrow("Der Konnektor für VW Bank ist entweder eingebaut oder am Socket");
     });
 
     it("refuses both at once", () => {
-        expect(() => loadConfig({ MBM_FINTS_EMBEDDED: "1", MBM_FINTS_SOCKET: "/run/mbm/fints.sock" }, cwd)).toThrow("both set");
+        expect(() => loadConfig({ MBM_FINTS_EMBEDDED: "1", MBM_FINTS_SOCKET: "/run/mbm/fints.sock" }, cwd)).toThrow("beide gesetzt");
         const file = path.join(cwd, "both.yaml");
         writeFileSync(file, "connectors:\n  fints:\n    socket: /run/mbm/fints.sock\n    embedded: true\n");
         expect(() => loadConfig({ MBM_CONFIG: file }, cwd)).toThrow();

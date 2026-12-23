@@ -47,6 +47,11 @@ danach ab, für den neuen Saldo und die Buchung. Das gilt nur für Bankzugänge,
 mitgehen; einen Zugang, den du [daraus herausgenommen](konten.md#bankzugang-einrichten) hast, etwa weil
 er bei jedem Abruf eine Freigabe verlangt, ruft MBM nicht von selbst ab.
 
+Solange die Überweisung auf deine Freigabe wartet, kannst du sie **abbrechen**. Bei einer Freigabe in der App
+fragt MBM die Bank dann ein letztes Mal, das kann einige Sekunden dauern. Hast du inzwischen freigegeben, steht
+die Überweisung als „Ausgeführt“ da, sonst als abgebrochen. Kommt auf diese Frage keine klare Antwort, ist der
+Ausgang unbekannt.
+
 Liegt die letzte Passworteingabe länger zurück (Standard 15 Minuten), fragt MBM vorher noch
 einmal dein Passwort oder deinen [Passkey](einstellungen.md#passkeys) ab. Die eigentliche Sicherung
 bleibt die Freigabe in der Banking-App.
@@ -65,6 +70,10 @@ mit **Überweisung** unter **An Konto**.
     Ist unklar, ob die Bank eine Überweisung ausgeführt hat (etwa weil die Verbindung abriss),
     zeigt MBM **„Ausgang unbekannt“** und sendet sie nicht noch einmal. Prüfe dann die Umsätze:
     Sobald ein Abruf die Buchung bringt, wird daraus „Ausgeführt“.
+
+**Die Buchung hat das letzte Wort.** Kommt zu einer abgebrochenen, abgelehnten oder nicht gesendeten
+Überweisung doch die Buchung, gilt sie als ausgeführt. Dasselbe gilt für einen neuen Auftrag, den die Bank in
+ihrer Liste führt. Verlauf und Aktivitätsprotokoll nennen die Berichtigung.
 
 ## Empfänger
 

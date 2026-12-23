@@ -14,7 +14,8 @@
     ```
 
 4. **Anmelden:** Nach dem Neustart ist MBM gesperrt; dein Passwort entsperrt es. Ändert eine
-   Version die Datenbank, passt der Server sie beim ersten Entsperren selbst an.
+   Version die Datenbank, passt der Server sie beim ersten Entsperren selbst an. Davor kopiert er sie,
+   siehe [Wenn ein Update scheitert](#wenn-ein-update-scheitert).
 5. **Offene Fenster:** Ein Browserfenster, das noch die alte Oberfläche zeigt, merkt das Update
    und blendet oben **Eine neue Version von MBM ist da.** ein. **Neu laden** holt die neue
    Oberfläche. Vor der Anmeldung lädt das Fenster von selbst neu, solange du nichts eingetippt hast.
@@ -22,6 +23,23 @@
 Mit `:latest` bekommst du immer die neueste Version. Eine feste Version wie `:1.2.0` in
 `MBM_IMAGE_SERVER_FULL` aktualisiert nur, wenn du die Nummer änderst. Die Images `:main` und
 `:dev` sind für Entwickler und enthalten keine FinTS-Produkt-ID.
+
+### Wenn ein Update scheitert
+
+Klappt die Anpassung der Datenbank nicht, sagt MBM das beim Entsperren, und das Log nennt den Grund. Nichts ist
+verloren: Die Kopie von vor dem Update liegt als `mbm.db.before-…` im Datenverzeichnis und bleibt dort, bis
+ein Update ganz durchgelaufen ist. Beim nächsten Entsperren versucht MBM es noch einmal. Wie du die Kopie
+zurückspielst, steht unter [Technische Details](operations.md#kopie-vor-dem-update).
+
+### Zurück zu einer älteren Version
+
+Eine ältere Version öffnet eine Datenbank nicht, die eine neuere schon angepasst hat. Sie meldet das und
+schreibt nichts hinein. Starte wieder die neuere, oder spiel die Kopie `mbm.db.before-…` oder eine Sicherung
+zurück.
+
+!!! warning "Version 0.13.0 und älter warnen nicht"
+    Sie öffnen auch eine neuere Datenbank und können sie beschädigen. Spiel vorher die Kopie oder eine
+    Sicherung zurück.
 
 ## Backup
 

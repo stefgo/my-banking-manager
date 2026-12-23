@@ -151,3 +151,78 @@ Nothing inside an HTML comment is published.
   fünf Minuten und für ein Gerät gilt. Ein Foto davon nützt danach niemandem. Der Web-Client zeigt die Restzeit und
   meldet, sobald das Gerät gekoppelt ist. Schon gekoppelte Geräte und vorhandene Token gelten weiter; ein Token zum
   Abschreiben erzeugt MBM nicht mehr (`POST /api/devices` entfällt).
+- **Überweisung nach Namensabweichung und Neustart:** Startete der Server neu, nachdem du „Trotzdem überweisen“ bestätigt
+  hattest, aber bevor die Bank geantwortet hatte, stand die Überweisung als abgebrochen da. Jetzt steht dort
+  „Ausgang unbekannt“, und MBM warnt vor dem erneuten Senden.
+- **Überweisung abbrechen:** Wartet eine Überweisung auf die Freigabe in der App der Bank, fragt MBM beim Abbrechen dort
+  noch einmal nach. Hast du inzwischen freigegeben, steht sie als ausgeführt da und nicht als abgebrochen. Das Abbrechen
+  kann dadurch einige Sekunden dauern.
+- **Die Buchung hat das letzte Wort:** Kommt zu einer abgebrochenen, abgelehnten oder nicht gesendeten Überweisung doch die
+  Buchung, gilt sie als ausgeführt. Dasselbe gilt für einen neuen Auftrag, den die Bank in ihrer Liste führt. Verlauf und
+  Aktivitätsprotokoll nennen die Berichtigung.
+- **Auftrag gelöscht oder schon ausgeführt?** Kam auf eine Löschung keine Antwort der Bank und fehlte der Auftrag danach,
+  meldete MBM ihn immer als gelöscht. Kann er schon ausgeführt sein, bleibt der Ausgang jetzt unbekannt, mit dem Hinweis,
+  in den Umsätzen nachzusehen.
+- **Widersprüchliche Antwort der Bank:** Nimmt die Bank einen Auftrag an und meldet zugleich an anderer Stelle einen Fehler,
+  gilt er nicht mehr als abgelehnt, sondern als „Ausgang unbekannt“.
+- **Benutzer entfernen:** Das geht erst, wenn keine Überweisung des Benutzers mehr läuft.
+- **Gelöschter Verlaufseintrag:** Kommt dieselbe Anfrage danach noch einmal an, etwa nach einer schlechten Verbindung,
+  überweist MBM nicht ein zweites Mal. Das gilt bis zum Neustart des Servers.
+- **Anfragen fremder Seiten:** Eine andere Seite unter derselben Domain konnte die Prüfung mit einer anders geschriebenen
+  Adresse umgehen, MBM etwa sperren oder mitlesen, was sich ändert. Jetzt gilt die Prüfung für jede Schreibweise.
+- **Abgelehnte PIN:** Hat die Bank eine gespeicherte PIN abgelehnt, sendet MBM sie nicht mehr bei jedem Abruf und jeder
+  Überweisung erneut. So sperrt die Bank den Zugang nicht nach einigen Versuchen. Weiter geht es, sobald du die PIN unter
+  **Bankzugänge** neu einträgst, bei der VW Bank Benutzername und Passwort.
+- **Passkeys nicht mehr blockierbar:** Wer ohne Anmeldung sehr viele Passkey-Anfragen stellte, konnte fünf Minuten lang alle
+  von der Anmeldung und vom Bestätigen aussperren. Jetzt gilt eine Grenze je Adresse, und angemeldete Sitzungen haben eigene Plätze.
+- **Einstellungen `0`, `no` und `off`:** `MBM_BANK_DIRECTORY_UPDATE=0` ließ den Abruf bei der Bundesbank an. Jetzt lesen alle
+  Ja/Nein-Variablen `1/true/yes/on` und `0/false/no/off` gleich.
+- **Gescheitertes Update:** Brach ein Update der Datenbank mittendrin ab, überschrieb der nächste Versuch die Kopie von vor dem
+  Update. Jetzt bleibt sie, bis das Update ganz durchgelaufen ist, und MBM sagt beim Entsperren, was los ist.
+- **Ältere Version von MBM:** Sie öffnet eine Datenbank nicht mehr, die eine neuere Version schon umgestellt hat, und schreibt
+  nichts hinein.
+- **Stromausfall:** Schlüsseldatei, Sicherungen und jede Änderung an der Datenbank liegen jetzt sicher auf der Platte, bevor es
+  weitergeht. Bisher konnte eine gerade gesendete Überweisung danach im Verlauf fehlen.
+- **Wertstellung am 30. Februar:** Banken nennen bei Zinsen manchmal Tage, die es nicht gibt. Eine solche Buchung ließ jeden
+  Abruf des Kontos scheitern. Jetzt zählt der letzte Tag des Monats.
+- **Nichts fehlt mehr ohne Hinweis:** Umsätze, die MBM nicht lesen konnte, fielen still weg. Jetzt nennt der Abruf ihre
+  Anzahl. Kommt von den Umsätzen eines Kontos nur ein Teil an, sagt MBM das, behält die vorgemerkten Umsätze und holt den
+  Zeitraum beim nächsten Abruf noch einmal. Eine unvollständige Liste von Daueraufträgen oder Terminüberweisungen ersetzt
+  die gespeicherte nicht mehr.
+- **Nur Euro:** Konten in anderer Währung ließen sich übernehmen, und 1.000 USD zählten als 1.000 €. Jetzt lehnt MBM solche
+  Konten ab. Umsätze in anderer Währung auf einem Euro-Konto lässt es bei jedem Bankzugang aus und nennt ihre Anzahl.
+- **„Heute“ nach Mitternacht:** Im Container rechnete MBM von 0 bis 1 Uhr, im Sommer bis 2 Uhr, noch mit dem Vortag. Die
+  Images laufen jetzt in deutscher Zeit.
+- **Viele Umsätze:** Mit sehr vielen Umsätzen, etwa 100.000, brauchten Konten, Saldoverlauf und Umsatzliste je rund eine
+  Sekunde und hielten so lange alles andere auf. Jetzt sind es weniger als 0,1 Sekunden. Der Server darf dafür mehr
+  Arbeitsspeicher nutzen: je nach Größe der Datenbank bis zu 128 MB statt 16 MB.
+- **Server kurz nicht erreichbar:** Eine Fehlerseite ersetzte die ganze App, und angefangene Eingaben waren weg, oder die
+  App zeigte ohne Hinweis alte Daten. Jetzt bleibt alles stehen, und ein Hinweis sagt, dass die Verbindung fehlt. Bei der
+  Rückkehr zum Fenster und mit **Erneut versuchen** verbindet sich die App sofort neu.
+- **Vorleseprogramme:** Die Symbole in der Seitenleiste gelten nicht mehr als Tasten ohne Namen. Die Pfeile zum Auf- und
+  Zuklappen nennen ihren Eintrag.
+- **Schlüssel im Arbeitsspeicher:** Nach dem Sperren und nach jeder Anmeldung blieben einzelne Schlüssel im Speicher liegen.
+  Jetzt überschreibt MBM sie alle, sobald es sie nicht mehr braucht.
+- **Antworten der Banken:** Eine fehlerhafte oder bösartige Adresse konnte endlos Daten schicken und den Server zum Absturz
+  bringen. MBM bricht jetzt bei 20 MB ab. Reißt die Verbindung mitten in der Antwort ab, sagt der Abruf das, statt einen
+  internen Fehler zu melden.
+- **FinTS-Adressen im eigenen Netz:** Über die FinTS-Adresse eines Bankzugangs ließ sich prüfen, welche Geräte in deinem Netz
+  antworten. MBM spricht jetzt nur noch mit Banken im Internet.
+- **iPhone-App:** Sperrt sich die Sitzung oder der Server, behält die App keine Bankdaten mehr im Speicher.
+
+### Upgrade
+
+- **MBM prüft die Konfiguration beim Start strenger:** Steht in deiner `config.yaml` ein unbekannter oder vertippter Schlüssel,
+  startet MBM nicht und nennt ihn im Log. Bisher blieb zum Beispiel `passwordNetwork` statt `passwordNetworks` ohne Wirkung und
+  ohne Hinweis. Ebenso bricht der Start ab bei Listen ohne Eintrag (`MBM_PASSWORD_NETWORKS=","`), bei Ja/Nein-Variablen mit
+  anderen Werten und bei `MBM_TRUST_PROXY=1`; dort gehört die Adresse des Proxys hin. Vor unbekannten `MBM_…`-Variablen warnt
+  das Log nur.
+- **Zurück zu einer älteren Version:** Die neue Sperre für neuere Datenbanken wirkt erst ab dieser Version. Gehst du auf 0.13.0
+  oder älter zurück, warnt noch nichts: Spiel dafür vorher die Kopie `mbm.db.before-…` oder eine Sicherung zurück.
+- **Konten in anderer Währung:** Hast du schon ein solches Konto in MBM, wird es nicht mehr abgerufen; der Abruf nennt es.
+  Gelöscht wird nichts, der bisherige Saldo zählt aber weiter mit, als wäre er in Euro. Löse das Konto vom Bankzugang und
+  lösche es, oder löse es auf.
+- **Zeitzone der Images:** Sie ist jetzt `Europe/Berlin` statt UTC. Eine andere setzt du mit `TZ` in Compose, bei getrennten
+  Containern in jedem.
+- **FinTS-Adresse im eigenen Netz:** Nutzt du einen Bankzugang mit einer privaten Adresse, etwa für einen Banksimulator, setz
+  `MBM_FINTS_PRIVATE_ADDRESSES=1` beim Container mit dem FinTS-Konnektor. Echte Banken sind nicht betroffen.

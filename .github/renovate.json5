@@ -9,6 +9,11 @@
     extends: ["github>stefgo/renovate-config:react", "helpers:pinGitHubActionDigests"],
     packageRules: [
         {
+            description: "A hijacked release of an action is usually found within hours: three days of waiting keep it out, as the preset does for npm. Security updates do not wait.",
+            matchManagers: ["github-actions"],
+            minimumReleaseAge: "3 days",
+        },
+        {
             description: "The own reusable workflows stay on their tag: the same owner, and v1 is the line they are kept on.",
             matchManagers: ["github-actions"],
             matchPackageNames: ["stefgo/**"],

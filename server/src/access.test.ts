@@ -286,6 +286,19 @@ describe("a second factor being set up", () => {
         expect(await confirm(setup)).toEqual(over);
     });
 
+    it("stays with its user while a transfer of the user runs, also one started during the confirmation", async () => {
+        const { api, secret, id } = await begun();
+        const active = vi.spyOn(t.ctx.transfers, "active");
+        const remove = () => api<{ error: string }>("DELETE", `/api/users/${id}`, { code: confirmCode(t, secret) });
+        active.mockReturnValue(true);
+        expect(await remove()).toMatchObject({ status: 409, body: { error: "transfer_running" } });
+        expect(active).toHaveBeenCalledWith(id);
+        active.mockReset().mockReturnValueOnce(false).mockReturnValueOnce(true);
+        expect(await remove()).toMatchObject({ status: 409, body: { error: "transfer_running" } });
+        active.mockRestore();
+        expect((await remove()).status).toBe(200);
+    });
+
     it("ends with the recovery key, which starts one of its own", async () => {
         const { recoveryKey, setup } = await begun();
         const { totp } = (await post("/api/recover", { name: "Ben", password: NEXT, recoveryKey, resetTotp: true })).json() as { totp: Setup };

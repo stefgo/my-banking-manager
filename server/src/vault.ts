@@ -9,7 +9,7 @@ import type { Config } from "./config.js";
 import { KeyStore, NameTakenError, STRONG_KDF, WrongSecretError, type KdfParams, type PasskeyInfo, type UserRef } from "./crypto/keystore.js";
 import { FieldCipher } from "./crypto/secrets.js";
 import { createBackup, type BackupInfo } from "./db/backup.js";
-import { migrate, openDatabase, type Db } from "./db/database.js";
+import { migrate, NewerDatabaseError, openDatabase, UpdateFailedError, type Db } from "./db/database.js";
 import { seedDefaults, type SeedOptions } from "./db/seed.js";
 import { conflict, AppError } from "./errors.js";
 
@@ -139,14 +139,29 @@ export class Vault {
         }
     }
 
+    /** Takes the data key over: wiped if the database does not open, otherwise with `discard`. */
     private async open(dataKey: Buffer): Promise<Opened> {
+        try {
+            return await this.openWith(dataKey);
+        } catch (err) {
+            dataKey.fill(0);
+            throw err;
+        }
+    }
+
+    private async openWith(dataKey: Buffer): Promise<Opened> {
         const db = openDatabase(this.dbFile, dataKey);
         try {
-            const { applied, backup } = await migrate(db);
-            if (backup) this.log.info({ backup: path.basename(backup), migrations: applied.length }, "database copied before migrations");
+            const { applied } = await migrate(db, undefined, (copy, file) => {
+                const backup = file && path.basename(file);
+                if (copy === "made") this.log.info({ backup }, "database copied before migrations");
+                else if (copy === "kept") this.log.warn({ backup }, "the last update broke off: trying again, the copy from before it stays");
+                else this.log.warn({ backup }, "the last update broke off and its copy is gone: copied the database as it is now");
+            });
+            if (applied.length) this.log.info({ migrations: applied.length }, "database updated");
         } catch (err) {
             db.close();
-            throw err;
+            throw this.openingError(err);
         }
         for (const listener of this.openListeners) {
             try {
@@ -158,9 +173,26 @@ export class Vault {
         return { db, cipher: new FieldCipher(dataKey), dataKey };
     }
 
+    /** What the user reads when the database cannot be brought to this version; the log says why. */
+    private openingError(err: unknown): unknown {
+        if (err instanceof NewerDatabaseError) {
+            this.log.error({ migrations: err.unknown }, "the database is from a newer version of MBM");
+            return new AppError("conflict", "database_newer", "Diese Datenbank wurde mit einer neueren Version von MBM geöffnet. Bitte wieder die neuere Version starten oder eine Sicherung zurückspielen.");
+        }
+        if (err instanceof UpdateFailedError) {
+            this.log.error({ err: err.cause, backup: err.backup && path.basename(err.backup) }, "database update failed");
+            const text = err.backup
+                ? "MBM konnte die Datenbank nicht auf diese Version umstellen. Die Kopie von vor dem Update liegt im Datenverzeichnis."
+                : "MBM konnte vor dem Update keine Kopie der Datenbank anlegen und hat nichts geändert. Ist genug Speicherplatz frei?";
+            return new AppError("unavailable", "update_failed", `${text} Einzelheiten stehen im Log des Servers.`);
+        }
+        return err;
+    }
+
     private static discard(o: Opened): void {
         o.db.close();
         o.dataKey.fill(0);
+        o.cipher.wipe();
     }
 
     /**

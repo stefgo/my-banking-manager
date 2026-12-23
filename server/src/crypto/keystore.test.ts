@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -23,6 +23,14 @@ describe("key store", () => {
         expect(await ks.unlockWithPassword({ name: "BEN" }, "bens passwort")).toEqual({ dataKey, userId: 2 });
         expect((await ks.unlockWithPassword({ userId: 2 }, "bens passwort")).dataKey).toEqual(dataKey);
         expect(await ks.unlockWithRecoveryKey(recoveryKey.toLowerCase().replaceAll("-", " "))).toEqual(dataKey);
+    });
+
+    it("leaves no former content behind, which an old password or a removed user could still open", async () => {
+        const { dataKey } = await ks.create({ userId: 1, name: "Anna", password: "annas passwort" });
+        await ks.setUser(dataKey, 2, "Ben", "bens passwort");
+        await ks.setUser(dataKey, 1, "Anna", "neues passwort");
+        ks.removeUser(2);
+        expect(readdirSync(dir)).toEqual(["keystore.json"]);
     });
 
     it("refuses a wrong password, another user's password and an unknown name", async () => {

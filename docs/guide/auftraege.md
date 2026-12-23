@@ -93,7 +93,9 @@ Dauerauftrags“.
 !!! warning "Ausgang unbekannt"
     Reißt die Verbindung ab, nachdem der Auftrag an die Bank ging, zeigt MBM **„Ausgang
     unbekannt“** und sendet nichts noch einmal. Der neue Abruf klärt es meist: Steht der neue
-    Auftrag in der Liste der Bank (oder fehlt der gelöschte), wird daraus „Ausgeführt“. Sonst sieh
+    Auftrag in der Liste der Bank (oder fehlt der gelöschte), wird daraus „Ausgeführt“. Kann ein gelöschter
+    Auftrag inzwischen schon ausgeführt sein, bleibt der Ausgang unbekannt: Dann zeigen die Umsätze, ob die
+    Zahlung noch hinausging. Sonst sieh
     bitte im Online-Banking nach, bevor du ihn noch einmal anlegst.
 
 Hat jemand den Auftrag inzwischen anders geändert, etwa im Online-Banking, sendet MBM nichts und

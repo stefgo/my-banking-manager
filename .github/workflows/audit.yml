@@ -1,0 +1,30 @@
+name: Audit Dependencies
+
+# Known vulnerabilities in every package of the lock file, also those that only another package
+# brings in: Renovate reports the ones a package.json names, Trivy (build.yml) what an image holds.
+# On its own and once a week, so that a new report never holds up a build or a release. A failing
+# scheduled run is what GitHub sends a mail about.
+on:
+    schedule:
+        - cron: "0 5 * * 1" # Mondays at 05:00
+    workflow_dispatch:
+
+jobs:
+    audit:
+        name: npm audit
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+
+            - name: Set up Node
+              uses: actions/setup-node@v7
+              with:
+                  node-version-file: .nvmrc
+
+            # Reads the lock file only: nothing is installed, no script of a package runs
+            - name: Audit
+              run: npm audit --package-lock-only --audit-level=high

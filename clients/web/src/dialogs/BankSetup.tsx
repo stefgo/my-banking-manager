@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Folder, Landmark, Search } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { groupCardNumber, groupIban, routes, type BankConnection } from "@mbm/shared";
+import { groupCardNumber, groupIban, isEuro, routes, type BankConnection } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { refreshBank, useConnections } from "../lib/bank";
 import { useBankOperation } from "../lib/bankOperation";
@@ -21,7 +21,7 @@ type Step = "bank" | "login" | "method" | "accounts" | "done";
 type Method = { id: string; name: string; decoupled: boolean; needsMedium: boolean };
 const KIND_NAME: Record<string, string> = { loan: "Darlehen", depot: "Depot", other: "Sonstiges Konto" };
 
-type Offered = { externalId: string; name: string; iban: string | null; cardNumber: string | null; owner: string; kind: string; supported: boolean; accountId: number | null; ignored: boolean };
+type Offered = { externalId: string; name: string; iban: string | null; cardNumber: string | null; owner: string; currency: string; kind: string; supported: boolean; accountId: number | null; ignored: boolean };
 
 /**
  * Sets up a bank access: find the bank, FinTS address, login name and PIN, TAN method, take
@@ -310,7 +310,7 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
                                         <input type="checkbox" disabled={!a.supported} checked={picked.has(a.externalId)} onChange={(e) => setPicked((p) => { const n = new Set(p); if (e.target.checked) n.add(a.externalId); else n.delete(a.externalId); return n; })} />
                                         <span>
                                             <b>{a.name}</b>
-                                            <small>{[(a.kind === "credit_card" && a.cardNumber ? groupCardNumber(a.cardNumber) : a.iban && groupIban(a.iban)) || a.externalId, a.owner, a.accountId ? "schon in MBM – wird verknüpft" : a.supported && a.ignored ? "bisher nicht übernommen" : null, a.supported ? null : `${KIND_NAME[a.kind] ?? "Kontoart"}: kann MBM noch nicht übernehmen`].filter(Boolean).join(" · ")}</small>
+                                            <small>{[(a.kind === "credit_card" && a.cardNumber ? groupCardNumber(a.cardNumber) : a.iban && groupIban(a.iban)) || a.externalId, a.owner, a.accountId ? "schon in MBM – wird verknüpft" : a.supported && a.ignored ? "bisher nicht übernommen" : null, a.supported ? null : !isEuro(a.currency) ? `${a.currency}: MBM führt nur Konten in Euro` : `${KIND_NAME[a.kind] ?? "Kontoart"}: kann MBM noch nicht übernehmen`].filter(Boolean).join(" · ")}</small>
                                         </span>
                                     </label>
                                 ))}

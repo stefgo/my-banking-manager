@@ -5,8 +5,9 @@
 // A passkey is one more slot: the WebAuthn PRF extension gives 32 random
 // bytes only that passkey can produce, and a key derived from them (HKDF) wraps the data key.
 
-import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, scrypt as scryptCb, type ScryptOptions } from "node:crypto";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, scrypt as scryptCb, type DecipherGCM, type ScryptOptions } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { writeDurably } from "../durable.js";
 
 interface Wrapped {
     salt: string;
@@ -109,12 +110,31 @@ function seal(kek: Buffer, plain: Buffer, aad: string): Pick<Wrapped, "iv" | "ta
     return { iv: iv.toString("base64"), tag: cipher.getAuthTag().toString("base64"), data: data.toString("base64") };
 }
 
+/** The plain bytes of a cipher; the piece they are put together from is overwritten. */
+export function decrypted(decipher: DecipherGCM, data: Buffer): Buffer {
+    const first = decipher.update(data);
+    try {
+        return Buffer.concat([first, decipher.final()]);
+    } finally {
+        first.fill(0);
+    }
+}
+
+/** Runs `fn` with a derived key and overwrites the key right after. */
+export function withKey<T>(key: Buffer, fn: (key: Buffer) => T): T {
+    try {
+        return fn(key);
+    } finally {
+        key.fill(0);
+    }
+}
+
 function open(kek: Buffer, w: Pick<Wrapped, "iv" | "tag" | "data">, aad: string): Buffer {
     const decipher = createDecipheriv("aes-256-gcm", kek, Buffer.from(w.iv, "base64"));
     decipher.setAAD(Buffer.from(aad));
     decipher.setAuthTag(Buffer.from(w.tag, "base64"));
     try {
-        return Buffer.concat([decipher.update(Buffer.from(w.data, "base64")), decipher.final()]);
+        return decrypted(decipher, Buffer.from(w.data, "base64"));
     } catch {
         throw new WrongSecretError();
     }
@@ -123,11 +143,11 @@ function open(kek: Buffer, w: Pick<Wrapped, "iv" | "tag" | "data">, aad: string)
 async function wrap(dataKey: Buffer, secret: string, kdf: KdfParams, aad: string): Promise<Wrapped> {
     const salt = randomBytes(16);
     const kek = await scrypt(secret, salt, kdf);
-    return { salt: salt.toString("base64"), ...seal(kek, dataKey, aad) };
+    return { salt: salt.toString("base64"), ...withKey(kek, (k) => seal(k, dataKey, aad)) };
 }
 
 async function unwrap(w: Wrapped, secret: string, kdf: KdfParams, aad: string): Promise<Buffer> {
-    return open(await scrypt(secret, Buffer.from(w.salt, "base64"), kdf), w, aad);
+    return withKey(await scrypt(secret, Buffer.from(w.salt, "base64"), kdf), (k) => open(k, w, aad));
 }
 
 /** Names compare like in the database (NOCASE folds ASCII letters only). */
@@ -168,10 +188,12 @@ export class KeyStore {
         if (this.exists()) this.read();
     }
 
+    /**
+     * Survives a power failure: without this file nothing opens the database. The former content is not
+     * kept: it would let a changed password, a removed user or a lost passkey open it for good.
+     */
     private write(content: KeyStoreFile): void {
-        const tmp = `${this.file}.tmp`;
-        writeFileSync(tmp, JSON.stringify(content, null, 2), { mode: 0o600 });
-        renameSync(tmp, this.file);
+        writeDurably(this.file, JSON.stringify(content, null, 2));
     }
 
     /** Creates the data key with the first user's slot. The recovery key is shown once. */
@@ -180,14 +202,19 @@ export class KeyStore {
         const dataKey = randomBytes(32);
         const recoveryKey = newRecoveryKey();
         const nameSalt = randomBytes(32).toString("base64");
-        this.write({
-            version: 2,
-            kdf: { name: "scrypt", ...this.kdf },
-            nameSalt,
-            users: [{ userId: first.userId, nameHash: hashName(nameSalt, first.name), ...(await wrap(dataKey, first.password, this.kdf, userAad(first.userId))) }],
-            recovery: await wrap(dataKey, normalizeRecoveryKey(recoveryKey), this.kdf, RECOVERY_AAD),
-            createdAt: new Date().toISOString(),
-        });
+        try {
+            this.write({
+                version: 2,
+                kdf: { name: "scrypt", ...this.kdf },
+                nameSalt,
+                users: [{ userId: first.userId, nameHash: hashName(nameSalt, first.name), ...(await wrap(dataKey, first.password, this.kdf, userAad(first.userId))) }],
+                recovery: await wrap(dataKey, normalizeRecoveryKey(recoveryKey), this.kdf, RECOVERY_AAD),
+                createdAt: new Date().toISOString(),
+            });
+        } catch (err) {
+            dataKey.fill(0);
+            throw err;
+        }
         return { dataKey, recoveryKey };
     }
 
@@ -269,7 +296,7 @@ export class KeyStore {
     addPasskey(dataKey: Buffer, info: PasskeyInfo, prf: Buffer): void {
         const ks = this.read();
         if (!ks.prfSalt) throw new Error("no PRF input yet");
-        const slot: PasskeySlot = { ...info, ...seal(passkeyKek(prf, info.credentialId), dataKey, passkeyInfo(info.credentialId)) };
+        const slot: PasskeySlot = { ...info, ...withKey(passkeyKek(prf, info.credentialId), (k) => seal(k, dataKey, passkeyInfo(info.credentialId))) };
         this.write({ ...ks, passkeys: [...(ks.passkeys ?? []).filter((p) => p.credentialId !== info.credentialId), slot] });
     }
 
@@ -277,7 +304,7 @@ export class KeyStore {
     unlockWithPasskey(credentialId: string, prf: Buffer): { dataKey: Buffer; userId: number } {
         const slot = (this.read().passkeys ?? []).find((p) => p.credentialId === credentialId);
         if (!slot) throw new WrongSecretError();
-        return { dataKey: open(passkeyKek(prf, credentialId), slot, passkeyInfo(credentialId)), userId: slot.userId };
+        return { dataKey: withKey(passkeyKek(prf, credentialId), (k) => open(k, slot, passkeyInfo(credentialId))), userId: slot.userId };
     }
 
     removePasskeys(credentialIds: readonly string[]): void {

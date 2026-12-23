@@ -242,6 +242,8 @@ function fromBank(e: VwBankError): [number, ConnectorError] {
             return [502, { error: "unreachable", message: "Die VW Bank ist nicht erreichbar." }];
         case "timeout":
             return [504, { error: "timeout", message: "Die VW Bank hat nicht rechtzeitig geantwortet." }];
+        case "too_large":
+            return [502, { error: "bank_answer_invalid", message: "Die Antwort der VW Bank ist zu groß." }];
         case "bank_error":
             return [502, { error: "bank_error", message: "Die VW Bank hat einen Fehler gemeldet." }];
     }

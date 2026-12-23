@@ -54,7 +54,7 @@ type Handler<K extends keyof ConnectorRoutes> = (req: { body: Body<K>; params: P
 export function buildApi(o: ApiOptions): { app: FastifyInstance; store: OperationStore } {
     const app = Fastify({ logger: false, bodyLimit: 4 * 1024 * 1024 });
     const store = o.store ?? new OperationStore();
-    const runner = new JobRunner(store);
+    const runner = new JobRunner(store, o.payments?.sleep);
     const transport = o.transport ?? ((url: string) => httpTransport(url));
     const log = o.log ?? ((line: string) => console.error(line));
 
@@ -152,7 +152,7 @@ export function buildApi(o: ApiOptions): { app: FastifyInstance; store: Operatio
     route("transactions", async ({ body }) => {
         const d = dialogOptions(body);
         requireMethod(d);
-        return runner.run(d, "transactions", async (send) => ({ transactions: await fetchTransactions(send, d.state, body.bank.blz, body.account, body.from, body.to) }));
+        return runner.run(d, "transactions", async (send) => fetchTransactions(send, d.state, body.bank.blz, body.account, body.from, body.to));
     });
 
     route("cardTransactions", async ({ body }) => {
@@ -203,8 +203,9 @@ export function buildApi(o: ApiOptions): { app: FastifyInstance; store: Operatio
     route("operationTan", async ({ params, body }) => (await runner.advance(params.id, body.tan)) ?? Promise.reject(unknownOperation()));
     route("confirmOperation", async ({ params }) => (await runner.confirm(params.id)) ?? Promise.reject(unknownOperation()));
     route("cancelOperation", async ({ params }) => {
-        if (!(await runner.cancel(params.id))) throw unknownOperation();
-        return { ok: true };
+        const cancelled = await runner.cancel(params.id);
+        if (!cancelled) throw unknownOperation();
+        return { ok: true, ...cancelled };
     });
 
     app.addHook("onClose", async () => store.close());
@@ -263,7 +264,10 @@ function sendError(reply: FastifyReply, e: unknown, log: (line: string) => void)
     else if (e instanceof FintsTransportError) {
         if (e.kind === "timeout") [status, body] = [504, { error: "timeout", message: "Die Bank hat nicht rechtzeitig geantwortet." }];
         else if (e.kind === "network") [status, body] = [502, { error: "unreachable", message: "Die Bank ist nicht erreichbar." }];
-        else [status, body] = [502, { error: "bank_answer_invalid", message: e.message }];
+        else if (e.kind === "too_large") [status, body] = [502, { error: "bank_answer_invalid", message: "Die Antwort der Bank ist zu groß." }];
+        else if (e.kind === "local_address") {
+            [status, body] = [422, { error: "not_supported", message: "Die FinTS-Adresse liegt in einem privaten Netz. MBM spricht nur mit Banken im Internet, außer der Betreiber erlaubt es mit MBM_FINTS_PRIVATE_ADDRESSES=1." }];
+        } else [status, body] = [502, { error: "bank_answer_invalid", message: e.message }];
     } else if (e instanceof FintsSyntaxError) [status, body] = [502, { error: "bank_answer_invalid", message: "Die Antwort der Bank ist nicht lesbar." }];
     else log(internalLine(e));
     return reply.status(status).send(body);
