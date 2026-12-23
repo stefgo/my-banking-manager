@@ -366,6 +366,14 @@ export function balanceAt(db: Db, accountId: number, date: string): number {
     return row.balance - after;
 }
 
+/** Balance and closing day of accounts, for figures that need nothing else of them (`getAccount` also reconciles). */
+export const balancesOf = (db: Db, ids: number[]): { id: number; closedOn: string | null; balance: number }[] =>
+    ids.length
+        ? (db
+              .prepare(`SELECT a.id, a.closed_on AS closedOn, b.balance FROM accounts a JOIN account_balances b ON b.account_id = a.id WHERE a.id IN (${ids.map(() => "?").join(",")})`)
+              .all(...ids) as { id: number; closedOn: string | null; balance: number }[])
+        : [];
+
 /** Whether an account has a balance of the bank: a bank account the bank sent a balance for. */
 export function hasBankBalance(db: Db, accountId: number): boolean {
     return (db.prepare("SELECT has_bank_balance AS b FROM account_balances WHERE account_id = ?").get(accountId) as { b: number } | undefined)?.b === 1;

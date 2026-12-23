@@ -193,6 +193,9 @@ Nothing inside an HTML comment is published.
   Konten ab. Umsätze in anderer Währung auf einem Euro-Konto lässt es bei jedem Bankzugang aus und nennt ihre Anzahl.
 - **„Heute“ nach Mitternacht:** Im Container rechnete MBM von 0 bis 1 Uhr, im Sommer bis 2 Uhr, noch mit dem Vortag. Die
   Images laufen jetzt in deutscher Zeit.
+- **Viele Umsätze:** Mit sehr vielen Umsätzen, etwa 100.000, brauchten Konten, Saldoverlauf und Umsatzliste je rund eine
+  Sekunde und hielten so lange alles andere auf. Jetzt sind es weniger als 0,1 Sekunden. Der Server darf dafür mehr
+  Arbeitsspeicher nutzen: je nach Größe der Datenbank bis zu 128 MB statt 16 MB.
 
 ### Upgrade
 

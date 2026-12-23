@@ -8,6 +8,13 @@ import { applyMigration, migrations as allMigrations, type Migration } from "./m
 export type Db = Database.Database;
 
 /**
+ * Upper bound of the decrypted pages SQLite keeps in memory, in KiB. Beyond the default (16 MB) every heavy query
+ * would decrypt most of the file anew. It fills with what is read, so a small database never gets near it, and
+ * goes with the connection when the server locks.
+ */
+const CACHE_KIB = 128 * 1024;
+
+/**
  * Opens (or creates) the database, encrypted as a whole with the data key: SQLCipher-compatible
  * AES-256 with HMAC, WAL and journal included. A wrong key fails on the first read.
  */
@@ -23,6 +30,7 @@ export function openDatabase(file: string, dataKey: Buffer): Db {
         db.pragma("synchronous = FULL");
         db.pragma("foreign_keys = ON");
         db.pragma("busy_timeout = 5000");
+        db.pragma(`cache_size = -${CACHE_KIB}`);
         db.pragma("secure_delete = ON");
         return db;
     } catch (err) {
@@ -44,6 +52,7 @@ export function openDatabaseReadOnly(file: string, dataKey: Buffer): Db {
         db.prepare("SELECT count(*) FROM sqlite_master").get();
         db.pragma("query_only = ON");
         db.pragma("busy_timeout = 5000");
+        db.pragma(`cache_size = -${CACHE_KIB}`);
         return db;
     } catch (err) {
         db.close();

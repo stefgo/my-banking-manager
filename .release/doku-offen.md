@@ -22,3 +22,5 @@ whether fixtures.ts or the diagrams need it. Example:
 - Abruf: Hinweise auf nicht lesbare Umsätze, unvollständige Antworten und Konten in Fremdwährung; „Nur Euro“ gilt für alle Zugänge, Konten in anderer Währung stehen als „Nicht unterstützt“ in der Liste (guide/konten.md, Anleitung Bankzugänge; kein Bild)
 - Zeitzone der Images Europe/Berlin, änderbar mit TZ (operations.md; kein Bild)
 - Konnektoren: Felder unreadable und incomplete, 500 Seiten bei FinTS, Tage außerhalb des Kalenders (development.md; kein Bild)
+- Speicherbedarf: Zwischenspeicher der Datenbank bis 128 MB, wächst mit den gelesenen Daten (operations.md; kein Bild)
+- cache_size, Umsatzliste ohne Suchtext zählt und summiert in SQL (development.md; kein Bild)
