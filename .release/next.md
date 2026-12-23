@@ -175,3 +175,13 @@ Nothing inside an HTML comment is published.
   **Bankzugänge** neu einträgst, bei der VW Bank Benutzername und Passwort.
 - **Passkeys nicht mehr blockierbar:** Wer ohne Anmeldung sehr viele Passkey-Anfragen stellte, konnte fünf Minuten lang alle
   von der Anmeldung und vom Bestätigen aussperren. Jetzt gilt eine Grenze je Adresse, und angemeldete Sitzungen haben eigene Plätze.
+- **Einstellungen `0`, `no` und `off`:** `MBM_BANK_DIRECTORY_UPDATE=0` ließ den Abruf bei der Bundesbank an. Jetzt lesen alle
+  Ja/Nein-Variablen `1/true/yes/on` und `0/false/no/off` gleich.
+
+### Hinweis zum Update
+
+- **MBM prüft die Konfiguration beim Start strenger:** Steht in deiner `config.yaml` ein unbekannter oder vertippter Schlüssel,
+  startet MBM nicht und nennt ihn im Log. Bisher blieb zum Beispiel `passwordNetwork` statt `passwordNetworks` ohne Wirkung und
+  ohne Hinweis. Ebenso bricht der Start ab bei Listen ohne Eintrag (`MBM_PASSWORD_NETWORKS=","`), bei Ja/Nein-Variablen mit
+  anderen Werten und bei `MBM_TRUST_PROXY=1`; dort gehört die Adresse des Proxys hin. Vor unbekannten `MBM_…`-Variablen warnt
+  das Log nur.
