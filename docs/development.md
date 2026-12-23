@@ -336,8 +336,8 @@ eine neue Route und alle Regeln der Schichten stehen in der
 [README](https://github.com/stefgo/my-banking-manager/blob/main/clients/apple/README.md#neue-route-in-der-app).
 
 - **Anmeldung:** Die App schickt ein Geräte-Token als `Authorization: Bearer`, ohne `Origin`. Gekoppelt
-  wird über `mbm://pair?server=…&token=…` (`shared/src/pairing.ts`), das der Web-Client als QR-Code
-  zeigt, oder mit `login` und `client: "ios"`.
+  wird über `mbm://pair?server=…&code=…` (`shared/src/pairing.ts`), das der Web-Client als QR-Code
+  zeigt: `startPairing` erzeugt den Code, `pair` tauscht ihn gegen das Token. Ohne QR-Code geht es mit `login` und `client: "ios"`.
 - **Speicher:** Nur Server, Token und Benutzername im Schlüsselbund (`.userPresence`, nur dieses
   Gerät). `URLSession` ohne Cache und Cookies; Bankdaten nur im Arbeitsspeicher.
 - **Sperren:** `423 session_locked`, `423 locked` und `401 signed_out` führen zu eigenen Bildschirmen.

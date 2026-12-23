@@ -52,7 +52,7 @@ Drei Werte in `config.yaml` (oder als Umgebungsvariable), alle in Minuten, `0` s
 
 | Wert | Standard | Wirkung |
 |---|---|---|
-| `sessionIdleMinutes` (`MBM_SESSION_IDLE_MINUTES`) | 10 | Eine Sitzung ohne Eingabe sperrt sich, im Browser wie mit einem Geräte-Token (iOS-App). Weiter geht es mit dem Passwort; nach fünf Fehlversuchen am offenen Server wird sie abgemeldet. |
+| `sessionIdleMinutes` (`MBM_SESSION_IDLE_MINUTES`) | 10 | Eine Sitzung ohne Eingabe sperrt sich, im Browser wie in der App. Weiter geht es mit dem Passwort; nach fünf Fehlversuchen am offenen Server wird sie abgemeldet. |
 | `autoLockMinutes` (`MBM_AUTO_LOCK_MINUTES`) | 10 | Ist kein angemeldeter, nicht gesperrter Client mehr verbunden, sperrt sich der Server und vergisst den Datenschlüssel. |
 | `transferConfirmMinutes` (`MBM_TRANSFER_CONFIRM_MINUTES`) | 15 | Vor einer Überweisung fragt MBM das Passwort noch einmal ab, wenn die letzte Passworteingabe dieser Sitzung (Anmelden oder Entsperren) länger her ist. Die eigentliche Sicherung bleibt die Freigabe in der Banking-App. |
 
@@ -64,7 +64,7 @@ Ablauf nach fünf Minuten).
 
 Die Zeit ohne Eingabe zählt über eine Serversperre und einen Neustart hinweg ab der letzten Nutzung.
 Öffnet ein Benutzer den Server, bleibt eine zu lange unbenutzte Sitzung also gesperrt, bis ihr Passwort
-oder ein Passkey kommt. Ein Geräte-Token, das erst später gekoppelt wird, zählt ab dem Erzeugen.
+oder ein Passkey kommt.
 
 ## Startwerte des Profils
 
@@ -100,9 +100,12 @@ setzt diese Werte zurück.
 
 Jeder Benutzer hat Passwort und TOTP, dazu auf Wunsch Passkeys. Browser bekommen ein HttpOnly-Cookie (SameSite=Strict, über
 HTTPS mit `Secure`), das nach 30 Tagen ohne Nutzung abläuft. Geräte-Tokens für die Apps (iOS, später
-macOS) erzeugst du unter *Einstellungen → Profil*; sie gelten, bis sie abgemeldet werden. Die App schickt
+macOS) entstehen beim Koppeln oder beim Anmelden in der App; sie gelten, bis sie abgemeldet werden. Die App schickt
 sie als `Authorization: Bearer` und legt sie im Schlüsselbund des Geräts ab, geschützt mit Face ID. Der
-QR-Code zum Koppeln enthält `mbm://pair?server=…&token=…`. Wie Browser-Sitzungen sperren sich
+QR-Code zum Koppeln (*Einstellungen → Profil*, `POST /api/pairing`) enthält `mbm://pair?server=…&code=…`. Den
+Code tauscht die App mit `POST /api/auth/pair` gegen ihr Token. Er gilt fünf Minuten und einmal, liegt nur im
+Arbeitsspeicher und endet vorher mit der Sitzung, die ihn erzeugt hat, mit einem neuen Passwort oder
+Authenticator und mit der Serversperre. Wie Browser-Sitzungen sperren sich
 Geräte-Tokens nach `sessionIdleMinutes` ohne Eingabe; die App meldet Eingaben höchstens einmal pro
 Minute über den WebSocket. Nach fünf
 Fehlversuchen wartet die Anmeldung, jedes Mal doppelt so lange; das gilt auch, solange der Server
@@ -115,10 +118,11 @@ zählt der Server auch je Adresse:
 |---|---|---|
 | Fehlversuche je Adresse und Name | 5 | 30 Sekunden warten, jedes Mal doppelt so lange, höchstens 15 Minuten |
 | Fehlversuche je Adresse, gleich mit welchen Namen | 20 | ebenso; eine erfolgreiche Anmeldung setzt diese Zählung nicht zurück |
+| Falsche Codes zum richtigen Passwort je Benutzer, gleich von welcher Adresse | 10 | ebenso; auch ein richtiger Code wartet dann |
 | Passwortprüfungen gleichzeitig je Adresse | 2 | weitere lehnt der Server sofort ab (429) |
 | Passwortprüfungen gleichzeitig insgesamt | 8 | weitere lehnt der Server sofort ab (429) |
 
-Die Zählung liegt nur im Arbeitsspeicher. Ein Passkey braucht kein scrypt und zählt nicht zu den
+Die Zählung liegt nur im Arbeitsspeicher. IPv6-Adressen desselben Netzes (`/64`) zählen als eine. Ein Passkey braucht kein scrypt und zählt nicht zu den
 gleichzeitigen Prüfungen, seine Fehlversuche zählen aber mit. Hinter einem Reverse Proxy gehört
 `trustProxy` gesetzt ([Netz](#netz)): Sonst kommt jede Anfrage von der Adresse des Proxys, und alle
 teilen sich diese Grenzen.
@@ -128,7 +132,7 @@ dauerhaften Zugang zu verschaffen. Der angemeldete Benutzer bestätigt jedes Mal
 
 | Schritt | Bestätigung |
 |---|---|
-| Geräte-Token erzeugen | Code aus der eigenen Authenticator-App oder eigener Passkey |
+| App koppeln | Code aus der eigenen Authenticator-App oder eigener Passkey |
 | Benutzer hinzufügen | Code aus der eigenen Authenticator-App oder eigener Passkey |
 | Passwort eines anderen Benutzers zurücksetzen | Code aus der eigenen Authenticator-App oder eigener Passkey |
 | Benutzer entfernen | Code aus der eigenen Authenticator-App oder eigener Passkey |
@@ -144,7 +148,7 @@ damit beide Faktoren. Die Routen für andere Benutzer lehnen das eigene Konto ab
 das Zurücksetzen des Passworts die Bank-Anmeldungen verwirft. Der eigene Authenticator wird
 ersetzt, ohne dass die Sitzung endet: Der neue gilt ab seiner Bestätigung, andere Sitzungen enden
 dann. Ein Code gilt nur einmal; direkt nach der Anmeldung wartet man also bis zum nächsten Code.
-Ein neues Geräte-Token gilt nicht als „Passwort gerade eingegeben“: Vor seiner ersten Überweisung
+Eine neu gekoppelte App gilt nicht als „Passwort gerade eingegeben“: Vor seiner ersten Überweisung
 fragt MBM das Passwort ab.
 
 Eine begonnene TOTP-Einrichtung verfällt nach zehn Minuten. Sie endet sofort, wenn der Benutzer ein neues
@@ -164,13 +168,22 @@ verweist der Client auf die Liste unter **Einstellungen → Profil → Passkeys*
 (`rpId`, Standard: der Hostname der Anfrage, sonst `passkeyRpId`) und brauchen HTTPS oder
 `localhost`. Setzt ein anderer Benutzer Passwort oder Authenticator zurück oder setzt der
 Wiederherstellungsschlüssel ein neues Passwort, entfernt der Server die Passkeys des Benutzers
-samt ihren Einträgen in `keystore.json`.
+samt ihren Einträgen in `keystore.json`. Dasselbe geschieht, wenn der Benutzer mit Passwort und
+Wiederherstellungsschlüssel einen neuen Authenticator bestätigt: Ein Passkey könnte auf dem verlorenen Telefon
+liegen.
 
 **Fehlversuche je Sitzung.** Falsche Codes, Passwörter und Wiederherstellungsschlüssel einer
 angemeldeten Sitzung zählen zusammen: beim Entsperren, bei den Bestätigungen oben und vor einer
 Überweisung. Der fünfte meldet die Sitzung ab. Eine richtige Eingabe setzt die Zählung zurück.
 Je Sitzung prüft der Server nur eine Eingabe zur selben Zeit, eine weitere lehnt er sofort ab (429).
 Jeder Fehlversuch steht im Aktivitätsprotokoll.
+
+**Fehlversuche am gesperrten Server.** Das Aktivitätsprotokoll liegt in der geschlossenen Datenbank. Der Server
+zählt Fehlversuche deshalb im Arbeitsspeicher und trägt sie beim nächsten Öffnen gesammelt ein, je Art ein
+Eintrag mit Anzahl und Zeitraum; ein Neustart vorher verwirft sie. Sofort steht jeder im Server-Log, als Zeile
+`sign-in failed while locked` mit Art und Adresse, nie mit dem eingegebenen Namen. Die Zeile eignet sich auch als
+Quelle für CrowdSec oder ähnliche Werkzeuge. Hinter einem Reverse Proxy stimmt die Adresse nur mit
+`trustProxy`.
 
 Ab M4 hinterlegt jeder Benutzer seine eigene Anmeldung bei der Bank (Anmeldename und PIN). Sie ist
 mit einem Schlüssel verschlüsselt, den nur seine Anmeldung an MBM öffnet. Der Server kann sie also
@@ -294,7 +307,7 @@ Die Konnektoren haben keinen Port. Mit `mbm-server-full` laufen sie im Prozess d
 Mit `passwordNetworks` (`MBM_PASSWORD_NETWORKS`) gehen Anmelden, Entsperren und Wiederherstellen mit
 Passwort, Code oder Wiederherstellungsschlüssel nur von Adressen in diesen Netzen. Von überall sonst
 antwortet der Server mit 403 `password_not_allowed`, und der Anmeldebildschirm zeigt nur den Passkey.
-Eine schon offene Sitzung bestätigt Schritte weiter wie gewohnt. Geräte-Tokens gelten von überall.
+Eine schon offene Sitzung bestätigt Schritte weiter wie gewohnt. Gekoppelte Apps gelten von überall, auch der Code zum Koppeln.
 
 Entscheidend ist die Adresse, die der Server sieht. Hinter dem Reverse Proxy ist das die aus
 `X-Forwarded-For`, also gehört `trustProxy` auf genau die Adresse des Proxys. Ein Beispiel mit
