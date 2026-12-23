@@ -97,7 +97,7 @@ describe("rules on new bookings", () => {
         const rule = await addRule({ query: "zweck:einkauf", categoryId: cat, accountIds: [second] });
         fetched([bank()]);
         expect((await one()).categoryId).toBeNull();
-        await api("DELETE", `/api/accounts/${second}`);
+        await api("DELETE", `/api/accounts/${second}`, { password: "sehr-geheimes-passwort" });
         expect((await api<Rule[]>("GET", "/api/rules")).body.find((r) => r.id === rule.id)).toMatchObject({ accountIds: [], hits: 0 });
     });
 });

@@ -73,7 +73,7 @@ Nothing inside an HTML comment is published.
 
 - **Sicherung im laufenden Betrieb:** Unter **Einstellungen → System** sichert **Jetzt sichern** die
   Datenbank und den Schlüsselspeicher verschlüsselt ins Datenverzeichnis unter `backups/`, ohne MBM
-  anzuhalten. Mit `backupHours` (`MBM_BACKUP_HOURS`) geschieht das automatisch alle so viele Stunden,
+  anzuhalten. Automatisch geschieht das alle 24 Stunden oder so oft, wie `backupHours` (`MBM_BACKUP_HOURS`) sagt,
   auch während MBM gesperrt ist; die letzten `backupKeep` (`MBM_BACKUP_KEEP`, Standard 7) bleiben.
   Eine Sicherung öffnen die Passwörter, Passkeys und der Wiederherstellungsschlüssel, die beim Sichern
   galten. Kopiere die Sicherungen auch auf ein anderes Gerät.
@@ -114,6 +114,10 @@ Nothing inside an HTML comment is published.
   negative Beträge jetzt wie positive (−1,50 € ist „−2 €“) und zeigt kein „−0 €“ mehr. Die iPhone-App
   trennt Betrag und „€“ nicht mehr beim Umbruch und kürzt den Monat in der Datumskachel wie der Web-Client
   („Mär“ statt „März“). Ein Test vergleicht beide jetzt laufend.
+- **Löschen nur mit Passwort:** Wer ein Offline-Konto löscht oder einen Bankzugang entfernt, bestätigt das jetzt mit
+  Passwort oder Passkey. Ein offener Browser reicht dafür nicht mehr.
+- **Hinweis beim letzten Passkey:** Vor dem Entfernen sagt MBM, dass es dein letzter ist, und warnt, wenn du dich danach
+  außerhalb des Heimnetzes nicht mehr anmelden kannst.
 
 ### Behoben
 
@@ -212,6 +216,10 @@ Nothing inside an HTML comment is published.
 
 ### Upgrade
 
+- **Tägliche Sicherung ist an:** Ohne eigene Einstellung legt MBM beim ersten Start eine Sicherung unter `backups/` an, danach
+  alle 24 Stunden. Die letzten sieben bleiben, von Hand angelegte zählen mit. Eine, die du länger behalten willst, kopierst
+  du vorher woanders hin, oder du erhöhst `MBM_BACKUP_KEEP`. Plane im Datenverzeichnis Platz für sieben Kopien der Datenbank
+  ein. `MBM_BACKUP_HOURS=0` schaltet die automatische Sicherung ab.
 - **MBM prüft die Konfiguration beim Start strenger:** Steht in deiner `config.yaml` ein unbekannter oder vertippter Schlüssel,
   startet MBM nicht und nennt ihn im Log. Bisher blieb zum Beispiel `passwordNetwork` statt `passwordNetworks` ohne Wirkung und
   ohne Hinweis. Ebenso bricht der Start ab bei Listen ohne Eintrag (`MBM_PASSWORD_NETWORKS=","`), bei Ja/Nein-Variablen mit

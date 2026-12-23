@@ -6919,7 +6919,7 @@ paths:
                 $ref: "#/components/schemas/ApiError"
     delete:
       operationId: deleteAccount
-      summary: Remove an offline account with its bookings
+      summary: Remove an offline account with its bookings; confirmed with the signed-in user's password or a passkey
       tags:
         - Accounts
       security:
@@ -6933,6 +6933,78 @@ paths:
             type: integer
             exclusiveMinimum: 0
             maximum: 9007199254740991
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - type: object
+                  properties:
+                    password:
+                      type: string
+                      minLength: 1
+                      maxLength: 1024
+                      description: Password of the signed-in user
+                  required:
+                    - password
+                - type: object
+                  properties:
+                    passkey:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        rawId:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        type:
+                          type: string
+                          const: public-key
+                        response:
+                          type: object
+                          properties:
+                            clientDataJSON:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            authenticatorData:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            signature:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            userHandle:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                          required:
+                            - clientDataJSON
+                            - authenticatorData
+                            - signature
+                        clientExtensionResults:
+                          default: {}
+                          type: object
+                          propertyNames:
+                            type: string
+                          additionalProperties: {}
+                        authenticatorAttachment:
+                          type: string
+                          maxLength: 40
+                      required:
+                        - id
+                        - rawId
+                        - type
+                        - response
+                  required:
+                    - passkey
       responses:
         "200":
           description: OK
@@ -14743,7 +14815,7 @@ paths:
   /api/bank-connections/{id}:
     delete:
       operationId: deleteConnection
-      summary: Remove a bank access with all logins; its accounts are kept as offline accounts or deleted
+      summary: Remove a bank access with all logins; its accounts are kept as offline accounts or deleted. Confirmed with the signed-in user's password or a passkey
       tags:
         - Banks
       security:
@@ -14765,6 +14837,78 @@ paths:
             enum:
               - keep
               - delete
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - type: object
+                  properties:
+                    password:
+                      type: string
+                      minLength: 1
+                      maxLength: 1024
+                      description: Password of the signed-in user
+                  required:
+                    - password
+                - type: object
+                  properties:
+                    passkey:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        rawId:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        type:
+                          type: string
+                          const: public-key
+                        response:
+                          type: object
+                          properties:
+                            clientDataJSON:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            authenticatorData:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            signature:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            userHandle:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                          required:
+                            - clientDataJSON
+                            - authenticatorData
+                            - signature
+                        clientExtensionResults:
+                          default: {}
+                          type: object
+                          propertyNames:
+                            type: string
+                          additionalProperties: {}
+                        authenticatorAttachment:
+                          type: string
+                          maxLength: 40
+                      required:
+                        - id
+                        - rawId
+                        - type
+                        - response
+                  required:
+                    - passkey
       responses:
         "200":
           description: OK

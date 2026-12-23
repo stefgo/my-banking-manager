@@ -5,7 +5,7 @@ import { call, errorText } from "../lib/api";
 import { canFetch, isActive, refreshBank, startSync, useBankDirectory, useConnections, useOfferedAccounts, useSyncRuns } from "../lib/bank";
 import { consentText, hasSeveralConsents, isPaypalAccess, isPsd2, loginConsentText, psd2Approvals } from "../lib/psd2";
 import { useBankOperation } from "../lib/bankOperation";
-import { useAccounts, useAction, useGroups } from "../lib/queries";
+import { invalidate, useAccounts, useAction, useGroups } from "../lib/queries";
 import { accountsInTreeOrder, hasBalance } from "../lib/tree";
 import type { MenuEntry } from "../lib/menus";
 import { ui } from "../lib/ui";
@@ -169,12 +169,17 @@ function BankCard({ c }: { c: BankConnection }) {
         });
 
     const removeAccess = () =>
-        ui.confirm({
+        ui.confirmSecret({
+            secret: "password",
             title: `Bankzugang „${c.name}“ entfernen?`,
             text: "Alle Anmeldungen bei dieser Bank werden entfernt. Die Konten bleiben als Offline-Konten mit ihren Buchungen erhalten.",
             confirm: "Entfernen",
             danger: true,
-            onConfirm: () => action.succeeds(() => call(routes.deleteConnection, { params: { id: c.id }, query: { accounts: "keep" } }), { topics: ["connections", "accounts"], ok: "Bankzugang entfernt" }),
+            run: (proof) => call(routes.deleteConnection, { params: { id: c.id }, query: { accounts: "keep" }, body: proof }),
+            onDone: () => {
+                invalidate("connections", "accounts");
+                ui.toast("Bankzugang entfernt");
+            },
         });
     const removeLogin = () =>
         ui.confirm({

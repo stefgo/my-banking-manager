@@ -70,7 +70,7 @@ const ConfigSchema = z.strictObject({
         .strictObject({ web: ProfileDefaults.strict().prefault({}), macos: ProfileDefaults.strict().prefault({}), ios: ProfileDefaults.strict().prefault({}) })
         .prefault({}),
     /** A backup of key store and database into <dataDir>/backups/ every so many hours; 0 = none (by hand only). */
-    backupHours: z.number().int().min(0).max(8760).default(0),
+    backupHours: z.number().int().min(0).max(8760).default(24),
     /** How many backups stay, those by hand included; the oldest beyond go. */
     backupKeep: z.number().int().min(1).max(1000).default(7),
     logLevel: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
@@ -201,4 +201,4 @@ export function loadConfig(env = process.env, cwd = process.cwd()): Config {
     return { ...config, dataDir: path.resolve(cwd, config.dataDir), webRoot: config.webRoot ? path.resolve(cwd, config.webRoot) : "" };
 }
 
-export const testConfig = (overrides: Partial<Config> = {}): Config => ({ ...ConfigSchema.parse({}), logLevel: "fatal", bankDirectoryUpdate: false, ...overrides });
+export const testConfig = (overrides: Partial<Config> = {}): Config => ({ ...ConfigSchema.parse({}), logLevel: "fatal", bankDirectoryUpdate: false, backupHours: 0, ...overrides });

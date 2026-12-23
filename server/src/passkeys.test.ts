@@ -228,6 +228,18 @@ describe("signing in with a passkey", () => {
         expect(res.json()).toMatchObject({ error: "wrong_passkey" });
     });
 
+    it("deletes an account with an own passkey, not with that of another user", async () => {
+        const { api, secret } = await start();
+        const { pk } = await addPasskey(api, secret);
+        const ben = await addBen(api, secret);
+        const { pk: bens } = await addPasskey(ben.api, ben.secret, new SoftPasskey(), "Bens Telefon", 2, BEN_PASSWORD);
+        const url = `/api/accounts/${(await api<{ id: number }>("POST", "/api/accounts", { name: "Bar" })).body.id}`;
+        expect(await api("DELETE", url, await passkeyProof(api, bens))).toMatchObject({ status: 401, body: { error: "wrong_passkey" } });
+        expect((await api<unknown[]>("GET", "/api/accounts")).body).toHaveLength(1);
+        expect((await api("DELETE", url, await passkeyProof(api, pk))).status).toBe(200);
+        expect((await api<unknown[]>("GET", "/api/accounts")).body).toEqual([]);
+    });
+
     it("renames only an own passkey", async () => {
         const { api, secret } = await start();
         const { body } = await addPasskey(api, secret);

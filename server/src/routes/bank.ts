@@ -137,13 +137,21 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         return bank.getConnection(db, id, session.userId);
     });
 
-    handle(app, ctx, routes.deleteConnection, async ({ db, session, params, query, userKey, change }) => {
-        const conn = bank.requireConnection(db, params.id);
+    handle(app, ctx, routes.deleteConnection, async (req) => {
+        const { session, params, query, body, userKey, change } = req;
         // As with detaching: a run holds the accounts it fetches, a transfer the account it pays from
-        if (ctx.sync.active()) throw new AppError("conflict", "sync_running", "Während eines Abrufs geht das nicht. Bitte warte, bis er fertig ist.");
-        if (ctx.transfers.activeFor({ connectionId: params.id })) throw new AppError("conflict", "transfer_running", "Während eine Überweisung läuft, geht das nicht. Bitte warte, bis sie fertig ist.");
+        const refuseWhileRunning = () => {
+            if (ctx.sync.active()) throw new AppError("conflict", "sync_running", "Während eines Abrufs geht das nicht. Bitte warte, bis er fertig ist.");
+            if (ctx.transfers.activeFor({ connectionId: params.id })) throw new AppError("conflict", "transfer_running", "Während eine Überweisung läuft, geht das nicht. Bitte warte, bis sie fertig ist.");
+        };
+        bank.requireConnection(req.db, params.id);
+        refuseWhileRunning();
+        await ctx.reauth.passwordOrPasskey(req, body);
+        // Either may have started while the password was checked
+        refuseWhileRunning();
+        const conn = bank.requireConnection(req.db, params.id);
         // Only the own login can be opened; the approvals of other users run out on their own
-        const own = bank.isPsd2(conn) ? bank.findLogin(db, conn.id, session.userId) : undefined;
+        const own = bank.isPsd2(conn) ? bank.findLogin(req.db, conn.id, session.userId) : undefined;
         if (own) await closePsd2Session(own, userKey());
         change((c) => bankCases.deleteConnection(c, params.id, query.accounts));
         return { ok: true as const };

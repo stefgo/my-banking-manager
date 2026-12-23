@@ -192,6 +192,18 @@ describe("the own passkeys in the profile", () => {
 
         await userEvent.click(screen.getByRole("button", { name: "Schlüssel entfernen" }));
         await userEvent.click(await screen.findByRole("button", { name: "Entfernen" }));
+        expect(screen.queryByText(/letzter Passkey/)).toBeNull();
         await waitFor(() => expect(api.callsOf("deletePasskey")[0]).toMatchObject({ params: { id: "5" } }));
+    });
+
+    it.each([
+        [false, /letzter Passkey\. Danach meldest du dich wieder mit Passwort und Code an\./],
+        [true, /letzter Passkey\. Außerhalb des Heimnetzes kannst du dich danach nicht mehr anmelden\./],
+    ])("warns before the last one goes (password limited to networks: %s)", async (restricted, text) => {
+        stubWebAuthn();
+        fakeApi({ listPasskeys: [passkey({ id: 4, name: "Telefon" })], listDevices: [], connection: { restricted, internal: true, address: "192.0.2.1" } });
+        await renderApp("/settings?tab=profile");
+        await userEvent.click(await screen.findByRole("button", { name: "Telefon entfernen" }));
+        expect(await screen.findByText(text)).toBeTruthy();
     });
 });

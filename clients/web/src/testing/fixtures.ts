@@ -148,6 +148,7 @@ export function startData(): Handlers {
         unreadCounts: { accounts: [], total: 0 },
         listConnections: [],
         connectorStatus: [],
+        connection: { restricted: false, internal: true, address: "192.0.2.1" },
         listTransfers: [],
         activitySettings: { retention: null },
     };

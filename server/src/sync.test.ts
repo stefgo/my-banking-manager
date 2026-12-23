@@ -111,7 +111,7 @@ describe("taking over accounts", () => {
         const { body } = await api<{ id: number; kind: string; connectionId: number | null; cardNumber: string | null }[]>("GET", "/api/accounts");
         expect(body.find((a) => a.id === ids.card)).toMatchObject({ kind: "credit_card", connectionId: null, cardNumber: "4111000000001234" });
         // As an offline account it takes counter bookings and can be deleted
-        expect((await api("DELETE", `/api/accounts/${ids.card}`)).status).toBe(200);
+        expect((await api("DELETE", `/api/accounts/${ids.card}`, { password: "sehr-geheimes-passwort" })).status).toBe(200);
     });
 });
 

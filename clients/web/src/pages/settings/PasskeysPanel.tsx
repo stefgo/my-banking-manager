@@ -9,7 +9,7 @@ import { showSecretError } from "../../lib/accessForm";
 import { codeProblem, fieldProps, focusFirstError, type FieldErrors } from "../../lib/fields";
 import { dateTime } from "../../lib/format";
 import { createPasskey, passkeyErrorText, passkeysSupported } from "../../lib/passkey";
-import { invalidate, useAction, usePasskeys } from "../../lib/queries";
+import { invalidate, useAction, useConnection, usePasskeys } from "../../lib/queries";
 import { ui } from "../../lib/ui";
 import { Button, Modal, ModalFooter } from "../../components/common";
 import { CodeInput, Field } from "../../components/form";
@@ -18,18 +18,22 @@ import { Ic } from "../../components/icons";
 
 export function PasskeysPanel() {
     const passkeys = usePasskeys();
+    const restricted = useConnection().data?.restricted;
     const action = useAction();
     const [dialog, setDialog] = useState<{ kind: "add" } | { kind: "rename"; passkey: Passkey } | null>(null);
     const supported = passkeysSupported();
+    const list = passkeys.data ?? [];
+    const lastPasskeyText = restricted
+        ? "Das ist dein letzter Passkey. Außerhalb des Heimnetzes kannst du dich danach nicht mehr anmelden."
+        : "Das ist dein letzter Passkey. Danach meldest du dich wieder mit Passwort und Code an.";
     const remove = (p: Passkey) =>
         ui.confirm({
             title: `Passkey „${p.name}“ entfernen?`,
-            text: "Mit diesem Passkey kommst du danach nicht mehr in MBM. Im Gerät selbst bleibt er, bis du ihn dort löschst.",
+            text: `Mit diesem Passkey kommst du danach nicht mehr in MBM. Im Gerät selbst bleibt er, bis du ihn dort löschst.${list.length === 1 ? ` ${lastPasskeyText}` : ""}`,
             confirm: "Entfernen",
             danger: true,
             onConfirm: () => action.succeeds(() => call(routes.deletePasskey, { params: { id: p.id } }), { topics: ["passkeys", "activity"], ok: "Passkey entfernt" }),
         });
-    const list = passkeys.data ?? [];
     return (
         <section className="panel">
             <div className="panel-head">

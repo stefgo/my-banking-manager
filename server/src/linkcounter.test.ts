@@ -287,7 +287,7 @@ describe("changing and deleting linked bookings", () => {
     it("unties with the account of the other side", async () => {
         const a = book(giro, "2026-11-10", -5000);
         await link(a, (await byHand(cash, 5000)).id);
-        expect((await api("DELETE", `/api/accounts/${cash}`)).status).toBe(200);
+        expect((await api("DELETE", `/api/accounts/${cash}`, { password: "sehr-geheimes-passwort" })).status).toBe(200);
         expect(await one(a)).toMatchObject({ counter: null });
     });
 });

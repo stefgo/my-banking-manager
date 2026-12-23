@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { totpCode, totpStep } from "./crypto/secrets.js";
+import { insertBankAccount } from "./testing/accounts.js";
 import { confirmCode, createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
 let t: TestApp;
@@ -98,6 +99,22 @@ describe("confirmation with the own password", () => {
         expect((await api("POST", `/api/users/${ben}/reset-totp`, { password: PASSWORD })).status).toBe(200);
         expect(totpActive(ben)).toBe(false);
         expect((await api("GET", "/api/auth/me")).status).toBe(200);
+    });
+
+    it("deletes an offline account only with the own password", async () => {
+        const { api } = await setUpSignedIn(t);
+        const url = `/api/accounts/${(await api<{ id: number }>("POST", "/api/accounts", { name: "Bar" })).body.id}`;
+        const accounts = () => (db().prepare("SELECT count(*) AS n FROM accounts").get() as { n: number }).n;
+        expect((await api("DELETE", url)).status).toBe(400);
+        expect(await api("DELETE", url, { password: "falsch-falsch-falsch" })).toMatchObject({ status: 401, body: { error: "wrong_password" } });
+        expect(accounts()).toBe(1);
+        expect((await api("DELETE", url, { password: PASSWORD })).status).toBe(200);
+        expect(accounts()).toBe(0);
+        // What cannot be deleted says so before the password counts
+        expect((await api("DELETE", url, { password: "falsch-falsch-falsch" })).status).toBe(404);
+        const bank = insertBankAccount(db(), { name: "Giro" });
+        expect(await api("DELETE", `/api/accounts/${bank}`, { password: "falsch-falsch-falsch" })).toMatchObject({ status: 409, body: { error: "not_offline" } });
+        expect(actions().filter((a) => a.action === "reauth_failed")).toHaveLength(1);
     });
 });
 

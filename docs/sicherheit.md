@@ -83,8 +83,8 @@ Wichtigste in Kürze; alle Einzelheiten stehen unter [Technische Details](operat
   [`trustProxy`](konfiguration.md#hinter-dem-reverse-proxy), sonst teilen sich alle die Adresse des Proxys.
 - **Folgenreiche Schritte** bestätigst du jedes Mal selbst: Benutzer anlegen oder entfernen, das
   Passwort eines anderen zurücksetzen und eine App koppeln mit einem Code aus der
-  Authenticator-App; den Authenticator eines anderen zurücksetzen mit deinem Passwort. Statt Code
-  oder Passwort geht jeweils auch dein Passkey.
+  Authenticator-App; den Authenticator eines anderen zurücksetzen, ein Offline-Konto löschen und einen
+  Bankzugang entfernen mit deinem Passwort. Statt Code oder Passwort geht jeweils auch dein Passkey.
 - Dein **eigenes Passwort** änderst du nur mit Passwort und Code, deinen **eigenen Authenticator**
   und den **Wiederherstellungsschlüssel** mit Passwort und Code oder mit deinem Passkey. Ohne Telefon ersetzt der
   Wiederherstellungsschlüssel beim Wechsel des Authenticators den Code.

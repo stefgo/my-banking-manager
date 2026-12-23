@@ -805,7 +805,8 @@ Neue Oberflächen folgen diesen Bausteinen, damit sich alles gleich bedient:
 - **Rückfragen** (`ui.confirm`) vor allem, was löscht oder entfernt: Titel als Frage mit Namen,
   Text sagt, was passiert und was bleibt, Knopf nennt die Handlung, rot nur bei Löschen und
   Entfernen. `onConfirm` gibt `false` zurück, wenn es fehlschlug (`action.succeeds`); dann bleibt
-  der Dialog offen. Kein Rückgängig.
+  der Dialog offen. Kein Rückgängig. Verlangt der Server eine Bestätigung (Konto löschen, Bankzugang oder
+  Benutzer entfernen), nimmt `ui.confirmSecret` Passwort oder Code entgegen, oder einen Passkey.
 - **Seitenkopf** (`components/PageHead.tsx`): Import, Regeln anwenden, Verknüpfen, Konten (Handy) und
   die Rückkehr von der Bank beginnen mit einer schmalen Karte in einer Zeile: Symbol, Titel, daneben
   `sub`, rechts die Aktionen der Seite als kleine Knöpfe, weitere im „…“-Menü; ein Hinweis (`note`)
