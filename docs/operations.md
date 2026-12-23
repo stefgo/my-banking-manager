@@ -15,7 +15,8 @@
   Anmeldung, nicht die Verschlüsselung auf der Platte.
 - Einzelne Geheimnisse sind zusätzlich mit AES-256-GCM verschlüsselt: TOTP mit dem Datenschlüssel,
   ab M4 Anmeldename und PIN bei der Bank mit dem Schlüssel des jeweiligen Benutzers.
-- Der Datenschlüssel liegt nur im Arbeitsspeicher, solange der Server entsperrt ist.
+- Der Datenschlüssel liegt nur im Arbeitsspeicher, solange der Server entsperrt ist. Was der Server danach
+  überschreibt und was nicht, steht unter [Sicherheit](sicherheit.md#verschlüsselt-gespeichert).
 - Unverschlüsselt liegt nur `/data/blz.json`, das öffentliche BLZ-Verzeichnis der Bundesbank (siehe
   *Bankzugänge und FinTS-Konnektor*).
 
@@ -172,6 +173,9 @@ samt ihren Einträgen in `keystore.json`. Dasselbe geschieht, wenn der Benutzer 
 Wiederherstellungsschlüssel einen neuen Authenticator bestätigt: Ein Passkey könnte auf dem verlorenen Telefon
 liegen.
 
+Wer viele Passkey-Anfragen stellt, blockiert niemanden sonst: Offen bleiben höchstens die 20 neuesten je Adresse
+bzw. je angemeldeter Sitzung. Angemeldete Sitzungen haben eigene Plätze. Eine Anfrage gilt fünf Minuten.
+
 **Fehlversuche je Sitzung.** Falsche Codes, Passwörter und Wiederherstellungsschlüssel einer
 angemeldeten Sitzung zählen zusammen: beim Entsperren, bei den Bestätigungen oben und vor einer
 Überweisung. Der fünfte meldet die Sitzung ab. Eine richtige Eingabe setzt die Zählung zurück.
@@ -225,11 +229,35 @@ Passkeys und dem Wiederherstellungsschlüssel vom Zeitpunkt der Sicherung.
    müssen dem Benutzer mit der UID 1000 gehören ([Dateirechte](#dateirechte)).
 4. Den Server in derselben oder einer neueren Version starten und mit einem Passwort von damals entsperren.
 
+### Kopie vor dem Update
+
 Vor einem Update, das die Datenbank umbaut, kopiert der Server `mbm.db` selbst nach
 `mbm.db.before-<Migration>` im Datenverzeichnis, verschlüsselt wie die Datenbank. Es bleibt nur die
 jüngste Kopie. Sie ersetzt kein Backup, hilft aber, wenn nach einem Update etwas nicht stimmt:
 Server stoppen, `mbm.db` durch die Kopie ersetzen (`mbm.db-wal` und `mbm.db-shm` löschen) und die
 vorherige Version starten. Die Kopie gilt mit dem `keystore.json`, das daneben liegt.
+
+Bricht ein Update mittendrin ab, bleibt die Kopie von davor, auch bei weiteren Versuchen; erst nach einem
+vollständigen Update ersetzt sie das nächste. Beim Entsperren und im Log steht dann:
+
+| Fall | Meldung | Was hilft |
+|---|---|---|
+| Umbau gescheitert (`update_failed`) | „MBM konnte die Datenbank nicht auf diese Version umstellen.“ | Den Grund im Log beheben und neu entsperren, oder die Kopie zurückspielen |
+| Kopie gescheitert (`update_failed`) | „MBM konnte vor dem Update keine Kopie der Datenbank anlegen und hat nichts geändert.“ | Speicherplatz schaffen und neu entsperren |
+| Datenbank ist neuer als MBM (`database_newer`) | „Diese Datenbank wurde mit einer neueren Version von MBM geöffnet.“ | Die neuere Version starten oder eine Sicherung zurückspielen |
+
+Version 0.13.0 und ältere kennen die letzte Prüfung nicht: Vor einer Rückkehr dorthin gehört die Kopie oder eine
+Sicherung zurückgespielt.
+
+## Zeitzone und Speicher
+
+**Zeitzone:** Alle Images laufen in deutscher Zeit (`TZ=Europe/Berlin`); danach richtet sich, was „heute“ ist. Eine
+andere Zone setzt du mit `TZ` in Compose, bei getrennten Containern in jedem.
+
+**Arbeitsspeicher:** Der Server hält gelesene Teile der Datenbank entschlüsselt im Speicher, höchstens 128 MB und nie
+mehr, als die Datenbank groß ist. Eine Datenbank mit 100.000 Umsätzen ist rund 30 MB groß. Beim Sperren gibt er
+den Speicher frei. Dazu kommen 128 MiB für jede Prüfung eines Passworts. Begrenzt du den Speicher des
+Containers, plane beides ein.
 
 ## Dateirechte
 
@@ -357,6 +385,11 @@ verbindet er sich von selbst neu: nach einer Sekunde, dann in doppelt so langen 
 alle 30 Sekunden. Steht die Verbindung wieder, lädt er alles Gezeigte neu, denn was sich in der
 Zwischenzeit geändert hat, hat er nicht mitbekommen.
 
+Fehlt die Verbindung länger als fünf Sekunden oder scheitert die Abfrage des Status, zeigt er oben „Keine
+Verbindung zum Server. Die Anzeige ist vielleicht nicht aktuell.“ Die Seite bleibt mit allen Eingaben stehen. Bei
+der Rückkehr zum Fenster, sobald das Netz wieder da ist und mit **Erneut versuchen** verbindet er sich sofort.
+Nur wenn der Server schon beim Öffnen der Seite nicht antwortet, steht dort allein „Server nicht erreichbar“.
+
 Antwortet statt des Servers der Reverse Proxy mit einer eigenen Fehlerseite, etwa mit 502 während
 eines Neustarts, meldet MBM „Der Server ist nicht erreichbar (Fehler 502).“
 
@@ -433,6 +466,22 @@ Vor dem Veröffentlichen prüft der Build jedes Image auf bekannte Schwachstelle
 - **Passwort zurückgesetzt** (durch einen anderen Benutzer oder mit dem Wiederherstellungsschlüssel):
   Der Benutzerschlüssel ist verloren, die Bank-Anmeldungen dieses Benutzers verlangen Anmeldename
   und PIN neu. Konten und Umsätze bleiben.
+- **Abgelehnte PIN:** Lehnt die Bank eine gespeicherte PIN ab, sendet MBM sie nicht noch einmal, weder beim Abruf
+  noch bei einer Überweisung, bis der Benutzer sie neu einträgt. Bei der VW Bank gilt das für Benutzername und
+  Passwort.
+- **Adressen und Größe:** Der Konnektor löst den Namen der FinTS-Adresse vor der ersten Nachricht auf und lehnt private,
+  lokale und link-lokale Adressen ab (`MBM_FINTS_PRIVATE_ADDRESSES=1` erlaubt sie). Eine Antwort liest er bis 20 MB,
+  alle Antworten einer Verbindung zusammen bis 100 MB. Die anderen beiden Konnektoren lesen ebenfalls höchstens
+  20 MB je Antwort.
+- **Überweisungen:** „Ausgang unbekannt“ (`unknown`) steht immer dann da, wenn MBM nicht sicher weiß, was die Bank
+  getan hat. MBM sendet dann nichts noch einmal.
+  - Das gilt für eine verlorene, unlesbare oder zu große Antwort, für eine widersprüchliche (Auftrag angenommen,
+    Fehler an anderer Stelle) und für einen Neustart des Servers, nachdem der Auftrag oder „Trotzdem überweisen“
+    unterwegs war.
+  - Beim Abbrechen einer Freigabe in der App fragt der Konnektor die Bank ein letztes Mal. Das Ergebnis ist
+    ausgeführt, abgelehnt, abgebrochen oder unbekannt.
+  - Bringt ein Abruf später die Buchung oder steht der neue Auftrag in der Liste der Bank, wird daraus „ausgeführt“,
+    auch bei abgebrochenen, abgelehnten und nicht gesendeten.
 - **Abruf:** nur von Hand (je Konto, je Bankzugang, alle). Sitzung und Server sperren sich nicht,
   solange ein Abruf läuft oder auf eine Freigabe wartet.
 - **BLZ-Verzeichnis:** Bankleitzahl, Name, Ort und BIC aller deutschen Banken (Deutsche

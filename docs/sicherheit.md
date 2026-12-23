@@ -46,6 +46,12 @@ Wichtigste in Kürze; alle Einzelheiten stehen unter [Technische Details](operat
 - Diesen **Schlüssel deiner Anmeldung** holt MBM für jede Anfrage neu und überschreibt ihn danach
   mit Nullen. Ein Abruf oder eine Überweisung, die länger läuft als die Anfrage, hält eine eigene
   Kopie und löscht sie, sobald sie fertig ist.
+- Auch den **Schlüssel der Datenbank** und alle daraus oder aus deinem Passwort abgeleiteten Schlüssel
+  überschreibt MBM mit Nullen: beim Sperren, nach jeder Anmeldung und wenn das Öffnen scheitert.
+- **Grenze:** Passwörter, PINs und Wiederherstellungsschlüssel kommen als Text an. Texte kann MBM nicht
+  überschreiben; sie verschwinden, wenn die Laufzeit den Speicher neu vergibt. Auch entschlüsselte Teile der
+  Datenbank gibt MBM beim Sperren nur frei. Wer den Arbeitsspeicher des Servers auslesen kann, findet dort
+  womöglich noch Reste.
 - Der Browser speichert **keine Bankdaten**, nur Ansichtswerte wie die Breite der Seitenleiste.
 - Unverschlüsselt liegt nur das öffentliche BLZ-Verzeichnis (`/data/blz.json`).
 - **Beim Sperren** verwirft MBM auch, was es nur im Arbeitsspeicher hält: die zuletzt bei der Bank
@@ -64,6 +70,8 @@ Wichtigste in Kürze; alle Einzelheiten stehen unter [Technische Details](operat
 - Dazu kann jeder **Passkeys** anlegen ([Einstellungen → Profil](guide/einstellungen.md#passkeys)). Ein
   Passkey ersetzt Passwort und Code beim Anmelden, beim Entsperren und beim Bestätigen. Er gilt nur
   unter dem Hostnamen, unter dem er angelegt wurde, und braucht HTTPS.
+- Den **Zähler eines Passkeys** prüft MBM nicht, denn synchronisierte Passkeys zählen meist nicht mit. Ein
+  kopierter Hardware-Schlüssel fiele also nicht auf.
 - Mit [`passwordNetworks`](konfiguration.md#die-wichtigsten-einstellungen) gehen Anmelden, Entsperren
   und Wiederherstellen mit Passwort, Code oder Wiederherstellungsschlüssel nur aus den genannten
   Netzen, etwa dem Heimnetz und dem VPN. Von außerhalb geht die Anmeldung dann nur mit Passkey;
@@ -141,7 +149,10 @@ kommst du nach dem Ende deiner Sitzung nicht mehr hinein.
 - Ändernde Anfragen von fremden Seiten (auch anderen Subdomains) lehnt der Server ab.
 - Der Browser führt nur Skripte und Styles aus, die von MBM selbst kommen
   (Content-Security-Policy). Eingeschleuste blockiert er.
-- Der FinTS-Konnektor hat **keinen Netzwerk-Port**.
+- Der FinTS-Konnektor hat **keinen Netzwerk-Port**. Er spricht nur mit Adressen im Internet, nie mit Geräten
+  in deinem Netz ([Ausnahme](konfiguration.md#die-wichtigsten-einstellungen)).
+- Antworten von Banken liest MBM nur bis zu einer **Obergrenze**, damit eine fehlerhafte oder bösartige Adresse
+  den Server nicht lahmlegt.
 - Alle Container laufen ohne Linux-Capabilities und mit nur lesbarem Dateisystem.
 
 **Version und Build von MBM sieht jeder, der die Seite erreicht**, auch ohne Anmeldung. Verbergen ließe

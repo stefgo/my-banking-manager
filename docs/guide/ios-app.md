@@ -165,6 +165,9 @@ Im App-Umschalter zeigt die App nur ein Schloss, nie deine Daten. Unter dem Symb
 (**Gerät entkoppeln**): Dann meldet es sich beim Server ab und löscht Adresse und Zugang aus dem
 Schlüsselbund.
 
+Bei jeder Sperre verwirft die App alle Bankdaten aus dem Arbeitsspeicher und lädt sie nach dem Entsperren neu.
+Nur die Darstellung, hell oder dunkel, behält sie für die Sperrseite.
+
 Passkeys gehen in der App nicht, weil sie ohne Apple-Entwicklerprogramm nicht eingerichtet werden
 können. Die App entsperrst du mit Face ID, die Sitzung mit deinem Passwort.
 
