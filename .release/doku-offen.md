@@ -30,3 +30,4 @@ whether fixtures.ts or the diagrams need it. Example:
 - Passkeys: Der Zähler wird nicht geprüft, ein kopierter Hardware-Schlüssel fiele nicht auf (sicherheit.md; kein Bild)
 - Antworten der Banken höchstens 20 MB, bei FinTS 100 MB je Verbindung; FinTS-Adressen im eigenen Netz nur mit MBM_FINTS_PRIVATE_ADDRESSES=1 (konfiguration.md, operations.md; kein Bild)
 - Schwärzung im Log auf fünf Ebenen, logRedact.ts (development.md; kein Bild)
+- Wöchentlicher Workflow audit.yml, Wartezeit für Action-Updates (development.md; kein Bild)
