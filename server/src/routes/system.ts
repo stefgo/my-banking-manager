@@ -450,7 +450,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
 
     handle(app, ctx, routes.passkeyLoginOptions, ({ request }) => {
         if (vault.state() === "setup") throw new AppError("conflict", "not_set_up", "MBM ist noch nicht eingerichtet.");
-        return { challenge: webauthn.challenge("login"), rpId: rpIdOf(request, config), prfSalt: vault.prfSalt(), timeout: PASSKEY_TIMEOUT_MS };
+        return { challenge: webauthn.loginChallenge(limitKey(request.ip)), rpId: rpIdOf(request, config), prfSalt: vault.prfSalt(), timeout: PASSKEY_TIMEOUT_MS };
     });
 
     type PasskeyOutcome = { kind: "resumed"; user: UserRow; session: Session; wasLocked: boolean } | { kind: "signed_in"; user: UserRow; wasLocked: boolean } | { kind: "gone" };

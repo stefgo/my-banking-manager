@@ -13,6 +13,9 @@ import { AppError } from "../errors.js";
 import type { PasskeyInfo } from "./keystore.js";
 
 const CHALLENGE_MS = 5 * 60_000;
+/** Open challenges of one address or one session; the next one replaces its oldest. */
+export const MAX_CHALLENGES_EACH = 20;
+/** Open challenges for signing in, and as many again in sessions; beyond, the oldest go. */
 const MAX_CHALLENGES = 10_000;
 
 /**
@@ -26,6 +29,8 @@ export type ChallengePurpose = "login" | "register" | "prove" | "confirm";
 interface Pending {
     purpose: ChallengePurpose;
     deviceId: number | null;
+    /** Whose place it takes: the session, or the address of somebody not signed in. */
+    holder: string;
     expires: number;
 }
 
@@ -48,17 +53,43 @@ function challengeOf(clientDataJSON: string): string | null {
 }
 
 export class WebAuthn {
-    private readonly pending = new Map<string, Pending>();
+    /**
+     * Open challenges, oldest first. Those of sessions have places of their own: whoever asks for
+     * challenges without signing in never takes one from a session.
+     */
+    private readonly signingIn = new Map<string, Pending>();
+    private readonly inSession = new Map<string, Pending>();
 
-    constructor(private readonly now: () => number = Date.now) {}
+    constructor(
+        private readonly now: () => number = Date.now,
+        private readonly maxChallenges = MAX_CHALLENGES,
+    ) {}
 
-    /** A new challenge (base64url, 32 bytes), bound to its purpose and, in a session, to it. */
-    challenge(purpose: ChallengePurpose, deviceId: number | null = null): string {
+    /** A new challenge (base64url, 32 bytes) to sign in, for somebody at `address` (see limitKey). */
+    loginChallenge(address: string): string {
+        return this.add(this.signingIn, { purpose: "login", deviceId: null, holder: address });
+    }
+
+    /** A new challenge bound to its purpose and to the session. */
+    challenge(purpose: Exclude<ChallengePurpose, "login">, deviceId: number): string {
+        return this.add(this.inSession, { purpose, deviceId, holder: String(deviceId) });
+    }
+
+    /** Never refuses: a full place gives up its oldest challenge, first that of the same holder. */
+    private add(places: Map<string, Pending>, p: Omit<Pending, "expires">): string {
         const now = this.now();
-        for (const [k, v] of this.pending) if (v.expires < now) this.pending.delete(k);
-        if (this.pending.size >= MAX_CHALLENGES) throw new AppError("too_many", "throttled", "Zu viele Anfragen. Bitte gleich noch einmal.");
+        const own: string[] = [];
+        for (const [k, v] of places) {
+            if (v.expires < now) places.delete(k);
+            else if (v.holder === p.holder) own.push(k);
+        }
+        for (const k of own.slice(0, Math.max(0, own.length - MAX_CHALLENGES_EACH + 1))) places.delete(k);
+        for (const k of places.keys()) {
+            if (places.size < this.maxChallenges) break;
+            places.delete(k);
+        }
         const challenge = randomBytes(32).toString("base64url");
-        this.pending.set(challenge, { purpose, deviceId, expires: now + CHALLENGE_MS });
+        places.set(challenge, { ...p, expires: now + CHALLENGE_MS });
         return challenge;
     }
 
@@ -66,9 +97,10 @@ export class WebAuthn {
     private take(clientDataJSON: string, purpose: ChallengePurpose, deviceId: number | null): string {
         const challenge = challengeOf(clientDataJSON);
         if (!challenge) throw wrongPasskey();
-        const p = this.pending.get(challenge);
+        const places = deviceId === null ? this.signingIn : this.inSession;
+        const p = places.get(challenge);
         if (!p || p.expires < this.now() || p.purpose !== purpose || p.deviceId !== deviceId) throw expired();
-        this.pending.delete(challenge);
+        places.delete(challenge);
         return challenge;
     }
 

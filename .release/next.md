@@ -173,3 +173,5 @@ Nothing inside an HTML comment is published.
 - **Abgelehnte PIN:** Hat die Bank eine gespeicherte PIN abgelehnt, sendet MBM sie nicht mehr bei jedem Abruf und jeder
   Überweisung erneut. So sperrt die Bank den Zugang nicht nach einigen Versuchen. Weiter geht es, sobald du die PIN unter
   **Bankzugänge** neu einträgst, bei der VW Bank Benutzername und Passwort.
+- **Passkeys nicht mehr blockierbar:** Wer ohne Anmeldung sehr viele Passkey-Anfragen stellte, konnte fünf Minuten lang alle
+  von der Anmeldung und vom Bestätigen aussperren. Jetzt gilt eine Grenze je Adresse, und angemeldete Sitzungen haben eigene Plätze.
