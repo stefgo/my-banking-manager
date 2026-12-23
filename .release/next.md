@@ -177,11 +177,19 @@ Nothing inside an HTML comment is published.
   von der Anmeldung und vom Bestätigen aussperren. Jetzt gilt eine Grenze je Adresse, und angemeldete Sitzungen haben eigene Plätze.
 - **Einstellungen `0`, `no` und `off`:** `MBM_BANK_DIRECTORY_UPDATE=0` ließ den Abruf bei der Bundesbank an. Jetzt lesen alle
   Ja/Nein-Variablen `1/true/yes/on` und `0/false/no/off` gleich.
+- **Gescheitertes Update:** Brach ein Update der Datenbank mittendrin ab, überschrieb der nächste Versuch die Kopie von vor dem
+  Update. Jetzt bleibt sie, bis das Update ganz durchgelaufen ist, und MBM sagt beim Entsperren, was los ist.
+- **Ältere Version von MBM:** Sie öffnet eine Datenbank nicht mehr, die eine neuere Version schon umgestellt hat, und schreibt
+  nichts hinein.
+- **Stromausfall:** Schlüsseldatei, Sicherungen und jede Änderung an der Datenbank liegen jetzt sicher auf der Platte, bevor es
+  weitergeht. Bisher konnte eine gerade gesendete Überweisung danach im Verlauf fehlen.
 
-### Hinweis zum Update
+### Upgrade
 
 - **MBM prüft die Konfiguration beim Start strenger:** Steht in deiner `config.yaml` ein unbekannter oder vertippter Schlüssel,
   startet MBM nicht und nennt ihn im Log. Bisher blieb zum Beispiel `passwordNetwork` statt `passwordNetworks` ohne Wirkung und
   ohne Hinweis. Ebenso bricht der Start ab bei Listen ohne Eintrag (`MBM_PASSWORD_NETWORKS=","`), bei Ja/Nein-Variablen mit
   anderen Werten und bei `MBM_TRUST_PROXY=1`; dort gehört die Adresse des Proxys hin. Vor unbekannten `MBM_…`-Variablen warnt
   das Log nur.
+- **Zurück zu einer älteren Version:** Die neue Sperre für neuere Datenbanken wirkt erst ab dieser Version. Gehst du auf 0.13.0
+  oder älter zurück, warnt noch nichts: Spiel dafür vorher die Kopie `mbm.db.before-…` oder eine Sicherung zurück.

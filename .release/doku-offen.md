@@ -17,3 +17,5 @@ whether fixtures.ts or the diagrams need it. Example:
 - Konfiguration: Start bricht bei unbekannten Schlüsseln, leeren Listen und falschen Ja/Nein-Werten ab; Werte von MBM_TRUST_PROXY; Warnung bei unbekannten Variablen (konfiguration.md; kein Bild)
 - Passkeys: Grenze offener Anfragen je Adresse und Sitzung (operations.md, Anmeldung; sicherheit.md; kein Bild)
 - Abgelehnte gespeicherte PIN geht nicht erneut an die Bank, bis sie neu eingetragen ist (Anleitung Bankzugänge; kein Bild)
+- Updates: Kopie vor dem Update bleibt bis zum Gelingen, Meldungen bei gescheitertem Update und neuerer Datenbank, Rückkehr zu 0.13.0 oder älter (operations.md, Kopie vor dem Update; updates.md; kein Bild)
+- Migrationen: Vermerk in derselben Transaktion, Merker user_version, synchronous = FULL, durable.ts (development.md; kein Bild)

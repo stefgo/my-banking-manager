@@ -6,7 +6,8 @@
 // bytes only that passkey can produce, and a key derived from them (HKDF) wraps the data key.
 
 import { createCipheriv, createDecipheriv, createHash, createHmac, hkdfSync, randomBytes, scrypt as scryptCb, type ScryptOptions } from "node:crypto";
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { writeDurably } from "../durable.js";
 
 interface Wrapped {
     salt: string;
@@ -168,10 +169,12 @@ export class KeyStore {
         if (this.exists()) this.read();
     }
 
+    /**
+     * Survives a power failure: without this file nothing opens the database. The former content is not
+     * kept: it would let a changed password, a removed user or a lost passkey open it for good.
+     */
     private write(content: KeyStoreFile): void {
-        const tmp = `${this.file}.tmp`;
-        writeFileSync(tmp, JSON.stringify(content, null, 2), { mode: 0o600 });
-        renameSync(tmp, this.file);
+        writeDurably(this.file, JSON.stringify(content, null, 2));
     }
 
     /** Creates the data key with the first user's slot. The recovery key is shown once. */

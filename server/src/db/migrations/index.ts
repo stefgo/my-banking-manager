@@ -76,13 +76,14 @@ export const migrations: Migration[] = [initial, unread, bookingDetails, importF
     webConnections, loginFetchAll, activityRefs, passkeys, accountOwner, settingsIos];
 
 /** Runs one migration inside a transaction. */
-export function applyMigration(db: Database.Database, m: Migration): void {
+export function applyMigration(db: Database.Database, m: Migration, note?: () => void): void {
     // The pragma has no effect inside a transaction, so it is set around it
     const fkWasOn = m.foreignKeysOff ? (db.pragma("foreign_keys", { simple: true }) as number) === 1 : false;
     if (fkWasOn) db.pragma("foreign_keys = OFF");
     try {
         db.transaction(() => {
             m.up(db);
+            note?.();
             if (m.foreignKeysOff && (db.pragma("foreign_key_check") as unknown[]).length > 0) {
                 throw new Error(`Migration ${m.name} leaves broken foreign keys.`);
             }
