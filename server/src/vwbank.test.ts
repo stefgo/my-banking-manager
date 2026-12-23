@@ -1,7 +1,8 @@
 // Web accesses (online banking, read only): the real VW Bank connector embedded in the server,
 // against the simulated VW Bank (made-up data in the form the bank sends), never the real bank.
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ConnectorClient } from "./connectors/client.js";
 import { createEmbeddedConnector } from "@mbm/connector-vwbank/embedded";
 import { FAKE_PASSWORD, FAKE_USER, fakeBooking, fakeVwBank, type FakeVwBank } from "@mbm/connector-vwbank/testing";
 import type { Account, BankConnection, BankLogin, OfferedAccount, SyncRun } from "@mbm/shared";
@@ -209,6 +210,13 @@ describe("web access", () => {
         expect(run).toMatchObject({ status: "error", error: "pin_wrong", message: expect.stringContaining("Benutzername und Passwort") });
         const { body: conns } = await api<BankConnection[]>("GET", "/api/bank-connections");
         expect(conns[0]!.myLogin).toMatchObject({ status: "pin_wrong" });
+        // The refused password goes out no more
+        const calls = vi.spyOn(ConnectorClient.prototype, "call");
+        const [again] = await sync({}, null);
+        expect(again).toMatchObject({ status: "error", error: "pin_wrong", message: expect.stringContaining("nicht noch einmal") });
+        expect(await api<{ error: string }>("POST", `/api/bank-connections/${id}/login/accounts`, {})).toMatchObject({ status: 409, body: { error: "pin_wrong" } });
+        expect(calls.mock.calls.filter(([route]) => route !== "webClose")).toEqual([]);
+        calls.mockRestore();
         // Setting them anew makes the login ready again
         const set = await api<BankLogin>("PUT", `/api/bank-connections/${id}/web-login`, login);
         expect(set.body).toMatchObject({ status: "ready" });

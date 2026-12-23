@@ -415,6 +415,24 @@ describe("transfers", () => {
         await waitFor((await sent).body.id, (x) => x.status === "executed");
     });
 
+    it("sends nothing with a stored PIN the bank refused, but takes one entered for this transfer", async () => {
+        const { giro } = await setUpAccess();
+        fc.on("transfer", () => DONE);
+        const status = t.vault.database.prepare("UPDATE bank_logins SET status = 'pin_wrong'");
+        status.run();
+        const before = fc.received.length;
+        expect(await api<{ error: string }>("POST", "/api/transfers", request(giro))).toMatchObject({ status: 409, body: { error: "pin_wrong" } });
+        expect(await api<{ error: string }>("POST", "/api/transfers", request(giro, { pin: "1234" }))).toMatchObject({ status: 409, body: { error: "pin_wrong" } });
+        expect(fc.received).toHaveLength(before);
+        expect((await api<T[]>("GET", "/api/transfers")).body).toEqual([]);
+
+        const conn = (await api<{ id: number }[]>("GET", "/api/bank-connections")).body[0]!.id;
+        await api("PATCH", `/api/bank-connections/${conn}/login`, { pin: "4567", savePin: false });
+        status.run();
+        const { body } = await api<T>("POST", "/api/transfers", request(giro, { pin: "4567" }));
+        await waitFor(body.id, (x) => x.status === "executed");
+    });
+
     it("refuses to lock the server or delete the connection while a transfer runs", async () => {
         const { giro } = await setUpAccess();
         let release = false;

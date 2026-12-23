@@ -296,6 +296,7 @@ export function setWebLogin(db: Db, connectionId: number, userId: number, userKe
 
 /** What the web connector needs for one call: user name, password and the key of the open session. */
 export function webLogin(row: LoginRow, userKey: Buffer): WebLogin {
+    requireNotRefused(row, "web");
     const lost = () => new AppError("conflict", "credentials_lost", "Bitte Benutzername und Passwort für diesen Bankzugang neu eingeben.");
     if (!row.sealed_credentials) throw lost();
     let creds: Partial<{ userName: string; password: string }>;
@@ -441,8 +442,21 @@ export function writeCredentials(db: Db, row: LoginRow, userKey: Buffer, creds: 
     db.prepare("UPDATE bank_logins SET sealed_credentials = ?, login_hint = ? WHERE id = ?").run(sealForUser(userKey, JSON.stringify(creds), credAad(row.id)), loginHint(creds.loginName), row.id);
 }
 
+/**
+ * Stored credentials the bank refused never go to it again: it blocks the access after a few tries. New
+ * ones (also the same again, once the bank lifted its block) end this. A PIN that is not stored is
+ * entered each time, so the user decides.
+ */
+function requireNotRefused(row: LoginRow, kind: "fints" | "web"): void {
+    if (row.status !== "pin_wrong" || row.save_pin === 0) return;
+    const [what, how] =
+        kind === "web" ? ["Benutzername oder Passwort", "sie unter Bankzugänge neu eintragen"] : ["die gespeicherte PIN", "die PIN unter Bankzugänge neu eintragen"];
+    throw new AppError("conflict", "pin_wrong", `Die Bank hat ${what} abgelehnt. MBM sendet sie nicht noch einmal, damit die Bank den Zugang nicht sperrt. Bitte ${how}.`);
+}
+
 /** What the connector needs for one call; `pin` overrides a PIN that is not stored. */
 export function connectorLogin(row: LoginRow, userKey: Buffer, pin?: string): ConnectorLogin {
+    requireNotRefused(row, "fints");
     const creds = readCredentials(row, userKey);
     const usePin = pin ?? creds.pin;
     if (!usePin) throw new AppError("conflict", "pin_required", "Bitte die PIN eingeben.");

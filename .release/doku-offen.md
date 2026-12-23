@@ -14,3 +14,4 @@ whether fixtures.ts or the diagrams need it. Example:
 - Löschung ohne Antwort: Ausgang bleibt unbekannt, wenn der Auftrag schon ausgeführt sein kann (Anleitung Aufträge; kein Bild)
 - Benutzer entfernen: abgelehnt, solange eine Überweisung von ihm läuft (Anleitung Benutzer; kein Bild)
 - Ausgang unbekannt auch bei Neustart nach bestätigter Namensabweichung und bei widersprüchlicher Antwort der Bank (operations.md, Überweisungen; kein Bild)
+- Abgelehnte gespeicherte PIN geht nicht erneut an die Bank, bis sie neu eingetragen ist (Anleitung Bankzugänge; kein Bild)

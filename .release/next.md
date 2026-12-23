@@ -170,3 +170,6 @@ Nothing inside an HTML comment is published.
   überweist MBM nicht ein zweites Mal. Das gilt bis zum Neustart des Servers.
 - **Anfragen fremder Seiten:** Eine andere Seite unter derselben Domain konnte die Prüfung mit einer anders geschriebenen
   Adresse umgehen, MBM etwa sperren oder mitlesen, was sich ändert. Jetzt gilt die Prüfung für jede Schreibweise.
+- **Abgelehnte PIN:** Hat die Bank eine gespeicherte PIN abgelehnt, sendet MBM sie nicht mehr bei jedem Abruf und jeder
+  Überweisung erneut. So sperrt die Bank den Zugang nicht nach einigen Versuchen. Weiter geht es, sobald du die PIN unter
+  **Bankzugänge** neu einträgst, bei der VW Bank Benutzername und Passwort.

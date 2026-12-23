@@ -829,3 +829,45 @@ describe("when the server locks", () => {
         expect(fc.received.filter((r) => r.route === "cancelOperation").map((r) => r.id)).toEqual([opId]);
     });
 });
+
+describe("a stored PIN the bank refused", () => {
+    const finished = (runs: Run[]) => runs.length > 0 && runs.every((r) => r.status === "done" || r.status === "error");
+    const latest = async (body: object) => {
+        const { body: started } = await api<Run[]>("POST", "/api/sync", body);
+        const ids = started.map((r) => r.id);
+        const runs = await waitFor((all) => finished(all.filter((r) => ids.includes(r.id))));
+        return ids.map((id) => runs.find((r) => r.id === id)!);
+    };
+    const refused = { status: 422, json: { error: "pin_wrong", message: "PIN", bankCodes: [{ code: "9942", text: "PIN ungültig." }] } };
+
+    it("goes to the bank once, not with every fetch, until it is entered anew; other accesses go on", async () => {
+        const { id, ids } = await setUpAccess();
+        const { body: other } = await api<{ id: number }>("POST", "/api/bank-connections", { blz: "10050000", fintsUrl: "https://other.example.invalid/fints" });
+        await api("PUT", `/api/bank-connections/${other.id}/login`, { loginName: "other", pin: "1234", savePin: true });
+        await api("PUT", `/api/bank-connections/${other.id}/login/tan-method`, { tanMethod: "923" });
+        await api("POST", `/api/bank-connections/${other.id}/login/accounts`);
+        await api("POST", `/api/bank-connections/${other.id}/accounts`, { accounts: [{ externalId: NEW.externalId }] });
+
+        fc.on("accounts", (b: { login: { userId: string } }) => (b.login.userId === "other" ? { status: "done", data: { accounts: accountsAtBank }, state: "S1" } : refused));
+        expect(await latest({ connectionId: id })).toMatchObject([{ status: "error", error: "pin_wrong" }]);
+        const sent = () => fc.received.filter((r) => (r.body as { login?: { userId: string } } | undefined)?.login?.userId === "anna1234567").length;
+        const before = sent();
+
+        expect(await latest({ accountId: ids.giro })).toMatchObject([{ status: "error", error: "pin_wrong", message: expect.stringContaining("nicht noch einmal") }]);
+        const all = await latest({});
+        expect(all.map((r) => r.status).sort()).toEqual(["done", "error"]);
+        expect(sent()).toBe(before);
+
+        await api("PATCH", `/api/bank-connections/${id}/login`, { pin: "4567" });
+        fc.on("accounts", () => ({ status: "done", data: { accounts: accountsAtBank }, state: "S1" }));
+        expect(await latest({ connectionId: id })).toMatchObject([{ status: "done" }]);
+    });
+
+    it("that is not stored may be entered again", async () => {
+        const { id } = await setUpAccess(false);
+        fc.on("accounts", () => refused);
+        expect(await latest({ connectionId: id, pins: { [id]: "falsch" } })).toMatchObject([{ status: "error", error: "pin_wrong" }]);
+        fc.on("accounts", () => ({ status: "done", data: { accounts: accountsAtBank }, state: "S1" }));
+        expect(await latest({ connectionId: id, pins: { [id]: "1234" } })).toMatchObject([{ status: "done" }]);
+    });
+});

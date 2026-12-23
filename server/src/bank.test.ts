@@ -146,6 +146,20 @@ describe("own login", () => {
         const list = await api<{ myLogin: { status: string } }[]>("GET", "/api/bank-connections");
         expect(list.body[0]?.myLogin.status).toBe("pin_wrong");
     });
+
+    it("sends a refused stored PIN no more when setting up, until it is entered anew", async () => {
+        const id = await connectionWithLogin();
+        t.vault.database.prepare("UPDATE bank_logins SET status = 'pin_wrong'").run();
+        const before = fc.received.length;
+        for (const url of [`/api/bank-connections/${id}/login/accounts`, `/api/bank-connections/${id}/login/tan-media`]) {
+            expect(await api<{ error: string }>("POST", url, {})).toMatchObject({ status: 409, body: { error: "pin_wrong" } });
+        }
+        expect(fc.received).toHaveLength(before);
+        // The same PIN again, once the bank lifted its block
+        await api("PATCH", `/api/bank-connections/${id}/login`, { pin: PIN });
+        fc.on("accounts", () => ({ status: "done", data: { accounts: [] }, state: "S1" }));
+        expect((await api("POST", `/api/bank-connections/${id}/login/accounts`, {})).status).toBe(200);
+    });
 });
 
 describe("taking over accounts", () => {
