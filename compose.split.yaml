@@ -63,6 +63,8 @@ services:
       # FinTS product registration number (fints.org): required, this image carries none.
       # Register your own and put it into .env next to this file. Without it, no bank is contacted.
       MBM_FINTS_PRODUCT_ID: ${MBM_FINTS_PRODUCT_ID:-}
+      # "1": FinTS addresses in the own network as well, e.g. a bank simulator. Default: refused.
+      MBM_FINTS_PRIVATE_ADDRESSES: ${MBM_FINTS_PRIVATE_ADDRESSES:-}
     volumes:
       - mbm-sockets:/run/mbm
     read_only: true

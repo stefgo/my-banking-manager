@@ -16,6 +16,7 @@ export * from "./pairing.js";
 export * from "./activity.js";
 export * from "./settings.js";
 export * from "./limits.js";
+export * from "./readAnswer.js";
 export * from "./errorCodes.js";
 export * from "./schemas/common.js";
 export * from "./schemas/system.js";

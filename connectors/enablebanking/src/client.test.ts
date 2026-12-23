@@ -59,3 +59,27 @@ describe("createClient", () => {
         await expect(client.get("/aspsps")).rejects.toMatchObject({ status: 0, code: "UNREACHABLE" });
     });
 });
+
+/** An answer that never ends, and whether the connector let go of it. */
+function endless(): { body: ReadableStream<Uint8Array>; released: () => boolean } {
+    let released = false;
+    const body = new ReadableStream<Uint8Array>({ pull: (c) => c.enqueue(new Uint8Array(1024 * 1024)), cancel: () => void (released = true) });
+    return { body, released: () => released };
+}
+const broken = (e: Error) => new ReadableStream<Uint8Array>({ start: (c) => c.error(e) });
+
+describe("the body of an answer", () => {
+    const get = (body: ReadableStream<Uint8Array>, status = 200) => createClient(credentials, { fetch: (async () => new Response(body, { status })) as typeof fetch }).get("/aspsps");
+
+    it("is not read beyond the upper bound", async () => {
+        const { body, released } = endless();
+        await expect(get(body)).rejects.toMatchObject({ code: "TOO_LARGE" });
+        expect(released()).toBe(true);
+    });
+
+    it("that breaks off counts as no answer; of an error the status stays", async () => {
+        await expect(get(broken(new TypeError("terminated")))).rejects.toMatchObject({ code: "UNREACHABLE" });
+        await expect(get(broken(new DOMException("late", "TimeoutError")))).rejects.toMatchObject({ code: "TIMEOUT" });
+        await expect(get(broken(new TypeError("terminated")), 401)).rejects.toMatchObject({ status: 401, code: "HTTP_401" });
+    });
+});

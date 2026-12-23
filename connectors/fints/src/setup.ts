@@ -7,6 +7,7 @@
 //                              shortened to the five characters FinTS allows
 //   MBM_VERSION                version this connector reports (default: package version; set by
 //                              the image build, e.g. dev-abc1234)
+//   MBM_FINTS_PRIVATE_ADDRESSES=1  also talk to FinTS addresses in the own network (a bank simulator)
 //   MBM_FINTS_TRACE=1          print the structure of each message to stderr (no contents)
 
 import { readFileSync } from "node:fs";
@@ -28,12 +29,13 @@ export function connectorSetup(env: NodeJS.ProcessEnv = process.env, productIdFi
     const version = env.MBM_VERSION?.trim() || pkg.version;
     const { id: productId, source: productSource } = resolveProductId(env.MBM_FINTS_PRODUCT_ID, productIdFile);
     const trace = env.MBM_FINTS_TRACE === "1";
+    const reach = (url: string) => httpTransport(url, { allowLocal: env.MBM_FINTS_PRIVATE_ADDRESSES === "1" });
     return {
         options: {
             productId,
             productVersion: fintsProductVersion(env.MBM_FINTS_PRODUCT_VERSION || pkg.version),
             version,
-            ...(trace ? { transport: (url: string) => traced(httpTransport(url)) } : {}),
+            transport: trace ? (url: string) => traced(reach(url)) : reach,
         },
         version,
         productSource,

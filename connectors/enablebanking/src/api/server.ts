@@ -302,6 +302,7 @@ function fromEnableBanking(e: EnableBankingError): [number, ConnectorError] {
     const bankCodes = [{ code: e.code, text: e.message }];
     if (e.code === "UNREACHABLE") return [502, { error: "unreachable", message: "Enable Banking ist nicht erreichbar." }];
     if (e.code === "TIMEOUT" || e.code === "ASPSP_TIMEOUT") return [504, { error: "timeout", message: "Enable Banking oder die Bank hat nicht rechtzeitig geantwortet." }];
+    if (e.code === "TOO_LARGE") return [502, { error: "bank_answer_invalid", message: "Die Antwort von Enable Banking ist zu groß." }];
     if (e.code === "INVALID_ANSWER") return [502, { error: "bank_answer_invalid", message: "Die Antwort von Enable Banking ist nicht lesbar." }];
     if (SESSION_GONE.has(e.code) || e.code === "WRONG_SESSION_STATUS") return [422, consentExpired().body];
     if (BANK_TEXT[e.code]) return [422, { error: "bank_error", message: BANK_TEXT[e.code]!, bankCodes }];

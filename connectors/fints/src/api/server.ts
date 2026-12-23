@@ -264,7 +264,10 @@ function sendError(reply: FastifyReply, e: unknown, log: (line: string) => void)
     else if (e instanceof FintsTransportError) {
         if (e.kind === "timeout") [status, body] = [504, { error: "timeout", message: "Die Bank hat nicht rechtzeitig geantwortet." }];
         else if (e.kind === "network") [status, body] = [502, { error: "unreachable", message: "Die Bank ist nicht erreichbar." }];
-        else [status, body] = [502, { error: "bank_answer_invalid", message: e.message }];
+        else if (e.kind === "too_large") [status, body] = [502, { error: "bank_answer_invalid", message: "Die Antwort der Bank ist zu groß." }];
+        else if (e.kind === "local_address") {
+            [status, body] = [422, { error: "not_supported", message: "Die FinTS-Adresse liegt in einem privaten Netz. MBM spricht nur mit Banken im Internet, außer der Betreiber erlaubt es mit MBM_FINTS_PRIVATE_ADDRESSES=1." }];
+        } else [status, body] = [502, { error: "bank_answer_invalid", message: e.message }];
     } else if (e instanceof FintsSyntaxError) [status, body] = [502, { error: "bank_answer_invalid", message: "Die Antwort der Bank ist nicht lesbar." }];
     else log(internalLine(e));
     return reply.status(status).send(body);

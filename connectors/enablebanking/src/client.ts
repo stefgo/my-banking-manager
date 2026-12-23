@@ -2,6 +2,7 @@
 // every call. Nothing of requests or answers is logged here or anywhere else.
 
 import type { KeyObject } from "node:crypto";
+import { AnswerTooLargeError, readAnswer } from "@mbm/shared";
 import { signToken } from "./jwt.js";
 
 export const API_BASE = "https://api.enablebanking.com";
@@ -13,7 +14,7 @@ export interface Credentials {
 
 /**
  * A call failed. `status` is the HTTP status (0: no answer), `code` the error code of Enable Banking
- * (e.g. EXPIRED_SESSION) or UNREACHABLE / TIMEOUT / INVALID_ANSWER / HTTP_<status>.
+ * (e.g. EXPIRED_SESSION) or UNREACHABLE / TIMEOUT / TOO_LARGE / INVALID_ANSWER / HTTP_<status>.
  */
 export class EnableBankingError extends Error {
     constructor(
@@ -41,6 +42,11 @@ export interface Client {
     delete<T>(path: string): Promise<T>;
 }
 
+function noAnswer(e: unknown): EnableBankingError {
+    if ((e as { name?: string } | null)?.name === "TimeoutError") return new EnableBankingError(0, "TIMEOUT", "Enable Banking did not answer in time.");
+    return new EnableBankingError(0, "UNREACHABLE", "Enable Banking is not reachable.");
+}
+
 export function createClient(credentials: Credentials, options: ClientOptions = {}): Client {
     const base = options.baseUrl ?? API_BASE;
     const timeoutMs = options.timeoutMs ?? 60_000;
@@ -65,10 +71,16 @@ export function createClient(credentials: Credentials, options: ClientOptions = 
                 signal: AbortSignal.timeout(timeoutMs),
             });
         } catch (e) {
-            if ((e as { name?: string } | null)?.name === "TimeoutError") throw new EnableBankingError(0, "TIMEOUT", "Enable Banking did not answer in time.");
-            throw new EnableBankingError(0, "UNREACHABLE", "Enable Banking is not reachable.");
+            throw noAnswer(e);
         }
-        const text = await res.text().catch(() => "");
+        let text = "";
+        try {
+            text = (await readAnswer(res)).toString("utf8");
+        } catch (e) {
+            if (e instanceof AnswerTooLargeError) throw new EnableBankingError(res.status, "TOO_LARGE", "The answer of Enable Banking is too large.");
+            // Of an error the status is enough
+            if (res.ok) throw noAnswer(e);
+        }
         let json: unknown;
         try {
             json = text ? JSON.parse(text) : null;

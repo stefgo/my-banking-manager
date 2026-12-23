@@ -203,6 +203,11 @@ Nothing inside an HTML comment is published.
   Zuklappen nennen ihren Eintrag.
 - **Schlüssel im Arbeitsspeicher:** Nach dem Sperren und nach jeder Anmeldung blieben einzelne Schlüssel im Speicher liegen.
   Jetzt überschreibt MBM sie alle, sobald es sie nicht mehr braucht.
+- **Antworten der Banken:** Eine fehlerhafte oder bösartige Adresse konnte endlos Daten schicken und den Server zum Absturz
+  bringen. MBM bricht jetzt bei 20 MB ab. Reißt die Verbindung mitten in der Antwort ab, sagt der Abruf das, statt einen
+  internen Fehler zu melden.
+- **FinTS-Adressen im eigenen Netz:** Über die FinTS-Adresse eines Bankzugangs ließ sich prüfen, welche Geräte in deinem Netz
+  antworten. MBM spricht jetzt nur noch mit Banken im Internet.
 
 ### Upgrade
 
@@ -218,3 +223,5 @@ Nothing inside an HTML comment is published.
   lösche es, oder löse es auf.
 - **Zeitzone der Images:** Sie ist jetzt `Europe/Berlin` statt UTC. Eine andere setzt du mit `TZ` in Compose, bei getrennten
   Containern in jedem.
+- **FinTS-Adresse im eigenen Netz:** Nutzt du einen Bankzugang mit einer privaten Adresse, etwa für einen Banksimulator, setz
+  `MBM_FINTS_PRIVATE_ADDRESSES=1` beim Container mit dem FinTS-Konnektor. Echte Banken sind nicht betroffen.

@@ -24,6 +24,8 @@ let now = 0;
 let store: OperationStore;
 /** Holds every answer of the bank back by this many milliseconds (a request stays under way). */
 let slowMs = 0;
+/** The bank answers the message with this segment with more than the connector reads. */
+let hugeFor: string | null = null;
 /** The connector's diagnostic lines. */
 let logged: string[] = [];
 /** The connector's waits, which take no time here. */
@@ -35,6 +37,7 @@ afterEach(async () => {
     if (dir) rmSync(dir, { recursive: true, force: true });
     app = bank = dir = undefined;
     slowMs = 0;
+    hugeFor = null;
     logged = [];
     slept = [];
 });
@@ -52,6 +55,7 @@ async function start(opts: PersonalBankOptions = {}, productId: string | null = 
             const http = httpTransport(sim, { allowInsecure: true });
             return {
                 send: async (m: Uint8Array) => {
+                    if (hugeFor && Buffer.from(m).toString("latin1").includes(hugeFor)) return httpTransport(sim, { allowInsecure: true, maxAnswerBytes: 10 }).send(m);
                     const answer = await http.send(m);
                     if (slowMs) await new Promise((r) => setTimeout(r, slowMs));
                     return answer;
@@ -536,6 +540,14 @@ describe("transfers", () => {
         const queries = sentWith("HKTAN").length;
         expect((await callRoute("cancelOperation", undefined, first.json.operationId)).json).toEqual({ ok: true });
         expect(sentWith("HKTAN")).toHaveLength(queries);
+    });
+
+    it("reports outcome unknown when the answer to the payment is too large, and sends nothing again", async () => {
+        hugeFor = "HKCCS";
+        const res = await submit({ vop: "match" });
+        expect(res).toMatchObject({ status: 502, json: { error: "outcome_unknown" } });
+        expect(sentWith("HKCCS")).toHaveLength(1);
+        expect(logged.join()).toContain("too_large");
     });
 
     it("reports outcome unknown when the answer to the approval is lost, and sends nothing again", async () => {
