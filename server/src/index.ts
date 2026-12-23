@@ -2,6 +2,7 @@ import { pino } from "pino";
 import { buildApp } from "./app.js";
 import { ConfigError, loadConfig, unknownEnv, type Config } from "./config.js";
 import { createPrettyOutput } from "./logFormat.js";
+import { redact } from "./logRedact.js";
 import { Vault } from "./vault.js";
 
 // Everything the server creates (database, WAL, key store, bank directory) is for its own user only
@@ -24,7 +25,7 @@ const logger = pino(
     {
         level: config.logLevel,
         // Never log credentials or bank data
-        redact: { paths: ["req.headers.cookie", "req.headers.authorization", "*.password", "*.recoveryKey", "*.pin", "*.code", "*.privateKey", "*.credentials", "*.state", "*.sessionId"], remove: true },
+        redact,
     },
     prettyOutput,
 );
