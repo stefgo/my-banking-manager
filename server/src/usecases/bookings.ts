@@ -1,7 +1,7 @@
 // Use cases of bookings: by hand, read state, categories, texts, counter bookings and links.
 
 import { formatSignedCents, type AccountScope } from "@mbm/shared";
-import { can, noPermission, requireAccess, requireRecords, type Viewer } from "../services/access.js";
+import { can, noPermission, requireAccess, requireRecords, SYSTEM, type Viewer } from "../services/access.js";
 import { getAccount } from "../services/accounts.js";
 import { getCategory } from "../services/categories.js";
 import type { Change } from "../services/change.js";
@@ -37,7 +37,26 @@ export function createTransaction(c: Change, accountId: number, input: tx.Manual
     return created;
 }
 
+/**
+ * Booking `id` changes or goes together with the other side of its pair: that takes the level on the account of
+ * the other side too, or a member could change bookings in an account that is kept from them.
+ */
+function requireOtherSides(c: Change, id: number): void {
+    if (c.viewer.all) return;
+    const t = tx.getTransaction(c.db, id, SYSTEM);
+    const partners = [t.paidId, t.paidById].flatMap((other) => (other === null ? [] : [tx.getTransaction(c.db, other, SYSTEM).accountId]));
+    if (t.counter) partners.push(t.counter.accountId);
+    if (!partners.every((accountId) => can(c.viewer, accountId, "edit"))) throw noPermission("Die Gegenbuchung liegt in einem Konto, das du nicht bearbeiten darfst.");
+}
+
+/** Whether `input` gives the booking another amount or day; a counter booking MBM made follows both. */
+function moves(c: Change, id: number, input: Partial<tx.ManualInput>): boolean {
+    const t = tx.getTransaction(c.db, id, SYSTEM);
+    return (input.amount !== undefined && input.amount !== t.amount) || (input.bookingDate !== undefined && input.bookingDate !== t.bookingDate);
+}
+
 export function updateTransaction(c: Change, id: number, input: Partial<tx.ManualInput>) {
+    if (moves(c, id, input)) requireOtherSides(c, id);
     c.touch("accounts", "transactions", "categories");
     c.watch([id]);
     const before = tx.accountsAround(c.db, [id]);
@@ -50,6 +69,7 @@ export function updateTransaction(c: Change, id: number, input: Partial<tx.Manua
 }
 
 export function deleteTransaction(c: Change, id: number): void {
+    requireOtherSides(c, id);
     c.watch([id]);
     const t = tx.deleteTransaction(c.db, id);
     c.assessFunding(t.accountId);
@@ -132,8 +152,8 @@ export function linkCounterBooking(c: Change, id: number, otherId: number) {
 }
 
 export function deleteCounterBooking(c: Change, id: number, mode: "keep" | "delete"): void {
+    requireOtherSides(c, id);
     const t = tx.getTransaction(c.db, id, c.viewer);
-    if (t.counter && !can(c.viewer, t.counter.accountId, "edit")) throw noPermission("Die Gegenbuchung liegt in einem Konto, das du nicht bearbeiten darfst.");
     c.watch([id]);
     const deleted = counters.unlinkCounter(c.db, id, mode);
     c.assessFunding(t.accountId);
@@ -144,6 +164,7 @@ export function deleteCounterBooking(c: Change, id: number, mode: "keep" | "dele
 
 /** A counter booking no longer pays its payment. */
 export function releasePaid(c: Change, id: number): void {
+    requireOtherSides(c, id);
     c.watch([id]);
     c.assessFunding(releasePaidCounter(c.db, id));
     c.log("paid_released", ...bookingLabelOf(c.db, id), { bookings: [id] });

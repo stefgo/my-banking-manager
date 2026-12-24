@@ -488,7 +488,8 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                         unread: tx.unread,
                                         toggleUnread: () => void markTxs([tx], !tx.unread),
                                         copy,
-                                        ...(!canEdit ? {} : { remove: () =>
+                                        // The other side of a pair changes with it
+                                        ...(!canEdit || (tx.counter && !canEditCounter) ? {} : { remove: () =>
                                             ui.confirm({
                                                 title: `${madeInMbm(tx.source) ? "Buchung" : "Umsatz"} „${name}“ löschen?`,
                                                 text: deleteText(tx),

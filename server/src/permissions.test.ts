@@ -235,6 +235,41 @@ describe("actions across accounts", () => {
         expect((await ben("DELETE", `/api/transactions/${ids.pairShown}/counter?mode=keep`)).status).toBe(200);
     });
 
+    it("never change or delete a counter booking in an account that may not be edited", async () => {
+        await grant([{ accountId: ids.shown, level: "manage" }]);
+        const cash = (await anna<{ id: number }>("POST", "/api/accounts", { name: "Kasse", openingBalance: 0 })).body.id;
+        const origin = insertTestBooking(db(), { account_id: ids.shown, booking_date: "2026-10-02", amount: -700, source: "bank" });
+        const made = (await anna<Transaction>("POST", `/api/transactions/${origin}/counter`, { accountId: cash, categoryId: null })).body;
+        const kept = async () => (await anna<Transaction>("GET", `/api/transactions/${made.id}`)).body;
+        for (const levels of [[], [{ accountId: cash, level: "read" as const }]]) {
+            await grant([{ accountId: ids.shown, level: "manage" }, ...levels]);
+            expect((await ben("PATCH", `/api/transactions/${origin}`, { amount: -99900 })).status).toBe(403);
+            expect((await ben("PATCH", `/api/transactions/${origin}`, { bookingDate: "2026-10-05" })).status).toBe(403);
+            expect((await ben("DELETE", `/api/transactions/${origin}`)).status).toBe(403);
+            expect(await kept()).toMatchObject({ amount: 700, bookingDate: "2026-10-02", deletedAt: null });
+        }
+        await grant([{ accountId: ids.shown, level: "manage" }, { accountId: cash, level: "edit" }]);
+        expect((await ben("PATCH", `/api/transactions/${origin}`, { amount: -900 })).status).toBe(200);
+        expect(await kept()).toMatchObject({ amount: 900 });
+        expect((await ben("DELETE", `/api/transactions/${origin}`)).status).toBe(200);
+    });
+
+    it("take an import back only with the counter bookings it led to", async () => {
+        await grant([{ accountId: ids.shown, level: "manage" }]);
+        const cash = (await anna<{ id: number }>("POST", "/api/accounts", { name: "Kasse 2", openingBalance: 0 })).body.id;
+        const source = (await anna<{ id: number }>("POST", "/api/accounts", { name: "Quelle", openingBalance: 0 })).body.id;
+        const importId = Number(db().prepare("INSERT INTO imports (account_id, file_name, imported_at, user_id, rows, imported, skipped, column_map) VALUES (?, 'test.csv', '2026-10-01T08:00:00.000Z', 1, 1, 1, 0, '{}')").run(source).lastInsertRowid);
+        const origin = insertTestBooking(db(), { account_id: source, booking_date: "2026-10-02", amount: -300, source: "import", import_id: importId });
+        const made = (await anna<Transaction>("POST", `/api/transactions/${origin}/counter`, { accountId: cash, categoryId: null })).body;
+        await grant([{ accountId: source, level: "manage" }]);
+        expect((await ben("DELETE", `/api/imports/${importId}`)).status).toBe(403);
+        expect((await anna("GET", `/api/transactions/${made.id}`)).status).toBe(200);
+        expect((await anna("GET", `/api/transactions/${origin}`)).status).toBe(200);
+        await grant([{ accountId: source, level: "manage" }, { accountId: cash, level: "edit" }]);
+        expect((await ben("DELETE", `/api/imports/${importId}`)).status).toBe(200);
+        expect((await anna("GET", `/api/transactions/${made.id}`)).status).toBe(404);
+    });
+
     it("name no other account in the payment of an origin", async () => {
         await grant([{ accountId: ids.shown, level: "edit" }]);
         expect((await ben("POST", `/api/transactions/${ids.shownTx}/funding/source`, { source: "balance", counterId: ids.hiddenTx })).status).toBe(404);
