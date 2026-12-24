@@ -9,4 +9,3 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
-- Mehrere FinTS-Zugänge bei derselben Bank: weiterer Zugang mit Namen oder vorhandenen mitnutzen, Bankzugang umbenennen, ein Konto nur über einen Zugang (guide/konten.md, operations.md; Bilder zu Bankzugängen; fixtures.ts: `heldBy: null` in offeredAccounts und paypalOfferedAccounts)

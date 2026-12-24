@@ -1641,17 +1641,17 @@ const caps = (giro: boolean, card = false) => ({
 
 export const offeredAccounts = {
     accounts: [
-        { externalId: "DE02120300000000202051", name: "Girokonto", iban: "DE02120300000000202051", cardNumber: null, owner: "Alex Beispiel", currency: "EUR", kind: "giro" as const, supported: true, capabilities: caps(true), accountId: GIRO, linked: true, ignored: false },
-        { externalId: "4910123412341234", name: "Kreditkarte", iban: null, cardNumber: "4910 •••• •••• 1234", owner: "Alex Beispiel", currency: "EUR", kind: "credit_card" as const, supported: true, capabilities: caps(false, true), accountId: CARD, linked: true, ignored: false },
-        { externalId: "DE89370400440532013000", name: "Tagesgeld", iban: "DE89370400440532013000", cardNumber: null, owner: "Alex Beispiel", currency: "EUR", kind: "savings" as const, supported: true, capabilities: caps(true), accountId: SAVINGS, linked: true, ignored: false },
-        { externalId: "7001234567", name: "Depot", iban: null, cardNumber: null, owner: "Alex Beispiel", currency: "EUR", kind: "depot" as const, supported: false, capabilities: { ...caps(false), transactions: false, standingOrders: false, scheduledTransfers: false, payeeVerification: false }, accountId: null, linked: false, ignored: true },
+        { externalId: "DE02120300000000202051", name: "Girokonto", iban: "DE02120300000000202051", cardNumber: null, owner: "Alex Beispiel", currency: "EUR", kind: "giro" as const, supported: true, capabilities: caps(true), accountId: GIRO, linked: true, ignored: false, heldBy: null },
+        { externalId: "4910123412341234", name: "Kreditkarte", iban: null, cardNumber: "4910 •••• •••• 1234", owner: "Alex Beispiel", currency: "EUR", kind: "credit_card" as const, supported: true, capabilities: caps(false, true), accountId: CARD, linked: true, ignored: false, heldBy: null },
+        { externalId: "DE89370400440532013000", name: "Tagesgeld", iban: "DE89370400440532013000", cardNumber: null, owner: "Alex Beispiel", currency: "EUR", kind: "savings" as const, supported: true, capabilities: caps(true), accountId: SAVINGS, linked: true, ignored: false, heldBy: null },
+        { externalId: "7001234567", name: "Depot", iban: null, cardNumber: null, owner: "Alex Beispiel", currency: "EUR", kind: "depot" as const, supported: false, capabilities: { ...caps(false), transactions: false, standingOrders: false, scheduledTransfers: false, payeeVerification: false }, accountId: null, linked: false, ignored: true, heldBy: null },
     ],
     fetchedAt: at("2026-05-02", "17:25:00"),
 };
 /** The account list of the PayPal access (PSD2). */
 export const paypalOfferedAccounts = {
     accounts: [
-        { externalId: "PAYPALACCOUNT00000000000001", name: "PayPal", iban: null, cardNumber: null, owner: "Alex Beispiel", currency: "EUR", kind: "giro" as const, supported: true, capabilities: caps(false), accountId: PAYPAL, linked: true, ignored: false },
+        { externalId: "PAYPALACCOUNT00000000000001", name: "PayPal", iban: null, cardNumber: null, owner: "Alex Beispiel", currency: "EUR", kind: "giro" as const, supported: true, capabilities: caps(false), accountId: PAYPAL, linked: true, ignored: false, heldBy: null },
     ],
     fetchedAt: at("2026-11-15", "09:31:00"),
 };

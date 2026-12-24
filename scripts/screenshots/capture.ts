@@ -267,6 +267,19 @@ const SHOTS: Shot[] = [
         },
     },
     {
+        name: "bank-weiterer-zugang",
+        route: "/settings?tab=accounts",
+        themes: ["dark"],
+        viewport: { width: 1200, height: 760 },
+        prepare: async (page) => {
+            await page.getByRole("button", { name: "Konto hinzufügen" }).first().click();
+            await page.getByRole("button", { name: /Bank \(FinTS\)/ }).click();
+            await page.locator("#bs-q").fill("12030000");
+            await page.locator(".bank-results .bank-item").first().click();
+            await page.locator("#bs-name").fill("Geschäftlich");
+        },
+    },
+    {
         name: "psd2-einrichten",
         route: "/settings?tab=accounts",
         themes: ["dark"],

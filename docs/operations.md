@@ -486,6 +486,10 @@ Vor dem Veröffentlichen prüft der Build jedes Image auf bekannte Schwachstelle
     ausgeführt, abgelehnt, abgebrochen oder unbekannt.
   - Bringt ein Abruf später die Buchung oder steht der neue Auftrag in der Liste der Bank, wird daraus „ausgeführt“,
     auch bei abgebrochenen, abgelehnten und nicht gesendeten.
+- **Mehrere Zugänge je Bank:** Je Anmeldung gibt es einen Bankzugang, auch bei gleicher Bankleitzahl und
+  FinTS-Adresse. Ein Konto steht nur über einen davon in MBM
+  ([Ein Konto, ein Bankzugang](guide/konten.md#ein-konto-ein-bankzugang)). Doppelte Konten aus früheren
+  Versionen bleiben und werden weiter abgerufen.
 - **Abruf:** nur von Hand (je Konto, je Bankzugang, alle). Sitzung und Server sperren sich nicht,
   solange ein Abruf läuft oder auf eine Freigabe wartet.
 - **BLZ-Verzeichnis:** Bankleitzahl, Name, Ort und BIC aller deutschen Banken (Deutsche
