@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { Children, Fragment, useState, type ReactNode } from "react";
 import { Dialog as RDialog } from "radix-ui";
 import { AlertTriangle, Check, Info, Landmark, Plus, Search, X, type LucideIcon } from "lucide-react";
 import type { Account } from "@mbm/shared";
 import { fmt, fmtSigned, splitAmount } from "../lib/format";
+import { chipDate } from "../lib/orders";
 import { hasBalance, sumBalance } from "../lib/tree";
 import { ui, useUi } from "../lib/ui";
 import { badgeText, unreadLabel } from "../lib/unread";
@@ -19,6 +20,37 @@ export function NewBadge({ count, className = "" }: { count: number; className?:
     );
 }
 
+/** `.part` elements on one line, wrapping one by one. The style draws the dots; the hidden ones keep the parts apart when read aloud. */
+export function Parts({ children, className = "" }: { children: ReactNode; className?: string }) {
+    return (
+        <span className={`parts ${className}`}>
+            {Children.toArray(children).map((part, i) => (
+                <Fragment key={i}>
+                    {i > 0 && <span className="sr-only"> · </span>}
+                    {part}
+                </Fragment>
+            ))}
+        </span>
+    );
+}
+
+/** A leaf of a calendar for a day still to come; null for an order that has ended. */
+export function DateChip({ date }: { date: string | null }) {
+    const chip = date ? chipDate(date) : null;
+    return (
+        <span className="datechip" aria-hidden={!chip || undefined}>
+            {chip ? (
+                <>
+                    <b>{chip[0]}</b>
+                    <span>{chip[1]}</span>
+                </>
+            ) : (
+                <span>Ende</span>
+            )}
+        </span>
+    );
+}
+
 /** An amount; blurred while amounts are hidden (H). */
 export function Amt({ cents, signed = false, className = "", as: As = "span" }: { cents: number; signed?: boolean; className?: string; as?: "span" | "b" }) {
     return <As className={`amt ${signed && cents > 0 ? "pos" : ""} ${className}`}>{signed ? fmtSigned(cents) : fmt(cents)}</As>;
@@ -29,13 +61,15 @@ export function BalanceAmt({ accounts, className, as }: { accounts: Account[]; c
     return hasBalance(accounts) ? <Amt cents={sumBalance(accounts)} className={className} as={as} /> : null;
 }
 
-export function BigAmount({ cents, className = "" }: { cents: number; className?: string }) {
+/** The amount a card, head or dialog is about, its cents smaller; `signed` with a plus and income green. */
+export function BigAmount({ cents, signed = false, className = "", as: As = "div" }: { cents: number; signed?: boolean; className?: string; as?: "div" | "b" }) {
     const [main, dec] = splitAmount(cents);
     return (
-        <div className={`amt ${className}`}>
+        <As className={`amt big-amt ${signed && cents > 0 ? "pos" : ""} ${className}`}>
+            {signed && cents > 0 && "+"}
             {main}
             <span className="dec">{dec}</span>
-        </div>
+        </As>
     );
 }
 

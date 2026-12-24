@@ -7,7 +7,7 @@ extension TransferStatus {
         switch self {
         case .executed: Palette.positive
         case .rejected, .failed: Palette.negative
-        case .unknown, .awaitingVopConfirm, .awaitingTan: Palette.iris
+        case .unknown, .awaitingVopConfirm, .awaitingTan: Palette.warning
         case .submitting, .cancelled: Palette.muted
         }
     }
@@ -63,6 +63,7 @@ public struct TransfersView: View {
             case .orders: OrderSections()
             }
         }
+        .compactSections()
         .navigationTitle("Überweisen")
         .refreshable { await session.data.refresh() }
     }
@@ -70,24 +71,30 @@ public struct TransfersView: View {
     @ViewBuilder private var history: some View {
         if !session.data.transferAccounts.isEmpty {
             Section {
+                // One that still waits for its approval comes first
                 if let running = session.data.runningTransfer {
-                    Button { router.start(.run(running.id)) } label: {
-                        Label("Laufende Überweisung", systemImage: "hand.raised.fill")
+                    MainActionRow(title: "Laufende Überweisung", symbol: "hand.raised.fill") { router.start(.run(running.id)) } side: {
+                        Button("Neue Überweisung", systemImage: "plus") { router.start(.new(nil)) }.sideAction()
                     }
-                }
-                Button { router.start(.new(nil)) } label: {
-                    Label("Neue Überweisung", systemImage: "paperplane")
+                } else {
+                    MainActionRow(title: "Neue Überweisung", symbol: "paperplane.fill") { router.start(.new(nil)) }
                 }
             }
         }
         if session.data.transfers.isEmpty {
             Section { empty }
         }
-        ForEach(days, id: \.day) { group in
-            Section(Day.title(group.day)) {
-                ForEach(group.items) { t in
-                    NavigationLink(value: Destination.transfer(t.id)) { row(t) }
+        ForEach(months, id: \.month) { group in
+            Section {
+                ForEach(group.rows, id: \.transfer.id) { row in
+                    NavigationLink(value: Destination.transfer(row.transfer.id)) { TransferRow(transfer: row.transfer, day: row.day, namesUser: severalUsers) }
+                        .navigationLinkIndicatorVisibility(.hidden)
+                        // A line between the days, none between the transfers of one
+                        .listRowSeparator(row.day == nil ? .hidden : .automatic, edges: .top)
+                        .listRowSeparator(row.closesDay ? .automatic : .hidden, edges: .bottom)
                 }
+            } header: {
+                CardHead(title: Day.month(group.month))
             }
         }
         if session.data.hasMoreTransfers {
@@ -108,43 +115,86 @@ public struct TransfersView: View {
 
     @ViewBuilder private var empty: some View {
         if session.data.transferAccounts.isEmpty {
-            ContentUnavailableView(
-                "Kein Konto für Überweisungen",
-                systemImage: "paperplane",
-                description: Text("Du brauchst einen eigenen Bankzugang, dessen Bank Überweisungen anbietet. Du richtest ihn im Web-Client ein.")
-            )
+            EmptyState("Kein Konto für Überweisungen", symbol: "paperplane", text: "Du brauchst einen eigenen Bankzugang, dessen Bank Überweisungen anbietet. Du richtest ihn im Web-Client ein.")
         } else {
-            ContentUnavailableView("Noch keine Überweisungen", systemImage: "paperplane", description: Text("Hier erscheinen die Überweisungen, die über MBM an die Bank gehen."))
+            EmptyState("Noch keine Überweisungen", symbol: "paperplane", text: "Hier erscheinen die Überweisungen, die über MBM an die Bank gehen.")
         }
     }
 
-    /** By the day they were started on, in the time zone of the device; newest first, as the list comes. */
-    private var days: [(day: String, items: [Transfer])] {
-        var out: [(day: String, items: [Transfer])] = []
+    private struct Row {
+        let transfer: Transfer
+        /** On the first transfer of a day. */
+        let day: String?
+        var closesDay = true
+    }
+
+    /** By the month of the day they were started on, in the time zone of the device; newest first, as the list comes. */
+    private var months: [(month: String, rows: [Row])] {
+        var out: [(month: String, rows: [Row])] = []
+        var before = ""
         for t in session.data.transfers {
             let day = Timestamp.date(t.createdAt).map(Day.string) ?? String(t.createdAt.prefix(10))
-            if out.last?.day == day { out[out.count - 1].items.append(t) } else { out.append((day, [t])) }
+            let row = Row(transfer: t, day: day == before ? nil : day)
+            if day.prefix(7) == before.prefix(7) {
+                if day == before { out[out.count - 1].rows[out[out.count - 1].rows.count - 1].closesDay = false }
+                out[out.count - 1].rows.append(row)
+            } else {
+                out.append((day, [row]))
+            }
+            before = day
         }
         return out
     }
 
-    private func row(_ t: Transfer) -> some View {
-        let several = Set(session.data.transfers.map(\.createdByName)).count > 1
-        let detail = [
-            t.choice == .now || t.choice == .instant ? nil : t.kindLabel,
-            session.data.account(t.accountId)?.name,
-            several ? "von \(t.createdByName)" : nil,
-            t.remittance.isEmpty ? nil : t.remittance,
-        ].compactMap(\.self).joined(separator: " · ")
-        return HStack(alignment: .firstTextBaseline, spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(t.payeeName).lineLimit(1)
-                TransferStatusLabel(transfer: t).font(.footnote)
-                Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+    private var severalUsers: Bool { Set(session.data.transfers.map(\.createdByName)).count > 1 }
+}
+
+/** A sent transfer: the day in the margin, name and amount, below them how it went and what for. */
+private struct TransferRow: View {
+    @Environment(AppSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let transfer: Transfer
+    let day: String?
+    let namesUser: Bool
+
+    var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 4) {
+                    if let day { Text(Day.title(day)).font(.subheadline.weight(.semibold)) }
+                    name
+                    details
+                    amount.frame(maxWidth: .infinity, alignment: .trailing)
+                }
+            } else {
+                HStack(alignment: .top, spacing: 10) {
+                    DayMargin(day: day, inMonth: true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            name.frame(maxWidth: .infinity, alignment: .leading)
+                            amount
+                        }
+                        details
+                    }
+                }
             }
-            Spacer(minLength: 8)
-            AmountText(cents: -t.amount)
-                .foregroundStyle(t.action.known == .delete ? .secondary : .primary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var name: some View { Text(transfer.payeeName).fontWeight(.medium).fixedSize(horizontal: false, vertical: true) }
+
+    private var amount: some View {
+        AmountText(cents: -transfer.amount).fontWeight(.medium).foregroundStyle(transfer.action.known == .delete ? .secondary : .primary).fixedSize()
+    }
+
+    private var details: some View {
+        Parts {
+            TransferStatusLabel(transfer: transfer).part()
+            if transfer.choice != .now, transfer.choice != .instant { Text(transfer.kindLabel).part() }
+            if let account = session.data.account(transfer.accountId) { Text(account.name).part() }
+            if namesUser { Text("von \(transfer.createdByName)").part() }
+            if !transfer.remittance.isEmpty { Text(transfer.remittance).lineLimit(1).part() }
         }
     }
 }
@@ -160,9 +210,15 @@ struct TransferDetailView: View {
             if let t = session.data.transfer(id) {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(t.kindLabel).font(.footnote).foregroundStyle(.secondary)
-                        AmountText(cents: -t.amount).font(.largeTitle.bold())
-                        Text(t.payeeName).font(.title3)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(t.payeeName).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                            Parts {
+                                Text(t.kindLabel).part()
+                                if let account = session.data.account(t.accountId) { Text(account.name).part() }
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        BigAmount(cents: -t.amount)
                         TransferStatusLabel(transfer: t).font(.callout)
                     }
                     .padding(.vertical, 4)
@@ -204,7 +260,7 @@ struct TransferDetailView: View {
                     }
                 }
             } else {
-                ContentUnavailableView("Nicht mehr da", systemImage: "paperplane", description: Text("Dieser Eintrag steht nicht mehr im Verlauf."))
+                EmptyState("Nicht mehr da", symbol: "paperplane", text: "Dieser Eintrag steht nicht mehr im Verlauf.")
             }
         }
         .contentMargins(.top, 8, for: .scrollContent)

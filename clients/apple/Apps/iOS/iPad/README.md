@@ -1,7 +1,7 @@
 # Platz für das iPad-Layout
 
 Hier liegt noch kein Code. Auf dem iPad zeigt die App bis dahin dasselbe wie auf dem iPhone
-(`../iPhone/MainView.swift`).
+(`../iPhone/MainView.swift`), nur die Karten der Übersicht stehen dort in zwei Spalten.
 
 Hierher kommt nur, was das iPad anders macht: Seitenleiste und Spalten statt Tabs, Tastaturkürzel,
 mehrere Fenster. Es bleibt ein Ziel und eine App; `MBMApp.swift` wählt das Layout.

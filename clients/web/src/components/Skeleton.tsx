@@ -3,7 +3,7 @@
 /** Rows like bookings (symbol, two lines, amount) or plain rows (two lines). */
 export function SkeletonRows({ rows = 6, plain = false }: { rows?: number; plain?: boolean }) {
     return (
-        <div className="skel-list" aria-busy="true" aria-label="Wird geladen">
+        <div className="skel-list" role="status" aria-busy="true" aria-label="Wird geladen">
             {Array.from({ length: rows }, (_, i) => (
                 <div key={i} className={`skel-row ${plain ? "plain" : ""}`}>
                     {!plain && <span className="skel skel-av" />}
@@ -13,6 +13,17 @@ export function SkeletonRows({ rows = 6, plain = false }: { rows?: number; plain
                     </span>
                     {!plain && <span className="skel skel-amt" />}
                 </div>
+            ))}
+        </div>
+    );
+}
+
+/** Single lines, for the trees of the sidebar. */
+export function SkeletonLines({ rows }: { rows: number }) {
+    return (
+        <div className="skel-tree" role="status" aria-busy="true" aria-label="Wird geladen">
+            {Array.from({ length: rows }, (_, i) => (
+                <span key={i} className="skel" style={{ width: `${44 + ((i * 17) % 34)}%` }} />
             ))}
         </div>
     );

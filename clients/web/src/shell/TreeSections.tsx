@@ -11,6 +11,8 @@ import { useTreeKeys } from "../lib/treeKeys";
 import { ui, useUi } from "../lib/ui";
 import { Ic } from "../components/icons";
 import { AccountTreeRows, CategoryTreeRows } from "./Trees";
+import { Loaded } from "../components/Loaded";
+import { SkeletonLines } from "../components/Skeleton";
 import { Tip } from "../components/Tip";
 
 function EditToggle({ on, label, onToggle }: { on: boolean; label: string; onToggle: () => void }) {
@@ -26,8 +28,10 @@ function EditToggle({ on, label, onToggle }: { on: boolean; label: string; onTog
 export function AccountsSection({ search, title = "Konten" }: { search: TxSearch; title?: string }) {
     const editing = useUi((s) => s.editing.acc);
     const action = useAction();
-    const groups = useGroups().data ?? [];
-    const accounts = useAccounts().data ?? [];
+    const groupsQuery = useGroups();
+    const accountsQuery = useAccounts();
+    const groups = groupsQuery.data ?? [];
+    const accounts = accountsQuery.data ?? [];
     const keys = useTreeKeys("Konten");
     return (
         <div className="sb-sec">
@@ -37,7 +41,9 @@ export function AccountsSection({ search, title = "Konten" }: { search: TxSearch
             </div>
             <div className="tree" {...keys}>
                 <AccountTreeRows nodes={accountTree(groups, accounts)} depth={0} groups={groups} accounts={accounts} search={search} />
-                {!accounts.length && !groups.length && <p className="tree-empty">Noch keine Konten</p>}
+                <Loaded of={[groupsQuery, accountsQuery]} what="Konten" compact skeleton={<SkeletonLines rows={4} />}>
+                    {!accounts.length && !groups.length && <p className="tree-empty">Noch keine Konten</p>}
+                </Loaded>
             </div>
             {editing && (
                 <>
@@ -58,7 +64,8 @@ export function AccountsSection({ search, title = "Konten" }: { search: TxSearch
 export function CategoriesSection({ search, title = "Kategorien" }: { search: TxSearch; title?: string }) {
     const editing = useUi((s) => s.editing.cat);
     const action = useAction();
-    const { index } = useCategoryIndex();
+    const categories = useCategoryIndex();
+    const { index } = categories;
     const [, force] = useState(0);
     const keys = useTreeKeys("Kategorien");
     return (
@@ -68,7 +75,9 @@ export function CategoriesSection({ search, title = "Kategorien" }: { search: Tx
                 <EditToggle on={editing} label="Kategorien bearbeiten" onToggle={() => ui.setEditing("cat", !editing)} />
             </div>
             <div className="tree" {...keys}>
-                <CategoryTreeRows index={index} search={search} onChange={() => force((n) => n + 1)} />
+                <Loaded of={[categories]} what="Kategorien" compact skeleton={<SkeletonLines rows={6} />}>
+                    <CategoryTreeRows index={index} search={search} onChange={() => force((n) => n + 1)} />
+                </Loaded>
             </div>
             {editing && (
                 <button className="btn btn-sm btn-ghost justify-self-start" onClick={() => void createCategoryAndRename(action, null)}>

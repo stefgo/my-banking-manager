@@ -85,6 +85,38 @@ Nothing inside an HTML comment is published.
   selbst, nicht mehr das ganze Netz. Ohne Eintrag bleibt es wie bisher. Außerdem laufen alle
   Container jetzt ganz ohne Linux-Capabilities (`cap_drop: ALL`); übernimm das in deine eigene
   `compose.yaml`, wenn du sie angepasst hast.
+- **Neue Oberfläche:** Web-Client und iPhone-App bekommen ein ruhigeres, gemeinsames Aussehen. Karten
+  heben sich deutlicher vom Grund ab, hell mit weichem Schatten, dunkel mit einer hellen Kante. Große Beträge
+  stehen kräftiger da, die Cent kleiner daneben. Termine und Aufträge zeigen ein Kalenderblatt. Text und
+  Fokusrahmen haben mehr Kontrast.
+- **Übersicht neu geordnet:** Auf der Saldokarte stehen Name und Zeitraum oben, darunter Betrag und Veränderung.
+  **Letzte Umsätze** zeigt den Tag am Rand und das Konto mit Symbol, bei mehreren Buchungen auch die Tagessumme.
+  **Demnächst** und **Termine** sagen bis 14 Tage im Voraus, wie lange es noch dauert. **Kontogruppen** zeigt die
+  Symbole der enthaltenen Konten. Lange Namen brechen um, statt abgeschnitten zu werden. Das gilt für Web-Client
+  und iPhone-App.
+- **Umsätze neu geordnet:** Die Liste ist nach Monaten gegliedert, der Tag steht am Rand. In breiten Fenstern stehen
+  Konto, Kategorie und Zweck, Betrag und Saldo in Spalten. Die Tagessumme steht nur noch an Tagen mit mehreren
+  Buchungen. Vorgemerkte Umsätze haben auch in der iPhone-App einen eigenen Block.
+- **Kopf der Umsätze:** Der Saldo steht in breiten Fenstern neben dem Diagramm, das dadurch flacher ist. Der Verlauf ist
+  jetzt ohne eigene Wahl eine Linie. Wer Balken möchte, wählt sie je Ansicht wie bisher. Ausgaben sind im Diagramm grau
+  statt rot, negative Werte nicht mehr rot. Die iPhone-App zeigt Tage als Linie und nennt den letzten Abruf.
+- **Umsatzdetails:** Tag und Konto stehen beim Namen, die Angaben der Bank gesammelt darunter.
+- **Überweisen und Aufträge neu geordnet:** Der Verlauf ist nach Monaten gegliedert, der Tag steht am Rand. „Neuer
+  Auftrag“ ist der Hauptknopf der Aufträge, beim Überweisen ist es jedes Konto unter „Neue Überweisung von“. Beim Prüfen
+  und Freigeben steht der Betrag groß beim Empfänger. In der App rufst du Aufträge über das Symbol neben „Neuer Auftrag“ ab.
+- **Sagt, was nicht geladen ist:** Antwortet der Server mit einem Fehler, steht das jetzt in der Liste oder Karte,
+  mit **Erneut versuchen**. Bisher sah es im Web-Client oft so aus, als gäbe es noch keine Konten, Regeln oder
+  Umsätze, die Karte **Dieser Monat** zeigte 0,00 €. In der App gibt es denselben Hinweis.
+- **Anmelden, Einstellungen und Dialoge überarbeitet:** Die Anmeldung steht auf einer Karte. Braucht der Server
+  beim Start länger, sagt der Web-Client das. Auf dem Telefon rücken die Knöpfe in den Einstellungen unter den Text,
+  statt ihn zusammenzudrücken. In der App bleibt **Entsperren** über der Tastatur sichtbar.
+- **App auf dem iPad:** Die Übersicht zeigt ihre Karten unter dem Saldo in zwei Spalten. Die Texte sprechen vom iPad und
+  nennen Touch ID, wo es das statt Face ID gibt.
+- **iPhone-App, große Schrift:** Beim Freigeben wird die IBAN nicht mehr gekürzt.
+- **Konten in der iPhone-App:** Der Kontostand steht neben dem Namen.
+- **iPhone-App: besser lesbar bei großer Schrift:** Diagramme wachsen mit der Schrift, Datumsangaben überlappen nicht
+  mehr, und der Saldoverlauf beginnt bei den neuesten Tagen. Die Saldokarte zeigt den Verlauf in seinem
+  Wertebereich statt ab 0 €. Die Schrift auf gefüllten Knöpfen ist im hellen Design weiß statt schwarz.
 
 ### Geändert
 

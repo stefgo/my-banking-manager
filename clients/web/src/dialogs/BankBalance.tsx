@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { List, Route } from "lucide-react";
 import type { ReconcileSectionView } from "@mbm/shared";
-import { errorText } from "../lib/api";
 import { useAccounts, useFundingSummary, useReconciliation } from "../lib/queries";
 import { dateText, fmt, fmtSigned, plural } from "../lib/format";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
@@ -10,6 +9,7 @@ import { ui } from "../lib/ui";
 import { GONE, useCloseDialogWhenGone } from "../lib/useCloseWhenGone";
 import { Hint, Modal, ModalFooter, Switch } from "../components/common";
 import { Ic } from "../components/icons";
+import { LoadFailed } from "../components/Loaded";
 import { SkeletonRows } from "../components/Skeleton";
 
 const STATUS_NAME: Record<ReconcileSectionView["status"], string> = {
@@ -28,7 +28,8 @@ export function BankBalanceDialog({ accountId }: { accountId: number }) {
     const accounts = useAccounts();
     const account = (accounts.data ?? []).find((a) => a.id === accountId);
     useCloseDialogWhenGone(accounts.isSuccess && !account, GONE.account);
-    const { data, isPending, isError, error } = useReconciliation(accountId);
+    const query = useReconciliation(accountId);
+    const { data, isPending, isError } = query;
     const funding = (useFundingSummary().data ?? []).some((s) => s.accountId === accountId);
     const openTransactions = useOpenTransactions();
     const [onlyOpen, setOnlyOpen] = useState(true);
@@ -52,7 +53,7 @@ export function BankBalanceDialog({ accountId }: { accountId: number }) {
                 {isPending ? (
                     <SkeletonRows rows={4} />
                 ) : isError ? (
-                    <Hint tone="bad">{errorText(error)}</Hint>
+                    <LoadFailed what="Abgleich" of={[query]} />
                 ) : data.sections.length === 0 ? (
                     <Hint>Es gibt noch keine zwei Tage mit einem Saldo der Bank. Jeder Abruf mit Saldo merkt sich den Saldo des Tages.</Hint>
                 ) : (
@@ -127,7 +128,7 @@ export function BankBalanceDialog({ accountId }: { accountId: number }) {
                     </>
                 )}
                 <ModalFooter>
-                    <button type="button" className="btn btn-primary" onClick={() => ui.close()}>
+                    <button type="button" className="btn" onClick={() => ui.close()}>
                         Schließen
                     </button>
                 </ModalFooter>

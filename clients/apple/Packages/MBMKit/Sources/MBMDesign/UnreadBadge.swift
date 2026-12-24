@@ -13,8 +13,8 @@ package struct UnreadBadge: View {
                 .monospacedDigit()
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
-                .foregroundStyle(.white)
-                .background(Palette.iris, in: Capsule())
+                .foregroundStyle(Palette.onAct)
+                .background(Palette.act, in: Capsule())
                 .accessibilityLabel("\(count) neu")
         }
     }

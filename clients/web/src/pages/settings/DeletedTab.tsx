@@ -7,7 +7,7 @@ import { canPurge, confirmPurge, restoreTx } from "../../lib/purge";
 import { accountsInTreeOrder } from "../../lib/tree";
 import { ui, useUi } from "../../lib/ui";
 import { Amt, Empty, Hint } from "../../components/common";
-import { SkeletonRows } from "../../components/Skeleton";
+import { Loaded } from "../../components/Loaded";
 import { Ic, Tile } from "../../components/icons";
 import { Tip } from "../../components/Tip";
 
@@ -20,10 +20,10 @@ export function DeletedTab() {
     const accounts = accountsInTreeOrder(useGroups().data ?? [], useAccounts().data ?? []);
     const byAccount = useMemo(() => groupByAccount(list.data?.items ?? [], accounts), [list.data, accounts]);
 
-    if (list.isPending) {
+    if (!list.data) {
         return (
             <section className="panel">
-                <SkeletonRows rows={4} plain />
+                <Loaded of={[list]} what="Gelöschte Umsätze" rows={4} plain />
             </section>
         );
     }

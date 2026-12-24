@@ -1,6 +1,6 @@
 import { RefreshCw } from "lucide-react";
 import { moduleRows, runtimeRows, useVersions, type ModuleTone } from "../../lib/versions";
-import { SkeletonRows } from "../../components/Skeleton";
+import { Loaded } from "../../components/Loaded";
 import { Ic } from "../../components/icons";
 import { Tip } from "../../components/Tip";
 
@@ -13,7 +13,7 @@ export function VersionsTab() {
     if (!v) {
         return (
             <section className="panel">
-                <SkeletonRows rows={4} plain />
+                <Loaded of={[versions]} what="Versionen" rows={4} plain />
             </section>
         );
     }

@@ -11,7 +11,7 @@ import { Button, Empty, NoBankAccess } from "../components/common";
 import { OrderRow } from "../components/OrderRow";
 import { Picker, PickerButton } from "../components/pickers";
 import { useScopeItems } from "../components/pickItems";
-import { SkeletonRows } from "../components/Skeleton";
+import { Loaded } from "../components/Loaded";
 import { TransferDialog } from "./Transfer";
 import { OrderHead } from "./orders/OrderHead";
 import { OrderTree } from "./orders/OrderTree";
@@ -76,14 +76,16 @@ export function OrdersPage() {
     };
 
     const picked = scope !== "all";
+    // Before the first fetch the empty list offers "Abrufen" as the main action
+    const toFetch = picked && reachable.length > 0 && fetched.length === 0;
     const actions = (
         <>
-            {fetchButton()}
             {creatable.length > 0 && (
-                <Button icon={Plus} iconSize={14} className="btn-sm" onClick={newOrder}>
+                <Button icon={Plus} iconSize={14} className={`btn-sm ${toFetch ? "" : "btn-primary"}`} onClick={newOrder}>
                     Neuer Auftrag
                 </Button>
             )}
+            {fetchButton()}
         </>
     );
 
@@ -96,13 +98,13 @@ export function OrdersPage() {
     const section = (title: string, items: Order[]) =>
         items.length > 0 && (
             <section className="orders-section" aria-label={title}>
-                <div className="up-list flat">
+                <div className="rows">
                     {items.map((o) => (
                         <OrderRow
                             key={orderKey(o)}
                             date={o.nextDate}
                             name={o.payeeName}
-                            detail={[orderRhythm(o), o.remittance, several ? accountName(o.accountId) : ""].filter(Boolean).join(" · ")}
+                            details={[orderRhythm(o), o.remittance, several ? accountName(o.accountId) : ""]}
                             amount={o.amount}
                             ownPayee={o.payeeAccountId !== null ? accountName(o.payeeAccountId) : undefined}
                             selected={open === orderKey(o)}
@@ -154,8 +156,8 @@ export function OrdersPage() {
                         <p className="muted small page-note">Deine Bank verlangt für Aufträge jedes Mal eine Freigabe. Sie kommen deshalb nicht mit dem Abruf der Umsätze, sondern nur über „Abrufen“.</p>
                     )}
                     <section className="panel list-panel" aria-label="Aufträge">
-                        {!data || connections.isPending ? (
-                            <SkeletonRows rows={5} />
+                        {!data || !connections.data ? (
+                            <Loaded of={[list, connections]} what="Aufträge" rows={5} />
                         ) : !picked && reachable.length > 0 ? (
                             <Empty
                                 icon={Landmark}

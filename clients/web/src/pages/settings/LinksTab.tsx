@@ -1,17 +1,18 @@
 import { Link2 } from "lucide-react";
 import { useCounterLinkSummary } from "../../lib/queries";
 import { useOpenTransactions } from "../../lib/useOpenTransactions";
-import { SkeletonRows } from "../../components/Skeleton";
+import { Loaded } from "../../components/Loaded";
 import { Ic } from "../../components/icons";
 
 /** How many pairs of bookings are linked, and the way to them. */
 export function LinksTab() {
-    const summary = useCounterLinkSummary().data;
+    const query = useCounterLinkSummary();
+    const summary = query.data;
     const open = useOpenTransactions();
     if (!summary) {
         return (
             <section className="panel">
-                <SkeletonRows rows={4} plain />
+                <Loaded of={[query]} what="Verknüpfungen" rows={4} plain />
             </section>
         );
     }

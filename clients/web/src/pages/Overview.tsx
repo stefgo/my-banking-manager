@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, Check, ChevronRight, Folder, GripVertical, List, Minus, MoveDiagonal2, Pencil, Plus, RotateCcw } from "lucide-react";
-import { CARD_LABELS, clampCardSize, routes, todayIso, type AccountScope, type Card, type Transaction } from "@mbm/shared";
+import { ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowUp, ArrowUpRight, Check, ChevronRight, GripVertical, List, Minus, MoveDiagonal2, Pencil, Plus, RotateCcw } from "lucide-react";
+import { CARD_LABELS, clampCardSize, routes, todayIso, type Account, type AccountScope, type Card, type Transaction } from "@mbm/shared";
 import { call } from "../lib/api";
 import { setCardsInCache, useAccounts, useAction, useCashflow, useCategoryIndex, useCategorySums, useForecast, useGroups, useProfile, useSeries, useTransactions, useUpcomingOrders } from "../lib/queries";
 import { accountsInScope, categorySubtree, childRows, groupRows, hasBalance, MAX_INDENT, scopeName, subtreeHasNone, sumBalance, type GroupCardConfig } from "../lib/tree";
@@ -11,16 +11,17 @@ import { getUi, ui, useUi } from "../lib/ui";
 import { listHolds } from "../lib/txJump";
 import { useMedia } from "../lib/media";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
-import { Amt, BalanceAmt, BigAmount, Empty, Kbd, NoBankAccess } from "../components/common";
+import { Amt, BalanceAmt, BigAmount, Empty, Kbd, NoBankAccess, Parts } from "../components/common";
 import { CatTile, Ic, Tile } from "../components/icons";
 import { BalanceChart } from "../components/BalanceChart";
 import { OrderRow } from "../components/OrderRow";
-import { chipDate, upcomingKey } from "../lib/orders";
+import { chipDate, dueText, upcomingKey } from "../lib/orders";
 import { comingDates, type ComingDate } from "../lib/info";
 import { readLocalSetting, writeLocalSetting } from "../lib/localSettings";
 import { withHead } from "../lib/txHead";
 import { TxList } from "../components/TxList";
-import { SkeletonCard, SkeletonRows } from "../components/Skeleton";
+import { SkeletonCard } from "../components/Skeleton";
+import { Loaded, LoadFailed } from "../components/Loaded";
 import { MenuButton } from "../components/menu";
 import type { MenuEntry } from "../lib/menus";
 import { changeBaseDay, PERIOD_LABELS, PERIOD_LINKS, PERIOD_RANGES, periodBounds, type Period } from "./overview/period";
@@ -100,6 +101,11 @@ export function OverviewPage() {
                     <div className="card-cell" style={{ "--w": 8, "--w6": 6 } as React.CSSProperties}><SkeletonCard /></div>
                     <div className="card-cell" style={{ "--w": 4, "--w6": 6 } as React.CSSProperties}><SkeletonCard /></div>
                 </div>
+            )}
+            {profile.isError && !profile.data && (
+                <section className="panel">
+                    <LoadFailed what="Übersicht" of={[profile]} />
+                </section>
             )}
             <div ref={gridRef} className={`card-grid ${editing ? "editing" : ""} ${draft ? "resizing" : ""}`}>
                 {cards.map((card) => {
@@ -377,7 +383,8 @@ function BalanceCard({ card, fixed }: { card: Card; fixed: boolean }) {
     const cards = useProfile().data?.cards ?? [];
     const cfg = card.config as { scope: AccountScope; days: 30 | 90; forecast: boolean };
     const { label, ids } = useScopeLabel(cfg.scope);
-    const accountsLoaded = useAccounts().isSuccess;
+    const sources = [useAccounts(), useGroups()];
+    const loaded = sources.every((q) => q.data !== undefined);
     const total = sumBalance(ids);
     // Closed accounts alone, or none at all, have no balance
     const balance = hasBalance(ids);
@@ -399,48 +406,50 @@ function BalanceCard({ card, fixed }: { card: Card; fixed: boolean }) {
     return (
         <section className="hero" aria-label="Saldo">
             <div className="hero-top">
-                <button className={`picker-btn ${cfg.scope !== "all" ? "set" : ""}`} onClick={() => void open({ kind: "show", search: { scope: cfg.scope } })}>
-                    <Ic icon={Folder} size={15} />
-                    {card.title || label}
-                    <Ic icon={ChevronRight} size={14} />
-                </button>
+                <span className="hero-title">
+                    <button className="hero-name" onClick={() => void open({ kind: "show", search: { scope: cfg.scope } })}>
+                        {card.title || label}
+                        <Ic icon={ChevronRight} size={15} />
+                    </button>
+                    {loaded && <span className="muted small">{plural(ids.length, "Konto", "Konten")}</span>}
+                </span>
                 <span className="card-tools">
-                    <span className="status">{plural(ids.length, "Konto", "Konten")}</span>
+                    <span className="seg" role="group" aria-label="Zeitraum">
+                        <button aria-pressed={cfg.days === 30} onClick={() => setDays(30)}>30 Tage</button>
+                        <button aria-pressed={cfg.days === 90} onClick={() => setDays(90)}>90 Tage</button>
+                    </span>
                     <MenuButton items={cardMenu(card, action, cards, flags ? [{ label: "So entsteht die Prognose", run: showForecast }] : [])} label="Karte einstellen" />
                 </span>
             </div>
-            {balance ? <BigAmount cents={total} className="hero-amount" /> : accountsLoaded && <p className="hero-none">{ids.length ? "Aufgelöst" : "Keine Konten"}</p>}
+            {/* Beside each other; the change moves below the amount where the card is too narrow for both */}
             <div className="hero-sub">
-                <span className="muted">
-                    {balance && delta !== null && (
-                        <>
-                            <span className={`delta ${delta >= 0 ? "" : "down"}`}>
-                                <Ic icon={delta >= 0 ? ArrowUpRight : ArrowDownRight} size={14} strokeWidth={2.2} />
-                                <Amt cents={delta} signed />
-                            </span>
-                            &nbsp; seit {cfg.days} Tagen
-                        </>
-                    )}
-                </span>
-                <div className="seg" role="group" aria-label="Zeitraum">
-                    <button aria-pressed={cfg.days === 30} onClick={() => setDays(30)}>30 Tage</button>
-                    <button aria-pressed={cfg.days === 90} onClick={() => setDays(90)}>90 Tage</button>
-                </div>
+                <Loaded of={sources} what="Saldo" compact skeleton={<span className="skel skel-hero" role="status" aria-label="Wird geladen" />}>
+                    {balance ? <BigAmount cents={total} className="hero-amount" /> : <p className="hero-none">{ids.length ? "Aufgelöst" : "Keine Konten"}</p>}
+                </Loaded>
+                {balance && delta !== null && (
+                    <span className="hero-delta muted">
+                        <span className={`delta ${delta >= 0 ? "" : "down"}`}>
+                            <Ic icon={delta >= 0 ? ArrowUpRight : ArrowDownRight} size={14} strokeWidth={2.2} />
+                            <Amt cents={delta} signed />
+                        </span>
+                        seit {cfg.days} Tagen
+                    </span>
+                )}
             </div>
             {ids.length > 0 && <BalanceChart scope={cfg.scope} days={cfg.days} height={fixed ? "fill" : 210} forecast={cfg.forecast} />}
             {ids.length > 0 && (
-                <div className="legend">
-                    <span><i className="lg-line" />Verlauf</span>
-                    {flags && <span><i className="lg-line dashed" />Prognose{flags.withoutRest && " ohne Alltag"}</span>}
-                </div>
-            )}
-            {flags && forecast && (
                 <div className="fc-low">
-                    <button type="button" className="fc-link" onClick={showForecast}>
-                        {lowestLabel(forecast)} <span className="amt">{lowestAmount(forecast)}</span>
-                        <Ic icon={ChevronRight} size={13} />
-                    </button>
-                    {flags.stale && <span className="muted">Letzter Abruf am {dateText(flags.stale)}</span>}
+                    <span className="legend">
+                        <span><i className="lg-line" />Verlauf</span>
+                        {flags && <span><i className="lg-line dashed" />Prognose{flags.withoutRest && " ohne Alltag"}</span>}
+                    </span>
+                    {flags && forecast && (
+                        <button type="button" className="fc-link" onClick={showForecast}>
+                            {lowestLabel(forecast)} <span className="amt">{lowestAmount(forecast)}</span>
+                            <Ic icon={ChevronRight} size={13} />
+                        </button>
+                    )}
+                    {flags?.stale && <span className="muted">Letzter Abruf am {dateText(flags.stale)}</span>}
                 </div>
             )}
         </section>
@@ -484,16 +493,52 @@ function RecentCard({ card }: { card: Card }) {
                 />
             </div>
             <div className="card-body">
-                {list.data?.items.length ? <TxList items={list.data.items} accounts={accounts} cat={index} selectedId={drawer === mine ? drawer : null} onClick={openTx} /> : list.isPending ? <SkeletonRows rows={Math.min(cfg.count, 6)} /> : <Empty icon={List} title="Noch keine Umsätze" />}
+                {list.data?.items.length ? <TxList items={list.data.items} accounts={accounts} cat={index} card selectedId={drawer === mine ? drawer : null} onClick={openTx} /> : (
+                    <Loaded of={[list]} what="Umsätze" rows={Math.min(cfg.count, 6)} compact>
+                        <Empty icon={List} title="Noch keine Umsätze" />
+                    </Loaded>
+                )}
             </div>
         </section>
     );
 }
 
+/** Symbols of the accounts of a group, as many as fit, then "+3"; read out as their number. */
+function AccountSymbols({ accounts }: { accounts: Account[] }) {
+    const ref = useRef<HTMLElement>(null);
+    const [fits, setFits] = useState(accounts.length);
+    useLayoutEffect(() => {
+        const el = ref.current;
+        if (!el) return;
+        const measure = () => setFits(Math.max(1, Math.floor((el.clientWidth + SYMBOL_GAP) / (SYMBOL_SIZE + SYMBOL_GAP))));
+        measure();
+        const ro = new ResizeObserver(measure);
+        ro.observe(el);
+        return () => ro.disconnect();
+    }, []);
+    // "+3" takes the room of a symbol
+    const shown = accounts.length <= fits ? accounts : accounts.slice(0, Math.max(1, fits - 1));
+    const rest = accounts.length - shown.length;
+    return (
+        <small ref={ref} className="acc-syms" title={accounts.map((a) => a.name).join(", ")}>
+            <span className="sr-only">{plural(accounts.length, "Konto", "Konten")}</span>
+            {shown.map((a) => (
+                <Tile key={a.id} icon={a.icon} color={a.color} size={11} className="ti-s" />
+            ))}
+            {rest > 0 && <span aria-hidden="true">+{rest}</span>}
+        </small>
+    );
+}
+
+const SYMBOL_SIZE = 20;
+const SYMBOL_GAP = 4;
+
 function GroupsCard({ card }: { card: Card }) {
     const cfg = card.config as unknown as GroupCardConfig;
-    const groups = useGroups().data;
-    const accounts = useAccounts().data;
+    const groupsQuery = useGroups();
+    const accountsQuery = useAccounts();
+    const groups = groupsQuery.data;
+    const accounts = accountsQuery.data;
     const open = useOpenTransactions();
     const root = !cfg.groupIds && cfg.rootGroupId ? groups?.find((g) => g.id === cfg.rootGroupId) : undefined;
     // Not before the accounts are there: until then every group would count as empty
@@ -508,15 +553,16 @@ function GroupsCard({ card }: { card: Card }) {
             <CardHead card={card} title={root ? root.name : CARD_LABELS.groups} />
             <div className="card-body">
                 {!rows ? (
-                    <SkeletonRows rows={3} />
+                    <Loaded of={[groupsQuery, accountsQuery]} what="Kontogruppen" rows={3} compact />
                 ) : rows.length > 0 ? (
                     <div className="grp-rows">
                         {rows.map(({ group: g, accounts: accs, depth }) => (
                             <button key={g.id} className="grp-row" style={{ "--d": Math.min(depth, MAX_INDENT) } as React.CSSProperties} onClick={() => void open({ kind: "show", search: { scope: `group:${g.id}` } })}>
-                                <Tile icon={g.icon} color={g.color} size={15} />
+                                {/* Without a colour of its own a group wears iris, not grey */}
+                                <Tile icon={g.icon} color={g.color === "neutral" ? "iris" : g.color} size={17} />
                                 <span>
                                     <b>{g.name}</b>
-                                    <small>{plural(accs.length, "Konto", "Konten")}</small>
+                                    {accs.length === 0 || groups?.some((x) => x.parentId === g.id) ? <small>{plural(accs.length, "Konto", "Konten")}</small> : <AccountSymbols accounts={accs} />}
                                 </span>
                                 <BalanceAmt accounts={accs} />
                             </button>
@@ -536,6 +582,7 @@ function CashflowCard({ card }: { card: Card }) {
     const flow = useCashflow(cfg.scope, from, to);
     const { label } = useScopeLabel(cfg.scope);
     const open = useOpenTransactions();
+    const wait = <span className="skel skel-sum" role="status" aria-label="Wird geladen" />;
     // The bookings the card adds up
     const show = (dir?: "in" | "out") => void open({ kind: "show", search: { scope: cfg.scope, range: PERIOD_RANGES[cfg.period], stats: "reportable", dir } });
     return (
@@ -550,17 +597,23 @@ function CashflowCard({ card }: { card: Card }) {
                 }
             />
             <div className="card-body">
-                <div className="io">
-                    <button title="Eingänge anzeigen" onClick={() => show("in")}>
-                        <span className="label">Eingänge</span>
-                        <Amt cents={flow.data?.income ?? 0} signed as="b" />
-                    </button>
-                    <button title="Ausgaben anzeigen" onClick={() => show("out")}>
-                        <span className="label">Ausgaben</span>
-                        {/* Refunds in categories of expenses may outweigh them: then the sign shows it */}
-                        <Amt cents={flow.data?.expenses ?? 0} signed={(flow.data?.expenses ?? 0) > 0} as="b" />
-                    </button>
-                </div>
+                {flow.isError && !flow.data ? (
+                    <LoadFailed what="Summen" of={[flow]} compact />
+                ) : (
+                    <div className="io">
+                        <button title="Eingänge anzeigen" onClick={() => show("in")}>
+                            <span className="io-ic in"><Ic icon={ArrowDownLeft} size={17} /></span>
+                            <span className="muted small">Eingänge</span>
+                            {flow.data ? <Amt cents={flow.data.income} signed as="b" /> : wait}
+                        </button>
+                        <button title="Ausgaben anzeigen" onClick={() => show("out")}>
+                            <span className="io-ic"><Ic icon={ArrowUpRight} size={17} /></span>
+                            <span className="muted small">Ausgaben</span>
+                            {/* Refunds in categories of expenses may outweigh them: then the sign shows it */}
+                            {flow.data ? <Amt cents={flow.data.expenses} signed={flow.data.expenses > 0} as="b" /> : wait}
+                        </button>
+                    </div>
+                )}
                 <p className="muted small" style={{ marginTop: 10 }}>
                     {label} · ohne Umbuchungen
                 </p>
@@ -599,15 +652,16 @@ function UpcomingCard({ card }: { card: Card }) {
                                 key={`${upcomingKey(i)}:${i.date}`}
                                 date={i.date}
                                 name={i.payeeName}
-                                detail={[i.remittance, several ? (accounts.find((a) => a.id === i.accountId)?.name ?? "") : ""].filter(Boolean).join(" · ")}
+                                details={[i.remittance, several ? (accounts.find((a) => a.id === i.accountId)?.name ?? "") : ""]}
+                                due={dueText(i.date)}
                                 amount={i.amount}
                                 ownPayee={i.payeeAccountId !== null ? (accounts.find((a) => a.id === i.payeeAccountId)?.name ?? "") : undefined}
                                 onClick={() => openOrder(upcomingKey(i))}
                             />
                         ))}
                     </div>
-                ) : upcoming.isPending ? (
-                    <SkeletonRows rows={Math.min(cfg.count, 4)} />
+                ) : !upcoming.data ? (
+                    <Loaded of={[upcoming]} what="Aufträge" rows={Math.min(cfg.count, 4)} compact />
                 ) : (
                     <p className="muted small py-1">
                         In den nächsten {cfg.days} Tagen steht kein Dauer- oder Terminauftrag an. Aufträge kommen mit dem Abruf von der Bank.
@@ -620,11 +674,23 @@ function UpcomingCard({ card }: { card: Card }) {
 
 function CategoryCard({ card }: { card: Card }) {
     const cfg = card.config as { categoryId: number | null; scope: AccountScope; period: Period };
-    const { index } = useCategoryIndex();
+    const categories = useCategoryIndex();
+    const { index } = categories;
     const { from, to } = periodBounds(cfg.period);
-    const sums = useCategorySums(cfg.scope, from, to).data?.sums ?? [];
+    const sumsQuery = useCategorySums(cfg.scope, from, to);
+    const sums = sumsQuery.data?.sums ?? [];
     const open = useOpenTransactions();
     const c = cfg.categoryId ? index.byId.get(cfg.categoryId) : undefined;
+    if (cfg.categoryId && (!categories.data || !sumsQuery.data)) {
+        return (
+            <section className="panel">
+                <CardHead card={card} title={c?.name ?? CARD_LABELS.category} />
+                <div className="card-body">
+                    <Loaded of={[categories, sumsQuery]} what="Summen" rows={2} compact />
+                </div>
+            </section>
+        );
+    }
     if (!c) {
         return (
             <section className="panel">
@@ -662,7 +728,7 @@ function CategoryCard({ card }: { card: Card }) {
                 </button>
                 {kids.map(({ key, name, v }) => (
                     <div key={key} className="grid gap-1 mt-2">
-                        <div className="small flex justify-between">
+                        <div className="small flex justify-between gap-3">
                             <span className="muted">{name}</span>
                             <Amt cents={v} signed />
                         </div>
@@ -678,8 +744,10 @@ function CategoryCard({ card }: { card: Card }) {
 
 function DatesCard({ card }: { card: Card }) {
     const cfg = card.config as { scope: AccountScope; count: number; days: number };
-    const groups = useGroups().data;
-    const accounts = useAccounts().data;
+    const groupsQuery = useGroups();
+    const accountsQuery = useAccounts();
+    const groups = groupsQuery.data;
+    const accounts = accountsQuery.data;
     const open = useOpenTransactions();
     const items = groups && accounts ? comingDates(cfg.scope, groups, accounts, todayIso(), cfg.days, cfg.count) : null;
     // The transactions of the account or group, with its "Infos" open
@@ -693,7 +761,7 @@ function DatesCard({ card }: { card: Card }) {
             <CardHead card={card} title={CARD_LABELS.dates} />
             <div className="card-body">
                 {!items ? (
-                    <SkeletonRows rows={Math.min(cfg.count, 4)} />
+                    <Loaded of={[groupsQuery, accountsQuery]} what="Termine" rows={Math.min(cfg.count, 4)} compact />
                 ) : items.length > 0 ? (
                     <div className="up-list">
                         {items.map((d, i) => {
@@ -707,7 +775,10 @@ function DatesCard({ card }: { card: Card }) {
                                     <span className="up-main">
                                         <b>{d.key}</b>
                                         <small>
-                                            <span>{d.owner.name}</span>
+                                            <Parts>
+                                                <span className="part">{d.owner.name}</span>
+                                                {dueText(d.date) && <span className="part due">{dueText(d.date)}</span>}
+                                            </Parts>
                                         </small>
                                     </span>
                                     {/* The amount or the current balance, both signed like the other cards */}

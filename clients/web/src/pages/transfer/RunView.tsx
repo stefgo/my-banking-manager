@@ -9,7 +9,7 @@ import { useAccounts, useAction, useOrders, useTransfer } from "../../lib/querie
 import { executedTitle, executionText, isRunning, kindLabel, needsSecondConfirm, VOP_VIEW, type Tone } from "../../lib/transfer";
 import { draftOf, orderKindOf } from "../../lib/transferForm";
 import { ui, type TransferDraft } from "../../lib/ui";
-import { Amt, Button, ModalFooter } from "../../components/common";
+import { BigAmount, Button, ModalFooter } from "../../components/common";
 import { Ic } from "../../components/icons";
 import { BankText } from "../../components/BankText";
 import { TransferSteps } from "./parts";
@@ -45,23 +45,21 @@ export function RunView({ id, onNew, onEdit, onClose }: { id: number; onNew: () 
 /** What is on its way, above the state: so the approval on the phone can be compared with it. */
 function RunSummary({ t, account }: { t: Transfer; account?: string }) {
     return (
-        <div className="tf-sum">
-            <div className="tf-sum-main">
-                <span className="label">{kindLabel(t)} an</span>
-                <b>{t.payeeName}</b>
-                <small>
-                    <span className="mono">{groupIban(t.payeeIban)}</span>
-                    {account && ` · von ${account}`}
+        <div className="tf-what tf-sum">
+            <span className="label">{kindLabel(t)} an</span>
+            <b className="tf-payee">{t.payeeName}</b>
+            <BigAmount cents={t.amount} />
+            <small>
+                <span className="mono">{groupIban(t.payeeIban)}</span>
+                {account && ` · von ${account}`}
+            </small>
+            {t.remittance && <small>{t.remittance}</small>}
+            {t.execution !== "now" && (
+                <small className="tf-sum-exec">
+                    <Ic icon={t.execution === "standing" ? Repeat : CalendarDays} size={12} />
+                    <span>{executionText(t)}</span>
                 </small>
-                {t.remittance && <small className="tf-sum-rem">{t.remittance}</small>}
-                {t.execution !== "now" && (
-                    <small className="tf-sum-rem tf-sum-exec">
-                        <Ic icon={t.execution === "standing" ? Repeat : CalendarDays} size={12} />
-                        <span>{executionText(t)}</span>
-                    </small>
-                )}
-            </div>
-            <Amt cents={t.amount} className="tf-sum-amt" />
+            )}
         </div>
     );
 }

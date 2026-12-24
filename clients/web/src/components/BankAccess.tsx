@@ -15,6 +15,7 @@ import { AccountRow } from "./AccountRow";
 import { MenuButton } from "./menu";
 import { Approval } from "./Approval";
 import { Ic, Sym, Tile } from "./icons";
+import { Loaded } from "./Loaded";
 import { Tip } from "./Tip";
 import { Status } from "./Status";
 
@@ -56,9 +57,11 @@ function allClosed(connectionId: number, accounts: Account[]): boolean {
 
 /** One row per bank access in „Status der Kontoabfrage“. */
 export function BankStatusRows() {
-    const connections = useConnections().data ?? [];
+    const query = useConnections();
+    const connections = query.data ?? [];
     const runs = useSyncRuns().data ?? [];
     const accounts = useAccounts().data ?? [];
+    if (!query.data) return <Loaded of={[query]} what="Bankzugänge" rows={3} plain compact />;
     if (connections.length === 0) {
         return (
             <div className="fs-row">

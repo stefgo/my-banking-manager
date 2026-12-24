@@ -6,16 +6,16 @@ describe("head per view", () => {
     it("starts with the defaults and changes one view only", () => {
         expect(headOf({}, "account:1")).toEqual(DEFAULT_TX_HEAD);
         const all = withHead(withHead({}, "account:1", { chart: true, chartGroup: "month" }), "category:7", { info: true });
-        expect(headOf(all, "account:1")).toEqual({ chart: true, chartGroup: "month", chartStyle: "bar", info: false });
+        expect(headOf(all, "account:1")).toEqual({ chart: true, chartGroup: "month", chartStyle: "line", info: false });
         expect(headOf(all, "category:7")).toEqual({ ...DEFAULT_TX_HEAD, info: true });
         expect(headOf(all, "group:1")).toEqual(DEFAULT_TX_HEAD);
     });
 
     it("keeps only what differs from the defaults", () => {
-        const all = withHead({}, "all", { chart: true, chartStyle: "line" });
-        expect(all).toEqual({ all: { chart: true, chartStyle: "line" } });
-        expect(withHead(all, "all", { chart: false })).toEqual({ all: { chartStyle: "line" } });
-        expect(withHead(all, "all", { chart: false, chartStyle: "bar" })).toEqual({});
+        const all = withHead({}, "all", { chart: true, chartStyle: "bar" });
+        expect(all).toEqual({ all: { chart: true, chartStyle: "bar" } });
+        expect(withHead(all, "all", { chart: false })).toEqual({ all: { chartStyle: "bar" } });
+        expect(withHead(all, "all", { chart: false, chartStyle: "line" })).toEqual({});
     });
 
     it("drops the oldest views beyond the limit", () => {

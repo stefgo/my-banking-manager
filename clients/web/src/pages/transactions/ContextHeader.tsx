@@ -11,7 +11,7 @@ import { useAccounts, useAction, useCategoryIndex, useFundingSummary, useGroups,
 import { fundingHint } from "../../lib/funding";
 import { staleBalance, staleBalanceLabel, staleBalanceText } from "../../lib/staleBalance";
 import { useStartTransfer } from "../../lib/transfer";
-import { accountsInScope, categoryColor, categoryPath, categorySubtree, hasBalance, scopeName } from "../../lib/tree";
+import { accountsInScope, categoryColor, categoryPath, categorySubtree, hasBalance, scopeName, sumBalance } from "../../lib/tree";
 import { dateText, dateTime, fmt, plural } from "../../lib/format";
 import { isCategoryView, viewKeyOf, type TxSearch } from "../../lib/search";
 import type { TxFigure } from "../../lib/txFigure";
@@ -22,11 +22,11 @@ import { currentBalance } from "../../lib/info";
 import { ui } from "../../lib/ui";
 import { CHART_STYLE_IDS, CHART_STYLES, SERIES_GROUP_IDS, SERIES_GROUPS, type ChartStyle } from "../../lib/seriesGroups";
 import { usePeekHead } from "../../lib/usePeekHead";
-import { useStackedHead } from "../../lib/useStackedHead";
 import { accountMenu, groupMenu, type MenuEntry } from "../../lib/menus";
 import { COMPACT_QUERY, useMedia } from "../../lib/media";
 import { useUnreadByAccount } from "../../lib/unread";
-import { Amt, BalanceAmt, Kbd } from "../../components/common";
+import { Amt, BalanceAmt, BigAmount, Kbd, Parts } from "../../components/common";
+import { ContextHead } from "../../components/ContextHead";
 import { Ic, Sym } from "../../components/icons";
 import { StylePicker } from "../../components/pickers";
 import { BalanceChart, type ChartPeriod } from "../../components/BalanceChart";
@@ -58,7 +58,8 @@ export function ContextHeader({
     onPickPeriod: (period: ChartPeriod) => void;
 }) {
     const groups = useGroups().data ?? [];
-    const accounts = useAccounts().data ?? [];
+    const accountsQuery = useAccounts();
+    const accounts = accountsQuery.data ?? [];
     const { index } = useCategoryIndex();
     const rules = useRules().data ?? [];
     const action = useAction();
@@ -77,7 +78,6 @@ export function ContextHeader({
     const startTransfer = useStartTransfer();
     const unreadOf = useUnreadByAccount();
     const fundingSummary = useFundingSummary().data;
-    const stackedHead = useStackedHead();
     const peekHead = usePeekHead();
     // Phone: only the main actions stay visible, "Verlauf" and "Infos" lead the "…" menu
     const compact = useMedia(COMPACT_QUERY);
@@ -110,75 +110,74 @@ export function ContextHeader({
                 >
                     {figure.kind === "sum" && <Amt cents={figure.cents} signed />}
                 </HeadPeek>
-                <div className="ctx-top">
-                    {c ? (
-                        <StylePicker
-                            trigger={
-                                <Tip label="Symbol und Farbe ändern">
-                                    <button className={`ctx-ic tone k-${color}`} aria-label="Symbol und Farbe ändern">
-                                        <Sym name={c.icon} size={22} />
-                                    </button>
-                                </Tip>
-                            }
-                            name={c.name}
-                            kindName={kindName}
-                            icon={c.icon}
-                            color={c.color}
-                            inheritColor={c.parentId !== null ? categoryColor(index, c.parentId) : undefined}
-                            onChange={(patch) => void action.run(() => call(routes.updateCategory, { params: { id: c.id }, body: patch }), { topics: ["categories"] })}
-                        />
-                    ) : (
-                        <span className="ctx-ic sym-none" aria-hidden="true">?</span>
-                    )}
-                    <div className="ctx-title">
-                        <span className="label">{none ? "Umsätze" : kindName}</span>
-                        <h1>{none ? "Ohne Kategorie" : c?.name}</h1>
-                        <p className="muted small">
-                            {rangeLabel} · {scopeName(search.scope, groups, accounts)}
-                            {kids.length ? ` · ${plural(kids.length, "Unterkategorie", "Unterkategorien")}` : ""}
-                                                    </p>
-                    </div>
-                    <div className="ctx-fig">
-                        {figure.kind === "sum" ? (
-                            <SumFigure {...figure} />
+                <ContextHead
+                    icon={
+                        c ? (
+                            <StylePicker
+                                trigger={
+                                    <Tip label="Symbol und Farbe ändern">
+                                        <button className={`ctx-ic tone k-${color}`} aria-label="Symbol und Farbe ändern">
+                                            <Sym name={c.icon} size={22} />
+                                        </button>
+                                    </Tip>
+                                }
+                                name={c.name}
+                                kindName={kindName}
+                                icon={c.icon}
+                                color={c.color}
+                                inheritColor={c.parentId !== null ? categoryColor(index, c.parentId) : undefined}
+                                onChange={(patch) => void action.run(() => call(routes.updateCategory, { params: { id: c.id }, body: patch }), { topics: ["categories"] })}
+                            />
                         ) : (
-                            <>
-                                <span className="label">Summe</span>
-                                <b>&nbsp;</b>
-                            </>
-                        )}
-                    </div>
-                </div>
-                <div className="ctx-actions">
-                    {none ? (
-                        <span className="muted small">
-                            Umsätze mit <Kbd>X</Kbd> auswählen und mit <Kbd>C</Kbd> zuordnen.
-                        </span>
-                    ) : (
-                        <button className="btn btn-sm" onClick={() => void navigate({ to: "/settings", search: { tab: "rules" } })}>
-                            <Ic icon={Wand2} size={14} />
-                            Regeln<span className="muted">{ruleN}</span>
-                        </button>
-                    )}
-                    {/* How it counts in income and expenses; on the phone in the "…" menu */}
-                    {c && !compact && (
-                        <MenuButton items={flowMenuItems(c, index, action)} className="btn btn-sm">
-                            <Ic icon={Sigma} size={14} />
-                            {flowButtonText(c.effectiveFlow)}
-                            <Ic icon={ChevronDown} size={14} />
-                        </MenuButton>
-                    )}
-                    {compact ? (
-                        <MenuButton items={withSep(viewEntries(true, c?.info), c ? [flowMenuEntry(c, index, action)] : [])} label="Weitere Ansichten" className="btn btn-sm btn-more" />
-                    ) : (
+                            <span className="ctx-ic sym-none" aria-hidden="true">?</span>
+                        )
+                    }
+                    kind={none ? undefined : top ? "Kategorie" : undefined}
+                    name={none ? "Ohne Kategorie" : c?.name}
+                    lines={
+                        <Parts className="ctx-lines">
+                            {!top && <span className="part">{kindName}</span>}
+                            <span className="part">{rangeLabel}</span>
+                            <span className="part">{scopeName(search.scope, groups, accounts)}</span>
+                            {kids.length > 0 && <span className="part">{plural(kids.length, "Unterkategorie", "Unterkategorien")}</span>}
+                        </Parts>
+                    }
+                    figure={figure.kind === "sum" ? <SumFigure cents={figure.cents} /> : <><span className="label">Summe</span><b className="big-amt">&nbsp;</b></>}
+                    notes={figure.kind === "sum" && <SumNotes {...figure} />}
+                    actions={
                         <>
-                            <ChartToggle on={chart} onToggle={setChart} />
-                            {c && <InfoToggle info={c.info} open={infoOpen} onToggle={toggleInfo} />}
+                            {none ? (
+                                <span className="muted small">
+                                    Umsätze mit <Kbd>X</Kbd> auswählen und mit <Kbd>C</Kbd> zuordnen.
+                                </span>
+                            ) : (
+                                <button className="btn btn-sm" onClick={() => void navigate({ to: "/settings", search: { tab: "rules" } })}>
+                                    <Ic icon={Wand2} size={14} />
+                                    Regeln<span className="muted">{ruleN}</span>
+                                </button>
+                            )}
+                            {/* How it counts in income and expenses; on the phone in the "…" menu */}
+                            {c && !compact && (
+                                <MenuButton items={flowMenuItems(c, index, action)} className="btn btn-sm">
+                                    <Ic icon={Sigma} size={14} />
+                                    {flowButtonText(c.effectiveFlow)}
+                                    <Ic icon={ChevronDown} size={14} />
+                                </MenuButton>
+                            )}
+                            {compact ? (
+                                <MenuButton items={withSep(viewEntries(true, c?.info), c ? [flowMenuEntry(c, index, action)] : [])} label="Weitere Ansichten" className="btn btn-sm btn-more" />
+                            ) : (
+                                <>
+                                    <ChartToggle on={chart} onToggle={setChart} />
+                                    {c && <InfoToggle info={c.info} open={infoOpen} onToggle={toggleInfo} />}
+                                </>
+                            )}
                         </>
-                    )}
-                </div>
-                {chart && <ChartRow head={head} onHead={setHead} scope={search.scope} range={range} span={span} listed={listed} onPick={onPickPeriod} />}
-                {c && infoOpen && <InfoPanel info={c.info} onEdit={() => ui.open({ kind: "info", target: "category", id: c.id })} />}
+                    }
+                    chart={chart && <ChartRow head={head} onHead={setHead} scope={search.scope} range={range} span={span} listed={listed} onPick={onPickPeriod} />}
+                >
+                    {c && infoOpen && <InfoPanel info={c.info} onEdit={() => ui.open({ kind: "info", target: "category", id: c.id })} />}
+                </ContextHead>
             </section>
         );
     }
@@ -223,41 +222,42 @@ export function ContextHeader({
                     figure.kind !== "none" && (closedNote ?? <BalanceAmt accounts={ids} />)
                 )}
             </HeadPeek>
-            <div className="ctx-top" ref={stackedHead}>
-                {node ? (
-                    <StylePicker
-                        open={styleOpen}
-                        onOpenChange={setStyleOpen}
-                        trigger={
-                            <Tip label="Symbol und Farbe ändern">
-                                <button className={`ctx-ic tone k-${node.color}`} aria-label="Symbol und Farbe ändern" onClick={() => setStyleOpen(true)}>
-                                    <Sym name={node.icon} size={22} />
-                                </button>
-                            </Tip>
-                        }
-                        name={node.name}
-                        kindName={account ? (offline ? "Offline-Konto" : "Konto") : "Kontogruppe"}
-                        icon={node.icon}
-                        color={node.color}
-                        onChange={(patch) =>
-                            void action.run<unknown>(
-                                () =>
-                                    account
-                                        ? call(routes.updateAccount, { params: { id: account.id }, body: { icon: patch.icon, color: patch.color ?? undefined } })
-                                        : call(routes.updateGroup, { params: { id: group!.id }, body: { icon: patch.icon, color: patch.color ?? undefined } }),
-                                { topics: ["accounts", "groups"] },
-                            )
-                        }
-                    />
-                ) : (
-                    <span className="ctx-ic">
-                        <Ic icon={Folder} size={22} />
-                    </span>
-                )}
-                <div className="ctx-title">
-                    <span className="label">{account ? "Konto" : group ? "Kontogruppe" : list ? "Auswahl" : "Alle Konten"}</span>
-                    <h1>
-                        {node && renaming === scope ? (
+            <ContextHead
+                icon={
+                    node ? (
+                        <StylePicker
+                            open={styleOpen}
+                            onOpenChange={setStyleOpen}
+                            trigger={
+                                <Tip label="Symbol und Farbe ändern">
+                                    <button className={`ctx-ic tone k-${node.color}`} aria-label="Symbol und Farbe ändern" onClick={() => setStyleOpen(true)}>
+                                        <Sym name={node.icon} size={22} />
+                                    </button>
+                                </Tip>
+                            }
+                            name={node.name}
+                            kindName={account ? (offline ? "Offline-Konto" : "Konto") : "Kontogruppe"}
+                            icon={node.icon}
+                            color={node.color}
+                            onChange={(patch) =>
+                                void action.run<unknown>(
+                                    () =>
+                                        account
+                                            ? call(routes.updateAccount, { params: { id: account.id }, body: { icon: patch.icon, color: patch.color ?? undefined } })
+                                            : call(routes.updateGroup, { params: { id: group!.id }, body: { icon: patch.icon, color: patch.color ?? undefined } }),
+                                    { topics: ["accounts", "groups"] },
+                                )
+                            }
+                        />
+                    ) : (
+                        <span className="ctx-ic">
+                            <Ic icon={Folder} size={22} />
+                        </span>
+                    )
+                }
+                kind={account ? (offline ? undefined : "Konto") : undefined}
+                name={
+                    node && renaming === scope ? (
                             <RenameInput
                                 value={node.name}
                                 onDone={() => setRenaming(null)}
@@ -270,109 +270,121 @@ export function ContextHeader({
                             />
                         ) : (
                             scopeName(scope, groups, accounts)
+                        )
+                }
+                lines={
+                    <Parts className="ctx-lines">
+                        {account && !offline ? (
+                            [
+                                <span key="number" className="part mono">{account.kind === "credit_card" ? (account.cardNumber ? groupCardNumber(account.cardNumber) : "Kreditkarte") : account.iban ? groupIban(account.iban) : connection?.kind === "psd2" ? "PSD2 über Enable Banking" : "Ohne IBAN"}</span>,
+                                bankName && <span key="bank" className="part">{bankName}</span>,
+                            ]
+                        ) : account ? (
+                            [
+                                <span key="kind" className="part">Offline-Konto</span>,
+                                !!account.openingBalance && !isClosed(account) && (
+                                    <span key="opening" className="part">
+                                        <button className="link" title="Anfangssaldo ändern" onClick={() => ui.open({ kind: "openingBalance", accountId: account.id })}>
+                                            Anfangssaldo&nbsp;<Amt cents={account.openingBalance} />
+                                        </button>
+                                    </span>
+                                ),
+                            ]
+                        ) : (
+                            [
+                                (group || list) && <span key="kind" className="part">{group ? "Kontogruppe" : "Auswahl"}</span>,
+                                accountsQuery.data && <span key="count" className="part">{plural(ids.length, "Konto", "Konten")}</span>,
+                            ]
                         )}
-                    </h1>
-                    {account && !offline ? (
-                        <>
-                            <p className="iban-line">{account.kind === "credit_card" ? (account.cardNumber ? groupCardNumber(account.cardNumber) : "Kreditkarte") : account.iban ? groupIban(account.iban) : connection?.kind === "psd2" ? "PSD2 über Enable Banking" : "Ohne IBAN"}</p>
-                            {bankName && <p className="bank-line">{bankName}</p>}
-                        </>
-                    ) : (
-                        <p className="iban-line plain">
-                            {account ? (
-                                <>
-                                    Offline-Konto
-                                    {!!account.openingBalance && !isClosed(account) && (
-                                        <>
-                                            {" · "}
-                                            <button className="link" title="Anfangssaldo ändern" onClick={() => ui.open({ kind: "openingBalance", accountId: account.id })}>
-                                                Anfangssaldo&nbsp;<Amt cents={account.openingBalance} />
-                                            </button>
-                                        </>
-                                    )}
-                                </>
-                            ) : (
-                                plural(ids.length, "Konto", "Konten")
-                            )}
-                        </p>
-                    )}
-                </div>
-                <div className="ctx-fig">
-                    {figure.kind === "sum" ? (
-                        <SumFigure {...figure} nowLabel={account ? "Kontostand" : "Saldo"} />
+                    </Parts>
+                }
+                figure={
+                    figure.kind === "sum" ? (
+                        <SumFigure cents={figure.cents} />
                     ) : figure.kind === "balanceOn" && (figure.cents !== undefined || !closedNote) ? (
                         <>
                             <span className="label lead">Saldo zum {dateText(figure.date)}</span>
-                            {figure.cents === undefined ? <b>&nbsp;</b> : <Amt cents={figure.cents} as="b" />}
+                            {figure.cents === undefined ? <b className="big-amt">&nbsp;</b> : <BigAmount cents={figure.cents} as="b" />}
                         </>
                     ) : (
                         figure.kind !== "none" && (
                             <>
                                 {(closedNote ?? hasBalance(ids)) && <span className={closedNote ? "label lead" : "label"}>{closedNote ?? (account ? "Kontostand" : "Saldo")}</span>}
-                                <BalanceAmt accounts={ids} as="b" />
-                                {pendingN > 0 && (
-                                    <small>
-                                        davon vorgemerkt <Amt cents={pendingSum} signed /> · {plural(pendingN, "Buchung", "Buchungen")}
-                                    </small>
-                                )}
+                                {hasBalance(ids) && <BigAmount cents={sumBalance(ids)} as="b" />}
                             </>
                         )
-                    )}
-                    {account && !offline && account.fetchedAt && <small className="fetched">zuletzt abgerufen {dateTime(account.fetchedAt)}</small>}
-                </div>
-            </div>
-            <div className="ctx-actions">
-                {account && offline && !isClosed(account) && (
-                    <button className="btn btn-sm btn-primary" onClick={() => openBooking(account.id)}>
-                        <Ic icon={Plus} size={14} />
-                        Buchung erfassen
-                        <Kbd>B</Kbd>
-                    </button>
-                )}
-                {bankIds.length > 0 && (
-                    <button className="btn btn-sm" aria-busy={syncing || undefined} onClick={() => !syncing && void startSync(account ? { accountId: account.id } : group ? { groupId: group.id } : { accountIds: bankIds })}>
-                        <Ic icon={RefreshCw} size={14} className={syncing ? "spin" : undefined} />
-                        Abrufen
-                    </button>
-                )}
-                {account && fundingNote && (
-                    <button className="btn btn-sm" title="Herkunft von Zahlungen: was der Zuordner entschieden hat und was offen ist" onClick={() => ui.open({ kind: "funding", accountId: account.id })}>
-                        <Ic icon={Route} size={14} />
-                        {fundingNote}
-                    </button>
-                )}
-                {account && stale && (
-                    <button className="btn btn-sm stale-balance" title={staleBalanceText(account, stale)} onClick={() => ui.open({ kind: "bankBalance", accountId: account.id })}>
-                        <Ic icon={AlertTriangle} size={14} />
-                        {staleBalanceLabel(stale)}
-                    </button>
-                )}
-                {account && account.unproven > 0 && (
-                    <button className="btn btn-sm" title="Abgleich mit dem Saldo der Bank: Umsätze, die die Änderung des Saldos nicht erklären" onClick={() => ui.open({ kind: "bankBalance", accountId: account.id })}>
-                        <Ic icon={Scale} size={14} />
-                        {fmt(account.unproven)} nicht belegt
-                    </button>
-                )}
-                {account && transferAccounts?.some((a) => a.id === account.id) && (
-                    <button className="btn btn-sm" onClick={() => startTransfer({ accountId: account.id })}>
-                        <Ic icon={Send} size={14} />
-                        Überweisen
-                    </button>
-                )}
-                {!compact && ids.length > 0 && <ChartToggle on={chart} onToggle={setChart} />}
-                {!compact && node && <InfoToggle info={node.info} open={infoOpen} onToggle={toggleInfo} />}
-                {node ? (
-                    <MenuButton
-                        items={withSep(viewEntries(ids.length > 0, node.info), account ? accountMenu(account, action, () => setStyleOpen(true), undefined, unreadOf.get(account.id) ?? 0, () => setRenaming(scope), !!funding) : groupMenu(group!, action, () => setStyleOpen(true), undefined, () => setRenaming(scope)))}
-                        label={account ? "Weitere Aktionen für das Konto" : "Weitere Aktionen für die Gruppe"}
-                        className="btn btn-sm btn-more"
-                    />
-                ) : (
-                    compact && ids.length > 0 && <MenuButton items={viewEntries(true)} label="Weitere Ansichten" className="btn btn-sm btn-more" />
-                )}
-            </div>
-            {chart && ids.length > 0 && <ChartRow head={head} onHead={setHead} scope={scope} range={range} span={span} listed={listed} onPick={onPickPeriod} />}
-            {node && infoOpen && <InfoPanel info={node.info} balance={currentBalance({ kind: account ? "account" : "group", id: node.id }, groups, accounts)} onEdit={() => ui.open({ kind: "info", target: account ? "account" : "group", id: node.id })} />}
+                    )
+                }
+                notes={
+                    <>
+                        {figure.kind === "sum" ? (
+                            <SumNotes {...figure} nowLabel={account ? "Kontostand" : "Saldo"} />
+                        ) : (
+                            figure.kind !== "none" && !(figure.kind === "balanceOn" && (figure.cents !== undefined || !closedNote)) && pendingN > 0 && (
+                                <small>
+                                    davon vorgemerkt <Amt cents={pendingSum} signed /> · {plural(pendingN, "Buchung", "Buchungen")}
+                                </small>
+                            )
+                        )}
+                        {account && !offline && account.fetchedAt && <small className="fetched">zuletzt abgerufen {dateTime(account.fetchedAt)}</small>}
+                    </>
+                }
+                actions={
+                    <>
+                        {account && offline && !isClosed(account) && (
+                            <button className="btn btn-sm btn-primary" onClick={() => openBooking(account.id)}>
+                                <Ic icon={Plus} size={14} />
+                                Buchung erfassen
+                                <Kbd>B</Kbd>
+                            </button>
+                        )}
+                        {account && transferAccounts?.some((a) => a.id === account.id) && (
+                            <button className="btn btn-sm btn-primary" onClick={() => startTransfer({ accountId: account.id })}>
+                                <Ic icon={Send} size={14} />
+                                Überweisen
+                            </button>
+                        )}
+                        {bankIds.length > 0 && (
+                            <button className="btn btn-sm" aria-busy={syncing || undefined} onClick={() => !syncing && void startSync(account ? { accountId: account.id } : group ? { groupId: group.id } : { accountIds: bankIds })}>
+                                <Ic icon={RefreshCw} size={14} className={syncing ? "spin" : undefined} />
+                                Abrufen
+                            </button>
+                        )}
+                        {account && fundingNote && (
+                            <button className="btn btn-sm" title="Herkunft von Zahlungen: was der Zuordner entschieden hat und was offen ist" onClick={() => ui.open({ kind: "funding", accountId: account.id })}>
+                                <Ic icon={Route} size={14} />
+                                {fundingNote}
+                            </button>
+                        )}
+                        {account && stale && (
+                            <button className="btn btn-sm stale-balance" title={staleBalanceText(account, stale)} onClick={() => ui.open({ kind: "bankBalance", accountId: account.id })}>
+                                <Ic icon={AlertTriangle} size={14} />
+                                {staleBalanceLabel(stale)}
+                            </button>
+                        )}
+                        {account && account.unproven > 0 && (
+                            <button className="btn btn-sm" title="Abgleich mit dem Saldo der Bank: Umsätze, die die Änderung des Saldos nicht erklären" onClick={() => ui.open({ kind: "bankBalance", accountId: account.id })}>
+                                <Ic icon={Scale} size={14} />
+                                {fmt(account.unproven)} nicht belegt
+                            </button>
+                        )}
+                        {!compact && ids.length > 0 && <ChartToggle on={chart} onToggle={setChart} />}
+                        {!compact && node && <InfoToggle info={node.info} open={infoOpen} onToggle={toggleInfo} />}
+                        {node ? (
+                            <MenuButton
+                                items={withSep(viewEntries(ids.length > 0, node.info), account ? accountMenu(account, action, () => setStyleOpen(true), undefined, unreadOf.get(account.id) ?? 0, () => setRenaming(scope), !!funding) : groupMenu(group!, action, () => setStyleOpen(true), undefined, () => setRenaming(scope)))}
+                                label={account ? "Weitere Aktionen für das Konto" : "Weitere Aktionen für die Gruppe"}
+                                className="btn btn-sm btn-more"
+                            />
+                        ) : (
+                            compact && ids.length > 0 && <MenuButton items={viewEntries(true)} label="Weitere Ansichten" className="btn btn-sm btn-more" />
+                        )}
+                    </>
+                }
+                chart={chart && ids.length > 0 && <ChartRow head={head} onHead={setHead} scope={scope} range={range} span={span} listed={listed} onPick={onPickPeriod} />}
+            >
+                {node && infoOpen && <InfoPanel info={node.info} balance={currentBalance({ kind: account ? "account" : "group", id: node.id }, groups, accounts)} onEdit={() => ui.open({ kind: "info", target: account ? "account" : "group", id: node.id })} />}
+            </ContextHead>
         </section>
     );
 }
@@ -396,12 +408,20 @@ function HeadPeek({ icon, color, name, children }: { icon: React.ReactNode; colo
     );
 }
 
-/** The sum found; below it the balance at the end of the period, or the balance now (`nowLabel`) when the period ends now. */
-function SumFigure({ cents, count, balance, nowLabel = "Saldo" }: Extract<TxFigure, { kind: "sum" }> & { nowLabel?: string }) {
+/** The sum found. */
+function SumFigure({ cents }: { cents: number }) {
     return (
         <>
             <span className="label">Summe</span>
-            <Amt cents={cents} signed as="b" />
+            <BigAmount cents={cents} signed as="b" />
+        </>
+    );
+}
+
+/** How many bookings the sum counts, and the balance at the end of the period, or the balance now (`nowLabel`) when the period ends now. */
+function SumNotes({ count, balance, nowLabel = "Saldo" }: Extract<TxFigure, { kind: "sum" }> & { nowLabel?: string }) {
+    return (
+        <>
             <small>{plural(count, "Umsatz", "Umsätze")}</small>
             {balance?.cents !== undefined && (
                 <small>
@@ -412,7 +432,7 @@ function SumFigure({ cents, count, balance, nowLabel = "Saldo" }: Extract<TxFigu
     );
 }
 
-/** Symbol of each way to draw the chart in the switch above it. */
+/** Symbol of each way to draw the chart in the switch beside it. */
 const STYLE_ICON: Record<ChartStyle, typeof ChartLine> = { bar: ChartColumn, line: ChartLine, flow: ChartNoAxesCombined };
 
 /** "Verlauf" in the actions of the head: shows or hides the chart below them. */
@@ -469,7 +489,7 @@ function ChartRow({
                     ))}
                 </div>
             </div>
-            <BalanceChart scope={scope} range={range} span={span} flows={flows} group={chartGroup} chartStyle={chartStyle} onPick={onPick} />
+            <BalanceChart scope={scope} range={range} span={span} flows={flows} group={chartGroup} chartStyle={chartStyle} height={120} onPick={onPick} />
         </div>
     );
 }

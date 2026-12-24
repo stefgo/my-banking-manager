@@ -9,7 +9,7 @@ import { accountsInTreeOrder } from "../../lib/tree";
 import { bicToSend, checkTransfer, choiceOf, EXEC_FIELD, EXECUTION_LABEL, executionChoicesOf, executionOf, executionText, kindLabel, recurrenceOfForm, remittanceLeft, type TransferForm } from "../../lib/transfer";
 import { changeableOf, changedFields, defaultRhythm, executionFor, FIELD_ID, formOf, rebookTo, TO_ANYONE, toAccountOptions, transferToAnyone, type PayeePick, type TransferAccount } from "../../lib/transferForm";
 import { ui, type OrderRef, type TransferDraft } from "../../lib/ui";
-import { Button, ModalFooter } from "../../components/common";
+import { BigAmount, Button, ModalFooter } from "../../components/common";
 import { Field } from "../../components/form";
 import { Ic } from "../../components/icons";
 import { useSend } from "./useSend";
@@ -149,11 +149,11 @@ function ReviewStep({
     return (
         <section className="panel tf-main" aria-label={rebook ? "Umbuchung prüfen" : "Überweisung prüfen"}>
             <TransferSteps at={1} />
-            <div>
+            <div className="tf-what">
                 <span className="label">{what} an</span>
                 <h2 className="tf-payee">{rebook ? (toAccount?.name ?? form.payeeName) : form.payeeName}</h2>
+                <BigAmount cents={parseAmount(form.amount)!} />
             </div>
-            <div className="r-amount review-amount amt">{fmt(parseAmount(form.amount)!)}</div>
             {change && (
                 <dl className="d-list tf-diff" aria-label="Änderungen">
                     {changedFields(form, change.previous).map((c) => (
@@ -431,11 +431,11 @@ export function DeleteReview({ order, account, onSent, onCancel }: { order: Orde
     return (
         <section className="panel tf-main" aria-label={`${what} löschen`}>
             <TransferSteps at={1} />
-            <div>
+            <div className="tf-what">
                 <span className="label">{what} löschen</span>
                 <h2 className="tf-payee">{p.payeeName}</h2>
+                <BigAmount cents={p.amount} />
             </div>
-            <div className="r-amount review-amount amt">{fmt(p.amount)}</div>
             <dl className="d-list">
                 <Row k="IBAN" v={<span className="mono iban">{groupIban(p.payeeIban)}</span>} />
                 <Row k="Von Konto" v={accountName} />

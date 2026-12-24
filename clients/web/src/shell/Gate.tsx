@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
+import { RotateCw } from "lucide-react";
 import { onAuthProblem } from "../lib/api";
 import { queryClient, useMe, useStatus } from "../lib/queries";
 import { LoginScreen, SetupScreen } from "../screens/Access";
 import { markSessionLocked } from "../lib/socket";
 import { reconnect, useEventsLost } from "../lib/serverConnection";
 import { ui } from "../lib/ui";
-import { Mark } from "../components/icons";
-import { Toasts } from "../components/common";
+import { CenterScreen, StartScreen } from "../components/CenterScreen";
+import { Button, Toasts } from "../components/common";
 import { TipProvider } from "../components/Tip";
 import { isOutdated, nothingTyped, OWN_BUILD } from "../lib/build";
 import { applyTheme } from "../lib/theme";
@@ -86,29 +87,22 @@ export function Gate() {
 }
 
 function Screen({ status, me }: { status: ReturnType<typeof useStatus>; me: ReturnType<typeof useMe> }) {
-    if (status.isPending) return <Loading />;
+    if (status.isPending) return <StartScreen />;
     if (!status.data) {
         return (
-            <div className="center-screen">
-                <div className="lock-card">
-                    <span className="mark mark-lg"><Mark size={30} /></span>
-                    <h2>Server nicht erreichbar</h2>
-                    <p className="muted">MBM antwortet gerade nicht. Läuft der Server?</p>
-                    <button className="btn btn-primary" onClick={() => void status.refetch()}>Erneut versuchen</button>
-                </div>
-            </div>
+            <CenterScreen title="Server nicht erreichbar" text="MBM antwortet gerade nicht. Läuft der Server?" role="alert">
+                <Button className="btn-primary btn-lg" icon={RotateCw} iconSize={16} busy={status.isFetching} onClick={() => void status.refetch()}>
+                    Erneut versuchen
+                </Button>
+            </CenterScreen>
         );
     }
     const s = status.data;
     if (s.state === "setup") return <SetupScreen />;
     // A window that was signed in before the server locked still knows its user (in memory only)
     if (s.state === "locked") return <LoginScreen lockedAs={me.data ?? undefined} serverLocked />;
-    if (me.isPending) return <Loading />;
+    if (me.isPending) return <StartScreen />;
     if (!me.data) return <LoginScreen />;
     if (me.data.sessionLocked) return <LoginScreen lockedAs={me.data} />;
     return <Shell me={me.data} />;
-}
-
-function Loading() {
-    return <div className="center-screen" aria-busy="true" />;
 }

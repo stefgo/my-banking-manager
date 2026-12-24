@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Check, CheckCheck, GraduationCap, RotateCcw, Settings2, Undo2 } from "lucide-react";
 import { parseNeverCredit, routes, TXQUERY_MAX_LENGTH, type FundingCaseView, type FundingOverview, type FundingSettingsData, type FundingSource, type Transaction } from "@mbm/shared";
-import { call, errorText } from "../lib/api";
+import { call } from "../lib/api";
 import { useAccounts, useAction, useFundingModel, useFundingOverview, useFundingSettings, useMe, useTransactions } from "../lib/queries";
 import { dateText, fmt, fmtSigned, plural, shownParty, shownPurpose } from "../lib/format";
 import { confirmationText, decidedText, featureName, featureValue, labelName, LEVEL_NAME, mixedText, percent, pointsText, SOURCE_NAME, STALE_TEXT } from "../lib/funding";
@@ -14,6 +14,7 @@ import { Button, Hint, Modal, ModalFooter, Switch } from "../components/common";
 import { Field } from "../components/form";
 import { Ic } from "../components/icons";
 import { QueryHelp } from "../components/QueryHelp";
+import { LoadFailed } from "../components/Loaded";
 import { SkeletonRows } from "../components/Skeleton";
 import { SuggestList } from "../components/SuggestList";
 
@@ -42,7 +43,7 @@ export function FundingDialog({ accountId }: { accountId: number }) {
                     (overview.isPending ? (
                         <SkeletonRows rows={4} />
                     ) : overview.isError ? (
-                        <Hint tone="bad">{errorText(overview.error)}</Hint>
+                        <LoadFailed what="Zahlungen" of={[overview]} />
                     ) : (
                         <Cases data={overview.data} />
                     ))}
@@ -338,7 +339,7 @@ function Unpaired({ repayment, best, byId }: { repayment: Transaction | undefine
 function SettingsView({ accountId, onDone }: { accountId: number; onDone: () => void }) {
     const settings = useFundingSettings(accountId);
     if (settings.isPending) return <SkeletonRows rows={4} />;
-    if (settings.isError) return <Hint tone="bad">{errorText(settings.error)}</Hint>;
+    if (settings.isError) return <LoadFailed what="Einstellungen" of={[settings]} />;
     return <SettingsForm accountId={accountId} initial={settings.data} onDone={onDone} />;
 }
 
@@ -482,7 +483,7 @@ function ModelView({ accountId }: { accountId: number }) {
     const action = useAction();
     const [all, setAll] = useState(false);
     if (model.isPending) return <SkeletonRows rows={4} />;
-    if (model.isError) return <Hint tone="bad">{errorText(model.error)}</Hint>;
+    if (model.isError) return <LoadFailed what="Gelerntes" of={[model]} />;
     const m = model.data;
     const moved = (v: { start: number; now: number }) => Math.abs(v.now - v.start) >= 0.01;
     const features = m.features.map((f) => ({ ...f, values: all ? f.values : f.values.filter(moved) })).filter((f) => f.values.length);

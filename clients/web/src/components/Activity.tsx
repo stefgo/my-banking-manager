@@ -9,7 +9,7 @@ import { ui } from "../lib/ui";
 import { useShowTx } from "../lib/useShowTx";
 import { Amt } from "./common";
 import { Ic } from "./icons";
-import { SkeletonRows } from "./Skeleton";
+import { Loaded } from "./Loaded";
 
 function Value({ v }: { v: Shown }) {
     if ("cents" in v) return <Amt cents={v.cents} signed />;
@@ -102,7 +102,7 @@ export function ActivityRefs({ entry }: { entry: ActivityEntry }) {
             {refs.map((r) => (
                 <ActivityRefItem key={`${r.kind}:${r.id}`} r={r} />
             ))}
-            {all && q.isPending && <SkeletonRows rows={3} plain />}
+            {all && more && <Loaded of={[q]} what="Datensätze" rows={3} plain compact />}
             {more && (
                 <button type="button" className="tx-orig-head" aria-expanded={all} onClick={() => setAll(!all)}>
                     <Ic icon={all ? ChevronDown : ChevronRight} size={14} />

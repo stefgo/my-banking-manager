@@ -41,10 +41,8 @@ struct SyncView: View {
         NavigationStack {
             PageList {
                 Section {
-                    Button {
+                    MainActionRow(title: session.data.runningSync ? "Wird abgerufen …" : "Alle abrufen", symbol: "arrow.triangle.2.circlepath") {
                         Task { error = await session.perform { _ in try await session.data.startSync(.all) } }
-                    } label: {
-                        Label("Alle abrufen", systemImage: "arrow.triangle.2.circlepath")
                     }
                     .disabled(session.data.runningSync)
                 } footer: {
@@ -94,7 +92,7 @@ private struct RunRow: View {
                 if challenge.decoupled {
                     Label("Wartet auf die Freigabe in der App deiner Bank", systemImage: "iphone.radiowaves.left.and.right")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.muted)
                         .symbolEffect(.pulse)
                 } else {
                     HStack {
@@ -107,12 +105,12 @@ private struct RunRow: View {
             }
             if run.status.known == .done {
                 Text(run.ordersOnly ? "Aufträge abgerufen" : run.newTransactions == 1 ? "1 neuer Umsatz" : "\(run.newTransactions) neue Umsätze")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(Palette.muted)
             }
             if let message = run.message ?? run.ordersMessage, run.status.known == .error || run.ordersMessage != nil {
-                Text(message).font(.footnote).foregroundStyle(run.status.known == .error ? Palette.negative : .secondary)
+                Text(message).font(.footnote).foregroundStyle(run.status.known == .error ? Palette.negative : Palette.muted)
             }
-            ForEach(run.notes, id: \.self) { Text($0).font(.footnote).foregroundStyle(.secondary) }
+            ForEach(run.notes, id: \.self) { Text($0).font(.footnote).foregroundStyle(Palette.muted) }
             if run.isActive {
                 Button("Abbrechen", role: .destructive, action: cancel).font(.footnote)
             }
@@ -159,7 +157,7 @@ struct DeviceView: View {
                     LabeledContent("Verbindung") {
                         // Text with an inline symbol, not Label: a Label gets the taller icon row of the list.
                         Text("\(Image(systemName: session.connected ? "dot.radiowaves.left.and.right" : "wifi.slash")) \(session.connected ? "Live" : "Unterbrochen")")
-                            .foregroundStyle(session.connected ? Palette.positive : .secondary)
+                            .foregroundStyle(session.connected ? Palette.positive : Palette.muted)
                     }
                     if let minutes = session.me?.sessionIdleMinutes, minutes > 0 {
                         LabeledContent("Sperre nach", value: "\(minutes) Minuten ohne Eingabe")
@@ -200,14 +198,14 @@ struct DeviceView: View {
                 }
                 if session.biometryAvailable || session.passwordUnlock {
                     Section {
-                        Toggle("Mit Face ID entsperren", isOn: Binding(
+                        Toggle("Mit \(Biometry.name) entsperren", isOn: Binding(
                             get: { session.passwordUnlock },
                             set: { on in
                                 if on { askPassword = true } else { session.disablePasswordUnlock() }
                             }
                         ))
                     } footer: {
-                        Text("Face ID öffnet dann auch eine gesperrte Sitzung und einen gesperrten Server. Das Passwort bleibt nur auf diesem iPhone, im Schlüsselbund, und nur Face ID gibt es frei.")
+                        Text("\(Biometry.name) öffnet dann auch eine gesperrte Sitzung und einen gesperrten Server. Das Passwort bleibt nur auf diesem \(ThisDevice.name), im Schlüsselbund, und nur \(Biometry.name) gibt es frei.")
                     }
                 }
                 Section {
@@ -219,9 +217,9 @@ struct DeviceView: View {
                     Text("Einrichtung, Bankzugänge, Regeln und weitere Einstellungen findest du im Web-Client.")
                 }
                 Section {
-                    Button("Gerät entkoppeln", systemImage: "iphone.slash", role: .destructive) { confirmUnpair = true }
+                    Button("Gerät entkoppeln", systemImage: "iphone.slash", role: .destructive) { confirmUnpair = true }.foregroundStyle(Palette.negative)
                 } footer: {
-                    Text("Meldet dieses iPhone beim Server ab und löscht Adresse und Zugang aus dem Schlüsselbund.")
+                    Text("Meldet dieses \(ThisDevice.name) beim Server ab und löscht Adresse und Zugang aus dem Schlüsselbund.")
                 }
             }
             .navigationTitle("Gerät")
@@ -231,7 +229,7 @@ struct DeviceView: View {
             }
             .errorAlert($error)
             .sheet(isPresented: $askPassword) { PasswordUnlockSheet() }
-            .confirmationDialog("Dieses iPhone abmelden?", isPresented: $confirmUnpair, titleVisibility: .visible) {
+            .confirmationDialog("Dieses \(ThisDevice.name) abmelden?", isPresented: $confirmUnpair, titleVisibility: .visible) {
                 Button("Entkoppeln", role: .destructive) {
                     dismiss()
                     Task { await session.unpair() }
@@ -260,10 +258,10 @@ private struct PasswordUnlockSheet: View {
                         .focused($focused)
                         .onSubmit { Task { await enable() } }
                 } footer: {
-                    Text("MBM prüft das Passwort beim Server und legt es dann im Schlüsselbund dieses iPhones ab, nur mit Face ID lesbar.")
+                    Text("MBM prüft das Passwort beim Server und legt es dann im Schlüsselbund dieses \(ThisDevice.name)s ab, nur mit \(Biometry.name) lesbar.")
                 }
             }
-            .navigationTitle("Mit Face ID entsperren")
+            .navigationTitle("Mit \(Biometry.name) entsperren")
             .inlineTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }

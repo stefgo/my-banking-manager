@@ -1,6 +1,6 @@
 // Orders (standing orders and scheduled transfers) in the web client.
 
-import { fromIsoDate, recurrenceLabel, singleAccount, singleGroup, type AccountScope, type Order, type OrderAccount, type OrderSnapshot } from "@mbm/shared";
+import { daysBetween, fromIsoDate, recurrenceLabel, singleAccount, singleGroup, todayIso, type AccountScope, type Order, type OrderAccount, type OrderSnapshot } from "@mbm/shared";
 import { dateText } from "./format";
 
 /** Standing orders and scheduled transfers have separate ids; this names one of either. */
@@ -29,6 +29,16 @@ const fMonth = new Intl.DateTimeFormat("de-DE", { month: "short" });
 export function chipDate(iso: string): [string, string] {
     const d = fromIsoDate(iso);
     return [String(d.getDate()).padStart(2, "0"), fMonth.format(d).replace(".", "")];
+}
+
+/** Farthest day whose distance is worth reading; beyond it the date says enough. */
+const DUE_DAYS = 14;
+
+/** How long until a day: "heute", "morgen", "in 5 Tagen"; null for a past one and for more than two weeks (as MBMCore). */
+export function dueText(iso: string, today = todayIso()): string | null {
+    const days = daysBetween(today, iso);
+    if (days < 0 || days > DUE_DAYS) return null;
+    return days === 0 ? "heute" : days === 1 ? "morgen" : `in ${days} Tagen`;
 }
 
 /** An order as the transfer dialog takes it to change or delete it. */

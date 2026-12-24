@@ -6,7 +6,7 @@ import { Component, type ReactNode } from "react";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { AlertTriangle } from "lucide-react";
 import { Button, Empty } from "./common";
-import { Mark } from "./icons";
+import { CenterScreen } from "./CenterScreen";
 
 interface BoundaryProps {
     /** A new value renders the children again, e.g. the next dialog. */
@@ -68,17 +68,10 @@ export function PageError({ reset }: ErrorComponentProps) {
 /** The frame of the app failed to render (root route): only a reload helps. */
 export function AppError() {
     return (
-        <div className="center-screen">
-            <div className="lock-card" role="alert">
-                <span className="mark mark-lg">
-                    <Mark size={30} />
-                </span>
-                <h2>Hier ist etwas schiefgegangen</h2>
-                <p className="muted">MBM konnte nicht angezeigt werden. Lade die Seite neu, um weiterzuarbeiten.</p>
-                <button className="btn btn-primary" onClick={() => location.reload()}>
-                    Neu laden
-                </button>
-            </div>
-        </div>
+        <CenterScreen title="Hier ist etwas schiefgegangen" text="MBM konnte nicht angezeigt werden. Lade die Seite neu, um weiterzuarbeiten." role="alert">
+            <button className="btn btn-primary btn-lg" onClick={() => location.reload()}>
+                Neu laden
+            </button>
+        </CenterScreen>
     );
 }

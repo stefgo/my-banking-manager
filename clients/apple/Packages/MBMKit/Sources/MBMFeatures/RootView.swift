@@ -27,13 +27,13 @@ public struct RootView<Main: View>: View {
     @ViewBuilder private var state: some View {
         switch session.phase {
         case .starting:
-            ProgressView()
+            LoadingState()
         case .unpaired:
             PairingView()
         case .appLocked:
             AppLockView()
         case .connecting:
-            StateView(symbol: "antenna.radiowaves.left.and.right", title: "Verbinde mit dem Server …") { ProgressView() }
+            StateView(symbol: "antenna.radiowaves.left.and.right", title: "Verbinde mit dem Server …") { ProgressView().controlSize(.large) }
         case .serverLocked:
             UnlockView(kind: .server)
         case .sessionLocked:
@@ -54,9 +54,9 @@ struct AppLockView: View {
     @Environment(AppSession.self) private var session
 
     var body: some View {
-        StateView(symbol: "faceid", title: "MBM ist gesperrt", text: "Entsperre mit Face ID oder dem Gerätecode.") {
-            Button("Entsperren") { Task { await session.unlockApp() } }
-                .buttonStyle(.glassProminent)
+        StateView(symbol: Biometry.symbol, title: "MBM ist gesperrt", text: "Entsperre mit \(Biometry.name) oder dem Gerätecode.") {
+            Button { Task { await session.unlockApp() } } label: { Text("Entsperren").frame(maxWidth: .infinity) }
+                .mainAction()
                 .controlSize(.large)
         }
         .task { await session.unlockApp() }
@@ -67,9 +67,9 @@ struct SignedOutView: View {
     @Environment(AppSession.self) private var session
 
     var body: some View {
-        StateView(symbol: "person.crop.circle.badge.xmark", title: "Gerät abgemeldet", text: "Dieses iPhone ist beim Server nicht mehr angemeldet. Koppele es neu oder melde dich mit Passwort an.") {
-            Button("Neu koppeln") { session.forget() }
-                .buttonStyle(.glassProminent)
+        StateView(symbol: "person.crop.circle.badge.xmark", title: "Gerät abgemeldet", text: "Dieses \(ThisDevice.name) ist beim Server nicht mehr angemeldet. Koppele es neu oder melde dich mit Passwort an.") {
+            Button { session.forget() } label: { Text("Neu koppeln").frame(maxWidth: .infinity) }
+                .mainAction()
                 .controlSize(.large)
         }
     }
@@ -80,8 +80,8 @@ struct AppOutdatedView: View {
 
     var body: some View {
         StateView(symbol: "arrow.down.app", title: "App zu alt", text: "Diese App ist zu alt für den Server. Bitte aktualisiere die App.") {
-            Button("Erneut versuchen") { Task { await session.retry() } }
-                .buttonStyle(.glassProminent)
+            Button { Task { await session.retry() } } label: { Text("Erneut versuchen").frame(maxWidth: .infinity) }
+                .mainAction()
                 .controlSize(.large)
         }
     }
@@ -94,11 +94,12 @@ struct FailedView: View {
 
     var body: some View {
         StateView(symbol: "wifi.exclamationmark", title: "Keine Verbindung", text: message) {
-            Button("Erneut versuchen") { Task { await session.retry() } }
-                .buttonStyle(.glassProminent)
+            Button { Task { await session.retry() } } label: { Text("Erneut versuchen").frame(maxWidth: .infinity) }
+                .mainAction()
                 .controlSize(.large)
             Button("Gerät entkoppeln", role: .destructive) { confirmForget = true }
-                .confirmationDialog("Server-Adresse und Zugang von diesem iPhone löschen?", isPresented: $confirmForget, titleVisibility: .visible) {
+                .buttonStyle(.glass)
+                .confirmationDialog("Server-Adresse und Zugang von diesem \(ThisDevice.name) löschen?", isPresented: $confirmForget, titleVisibility: .visible) {
                     Button("Entkoppeln", role: .destructive) { session.forget() }
                 }
         }

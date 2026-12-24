@@ -9,6 +9,7 @@ import { queryClient, useAction, useBackups, useConnection } from "../../lib/que
 import { Button } from "../../components/common";
 import { CodeInput, Field } from "../../components/form";
 import { Ic } from "../../components/icons";
+import { Loaded } from "../../components/Loaded";
 import { PasskeyConfirmButton } from "../../components/PasskeyConfirm";
 import { lockServer } from "../../shell/session";
 
@@ -63,7 +64,7 @@ export function SystemTab() {
                             <input className="inp inp-sm" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} {...fieldProps("rk-pw", errors["rk-pw"])} />
                         </Field>
                         <CodeInput id="rk-code" label="Dein Code aus der Authenticator-App" value={code} onChange={setCode} error={errors["rk-code"]} autoFocus={false} />
-                        <span className="row-actions justify-self-start">
+                        <span className="row-actions leading justify-self-start">
                             <Button className="btn-sm" type="submit" busy={action.pending}>Neuen Schlüssel erzeugen</Button>
                             <PasskeyConfirmButton busy={action.pending} onProof={newKey} onError={(m) => setErrors({ "rk-pw": m })} label="Mit Passkey erzeugen" />
                         </span>
@@ -91,7 +92,16 @@ export function SystemTab() {
 function BackupPanel() {
     const action = useAction();
     const backups = useBackups();
-    if (!backups.data) return null;
+    if (!backups.data) {
+        return (
+            <section className="panel">
+                <div className="panel-head">
+                    <h3>Sicherung</h3>
+                </div>
+                <Loaded of={[backups]} what="Sicherung" rows={2} plain compact />
+            </section>
+        );
+    }
     const { hours, keep, backups: list } = backups.data;
     const backUp = async () => {
         const r = await action.run(() => call(routes.createBackup), { topics: ["activity"], ok: "Gesichert" });
@@ -133,7 +143,16 @@ function BackupPanel() {
  */
 function ConnectionPanel() {
     const conn = useConnection();
-    if (!conn.data) return null;
+    if (!conn.data) {
+        return (
+            <section className="panel">
+                <div className="panel-head">
+                    <h3>Diese Verbindung</h3>
+                </div>
+                <Loaded of={[conn]} what="Verbindung" rows={2} plain compact />
+            </section>
+        );
+    }
     const { restricted, internal, address } = conn.data;
     return (
         <section className="panel">

@@ -10,7 +10,7 @@ import { invalidate, useAction, useDevices, useMe, useUsers } from "../../lib/qu
 import { ui } from "../../lib/ui";
 import { Button, Modal, ModalFooter } from "../../components/common";
 import { CodeInput, Field } from "../../components/form";
-import { SkeletonRows } from "../../components/Skeleton";
+import { Loaded } from "../../components/Loaded";
 import { Ic } from "../../components/icons";
 import { ResetPasswordDialog } from "./AccessDialogs";
 import { DeviceRows } from "./DeviceRows";
@@ -27,7 +27,7 @@ export function UsersTab() {
     return (
         <section className="panel" aria-label="Benutzer">
             <p className="muted small" style={{ marginBottom: 8 }}>Alle Benutzer sehen und bedienen alle Konten. Jeder hat ein eigenes Passwort, eine eigene Authenticator-App und ein eigenes Profil.</p>
-            {usersQuery.isPending && <SkeletonRows rows={2} plain />}
+            <Loaded of={[usersQuery]} what="Benutzer" rows={2} plain />
             <div className="row-list">
                 {users.map((u) =>
                     u.id === me?.id ? (

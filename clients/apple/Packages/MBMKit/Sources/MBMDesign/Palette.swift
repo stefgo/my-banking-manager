@@ -26,7 +26,9 @@ public enum Palette {
         "neutral": (0x7A7F90, 0xA0A5B8),
     ]
 
+    /** Colour of a symbol; „iris“ stands for a group without a colour of its own. */
     package static func color(_ key: String?) -> Color {
+        if key == "iris" { return iris }
         let tone = tones[key ?? "neutral"] ?? tones["neutral"]!
         return dynamic(light: tone.light, dark: tone.dark)
     }
@@ -36,35 +38,44 @@ public enum Palette {
      with the stylesheet, so that app and web client keep the same colours.
      */
     static let tokens: [String: (light: UInt32, dark: UInt32)] = [
-        "bg": (0xF3F3F7, 0x0A0B10),
-        "surface": (0xFFFFFF, 0x12141C),
-        "surface-2": (0xF6F6FA, 0x181B26),
-        "line": (0xE2E2EA, 0x262A37),
-        "line-soft": (0xECECF2, 0x1B1E29),
-        "fg": (0x14151A, 0xECEDF2),
-        "muted": (0x565A69, 0x8B90A3),
-        "faint": (0x6A6E80, 0x7D8399),
-        "iris": (0x2F55D4, 0x4F7BFF),
+        "bg": (0xECEEF5, 0x07080D),
+        "surface": (0xFFFFFF, 0x171B28),
+        "surface-2": (0xF3F5FA, 0x222738),
+        "line": (0xD8DCE8, 0x2F354A),
+        "line-soft": (0xE4E7F0, 0x252A3B),
+        "fg": (0x14151A, 0xF0F1F6),
+        "muted": (0x4E5264, 0xA4A9BE),
+        "faint": (0x5C6074, 0x969CB3),
+        "iris": (0x2F55D4, 0x7D9DFF),
+        "act": (0x2F55D4, 0x4F7BFF),
+        "on-act": (0xFFFFFF, 0x050B1F),
         "glacier": (0x3B9AE8, 0x8CC8FF),
-        "pos": (0x0C7F50, 0x3DDC97),
-        "neg": (0xD22C3D, 0xFF6B7A),
+        "pos": (0x0A7448, 0x3DDC97),
+        "warn": (0x865510, 0xF5B54A),
+        "neg": (0xC32234, 0xFF6B7A),
     ]
 
     /** The glow of iris at the top of the page (--bg-glow): colour and opacity, light and dark. */
     static let glowTone = (light: (rgb: UInt32(0x2F55D4), alpha: 0.08), dark: (rgb: UInt32(0x4F7BFF), alpha: 0.10))
+    static let softTone = (light: (rgb: UInt32(0x2F55D4), alpha: 0.08), dark: (rgb: UInt32(0x4F7BFF), alpha: 0.12))
 
     private static func token(_ name: String) -> Color {
         let tone = tokens[name]!
         return dynamic(light: tone.light, dark: tone.dark)
     }
 
-    /** Iris, the accent of MBM (--iris). */
+    /** Iris, the accent of MBM, for text and symbols (--iris). */
     public static let iris = token("iris")
+    /** Iris as a filled area and as the line of a chart, and the text on it (--act, --on-act). */
+    package static let act = token("act")
+    package static let onAct = token("on-act")
     /** Glacier, where the bars of a chart run to from iris (--glacier). */
     package static let glacier = token("glacier")
     /** Income and expenses (--pos, --neg). */
     package static let positive = token("pos")
     package static let negative = token("neg")
+    /** Something to look at, such as a booking without a category (--warn). */
+    package static let warning = token("warn")
     /** Text (--fg). */
     package static let fg = token("fg")
     /** Quiet text, such as „Heute“ on a chart or the detail of a row (--muted). */
@@ -82,6 +93,8 @@ public enum Palette {
     package static let surface2 = token("surface-2")
     /** The glow of iris at the top of the page (--bg-glow). */
     package static let bgGlow = dynamic(light: glowTone.light.rgb, dark: glowTone.dark.rgb, lightAlpha: glowTone.light.alpha, darkAlpha: glowTone.dark.alpha)
+    /** A quiet area in iris, such as behind the symbol of a state (--iris-soft). */
+    package static let irisSoft = dynamic(light: softTone.light.rgb, dark: softTone.dark.rgb, lightAlpha: softTone.light.alpha, darkAlpha: softTone.dark.alpha)
 
     static func dynamic(light: UInt32, dark: UInt32, lightAlpha: Double = 1, darkAlpha: Double = 1) -> Color {
         #if canImport(UIKit)

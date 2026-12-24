@@ -11,7 +11,7 @@ import { showsDayBalances, txFigure, txSelection } from "../lib/txFigure";
 import { ui } from "../lib/ui";
 import { Empty, Hint, Kbd, NoBankAccess } from "../components/common";
 import { TxList } from "../components/TxList";
-import { SkeletonRows } from "../components/Skeleton";
+import { Loaded } from "../components/Loaded";
 import { listOrder } from "../components/rows";
 import { NARROW_QUERY, useMedia } from "../lib/media";
 import { useStickyBar } from "../lib/useStickyBar";
@@ -44,18 +44,18 @@ function NoView() {
         <>
             <h1 className="sr-only">Umsätze</h1>
             <section className="panel list-panel" aria-label="Umsatzliste">
-                {accounts.isPending ? (
-                    <SkeletonRows />
-                ) : (accounts.data ?? []).length === 0 ? (
-                    <NoBankAccess offline />
-                ) : (
-                    <Empty
-                        icon={Landmark}
-                        title="Keine Ansicht gewählt"
-                        text={`Wähle ${narrow ? "unter „Konten“" : "links"} ein Konto, eine Kontogruppe oder eine Kategorie, um die Umsätze zu sehen.`}
-                        action={narrow ? <button className="btn btn-sm btn-primary" onClick={() => void navigate({ to: "/accounts" })}>Zu den Konten</button> : undefined}
-                    />
-                )}
+                <Loaded of={[accounts]} what="Konten">
+                    {accounts.data?.length === 0 ? (
+                        <NoBankAccess offline />
+                    ) : (
+                        <Empty
+                            icon={Landmark}
+                            title="Keine Ansicht gewählt"
+                            text={`Wähle ${narrow ? "unter „Konten“" : "links"} ein Konto, eine Kontogruppe oder eine Kategorie, um die Umsätze zu sehen.`}
+                            action={narrow ? <button className="btn btn-sm btn-primary" onClick={() => void navigate({ to: "/accounts" })}>Zu den Konten</button> : undefined}
+                        />
+                    )}
+                </Loaded>
             </section>
         </>
     );
@@ -66,7 +66,8 @@ function TransactionList() {
     // Stable while the URL stays: what depends on the view needs no list of its parts
     const search: TxSearch = useMemo(() => parseTxSearch(raw as Record<string, unknown>), [raw]);
     const range: TxRange = search.range ?? DEFAULT_RANGE;
-    const accounts = useAccounts().data ?? [];
+    const accountsQuery = useAccounts();
+    const accounts = accountsQuery.data ?? [];
     const groups = useGroups().data ?? [];
     const { index } = useCategoryIndex();
     const catView = isCategoryView(search);
@@ -202,8 +203,8 @@ function TransactionList() {
                         onLongPress={onLongPress}
                         jumpTo={jump}
                     />
-                ) : list.isPending ? (
-                    <SkeletonRows />
+                ) : !list.data || !accountsQuery.data ? (
+                    <Loaded of={[list, accountsQuery]} what="Umsätze" />
                 ) : accounts.length === 0 ? (
                     <NoBankAccess offline />
                 ) : (

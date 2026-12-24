@@ -5,7 +5,7 @@ import { invalidate, useAction, useActivity, useActivitySettings } from "../../l
 import { ui } from "../../lib/ui";
 import { ActivityRefs } from "../../components/Activity";
 import { Select } from "../../components/Select";
-import { SkeletonRows } from "../../components/Skeleton";
+import { Loaded } from "../../components/Loaded";
 
 const RETENTIONS: ActivityRetention[] = [...ACTIVITY_RETENTION_MONTHS, null];
 const key = (r: ActivityRetention) => (r === null ? "all" : String(r));
@@ -61,7 +61,7 @@ export function ActivityTab() {
                 <h3>Einträge</h3>
                 <Retention />
             </div>
-            {activity.isPending && <SkeletonRows rows={6} plain />}
+            <Loaded of={[activity]} what="Einträge" rows={6} plain />
             <div className="row-list">
                 {entries.map((e) => (
                     <div className="row-item act-entry" key={e.id}>

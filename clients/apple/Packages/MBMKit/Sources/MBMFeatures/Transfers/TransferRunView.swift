@@ -29,7 +29,7 @@ struct TransferRunView: View {
                 default: outcome(t)
                 }
             } else {
-                ProgressView().frame(maxWidth: .infinity)
+                LoadingState()
             }
         }
         .errorAlert($error)
@@ -55,14 +55,16 @@ struct TransferRunView: View {
     private func summary(_ t: Transfer) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
-                Text("\(t.kindLabel) an").font(.footnote).foregroundStyle(.secondary)
+                Text("\(t.kindLabel) an").font(.footnote).foregroundStyle(Palette.muted)
                 Text(t.payeeName).font(.title3.weight(.semibold))
-                Text(Money.format(t.amount)).font(.title.bold()).monospacedDigit()
-                Text(formatIban(t.payeeIban)).font(.footnote).foregroundStyle(.secondary)
-                if !t.remittance.isEmpty { Text(t.remittance).font(.footnote).foregroundStyle(.secondary) }
-                if t.choice == .date || t.choice == .standing { Text(t.executionText).font(.footnote).foregroundStyle(.secondary) }
-                if let account = session.data.account(t.accountId) { Text("von \(account.name)").font(.footnote).foregroundStyle(.secondary) }
+                BigAmount(cents: t.amount, hideable: false)
+                Text(formatIban(t.payeeIban)).font(.footnote).foregroundStyle(Palette.muted)
+                if !t.remittance.isEmpty { Text(t.remittance).font(.footnote).foregroundStyle(Palette.muted) }
+                if t.choice == .date || t.choice == .standing { Text(t.executionText).font(.footnote).foregroundStyle(Palette.muted) }
+                if let account = session.data.account(t.accountId) { Text("von \(account.name)").font(.footnote).foregroundStyle(Palette.muted) }
             }
+            // Wraps, never cut off: name and IBAN are what gets compared
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, 4)
         }
     }
@@ -71,7 +73,7 @@ struct TransferRunView: View {
         VStack(spacing: 14) {
             symbol()
             Text(title).font(.title3.bold()).multilineTextAlignment(.center)
-            if let text { Text(text).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+            if let text { Text(text).font(.callout).foregroundStyle(Palette.muted).multilineTextAlignment(.center) }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 14)
@@ -81,7 +83,7 @@ struct TransferRunView: View {
         let (symbol, color): (String, Color) = switch vop.result.known {
         case .match: ("checkmark.shield.fill", Palette.positive)
         case .noMatch: ("xmark.shield.fill", Palette.negative)
-        default: ("exclamationmark.shield.fill", Palette.iris)
+        default: ("exclamationmark.shield.fill", Palette.warning)
         }
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
@@ -89,7 +91,7 @@ struct TransferRunView: View {
                 Text(vop.title).font(.headline)
             }
             Text(vop.text).font(.callout)
-            if !vop.plainExplanation.isEmpty { Text(vop.plainExplanation).font(.footnote).foregroundStyle(.secondary) }
+            if !vop.plainExplanation.isEmpty { Text(vop.plainExplanation).font(.footnote).foregroundStyle(Palette.muted) }
         }
         .padding(.vertical, 4)
     }
@@ -195,8 +197,8 @@ struct TransferRunView: View {
                 default: EmptyView()
                 }
             }
-            Button("Fertig", systemImage: "checkmark", action: close)
         }
+        Section { MainActionRow(title: "Fertig", symbol: "checkmark", action: close) }
     }
 
     private func after(_ t: Transfer) -> String {

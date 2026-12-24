@@ -37,6 +37,9 @@ struct PaletteTests {
         let glow = try #require(css["bg-glow"])
         #expect(glow.light == Self.rgba(Palette.glowTone.light.rgb, Palette.glowTone.light.alpha))
         #expect(glow.dark == Self.rgba(Palette.glowTone.dark.rgb, Palette.glowTone.dark.alpha))
+        let soft = try #require(css["iris-soft"])
+        #expect(soft.light == Self.rgba(Palette.softTone.light.rgb, Palette.softTone.light.alpha))
+        #expect(soft.dark == Self.rgba(Palette.softTone.dark.rgb, Palette.softTone.dark.alpha))
     }
 
     @Test func symbolColoursAsInTheWebClient() throws {

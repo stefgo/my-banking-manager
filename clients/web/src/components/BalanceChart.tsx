@@ -13,7 +13,8 @@ type PickHandler = (period: ChartPeriod) => void;
 /** What bars and line show: the balance of the accounts, or the sum of the bookings found. */
 type ChartMeasure = "balance" | "sum";
 
-const AXIS_WIDTH = 64;
+/** Room for the amounts beside the plot: enough for the longest of `values` as "−1.000.000 €". */
+const axisWidth = (values: readonly number[]) => Math.max(64, Math.ceil(Math.max(0, ...values.map((v) => shortEuro(v).length)) * 6.4) + 6);
 const MARGIN = { top: 8, right: 0, bottom: 0, left: 0 };
 /** With a forecast: room above the plot for "Heute" at the line of today. */
 const MARGIN_TODAY = { ...MARGIN, top: 24 };
@@ -134,6 +135,7 @@ function BalanceSeriesChart({
         // It continues the line: its first point is the last day of the past
         return [...past.slice(0, -1), { ...last, forecast: last.balance }, ...expected.points.map((p): ChartPoint => ({ date: p.date, forecast: p.balance }))];
     }, [series.data, expected, forecast, group]);
+    const amounts = useMemo(() => axisWidth(points.map((p) => p.balance ?? p.forecast ?? 0)), [points]);
     const hasForecast = points.some((p) => p.forecast !== undefined);
     const style = height === "fill" ? undefined : ({ "--ch": `${height}px` } as React.CSSProperties);
 
@@ -155,8 +157,9 @@ function BalanceSeriesChart({
                     <AreaChart key={drawKey} data={points} margin={hasForecast ? MARGIN_TODAY : MARGIN} accessibilityLayer={false} onClick={onPick && pickFrom(points, "day", onPick)}>
                         {chartDefs(id)}
                         <ZeroGradient id={id} />
+                        <CartesianGrid vertical={false} stroke="var(--line-soft)" />
                         <XAxis dataKey="date" tickFormatter={tick} tickLine={false} axisLine={false} minTickGap={40} tick={TICK} />
-                        <YAxis orientation="right" tickFormatter={shortEuro} tickLine={false} axisLine={false} width={AXIS_WIDTH} domain={["auto", "auto"]} tick={TICK} />
+                        <YAxis orientation="right" tickFormatter={shortEuro} tickLine={false} axisLine={false} width={amounts} domain={["auto", "auto"]} tick={TICK} />
                         {chartTooltip("day", { stroke: "var(--faint)" })}
                         {balanceArea(id, "day", "z", animate, onDrawn)}
                         {hasForecast && forecastArea(id, animate)}
@@ -211,11 +214,15 @@ function ScrollingChart({
     const { slot, edge, sparse, tick: tickText } = useMemo(() => axisLayout(group, points.map((p) => p.date)), [group, points]);
     const radius: [number, number, number, number] = sparse ? [2, 2, 0, 0] : [4, 4, 0, 0];
     const width = Math.max(box.width, points.length * slot + 2 * edge);
+    // A low chart gets fewer lines, so that every one of them keeps its amount
+    const lines = Math.min(5, Math.max(3, Math.floor(box.height / 40)));
     const scale = useMemo(() => {
         const values = points.flatMap((p) => [p.balance, p.income, p.expenses, p.net]).filter((v): v is number => v !== undefined);
         // Bars stand on zero: their scale always holds it
-        return chartStyle === "line" ? niceScale(Math.min(...values), Math.max(...values)) : niceScale(Math.min(0, ...values), Math.max(0, ...values));
-    }, [points, chartStyle]);
+        return chartStyle === "line" ? niceScale(Math.min(...values), Math.max(...values), lines) : niceScale(Math.min(0, ...values), Math.max(0, ...values), lines);
+    }, [points, chartStyle, lines]);
+
+    const amounts = axisWidth(scale.ticks);
 
     // Show the newest values whenever the grouping or the period changes
     const ready = box.width > 0;
@@ -232,10 +239,10 @@ function ScrollingChart({
     const xAxis = <XAxis dataKey="date" tickFormatter={tickText} tickLine={false} axisLine={false} interval={0} padding={{ left: pad, right: pad }} tick={TICK} />;
     const yAxis = <YAxis hide domain={scale.domain} ticks={scale.ticks} allowDataOverflow />;
     // Thin dim lines at the values of the amount axis, behind the values
-    const grid = <CartesianGrid vertical={false} horizontalValues={scale.ticks} stroke="var(--line)" strokeWidth={1} />;
+    const grid = <CartesianGrid vertical={false} horizontalValues={scale.ticks} stroke="var(--line-soft)" strokeWidth={1} />;
     const zero = scale.domain[0] < 0 && scale.domain[1] > 0 && <ReferenceLine y={0} stroke="var(--faint)" />;
     return (
-        <div className="chart-scroll-wrap">
+        <div className="chart-scroll-wrap" style={{ "--axis": `${amounts}px` } as React.CSSProperties}>
             <div className="chart-scroll" ref={scroller}>
                 {ready && chartHeight > 0 && chartStyle === "line" && (
                     <AreaChart {...size}>
@@ -257,7 +264,7 @@ function ScrollingChart({
                         {flowTooltip(group)}
                         {zero}
                         {(["income", "expenses"] as const).map((key) => (
-                            <Bar key={key} dataKey={key} stackId="f" radius={radius} fill={key === "income" ? "var(--pos)" : "var(--neg)"} isAnimationActive={!reducedMotion()}>
+                            <Bar key={key} dataKey={key} stackId="f" radius={radius} fill={key === "income" ? "var(--pos)" : "var(--faint)"} isAnimationActive={!reducedMotion()}>
                                 {points.map((p) => (
                                     // A period cut by the range (the running month) paler
                                     <Cell key={p.date} fillOpacity={p.flow?.partial ? 0.45 : 0.85} />
@@ -285,8 +292,8 @@ function ScrollingChart({
                         {zero}
                         <Bar dataKey="balance" stackId="b" radius={radius} isAnimationActive={!reducedMotion()}>
                             {points.map((p) => (
-                                // Negative values in red; a period cut by the range (the running month) paler
-                                <Cell key={p.date} fill={(p.balance ?? 0) < 0 ? "var(--neg)" : `url(#s${id})`} fillOpacity={p.group?.partial ? 0.5 : 1} />
+                                // Negative values hang below zero; red is kept for real problems. A period cut by the range (the running month) paler
+                                <Cell key={p.date} fill={`url(#s${id})`} fillOpacity={p.group?.partial ? 0.5 : 1} />
                             ))}
                         </Bar>
                     </BarChart>
@@ -295,9 +302,9 @@ function ScrollingChart({
             <div className="chart-axis" aria-hidden="true">
                 {ready && chartHeight > 0 && (
                     // Same height, margins and x-axis room as the plot, so the ticks line up with it
-                    <BarChart width={AXIS_WIDTH} height={chartHeight} data={points} margin={MARGIN} accessibilityLayer={false}>
+                    <BarChart width={amounts} height={chartHeight} data={points} margin={MARGIN} accessibilityLayer={false}>
                         <XAxis dataKey="date" tick={false} tickLine={false} axisLine={false} />
-                        <YAxis orientation="right" tickFormatter={shortEuro} tickLine={false} axisLine={false} width={AXIS_WIDTH} domain={scale.domain} ticks={scale.ticks} tick={TICK} />
+                        <YAxis orientation="right" tickFormatter={shortEuro} tickLine={false} axisLine={false} width={amounts} domain={scale.domain} ticks={scale.ticks} tick={TICK} />
                         <Bar dataKey={chartStyle === "flow" ? "net" : "balance"} fill="none" isAnimationActive={false} />
                     </BarChart>
                 )}
@@ -335,7 +342,7 @@ function ZeroGradient({ id }: { id: string }) {
         <defs>
             <linearGradient id={`z${id}`} gradientUnits="userSpaceOnUse" x1={0} x2={0} y1={plot.y} y2={plot.y + plot.height}>
                 {[0, zero, 1].map((part, i) => (
-                    <stop key={i} offset={part} stopColor="var(--iris)" stopOpacity={tintAt(part)} />
+                    <stop key={i} offset={part} stopColor="var(--act)" stopOpacity={tintAt(part)} />
                 ))}
             </linearGradient>
         </defs>
@@ -349,12 +356,12 @@ function chartDefs(id: string) {
         <defs>
             {/* Measured on the chart, not the line: a flat line has no height and would not be painted at all */}
             <linearGradient id={`s${id}`} gradientUnits="userSpaceOnUse" x1="0%" y1="0" x2="100%" y2="0">
-                <stop offset="0%" stopColor="var(--iris)" />
+                <stop offset="0%" stopColor="var(--act)" />
                 <stop offset="100%" stopColor="var(--glacier)" />
             </linearGradient>
             <linearGradient id={`f${id}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--iris)" stopOpacity={0.28} />
-                <stop offset="100%" stopColor="var(--iris)" stopOpacity={0} />
+                <stop offset="0%" stopColor="var(--act)" stopOpacity={0.28} />
+                <stop offset="100%" stopColor="var(--act)" stopOpacity={0} />
             </linearGradient>
         </defs>
     );
@@ -394,9 +401,9 @@ function flowTooltip(group: SeriesGroup) {
                             <dt>Eingänge</dt>
                             <dd className="pos">{fmt(f.income)}</dd>
                             <dt>Ausgaben</dt>
-                            <dd className="neg">{fmt(f.expenses)}</dd>
+                            <dd>{fmt(f.expenses)}</dd>
                             <dt>Saldo</dt>
-                            <dd className={f.net < 0 ? "neg" : undefined}>
+                            <dd>
                                 <b>{fmt(f.net)}</b>
                             </dd>
                         </dl>
