@@ -19,7 +19,7 @@ import { useShowTx } from "../lib/useShowTx";
 import { useConnections } from "../lib/bank";
 import { declinedText, declinedTitle, REFUND_TITLE, refundText } from "../lib/declined";
 import { INSPECTOR_QUERY, useMedia } from "../lib/media";
-import { Button } from "../components/common";
+import { BigAmount, Button } from "../components/common";
 import { MenuButton } from "../components/menu";
 import { deletedTxEntries, txMoreEntries } from "../lib/menus";
 import { CatTile, Ic, Sym } from "../components/icons";
@@ -188,15 +188,18 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                     </Tip>
                                 }
                             />
-                            <RDialog.Title asChild>
-                                <h2>
-                                    {name}
-                                    {tx.status === "pending" && <span className="pill">vorgemerkt</span>}
-                                    {tx.deletedAt && <span className="pill">gelöscht</span>}
-                                </h2>
-                            </RDialog.Title>
+                            <div>
+                                <RDialog.Title asChild>
+                                    <h2>
+                                        {name}
+                                        {tx.status === "pending" && <span className="pill">vorgemerkt</span>}
+                                        {tx.deletedAt && <span className="pill">gelöscht</span>}
+                                    </h2>
+                                </RDialog.Title>
+                                <small>{[dateText(tx.bookingDate), tx.status === "pending" && "noch nicht gebucht", account?.name].filter(Boolean).join(" · ")}</small>
+                            </div>
                         </div>
-                        <div className={`d-amount amt ${tx.amount > 0 ? "pos" : ""}`}>{fmtSigned(tx.amount)}</div>
+                        <BigAmount cents={tx.amount} signed className="d-amount" />
                     </div>
                     <dl className="d-list">
                         {row(
@@ -227,7 +230,6 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                             </>,
                         )}
                         {purpose && party && row("Verwendungszweck", purpose)}
-                        {tx.bookingText && row("Umsatzart", tx.bookingText)}
                         {tx.returnReason && row("Rückgabegrund", returnReasonText(tx.returnReason))}
                         {returnLink !== null &&
                             row(
@@ -242,12 +244,6 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                     )}
                                 </button>,
                             )}
-                        {tx.reference && row("Referenz", <span className="mono">{tx.reference}</span>)}
-                        {tx.customerReference && row("Kundenreferenz", <span className="mono">{tx.customerReference}</span>)}
-                        {tx.bankReference && row("Bankreferenz", <span className="mono">{tx.bankReference}</span>)}
-                        {tx.mandateId && row("Mandat", <span className="mono">{tx.mandateId}</span>)}
-                        {tx.creditorId && row("Gläubiger-ID", <span className="mono">{tx.creditorId}</span>)}
-                        {row("Buchungstag", tx.status === "pending" ? `${dateText(tx.bookingDate)} · noch nicht gebucht` : dateText(tx.bookingDate))}
                         {tx.original &&
                             row(
                                 tx.source === "import" ? "Laut Datei" : "Laut Bank",
@@ -255,25 +251,6 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                     <span className="amt">{fmtSigned(tx.original.amount)}</span> am {dateText(tx.original.bookingDate)}
                                 </>,
                             )}
-                        {tx.valueDate && tx.valueDate !== tx.bookingDate && row("Wertstellung", dateText(tx.valueDate))}
-                        {row("Konto", account?.name ?? "")}
-                        {tx.ultimateParty && tx.counterpartyName && row("Kontoinhaber", tx.counterpartyName)}
-                        {tx.counterpartyIban &&
-                            row(
-                                "IBAN",
-                                <>
-                                    <span className="mono iban">{groupIban(tx.counterpartyIban)}</span>
-                                    <Tip label="Kopieren">
-                                        <button className="copy" aria-label="IBAN kopieren" onClick={() => copyText(tx.counterpartyIban!)}>
-                                            <Ic icon={Copy} size={14} />
-                                        </button>
-                                    </Tip>
-                                </>,
-                            )}
-                        {tx.counterpartyAccount && row("Kontonummer", <span className="mono">{tx.counterpartyAccount}</span>)}
-                        {tx.counterpartyBankCode && row("BLZ", <span className="mono">{tx.counterpartyBankCode}</span>)}
-                        {tx.counterpartyBic && row("BIC", <span className="mono">{tx.counterpartyBic}</span>)}
-                        {row("Quelle", originText(tx))}
                         {tx.funding && <TxFundingRow tx={tx} f={tx.funding} />}
                         {counter &&
                             settlement &&
@@ -349,6 +326,35 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                             tx.counterDropped &&
                             row("Gegenbuchung", <span className="muted">{tx.counterDropped.accountId !== null ? `in „${accounts.find((a) => a.id === tx.counterDropped!.accountId)?.name ?? "Konto"}“ ` : ""}entfernt wegen Rücklastschrift</span>)}
                     </dl>
+                    <section className="d-quiet">
+                        <h3>{tx.source === "bank" ? "Angaben der Bank" : tx.source === "import" ? "Angaben der Datei" : "Weitere Angaben"}</h3>
+                        <dl className="d-list">
+                            {tx.bookingText && row("Umsatzart", tx.bookingText)}
+                            {tx.reference && row("Referenz", <span className="mono">{tx.reference}</span>)}
+                            {tx.customerReference && row("Kundenreferenz", <span className="mono">{tx.customerReference}</span>)}
+                            {tx.bankReference && row("Bankreferenz", <span className="mono">{tx.bankReference}</span>)}
+                            {tx.mandateId && row("Mandat", <span className="mono">{tx.mandateId}</span>)}
+                            {tx.creditorId && row("Gläubiger-ID", <span className="mono">{tx.creditorId}</span>)}
+                            {tx.valueDate && tx.valueDate !== tx.bookingDate && row("Wertstellung", dateText(tx.valueDate))}
+                            {tx.ultimateParty && tx.counterpartyName && row("Kontoinhaber", tx.counterpartyName)}
+                            {tx.counterpartyIban &&
+                                row(
+                                    "IBAN",
+                                    <>
+                                        <span className="mono iban">{groupIban(tx.counterpartyIban)}</span>
+                                        <Tip label="Kopieren">
+                                            <button className="copy" aria-label="IBAN kopieren" onClick={() => copyText(tx.counterpartyIban!)}>
+                                                <Ic icon={Copy} size={14} />
+                                            </button>
+                                        </Tip>
+                                    </>,
+                                )}
+                            {tx.counterpartyAccount && row("Kontonummer", <span className="mono">{tx.counterpartyAccount}</span>)}
+                            {tx.counterpartyBankCode && row("BLZ", <span className="mono">{tx.counterpartyBankCode}</span>)}
+                            {tx.counterpartyBic && row("BIC", <span className="mono">{tx.counterpartyBic}</span>)}
+                            {row("Quelle", originText(tx))}
+                        </dl>
+                    </section>
                     <TxOriginal key={tx.id} tx={tx} />
                     <TxHistory key={`history-${tx.id}`} id={tx.id} />
                     {showTechnical && <TxTechnical key={`tech-${tx.id}`} id={tx.id} />}

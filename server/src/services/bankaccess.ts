@@ -10,6 +10,7 @@ import { clearOrders } from "./orders.js";
 import { forgetTransactionsFetched } from "./syncstate.js";
 import { releaseRuleRefs } from "./rulestore.js";
 import { acceptCountersIfPaypal } from "./paypal.js";
+import { cleanIban } from "./returns.js";
 
 // ---------- Connections and logins ----------
 
@@ -145,20 +146,34 @@ export function getConnection(db: Db, id: number, userId: number): BankConnectio
 export const listConnections = (db: Db, userId: number): BankConnection[] =>
     (db.prepare("SELECT id FROM bank_connections ORDER BY name, id").all() as { id: number }[]).map((r) => getConnection(db, r.id, userId));
 
-/** Creates the connection, or returns the existing one for the same bank code and address. The only way to a FinTS access. */
+/**
+ * Creates the connection, or returns the existing one for the same bank code and address (of several
+ * the one with the user's login, else the oldest); `additional` always creates one, for a further
+ * login at the same bank. The only way to a FinTS access.
+ */
 export function createConnection(
     db: Db,
-    input: { blz: string; fintsUrl: string; bankName: string; name?: string; icon?: string; color?: string },
+    input: { blz: string; fintsUrl: string; bankName: string; name?: string; icon?: string; color?: string; additional?: boolean },
     dir: { name: string; bic: string } | null,
+    userId: number | null = null,
 ): { id: number; created: boolean } {
-    const existing = db.prepare("SELECT connection_id AS id FROM fints_connections WHERE blz = ? AND fints_url = ?").get(input.blz, input.fintsUrl) as { id: number } | undefined;
-    if (existing) return { id: existing.id, created: false };
+    const existing = db
+        .prepare(
+            `SELECT f.connection_id AS id FROM fints_connections f LEFT JOIN bank_logins l ON l.connection_id = f.connection_id AND l.user_id = ?
+             WHERE f.blz = ? AND f.fints_url = ? ORDER BY l.id IS NULL, f.connection_id LIMIT 1`,
+        )
+        .get(userId, input.blz, input.fintsUrl) as { id: number } | undefined;
+    if (existing && !input.additional) return { id: existing.id, created: false };
     const id = db.transaction(() => {
         const id = insertConnection(db, "fints", input.name ?? dir?.name ?? input.bankName, input.bankName, input.icon ?? "landmark", input.color ?? "red");
         db.prepare("INSERT INTO fints_connections (connection_id, blz, fints_url, bic) VALUES (?, ?, ?, ?)").run(id, input.blz, input.fintsUrl, dir?.bic || null);
         return id;
     })();
     return { id, created: true };
+}
+
+export function renameConnection(db: Db, id: number, name: string): void {
+    db.prepare("UPDATE bank_connections SET name = ? WHERE id = ?").run(name, id);
 }
 
 /** The part of an access every connector has; its connector's row follows in the same transaction. */
@@ -344,13 +359,14 @@ function consentId(db: Db, loginId: number, until: string | undefined): number |
     return (db.prepare("SELECT id FROM bank_consents WHERE login_id = ? AND valid_until = ?").get(loginId, until) as { id: number }).id;
 }
 
-/** Accounts of the list the login does not reach yet and that are neither hidden, closed nor beyond MBM. */
+/** Accounts of the list the login does not reach yet and that are neither hidden, closed, held by another access nor beyond MBM. */
 export function newAccountCount(db: Db, loginId: number, accounts: ConnectorAccount[]): number {
     const row = loginById(db, loginId);
     return accounts.filter((a) => {
         if (!isSupported(a) || isIgnored(db, row.connection_id, a.externalId)) return false;
         const accountId = accountIdOf(db, row.connection_id, a.externalId);
-        return accountId === null || (!isLinked(db, loginId, accountId) && isOpen(db, accountId));
+        if (accountId === null) return heldBy(db, row.connection_id, a) === null;
+        return !isLinked(db, loginId, accountId) && isOpen(db, accountId);
     }).length;
 }
 
@@ -415,9 +431,36 @@ export function loginToApi(db: Db, id: number): BankLogin {
     return toLogin(db, requireConnection(db, row.connection_id).kind, row);
 }
 
+/**
+ * Refuses a login name the user has at another access to the same bank already: both would reach the
+ * same accounts. Only own logins can be opened, so only they are compared.
+ */
+function requireNewLoginName(db: Db, conn: Connection, userId: number, userKey: Buffer, creds: Credentials): void {
+    if (conn.kind !== "fints") return;
+    const same = (row: LoginRow): boolean => {
+        try {
+            const other = readCredentials(row, userKey);
+            return other.loginName === creds.loginName && (other.customerId || "") === (creds.customerId || "");
+        } catch {
+            return false; // cannot be opened any more: it asks for its credentials anew
+        }
+    };
+    // Set up again with the login name it has: nothing new
+    const current = findLogin(db, conn.id, userId);
+    if (current && same(current)) return;
+    const others = db
+        .prepare(
+            `SELECT ${LOGIN_COLUMNS}, c.name AS connection_name FROM bank_logins l JOIN fints_connections f ON f.connection_id = l.connection_id JOIN bank_connections c ON c.id = l.connection_id
+             WHERE l.user_id = ? AND f.blz = ? AND l.connection_id <> ? AND l.sealed_credentials IS NOT NULL`,
+        )
+        .all(userId, conn.fints.blz, conn.id) as (LoginRow & { connection_name: string })[];
+    const taken = others.find(same);
+    if (taken) throw new AppError("conflict", "login_exists", `Mit diesem Anmeldenamen bist du bei dieser Bank schon über „${taken.connection_name}“ angemeldet.`);
+}
+
 /** Sets (or replaces) the user's login; the TAN method is chosen afresh afterwards. */
 export function setLogin(db: Db, connectionId: number, userId: number, userKey: Buffer, creds: Credentials, savePin: boolean): LoginRow {
-    requireConnection(db, connectionId);
+    requireNewLoginName(db, requireConnection(db, connectionId), userId, userKey, creds);
     let row = findLogin(db, connectionId, userId);
     if (!row) {
         db.prepare("INSERT INTO bank_logins (connection_id, user_id, login_hint, save_pin, created_at) VALUES (?, ?, ?, ?, ?)").run(connectionId, userId, loginHint(creds.loginName), savePin ? 1 : 0, nowIso());
@@ -546,6 +589,30 @@ export function accountIdOf(db: Db, connectionId: number, externalId: string): n
     return (db.prepare("SELECT id FROM accounts WHERE connection_id = ? AND external_id = ?").get(connectionId, externalId) as { id: number } | undefined)?.id ?? null;
 }
 
+/**
+ * An account has one source: the name of another access it is in MBM through already, else null. The
+ * IBAN tells it across all kinds of access. Without one there is no id all kinds share, so only
+ * FinTS accesses with the same bank code are compared: their connector forms the id the same way.
+ */
+export function heldBy(db: Db, connectionId: number, acc: Pick<ConnectorAccount, "iban" | "externalId">): string | null {
+    const iban = cleanIban(acc.iban);
+    const row = iban
+        ? db
+              .prepare(
+                  `SELECT c.name FROM accounts a JOIN bank_connections c ON c.id = a.connection_id
+                   WHERE a.connection_id <> ? AND upper(replace(a.iban, ' ', '')) = ? ORDER BY a.id LIMIT 1`,
+              )
+              .get(connectionId, iban)
+        : db
+              .prepare(
+                  `SELECT c.name FROM accounts a JOIN bank_connections c ON c.id = a.connection_id
+                   JOIN fints_connections f ON f.connection_id = a.connection_id JOIN fints_connections own ON own.connection_id = ? AND own.blz = f.blz
+                   WHERE a.connection_id <> own.connection_id AND a.external_id = ? ORDER BY a.id LIMIT 1`,
+              )
+              .get(connectionId, acc.externalId);
+    return (row as { name: string } | undefined)?.name ?? null;
+}
+
 const ICONS: Record<string, string> = { giro: "landmark", savings: "piggy-bank", credit_card: "credit-card", loan: "percent" };
 
 
@@ -565,6 +632,8 @@ export function takeOverAccount(
     if (accountId === null) {
         if (!isSupportedKind(acc.kind)) throw new AppError("unprocessable", "not_supported", `„${acc.name}“ kann MBM noch nicht übernehmen.`);
         if (!isEuro(acc.currency)) throw new AppError("unprocessable", "not_supported", `„${acc.name}“ wird in ${acc.currency} geführt. MBM führt nur Konten in Euro.`);
+        const other = heldBy(db, connectionId, acc);
+        if (other !== null) throw new AppError("conflict", "account_held", `„${acc.name}“ ist schon über „${other}“ in MBM. Ein Konto läuft immer über genau einen Bankzugang.`);
         if (choice.groupId !== null) requireGroup(db, choice.groupId);
         const conn = requireConnection(db, connectionId);
         accountId = Number(

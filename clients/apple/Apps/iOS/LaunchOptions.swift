@@ -20,7 +20,7 @@ enum LaunchOptions {
     }
 
     /**
-     * MBM_TAB picks the area, MBM_ACCOUNT opens the bookings of an account. MBM_TRANSFER opens the form
+     * MBM_TAB picks the area, MBM_ACCOUNT and MBM_GROUP open the bookings of an account or group, MBM_BOOKING one booking. MBM_TRANSFER opens the form
      * (edit), the check (review) or the details of the transfer with that ID; MBM_ORDER shows the orders
      * (list), the details of one (standing:1), or the form that changes or deletes the first one (change,
      * remove).
@@ -28,6 +28,8 @@ enum LaunchOptions {
     static func apply(to router: Router, data: BankData) {
         if let area = value("MBM_TAB").flatMap(Area.init) { router.area = area }
         if let id = value("MBM_ACCOUNT").flatMap({ Int($0) }) { router[path: .accounts] = [.bookings(BookingsTarget(scope: .account(id)))] }
+        if let id = value("MBM_GROUP").flatMap({ Int($0) }) { router[path: .accounts] = [.bookings(BookingsTarget(scope: .group(id)))] }
+        if let id = value("MBM_BOOKING").flatMap({ Int($0) }) { router[path: .accounts] = [.booking(id)] }
         // Nothing covers a transfer that is on its way
         guard router.sheet == nil else { return }
         let what = value("MBM_TRANSFER")

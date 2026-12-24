@@ -3,7 +3,7 @@
 // passkey does the same without a code; from outside the networks the server
 // allows the password from, only the passkey is offered.
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import { Check, FingerprintPattern, KeyRound, Lock, LogOut, ShieldCheck } from "lucide-react";
 import { routes, type Me } from "@mbm/shared";
 import { ApiFailure, call, errorText } from "../lib/api";
@@ -14,23 +14,8 @@ import { codeProblem, fieldProps, focusFirstError, type FieldErrors } from "../l
 import { Hint, Button } from "../components/common";
 import { CodeInput, Field } from "../components/form";
 import { QrCode } from "../components/QrCode";
-import { Ic, Mark } from "../components/icons";
-
-function Screen({ title, text, children, foot }: { title: string; text?: ReactNode; children: ReactNode; foot?: ReactNode }) {
-    return (
-        <div className="center-screen">
-            <div className="lock-card">
-                <span className="mark mark-lg">
-                    <Mark size={30} />
-                </span>
-                <h2>{title}</h2>
-                {text && <p className="muted">{text}</p>}
-                {children}
-                {foot && <p className="faint small">{foot}</p>}
-            </div>
-        </div>
-    );
-}
+import { Ic } from "../components/icons";
+import { CenterScreen } from "../components/CenterScreen";
 
 interface TotpSetup {
     setupToken: string;
@@ -82,7 +67,7 @@ function TotpSetupScreen({ setup, onExpired }: { setup: TotpSetup; onExpired: ()
         }
     };
     return (
-        <Screen title="Anmeldung absichern" text="Scanne den Code mit einer Authenticator-App (z. B. Passwörter auf dem iPhone, 2FAS, Aegis) und gib den angezeigten Code ein.">
+        <CenterScreen title="Anmeldung absichern" text="Scanne den Code mit einer Authenticator-App (z. B. Passwörter auf dem iPhone, 2FAS, Aegis) und gib den angezeigten Code ein.">
             <QrCode uri={setup.uri} />
             <p className="secret">{setup.secret.replace(/(.{4})/g, "$1 ").trim()}</p>
             <form onSubmit={submit} noValidate>
@@ -92,7 +77,7 @@ function TotpSetupScreen({ setup, onExpired }: { setup: TotpSetup; onExpired: ()
                 </Button>
                 {error && <Hint tone="bad">{error}</Hint>}
             </form>
-        </Screen>
+        </CenterScreen>
     );
 }
 
@@ -137,7 +122,7 @@ export function SetupScreen() {
 
     if (step === "recovery" && result) {
         return (
-            <Screen title="Wiederherstellungsschlüssel" text="Wenn du dein Passwort vergisst, öffnet nur dieser Schlüssel deine Daten. MBM zeigt ihn nur jetzt.">
+            <CenterScreen title="Wiederherstellungsschlüssel" text="Wenn du dein Passwort vergisst, öffnet nur dieser Schlüssel deine Daten. MBM zeigt ihn nur jetzt.">
                 <div className="recovery" aria-label="Wiederherstellungsschlüssel">{result.recoveryKey}</div>
                 <p className="hint">
                     <Ic icon={ShieldCheck} size={14} />
@@ -150,12 +135,12 @@ export function SetupScreen() {
                 <button className="btn btn-primary btn-lg" disabled={!kept} onClick={() => setStep("totp")}>
                     Weiter
                 </button>
-            </Screen>
+            </CenterScreen>
         );
     }
 
     return (
-        <Screen
+        <CenterScreen
             title="MBM einrichten"
             text="Lege den ersten Benutzer an. Sein Passwort verschlüsselt alle Daten und entsperrt MBM nach jedem Neustart."
             foot="Ohne Passwort und Wiederherstellungsschlüssel sind die Daten verloren."
@@ -183,7 +168,7 @@ export function SetupScreen() {
                 </Button>
                 {error && <Hint tone="bad">{error}</Hint>}
             </form>
-        </Screen>
+        </CenterScreen>
     );
 }
 
@@ -329,7 +314,7 @@ export function LoginScreen({ lockedAs, serverLocked = false }: { lockedAs?: Me;
 
     if (step === "recover") {
         return (
-            <Screen title="Zugang wiederherstellen" text={LOST_OPTIONS.find((o) => o.id === lost)?.text}>
+            <CenterScreen title="Zugang wiederherstellen" text={LOST_OPTIONS.find((o) => o.id === lost)?.text}>
                 <p className="small muted" id="lost-label">Was fehlt dir?</p>
                 <div className="seg" role="group" aria-labelledby="lost-label">
                     {LOST_OPTIONS.map((o) => (
@@ -377,7 +362,7 @@ export function LoginScreen({ lockedAs, serverLocked = false }: { lockedAs?: Me;
                 <button type="button" className="link" onClick={restart}>
                     Zurück zur Anmeldung
                 </button>
-            </Screen>
+            </CenterScreen>
         );
     }
 
@@ -400,7 +385,7 @@ export function LoginScreen({ lockedAs, serverLocked = false }: { lockedAs?: Me;
           : undefined;
 
     return (
-        <Screen title={title} text={text} foot={foot}>
+        <CenterScreen title={title} text={text} foot={foot}>
             {step === "password" && passkeyReady && (
                 <>
                     <Button className={`passkey-btn btn-lg ${passwordAllowed ? "" : "btn-primary"}`} busy={busy} icon={FingerprintPattern} iconSize={16} onClick={() => void passkeyLogin()}>
@@ -456,6 +441,6 @@ export function LoginScreen({ lockedAs, serverLocked = false }: { lockedAs?: Me;
                     {serverLocked ? "Anderer Benutzer" : "Abmelden"}
                 </button>
             )}
-        </Screen>
+        </CenterScreen>
     );
 }

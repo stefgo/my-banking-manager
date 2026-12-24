@@ -1,12 +1,13 @@
 import { Fragment, useId, useState } from "react";
 import { FUNDING_SOURCES, routes, type FundingSource, type Transaction } from "@mbm/shared";
-import { call, errorText } from "../lib/api";
+import { call } from "../lib/api";
 import { useAction, useFundingCandidates, useFundingDebits, useTxById, useTxLookup } from "../lib/queries";
 import { dateText, fmt, fmtSigned, plural, shownParty, shownPurpose } from "../lib/format";
 import { MIXED_NAME, MIXED_SHORT, MIXED_TEXT, SOURCE_NAME, SOURCE_SHORT, SOURCE_TEXT } from "../lib/funding";
 import { ui } from "../lib/ui";
 import { GONE, useCloseDialogWhenGone } from "../lib/useCloseWhenGone";
 import { Button, Hint, Modal, ModalFooter } from "../components/common";
+import { LoadFailed } from "../components/Loaded";
 import { SkeletonRows } from "../components/Skeleton";
 import { ChoiceItem, ChoiceList } from "../components/Choice";
 
@@ -85,7 +86,7 @@ export function FundingSourceDialog({ txIds, skipped = 0 }: { txIds: number[]; s
             {debits.isPending ? (
                 <SkeletonRows rows={2} />
             ) : debits.isError ? (
-                <Hint tone="bad">{errorText(debits.error)}</Hint>
+                <LoadFailed what="Abbuchungen" of={[debits]} compact />
             ) : (
                 <ChoiceList label="Abbuchung" className="bank-results" value={idValue(counter)} onChange={(v) => setCounterPicked(valueId(v))}>
                     {offered.map((c) =>
@@ -223,7 +224,7 @@ export function FundingPickDialog({ txId, as }: { txId: number; as: FundingPickA
                 {candidates.isPending ? (
                     <SkeletonRows rows={3} />
                 ) : candidates.isError ? (
-                    <Hint tone="bad">{errorText(candidates.error)}</Hint>
+                    <LoadFailed what="Zahlungen" of={[candidates]} />
                 ) : (
                     <ChoiceList label={t.title} className="bank-results" value={chosen === undefined ? null : idValue(chosen)} onChange={(v) => setPicked(valueId(v))}>
                         {list.map((c) =>

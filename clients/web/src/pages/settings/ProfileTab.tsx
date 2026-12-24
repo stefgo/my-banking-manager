@@ -4,7 +4,7 @@ import { CLIENT_LABELS, ClientKind, MAX_WIDTHS, SETTINGS, Theme, type MaxWidth, 
 import { saveSetting, useClientSettings, useDevices, useMe } from "../../lib/queries";
 import { THEME_LABELS } from "../../lib/theme";
 import { Switch } from "../../components/common";
-import { SkeletonRows } from "../../components/Skeleton";
+import { Loaded } from "../../components/Loaded";
 import { Ic } from "../../components/icons";
 import { ChangePasswordDialog, ChangeTotpDialog } from "./AccessDialogs";
 import { DeviceRows } from "./DeviceRows";
@@ -73,7 +73,7 @@ function MyDevicesPanel() {
                     {idleMinutes > 0 ? `Browser und Apps sperren sich nach ${idleMinutes} Minuten ohne Eingabe` : "Browser und Apps sperren sich nicht bei Inaktivität"}
                 </span>
             </div>
-            {devicesQuery.isPending && <SkeletonRows rows={2} plain />}
+            <Loaded of={[devicesQuery]} what="Geräte" rows={2} plain compact />
             <DeviceRows devices={devices} />
             <PairingPanel devices={devices} />
         </section>

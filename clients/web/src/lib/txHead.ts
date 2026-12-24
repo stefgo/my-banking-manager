@@ -15,7 +15,7 @@ export const TxHead = z.object({
 });
 export type TxHead = z.infer<typeof TxHead>;
 
-export const DEFAULT_TX_HEAD: TxHead = { chart: false, chartGroup: "day", chartStyle: "bar", info: false };
+export const DEFAULT_TX_HEAD: TxHead = { chart: false, chartGroup: "day", chartStyle: "line", info: false };
 
 /** The heads this browser keeps per view: only what differs from the default. */
 export const TxHeads = z

@@ -8,8 +8,8 @@ Bank und ruft danach ihre Liste neu ab.
 Die Seite ist zweigeteilt: Links steht unter „Konten“ der Kontenbaum wie unter
 [Umsätze](umsaetze.md), ohne Kontostände und nur mit den Konten, deren Aufträge MBM bei der Bank abrufen
 kann, und den Gruppen darüber. Rechts stehen die Aufträge der Auswahl im Baum. Darüber steht ein Kopf wie
-unter Umsätze: Symbol und Name, bei einem Konto auch IBAN und Bank, rechts die Zahl der Aufträge und
-wann sie zuletzt abgerufen wurden, darunter **Abrufen** und **Neuer Auftrag**. Ist im Baum nichts
+unter Umsätze: Symbol und Name, bei einem Konto auch IBAN und Bank, die Zahl der Aufträge und
+wann sie zuletzt abgerufen wurden, dazu **Neuer Auftrag** und **Abrufen**. Ist im Baum nichts
 gewählt, steht rechts „Keine Ansicht gewählt“.
 
 Die Liste zeigt erst die Daueraufträge, dann die Terminüberweisungen; die Zeile sagt, ob ein Auftrag
@@ -18,7 +18,7 @@ Symbol ⇆, ebenso die Karte „Demnächst“ der [Übersicht](uebersicht.md).
 
 ![Dauer- und Terminaufträge mit dem nächsten Termin](../assets/screenshots/auftraege-dark.png)
 
-*Jeder Auftrag mit seinem nächsten Termin, dem Turnus und dem Verwendungszweck. Hinter ⇆ steht das eigene Konto, auf das ein Auftrag geht.*
+*Jeder Auftrag mit seinem nächsten Termin als Kalenderblatt, dem Turnus und dem Verwendungszweck. Hinter ⇆ steht das eigene Konto, auf das ein Auftrag geht.*
 
 - **Abrufen:** Die Aufträge kommen mit jedem Abruf der Umsätze. Verlangt deine Bank für die
   Auftragsliste jedes Mal eine Freigabe, holt sie nur der Knopf „Abrufen“ auf dieser Seite. Er holt

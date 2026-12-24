@@ -127,7 +127,10 @@ export const CreateConnectionRequest = z.object({
     name: Name.optional(),
     icon: IconKeySchema.optional(),
     color: ColorKeySchema.optional(),
+    /** true: a further access even if there is one for the same bank, e.g. for a second login. */
+    additional: z.boolean().default(false),
 });
+export const RenameConnectionRequest = z.object({ name: Name });
 export const DeleteConnectionQuery = z.object({
     /** keep: accounts become offline accounts with their bookings; delete: they go too. */
     accounts: z.enum(["keep", "delete"]),
@@ -181,6 +184,8 @@ export const OfferedAccount = z.object({
     linked: z.boolean(),
     /** Left out on purpose (not taken over, or detached): a fetch does not report it as new. */
     ignored: z.boolean(),
+    /** Name of another bank access the account is in MBM through already: it cannot be taken over here as well. */
+    heldBy: z.string().nullable(),
 });
 export type OfferedAccount = z.infer<typeof OfferedAccount>;
 export const OfferedAccounts = z.object({

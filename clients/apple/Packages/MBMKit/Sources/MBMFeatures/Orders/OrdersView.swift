@@ -14,28 +14,28 @@ struct OrderSections: View {
     var body: some View {
         Section {
             if let form = newOrder {
-                Button("Neuer Auftrag", systemImage: "calendar.badge.plus") { router.start(.new(form)) }
-            }
-            if !accounts.isEmpty {
-                Button {
-                    Task { error = await session.perform { _ in startedRuns.formUnion(try await session.data.fetchOrders().map(\.id)) } }
-                } label: {
-                    if session.data.fetchingOrders {
-                        HStack(spacing: 12) {
-                            ProgressView()
-                            Text("Wird abgerufen …")
+                MainActionRow(title: "Neuer Auftrag", symbol: "calendar.badge.plus") { router.start(.new(form)) } side: {
+                    if !accounts.isEmpty {
+                        Button(action: fetch) {
+                            if session.data.fetchingOrders {
+                                ProgressView().accessibilityLabel("Aufträge werden abgerufen")
+                            } else {
+                                Label("Aufträge abrufen", systemImage: "arrow.triangle.2.circlepath")
+                            }
                         }
-                    } else {
-                        Label("Aufträge abrufen", systemImage: "arrow.triangle.2.circlepath")
+                        .sideAction()
+                        .disabled(session.data.fetchingOrders)
                     }
                 }
-                .disabled(session.data.fetchingOrders)
+            } else if !accounts.isEmpty {
+                MainActionRow(title: session.data.fetchingOrders ? "Wird abgerufen …" : "Aufträge abrufen", symbol: "arrow.triangle.2.circlepath", action: fetch)
+                    .disabled(session.data.fetchingOrders)
             }
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if let state { Text(state) }
                 if accounts.contains(where: \.needsApproval) {
-                    Text("Deine Bank verlangt für Aufträge jedes Mal eine Freigabe. Sie kommen deshalb nicht mit dem Abruf der Umsätze, sondern nur über „Aufträge abrufen“.")
+                    Text("Deine Bank verlangt für Aufträge jedes Mal eine Freigabe. Sie kommen deshalb nicht mit dem Abruf der Umsätze, sondern nur, wenn du sie hier abrufst.")
                 }
             }
         }
@@ -43,12 +43,19 @@ struct OrderSections: View {
         .reportsOrderFailures(of: $startedRuns, in: $error)
         if session.data.orders.isEmpty { Section { empty } }
         ForEach(groups, id: \.account) { group in
-            Section(session.data.account(group.account)?.name ?? "Konto") {
+            Section {
                 ForEach(group.orders) { order in
                     NavigationLink(value: Destination.order(order.id)) { OrderRow(order: order) }
+                        .navigationLinkIndicatorVisibility(.hidden)
                 }
+            } header: {
+                CardHead(title: session.data.account(group.account)?.name ?? "Konto")
             }
         }
+    }
+
+    private func fetch() {
+        Task { error = await session.perform { _ in startedRuns.formUnion(try await session.data.fetchOrders().map(\.id)) } }
     }
 
     /** The orders by account, in the order of the list of accounts; an account hidden there comes last. */
@@ -83,37 +90,52 @@ struct OrderSections: View {
 
     @ViewBuilder private var empty: some View {
         if accounts.isEmpty {
-            ContentUnavailableView("Keine Aufträge", systemImage: "calendar", description: Text("Du brauchst einen eigenen Bankzugang, dessen Bank Daueraufträge und Terminüberweisungen anbietet. Du richtest ihn im Web-Client ein."))
+            EmptyState("Keine Aufträge", symbol: "calendar", text: "Du brauchst einen eigenen Bankzugang, dessen Bank Daueraufträge und Terminüberweisungen anbietet. Du richtest ihn im Web-Client ein.")
         } else if accounts.allSatisfy({ $0.fetchedAt == nil }) {
-            ContentUnavailableView("Noch nicht abgerufen", systemImage: "calendar", description: Text("MBM holt deine Dauer- und Terminaufträge bei der Bank ab und zeigt, was wann abgeht."))
+            EmptyState("Noch nicht abgerufen", symbol: "calendar", text: "MBM holt deine Dauer- und Terminaufträge bei der Bank ab und zeigt, was wann abgeht.")
         } else {
-            ContentUnavailableView("Keine Aufträge bei der Bank", systemImage: "calendar", description: Text("Bei der Bank sind weder Daueraufträge noch Terminüberweisungen hinterlegt."))
+            EmptyState("Keine Aufträge bei der Bank", symbol: "calendar", text: "Bei der Bank sind weder Daueraufträge noch Terminüberweisungen hinterlegt.")
         }
     }
 }
 
 private struct OrderRow: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.dynamicTypeSize) private var typeSize
     let order: BankOrder
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(alignment: .top, spacing: 12) {
             DateTile(date: order.nextDate)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(order.payeeName.isEmpty ? "–" : order.payeeName).lineLimit(1)
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(order.rhythmText).font(.footnote).foregroundStyle(.secondary)
-                    Spacer(minLength: 8)
-                    // An order is a debit of its account
-                    AmountText(cents: -order.amount).lineLimit(1).fixedSize()
+            VStack(alignment: .leading, spacing: 3) {
+                if typeSize.isAccessibilitySize {
+                    name
+                    details
+                    amount.frame(maxWidth: .infinity, alignment: .trailing)
+                } else {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        name.frame(maxWidth: .infinity, alignment: .leading)
+                        amount
+                    }
+                    details
                 }
-                let detail = [order.payeeAccountId.flatMap(session.data.account).map { "auf \($0.name)" }, order.remittance.isEmpty ? nil : order.remittance]
-                    .compactMap(\.self).joined(separator: " · ")
-                if !detail.isEmpty { Text(detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
             }
         }
         .opacity(order.nextDate == nil ? 0.6 : 1)
         .accessibilityElement(children: .combine)
+    }
+
+    private var name: some View { Text(order.payeeName.isEmpty ? "–" : order.payeeName).fontWeight(.medium).fixedSize(horizontal: false, vertical: true) }
+
+    /** An order is a debit of its account. */
+    private var amount: some View { AmountText(cents: -order.amount).fontWeight(.medium).fixedSize() }
+
+    private var details: some View {
+        Parts {
+            Text(order.rhythmText).part()
+            if let to = order.payeeAccountId.flatMap(session.data.account) { Text("auf \(to.name)").part() }
+            if !order.remittance.isEmpty { Text(order.remittance).lineLimit(1).part() }
+        }
     }
 }
 
@@ -128,10 +150,18 @@ struct OrderDetailView: View {
             if let order = session.data.order(id) {
                 Section {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(order.nextDate == nil ? "\(order.kind.label) · beendet" : order.kind.label).font(.footnote).foregroundStyle(.secondary)
-                        AmountText(cents: -order.amount).font(.largeTitle.bold())
-                        Text(order.payeeName).font(.title3)
-                        Text(order.rhythmText).font(.callout).foregroundStyle(.secondary)
+                        HStack(alignment: .top, spacing: 12) {
+                            DateTile(date: order.nextDate)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(order.payeeName.isEmpty ? "Auftrag" : order.payeeName).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                                Parts {
+                                    Text(order.nextDate == nil ? "\(order.kind.label), beendet" : order.kind.label).part()
+                                    Text(order.rhythmText).part()
+                                }
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        BigAmount(cents: -order.amount)
                     }
                     .padding(.vertical, 4)
                 }
@@ -168,7 +198,7 @@ struct OrderDetailView: View {
                     }
                 }
             } else {
-                ContentUnavailableView("Nicht mehr da", systemImage: "calendar", description: Text("Dieser Auftrag ist gelöscht, oder die Bank führt ihn nicht mehr."))
+                EmptyState("Nicht mehr da", symbol: "calendar", text: "Dieser Auftrag ist gelöscht, oder die Bank führt ihn nicht mehr.")
             }
         }
         .contentMargins(.top, 8, for: .scrollContent)

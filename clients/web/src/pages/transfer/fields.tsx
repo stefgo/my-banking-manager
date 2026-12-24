@@ -21,10 +21,14 @@ import { Tip } from "../../components/Tip";
 export function StartAccounts({ label, accounts, onPick, children }: { label: string; accounts: TransferAccount[]; onPick: (a: TransferAccount) => void; children?: ReactNode }) {
     return (
         <section className="split-start" aria-label={label}>
+            <h2>{label}</h2>
             <div className="split-start-accounts">
                 {accounts.map((a) => (
                     <button key={a.id} type="button" className="from-opt" onClick={() => onPick(a)}>
                         <FromAccountBody account={a} />
+                        <span className="go" aria-hidden="true">
+                            <Ic icon={Send} size={14} />
+                        </span>
                     </button>
                 ))}
             </div>

@@ -9,6 +9,7 @@ export { formatCents as fmt, formatSignedCents as fmtSigned } from "@mbm/shared"
 //   short         shortDay   "18.11." this year, else "18.11.2025"           a date as side note in a tight row
 //   with time     dateTime   "20.11.2026, 10:29"                              fetched at, as of, log
 //   axis          shortDate  "25. Okt."                                       chart axes
+//   margin        marginDay  ["18", "Mi"], another month ["28", "Okt"]          first booking of a day
 //   tile          chipDate   ["18", "NOV"]                                    only dates still to come
 const fDay = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long" });
 const fDayYear = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -43,6 +44,14 @@ export function dayLabel(iso: string, today = todayIso()): string {
     if (iso === addDaysIso(today, -1)) return "Gestern";
     const d = fromIsoDate(iso);
     return iso.slice(0, 4) === today.slice(0, 4) ? fDay.format(d) : fDayYear.format(d);
+}
+
+const fWeekday = new Intl.DateTimeFormat("de-DE", { weekday: "short" });
+const fMonthShort = new Intl.DateTimeFormat("de-DE", { month: "short" });
+/** Day in the margin of a list: ["18", "Mi"], in another month than `today` ["28", "Okt"]. Below the head of a month `today` is the day itself. */
+export function marginDay(iso: string, today = todayIso()): [string, string] {
+    const d = fromIsoDate(iso);
+    return [String(d.getDate()), (iso.slice(0, 7) === today.slice(0, 7) ? fWeekday : fMonthShort).format(d).replace(".", "")];
 }
 
 /** Cents as "1.234 €" (whole euros, for chart axes), in one piece. Halves round away from zero, and what rounds to

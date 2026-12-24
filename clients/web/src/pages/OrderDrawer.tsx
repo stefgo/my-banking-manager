@@ -2,14 +2,14 @@ import { Dialog as RDialog } from "radix-ui";
 import { Copy, Pencil, Trash2, X } from "lucide-react";
 import { addDaysIso, groupIban, standingOrderDates, todayIso, type AccountScope } from "@mbm/shared";
 import { copyText } from "../lib/clipboard";
-import { dateText, dateTime, fmt } from "../lib/format";
+import { dateText, dateTime } from "../lib/format";
 import { useLocalSetting } from "../lib/localSettings";
 import { INSPECTOR_QUERY, useMedia } from "../lib/media";
 import { orderKey, orderRhythm, orderWrites, snapshotOfOrder } from "../lib/orders";
 import { useAccounts, useOrders } from "../lib/queries";
 import { getUi, ui, useUi } from "../lib/ui";
 import { GONE, useCloseWhenGone } from "../lib/useCloseWhenGone";
-import { Button } from "../components/common";
+import { BigAmount, Button, DateChip } from "../components/common";
 import { Ic } from "../components/icons";
 import { Tip } from "../components/Tip";
 
@@ -71,14 +71,19 @@ function Drawer({ orderKeyOpen, panel }: { orderKeyOpen: string; panel: boolean 
                         </RDialog.Close>
                     </div>
                     <div className="d-hero">
-                        <RDialog.Title asChild>
-                            <h2>
-                                {order.payeeName || "Auftrag"}
-                                {order.nextDate === null && <span className="pill">beendet</span>}
-                            </h2>
-                        </RDialog.Title>
-                        <div className="d-amount amt">{fmt(-order.amount)}</div>
-                        <span className="muted">{orderRhythm(order)}</span>
+                        <div className="d-head">
+                            <DateChip date={order.nextDate} />
+                            <div>
+                                <RDialog.Title asChild>
+                                    <h2>
+                                        {order.payeeName || "Auftrag"}
+                                        {order.nextDate === null && <span className="pill">beendet</span>}
+                                    </h2>
+                                </RDialog.Title>
+                                <small>{[orderRhythm(order), account?.name].filter(Boolean).join(" · ")}</small>
+                            </div>
+                        </div>
+                        <BigAmount cents={-order.amount} className="d-amount" />
                     </div>
                     <dl className="d-list">
                         {order.remittance && row("Verwendungszweck", order.remittance)}

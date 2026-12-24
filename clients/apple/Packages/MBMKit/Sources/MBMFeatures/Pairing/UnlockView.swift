@@ -29,14 +29,16 @@ struct UnlockView: View {
                         title: kind == .server ? "Server gesperrt" : "Sitzung gesperrt",
                         text: kind == .server
                             ? "Die Datenbank auf \(session.serverHost ?? "dem Server") ist zu. Dein Passwort öffnet sie."
-                            : "Nach einer Weile ohne Eingabe sperrt sich die Sitzung. Dein Passwort öffnet sie wieder."
+                            : "Nach einer Weile ohne Eingabe sperrt sich die Sitzung. Dein Passwort öffnet sie wieder.",
+                        compact: true
                     ) {}
                         .frame(maxWidth: .infinity)
+                        .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                 }
                 if session.passwordUnlock {
                     Section {
-                        Button("Mit Face ID entsperren", systemImage: "faceid") {
+                        Button("Mit \(Biometry.name) entsperren", systemImage: Biometry.symbol) {
                             Task { await session.unlockWithStoredPassword() }
                         }
                     }
@@ -46,6 +48,7 @@ struct UnlockView: View {
                     SecureField("Passwort", text: $password)
                         .textContentType(.password)
                         .focused($focused)
+                        .submitLabel(.go)
                         .onSubmit { Task { await unlock() } }
                     if needsCode {
                         TextField("Code aus der Authenticator-App", text: $code)
@@ -53,29 +56,28 @@ struct UnlockView: View {
                             .textContentType(.oneTimeCode)
                     }
                     if !session.passwordUnlock, session.biometryAvailable {
-                        Toggle("Mit Face ID entsperren", isOn: $remember)
+                        Toggle("Mit \(Biometry.name) entsperren", isOn: $remember)
                     }
                 } footer: {
                     if let notice = session.unlockNotice {
                         Text(notice).foregroundStyle(Palette.negative)
                     } else if remember {
-                        Text("Das Passwort bleibt nur auf diesem iPhone, im Schlüsselbund, und nur Face ID gibt es frei.")
+                        Text("Das Passwort bleibt nur auf diesem \(ThisDevice.name), im Schlüsselbund, und nur \(Biometry.name) gibt es frei.")
                     }
                 }
                 Section {
-                    Button {
-                        Task { await unlock() }
-                    } label: {
-                        if busy { ProgressView() } else { Text("Entsperren") }
-                    }
-                    .disabled(busy || password.isEmpty || (needsCode && code.count < 6))
+                    MainActionRow(title: busy ? "Wird geprüft …" : "Entsperren", symbol: "lock.open") { Task { await unlock() } }
+                        .disabled(busy || password.isEmpty || (needsCode && code.count < 6))
                 }
                 Section {
-                    Button("Gerät entkoppeln", role: .destructive) { confirmForget = true }
+                    Button("Gerät entkoppeln", role: .destructive) { confirmForget = true }.foregroundStyle(Palette.negative)
                 }
             }
+            .compactSections()
+            .contentMargins(.top, 0, for: .scrollContent)
+            .narrowForm()
             .errorAlert($error)
-            .confirmationDialog("Dieses iPhone abmelden und Zugang löschen?", isPresented: $confirmForget, titleVisibility: .visible) {
+            .confirmationDialog("Dieses \(ThisDevice.name) abmelden und Zugang löschen?", isPresented: $confirmForget, titleVisibility: .visible) {
                 Button("Entkoppeln", role: .destructive) { Task { await session.unpair() } }
             }
             .onAppear { focused = !session.passwordUnlock }

@@ -7,7 +7,7 @@ import { copyName, emptyFormat, formatProblem, useFormatTable } from "../lib/imp
 import { useAction, useImportFormats } from "../lib/queries";
 import { useLeaveGuard } from "../lib/useLeaveGuard";
 import { Button, Empty, Hint } from "../components/common";
-import { SkeletonRows } from "../components/Skeleton";
+import { Loaded } from "../components/Loaded";
 import { FormatWorkbench } from "../components/import/FormatWorkbench";
 import { Ic } from "../components/icons";
 
@@ -123,8 +123,8 @@ export function ImportFormatPage() {
     const { key } = route.useSearch();
     const navigate = useNavigate();
     const query = useImportFormats();
-    if (query.isPending) return <section className="panel"><SkeletonRows rows={4} plain /></section>;
-    const formats = query.data ?? [];
+    if (!query.data) return <section className="panel"><Loaded of={[query]} what="Importformate" rows={4} plain /></section>;
+    const formats = query.data;
     const format = key === "new" ? null : formats.find((f) => f.key === key);
     if (format === undefined) {
         return (

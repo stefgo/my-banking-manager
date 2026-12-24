@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, Copy } from "lucide-react";
 import { copyText } from "../lib/clipboard";
 import { useTxTechnical } from "../lib/queries";
 import { AMOUNT_COLUMNS, rawView, storedValue, technicalJson } from "../lib/technical";
+import { LoadFailed } from "../components/Loaded";
 import { SkeletonRows } from "../components/Skeleton";
 import { Ic } from "../components/icons";
 
@@ -51,7 +52,7 @@ export function TxTechnical({ id }: { id: number }) {
                 Technische Werte
             </button>
             {open && q.isPending && <SkeletonRows rows={4} plain />}
-            {open && q.isError && <p className="muted small">Die technischen Werte ließen sich nicht laden.</p>}
+            {open && q.isError && !q.data && <LoadFailed what="Technische Werte" of={[q]} compact />}
             {open && t && (
                 <>
                     <div className="tx-tech-head">

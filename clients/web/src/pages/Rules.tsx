@@ -10,6 +10,7 @@ import { ui } from "../lib/ui";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
 import { Empty, Switch } from "../components/common";
 import { Ic } from "../components/icons";
+import { Loaded } from "../components/Loaded";
 import { RuleSummary } from "../components/RuleSummary";
 import type { MenuEntry } from "../lib/menus";
 import { MenuButton } from "../components/menu";
@@ -18,7 +19,8 @@ import { RuleForm, type RuleValues } from "./RuleForm";
 const route = getRouteApi("/settings");
 
 export function RulesTab() {
-    const rules = useRules({ fresh: true }).data ?? [];
+    const rulesQuery = useRules({ fresh: true });
+    const rules = rulesQuery.data ?? [];
     const action = useAction();
     // Opened from a booking: one rule to edit, or a form filled in from it
     const [intent] = useState<RuleIntent | null>(() => takeRuleIntent());
@@ -74,7 +76,8 @@ export function RulesTab() {
             )}
             <section className="panel list-panel">
                 {rules.length > 0 && <p className="muted small rules-note">Regeln wirken einmal auf neue Umsätze von der Bank und aus CSV-Dateien. Je Umsatz gilt nur die erste passende Regel. Vorhandene Umsätze ändern sich erst, wenn du eine Regel ausführst.</p>}
-                {rules.length === 0 && <Empty icon={Wand2} title="Noch keine Regeln" text="Lege über „Regel hinzufügen“ eine an, speichere eine Suche in den Umsätzen als Regel oder ordne einen Umsatz zu und lass MBM die Zuordnung merken." />}
+                <Loaded of={[rulesQuery]} what="Regeln" plain />
+                {rulesQuery.data?.length === 0 && <Empty icon={Wand2} title="Noch keine Regeln" text="Lege über „Regel hinzufügen“ eine an, speichere eine Suche in den Umsätzen als Regel oder ordne einen Umsatz zu und lass MBM die Zuordnung merken." />}
                 {rules.map((r, i) =>
                     editing === r.id ? (
                         <div key={r.id} className="rule-edit">

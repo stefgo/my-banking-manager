@@ -124,9 +124,38 @@ public enum Day {
         return f.string(from: date)
     }
 
+    /** Head of a month in a list: „November 2026“ (web client: monthYearLong). */
+    package static func month(_ day: String) -> String {
+        guard let d = date(day) else { return day }
+        let f = DateFormatter()
+        f.calendar = calendar
+        f.locale = calendar.locale
+        f.timeZone = calendar.timeZone
+        f.dateFormat = "LLLL yyyy"
+        return f.string(from: d)
+    }
+
     /** Adds whole days or months to the start of a day or month, in the calendar of the app. */
     package static func shifted(_ date: Date, by value: Int, _ component: Calendar.Component) -> Date {
         calendar.date(byAdding: component, value: value, to: date) ?? date
+    }
+
+    /** How long until a day: „heute“, „morgen“, „in 5 Tagen“; nil for a past one and beyond two weeks (web client: dueText). */
+    package static func due(_ day: String, now: Date = Date()) -> String? {
+        guard let from = date(string(now)), let to = date(day), let days = calendar.dateComponents([.day], from: from, to: to).day, (0...14).contains(days) else { return nil }
+        return days == 0 ? "heute" : days == 1 ? "morgen" : "in \(days) Tagen"
+    }
+
+    /** Day in the margin of a list: („18“, „Mi“), in another month than today („28“, „Okt“) (web client: marginDay).
+        `inMonth`: below the head of its month, which it need not name again. */
+    package static func margin(_ day: String, inMonth: Bool = false, now: Date = Date()) -> (day: String, below: String) {
+        guard let d = date(day) else { return (day, "") }
+        let f = DateFormatter()
+        f.calendar = calendar
+        f.locale = calendar.locale
+        f.timeZone = calendar.timeZone
+        f.dateFormat = inMonth || day.prefix(7) == string(now).prefix(7) ? "EEEEEE" : "LLL"
+        return (String(Int(day.suffix(2)) ?? 0), f.string(from: d).replacingOccurrences(of: ".", with: ""))
     }
 
     /** `2026-12-14` → `14.12.2026` */

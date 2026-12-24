@@ -16,6 +16,17 @@ struct FormattingTests {
         #expect(Money.short(250_000_00) == "250.000\u{00A0}€")
     }
 
+    @Test func daysToCome() throws {
+        let now = try #require(Day.date("2026-10-20"))
+        #expect(["2026-10-20", "2026-10-21", "2026-10-26", "2026-11-03"].map { Day.due($0, now: now) } == ["heute", "morgen", "in 6 Tagen", "in 14 Tagen"])
+        #expect(Day.due("2026-11-04", now: now) == nil)
+        #expect(Day.due("2026-10-19", now: now) == nil)
+        #expect(Day.margin("2026-10-07", now: now) == ("7", "Mi"))
+        #expect(Day.margin("2026-09-28", now: now) == ("28", "Sep"))
+        #expect(Day.margin("2026-09-28", inMonth: true, now: now) == ("28", "Mo"))
+        #expect(Day.month("2026-03-14") == "März 2026")
+    }
+
     @Test func days() throws {
         let now = try #require(Day.date("2026-12-20"))
         #expect(Day.title("2026-12-20", now: now) == "Heute")

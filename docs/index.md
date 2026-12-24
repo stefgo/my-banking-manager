@@ -47,7 +47,7 @@ nichts von fremden Servern.
 <figure>
   <img src="assets/screenshots/umsaetze-light.png#only-light" alt="Die Umsätze eines Girokontos mit Konten- und Kategorienbaum in der Seitenleiste">
   <img src="assets/screenshots/umsaetze-dark.png#only-dark" alt="Die Umsätze eines Girokontos mit Konten- und Kategorienbaum in der Seitenleiste">
-  <figcaption>Die Umsätze eines Kontos, nach Tagen mit Tagessumme und Saldo. Links stehen Konten und Kategorien als Baum; ein Punkt markiert neue Umsätze.</figcaption>
+  <figcaption>Die Umsätze eines Kontos, nach Monaten, mit dem Tag am Rand und dem Saldo. Links stehen Konten und Kategorien als Baum; ein Punkt markiert neue Umsätze.</figcaption>
 </figure>
 
 <figure>

@@ -4,18 +4,18 @@ import { Copy, List, Send, Trash2, X } from "lucide-react";
 import { groupIban, routes } from "@mbm/shared";
 import { call } from "../lib/api";
 import { copyText } from "../lib/clipboard";
-import { dateTime, fmt } from "../lib/format";
+import { dateText, dateTime, fmt } from "../lib/format";
 import { INSPECTOR_QUERY, useMedia } from "../lib/media";
 import { useAccounts, useAction, useTransfers } from "../lib/queries";
 import { executionText, isRunning, kindLabel, rhythmText, STATUS_LABEL, useStartTransfer, VOP_VIEW } from "../lib/transfer";
 import { getUi, ui, useUi } from "../lib/ui";
 import { GONE, useCloseWhenGone } from "../lib/useCloseWhenGone";
 import { useShowTx } from "../lib/useShowTx";
-import { Button } from "../components/common";
+import { BigAmount, Button } from "../components/common";
 import { Ic } from "../components/icons";
 import { Tip } from "../components/Tip";
 import { Status } from "../components/Status";
-import { statusToneOf } from "../lib/transferForm";
+import { localDate, statusToneOf } from "../lib/transferForm";
 
 /** Details of a transfer of the history: a panel beside the list on wide screens, else an overlay. */
 export function TransferDrawer() {
@@ -77,10 +77,15 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                         </RDialog.Close>
                     </div>
                     <div className="d-hero">
-                        <RDialog.Title asChild>
-                            <h2>{t.payeeName}</h2>
-                        </RDialog.Title>
-                        <div className={`d-amount amt ${t.action === "delete" ? "faint" : ""}`}>{fmt(-t.amount)}</div>
+                        <div className="d-head">
+                            <div>
+                                <RDialog.Title asChild>
+                                    <h2>{t.payeeName}</h2>
+                                </RDialog.Title>
+                                <small>{[dateText(localDate(t.createdAt)), account?.name].filter(Boolean).join(" · ")}</small>
+                            </div>
+                        </div>
+                        <BigAmount cents={-t.amount} className={`d-amount ${t.action === "delete" ? "faint" : ""}`} />
                         <Status tone={statusToneOf(t)}>{STATUS_LABEL[t.status]}</Status>
                     </div>
                     <dl className="d-list">
@@ -102,15 +107,20 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                         {t.action === "change" && t.previous && t.previous.amount !== t.amount && row("Betrag vorher", fmt(-t.previous.amount))}
                         {t.action === "change" && t.previous?.recurrence && t.recurrence && rhythmText(t.previous.recurrence) !== rhythmText(t.recurrence) && row("Turnus vorher", rhythmText(t.previous.recurrence))}
                         {t.action === "change" && t.previous?.executionDate && t.previous.executionDate !== t.executionDate && row("Ausführung vorher", executionText({ ...t, executionDate: t.previous.executionDate }))}
-                        {t.bankOrderId && row("Auftragsnummer", <span className="mono">{t.bankOrderId}</span>)}
                         {row("Empfängerprüfung", vop ? `${vop.title}${t.vop?.payeeName ? ` (Bank kennt „${t.vop.payeeName}“)` : ""}` : "keine")}
-                        {t.bankMessage && row("Meldung", t.bankMessage)}
-                        {t.bankReference && row("Referenz", <span className="mono">{t.bankReference}</span>)}
-                        {row("End-to-End-ID", <span className="mono">{t.endToEndId}</span>)}
                         {row("Gestartet", `${dateTime(t.createdAt)} von ${t.createdByName}`)}
                         {t.finishedAt && row("Abgeschlossen", dateTime(t.finishedAt))}
                         {t.execution !== "standing" && t.action === "create" && row("Buchung", t.transactionId ? "angekommen" : t.status === "executed" || t.status === "unknown" ? "noch nicht abgerufen" : "keine")}
                     </dl>
+                    <section className="d-quiet" aria-labelledby="transfer-bank">
+                        <h3 id="transfer-bank">Angaben der Bank</h3>
+                        <dl className="d-list">
+                            {t.bankMessage && row("Meldung", t.bankMessage)}
+                            {t.bankReference && row("Referenz", <span className="mono">{t.bankReference}</span>)}
+                            {t.bankOrderId && row("Auftragsnummer", <span className="mono">{t.bankOrderId}</span>)}
+                            {row("End-to-End-ID", <span className="mono">{t.endToEndId}</span>)}
+                        </dl>
+                    </section>
                     <div className="d-actions">
                         {t.action !== "delete" && (
                             <Button

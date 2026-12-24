@@ -182,6 +182,7 @@ private struct StepsBar: View {
                     Capsule().fill(index <= current ? Palette.iris : Palette.muted.opacity(0.25)).frame(height: 3)
                     Text(name).font(.caption).fontWeight(index == current ? .semibold : .regular)
                         .foregroundStyle(index == current ? Palette.fg : Palette.muted)
+                        .lineLimit(1).minimumScaleFactor(0.5)
                 }
             }
         }
@@ -257,7 +258,7 @@ private struct TransferEditView: View {
             payee
             Section("Betrag") {
                 if can?.amount == false {
-                    Text(Money.format(form.cents ?? 0)).foregroundStyle(.secondary)
+                    Text(Money.format(form.cents ?? 0)).foregroundStyle(Palette.muted)
                 } else {
                     HStack {
                         TextField("0,00", text: $form.amount)
@@ -265,7 +266,7 @@ private struct TransferEditView: View {
                             .focused($focus, equals: .amount)
                             .font(.title2.monospacedDigit())
                             .accessibilityLabel("Betrag in Euro")
-                        Text("€").font(.title2).foregroundStyle(.secondary)
+                        Text("€").font(.title2).foregroundStyle(Palette.muted)
                     }
                 }
                 FieldProblem(text: problems[.amount])
@@ -273,7 +274,7 @@ private struct TransferEditView: View {
             Section {
                 if can?.remittance == false {
                     let remittance = form.remittanceText
-                    Text(remittance.isEmpty ? "ohne" : remittance).foregroundStyle(.secondary)
+                    Text(remittance.isEmpty ? "ohne" : remittance).foregroundStyle(Palette.muted)
                 } else {
                     ForEach(0..<shownLines, id: \.self) { i in
                         TextField(i == 0 ? "optional" : "Zeile \(i + 1)", text: Binding(get: { form.remittance[i] }, set: { type($0, at: i) }))
@@ -446,7 +447,7 @@ private struct PayeeRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(name)
-            Text(formatIban(iban)).font(.footnote).foregroundStyle(.secondary)
+            Text(formatIban(iban)).font(.footnote).foregroundStyle(Palette.muted)
         }
     }
 }
@@ -472,10 +473,10 @@ private struct PayeePicker: View {
                         .tint(.primary)
                     }
                     if entries.isEmpty {
-                        ContentUnavailableView("Kein Empfänger", systemImage: "person.crop.circle", description: Text("Hier stehen Empfänger früherer Überweisungen und Abbuchungen."))
+                        EmptyState("Kein Empfänger", symbol: "person.crop.circle", text: "Hier stehen Empfänger früherer Überweisungen und Abbuchungen.")
                     }
                 } else {
-                    ProgressView().frame(maxWidth: .infinity)
+                    LoadingState()
                 }
             }
             .searchable(text: $search, placement: .alwaysShown, prompt: "Name oder IBAN")
@@ -505,9 +506,9 @@ private struct TransferReviewView: View {
         PageForm {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("\(form.kindLabel) an").font(.footnote).foregroundStyle(.secondary)
+                    Text("\(form.kindLabel) an").font(.footnote).foregroundStyle(Palette.muted)
                     Text(form.payeeName).font(.title3.weight(.semibold))
-                    Text(Money.format(form.cents ?? 0)).font(.largeTitle.bold()).monospacedDigit()
+                    BigAmount(cents: form.cents ?? 0, hideable: false)
                 }
                 .padding(.vertical, 4)
             }
@@ -648,8 +649,8 @@ struct ChangesSection: View {
                     let before = hidden ? Money.hiddenText : c.before
                     let after = hidden ? Money.hiddenText : c.after
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(c.label).font(.footnote).foregroundStyle(.secondary)
-                        Text(before.isEmpty ? "–" : before).strikethrough().foregroundStyle(.secondary)
+                        Text(c.label).font(.footnote).foregroundStyle(Palette.muted)
+                        Text(before.isEmpty ? "–" : before).strikethrough().foregroundStyle(Palette.muted)
                         Text(after.isEmpty ? "–" : after).fontWeight(.semibold)
                     }
                     .accessibilityElement(children: .ignore)
@@ -679,6 +680,7 @@ private struct SendButton: View {
     let title: String
     let symbol: String
     let sending: Bool
+    var tint = Palette.act
     let action: () -> Void
 
     var body: some View {
@@ -691,7 +693,7 @@ private struct SendButton: View {
             .font(.headline)
             .padding(.vertical, 6)
         }
-        .buttonStyle(.glassProminent)
+        .mainAction(tint: tint)
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)
         .disabled(sending)
@@ -715,9 +717,9 @@ private struct OrderRemoveView: View {
         PageForm {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("\(order.kind.label) löschen").font(.footnote).foregroundStyle(.secondary)
+                    Text("\(order.kind.label) löschen").font(.footnote).foregroundStyle(Palette.muted)
                     Text(p.payeeName).font(.title3.weight(.semibold))
-                    Text(Money.format(p.amount)).font(.largeTitle.bold()).monospacedDigit()
+                    BigAmount(cents: p.amount, hideable: false)
                 }
                 .padding(.vertical, 4)
             }
@@ -735,7 +737,7 @@ private struct OrderRemoveView: View {
             }
             if source?.pinRequired == true { PinSection(pin: $pin, problem: $problem) }
             Section {
-                SendButton(title: "Bei der Bank löschen", symbol: "trash.fill", sending: sending, action: send).tint(Palette.negative)
+                SendButton(title: "Bei der Bank löschen", symbol: "trash.fill", sending: sending, tint: Palette.negative, action: send)
             } footer: {
                 Text("Die Bank führt den Auftrag danach nicht mehr aus. Rückgängig machen lässt sich das nicht; neu anlegen geht jederzeit.")
             }

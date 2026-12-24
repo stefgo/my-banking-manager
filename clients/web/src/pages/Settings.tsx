@@ -15,7 +15,7 @@ import { ui } from "../lib/ui";
 import { Amt, Empty } from "../components/common";
 import { AccountRow } from "../components/AccountRow";
 import { BankAccessCards, BankDirectoryRow, BankStatusRows } from "../components/BankAccess";
-import { SkeletonRows } from "../components/Skeleton";
+import { Loaded } from "../components/Loaded";
 import { Ic, Sym } from "../components/icons";
 import { RulesTab } from "./Rules";
 import { ActivityTab } from "./settings/ActivityTab";
@@ -208,7 +208,7 @@ function ImportsTab() {
         <ImportFormatsPanel />
         <section className="panel">
             <div className="panel-head"><h3>CSV-Importe</h3></div>
-            {importsQuery.isPending && <SkeletonRows rows={3} plain />}
+            <Loaded of={[importsQuery]} what="Importe" rows={3} plain compact />
             {importsQuery.isSuccess && imports.length === 0 && <Empty icon={FileUp} title="Noch nichts importiert" text="CSV-Dateien importierst du hier über „CSV importieren“, über das Menü eines Offline-Kontos oder die Befehlspalette (⌘K)." />}
             <div className="row-list">
                 {imports.map((i) => (
@@ -285,7 +285,7 @@ function ImportFormatsPanel() {
                     Neues Format
                 </button>
             </div>
-            {formatsQuery.isPending && <SkeletonRows rows={2} plain />}
+            <Loaded of={[formatsQuery]} what="Importformate" rows={2} plain compact />
             <div className="row-list">
                 {formats.map((f) => (
                     <div className="row-item" key={f.key}>

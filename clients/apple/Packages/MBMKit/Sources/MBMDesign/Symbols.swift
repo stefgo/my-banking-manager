@@ -17,7 +17,7 @@ package enum Symbols {
         "credit-card": ["creditcard"],
         "banknote": ["banknote"],
         "coins": ["eurosign.circle"],
-        "piggy-bank": ["dollarsign.bank.building", "building.columns"],
+        "piggy-bank": ["eurosign.bank.building", "building.columns"],
         "landmark": ["building.columns"],
         "hand-coins": ["hand.raised", "eurosign.circle"],
         "percent": ["percent"],

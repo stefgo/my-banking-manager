@@ -36,6 +36,7 @@ export const ACTIVITY_LABELS = {
     group_deleted: "Kontogruppe gelöscht",
     reconcile: "Saldo abgeglichen",
     bank_connection_created: "Bankzugang angelegt",
+    bank_connection_renamed: "Bankzugang umbenannt",
     bank_connection_deleted: "Bankzugang gelöscht",
     bank_login_set: "Anmeldung beim Bankzugang hinterlegt",
     bank_login_deleted: "Anmeldung beim Bankzugang gelöscht",

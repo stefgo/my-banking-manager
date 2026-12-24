@@ -9,7 +9,8 @@ import { useConnections } from "../../lib/bank";
 import { dateTime, plural } from "../../lib/format";
 import { useAccounts, useGroups } from "../../lib/queries";
 import { scopeName } from "../../lib/tree";
-import { useStackedHead } from "../../lib/useStackedHead";
+import { Parts } from "../../components/common";
+import { ContextHead } from "../../components/ContextHead";
 import { Ic, Sym } from "../../components/icons";
 
 export function OrderHead({ scope, accountCount, orderCount, oldestFetch, neverFetched, children }: {
@@ -27,7 +28,6 @@ export function OrderHead({ scope, accountCount, orderCount, oldestFetch, neverF
     const groups = useGroups().data ?? [];
     const accounts = useAccounts().data ?? [];
     const connections = useConnections().data;
-    const stackedHead = useStackedHead();
     const account = accounts.find((a) => a.id === singleAccount(scope));
     const group = groups.find((g) => g.id === singleGroup(scope));
     const node = account ?? group;
@@ -35,38 +35,47 @@ export function OrderHead({ scope, accountCount, orderCount, oldestFetch, neverF
 
     return (
         <section className="hero ctx">
-            <div className="ctx-top" ref={stackedHead}>
-                {node ? (
-                    <span className={`ctx-ic tone k-${node.color}`} aria-hidden="true">
-                        <Sym name={node.icon} size={22} />
-                    </span>
-                ) : (
-                    <span className="ctx-ic" aria-hidden="true">
-                        <Ic icon={Folder} size={22} />
-                    </span>
-                )}
-                <div className="ctx-title">
-                    <span className="label">{account ? "Konto" : group ? "Kontogruppe" : "Auswahl"}</span>
-                    <h1>{scopeName(scope, groups, accounts)}</h1>
-                    {account ? (
-                        <>
-                            <p className="iban-line">{account.kind === "credit_card" ? (account.cardNumber ? groupCardNumber(account.cardNumber) : "Kreditkarte") : account.iban ? groupIban(account.iban) : connection?.kind === "psd2" ? "PSD2 über Enable Banking" : "Ohne IBAN"}</p>
-                            {connection?.bankName && <p className="bank-line">{connection.bankName}</p>}
-                        </>
+            <ContextHead
+                icon={
+                    node ? (
+                        <span className={`ctx-ic tone k-${node.color}`} aria-hidden="true">
+                            <Sym name={node.icon} size={18} />
+                        </span>
                     ) : (
-                        <p className="iban-line plain">{plural(accountCount, "Konto", "Konten")}</p>
-                    )}
-                </div>
-                <div className="ctx-fig">
-                    <span className="label">Aufträge</span>
-                    <b>{orderCount}</b>
+                        <span className="ctx-ic" aria-hidden="true">
+                            <Ic icon={Folder} size={18} />
+                        </span>
+                    )
+                }
+                kind={account ? "Konto" : undefined}
+                name={scopeName(scope, groups, accounts)}
+                lines={
+                    <Parts className="ctx-lines">
+                        {account
+                            ? [
+                                  <span key="number" className="part mono">{account.kind === "credit_card" ? (account.cardNumber ? groupCardNumber(account.cardNumber) : "Kreditkarte") : account.iban ? groupIban(account.iban) : connection?.kind === "psd2" ? "PSD2 über Enable Banking" : "Ohne IBAN"}</span>,
+                                  connection?.bankName && <span key="bank" className="part">{connection.bankName}</span>,
+                              ]
+                            : [
+                                  <span key="kind" className="part">{group ? "Kontogruppe" : "Auswahl"}</span>,
+                                  <span key="count" className="part">{plural(accountCount, "Konto", "Konten")}</span>,
+                              ]}
+                    </Parts>
+                }
+                figure={
+                    <>
+                        <span className="label keep">Aufträge</span>
+                        <b className="big-amt">{orderCount}</b>
+                    </>
+                }
+                notes={
                     <small>
                         {oldestFetch ? `zuletzt abgerufen ${dateTime(oldestFetch)}` : "noch nicht abgerufen"}
                         {oldestFetch && neverFetched > 0 ? ` · ${plural(neverFetched, "Konto", "Konten")} offen` : ""}
                     </small>
-                </div>
-            </div>
-            <div className="ctx-actions">{children}</div>
+                }
+                actions={children}
+            />
         </section>
     );
 }

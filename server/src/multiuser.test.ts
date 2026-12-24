@@ -74,6 +74,20 @@ async function setUpAccess(api: Api, url: string): Promise<{ connectionId: numbe
     return { connectionId: id, giro: giro.id };
 }
 
+/**
+ * Both simulated banks report the same IBAN, which MBM takes over once only. Hides the account while
+ * `fn` runs: two accesses with the same account, as earlier versions allowed.
+ */
+async function despiteSameIban<T>(accountId: number, fn: () => Promise<T>): Promise<T> {
+    const setIban = t!.vault.database.prepare("UPDATE accounts SET iban = ? WHERE id = ?");
+    setIban.run(null, accountId);
+    try {
+        return await fn();
+    } finally {
+        setIban.run(SIM_GIRO_IBAN, accountId);
+    }
+}
+
 async function waitFor(api: Api, pred: (runs: Run[]) => boolean): Promise<Run[]> {
     for (let i = 0; i < 500; i++) {
         const { body } = await api<Run[]>("GET", "/api/sync");
@@ -128,7 +142,7 @@ describe("several users with the embedded connector", () => {
     it("keep their approvals apart: nobody hands in or cancels the TAN of another", async () => {
         const { anna, ben } = await start({ [URL_A]: { sca: "none", jobSca: "tan" }, [URL_B]: { sca: "none", jobSca: "tan" } });
         const a = await setUpAccess(anna, URL_A);
-        const b = await setUpAccess(ben, URL_B);
+        const b = await despiteSameIban(a.giro, () => setUpAccess(ben, URL_B));
 
         const [startedA, startedB] = await Promise.all([anna<Run[]>("POST", "/api/sync", { connectionId: a.connectionId }), ben<Run[]>("POST", "/api/sync", { connectionId: b.connectionId })]);
         const idA = startedA.body[0]!.id;
@@ -152,7 +166,7 @@ describe("several users with the embedded connector", () => {
     it("keep a failure inside the connector to the request it belongs to", async () => {
         const { anna, ben, targets } = await start({ [URL_A]: { sca: "none" }, [URL_B]: { sca: "none" } });
         const a = await setUpAccess(anna, URL_A);
-        const b = await setUpAccess(ben, URL_B);
+        const b = await despiteSameIban(a.giro, () => setUpAccess(ben, URL_B));
         // From now on every request to Ben's bank fails inside the connector
         targets.set(URL_B, "broken");
 

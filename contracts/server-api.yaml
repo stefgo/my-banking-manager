@@ -14007,7 +14007,7 @@ paths:
                 $ref: "#/components/schemas/ApiError"
     post:
       operationId: createConnection
-      summary: Add a bank access (checks the FinTS address); an existing one for the same bank is returned
+      summary: Add a bank access (checks the FinTS address); an existing one for the same bank is returned, unless `additional` asks for a further one
       tags:
         - Banks
       security:
@@ -14125,6 +14125,9 @@ paths:
                     - pink
                     - magenta
                     - neutral
+                additional:
+                  default: false
+                  type: boolean
               required:
                 - blz
                 - fintsUrl
@@ -14813,6 +14816,719 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
   /api/bank-connections/{id}:
+    patch:
+      operationId: renameConnection
+      summary: Rename a bank access
+      tags:
+        - Banks
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+              required:
+                - name
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      id:
+                        type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      name:
+                        type: string
+                      bankName:
+                        type: string
+                      icon:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - wallet
+                              - wallet-cards
+                              - credit-card
+                              - banknote
+                              - coins
+                              - piggy-bank
+                              - landmark
+                              - hand-coins
+                              - percent
+                              - receipt
+                              - briefcase
+                              - euro
+                              - chart-line
+                              - arrow-left-right
+                              - undo-2
+                              - house
+                              - key-round
+                              - zap
+                              - flame
+                              - droplets
+                              - sofa
+                              - lamp
+                              - wrench
+                              - shield-check
+                              - wifi
+                              - smartphone
+                              - tv
+                              - shopping-cart
+                              - shopping-basket
+                              - croissant
+                              - utensils
+                              - coffee
+                              - pizza
+                              - wine
+                              - apple
+                              - car
+                              - car-front
+                              - fuel
+                              - train-front
+                              - bus
+                              - bike
+                              - plane
+                              - square-parking
+                              - ticket
+                              - circle-play
+                              - music
+                              - tree-palm
+                              - gift
+                              - dumbbell
+                              - book-open
+                              - gamepad-2
+                              - camera
+                              - party-popper
+                              - shopping-bag
+                              - package
+                              - shirt
+                              - pill-bottle
+                              - scissors
+                              - calendar-clock
+                              - store
+                              - heart-pulse
+                              - stethoscope
+                              - pill
+                              - users
+                              - user
+                              - baby
+                              - dog
+                              - cat
+                              - graduation-cap
+                              - folder
+                              - layers
+                              - tag
+                              - star
+                              - heart
+                          - type: string
+                      color:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - violet
+                              - indigo
+                              - blue
+                              - sky
+                              - teal
+                              - green
+                              - lime
+                              - amber
+                              - orange
+                              - red
+                              - pink
+                              - magenta
+                              - neutral
+                          - type: string
+                      otherLogins:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            userName:
+                              type: string
+                            status:
+                              anyOf:
+                                - type: string
+                                  enum:
+                                    - setup
+                                    - ready
+                                    - credentials_lost
+                                    - pin_wrong
+                                    - error
+                                    - consent_needed
+                                - type: string
+                          required:
+                            - userName
+                            - status
+                      accountCount:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      kind:
+                        type: string
+                        const: fints
+                      fints:
+                        type: object
+                        properties:
+                          blz:
+                            type: string
+                          fintsUrl:
+                            type: string
+                          bic:
+                            type:
+                              - string
+                              - "null"
+                        required:
+                          - blz
+                          - fintsUrl
+                          - bic
+                      myLogin:
+                        type:
+                          - object
+                          - "null"
+                        properties:
+                          id:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          loginHint:
+                            type: string
+                          status:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - setup
+                                  - ready
+                                  - credentials_lost
+                                  - pin_wrong
+                                  - error
+                                  - consent_needed
+                              - type: string
+                          lastSyncAt:
+                            type:
+                              - string
+                              - "null"
+                            description: ISO 8601 date and time
+                          lastError:
+                            type:
+                              - string
+                              - "null"
+                          inFetchAll:
+                            type: boolean
+                            description: Whether a fetch without a target ("Alle abrufen") takes the login along
+                          kind:
+                            type: string
+                            const: fints
+                          fints:
+                            type: object
+                            properties:
+                              tanMethod:
+                                type:
+                                  - object
+                                  - "null"
+                                properties:
+                                  id:
+                                    type: string
+                                  name:
+                                    type: string
+                                required:
+                                  - id
+                                  - name
+                              tanMedium:
+                                type:
+                                  - string
+                                  - "null"
+                              savePin:
+                                type: boolean
+                            required:
+                              - tanMethod
+                              - tanMedium
+                              - savePin
+                        required:
+                          - id
+                          - loginHint
+                          - status
+                          - lastSyncAt
+                          - lastError
+                          - inFetchAll
+                          - kind
+                          - fints
+                        description: The signed-in user's login; null if they have none yet
+                    required:
+                      - id
+                      - name
+                      - bankName
+                      - icon
+                      - color
+                      - otherLogins
+                      - accountCount
+                      - kind
+                      - fints
+                      - myLogin
+                  - type: object
+                    properties:
+                      id:
+                        type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      name:
+                        type: string
+                      bankName:
+                        type: string
+                      icon:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - wallet
+                              - wallet-cards
+                              - credit-card
+                              - banknote
+                              - coins
+                              - piggy-bank
+                              - landmark
+                              - hand-coins
+                              - percent
+                              - receipt
+                              - briefcase
+                              - euro
+                              - chart-line
+                              - arrow-left-right
+                              - undo-2
+                              - house
+                              - key-round
+                              - zap
+                              - flame
+                              - droplets
+                              - sofa
+                              - lamp
+                              - wrench
+                              - shield-check
+                              - wifi
+                              - smartphone
+                              - tv
+                              - shopping-cart
+                              - shopping-basket
+                              - croissant
+                              - utensils
+                              - coffee
+                              - pizza
+                              - wine
+                              - apple
+                              - car
+                              - car-front
+                              - fuel
+                              - train-front
+                              - bus
+                              - bike
+                              - plane
+                              - square-parking
+                              - ticket
+                              - circle-play
+                              - music
+                              - tree-palm
+                              - gift
+                              - dumbbell
+                              - book-open
+                              - gamepad-2
+                              - camera
+                              - party-popper
+                              - shopping-bag
+                              - package
+                              - shirt
+                              - pill-bottle
+                              - scissors
+                              - calendar-clock
+                              - store
+                              - heart-pulse
+                              - stethoscope
+                              - pill
+                              - users
+                              - user
+                              - baby
+                              - dog
+                              - cat
+                              - graduation-cap
+                              - folder
+                              - layers
+                              - tag
+                              - star
+                              - heart
+                          - type: string
+                      color:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - violet
+                              - indigo
+                              - blue
+                              - sky
+                              - teal
+                              - green
+                              - lime
+                              - amber
+                              - orange
+                              - red
+                              - pink
+                              - magenta
+                              - neutral
+                          - type: string
+                      otherLogins:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            userName:
+                              type: string
+                            status:
+                              anyOf:
+                                - type: string
+                                  enum:
+                                    - setup
+                                    - ready
+                                    - credentials_lost
+                                    - pin_wrong
+                                    - error
+                                    - consent_needed
+                                - type: string
+                          required:
+                            - userName
+                            - status
+                      accountCount:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      kind:
+                        type: string
+                        const: psd2
+                      psd2:
+                        type: object
+                        properties:
+                          aspsp:
+                            type: string
+                            minLength: 1
+                            maxLength: 100
+                          country:
+                            type: string
+                            pattern: ^[A-Z]{2}$
+                        required:
+                          - aspsp
+                          - country
+                        description: The bank as Enable Banking names it
+                      myLogin:
+                        type:
+                          - object
+                          - "null"
+                        properties:
+                          id:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          loginHint:
+                            type: string
+                          status:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - setup
+                                  - ready
+                                  - credentials_lost
+                                  - pin_wrong
+                                  - error
+                                  - consent_needed
+                              - type: string
+                          lastSyncAt:
+                            type:
+                              - string
+                              - "null"
+                            description: ISO 8601 date and time
+                          lastError:
+                            type:
+                              - string
+                              - "null"
+                          inFetchAll:
+                            type: boolean
+                            description: Whether a fetch without a target ("Alle abrufen") takes the login along
+                          kind:
+                            type: string
+                            const: psd2
+                          psd2:
+                            type: object
+                            properties:
+                              consentUntil:
+                                type:
+                                  - string
+                                  - "null"
+                                description: When the last approval at the bank ends; null before the first approval
+                              accountConsents:
+                                type: array
+                                items:
+                                  type: object
+                                  properties:
+                                    accountId:
+                                      type: integer
+                                      exclusiveMinimum: 0
+                                      maximum: 9007199254740991
+                                    until:
+                                      type: string
+                                      description: ISO 8601 date and time
+                                  required:
+                                    - accountId
+                                    - until
+                                description: Per account taken over, when the approval that reaches it ends (one access may hold several approvals)
+                            required:
+                              - consentUntil
+                              - accountConsents
+                        required:
+                          - id
+                          - loginHint
+                          - status
+                          - lastSyncAt
+                          - lastError
+                          - inFetchAll
+                          - kind
+                          - psd2
+                        description: The signed-in user's login; null if they have none yet
+                    required:
+                      - id
+                      - name
+                      - bankName
+                      - icon
+                      - color
+                      - otherLogins
+                      - accountCount
+                      - kind
+                      - psd2
+                      - myLogin
+                  - type: object
+                    properties:
+                      id:
+                        type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      name:
+                        type: string
+                      bankName:
+                        type: string
+                      icon:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - wallet
+                              - wallet-cards
+                              - credit-card
+                              - banknote
+                              - coins
+                              - piggy-bank
+                              - landmark
+                              - hand-coins
+                              - percent
+                              - receipt
+                              - briefcase
+                              - euro
+                              - chart-line
+                              - arrow-left-right
+                              - undo-2
+                              - house
+                              - key-round
+                              - zap
+                              - flame
+                              - droplets
+                              - sofa
+                              - lamp
+                              - wrench
+                              - shield-check
+                              - wifi
+                              - smartphone
+                              - tv
+                              - shopping-cart
+                              - shopping-basket
+                              - croissant
+                              - utensils
+                              - coffee
+                              - pizza
+                              - wine
+                              - apple
+                              - car
+                              - car-front
+                              - fuel
+                              - train-front
+                              - bus
+                              - bike
+                              - plane
+                              - square-parking
+                              - ticket
+                              - circle-play
+                              - music
+                              - tree-palm
+                              - gift
+                              - dumbbell
+                              - book-open
+                              - gamepad-2
+                              - camera
+                              - party-popper
+                              - shopping-bag
+                              - package
+                              - shirt
+                              - pill-bottle
+                              - scissors
+                              - calendar-clock
+                              - store
+                              - heart-pulse
+                              - stethoscope
+                              - pill
+                              - users
+                              - user
+                              - baby
+                              - dog
+                              - cat
+                              - graduation-cap
+                              - folder
+                              - layers
+                              - tag
+                              - star
+                              - heart
+                          - type: string
+                      color:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - violet
+                              - indigo
+                              - blue
+                              - sky
+                              - teal
+                              - green
+                              - lime
+                              - amber
+                              - orange
+                              - red
+                              - pink
+                              - magenta
+                              - neutral
+                          - type: string
+                      otherLogins:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            userName:
+                              type: string
+                            status:
+                              anyOf:
+                                - type: string
+                                  enum:
+                                    - setup
+                                    - ready
+                                    - credentials_lost
+                                    - pin_wrong
+                                    - error
+                                    - consent_needed
+                                - type: string
+                          required:
+                            - userName
+                            - status
+                      accountCount:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      kind:
+                        type: string
+                        const: web
+                      web:
+                        type: object
+                        properties:
+                          site:
+                            description: The online banking the access reads
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - vwbank
+                              - type: string
+                        required:
+                          - site
+                      myLogin:
+                        type:
+                          - object
+                          - "null"
+                        properties:
+                          id:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          loginHint:
+                            type: string
+                          status:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - setup
+                                  - ready
+                                  - credentials_lost
+                                  - pin_wrong
+                                  - error
+                                  - consent_needed
+                              - type: string
+                          lastSyncAt:
+                            type:
+                              - string
+                              - "null"
+                            description: ISO 8601 date and time
+                          lastError:
+                            type:
+                              - string
+                              - "null"
+                          inFetchAll:
+                            type: boolean
+                            description: Whether a fetch without a target ("Alle abrufen") takes the login along
+                          kind:
+                            type: string
+                            const: web
+                        required:
+                          - id
+                          - loginHint
+                          - status
+                          - lastSyncAt
+                          - lastError
+                          - inFetchAll
+                          - kind
+                        description: The signed-in user's login; null if they have none yet
+                    required:
+                      - id
+                      - name
+                      - bankName
+                      - icon
+                      - color
+                      - otherLogins
+                      - accountCount
+                      - kind
+                      - web
+                      - myLogin
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
     delete:
       operationId: deleteConnection
       summary: Remove a bank access with all logins; its accounts are kept as offline accounts or deleted. Confirmed with the signed-in user's password or a passkey
@@ -16288,6 +17004,10 @@ paths:
                           type: boolean
                         ignored:
                           type: boolean
+                        heldBy:
+                          type:
+                            - string
+                            - "null"
                       required:
                         - externalId
                         - name
@@ -16301,6 +17021,7 @@ paths:
                         - accountId
                         - linked
                         - ignored
+                        - heldBy
                   fetchedAt:
                     type: string
                 required:
@@ -16628,6 +17349,10 @@ paths:
                                   type: boolean
                                 ignored:
                                   type: boolean
+                                heldBy:
+                                  type:
+                                    - string
+                                    - "null"
                               required:
                                 - externalId
                                 - name
@@ -16641,6 +17366,7 @@ paths:
                                 - accountId
                                 - linked
                                 - ignored
+                                - heldBy
                           fetchedAt:
                             type: string
                         required:

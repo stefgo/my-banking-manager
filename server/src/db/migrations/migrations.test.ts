@@ -49,6 +49,7 @@ import { categoryFlow } from "./0051-category-flow.js";
 import { webConnections } from "./0052-web-connections.js";
 import { activityRefs } from "./0054-activity-refs.js";
 import { settingsIos } from "./0057-settings-ios.js";
+import { severalFints } from "./0058-several-fints.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -2437,5 +2438,30 @@ describe("0057-settings-ios", () => {
     it("lets the settings go with their user", () => {
         db.exec("DELETE FROM users WHERE id = 1");
         expect(db.prepare("SELECT user_id AS user FROM user_settings").all()).toEqual([{ user: 2 }]);
+    });
+});
+
+describe("0058-several-fints", () => {
+    let db: Database.Database;
+
+    beforeEach(() => {
+        db = before(severalFints);
+        db.exec(`
+            INSERT INTO bank_connections (id, name, connector, bank_name, icon, color, created_at) VALUES
+                (1, 'Privat', 'fints', 'Beispielbank', 'landmark', 'red', '${T0}'),
+                (2, 'Zweite', 'fints', 'Beispielbank', 'landmark', 'red', '${T0}');
+            INSERT INTO fints_connections (connection_id, blz, fints_url, bic) VALUES (1, '12030000', 'https://fints.example.invalid/', 'BYLADEM1001');
+        `);
+        applyMigration(db, severalFints);
+    });
+    afterEach(() => db.close());
+
+    it("keeps the accesses and takes a second one to the same bank", () => {
+        expect(db.prepare("SELECT * FROM fints_connections").all()).toEqual([{ connection_id: 1, blz: "12030000", fints_url: "https://fints.example.invalid/", bic: "BYLADEM1001" }]);
+        db.exec("INSERT INTO fints_connections (connection_id, blz, fints_url) VALUES (2, '12030000', 'https://fints.example.invalid/')");
+        expect(() => db.exec("UPDATE fints_connections SET blz = '' WHERE connection_id = 2")).toThrow(/CHECK/);
+        db.exec("DELETE FROM bank_connections WHERE id = 1");
+        expect(db.prepare("SELECT connection_id AS id FROM fints_connections").all()).toEqual([{ id: 2 }]);
+        expect(db.pragma("foreign_key_check")).toEqual([]);
     });
 });

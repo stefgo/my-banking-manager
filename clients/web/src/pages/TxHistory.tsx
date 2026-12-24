@@ -4,6 +4,7 @@ import { activityLabel } from "@mbm/shared";
 import { dateTime, plural } from "../lib/format";
 import { useTxActivity } from "../lib/queries";
 import { ActivityChanges } from "../components/Activity";
+import { LoadFailed } from "../components/Loaded";
 import { SkeletonRows } from "../components/Skeleton";
 import { Ic } from "../components/icons";
 
@@ -22,7 +23,7 @@ export function TxHistory({ id }: { id: number }) {
                 Protokoll
             </button>
             {open && q.isPending && <SkeletonRows rows={3} plain />}
-            {open && q.isError && <p className="muted small">Das Protokoll ließ sich nicht laden.</p>}
+            {open && q.isError && !q.data && <LoadFailed what="Protokoll" of={[q]} compact />}
             {open && q.isSuccess && !entries.length && <p className="muted small">Keine Einträge im Protokoll. Abrufe und Importe stehen dort ohne einzelne Umsätze.</p>}
             {open &&
                 entries.map((e) => {

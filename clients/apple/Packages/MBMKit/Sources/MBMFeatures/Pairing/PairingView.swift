@@ -51,7 +51,7 @@ struct PairingView: View {
         Group {
             StateView(
                 symbol: "qrcode.viewfinder",
-                title: "iPhone mit MBM koppeln",
+                title: "\(ThisDevice.name) mit MBM koppeln",
                 text: "Im Web-Client unter Einstellungen → Profil → App koppeln einen QR-Code erzeugen und hier scannen."
             ) {
                 Button {
@@ -60,13 +60,13 @@ struct PairingView: View {
                     Label("QR-Code scannen", systemImage: "camera.viewfinder")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.glassProminent)
+                .mainAction()
                 .controlSize(.large)
                 .disabled(!canScan || busy)
                 if !canScan {
                     Text("Auf diesem Gerät gibt es keinen Scanner. Gib Adresse und Code von Hand ein.")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.muted)
                 }
             }
             VStack(spacing: 12) {
@@ -81,7 +81,7 @@ struct PairingView: View {
         StateView(
             symbol: "server.rack",
             title: "Mit diesem Server koppeln?",
-            text: "Der QR-Code nennt diese Adresse. Das iPhone muss sie erreichen können, ohne VPN also nur eine öffentliche."
+            text: "Der QR-Code nennt diese Adresse. Das \(ThisDevice.name) muss sie erreichen können, ohne VPN also nur eine öffentliche."
         ) {
             Text(link.server.absoluteString)
                 .font(.body.monospaced())
@@ -92,7 +92,7 @@ struct PairingView: View {
             } label: {
                 Text("Koppeln").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.glassProminent)
+            .mainAction()
             .controlSize(.large)
             .disabled(busy)
             VStack(spacing: 12) {
@@ -127,7 +127,7 @@ struct PairingView: View {
         do {
             try await session.pair(link)
         } catch APIError.unreachable(let reason) {
-            error = "\(link.server.absoluteString) ist von diesem iPhone aus nicht erreichbar. \(reason)\n\nStimmt die Adresse nicht, wähle „Adresse ändern“."
+            error = "\(link.server.absoluteString) ist von diesem \(ThisDevice.name) aus nicht erreichbar. \(reason)\n\nStimmt die Adresse nicht, wähle „Adresse ändern“."
         } catch {
             self.error = error.localizedDescription
         }
@@ -169,17 +169,14 @@ struct ManualPairingView: View {
             } header: {
                 Text("Kopplungscode")
             } footer: {
-                Text("Der Code steht im Web-Client unter dem QR-Code. Er gilt fünf Minuten und für ein Gerät. Den Zugang, den die App dafür bekommt, bewahrt sie im Schlüsselbund dieses iPhones auf, geschützt mit Face ID.")
+                Text("Der Code steht im Web-Client unter dem QR-Code. Er gilt fünf Minuten und für ein Gerät. Den Zugang, den die App dafür bekommt, bewahrt sie im Schlüsselbund dieses \(ThisDevice.name)s auf, geschützt mit \(Biometry.name).")
             }
             Section {
-                Button {
-                    start()
-                } label: {
-                    if busy { ProgressView() } else { Text("Koppeln") }
-                }
-                .disabled(busy || server.isEmpty || code.isEmpty)
+                MainActionRow(title: busy ? "Kopple …" : "Koppeln", symbol: "link", action: start)
+                    .disabled(busy || server.isEmpty || code.isEmpty)
             }
         }
+        .narrowForm()
         .navigationTitle("Von Hand koppeln")
         .errorAlert($error)
         .asksBeforeUnencrypted($unencrypted)
@@ -243,26 +240,23 @@ struct SignInView: View {
                         .textContentType(.oneTimeCode)
                 }
                 if session.biometryAvailable {
-                    Toggle("Mit Face ID entsperren", isOn: $remember)
+                    Toggle("Mit \(Biometry.name) entsperren", isOn: $remember)
                 }
             } header: {
                 Text("Anmeldung")
             } footer: {
                 if remember {
-                    Text("Das Passwort bleibt nur auf diesem iPhone, im Schlüsselbund, und nur Face ID gibt es frei. Damit öffnet die App auch eine gesperrte Sitzung und einen gesperrten Server.")
+                    Text("Das Passwort bleibt nur auf diesem \(ThisDevice.name), im Schlüsselbund, und nur \(Biometry.name) gibt es frei. Damit öffnet die App auch eine gesperrte Sitzung und einen gesperrten Server.")
                 }
             }
             Section {
-                Button {
-                    start()
-                } label: {
-                    if busy { ProgressView() } else { Text("Anmelden") }
-                }
-                .disabled(busy || server.isEmpty || name.isEmpty || password.isEmpty || (needsCode && code.count < 6))
+                MainActionRow(title: busy ? "Wird geprüft …" : "Anmelden", symbol: "arrow.right.circle", action: start)
+                    .disabled(busy || server.isEmpty || name.isEmpty || password.isEmpty || (needsCode && code.count < 6))
             } footer: {
-                Text("Danach steht dieses iPhone im Web-Client unter „Meine Geräte“. Dort kannst du es abmelden.")
+                Text("Danach steht dieses \(ThisDevice.name) im Web-Client unter „Meine Geräte“. Dort kannst du es abmelden.")
             }
         }
+        .narrowForm()
         .navigationTitle("Anmelden")
         .errorAlert($error)
         .asksBeforeUnencrypted($unencrypted)

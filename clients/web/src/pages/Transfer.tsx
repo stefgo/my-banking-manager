@@ -10,7 +10,7 @@ import type { TransferAccount } from "../lib/transferForm";
 import { ui, useUi, type TransferDraft } from "../lib/ui";
 import { Button, Empty, NoBankAccess } from "../components/common";
 import { Ic } from "../components/icons";
-import { SkeletonRows } from "../components/Skeleton";
+import { Loaded } from "../components/Loaded";
 import { Composer, DeleteReview } from "./transfer/Composer";
 import { History } from "./transfer/History";
 import { RunView } from "./transfer/RunView";
@@ -55,9 +55,9 @@ export function TransferPage() {
                     )}
                 </div>
                 <div className="split-main">
-                    {!history.data || accounts.isLoading || connections.isPending ? (
+                    {!history.data || !accounts.data || !connections.data ? (
                         <section className="panel list-panel" aria-label="Verlauf">
-                            <SkeletonRows rows={5} />
+                            <Loaded of={[history, accounts, connections]} what="Überweisungen" rows={5} />
                         </section>
                     ) : transfers.length === 0 ? (
                         <section className="panel list-panel" aria-label="Verlauf">

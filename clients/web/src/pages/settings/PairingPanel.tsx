@@ -119,7 +119,7 @@ function PairingForm({ onStarted }: { onStarted: (code: string, name: string, se
                 <input className="inp inp-sm" placeholder="z. B. iPhone" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} {...fieldProps("dev-name", errors["dev-name"])} />
             </Field>
             <CodeInput id="dev-code" label="Dein Code aus der Authenticator-App" value={code} onChange={setCode} error={errors["dev-code"]} autoFocus={false} />
-            <span className="row-actions justify-self-start">
+            <span className="row-actions leading justify-self-start">
                 <Button className="btn-sm" type="submit" busy={action.pending}>QR-Code erzeugen</Button>
                 <PasskeyConfirmButton
                     busy={action.pending}

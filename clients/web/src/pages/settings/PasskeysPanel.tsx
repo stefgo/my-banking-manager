@@ -13,7 +13,7 @@ import { invalidate, useAction, useConnection, usePasskeys } from "../../lib/que
 import { ui } from "../../lib/ui";
 import { Button, Modal, ModalFooter } from "../../components/common";
 import { CodeInput, Field } from "../../components/form";
-import { SkeletonRows } from "../../components/Skeleton";
+import { Loaded } from "../../components/Loaded";
 import { Ic } from "../../components/icons";
 
 export function PasskeysPanel() {
@@ -40,7 +40,7 @@ export function PasskeysPanel() {
                 <h3>Passkeys</h3>
                 <span className="muted small">Ein Fingertipp statt Passwort und Code</span>
             </div>
-            {passkeys.isPending && <SkeletonRows rows={1} plain />}
+            <Loaded of={[passkeys]} what="Passkeys" rows={1} plain compact />
             {list.length > 0 && (
                 <div className="row-list">
                     {list.map((p) => (

@@ -8,6 +8,8 @@ struct TransactionDetailView: View {
     let id: Int
     @State private var tx: Transaction?
     @State private var error: String?
+    /** Why the booking did not come at all. */
+    @State private var failure: String?
     @State private var pickCategory = false
     /** Only the first opening marks as read; „Als neu markieren“ must stay. */
     @State private var markedOnOpen = false
@@ -16,13 +18,23 @@ struct TransactionDetailView: View {
         PageList {
             if let tx {
                 Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        AmountText(cents: tx.amount, signed: true)
-                            .font(.largeTitle.bold())
-                        Text(tx.shownParty.isEmpty ? tx.bookingText : tx.shownParty).font(.title3)
-                        if tx.isPending {
-                            Label("Vorgemerkt", systemImage: "clock").font(.footnote).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 12) {
+                        let category = session.data.category(tx.categoryId)
+                        HStack(alignment: .top, spacing: 12) {
+                            SymbolTile(icon: category?.icon ?? "tag", color: category == nil ? "neutral" : session.data.colorKey(ofCategory: tx.categoryId), size: 44)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(tx.shownParty.isEmpty ? tx.bookingText : tx.shownParty)
+                                    .font(.title3.weight(.semibold))
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Parts {
+                                    if tx.isPending { Text("Vorgemerkt").part() }
+                                    Text(Day.short(tx.bookingDate)).part()
+                                    if let account = session.data.account(tx.accountId) { Text(account.name).part() }
+                                }
+                            }
                         }
+                        .accessibilityElement(children: .combine)
+                        BigAmount(cents: tx.amount, signed: true)
                     }
                     .padding(.vertical, 4)
                 }
@@ -40,27 +52,21 @@ struct TransactionDetailView: View {
                                 Text(category.name)
                                     .foregroundStyle(Palette.color(session.data.colorKey(ofCategory: category.id)))
                             } else {
-                                Text("Ohne Kategorie").foregroundStyle(.secondary)
+                                Text("Ohne Kategorie").foregroundStyle(Palette.muted)
                             }
                         }
                     }
                     .tint(.primary)
-                    if let account = session.data.account(tx.accountId) {
-                        LabeledContent("Konto", value: account.name)
-                    }
-                    LabeledContent("Buchungstag", value: Day.short(tx.bookingDate))
-                    if let value = tx.valueDate, value != tx.bookingDate {
-                        LabeledContent("Wertstellung", value: Day.short(value))
+                    if !tx.shownPurpose.isEmpty {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Verwendungszweck").font(.subheadline).foregroundStyle(Palette.muted)
+                            Text(tx.shownPurpose).textSelection(.enabled)
+                        }
                     }
                     if let original = tx.original {
                         LabeledContent("Laut Bank") {
                             Text("\(Money.format(original.amount)) am \(Day.short(original.bookingDate))")
                         }
-                    }
-                }
-                if !tx.shownPurpose.isEmpty {
-                    Section("Verwendungszweck") {
-                        Text(tx.shownPurpose).textSelection(.enabled)
                     }
                 }
                 Section("Gegenseite") {
@@ -83,8 +89,13 @@ struct TransactionDetailView: View {
                         Task { await mark(unread: !tx.unread) }
                     }
                 }
+            } else if let failure {
+                FailedState(title: "Umsatz nicht geladen", message: failure) {
+                    self.failure = nil
+                    await load()
+                }
             } else {
-                ProgressView().frame(maxWidth: .infinity)
+                LoadingState()
             }
         }
         // The grouped list leaves a tall gap above the first section; pull the amount card up
@@ -109,11 +120,12 @@ struct TransactionDetailView: View {
             ("Mandatsreferenz", tx.mandateId),
             ("Gläubiger-ID", tx.creditorId),
             ("Rückgabegrund", tx.returnReason),
+            ("Wertstellung", tx.valueDate.flatMap { $0 == tx.bookingDate ? nil : Day.short($0) } ?? ""),
         ].filter { !$0.1.isEmpty }
     }
 
     private func load() async {
-        error = await session.perform { service in
+        let message = await session.perform { service in
             let loaded = try await service.transaction(id: id)
             tx = loaded
             if loaded.unread && !markedOnOpen {
@@ -123,6 +135,7 @@ struct TransactionDetailView: View {
             }
             markedOnOpen = true
         }
+        if tx == nil { failure = message } else { error = message }
     }
 
     private func mark(unread: Bool) async {

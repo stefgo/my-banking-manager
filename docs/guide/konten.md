@@ -43,7 +43,7 @@ für dieses Konto und bei „Weitere Konten bei der Bank“ für die **Kontenlis
 („Kontenliste abrufen“). Die übrigen Aktionen liegen im Menü „…“ im Kopf der Karte, bei FinTS **PIN
 ändern** und **Neu einrichten …**, bei PSD2 die [Freigaben](#freigabe-erneuern) und die Zugangsdaten,
 bei der VW Bank **Zugangsdaten ändern …**,
-dazu **Eigene Anmeldung entfernen** und **Bankzugang entfernen**. Jedes Konto hat sein eigenes Menü
+dazu **Eigene Anmeldung entfernen**, **Bankzugang umbenennen …** und **Bankzugang entfernen**. Jedes Konto hat sein eigenes Menü
 „…“.
 
 **Bankzugang entfernen** löscht die Anmeldungen aller Benutzer bei dieser Bank; die Konten bleiben als
@@ -62,11 +62,39 @@ erneuern“.
 
 *Einstellungen → Konten: Status der Kontoabfrage, der Bankzugang mit den Anmeldungen der Benutzer und seinen Konten, darunter die Offline-Konten.*
 
+### Mehrere Zugänge bei derselben Bank
+
+Hast du bei einer Bank mehrere Anmeldungen, etwa privat und geschäftlich, legst du für jede einen
+eigenen Bankzugang an: Wähl unter „Konto hinzufügen → Bank (FinTS)“ dieselbe Bank noch einmal und gib dem
+Zugang einen Namen, an dem du ihn erkennst. Jeder Zugang hat eigene Zugangsdaten, ein eigenes TAN-Verfahren
+und eigene Konten. Mit einem Anmeldenamen, den du bei dieser Bank schon nutzt, geht das nicht.
+
+![Bank hinzufügen: weiterer Zugang mit eigenem Namen bei einer Bank, die es schon gibt](../assets/screenshots/bank-weiterer-zugang-dark.png)
+
+*Die Bank gibt es schon: MBM legt einen weiteren Zugang an, der bisherige bleibt unverändert.*
+
+Über PSD2 und bei der VW Bank gibt es einen Zugang je Bank.
+
+### Ein Konto, ein Bankzugang
+
+Ein Konto läuft immer über genau einen Bankzugang, sonst zählten Saldo und Umsätze doppelt. Erreichst
+du es auch über einen anderen, etwa ein Gemeinschaftskonto über deine zweite Anmeldung oder ein Girokonto
+über FinTS und PSD2, steht es dort als „Schon in MBM“ und lässt sich nicht noch einmal übernehmen. Abruf und
+Überweisungen gehen über den Zugang, der es hat. Übernimm es also dort, wo du auch überweisen darfst.
+
+MBM erkennt das Konto an der **IBAN**, gleich über welchen Weg. Meldet die Bank keine, etwa bei
+Kreditkarten, vergleicht MBM nur FinTS-Zugänge mit derselben Bankleitzahl. Sonst entscheidest du selbst: Eine
+Karte, die du über FinTS und über PSD2 erreichst, übernimmst du nur einmal. Offline-Konten zählen dabei nicht.
+
 ### Mehrere Benutzer an einer Bank
 
 Bank, BLZ und FinTS-Adresse gehören allen Benutzern. **Anmeldename und PIN hinterlegt jeder
 Benutzer selbst**; sie sind mit einem Schlüssel verschlüsselt, den nur seine eigene Anmeldung an
 MBM öffnet. Wer gemeinsame Konten hat, sieht sie einmal, egal wer sie abgerufen hat.
+
+Willst du ein gemeinsames Konto selbst abrufen, füg deine Anmeldung zum vorhandenen Bankzugang hinzu: unter
+**Einstellungen → Konten** mit **Anmeldung hinzufügen**, oder beim Hinzufügen der Bank mit **„…“ mitnutzen**.
+Über einen eigenen, weiteren Zugang geht es nicht, denn dort ist das Konto schon vergeben.
 
 ## Bank über PSD2
 

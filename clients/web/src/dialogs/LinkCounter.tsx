@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { Link2 } from "lucide-react";
 import { routes, type Transaction } from "@mbm/shared";
-import { call, errorText } from "../lib/api";
+import { call } from "../lib/api";
 import { COUNTER_DAYS, useLocalSetting, writeLocalSetting, type CounterDays } from "../lib/localSettings";
 import { useAccounts, useAction, useCounterCandidates, useTxById, useTxLookup } from "../lib/queries";
 import { dateText, fmtSigned, shownParty, shownPurpose } from "../lib/format";
 import { ui } from "../lib/ui";
 import { GONE, useCloseDialogWhenGone } from "../lib/useCloseWhenGone";
-import { Button, Hint, Modal, ModalFooter } from "../components/common";
+import { Button, Modal, ModalFooter } from "../components/common";
+import { LoadFailed } from "../components/Loaded";
 import { SkeletonRows } from "../components/Skeleton";
 import { ChoiceItem, ChoiceList } from "../components/Choice";
 
@@ -61,7 +62,7 @@ export function LinkCounterDialog({ txId, otherId }: { txId: number; otherId?: n
                 {otherId === undefined && candidates.isPending ? (
                     <SkeletonRows rows={3} />
                 ) : candidates.isError ? (
-                    <Hint tone="bad">{errorText(candidates.error)}</Hint>
+                    <LoadFailed what="Umsätze" of={[candidates]} />
                 ) : list.length === 0 ? (
                     <div className="grid gap-2.5 justify-items-start">
                         <p className="muted">

@@ -126,7 +126,7 @@ export function useTransfers() {
         getNextPageParam: nextHistoryPage,
     });
     const data = useMemo(() => (q.data ? historyItems(q.data.pages) : undefined), [q.data]);
-    return { data, hasMore: q.hasNextPage, loadingMore: q.isFetchingNextPage, loadMore: () => void q.fetchNextPage() };
+    return { data, isError: q.isError, error: q.error, refetch: q.refetch, hasMore: q.hasNextPage, loadingMore: q.isFetchingNextPage, loadMore: () => void q.fetchNextPage() };
 }
 export const useTransfer = (id: number | null) =>
     useQuery({

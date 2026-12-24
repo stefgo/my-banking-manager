@@ -103,7 +103,7 @@ public final class AppSession {
             credentials = opened.credentials
             passwordTried = passwordUnlock
             pendingPassword = opened.password
-            if opened.passwordInvalid { passwordLost("Face ID hat sich geändert. Gib das Passwort einmal neu ein, um wieder mit Face ID zu entsperren.") }
+            if opened.passwordInvalid { passwordLost("\(Biometry.name) hat sich geändert. Gib das Passwort einmal neu ein, um wieder mit \(Biometry.name) zu entsperren.") }
             await connect()
             pendingPassword = nil
         } catch CredentialError.cancelled {
@@ -237,7 +237,7 @@ public final class AppSession {
         guard passwordUnlock, let service = serviceRef else { return false }
         do {
             guard let password = try await store.loadPassword(reason: reason) else {
-                passwordLost("Face ID hat sich geändert. Gib das Passwort einmal neu ein, um wieder mit Face ID zu entsperren.")
+                passwordLost("\(Biometry.name) hat sich geändert. Gib das Passwort einmal neu ein, um wieder mit \(Biometry.name) zu entsperren.")
                 return false
             }
             try await service.confirmPassword(password)
@@ -261,7 +261,7 @@ public final class AppSession {
         passwordTried = true
         do {
             guard let password = try await store.loadPassword(reason: "MBM entsperren") else {
-                passwordLost("Face ID hat sich geändert. Gib das Passwort einmal neu ein, um wieder mit Face ID zu entsperren.")
+                passwordLost("\(Biometry.name) hat sich geändert. Gib das Passwort einmal neu ein, um wieder mit \(Biometry.name) zu entsperren.")
                 return
             }
             await openLock(with: password)
