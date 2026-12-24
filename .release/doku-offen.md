@@ -9,3 +9,5 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
+
+- Bankzugang mit mehreren Freigaben (PayPal): Frist steht nur noch bei den Konten, nicht mehr im Kopf (guide/konten.md, Abschnitt zur Freigabe; kein Bild)

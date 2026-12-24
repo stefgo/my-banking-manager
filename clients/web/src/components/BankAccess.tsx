@@ -159,8 +159,9 @@ function BankCard({ c }: { c: BankConnection }) {
     const approvals = psd2Approvals(c);
     const fintsLogin = login?.kind === "fints" ? login.fints : null;
     const consent = accessConsent(c, allAccounts);
-    // Several approvals (PayPal: one per account): each account shows when its own ends
-    const ownConsent = (accountId: number) => (approvals && hasSeveralConsents(approvals) ? consentText(approvals.accountConsents.find((e) => e.accountId === accountId)?.until ?? null) : null);
+    // Several approvals (PayPal: one per account): each account shows when its own ends, the head none
+    const severalConsents = hasSeveralConsents(approvals);
+    const ownConsent = (accountId: number) => (approvals && severalConsents ? consentText(approvals.accountConsents.find((e) => e.accountId === accountId)?.until ?? null) : null);
     const atBank = useAccountsAtBank(c.id, canSync, fintsLogin?.savePin ?? true);
     const closedIds = new Set(accounts.filter((a) => isClosed(a)).map((a) => a.id));
     // Accounts in MBM the own login does not reach yet (known from the last account list): account id → bank id
@@ -231,7 +232,7 @@ function BankCard({ c }: { c: BankConnection }) {
                         <b>Deine Anmeldung {login ? login.loginHint : ""}</b>
                         <small>
                             {login
-                                ? [statusText(login.status, c.kind), fintsLogin?.tanMethod?.name, consent?.text, fintsLogin && !fintsLogin.savePin ? "PIN wird bei jedem Abruf abgefragt" : null, login.inFetchAll ? null : "nicht bei „Alle abrufen“", login.lastSyncAt ? `zuletzt abgerufen ${formatDateTime(login.lastSyncAt)}` : null, login.lastError]
+                                ? [statusText(login.status, c.kind), fintsLogin?.tanMethod?.name, severalConsents ? null : consent?.text, fintsLogin && !fintsLogin.savePin ? "PIN wird bei jedem Abruf abgefragt" : null, login.inFetchAll ? null : "nicht bei „Alle abrufen“", login.lastSyncAt ? `zuletzt abgerufen ${formatDateTime(login.lastSyncAt)}` : null, login.lastError]
                                       .filter(Boolean)
                                       .join(" · ")
                                 : "Du hast hier noch keine eigene Anmeldung."}

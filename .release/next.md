@@ -252,6 +252,8 @@ Nothing inside an HTML comment is published.
 - **FinTS-Adressen im eigenen Netz:** Über die FinTS-Adresse eines Bankzugangs ließ sich prüfen, welche Geräte in deinem Netz
   antworten. MBM spricht jetzt nur noch mit Banken im Internet.
 - **iPhone-App:** Sperrt sich die Sitzung oder der Server, behält die App keine Bankdaten mehr im Speicher.
+- **Freigabe bei mehreren PayPal-Konten:** In den Einstellungen nannte der Kopf des Bankzugangs nur die
+  Freigabe des Kontos, das zuerst abläuft. Jetzt steht jede Frist nur noch beim jeweiligen Konto.
 
 ### Upgrade
 
