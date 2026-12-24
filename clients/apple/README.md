@@ -99,7 +99,8 @@ Code dafür):
 
 - `MBM_PAIR` koppelt mit einem Link (dem mit Token).
 - `MBM_TAB` wählt den Tab (`overview`, `accounts`, `transfers`).
-- `MBM_ACCOUNT` öffnet im Tab „Konten“ die Umsätze des Kontos mit dieser ID.
+- `MBM_ACCOUNT` und `MBM_GROUP` öffnen im Tab „Konten“ die Umsätze des Kontos oder der Gruppe mit dieser ID,
+  `MBM_BOOKING` die Details eines Umsatzes.
 - `MBM_TRANSFER` öffnet im Tab „Überweisen“ das Formular (`edit`), die Prüfung mit erfundenen Angaben
   (`review`) oder den Eintrag des Verlaufs mit dieser ID. Gesendet wird dabei nichts.
 - `MBM_ORDER` öffnet im Tab „Überweisen“ die Aufträge (`list`), die Details eines Auftrags (`standing:1`) oder

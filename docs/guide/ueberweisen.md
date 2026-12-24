@@ -1,6 +1,6 @@
 # Überweisen
 
-Die Seite **Überweisen** ist zweigeteilt: Links stehen deine Konten als Knöpfe untereinander, rechts
+Die Seite **Überweisen** ist zweigeteilt: Links stehen unter **Neue Überweisung von** deine Konten als Knöpfe untereinander, rechts
 der Verlauf aller Überweisungen. In schmalen Fenstern steht beides
 untereinander. Ein Klick auf ein Konto öffnet eine neue Überweisung von diesem Konto. ++n++ oder
 „Überweisen“ an einem Umsatz öffnen sie ebenfalls; dann ist das erste Konto vorgewählt. Im Formular
@@ -12,11 +12,12 @@ Benutzer von den Konten, für die seine eigene Bank-Anmeldung das erlaubt.
 
 *Der Verlauf zeigt die Überweisungen aller Benutzer mit Status, Konto und wer sie gestartet hat. Auch angelegte, geänderte und gelöschte Aufträge stehen hier, mit ihrer Art.*
 
-Der Verlauf steht in Tagesgruppen wie die Umsätze („Heute“, „Gestern“, „Mittwoch, 18. November“). Jeder
-Eintrag zeigt seinen Zustand als Punkt mit Text, etwa „Ausgeführt“, „Wartet auf die Freigabe“ oder
-„Ausgang unbekannt“. Termine in der Zukunft tragen eine Datumskachel. Der Verlauf zeigt zuerst die 20
+Der Verlauf ist wie die Umsätze nach Monaten gegliedert, am Rand steht der Tag, an dem die Überweisung gestartet
+wurde. Jeder Eintrag zeigt seinen Zustand als Punkt mit Text, etwa „Ausgeführt“, „Wartet auf die Freigabe“ oder
+„Ausgang unbekannt“. Bei einem Termin steht der Tag der Ausführung in der Zeile. Der Verlauf zeigt zuerst die 20
 neuesten Einträge; **Mehr laden** holt jeweils 50 ältere dazu.
-Ein Klick auf einen Eintrag öffnet seine Details. Bei einem abgeschlossenen Eintrag entfernt
+Ein Klick auf einen Eintrag öffnet seine Details; Meldung, Referenz und Auftragsnummer der Bank stehen dort unter
+**Angaben der Bank**. Bei einem abgeschlossenen Eintrag entfernt
 **Aus Verlauf löschen** ihn aus dem Verlauf. Bei der Bank ändert sich dabei nichts. Laufende
 Überweisungen lassen sich nicht löschen.
 
@@ -32,7 +33,7 @@ Ein Klick auf einen Eintrag öffnet seine Details. Bei einem abgeschlossenen Ein
    Feld **Empfänger** schlägt beim Tippen deine Empfänger vor), Betrag und Verwendungszweck. MBM prüft
    die IBAN sofort und nennt die Bank dazu. Wählst du unter **An Konto** eines deiner eigenen Konten,
    wird daraus eine [Umbuchung](#umbuchung).
-2. **Prüfen:** MBM fasst die Überweisung zusammen. Darunter wählst du die **Ausführung**: **Sofort**
+2. **Prüfen:** MBM fasst die Überweisung zusammen, der Betrag steht groß beim Empfänger. Darunter wählst du die **Ausführung**: **Sofort**
    (meist am nächsten Bankarbeitstag beim Empfänger), **Echtzeit** (das Geld kommt in Sekunden an, auch
    am Wochenende), **Am Datum** (Terminüberweisung) oder **Regelmäßig** (Dauerauftrag), soweit deine
    Bank es für das Konto anbietet; mehr dazu unter [Aufträge](auftraege.md). Speichert die

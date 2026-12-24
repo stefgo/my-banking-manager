@@ -6,28 +6,37 @@ Gruppe, auch [mehrere zusammen](#mehrere-konten-und-gruppen), im **Kategorienbau
 Aktionen dazu: Abrufen, Überweisen, Verlauf und Infos. **Abrufen** steht nur da, wenn du für das Konto eine
 nutzbare eigene Bank-Anmeldung hast, bei einer Gruppe oder Auswahl für mindestens ein Konto darin. Das Menü „…“ daneben hält die übrigen Aktionen
 des Kontos oder der Gruppe; **Umbenennen** darin öffnet das Namensfeld direkt im Kopf. Bei einem Bankkonto steht unter dem Kontostand,
-wann MBM die Umsätze zuletzt abgerufen hat, etwa „zuletzt abgerufen 09.12.2026, 07:45“. Passt die IBAN oder Kontonummer nicht mehr in
-eine Zeile, entfällt das Symbol, und Kontodaten und Kontostand stehen untereinander.
+wann MBM die Umsätze zuletzt abgerufen hat, etwa „zuletzt abgerufen 09.12.2026, 07:45“.
+
+Der Kopf richtet sich nach der Breite der Liste: Ist viel Platz, stehen die Knöpfe neben dem Namen und der
+Kontostand links neben dem Diagramm. Ist weniger Platz, etwa neben geöffneten Details, steht der Kontostand rechts
+neben dem Namen und das Diagramm darunter. In sehr schmalen Fenstern und am Handy stehen Name und Betrag in einer
+Zeile.
 
 Scrollst du die Liste nach unten, bleiben Suchfeld und Filter oben stehen. Vom Kopf bleibt darunter
 eine schmale Leiste mit Symbol, Name und Betrag. Fährst du mit der Maus darüber, gleitet der ganze Kopf
 mit seinen Aktionen herein. Verlässt du ihn, gleitet er wieder hinaus. Am Handy tippst du die Leiste
 an, und Scrollen blendet den Kopf wieder aus.
 
-![Die Umsätze des Girokontos, nach Tagen mit Tagessumme und Saldo](../assets/screenshots/umsaetze-dark.png)
+![Die Umsätze des Girokontos, nach Monaten mit dem Tag am Rand und dem Saldo](../assets/screenshots/umsaetze-dark.png)
 
-*Die Umsätze eines Kontos. Vorgemerkte stehen oben, darunter die gebuchten nach Tagen mit Tagessumme und Saldo.*
+*Die Umsätze eines Kontos. Vorgemerkte stehen oben, darunter die gebuchten nach Monaten, mit dem Tag am Rand, dem Saldo am Ende des Tages und der Tagessumme, wenn es mehrere sind.*
 
 Bucht die Bank einen vorgemerkten Umsatz, bleibt er derselbe Umsatz: Kategorie, Verknüpfungen, die
 Herkunft der Zahlung und offene Details bleiben. Schickt die Bank einen vorgemerkten Umsatz nicht
 mehr, verschwindet er.
 
-Den Saldo zeigen die Tage ohne Suche und Filter und wenn nur ein Zeitraum gewählt ist. Mit einer
-Suche, einer Kategorie, einer Richtung oder einer Auswertung steht dort nur die Tagessumme der
-gefundenen Umsätze, denn sie ergeben den Saldo nicht. Auch bei einer Kategorie gibt es keinen; ein Saldo gehört zu Konten.
+Die Liste ist nach Monaten gegliedert, der Name des Monats bleibt beim Scrollen oben stehen. Der Tag steht am
+Rand, neben seinem ersten Umsatz. Ist die Liste breit genug, stehen Name, Konto, Kategorie und Zweck, Betrag und
+Saldo in Spalten; ist sie schmaler, rücken Konto, Kategorie und Zweck unter den Namen.
 
-Unter dem Betrag eines Umsatzes steht sein Konto, etwa bei einer Gruppe, bei „Alle Konten“ oder einer
-Kategorie. Zeigt die Liste nur ein einzelnes Konto, entfällt der Name.
+Am ersten Umsatz eines Tages steht der **Saldo** am Ende dieses Tages, solange du nicht suchst oder filterst oder
+nur einen Zeitraum gewählt hast. Mit einer Suche, einer Kategorie, einer Richtung oder einer Auswertung ergeben die
+gefundenen Umsätze den Saldo nicht, deshalb entfällt er. Auch bei einer Kategorie gibt es keinen; ein Saldo gehört zu Konten. An Tagen mit
+mehreren Umsätzen steht am letzten die **Tagessumme**, etwa „Tag −82,40 €“.
+
+Bei einer Gruppe, bei „Alle Konten“ oder einer Kategorie nennt jeder Umsatz sein Konto mit Symbol. Zeigt die
+Liste nur ein einzelnes Konto, entfällt es.
 
 Die Liste zeigt höchstens die neuesten 20.000 Umsätze. Passen mehr zur Ansicht, etwa bei „Alle Konten“
 über viele Jahre, steht darüber ein Hinweis wie „Gezeigt werden die neuesten 20.000 von 23.412
@@ -46,7 +55,7 @@ fehlen hier.
 
 ![Die Umsätze von Girokonto und Tagesgeld zusammen, beide in der Seitenleiste markiert](../assets/screenshots/umsaetze-auswahl-dark.png)
 
-*Girokonto und Tagesgeld als Auswahl: ein Saldo für beide, unter jedem Betrag das Konto.*
+*Girokonto und Tagesgeld als Auswahl: ein Saldo für beide, bei jedem Umsatz das Konto.*
 
 Eine Auswahl erreichst du auch über eine Karte der [Übersicht](uebersicht.md#konten-einer-karte) und in der
 Ansicht einer Kategorie über den Kontofilter, der ebenfalls mehrere Konten und Gruppen nimmt. Am Handy geht es
@@ -99,10 +108,14 @@ oder mit **Alle als gelesen markieren** im Menü eines Kontos.
 Ein Klick auf einen Umsatz öffnet die Details daneben. Oben stehen **Bearbeiten** und **Weitere**:
 Weitere sammelt die übrigen Aktionen, soweit sie zum Umsatz passen: Daraus eine Regel machen,
 Überweisen an …, Gegenbuchung anlegen …, Mit Umsatz verknüpfen …, Herkunft festlegen …, Als neu oder
-als gelesen markieren, Kopieren und Löschen. Darunter stehen Kategorie, Verwendungszweck, Umsatzart der Bank (etwa „Kartenzahlung“ oder
-„Lastschrift“), Referenz, Kundenreferenz, Bankreferenz, Mandat, Gläubiger-ID, Daten, Konto, IBAN
+als gelesen markieren, Kopieren und Löschen. Darunter stehen Name, Tag, Konto und Betrag, dann Kategorie und
+Verwendungszweck.
+
+Was die Bank dazu geliefert hat, steht gesammelt unter **Angaben der Bank**: Umsatzart (etwa „Kartenzahlung“ oder
+„Lastschrift“), Referenz, Kundenreferenz, Bankreferenz, Mandat, Gläubiger-ID, Wertstellung, IBAN
 oder Kontonummer und BLZ, BIC und Quelle, soweit die Bank oder die
-[importierte Datei](import.md#umsatzart-und-weitere-angaben) sie nennt.
+[importierte Datei](import.md#umsatzart-und-weitere-angaben) sie nennt. Bei einem importierten Umsatz heißt der
+Abschnitt **Angaben der Datei**, bei einer selbst erfassten Buchung **Weitere Angaben**.
 
 Die **Referenz** ist die End-to-End-Referenz, die der Auftraggeber der Zahlung mitgibt. Die
 **Kundenreferenz** nennt den Auftrag beim Auftraggeber, bei einer Sammelzahlung oft für alle Posten
@@ -430,12 +443,13 @@ zum Neuladen oder Abmelden.
 
 **Verlauf** im Kopf blendet ein Diagramm für das gewählte Konto, die Gruppe oder die Kategorie ein. Es deckt den
 Zeitraum des Filters ab, bei einer Datumsbedingung in der Suche deren Tage. Rechts daneben wählst du
-die Darstellung und gruppierst nach **T**ag, **M**onat, **Q**uartal oder **J**ahr:
+die Darstellung und gruppierst nach **T**ag, **M**onat, **Q**uartal oder **J**ahr. Ohne eigene Wahl ist es eine
+Linie je Tag:
 
 - **Balken** und **Linie** zeigen den Kontostand: je Tag den Stand am Abend, je Monat, Quartal oder
   Jahr den Durchschnitt (Ø) der Tage.
 - **Eingänge und Ausgaben** zeigt je Zeitraum die Summe der Eingänge als grünen Balken nach oben
-  und die Summe der Ausgaben als roten Balken nach unten. Die Linie ist der Saldo des Zeitraums,
+  und die Summe der Ausgaben als grauen Balken nach unten. Die Linie ist der Saldo des Zeitraums,
   also Eingänge minus Ausgaben. Gezählt wird wie bei der Karte „Eingänge und Ausgaben“ der
   Übersicht: ohne Umbuchungen und andere Kategorien, die [nicht zählen](kategorien-regeln.md#wie-kategorien-zählen), ohne
   zurückgegebene Lastschriften; eine Erstattung in einer Ausgaben-Kategorie senkt die Ausgaben.
@@ -443,7 +457,7 @@ die Darstellung und gruppierst nach **T**ag, **M**onat, **Q**uartal oder **J**ah
 Mit einer **Suche**, einer Kategorie, einer Richtung oder einer Auswertung zählt das Diagramm genau die
 Umsätze, die in der Liste stehen, auch Umbuchungen:
 
-- **Balken** und **Linie** zeigen ihre **Summe** je Zeitraum, eine negative Summe als roten Balken.
+- **Balken** und **Linie** zeigen ihre **Summe** je Zeitraum, eine negative Summe unter der Nulllinie.
   Zusammen ergeben die Werte die Summe im Kopf. Der Wert eines Monats, Quartals oder Jahres ist hier
   die Summe seiner Tage, nicht ihr Durchschnitt; deshalb fehlt das Ø.
 - **Eingänge und Ausgaben** zeigt ihre Eingänge und Ausgaben, ohne zurückgegebene Lastschriften und
