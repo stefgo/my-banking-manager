@@ -117,6 +117,13 @@ Nothing inside an HTML comment is published.
 - **iPhone-App: besser lesbar bei großer Schrift:** Diagramme wachsen mit der Schrift, Datumsangaben überlappen nicht
   mehr, und der Saldoverlauf beginnt bei den neuesten Tagen. Die Saldokarte zeigt den Verlauf in seinem
   Wertebereich statt ab 0 €. Die Schrift auf gefüllten Knöpfen ist im hellen Design weiß statt schwarz.
+- **Mehrere FinTS-Zugänge bei derselben Bank:** Hast du bei einer Bank mehrere Anmeldungen, etwa privat und
+  geschäftlich, legst du für jede einen eigenen Zugang mit eigenem Namen an. Bisher ging nur einer je Bank, und
+  ein zweiter Versuch konnte die Zugangsdaten des ersten ersetzen. Gibt es schon einen Zugang ohne deine
+  Anmeldung, etwa den deines Partners, kannst du ihn stattdessen mitnutzen. Bankzugänge lassen sich jetzt umbenennen.
+- **Kein Konto mehr doppelt:** Ist ein Konto schon über einen anderen Bankzugang in MBM, lässt es sich nicht noch
+  einmal übernehmen, auch nicht über einen anderen Weg wie Enable Banking. MBM erkennt es an der IBAN. Ohne IBAN,
+  etwa bei Kreditkarten, geht das nur zwischen FinTS-Zugängen derselben Bank. Schon doppelte Konten bleiben, wie sie sind.
 
 ### Geändert
 

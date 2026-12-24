@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0055-passkeys`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0058-several-fints`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -230,9 +230,11 @@ Was ein FinTS-Zugang braucht, *seit 0039*. Eine Zeile je Zugang mit `connector =
 | `fints_url` | TEXT | `NOT NULL` `CHECK nicht leer` | FinTS-Adresse. |
 | `bic` | TEXT |  | Aus dem BLZ-Verzeichnis der Bundesbank, wenn bekannt. |
 
-**Bedingungen:**
+Mehrere Zugänge zur selben Bank sind erlaubt, je Anmeldung einer (bis 0057 galt `UNIQUE (blz, fints_url)`). Dass ein Konto nur über einen Zugang in MBM steht, prüft `heldBy` in `server/src/services/bankaccess.ts` bei der Übernahme.
 
-- UNIQUE (blz, fints_url): ein Zugang je Bank und Adresse
+**Indizes:**
+
+- `fints_connections_blz (blz)`, *seit 0058*
 
 #### `psd2_connections`
 
@@ -1189,6 +1191,9 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0053-login-fetch-all` | `bank_logins.in_fetch_all`: eine Anmeldung kann bei „Alle abrufen“ ausgelassen werden. |
 | `0054-activity-refs` | `activity_log` mit AUTOINCREMENT neu gebaut (Einträge und Kennungen bleiben), Index auf `created_at`; neue Tabellen `activity_refs` (Datensätze eines Eintrags mit ihren Änderungen) und `instance_settings` (Einstellungen der Installation, zuerst die Aufbewahrungsdauer des Protokolls). |
 | `0055-passkeys` | Neue Tabelle `passkeys`: die Passkeys eines Benutzers mit Namen und dem Benutzerschlüssel, versiegelt mit der PRF-Ausgabe. Ihre Schlüsselplätze liegen in keystore.json (optionales Feld `passkeys`, Version bleibt 2). |
+| `0056-account-owner` | accounts.owner: der Inhaber, wie die Bank ihn meldet. |
+| `0057-settings-ios` | user_settings neu gebaut: Geltungsbereich `ios`. |
+| `0058-several-fints` | `fints_connections` ohne `UNIQUE (blz, fints_url)` neu gebaut, dafür Index auf `blz`: mehrere Zugänge zur selben Bank. |
 
 ## Diese Seite pflegen
 

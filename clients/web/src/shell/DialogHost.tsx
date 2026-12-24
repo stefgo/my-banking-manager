@@ -24,6 +24,7 @@ import { WebSetupDialog } from "../dialogs/WebSetup";
 import { SyncDialog } from "../dialogs/Sync";
 import { CloseAccountDialog } from "../dialogs/CloseAccount";
 import { DetachAccountDialog } from "../dialogs/DetachAccount";
+import { RenameAccessDialog } from "../dialogs/RenameAccess";
 import { PaypalRulesDialog } from "../dialogs/PaypalRules";
 import { FundingDialog } from "../dialogs/Funding";
 import { BankBalanceDialog } from "../dialogs/BankBalance";
@@ -70,6 +71,8 @@ export function DialogHost() {
             return <Psd2SetupDialog connectionId={d.connectionId} mode={d.mode} />;
         case "webSetup":
             return <WebSetupDialog connectionId={d.connectionId} />;
+        case "renameAccess":
+            return <RenameAccessDialog connectionId={d.connectionId} />;
         case "detachAccount":
             return <DetachAccountDialog accountId={d.accountId} />;
         case "paypalRules":

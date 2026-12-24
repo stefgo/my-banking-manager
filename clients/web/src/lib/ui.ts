@@ -34,6 +34,7 @@ export type Dialog =
     | { kind: "psd2Setup"; connectionId?: number; mode?: "consent" | "credentials" | "add" }
     /** VW Bank (web access, read only): user name and password; without `connectionId` the access is added. */
     | { kind: "webSetup"; connectionId?: number }
+    | { kind: "renameAccess"; connectionId: number }
     | { kind: "detachAccount"; accountId: number }
     | { kind: "paypalRules"; accountId: number }
     | { kind: "closeAccount"; accountId: number }

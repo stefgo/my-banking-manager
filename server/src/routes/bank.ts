@@ -61,6 +61,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
                 accountId,
                 linked: accountId !== null && bank.isLinked(db, loginId, accountId),
                 ignored: bank.isIgnored(db, connectionId, a.externalId),
+                heldBy: accountId === null ? bank.heldBy(db, connectionId, a) : null,
             };
         }),
     });
@@ -133,8 +134,13 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
             throw e;
         }
         if (!checked.pinTan) throw new AppError("unprocessable", "not_supported", "Diese Bank bietet über FinTS kein PIN/TAN-Verfahren an.");
-        const id = change((c) => bankCases.createConnection(c, { ...body, bankName: checked.bankName }, ctx.bankDirectory.byBlz(body.blz)));
+        const id = change((c) => bankCases.createConnection(c, { ...body, bankName: checked.bankName }, ctx.bankDirectory.byBlz(body.blz), session.userId));
         return bank.getConnection(db, id, session.userId);
+    });
+
+    handle(app, ctx, routes.renameConnection, ({ db, session, params, body, change }) => {
+        change((c) => bankCases.renameConnection(c, params.id, body.name));
+        return bank.getConnection(db, params.id, session.userId);
     });
 
     handle(app, ctx, routes.deleteConnection, async (req) => {

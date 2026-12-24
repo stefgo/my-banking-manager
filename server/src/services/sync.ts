@@ -351,7 +351,7 @@ export class SyncManager {
             }
         }
         run.api.newAccounts = accounts
-            .filter((a) => bank.isSupported(a) && bank.accountIdOf(db(), conn.id, a.externalId) === null && !bank.isIgnored(db(), conn.id, a.externalId))
+            .filter((a) => bank.isSupported(a) && bank.accountIdOf(db(), conn.id, a.externalId) === null && !bank.isIgnored(db(), conn.id, a.externalId) && bank.heldBy(db(), conn.id, a) === null)
             .map((a) => a.name);
         this.emit(run);
 

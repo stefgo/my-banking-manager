@@ -6,9 +6,9 @@ import { AppError } from "../errors.js";
 import * as bank from "../services/bankaccess.js";
 import type { Change } from "../services/change.js";
 
-export function createConnection(c: Change, input: Parameters<typeof bank.createConnection>[1], dir: Parameters<typeof bank.createConnection>[2]): number {
-    const { id, created } = bank.createConnection(c.db, input, dir);
-    if (created) c.log("bank_connection_created", input.bankName);
+export function createConnection(c: Change, input: Parameters<typeof bank.createConnection>[1], dir: Parameters<typeof bank.createConnection>[2], userId: number): number {
+    const { id, created } = bank.createConnection(c.db, input, dir, userId);
+    if (created) c.log("bank_connection_created", input.additional && input.name ? input.name : input.bankName);
     c.touch("connections", "activity");
     return id;
 }
@@ -25,6 +25,14 @@ export function createWebConnection(c: Change, input: Parameters<typeof bank.cre
     if (created) c.log("bank_connection_created", bankName, "Online-Banking, nur Umsätze");
     c.touch("connections", "activity");
     return id;
+}
+
+export function renameConnection(c: Change, id: number, name: string): void {
+    const { name: before } = bank.requireConnection(c.db, id);
+    if (before === name) return;
+    bank.renameConnection(c.db, id, name);
+    c.log("bank_connection_renamed", name, `vorher „${before}“`);
+    c.touch("connections", "accounts", "activity");
 }
 
 /** The caller makes sure no fetch or transfer runs and ended the own PSD2 session. */

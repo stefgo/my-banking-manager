@@ -21,11 +21,15 @@ type Step = "bank" | "login" | "method" | "accounts" | "done";
 type Method = { id: string; name: string; decoupled: boolean; needsMedium: boolean };
 const KIND_NAME: Record<string, string> = { loan: "Darlehen", depot: "Depot", other: "Sonstiges Konto" };
 
-type Offered = { externalId: string; name: string; iban: string | null; cardNumber: string | null; owner: string; currency: string; kind: string; supported: boolean; accountId: number | null; ignored: boolean };
+type Offered = { externalId: string; name: string; iban: string | null; cardNumber: string | null; owner: string; currency: string; kind: string; supported: boolean; accountId: number | null; ignored: boolean; heldBy: string | null };
+
+/** Whether the account can be picked: a kind MBM knows, and not in MBM through another access. */
+const canPick = (a: Offered) => a.supported && a.heldBy === null;
 
 /**
  * Sets up a bank access: find the bank, FinTS address, login name and PIN, TAN method, take
- * over accounts. With `connectionId` it starts at the login (access exists, own login missing);
+ * over accounts. With accesses to that bank already, the user adds a further one with a name of its
+ * own or joins one without an own login; an own login is never replaced from here. With `connectionId` it starts at the login (access exists, own login missing);
  * with `start: "accounts"` at taking over (a PSD2 access right after its approval, a web access
  * right after user name and password: there the account list asks for the approval in the app).
  * New accounts left unpicked are ignored: a fetch no longer reports them as new.
@@ -39,12 +43,16 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
     const startedAtAccounts = start === "accounts" && !!connectionId;
     const [busy, setBusy] = useState(startedAtAccounts);
     const { pending, outcome, approval } = useBankOperation(setError);
-    const connection = (useConnections().data ?? []).find((c) => c.id === conn);
+    const connections = useConnections().data;
+    const connection = (connections ?? []).find((c) => c.id === conn);
 
     // Step "bank"
     const [query, setQuery] = useState("");
     const [bank, setBank] = useState<{ blz: string; name: string; place: string } | null>(null);
     const [url, setUrl] = useState("https://");
+    /** With accesses to the bank already: "new", or the id of the one to join. */
+    const [target, setTarget] = useState<string | null>(null);
+    const [accessName, setAccessName] = useState("");
     // Step "login"
     const [loginName, setLoginName] = useState("");
     const [pin, setPin] = useState("");
@@ -88,13 +96,32 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
             setBusy(false);
         }
     };
+    // Accesses to the picked bank: the own login of one stays as it is, one without can be joined
+    const sameBank = bank ? (connections ?? []).filter((c) => c.kind === "fints" && c.fints.blz === bank.blz) : [];
+    const joinable = sameBank.filter((c) => !c.myLogin);
+    const further = sameBank.length > 0;
+    const adding = joinable.length === 0 || target === "new";
+    const nameTaken = (connections ?? []).some((c) => c.name.toLowerCase() === accessName.trim().toLowerCase());
+
+    const pickBank = (b: { blz: string; name: string; place: string }) => {
+        setBank(b);
+        setTarget(null);
+        // The same bank has the same address, as a rule
+        const known = (connections ?? []).find((c) => c.kind === "fints" && c.fints.blz === b.blz);
+        setUrl(known?.kind === "fints" ? known.fints.fintsUrl : "https://");
+    };
+
     const createConnection = () =>
         run(async () => {
             if (!bank) return;
-            const c: BankConnection = await call(routes.createConnection, { body: { blz: bank.blz, fintsUrl: url.trim() } });
+            if (!adding) {
+                setConn(Number(target));
+                return setStep("login");
+            }
+            const c: BankConnection = await call(routes.createConnection, { body: { blz: bank.blz, fintsUrl: url.trim(), ...(further ? { additional: true, name: accessName.trim() } : {}) } });
             refreshBank();
             setConn(c.id);
-            if (c.myLogin?.status === "ready") {
+            if (c.myLogin) {
                 ui.toast(`Du bist bei ${c.name} schon angemeldet.`);
                 return ui.close();
             }
@@ -134,7 +161,7 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
         outcome(o, (d) => {
             setOffered(d.accounts);
             // Accounts left out before stay out until picked again
-            setPicked(new Set(d.accounts.filter((a) => a.supported && !a.ignored).map((a) => a.externalId)));
+            setPicked(new Set(d.accounts.filter((a) => canPick(a) && !a.ignored).map((a) => a.externalId)));
         });
     };
 
@@ -155,7 +182,7 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
     }, []);
 
     // New accounts not picked are left out: a fetch no longer reports them
-    const leftOut = (offered ?? []).filter((a) => a.supported && a.accountId === null && !picked.has(a.externalId)).map((a) => a.externalId);
+    const leftOut = (offered ?? []).filter((a) => canPick(a) && a.accountId === null && !picked.has(a.externalId)).map((a) => a.externalId);
 
     const importAccounts = () =>
         run(async () => {
@@ -197,7 +224,7 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
                         {!bank && (search.data ?? []).length > 0 && (
                             <div className="kind-list bank-results">
                                 {(search.data ?? []).map((b) => (
-                                    <button key={b.blz} className="bank-item" type="button" onClick={() => setBank(b)}>
+                                    <button key={b.blz} className="bank-item" type="button" onClick={() => pickBank(b)}>
                                         <span className="acc-ic"><Ic icon={Landmark} size={16} /></span>
                                         <span><b>{b.name}</b><small>{b.place} · BLZ {b.blz}</small></span>
                                     </button>
@@ -206,12 +233,34 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
                         )}
                         {bank && (
                             <>
-                                <Field id="bs-url" label="FinTS-Adresse" hint="Steht im Online-Banking deiner Bank, meist unter „Online-Banking-Software“ oder „HBCI/FinTS“. Beginnt mit https://.">
-                                    <input id="bs-url" className="inp" autoFocus autoComplete="off" spellCheck={false} value={url} onChange={(e) => setUrl(e.target.value)} />
-                                </Field>
+                                {joinable.length > 0 ? (
+                                    <ChoiceList label="Zugang zu dieser Bank" value={target} onChange={setTarget}>
+                                        <ChoiceItem value="new" title="Weiteren Zugang anlegen" text="Mit eigenem Namen und eigenen Konten, z. B. für eine zweite Anmeldung bei der Bank" />
+                                        {joinable.map((c) => (
+                                            <ChoiceItem
+                                                key={c.id}
+                                                value={String(c.id)}
+                                                title={`„${c.name}“ mitnutzen`}
+                                                text={`Für gemeinsame Konten: Du fügst deine eigene Anmeldung hinzu${c.otherLogins.length ? `. Angemeldet: ${c.otherLogins.map((o) => o.userName).join(", ")}` : ""}`}
+                                            />
+                                        ))}
+                                    </ChoiceList>
+                                ) : (
+                                    further && <Hint>Bei dieser Bank bist du schon über {sameBank.map((c) => `„${c.name}“`).join(", ")} angemeldet. Hier legst du einen weiteren Zugang mit einer anderen Anmeldung an.</Hint>
+                                )}
+                                {adding && further && (
+                                    <Field id="bs-name" label="Name des Zugangs" error={accessName.trim() && nameTaken ? "So heißt schon ein Bankzugang." : undefined} hint="Damit du die Zugänge unterscheidest, z. B. „Sparkasse geschäftlich“">
+                                        <input id="bs-name" className="inp" autoFocus autoComplete="off" maxLength={80} value={accessName} onChange={(e) => setAccessName(e.target.value)} />
+                                    </Field>
+                                )}
+                                {adding && (
+                                    <Field id="bs-url" label="FinTS-Adresse" hint="Steht im Online-Banking deiner Bank, meist unter „Online-Banking-Software“ oder „HBCI/FinTS“. Beginnt mit https://.">
+                                        <input id="bs-url" className="inp" autoFocus={!further} autoComplete="off" spellCheck={false} value={url} onChange={(e) => setUrl(e.target.value)} />
+                                    </Field>
+                                )}
                                 <ModalFooter>
-                                    <Button className="btn-primary" busy={busy} disabled={!/^https:\/\/\S+\.\S+/.test(url.trim())} onClick={() => void createConnection()}>
-                                        Bank prüfen
+                                    <Button className="btn-primary" busy={busy} disabled={!connections || (adding ? !/^https:\/\/\S+\.\S+/.test(url.trim()) || (further && (!accessName.trim() || nameTaken)) : target === null)} onClick={() => void createConnection()}>
+                                        {adding ? "Bank prüfen" : "Weiter"}
                                     </Button>
                                 </ModalFooter>
                             </>
@@ -306,16 +355,17 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
                         {offered.length > 0 && (
                             <div className="kind-list bank-offer">
                                 {offered.map((a) => (
-                                    <label key={a.externalId} className={`bank-item ${a.supported ? "" : "disabled"}`}>
-                                        <input type="checkbox" disabled={!a.supported} checked={picked.has(a.externalId)} onChange={(e) => setPicked((p) => { const n = new Set(p); if (e.target.checked) n.add(a.externalId); else n.delete(a.externalId); return n; })} />
+                                    <label key={a.externalId} className={`bank-item ${canPick(a) ? "" : "disabled"}`}>
+                                        <input type="checkbox" disabled={!canPick(a)} checked={picked.has(a.externalId)} onChange={(e) => setPicked((p) => { const n = new Set(p); if (e.target.checked) n.add(a.externalId); else n.delete(a.externalId); return n; })} />
                                         <span>
                                             <b>{a.name}</b>
-                                            <small>{[(a.kind === "credit_card" && a.cardNumber ? groupCardNumber(a.cardNumber) : a.iban && groupIban(a.iban)) || a.externalId, a.owner, a.accountId ? "schon in MBM – wird verknüpft" : a.supported && a.ignored ? "bisher nicht übernommen" : null, a.supported ? null : !isEuro(a.currency) ? `${a.currency}: MBM führt nur Konten in Euro` : `${KIND_NAME[a.kind] ?? "Kontoart"}: kann MBM noch nicht übernehmen`].filter(Boolean).join(" · ")}</small>
+                                            <small>{[(a.kind === "credit_card" && a.cardNumber ? groupCardNumber(a.cardNumber) : a.iban && groupIban(a.iban)) || a.externalId, a.owner, a.accountId ? "schon in MBM – wird verknüpft" : a.supported && a.heldBy !== null ? `schon über „${a.heldBy}“ in MBM` : a.supported && a.ignored ? "bisher nicht übernommen" : null, a.supported ? null : !isEuro(a.currency) ? `${a.currency}: MBM führt nur Konten in Euro` : `${KIND_NAME[a.kind] ?? "Kontoart"}: kann MBM noch nicht übernehmen`].filter(Boolean).join(" · ")}</small>
                                         </span>
                                     </label>
                                 ))}
                             </div>
                         )}
+                        {offered.some((a) => a.supported && a.heldBy !== null) && <Hint>Ein Konto läuft immer über genau einen Bankzugang: Abruf und Überweisungen gehen über den, der es schon hat.</Hint>}
                         <Field id="bs-group" label="Gruppe für neue Konten">
                             <Picker
                                 items={groupItems}

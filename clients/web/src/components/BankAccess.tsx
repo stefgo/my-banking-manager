@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { EyeOff, KeyRound, Plus, RefreshCw, RotateCcw, ShieldCheck, Trash2, Unlink, Wand2 } from "lucide-react";
+import { EyeOff, KeyRound, Pencil, Plus, RefreshCw, RotateCcw, ShieldCheck, Trash2, Unlink, Wand2 } from "lucide-react";
 import { groupCardNumber, groupIban, isClosed, isEuro, routes, type Account, type BankConnection, type BankLogin, type OfferedAccount } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { canFetch, isActive, refreshBank, startSync, useBankDirectory, useConnections, useOfferedAccounts, useSyncRuns } from "../lib/bank";
@@ -206,6 +206,7 @@ function BankCard({ c }: { c: BankConnection }) {
     own.menu.push(
         ...(own.menu.length ? [{ separator: true }] : []),
         ...(login ? [{ label: "Eigene Anmeldung entfernen", icon: Trash2, danger: true, run: removeLogin }] : []),
+        { label: "Bankzugang umbenennen …", icon: Pencil, run: () => ui.open({ kind: "renameAccess", connectionId: c.id }) },
         { label: "Bankzugang entfernen", icon: Trash2, danger: true, run: removeAccess },
     );
 
@@ -383,11 +384,11 @@ function useAccountsAtBank(connectionId: number, enabled: boolean, pinStored: bo
     return { list: list.data ?? null, error, busy: busy || op.pending, pending: op.pending, approval: op.approval, askPin, cancelPin: () => setAskPin(false), fetch, start };
 }
 
-/** The accounts the bank reports for the own login that are not in MBM (new, hidden, unsupported). */
+/** The accounts the bank reports for the own login that this access does not have (new, hidden, in MBM through another access, unsupported). */
 function AccountsAtBank({ connectionId, atBank }: { connectionId: number; atBank: ReturnType<typeof useAccountsAtBank> }) {
     const { list, error, approval, askPin } = atBank;
     // What can be taken over comes first: new, then hidden, then what MBM cannot take over
-    const rank = (a: OfferedAccount) => (!a.supported ? 2 : a.ignored ? 1 : 0);
+    const rank = (a: OfferedAccount) => (!a.supported ? 3 : a.heldBy !== null ? 2 : a.ignored ? 1 : 0);
     const outside = (list?.accounts ?? []).filter((a) => a.accountId === null).sort((a, b) => rank(a) - rank(b));
     return (
         <section className="cc-bank" aria-label="Weitere Konten bei der Bank">
@@ -424,7 +425,7 @@ function AtBankRow({ connectionId, a }: { connectionId: number; a: OfferedAccoun
     const takeOver = () => send({ accounts: [{ externalId: a.externalId }], ignore: [] }, `„${a.name}“ übernommen`);
     const ignore = () => send({ accounts: [], ignore: [a.externalId] }, `„${a.name}“ ausgeblendet`);
 
-    const [state, tone] = !a.supported ? (["Nicht unterstützt", "off"] as const) : a.ignored ? (["Ausgeblendet", "off"] as const) : (["Neu", "warn"] as const);
+    const [state, tone] = !a.supported ? (["Nicht unterstützt", "off"] as const) : a.heldBy !== null ? (["Schon in MBM", "off"] as const) : a.ignored ? (["Ausgeblendet", "off"] as const) : (["Neu", "warn"] as const);
     const kindName = a.supported ? null : KIND_NAME[a.kind];
     const foreign = !a.supported && !isEuro(a.currency);
 
@@ -435,17 +436,18 @@ function AtBankRow({ connectionId, a }: { connectionId: number; a: OfferedAccoun
                 <b>{a.name}</b>
                 <small>{[(a.kind === "credit_card" && a.cardNumber ? groupCardNumber(a.cardNumber) : a.iban && groupIban(a.iban)) || a.externalId, a.owner].filter(Boolean).join(" · ")}</small>
                 {foreign ? <small className="cc-acc-hint">{a.currency}: MBM führt nur Konten in Euro</small> : kindName && <small className="cc-acc-hint">{kindName}: kann MBM noch nicht übernehmen</small>}
+                {a.supported && a.heldBy !== null && <small className="cc-acc-hint">Läuft über „{a.heldBy}“, auch Abruf und Überweisungen</small>}
             </span>
             <Status tone={tone}>{state}</Status>
             <span className="cc-acc-actions">
-                {a.supported && !a.ignored && (
+                {a.supported && a.heldBy === null && !a.ignored && (
                     <Tip label="Ausblenden">
                         <button type="button" className="mini" aria-label={`„${a.name}“ ausblenden`} disabled={action.pending} onClick={ignore}>
                             <Ic icon={EyeOff} size={14} />
                         </button>
                     </Tip>
                 )}
-                {a.supported && (
+                {a.supported && a.heldBy === null && (
                     <Tip label="Übernehmen">
                         <button type="button" className="mini" aria-label={`„${a.name}“ übernehmen`} disabled={action.pending} onClick={takeOver}>
                             <Ic icon={Plus} size={14} />
