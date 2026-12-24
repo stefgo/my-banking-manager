@@ -11,3 +11,5 @@ whether fixtures.ts or the diagrams need it. Example:
 -->
 
 - Bankzugang mit mehreren Freigaben (PayPal): Frist steht nur noch bei den Konten, nicht mehr im Kopf (guide/konten.md, Abschnitt zur Freigabe; kein Bild)
+- Rollen und Rechte je Konto: neue Seite oder Abschnitt zu Verwalter, Mitglied und den Stufen, Vergabe beim Benutzer und beim Konto (Seite zu Benutzern in guide/, Bild benutzer; neues Bild „Rechte von …“); fixtures.ts braucht `role` bei me/listUsers, `access` bei Konten, `noAccess` bei angebotenen Konten und eine Antwort für listAccess
+- Rollen: Hinweis auf Seiten zu Regeln, Kategorien, Verknüpfungen, Importformaten und System, dass nur Verwalter sie sehen; Sicherheitsseite: Rechte sind keine Verschlüsselung

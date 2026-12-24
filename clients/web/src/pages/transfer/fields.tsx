@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Send, X } from "lucide-react";
 import { cleanIban, groupIban, ibanLength, ibanProblem, isValidIban, routes, SEPA_NAME_MAX, type Account } from "@mbm/shared";
+import { useIsAdmin } from "../../lib/rights";
 import { call } from "../../lib/api";
 import { fieldProps } from "../../lib/fields";
 import { useAccounts, useAction, useTransferPayees } from "../../lib/queries";
@@ -298,9 +299,11 @@ export function PayeeField({ name, error, onName, onPick }: { name: string; erro
         setOpen(false);
         setActive(-1);
     };
+    const admin = useIsAdmin();
     const remove = (i: number) => {
         const p = items[i];
-        if (p?.id === undefined) return;
+        // The list is shared by everybody
+        if (p?.id === undefined || !admin) return;
         setActive(-1);
         void action.run(() => call(routes.deletePayee, { params: { id: p.id! } }), { topics: ["payees"], ok: `„${p.name}“ ist nicht mehr unter den Empfängern.` });
     };
@@ -360,7 +363,7 @@ export function PayeeField({ name, error, onName, onPick }: { name: string; erro
                             >
                                 <span>{p.name}</span>
                                 <small className="mono">{groupIban(p.iban)}</small>
-                                {p.id !== undefined && (
+                                {admin && p.id !== undefined && (
                                     <Tip label="Aus den Empfängern entfernen" keys={["Entf"]}>
                                         <button
                                             type="button"

@@ -6,6 +6,7 @@ import { Fragment, memo, useLayoutEffect, useMemo, useRef, useState } from "reac
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import { Check, Link2 } from "lucide-react";
 import { routes, type Account, type Transaction } from "@mbm/shared";
+import { can, HIDDEN_ACCOUNT } from "../lib/rights";
 import { call } from "../lib/api";
 import { useAction, type useCategoryIndex } from "../lib/queries";
 import { categoryColor, categoryPath, type CategoryIndex } from "../lib/tree";
@@ -25,6 +26,8 @@ interface RowProps {
     counterName?: string;
     /** The booking with its day in the margin. */
     row: DayRow;
+    /** May the user edit the account of the booking? */
+    canEdit: boolean;
     /** Names the account; off in the list of a single one. */
     account?: Account;
     /** The short list on a card: its parts wrap and it has no columns. */
@@ -42,7 +45,7 @@ interface RowProps {
 /** Holding a finger still this long on a row starts picking (touch and pen only). */
 const LONG_PRESS_MS = 500;
 
-export const TxRow = memo(function TxRow({ row, idx, counterName, account, card, focused, selected, picked, catOpen, onCatOpen, onClick, onLongPress, catItems }: RowProps) {
+export const TxRow = memo(function TxRow({ row, idx, counterName, canEdit, account, card, focused, selected, picked, catOpen, onCatOpen, onClick, onLongPress, catItems }: RowProps) {
     const { tx, inPending } = row;
     const action = useAction();
     // A long press picks the row; the click that follows it must not open the details
@@ -101,7 +104,7 @@ export const TxRow = memo(function TxRow({ row, idx, counterName, account, card,
                     </>
                 )}
             </span>
-            <Picker
+            {canEdit ? <Picker
                 open={catOpen}
                 onOpenChange={onCatOpen}
                 items={catItems}
@@ -122,7 +125,11 @@ export const TxRow = memo(function TxRow({ row, idx, counterName, account, card,
                         </button>
                     </Tip>
                 }
-            />
+            /> : (
+                <span className={`av ${c ? `k-${categoryColor(idx, c.id)}` : "none"} ${picked ? "picked" : ""}`} title={c ? categoryPath(idx, c.id) : "Ohne Kategorie"} style={c ? ({ "--c": `var(--p-${categoryColor(idx, c.id)})` } as React.CSSProperties) : undefined}>
+                    {picked ? <Ic icon={Check} size={16} strokeWidth={2.4} /> : c ? <Sym name={c.icon} size={17} /> : "?"}
+                </span>
+            )}
             <span className="tx-main">
                 <span className={`tx-name ${hasLinkSymbol(tx) ? "has-link" : ""}`}>
                     {tx.unread && (
@@ -237,7 +244,8 @@ export function TxList({ items, balances, accounts, cat, showAccount = true, foc
             key={r.tx.id}
             row={r}
             idx={cat}
-            counterName={r.tx.counter === null ? undefined : byId.get(r.tx.counter.accountId)?.name}
+            counterName={r.tx.counter === null ? undefined : (byId.get(r.tx.counter.accountId)?.name ?? HIDDEN_ACCOUNT)}
+            canEdit={can(byId.get(r.tx.accountId), "edit")}
             account={showAccount ? byId.get(r.tx.accountId) : undefined}
             card={card}
             focused={focusId === r.tx.id}

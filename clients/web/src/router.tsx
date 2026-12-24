@@ -1,4 +1,5 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import { AdminOnly } from "./shell/AdminOnly";
 import { Gate } from "./shell/Gate";
 import { AppError, PageError } from "./components/ErrorBoundary";
 import { OverviewPage } from "./pages/Overview";
@@ -57,17 +58,17 @@ const importFormatRoute = createRoute({
     path: "/import-format",
     // "new", or the key of a format ("builtin:…", "custom:<id>")
     validateSearch: (raw: Record<string, unknown>): { key: string } => ({ key: typeof raw.key === "string" && raw.key.length <= 80 ? raw.key : "new" }),
-    component: ImportFormatPage,
+    component: () => <AdminOnly><ImportFormatPage /></AdminOnly>,
 });
 
 const runRulesRoute = createRoute({
     getParentRoute: () => root,
     path: "/rules/run",
     validateSearch: (raw: Record<string, unknown>): { rule?: number } => (Number.isSafeInteger(raw.rule) && (raw.rule as number) > 0 ? { rule: raw.rule as number } : {}),
-    component: RunRulesPage,
+    component: () => <AdminOnly><RunRulesPage /></AdminOnly>,
 });
 
-const linkRunRoute = createRoute({ getParentRoute: () => root, path: "/links/run", component: LinkRunPage });
+const linkRunRoute = createRoute({ getParentRoute: () => root, path: "/links/run", component: () => <AdminOnly><LinkRunPage /></AdminOnly> });
 
 // The bank sends the browser back here after a PSD2 approval (code and state in the address)
 const bankCallback = createRoute({ getParentRoute: () => root, path: "/bank-callback", component: BankCallbackPage });

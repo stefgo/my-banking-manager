@@ -22,7 +22,7 @@ describe("linking two bookings", () => {
 });
 
 describe("making a counter booking by hand", () => {
-    const acc = (id: number, over: Partial<Account> = {}) => ({ id, acceptsCounters: true, closedOn: null, ...over }) as Account;
+    const acc = (id: number, over: Partial<Account> = {}) => ({ access: "manage", id, acceptsCounters: true, closedOn: null, ...over }) as Account;
 
     it("goes to another account that takes it, closed only for a booking before that day, as with a rule", () => {
         const accounts = [acc(1), acc(2), acc(3, { acceptsCounters: false }), acc(4, { closedOn: "2026-11-10" }), acc(5, { closedOn: "2026-11-11" })];
@@ -36,7 +36,7 @@ describe("making a counter booking by hand", () => {
 });
 
 describe("setting the origin of a payment", () => {
-    const acc = (id: number, over: Partial<Account> = {}) => ({ id, connectionId: 7, closedOn: null, fundingActive: true, ...over }) as Account;
+    const acc = (id: number, over: Partial<Account> = {}) => ({ access: "manage", id, connectionId: 7, closedOn: null, fundingActive: true, ...over }) as Account;
     const accounts = [acc(1), acc(2, { fundingActive: false })];
     const marks = (over: Partial<Transaction["marks"]>) => ({ marks: { declined: null, refund: false, transfer: null, ...over } });
     const pay = (over: Partial<Transaction> = {}) => tx({ ...marks({}), ...over });

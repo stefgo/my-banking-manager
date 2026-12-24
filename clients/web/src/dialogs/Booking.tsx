@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Check, RotateCcw, Scale, Tag } from "lucide-react";
 import { completeAmountInput, isClosed, isOffline, isValidIsoDate, madeInMbm, parseAmount, routes, todayIso, type Topic, type Transaction, type TxEditField } from "@mbm/shared";
+import { can } from "../lib/rights";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useGroups, usePayees, useTxLookup } from "../lib/queries";
 import { accountsInTreeOrder, categoryPath } from "../lib/tree";
@@ -36,7 +37,7 @@ function ManualDialog({ accountId, editTx }: { accountId?: number; editTx?: Tran
     const accountsData = useAccounts().data;
     const groupsData = useGroups().data;
     // Same order as the account tree in the sidebar
-    const accounts = useMemo(() => accountsInTreeOrder(groupsData ?? [], accountsData ?? []), [groupsData, accountsData]);
+    const accounts = useMemo(() => accountsInTreeOrder(groupsData ?? [], (accountsData ?? []).filter((a) => can(a, "edit"))), [groupsData, accountsData]);
     const accountItems = useMemo(() => accountPickItems(accounts), [accounts]);
     const { index } = useCategoryIndex();
     const payees = usePayees().data;

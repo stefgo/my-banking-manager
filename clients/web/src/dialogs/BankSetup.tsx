@@ -21,10 +21,10 @@ type Step = "bank" | "login" | "method" | "accounts" | "done";
 type Method = { id: string; name: string; decoupled: boolean; needsMedium: boolean };
 const KIND_NAME: Record<string, string> = { loan: "Darlehen", depot: "Depot", other: "Sonstiges Konto" };
 
-type Offered = { externalId: string; name: string; iban: string | null; cardNumber: string | null; owner: string; currency: string; kind: string; supported: boolean; accountId: number | null; ignored: boolean; heldBy: string | null };
+type Offered = { externalId: string; name: string; iban: string | null; cardNumber: string | null; owner: string; currency: string; kind: string; supported: boolean; noAccess: boolean; accountId: number | null; ignored: boolean; heldBy: string | null };
 
 /** Whether the account can be picked: a kind MBM knows, and not in MBM through another access. */
-const canPick = (a: Offered) => a.supported && a.heldBy === null;
+const canPick = (a: Offered) => a.supported && a.heldBy === null && !a.noAccess;
 
 /**
  * Sets up a bank access: find the bank, FinTS address, login name and PIN, TAN method, take
@@ -359,7 +359,7 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
                                         <input type="checkbox" disabled={!canPick(a)} checked={picked.has(a.externalId)} onChange={(e) => setPicked((p) => { const n = new Set(p); if (e.target.checked) n.add(a.externalId); else n.delete(a.externalId); return n; })} />
                                         <span>
                                             <b>{a.name}</b>
-                                            <small>{[(a.kind === "credit_card" && a.cardNumber ? groupCardNumber(a.cardNumber) : a.iban && groupIban(a.iban)) || a.externalId, a.owner, a.accountId ? "schon in MBM – wird verknüpft" : a.supported && a.heldBy !== null ? `schon über „${a.heldBy}“ in MBM` : a.supported && a.ignored ? "bisher nicht übernommen" : null, a.supported ? null : !isEuro(a.currency) ? `${a.currency}: MBM führt nur Konten in Euro` : `${KIND_NAME[a.kind] ?? "Kontoart"}: kann MBM noch nicht übernehmen`].filter(Boolean).join(" · ")}</small>
+                                            <small>{[(a.kind === "credit_card" && a.cardNumber ? groupCardNumber(a.cardNumber) : a.iban && groupIban(a.iban)) || a.externalId, a.owner, a.noAccess ? "schon in MBM, dir fehlt der Zugriff" : a.accountId ? "schon in MBM – wird verknüpft" : a.supported && a.heldBy !== null ? `schon über „${a.heldBy}“ in MBM` : a.supported && a.ignored ? "bisher nicht übernommen" : null, a.supported ? null : !isEuro(a.currency) ? `${a.currency}: MBM führt nur Konten in Euro` : `${KIND_NAME[a.kind] ?? "Kontoart"}: kann MBM noch nicht übernehmen`].filter(Boolean).join(" · ")}</small>
                                         </span>
                                     </label>
                                 ))}

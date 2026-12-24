@@ -4,6 +4,8 @@ import { Command } from "cmdk";
 import { isClosed, isOffline, parseTxQuery, singleAccount } from "@mbm/shared";
 import { Dialog as RDialog } from "radix-ui";
 import { CalendarDays, Eye, EyeOff, Home, Keyboard, List, Lock, LogOut, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Tag, Wand2, FolderOpen, Send, FileUp } from "lucide-react";
+import { useCanEditAny, useIsAdmin } from "../lib/rights";
+import { AccountAccessDialog } from "../dialogs/AccountAccess";
 import { useAccounts, useCategoryIndex, useGroups, useTransactions } from "../lib/queries";
 import { ui, useUi } from "../lib/ui";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
@@ -85,6 +87,8 @@ export function DialogHost() {
             return <FundingSourceDialog txIds={d.txIds} skipped={d.skipped} />;
         case "fundingPick":
             return <FundingPickDialog txId={d.txId} as={d.as} />;
+        case "accountAccess":
+            return <AccountAccessDialog accountId={d.accountId} />;
         case "closeAccount":
             return <CloseAccountDialog accountId={d.accountId} />;
         case "sync":
@@ -110,13 +114,14 @@ const HELP_SECTIONS = [
 ] as const;
 
 function Help() {
+    const admin = useIsAdmin();
     return (
         <Modal title="Tastenkürzel" onClose={() => ui.close()}>
             {HELP_SECTIONS.map(([scope, title]) => (
                 <section key={scope} className="help-sec">
                     <h3 className="label">{title}</h3>
                     <div className="help-grid">
-                        {KEYS.filter((k) => k.scope === scope).map((k) => (
+                        {KEYS.filter((k) => k.scope === scope && (admin || k.id !== "goRules")).map((k) => (
                             <div key={k.id}>
                                 <span>{k.label}</span>
                                 <span>{k.keys.map((x) => <Kbd key={x}>{x}</Kbd>)}</span>
@@ -131,6 +136,8 @@ function Help() {
 
 function Palette() {
     const navigate = useNavigate();
+    const admin = useIsAdmin();
+    const canEdit = useCanEditAny();
     const accounts = useAccounts().data ?? [];
     const groups = useGroups().data ?? [];
     const { index } = useCategoryIndex();
@@ -170,7 +177,7 @@ function Palette() {
                                     <Item icon={<Ic icon={Home} size={17} />} label="Übersicht" kbd={keyText("goOverview")} onSelect={() => go("/")} />
                                     <Item icon={<Ic icon={List} size={17} />} label="Alle Umsätze" onSelect={() => go("/transactions")} />
                                     <Item icon={<Ic icon={Send} size={17} />} label="Überweisen" kbd={keyText("goTransfer")} onSelect={() => go("/transfer")} />
-                                    <Item icon={<Ic icon={Wand2} size={17} />} label="Regeln" kbd={keyText("goRules")} onSelect={() => go("/settings", { tab: "rules" })} />
+                                    {admin && <Item icon={<Ic icon={Wand2} size={17} />} label="Regeln" kbd={keyText("goRules")} onSelect={() => go("/settings", { tab: "rules" })} />}
                                     <Item icon={<Ic icon={CalendarDays} size={17} />} label="Aufträge" kbd={keyText("goOrders")} onSelect={() => go("/orders")} />
                                     <Item icon={<Ic icon={Settings} size={17} />} label="Einstellungen" kbd={keyText("goSettings")} onSelect={() => go("/settings")} />
                                 </Command.Group>
@@ -194,9 +201,9 @@ function Palette() {
                                     ))}
                                 </Command.Group>
                                 <Command.Group heading="Aktionen">
-                                    <Item icon={<Ic icon={Plus} size={17} />} label="Buchung erfassen" kbd={keyText("booking")} onSelect={() => run(() => openBooking())} />
+                                    {(accounts.length === 0 || canEdit) && <Item icon={<Ic icon={Plus} size={17} />} label="Buchung erfassen" kbd={keyText("booking")} onSelect={() => run(() => openBooking())} />}
                                     <Item icon={<Ic icon={Plus} size={17} />} label="Konto hinzufügen" onSelect={() => run(() => ui.open({ kind: "addAccount" }))} />
-                                    {accounts.length > 0 && (
+                                    {canEdit && (
                                         <Item icon={<Ic icon={FileUp} size={17} />} label="CSV importieren" onSelect={() => run(() => openImport(currentAccount))} />
                                     )}
                                     <Item

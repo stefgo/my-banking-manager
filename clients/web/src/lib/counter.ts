@@ -3,6 +3,7 @@
 
 import { isAutoLinked, isAutoSettled, madeInMbm, settlementOf, type Account, type Transaction, type TxSource } from "@mbm/shared";
 import { fmtSigned } from "./format";
+import { can } from "./rights";
 
 /** A booking that can be linked to another one (the server checks it again). */
 export const isLinkable = (tx: Transaction): boolean =>
@@ -14,7 +15,7 @@ export const isLinkable = (tx: Transaction): boolean =>
  * a booking that cannot be linked (the server checks it again).
  */
 export const counterTargets = (tx: Transaction, accounts: Account[]): Account[] =>
-    isLinkable(tx) ? accounts.filter((a) => a.acceptsCounters && a.id !== tx.accountId && (a.closedOn === null || tx.bookingDate < a.closedOn)) : [];
+    isLinkable(tx) ? accounts.filter((a) => a.acceptsCounters && can(a, "edit") && a.id !== tx.accountId && (a.closedOn === null || tx.bookingDate < a.closedOn)) : [];
 
 /** Two bookings that can be linked to each other. */
 export const canLinkPair = (a: Transaction, b: Transaction): boolean => a.id !== b.id && isLinkable(a) && isLinkable(b) && a.amount === -b.amount;
@@ -26,6 +27,7 @@ export const canLinkPair = (a: Transaction, b: Transaction): boolean => a.id !==
  */
 export const canSetSource = (tx: Transaction, account: Account | undefined): boolean =>
     !!account?.fundingActive &&
+    can(account, "edit") &&
     tx.accountId === account.id &&
     tx.status === "booked" &&
     tx.deletedAt === null &&

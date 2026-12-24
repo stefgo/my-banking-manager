@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Dialog as RDialog } from "radix-ui";
 import { Copy, List, Send, Trash2, X } from "lucide-react";
 import { groupIban, routes } from "@mbm/shared";
+import { can } from "../lib/rights";
 import { call } from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import { dateText, dateTime, fmt } from "../lib/format";
@@ -122,7 +123,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                         </dl>
                     </section>
                     <div className="d-actions">
-                        {t.action !== "delete" && (
+                        {t.action !== "delete" && can(account, "edit") && (
                             <Button
                                 icon={Send}
                                 onClick={() => start({ accountId: t.accountId, payeeName: t.payeeName, payeeIban: t.payeeIban, payeeBic: t.payeeBic, amount: t.amount, remittance: t.remittance, instant: t.instant })}
@@ -141,7 +142,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                 Buchung zeigen
                             </Button>
                         )}
-                        {!isRunning(t.status) && (
+                        {!isRunning(t.status) && can(account, "edit") && (
                             <Button className="btn-danger" icon={Trash2} onClick={remove}>
                                 Aus Verlauf löschen
                             </Button>

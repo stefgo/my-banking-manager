@@ -12,6 +12,14 @@ Nothing inside an HTML comment is published.
 
 ### Neu
 
+- **Rollen und Rechte je Konto:** Benutzer sind jetzt Verwalter oder Mitglied. Verwalter sehen und dürfen alles. Ein Mitglied
+  sieht nur die Konten, für die es Zugriff hat, je Konto in einer von drei Stufen: **Ansehen**, **Bearbeiten** (Kategorien
+  zuordnen, buchen, importieren, mit eigener Bank-Anmeldung überweisen) und **Verwalten** (umbenennen, auflösen, löschen).
+  Salden, Auswertungen, Suche, Aufträge und Protokoll zeigen nur diese Konten. Die Rechte vergibst du unter
+  **Einstellungen → Benutzer → Rechte …**, dort auch für eine ganze Gruppe auf einmal, oder im Menü eines Kontos unter
+  **Zugriff …**. Jede Änderung bestätigst du mit Code oder Passkey; sie wirkt sofort, auch in offenen Fenstern. Regeln,
+  Kategorien, Gruppen, Verknüpfungen, Benutzer und System sind Sache der Verwalter. Liegt die Gegenbuchung in einem Konto
+  ohne Zugriff, steht dort nur das, ohne Namen und Betrag.
 - **Konto nach der Überweisung abrufen:** Hat die Bank eine Überweisung ausgeführt, ruft MBM das Konto
   gleich danach ab, für den neuen Saldo und die Buchung. Das gilt für Bankzugänge, die bei **Alle abrufen**
   mitgenommen werden. Einen Zugang, den du daraus herausgenommen hast, etwa weil er bei jedem Abruf eine
@@ -257,6 +265,10 @@ Nothing inside an HTML comment is published.
 
 ### Upgrade
 
+- **Alle bisherigen Benutzer werden Verwalter:** Beim Update ändert sich für niemanden etwas. Soll jemand nur bestimmte Konten
+  sehen, mach daraus unter **Einstellungen → Benutzer → Rechte …** ein Mitglied und wähle die Konten. Neue Benutzer sind
+  ohne andere Wahl Mitglieder ohne Konten. Mindestens ein Verwalter bleibt immer. Die Rechte regeln, was MBM zeigt und
+  zulässt; wer an den Server selbst und seinen Schlüssel kommt, kommt weiter an alle Daten.
 - **Tägliche Sicherung ist an:** Ohne eigene Einstellung legt MBM beim ersten Start eine Sicherung unter `backups/` an, danach
   alle 24 Stunden. Die letzten sieben bleiben, von Hand angelegte zählen mit. Eine, die du länger behalten willst, kopierst
   du vorher woanders hin, oder du erhöhst `MBM_BACKUP_KEEP`. Plane im Datenverzeichnis Platz für sieben Kopien der Datenbank

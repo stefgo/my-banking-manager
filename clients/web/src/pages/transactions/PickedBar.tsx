@@ -2,6 +2,7 @@
 
 import { Check, CheckCheck, CircleDot, Link2, Route, Tag, X } from "lucide-react";
 import { routes, type Transaction } from "@mbm/shared";
+import { can } from "../../lib/rights";
 import { call } from "../../lib/api";
 import { canLinkPair, sourceChoice } from "../../lib/counter";
 import { fmtSigned, plural } from "../../lib/format";
@@ -36,6 +37,7 @@ export function PickedBar({
     const { index } = useCategoryIndex();
     const catItems = useCategoryItems({ none: true });
     const action = useAction();
+    const editable = useEditable(txs);
     if (picked.size === 0) return null;
 
     // Several bookings at once: ask first, and say how many lose a category they already have
@@ -72,7 +74,7 @@ export function PickedBar({
             <span>
                 {picked.size} ausgewählt · <span className="amt" title="Summe der ausgewählten Beträge">{fmtSigned(txs.reduce((s, t) => s + t.amount, 0))}</span>
             </span>
-            <Picker
+            {editable && <Picker
                 open={categoryOpen}
                 onOpenChange={onCategoryOpen}
                 items={catItems}
@@ -85,8 +87,8 @@ export function PickedBar({
                         <Kbd>C</Kbd>
                     </button>
                 }
-            />
-            <LinkPicked txs={txs} />
+            />}
+            {editable && <LinkPicked txs={txs} />}
             <SourcePicked txs={txs} />
             <ReadToggle txs={txs} />
             <button onClick={() => ui.pick(all.map((t) => t.id))}>Alle</button>
@@ -103,6 +105,12 @@ export function PickedBar({
             )}
         </div>
     );
+}
+
+/** Whether all of them lie in accounts the user may edit: an action is refused for all if one does not. */
+function useEditable(txs: readonly Transaction[]): boolean {
+    const accounts = useAccounts().data ?? [];
+    return txs.every((t) => can(accounts.find((a) => a.id === t.accountId), "edit"));
 }
 
 /** Links the picked bookings, offered when exactly two that fit are picked. */
