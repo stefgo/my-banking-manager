@@ -504,7 +504,7 @@ function ModelView({ accountId }: { accountId: number }) {
             <p className="muted small">
                 Je Merkmal: wie oft ein Wert bei einer Herkunft oder Zuordnung vorkommt, im Startwissen und heute. Mit wenigen Beispielen bestimmt das Startwissen, mit vielen bestimmen es deine Daten.
             </p>
-            <label className="row small gap-2">
+            <label className="check-row">
                 <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
                 Auch Werte zeigen, die sich nicht verschoben haben
             </label>
