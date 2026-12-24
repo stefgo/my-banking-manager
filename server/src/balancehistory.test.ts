@@ -3,6 +3,7 @@
 
 import { ConnectorTransaction } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SYSTEM } from "./services/access.js";
 import { createPsd2Connection, detachAccount } from "./services/bankaccess.js";
 import { applyFetch } from "./services/fetchimport.js";
 import { getAccount, listAccounts } from "./services/accounts.js";
@@ -125,7 +126,7 @@ describe("the bank's balance at the account", () => {
         onDay("2026-11-18");
         fetchWith([pharmacy], null);
         db().prepare("UPDATE accounts SET closed_on = '2026-11-18' WHERE id = ?").run(account);
-        expect(listAccounts(db()).find((a) => a.id === account)!.bankBalance).toBeNull();
+        expect(listAccounts(db(), SYSTEM).find((a) => a.id === account)!.bankBalance).toBeNull();
         db().prepare("UPDATE accounts SET closed_on = NULL WHERE id = ?").run(account);
         detachAccount(db(), account, "keep");
         expect(bank()).toBeNull();

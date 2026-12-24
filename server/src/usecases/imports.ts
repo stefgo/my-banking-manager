@@ -1,5 +1,6 @@
 // Use cases of CSV imports and their formats.
 
+import { noPermission } from "../services/access.js";
 import { getAccount } from "../services/accounts.js";
 import type { Change } from "../services/change.js";
 import * as importFormats from "../services/importFormats.js";
@@ -20,6 +21,7 @@ export function commitImport(
         excludeLines?: CommitArgs[8] | undefined;
     },
 ) {
+    if (input.createCategories && !c.viewer.all) throw noPermission("Kategorien legt nur ein Verwalter an. Importiere ohne neue Kategorien.");
     const result = imports.commitImport(c.db, accountId, input.fileName, input.content, { columns: input.columns, format: input.format }, c.actor.userId, input.createCategories, input.replaceCategoryLines, input.excludeLines);
     const details = [
         `${result.imported} neu`,

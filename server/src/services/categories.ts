@@ -1,6 +1,7 @@
 import { ROTATING_COLORS, type Category, type CategoryFlow, type CategoryList, type Info, type UncategorizedSlot } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { badRequest, notFound } from "../errors.js";
+import { accountFilter, SYSTEM, type Viewer } from "./access.js";
 import { infoValues, readInfo, type InfoColumns } from "./info.js";
 import { releaseRuleRefs } from "./rulestore.js";
 
@@ -28,7 +29,8 @@ const toCategory = (r: CategoryRow, effectiveFlow: CategoryFlow): Category => ({
     info: readInfo(r),
 });
 
-const SELECT = `SELECT c.*, (SELECT count(*) FROM transaction_categories tc JOIN transactions t ON t.id = tc.transaction_id WHERE tc.category_id = c.id AND t.deleted_at IS NULL) AS count FROM categories c`;
+/** Categories with the number of bookings the viewer sees in them. */
+const select = (viewer: Viewer) => `SELECT c.*, (SELECT count(*) FROM transaction_categories tc JOIN transactions t ON t.id = tc.transaction_id WHERE tc.category_id = c.id AND t.deleted_at IS NULL AND ${accountFilter(viewer, "t.account_id")}) AS count FROM categories c`;
 
 /**
  * How every category counts in income and expenses: by its own setting, else by that of the nearest ancestor with one,
@@ -51,15 +53,15 @@ export function categoryFlows(db: Db): Map<number, CategoryFlow> {
     return flows;
 }
 
-export function listCategories(db: Db): CategoryList {
+export function listCategories(db: Db, viewer: Viewer): CategoryList {
     const flows = categoryFlows(db);
-    const items = (db.prepare(`${SELECT} ORDER BY c.position, c.id`).all() as CategoryRow[]).map((r) => toCategory(r, flows.get(r.id) ?? "sign"));
-    const uncategorized = (db.prepare("SELECT count(*) AS n FROM transactions t WHERE t.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM transaction_categories c WHERE c.transaction_id = t.id)").get() as { n: number }).n;
+    const items = (db.prepare(`${select(viewer)} ORDER BY c.position, c.id`).all() as CategoryRow[]).map((r) => toCategory(r, flows.get(r.id) ?? "sign"));
+    const uncategorized = (db.prepare(`SELECT count(*) AS n FROM transactions t WHERE t.deleted_at IS NULL AND ${accountFilter(viewer, "t.account_id")} AND NOT EXISTS (SELECT 1 FROM transaction_categories c WHERE c.transaction_id = t.id)`).get() as { n: number }).n;
     return { items, uncategorized, none: getSlot(db) };
 }
 
 export function getCategory(db: Db, id: number): Category {
-    const row = db.prepare(`${SELECT} WHERE c.id = ?`).get(id) as CategoryRow | undefined;
+    const row = db.prepare(`${select(SYSTEM)} WHERE c.id = ?`).get(id) as CategoryRow | undefined;
     if (!row) throw notFound("Kategorie");
     return toCategory(row, categoryFlows(db).get(id) ?? "sign");
 }

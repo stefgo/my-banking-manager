@@ -186,6 +186,8 @@ export const OfferedAccount = z.object({
     ignored: z.boolean(),
     /** Name of another bank access the account is in MBM through already: it cannot be taken over here as well. */
     heldBy: z.string().nullable(),
+    /** In MBM through this access, but not released for the signed-in user: an administrator has to. */
+    noAccess: z.boolean(),
 });
 export type OfferedAccount = z.infer<typeof OfferedAccount>;
 export const OfferedAccounts = z.object({

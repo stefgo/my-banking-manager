@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 import { type AccountScope, type CounterLinkPair, type CounterLinkPreview, type CounterLinkSide, type CounterLinkSummary } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { badRequest, conflict } from "../errors.js";
+import { SYSTEM } from "./access.js";
 import { accountsInScope } from "./accounts.js";
 import { cleanIban } from "./returns.js";
 import { readBookings } from "./bookingview.js";
@@ -352,7 +353,7 @@ export function planCounterLinks(db: Db, selection: LinkSelection): CounterLinkP
             },
         ]),
     );
-    const accounts = new Set(accountsInScope(db, selection.scope));
+    const accounts = new Set(accountsInScope(db, SYSTEM, selection.scope));
     const chosen = (s: CounterLinkSide) => accounts.has(s.accountId) && (!selection.from || s.bookingDate >= selection.from) && (!selection.to || s.bookingDate <= selection.to);
     const pairs = found
         .map((p): CounterLinkPair => ({ key: `${p.outId}-${p.inId}`, out: sides.get(p.outId)!, in: sides.get(p.inId)!, feature: p.feature, sure: p.sure }))

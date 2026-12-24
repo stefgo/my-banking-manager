@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AccessLevel, Role } from "../access.js";
 import { Cents, Id, IsoDate, Name, Timestamp } from "./common.js";
 import { ACTIVITY_REF_KINDS } from "../activity.js";
 import { ActivityRetention } from "../settings.js";
@@ -249,6 +250,7 @@ export const RecoveryKeyResponse = z.object({ recoveryKey: z.string().describe("
 export const Me = z.object({
     id: Id,
     name: z.string(),
+    role: Role,
     deviceId: Id,
     /** Locked after inactivity: the client shows only the password prompt. */
     sessionLocked: z.boolean(),
@@ -287,13 +289,28 @@ export const TotpConfirmRequest = z.object({
 export const User = z.object({
     id: Id,
     name: z.string(),
+    role: Role,
     totpActive: z.boolean(),
     createdAt: Timestamp,
     lastLoginAt: Timestamp.nullable(),
 });
 export type User = z.infer<typeof User>;
 
-export const CreateUserRequest = z.object({ name: Name, password: Password }).and(CodeProof);
+/** The level of a member on one account; accounts left out are not theirs to see. */
+const AccountLevel = z.object({ accountId: Id, level: AccessLevel });
+export const CreateUserRequest = z
+    .object({ name: Name, password: Password, role: Role.default("member"), accounts: z.array(AccountLevel).max(1000).default([]).describe("Levels of a member; an administrator has none") })
+    .and(CodeProof);
+
+/** The level of one user on one account. */
+export const AccessGrant = z.object({ userId: Id, accountId: Id, level: AccessLevel });
+export type AccessGrant = z.infer<typeof AccessGrant>;
+export const SetUserAccessRequest = z
+    .object({ role: Role, accounts: z.array(AccountLevel).max(1000).describe("All levels of the member; what is left out is withdrawn. Without meaning for an administrator") })
+    .and(CodeProof);
+export const SetAccountAccessRequest = z
+    .object({ users: z.array(z.object({ userId: Id, level: AccessLevel })).max(1000).describe("All members with access to the account; what is left out is withdrawn") })
+    .and(CodeProof);
 export const ChangePasswordRequest = z.object({ current: z.string().min(1), next: Password, code: TotpCode.describe("Code of the signed-in user") });
 export const SetPasswordRequest = z.object({ password: Password }).and(CodeProof);
 

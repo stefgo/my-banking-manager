@@ -132,7 +132,7 @@ describe("PSD2 bank access", () => {
         expect((await api("POST", `/api/bank-connections/${id}/consent`, { redirectUrl: CALLBACK })).status).toBe(200);
         const back = eb.approve();
 
-        const created = await api("POST", "/api/users", { name: "Ben", password: "bens-langes-passwort", code: confirmCode(t, secret) });
+        const created = await api("POST", "/api/users", { role: "admin", name: "Ben", password: "bens-langes-passwort", code: confirmCode(t, secret) });
         expect(created.status).toBe(200);
         const ben = await signInCreatedUser(t, "Ben", "bens-langes-passwort");
         expect((await ben.api("POST", "/api/psd2/consent", back)).status).toBe(404);

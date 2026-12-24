@@ -1,8 +1,9 @@
-import type { ActivityAction, Device, User } from "@mbm/shared";
+import type { ActivityAction, Device, Role, User } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { hashToken, newToken } from "../crypto/secrets.js";
 import { conflict, notFound } from "../errors.js";
+import { setRights, type UserRights, type Viewer } from "./access.js";
 
 // ---------- Activity log ----------
 
@@ -26,6 +27,7 @@ export function logActivity(db: Db, actor: Actor, action: ActivityAction, target
 export interface UserRow {
     id: number;
     name: string;
+    role: Role;
     totp_secret: string | null;
     totp_last_step: number | null;
     created_at: string;
@@ -35,6 +37,7 @@ export interface UserRow {
 export const toUser = (r: UserRow): User => ({
     id: r.id,
     name: r.name,
+    role: r.role,
     totpActive: r.totp_secret !== null,
     createdAt: r.created_at,
     lastLoginAt: r.last_login_at,
@@ -54,10 +57,19 @@ export function requireUser(db: Db, id: number): UserRow {
 export const listUsers = (db: Db): User[] => (db.prepare("SELECT * FROM users ORDER BY name COLLATE NOCASE").all() as UserRow[]).map(toUser);
 
 /** The password lives in the key store only: the caller writes the user's slot there. */
-export function createUser(db: Db, name: string): User {
+export function createUser(db: Db, name: string, role: Role): User {
     if (findUserByName(db, name)) throw conflict(`Es gibt schon einen Benutzer „${name}“.`, "name_taken");
-    const id = Number(db.prepare("INSERT INTO users (name, created_at) VALUES (?, ?)").run(name, nowIso()).lastInsertRowid);
+    const id = Number(db.prepare("INSERT INTO users (name, role, created_at) VALUES (?, ?, ?)").run(name, role, nowIso()).lastInsertRowid);
     return toUser(requireUser(db, id));
+}
+
+/** A new user with role and levels, or none at all. */
+export function createUserWithRights(db: Db, name: string, rights: UserRights, by: number | null): User {
+    return db.transaction(() => {
+        const user = createUser(db, name, rights.role);
+        setRights(db, user.id, rights, by);
+        return user;
+    })();
 }
 
 /** Throws unless the user exists and is not the last one. */
@@ -65,6 +77,9 @@ export function requireDeletableUser(db: Db, id: number): UserRow {
     const user = requireUser(db, id);
     const n = (db.prepare("SELECT count(*) AS n FROM users").get() as { n: number }).n;
     if (n <= 1) throw conflict("Der letzte Benutzer kann nicht entfernt werden.", "last_user");
+    if (user.role === "admin" && (db.prepare("SELECT count(*) AS n FROM users WHERE role = 'admin'").get() as { n: number }).n <= 1) {
+        throw conflict("Der letzte Verwalter kann nicht entfernt werden. Mach zuerst jemand anderen zum Verwalter.", "last_admin");
+    }
     return user;
 }
 
@@ -122,8 +137,9 @@ export function createDevice(db: Db, userId: number, name: string, kind: "web" |
     return { device: db.prepare("SELECT * FROM devices WHERE id = ?").get(id) as DeviceRow, token };
 }
 
-export function listDevices(db: Db, currentId: number): Device[] {
-    return (db.prepare("SELECT * FROM devices WHERE revoked_at IS NULL ORDER BY last_seen_at DESC").all() as DeviceRow[]).map((r) => toDevice(r, currentId));
+/** The sessions the viewer sees: all of them, or a member's own. */
+export function listDevices(db: Db, currentId: number, viewer: Viewer): Device[] {
+    return (db.prepare("SELECT * FROM devices WHERE revoked_at IS NULL AND (? OR user_id = ?) ORDER BY last_seen_at DESC").all(viewer.all ? 1 : 0, viewer.userId) as DeviceRow[]).map((r) => toDevice(r, currentId));
 }
 
 export interface Session {

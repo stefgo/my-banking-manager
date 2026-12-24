@@ -1,6 +1,7 @@
 // Use cases of groups and accounts.
 
 import { formatIsoDay, formatSignedCents } from "@mbm/shared";
+import { grantCreator } from "../services/access.js";
 import * as accounts from "../services/accounts.js";
 import type { Change } from "../services/change.js";
 import * as orders from "../services/orders.js";
@@ -31,7 +32,9 @@ export function moveTreeNode(c: Change, input: Parameters<typeof accounts.moveTr
 }
 
 export function createOfflineAccount(c: Change, input: Parameters<typeof accounts.createOfflineAccount>[1]) {
+    if (input.groupId !== null) accounts.requireVisibleGroup(c.db, c.viewer, input.groupId);
     const account = accounts.createOfflineAccount(c.db, input);
+    grantCreator(c.db, c.actor.userId, account.id);
     c.log("account_created", account.name, "Offline-Konto");
     c.touch("accounts");
     return account;

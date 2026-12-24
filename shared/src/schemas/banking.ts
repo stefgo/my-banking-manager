@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AccessLevel } from "../access.js";
 import { Cents, ColorKeySchema as ColorKey, IconKeySchema as IconKey, Id, IsoDate, Name, Timestamp } from "./common.js";
 import { AccountScope, TxRange } from "./profile.js";
 import { IMPORT_FIELDS } from "../csv.js";
@@ -137,6 +138,7 @@ export const Account = z.object({
     info: AccountInfo,
     acceptsCounters: z.boolean().describe("MBM may book counter bookings here (by hand or by the rule action \"Gegenbuchung anlegen\"): always for offline accounts, for bank accounts only where the server allows it"),
     unproven: Cents.describe("Cents the bookings do not explain in the sections of the reconciliation with the bank's balance that count; 0 without a balance history"),
+    access: AccessLevel.describe("What the signed-in user may do with the account; manage for an administrator"),
     fundingActive: z.boolean().describe("The matcher works on the account (open, bank balance, switched on, with a decision or a gap in the reconciliation): the origin of its payments can be set"),
     fetchedAt: Timestamp.nullable().describe("Last successful fetch of the bookings from the bank; null for an offline account and one not fetched since it was attached"),
     bankBalance: AccountBankBalance.nullable().describe("The bank's newest balance and what was booked since; null for an offline account, a closed one and one the bank gave no balance for"),

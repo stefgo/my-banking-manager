@@ -3,6 +3,8 @@
 
 import type { BankConnectionKind, ConnectorAccount } from "@mbm/shared";
 import { AppError } from "../errors.js";
+import { can, grantCreator, noPermission } from "../services/access.js";
+import { requireVisibleGroup } from "../services/accounts.js";
 import * as bank from "../services/bankaccess.js";
 import type { Change } from "../services/change.js";
 
@@ -95,7 +97,12 @@ export function importAccounts(
     for (const choice of choices) {
         const acc = offered.find((a) => a.externalId === choice.externalId);
         if (!acc) throw new AppError("not_found", "not_found", "Dieses Konto hat die Bank nicht gemeldet.");
+        const known = bank.accountIdOf(c.db, conn.id, acc.externalId);
+        // That the own login reaches it is no release: an administrator decides
+        if (known !== null && !can(c.viewer, known, "read")) throw noPermission(`„${acc.name}“ ist schon in MBM. Bitte einen Verwalter um Zugriff.`);
+        if (known === null && choice.groupId !== null) requireVisibleGroup(c.db, c.viewer, choice.groupId);
         const r = bank.takeOverAccount(c.db, conn.id, loginId, acc, choice);
+        if (r.created) grantCreator(c.db, c.actor.userId, r.accountId);
         (r.created ? created : linked).push(r.accountId);
     }
     for (const externalId of ignore) {

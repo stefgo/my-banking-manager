@@ -16,6 +16,7 @@ import {
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { badRequest } from "../errors.js";
+import { can, type Viewer } from "./access.js";
 import { assess, decisionsOf, fundable, fundingExamples, fundingSettings } from "./funding.js";
 import type { FundingDecision } from "./fundingstore.js";
 import { getTransactions } from "./transactions.js";
@@ -119,8 +120,8 @@ function overdueDecisions(db: Db, accountId: number, repaymentDays: number, toda
 }
 
 /** Accounts with decisions of the matcher, with what there is to look at, for the hint at the account. */
-export function fundingSummary(db: Db, today = todayIso()): FundingSummary {
-    const accounts = (db.prepare("SELECT DISTINCT account_id AS id FROM funding_decisions WHERE state = 'active'").all() as { id: number }[]).map((r) => r.id);
+export function fundingSummary(db: Db, viewer: Viewer, today = todayIso()): FundingSummary {
+    const accounts = (db.prepare("SELECT DISTINCT account_id AS id FROM funding_decisions WHERE state = 'active'").all() as { id: number }[]).map((r) => r.id).filter((id) => can(viewer, id, "read"));
     const out: FundingSummary = [];
     for (const accountId of accounts) {
         const rows = decisionsOf(db, accountId);
@@ -140,7 +141,7 @@ export function fundingSummary(db: Db, today = todayIso()): FundingSummary {
 }
 
 /** The view "Herkunft von Zahlungen": every active decision with why, and the repayments without a purchase. */
-export function fundingOverview(db: Db, accountId: number, today = todayIso()): FundingOverview {
+export function fundingOverview(db: Db, accountId: number, viewer: Viewer, today = todayIso()): FundingOverview {
     const settings = fundingSettings(db, accountId);
     const a = fundable(db, accountId) ? assess(db, accountId, today) : null;
     const rows = a?.rows ?? decisionsOf(db, accountId);
@@ -185,7 +186,7 @@ export function fundingOverview(db: Db, accountId: number, today = todayIso()): 
         });
     const unpaired = (a?.result.repayments ?? []).filter((r) => r.paymentId === null).map((r) => ({ repaymentId: r.id, best: r.best }));
     const ids = [...new Set([...cases.flatMap((c) => [...(c.paymentId !== null ? [c.paymentId] : []), ...c.refundIds, ...(c.repaymentId !== null ? [c.repaymentId] : [])]), ...unpaired.flatMap((u) => [u.repaymentId, ...(u.best ? [u.best.paymentId] : [])])])];
-    const bookings = getTransactions(db, ids);
+    const bookings = getTransactions(db, ids, viewer);
     return { enabled: settings.enabled, cases, unpaired, bookings };
 }
 

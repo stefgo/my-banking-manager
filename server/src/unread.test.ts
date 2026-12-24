@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Account, Transaction, TransactionList, UnreadCounts } from "@mbm/shared";
 import { confirmCode, createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
+import { viewerOf } from "./services/access.js";
 import { unreadCounts } from "./services/unread.js";
 
 let t: TestApp;
@@ -16,7 +17,7 @@ const CSV = ["Buchungstag;Betrag;Beguenstigter/Zahlungspflichtiger;Verwendungszw
 /** Anna signed in, Ben as a second user, an offline account with two imported and one manual booking. */
 async function setUp() {
     const { api, secret } = await setUpSignedIn(t);
-    const ben = (await api<{ id: number }>("POST", "/api/users", { name: "Ben", password: "noch-ein-passwort", code: confirmCode(t, secret) })).body;
+    const ben = (await api<{ id: number }>("POST", "/api/users", { role: "admin", name: "Ben", password: "noch-ein-passwort", code: confirmCode(t, secret) })).body;
     const cash = (await api<Account>("POST", "/api/accounts", { name: "Bargeld" })).body;
     const other = (await api<Account>("POST", "/api/accounts", { name: "Sparbuch" })).body;
     const imported = (await api<{ importId: number }>("POST", `/api/accounts/${cash.id}/import`, { fileName: "x.csv", content: CSV })).body;
@@ -33,7 +34,7 @@ describe("new bookings", () => {
         expect(await counts()).toEqual({ accounts: [], total: 0 });
         expect((await list()).items.every((x) => !x.unread)).toBe(true);
         const db = t.vault.database;
-        expect(unreadCounts(db, ben.id)).toEqual({ accounts: [{ accountId: cash.id, count: 2 }, { accountId: other.id, count: 2 }], total: 4 });
+        expect(unreadCounts(db, viewerOf(db, ben.id))).toEqual({ accounts: [{ accountId: cash.id, count: 2 }, { accountId: other.id, count: 2 }], total: 4 });
     });
 
     it("count per account, show in the list and can be marked as read and as new again", async () => {

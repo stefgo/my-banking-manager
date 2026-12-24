@@ -21,6 +21,7 @@ import type { Clock } from "../clock.js";
 import type { Notifier } from "../notify.js";
 import type { Vault } from "../vault.js";
 import * as bank from "./bankaccess.js";
+import { can, requireAccess, viewerOf } from "./access.js";
 import { accountClosed, accountsInScope, isOpen, requireGroup } from "./accounts.js";
 import { applyFetch } from "./fetchimport.js";
 import { markOrdersFetched, replaceScheduledTransfers, replaceStandingOrders } from "./orders.js";
@@ -230,7 +231,10 @@ export class SyncManager {
     }
 
     private loginTargets(db: Db, userId: number, req: { accountId?: number; connectionId?: number; groupId?: number; accountIds?: number[]; ordersOnly?: boolean }): { login: bank.LoginRow; accountIds: number[] }[] {
+        // The own login may reach accounts that are not released for the user
+        const viewer = viewerOf(db, userId);
         if (req.accountId !== undefined) {
+            requireAccess(viewer, req.accountId, "read");
             const row = bank.loginOfAccount(db, req.accountId, userId);
             if (!row) {
                 const name = bank.connectionNameOf(db, req.accountId);
@@ -250,13 +254,13 @@ export class SyncManager {
         let inGroup: (id: number) => boolean = () => true;
         if (req.groupId !== undefined && req.connectionId === undefined) {
             requireGroup(db, req.groupId);
-            const ids = new Set(accountsInScope(db, `group:${req.groupId}`));
+            const ids = new Set(accountsInScope(db, viewer, `group:${req.groupId}`));
             inGroup = (id) => ids.has(id);
         } else if (req.accountIds !== undefined && req.connectionId === undefined) {
             const ids = new Set(req.accountIds);
             inGroup = (id) => ids.has(id);
         }
-        return logins.map((login) => ({ login, accountIds: bank.fetchableAccountIds(db, login.id).filter(inGroup) })).filter((t) => t.accountIds.length > 0);
+        return logins.map((login) => ({ login, accountIds: bank.fetchableAccountIds(db, login.id).filter((id) => inGroup(id) && can(viewer, id, "read")) })).filter((t) => t.accountIds.length > 0);
     }
 
     private async execute(run: Run): Promise<void> {

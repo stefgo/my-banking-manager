@@ -26,6 +26,15 @@ export function markSessionLocked(): void {
     queryClient.setQueryData<Me | null>(["me"], (me) => (me ? { ...me, sessionLocked: true } : me));
 }
 
+/**
+ * The role or the accounts of this user changed. What is not shown right now is dropped, so that a
+ * withdrawn account does not come back from memory; what is shown loads again.
+ */
+function accessChanged(): void {
+    queryClient.removeQueries({ type: "inactive" });
+    void queryClient.invalidateQueries();
+}
+
 /** Listens to the server's events while signed in; reconnects with growing pauses. */
 export function useServerEvents(enabled: boolean): void {
     useEffect(() => (enabled ? connectEvents() : undefined), [enabled]);
@@ -94,6 +103,8 @@ export function connectEvents(): () => void {
             const ev = parsed.data;
             if (ev.type === "changed") invalidate(...ev.topics);
             else if (ev.type === "sync") receiveSyncRuns(ev.runs);
+            // What may be seen has changed: nothing shown may stay from before
+            else if (ev.type === "access") accessChanged();
             else if (ev.type === "profile") void queryClient.invalidateQueries({ queryKey: ["profile"] });
             else if (ev.type === "session_locked") {
                 end();

@@ -13,6 +13,7 @@ import {
     type Transaction,
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
+import { accountFilter, can, SYSTEM, type Viewer } from "./access.js";
 import { getInstanceSetting } from "./instancesettings.js";
 import { getTransactions } from "./transactions.js";
 
@@ -43,7 +44,7 @@ export function readBookingStates(db: Db, ids: readonly number[]): Map<number, B
     if (!ids.length) return out;
     const accounts = names(db, "accounts");
     const categories = names(db, "categories");
-    for (const t of getTransactions(db, [...new Set(ids)])) {
+    for (const t of getTransactions(db, [...new Set(ids)], SYSTEM)) {
         const account = accounts.get(t.accountId) ?? "";
         const shown = t.edits.counterparty?.value ?? (t.ultimateParty || t.counterpartyName);
         const partners = [t.counter?.transactionId, t.paidId, t.paidById, t.funding?.paymentId, t.funding?.repaymentId, ...(t.funding?.refundIds ?? [])].filter(
@@ -142,18 +143,39 @@ function toRef(r: RefRow): ActivityRef {
     };
 }
 
-/** All records the entry `id` names, in the order they were written. */
-export function listRefs(db: Db, id: number): ActivityRef[] {
-    return (db.prepare(`${REF_SELECT} WHERE r.activity_id = ? ORDER BY r.rowid`).all(id) as RefRow[]).map(toRef);
+/** Shown in place of the name of an account the viewer does not see. */
+const HIDDEN_ACCOUNT = "Konto ohne Zugriff";
+
+/**
+ * The records a member sees: those in their accounts, a record that is gone by the name its account had. A change
+ * of the counter booking names an account too, which may be hidden.
+ */
+function visibleRefs(db: Db, viewer: Viewer): (refs: ActivityRef[]) => ActivityRef[] {
+    if (viewer.all) return (refs) => refs;
+    const own = new Set((db.prepare(`SELECT name FROM accounts WHERE ${accountFilter(viewer, "id")}`).all() as { name: string }[]).map((a) => a.name));
+    const name = (v: ActivityValue): ActivityValue => (typeof v === "string" && v !== "" && !own.has(v) ? HIDDEN_ACCOUNT : v);
+    return (refs) =>
+        refs
+            .filter((r) => (r.accountId !== null ? can(viewer, r.accountId, "read") : own.has(String(r.snapshot.account ?? ""))))
+            .map((r) => ({ ...r, changes: r.changes.map((c) => (c.field === "counter" ? { ...c, before: name(c.before), after: name(c.after) } : c)) }));
 }
+
+const refsOf = (db: Db, id: number): ActivityRef[] => (db.prepare(`${REF_SELECT} WHERE r.activity_id = ? ORDER BY r.rowid`).all(id) as RefRow[]).map(toRef);
+
+/** The records the entry `id` names, in the order they were written, as far as the viewer sees them. */
+export const listRefs = (db: Db, id: number, viewer: Viewer): ActivityRef[] => visibleRefs(db, viewer)(refsOf(db, id));
 
 // ---------- The log ----------
 
 type EntryRow = Omit<ActivityEntry, "refCount" | "refs">;
 
-/** The newest entries, each with its first records; with `ref` only the entries that name that record. */
-export function listActivity(db: Db, limit: number, ref?: { kind: ActivityRefKind; id: number }): ActivityEntry[] {
-    const where = ref ? "WHERE a.id IN (SELECT activity_id FROM activity_refs WHERE kind = ? AND ref_id = ?)" : "";
+/**
+ * The newest entries, each with its first records; with `ref` only the entries that name that record. A member
+ * sees their own entries, and of a record in their accounts (the caller checks that) also those of others,
+ * without the texts, which may name other accounts.
+ */
+export function listActivity(db: Db, limit: number, viewer: Viewer, ref?: { kind: ActivityRefKind; id: number }): ActivityEntry[] {
+    const where = ref ? "WHERE a.id IN (SELECT activity_id FROM activity_refs WHERE kind = ? AND ref_id = ?)" : viewer.all ? "" : "WHERE a.user_id = ?";
     const rows = db
         .prepare(
             `SELECT a.id, a.created_at AS createdAt, a.user_id AS userId, COALESCE(u.name, a.user_name) AS userName,
@@ -162,8 +184,16 @@ export function listActivity(db: Db, limit: number, ref?: { kind: ActivityRefKin
              ${where}
              ORDER BY a.id DESC LIMIT ?`,
         )
-        .all(...(ref ? [ref.kind, ref.id] : []), limit) as EntryRow[];
+        .all(...(ref ? [ref.kind, ref.id] : viewer.all ? [] : [viewer.userId]), limit) as EntryRow[];
     if (!rows.length) return [];
+    if (!viewer.all) {
+        const visible = visibleRefs(db, viewer);
+        return rows.map((r) => {
+            const refs = visible(refsOf(db, r.id));
+            if (ref) refs.sort((a, b) => Number(b.kind === ref.kind && b.id === ref.id) - Number(a.kind === ref.kind && a.id === ref.id));
+            return { ...r, ...(r.userId === viewer.userId ? {} : { target: null, details: null }), refCount: refs.length, refs: refs.slice(0, ACTIVITY_REFS_INLINE) };
+        });
+    }
     // With a record asked for, that one comes first among the records of its entries
     const first = ref ? `CASE WHEN x.kind = ? AND x.id = ? THEN 0 ELSE 1 END, ` : "";
     const refRows = db

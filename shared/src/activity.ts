@@ -16,6 +16,7 @@ export const ACTIVITY_LABELS = {
     user_created: "Benutzer angelegt",
     user_renamed: "Benutzer umbenannt",
     user_deleted: "Benutzer entfernt",
+    access_changed: "Rechte geändert",
     password_changed: "Passwort geändert",
     password_set: "Passwort gesetzt",
     password_recovered: "Passwort mit Wiederherstellungsschlüssel gesetzt",

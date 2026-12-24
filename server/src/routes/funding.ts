@@ -12,11 +12,11 @@ import * as fundingCases from "../usecases/funding.js";
 const OK = { ok: true } as const;
 
 export function registerFundingRoutes(app: FastifyInstance, ctx: AppContext): void {
-    handle(app, ctx, routes.fundingSummary, ({ db }) => fundingview.fundingSummary(db));
+    handle(app, ctx, routes.fundingSummary, ({ db, viewer }) => fundingview.fundingSummary(db, viewer));
 
-    handle(app, ctx, routes.funding, ({ db, params }) => {
+    handle(app, ctx, routes.funding, ({ db, viewer, params }) => {
         accounts.requireAccount(db, params.id);
-        return fundingview.fundingOverview(db, params.id);
+        return fundingview.fundingOverview(db, params.id, viewer);
     });
 
     handle(app, ctx, routes.confirmFunding, ({ change, body }) => change((c) => fundingCases.confirm(c, body.ids)));
@@ -38,9 +38,9 @@ export function registerFundingRoutes(app: FastifyInstance, ctx: AppContext): vo
         return OK;
     });
 
-    handle(app, ctx, routes.fundingCandidates, ({ db, params }) => funding.fundingCandidates(db, params.id));
+    handle(app, ctx, routes.fundingCandidates, ({ db, viewer, params }) => funding.fundingCandidates(db, params.id, viewer));
 
-    handle(app, ctx, routes.fundingDebits, ({ db, params }) => funding.fundingDebits(db, params.id));
+    handle(app, ctx, routes.fundingDebits, ({ db, viewer, params }) => funding.fundingDebits(db, params.id, viewer));
 
     handle(app, ctx, routes.retryFunding, ({ change, params }) => {
         change((c) => fundingCases.retry(c, params.id));

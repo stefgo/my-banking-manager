@@ -33,6 +33,7 @@ import {
     todayIso,
     type Transaction,
 } from "@mbm/shared";
+import type { Viewer } from "./access.js";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, notFound } from "../errors.js";
@@ -515,10 +516,10 @@ function debitIds(db: Db, p: Booking): number[] {
 }
 
 /** "Welche Abbuchung?": the counter bookings of debits that may have paid payment `txId`. */
-export function fundingDebits(db: Db, txId: number): Transaction[] {
+export function fundingDebits(db: Db, txId: number, viewer: Viewer): Transaction[] {
     const p = requireDelivered(db, txId);
     if (sourceBlocker(db, p)) return [];
-    return getTransactions(db, debitIds(db, p));
+    return getTransactions(db, debitIds(db, p), viewer);
 }
 
 /**
@@ -624,7 +625,7 @@ export function retryFunding(db: Db, id: number): number {
  * Bookings to pick from in a correction, the likeliest first: for a refund its payments, for a
  * repayment its purchases, for a purchase its repayments; within the days of the settings.
  */
-export function fundingCandidates(db: Db, txId: number): Transaction[] {
+export function fundingCandidates(db: Db, txId: number, viewer: Viewer): Transaction[] {
     const tx = requireDelivered(db, txId);
     const s = fundingSettings(db, tx.accountId);
     const day = tx.recordDate;
@@ -648,5 +649,6 @@ export function fundingCandidates(db: Db, txId: number): Transaction[] {
     return getTransactions(
         db,
         ids.map((r) => r.id),
+        viewer,
     );
 }

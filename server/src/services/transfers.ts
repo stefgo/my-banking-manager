@@ -54,6 +54,7 @@ import type { Clock } from "../clock.js";
 import type { Notifier } from "../notify.js";
 import type { Vault } from "../vault.js";
 import { accountClosed, isOpen } from "./accounts.js";
+import { accountFilter, can, type Viewer } from "./access.js";
 import * as bank from "./bankaccess.js";
 import { orderRow, type ScheduledRow, type StandingRow } from "./orders.js";
 import { upsertPayee } from "./payees.js";
@@ -301,6 +302,11 @@ export class TransferManager {
         return [...this.runs.values(), ...this.starting.values()].some((r) => userId === undefined || r.userId === userId);
     }
 
+    /** True while a transfer or order of this user from one of these accounts starts, waits or runs. */
+    activeOf(userId: number, on: (accountId: number) => boolean): boolean {
+        return [...this.runs.values(), ...this.starting.values()].some((r) => r.userId === userId && on(r.accountId));
+    }
+
     /** True while a transfer or order of any user from this account starts, waits or runs. */
     activeOn(accountId: number): boolean {
         return [...this.runs.values(), ...this.starting.values()].some((r) => r.accountId === accountId);
@@ -317,14 +323,14 @@ export class TransferManager {
         return toApi(requireRow(db, id), userId, this.runs.get(id)?.challenge ?? null);
     }
 
-    list(db: Db, userId: number, q: { accountId?: number; limit: number; offset?: number }): Transfer[] {
+    list(db: Db, viewer: Viewer, q: { accountId?: number; limit: number; offset?: number }): Transfer[] {
         const offset = q.offset ?? 0;
         const rows = (
             q.accountId === undefined
-                ? db.prepare("SELECT * FROM transfers ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?").all(q.limit, offset)
-                : db.prepare("SELECT * FROM transfers WHERE account_id = ? ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?").all(q.accountId, q.limit, offset)
+                ? db.prepare(`SELECT * FROM transfers WHERE ${accountFilter(viewer, "account_id")} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`).all(q.limit, offset)
+                : db.prepare(`SELECT * FROM transfers WHERE account_id = ? AND ${accountFilter(viewer, "account_id")} ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`).all(q.accountId, q.limit, offset)
         ) as TransferRow[];
-        return rows.map((r) => toApi(r, userId, this.runs.get(r.id)?.challenge ?? null));
+        return rows.map((r) => toApi(r, viewer.userId!, this.runs.get(r.id)?.challenge ?? null));
     }
 
     // ---------- History ----------
@@ -343,10 +349,11 @@ export class TransferManager {
         return { account, details: `${describeRow(row)} an ${row.payee_name}, ${formatCents(row.amount)}` };
     }
 
-    /** Accounts the user reaches with an own login that allows transfers there. */
-    accounts(db: Db, userId: number) {
+    /** Accounts the user may edit and reaches with an own login that allows transfers there. */
+    accounts(db: Db, viewer: Viewer) {
         return bank
-            .reachableAccounts(db, userId)
+            .reachableAccounts(db, viewer.userId!)
+            .filter(({ id }) => can(viewer, id, "edit"))
             .filter(({ caps }) => caps.transfer || caps.instantTransfer || caps.createScheduledTransfer || caps.createStandingOrder)
             .map(({ id, name, iban, connectionName, caps, savePin }) => ({
                 id,

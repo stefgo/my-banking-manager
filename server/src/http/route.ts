@@ -9,6 +9,7 @@ import { userKeyOfSession } from "../services/userkey.js";
 import type { AutoLock } from "../autolock.js";
 import type { BankDirectory } from "../services/bankdirectory.js";
 import type { BankSessions } from "../services/banksessions.js";
+import { requireAdmin, requireRecords, viewerOf, type Viewer } from "../services/access.js";
 import { runChange, type Change, type Changes } from "../services/change.js";
 import type { ConnectorRegistry } from "../connectors/client.js";
 import type { SyncManager } from "../services/sync.js";
@@ -77,6 +78,8 @@ export interface Req<R extends RouteDef> {
     /** Set for routes with access "user" or "session". */
     session: Session;
     actor: Actor;
+    /** What the signed-in user may see and do; services that read for a user take it. */
+    viewer: Viewer;
     db: Db;
     fields: FieldCipher;
     request: FastifyRequest;
@@ -101,6 +104,7 @@ export function announce(events: EventHub, session: Session | null, changes: Cha
     if (changes.topics.length) events.changed(...changes.topics);
     if (session && changes.own.length) events.changedForUser(session.userId, session.deviceId, ...changes.own);
     if (session && changes.profile) events.profileChanged(session.userId, session.deviceId);
+    for (const userId of changes.access) events.accessChanged(userId);
 }
 
 /** Reads the session token from the cookie (web) or the Authorization header (devices). */
@@ -127,6 +131,16 @@ function parse<T extends z.ZodType>(schema: T | undefined, value: unknown, where
         throw new AppError("invalid", "invalid", `${field}${issue?.message ?? "Ungültige Anfrage"}`);
     }
     return result.data;
+}
+
+/** Refuses what the user's role or level does not allow. "scoped" routes filter by `req.viewer` themselves. */
+function checkRight(db: Db, viewer: Viewer, def: RouteDef, params: unknown): void {
+    const { right } = def;
+    if (right === null) throw new Error(`${def.method} ${def.path} needs a right`);
+    if (right === "admin") requireAdmin(viewer);
+    if (typeof right === "string") return;
+    const { id, kind } = params as { id: number; kind?: "standing" | "scheduled" };
+    requireRecords(db, viewer, right.of === "order" ? kind! : right.of, [id], right.account);
 }
 
 /**
@@ -161,12 +175,17 @@ export function handle<R extends RouteDef>(
             // Copies of the user key handed out in this request; zeroed when it ends
             const keys: Buffer[] = [];
             const actor: Actor = session ? { userId: session.userId, userName: session.userName, deviceId: session.deviceId } : { userId: null, userName: null, deviceId: null };
+            const params = parse(def.params, request.params, "params");
+            // Rights come before the handler, so a route cannot forget them
+            const viewer = session ? viewerOf(ctx.vault.database, session.userId) : null;
+            if (viewer) checkRight(ctx.vault.database, viewer, def, params);
             const req = {
-                params: parse(def.params, request.params, "params"),
+                params,
                 query: parse(def.query, request.query, "query"),
                 body: parse(def.body, request.body, "body"),
                 session: session as Session,
                 actor,
+                viewer: viewer as Viewer,
                 get db() {
                     return ctx.vault.database;
                 },

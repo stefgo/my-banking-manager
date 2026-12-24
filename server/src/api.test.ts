@@ -172,10 +172,10 @@ describe("sign-in", () => {
 
     it("manages further users without rights", async () => {
         const { api, secret } = await setUpSignedIn(t);
-        const created = await api<{ id: number; totpActive: boolean }>("POST", "/api/users", { name: "Ben", password: "noch-ein-passwort", code: confirmCode(t, secret) });
+        const created = await api<{ id: number; totpActive: boolean }>("POST", "/api/users", { role: "admin", name: "Ben", password: "noch-ein-passwort", code: confirmCode(t, secret) });
         expect(created.body.totpActive).toBe(false);
         // A name in use is refused before the code is checked
-        expect((await api("POST", "/api/users", { name: "ben", password: "noch-ein-passwort", code: "000000" })).status).toBe(409);
+        expect((await api("POST", "/api/users", { role: "admin", name: "ben", password: "noch-ein-passwort", code: "000000" })).status).toBe(409);
         const list = await api<{ name: string }[]>("GET", "/api/users");
         expect(list.body.map((u) => u.name)).toEqual(["Anna", "Ben"]);
         expect((await api("DELETE", `/api/users/${created.body.id}`, { code: confirmCode(t, secret) })).status).toBe(200);
@@ -185,7 +185,7 @@ describe("sign-in", () => {
 
     it("lets every user open the locked server with their own password", async () => {
         const { api, secret } = await setUpSignedIn(t);
-        await api("POST", "/api/users", { name: "Ben", password: "noch-ein-passwort", code: confirmCode(t, secret) });
+        await api("POST", "/api/users", { role: "admin", name: "Ben", password: "noch-ein-passwort", code: confirmCode(t, secret) });
         t.vault.lock();
         expect((await post("/api/auth/login", { name: "Ben", password: PASSWORD })).statusCode).toBe(401);
         // No second factor yet: the server opens so that Ben can set one up
@@ -195,7 +195,7 @@ describe("sign-in", () => {
 
     it("closes the way in for a changed password and a removed user", async () => {
         const { api, secret } = await setUpSignedIn(t);
-        const ben = (await api<{ id: number }>("POST", "/api/users", { name: "Ben", password: "noch-ein-passwort", code: confirmCode(t, secret) })).body;
+        const ben = (await api<{ id: number }>("POST", "/api/users", { role: "admin", name: "Ben", password: "noch-ein-passwort", code: confirmCode(t, secret) })).body;
         expect((await api("POST", `/api/users/${ben.id}/password`, { password: "bens-neues-passwort", code: confirmCode(t, secret) })).status).toBe(200);
         expect((await api("POST", "/api/auth/password", { current: "falsch-falsch-falsch", next: "annas-neues-passwort", code: confirmCode(t, secret) })).status).toBe(401);
         expect((await api("POST", "/api/auth/password", { current: PASSWORD, next: "annas-neues-passwort", code: confirmCode(t, secret) })).status).toBe(200);
@@ -207,7 +207,7 @@ describe("sign-in", () => {
 
     it("forgets a removed user's password", async () => {
         const { api, secret } = await setUpSignedIn(t);
-        const ben = (await api<{ id: number }>("POST", "/api/users", { name: "Ben", password: "noch-ein-passwort", code: confirmCode(t, secret) })).body;
+        const ben = (await api<{ id: number }>("POST", "/api/users", { role: "admin", name: "Ben", password: "noch-ein-passwort", code: confirmCode(t, secret) })).body;
         expect((await api("DELETE", `/api/users/${ben.id}`, { code: confirmCode(t, secret) })).status).toBe(200);
         t.vault.lock();
         expect((await post("/api/auth/login", { name: "Ben", password: "noch-ein-passwort" })).statusCode).toBe(401);
@@ -1799,7 +1799,7 @@ describe("races, limits and headers", () => {
 
     it("does not let a user remove themselves", async () => {
         const { api, secret } = await setUpSignedIn(t);
-        await api("POST", "/api/users", { name: "Ben", password: "noch-ein-passwort", code: confirmCode(t, secret) });
+        await api("POST", "/api/users", { role: "admin", name: "Ben", password: "noch-ein-passwort", code: confirmCode(t, secret) });
         const me = await api<{ id: number }>("GET", "/api/auth/me");
         const res = await api<{ error: string }>("DELETE", `/api/users/${me.body.id}`, { code: confirmCode(t, secret) });
         expect(res.status).toBe(409);

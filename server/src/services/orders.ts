@@ -7,6 +7,7 @@ import {
     type AccountScope, type ConnectorAccountCapabilities, type ConnectorScheduledTransfer, type ConnectorStandingOrder, type ForecastKnown, type Order, type OrderAccount, type Recurrence, type UpcomingOrder,
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
+import { can, type Viewer } from "./access.js";
 import { accountsInScope } from "./accounts.js";
 import { forgetOrdersFetched, markOrdersFetched as markFetched } from "./syncstate.js";
 
@@ -153,8 +154,8 @@ const baseOf = (r: BaseRow, own: Map<string, number>) => {
 const scheduledDate = (r: ScheduledRow): string => toBankingDay(r.execution_date);
 
 /** Orders of the accounts in scope, the next to run first, and what the user's logins may fetch there. */
-export function listOrders(db: Db, userId: number, scope: AccountScope, today = todayIso()): { orders: Order[]; accounts: OrderAccount[] } {
-    const ids = accountsInScope(db, scope);
+export function listOrders(db: Db, viewer: Viewer, scope: AccountScope, today = todayIso()): { orders: Order[]; accounts: OrderAccount[] } {
+    const ids = accountsInScope(db, viewer, scope);
     const own = ownIbans(db);
     const { standing, scheduled } = rowsOf(db, ids);
     const orders: Order[] = [
@@ -176,22 +177,24 @@ export function listOrders(db: Db, userId: number, scope: AccountScope, today = 
                  JOIN bank_login_accounts bla ON bla.account_id = a.id JOIN bank_logins l ON l.id = bla.login_id
                  WHERE l.user_id = ? AND bla.missing_since IS NULL AND a.closed_on IS NULL AND a.id IN (${inList(ids)}) ORDER BY a.id`,
             )
-            .all(userId, ...ids) as { id: number; orders_fetched_at: string | null; allowed_operations: string }[];
+            .all(viewer.userId, ...ids) as { id: number; orders_fetched_at: string | null; allowed_operations: string }[];
         for (const r of rows) {
             const caps = JSON.parse(r.allowed_operations) as Partial<ConnectorAccountCapabilities>;
             if (!caps.standingOrders && !caps.scheduledTransfers) continue;
+            // What goes to the bank takes the level as well as the bank's leave
+            const edit = can(viewer, r.id, "edit");
             accounts.push({
                 accountId: r.id,
                 standingOrders: !!caps.standingOrders,
                 scheduledTransfers: !!caps.scheduledTransfers,
                 needsApproval: (!!caps.standingOrders && !!caps.standingOrdersTan) || (!!caps.scheduledTransfers && !!caps.scheduledTransfersTan),
                 fetchedAt: r.orders_fetched_at,
-                createScheduled: !!caps.createScheduledTransfer,
-                changeScheduled: !!caps.changeScheduledTransfer,
-                deleteScheduled: !!caps.deleteScheduledTransfer,
-                createStanding: !!caps.createStandingOrder,
-                changeStanding: !!caps.changeStandingOrder,
-                deleteStanding: !!caps.deleteStandingOrder,
+                createScheduled: edit && !!caps.createScheduledTransfer,
+                changeScheduled: edit && !!caps.changeScheduledTransfer,
+                deleteScheduled: edit && !!caps.deleteScheduledTransfer,
+                createStanding: edit && !!caps.createStandingOrder,
+                changeStanding: edit && !!caps.changeStandingOrder,
+                deleteStanding: edit && !!caps.deleteStandingOrder,
             });
         }
     }
@@ -199,8 +202,8 @@ export function listOrders(db: Db, userId: number, scope: AccountScope, today = 
 }
 
 /** The single runs of the orders in scope from today on, by date. */
-export function upcomingOrders(db: Db, scope: AccountScope, days: number, count: number, today = todayIso()): UpcomingOrder[] {
-    const ids = accountsInScope(db, scope);
+export function upcomingOrders(db: Db, viewer: Viewer, scope: AccountScope, days: number, count: number, today = todayIso()): UpcomingOrder[] {
+    const ids = accountsInScope(db, viewer, scope);
     const own = ownIbans(db);
     const to = addDaysIso(today, days);
     const { standing, scheduled } = rowsOf(db, ids);
@@ -218,12 +221,12 @@ export function upcomingOrders(db: Db, scope: AccountScope, days: number, count:
 
 /**
  * The runs of all orders between `from` and `to` for the forecast, with their sign. An order debits its account and
- * credits the payee if that is an account in MBM, so it may stand for two payments.
+ * credits the payee if that is an account in MBM, so it may stand for two payments. Only orders of accounts the viewer sees.
  */
-export function knownRuns(db: Db, from: string, to: string): ForecastKnown[] {
+export function knownRuns(db: Db, viewer: Viewer, from: string, to: string): ForecastKnown[] {
     const own = ownIbans(db);
     const ibans = new Map([...own].map(([iban, id]) => [id, iban]));
-    const { standing, scheduled } = rowsOf(db);
+    const { standing, scheduled } = rowsOf(db, accountsInScope(db, viewer, "all"));
     const runs = (r: BaseRow, source: "standing" | "scheduled", date: string): ForecastKnown[] => {
         const { accountId, payeeAccountId, payeeIban, payeeName } = baseOf(r, own);
         const out: ForecastKnown[] = [{ accountId, date, amount: -r.amount, iban: normIban(payeeIban), name: payeeName, ownAccountId: payeeAccountId, source }];

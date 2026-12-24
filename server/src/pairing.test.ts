@@ -104,7 +104,7 @@ describe("a pairing code", () => {
         ];
         for (const [i, way] of ways.entries()) {
             const name = `Ben ${i}`;
-            const { body: user } = await api<{ id: number }>("POST", "/api/users", { name, password: "noch-ein-passwort", code: confirmCode(t, secret) });
+            const { body: user } = await api<{ id: number }>("POST", "/api/users", { role: "admin", name, password: "noch-ein-passwort", code: confirmCode(t, secret) });
             const ben = await signInCreatedUser(t, name, "noch-ein-passwort");
             const { code } = await start(ben.api, ben.secret, user.id);
             expect((await way(user.id)).status).toBe(200);
