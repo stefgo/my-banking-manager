@@ -27,6 +27,7 @@ extension Operations.Profile.Output.Ok.Body.JsonPayload.SettingsPayload.ThemePay
 extension Operations.Profile.Output.Ok.Body.JsonPayload.CardsPayloadPayload._TypePayload: OpenEnum {}
 extension Operations.ListOrders.Output.Ok.Body.JsonPayload.OrdersPayloadPayload.Case1Payload.UnitPayload: OpenEnum {}
 extension Components.Schemas.Account.IconPayload: OpenEnum {}
+extension Components.Schemas.Account.AccessPayload: OpenEnum {}
 extension Components.Schemas.Account.ColorPayload: OpenEnum {}
 extension Components.Schemas.AccountGroup.IconPayload: OpenEnum {}
 extension Components.Schemas.AccountGroup.ColorPayload: OpenEnum {}

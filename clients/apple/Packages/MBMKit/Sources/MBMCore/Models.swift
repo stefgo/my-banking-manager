@@ -3,6 +3,9 @@
 
 import Foundation
 
+/** What the signed-in user may do with an account (shared/src/access.ts). */
+package enum AccessLevel: String, CaseIterable, Sendable { case read, edit, manage }
+
 package struct Account: Identifiable, Hashable, Sendable {
     package let id: Int
     /** nil: an offline account. */
@@ -21,7 +24,10 @@ package struct Account: Identifiable, Hashable, Sendable {
     package let balance: Int
     package let fetchedAt: String?
     package let infoDates: [InfoDate]
+    package let access: Open<AccessLevel>
 
+    /** Assigning categories and transfers; a level this app does not know allows nothing. */
+    package var mayEdit: Bool { access.known == .edit || access.known == .manage }
     package var isOffline: Bool { connectionId == nil }
     package var isClosed: Bool { closedOn != nil }
     /** Belongs to a bank access and is open: the bank can be asked for it. */

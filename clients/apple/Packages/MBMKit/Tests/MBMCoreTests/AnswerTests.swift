@@ -16,6 +16,7 @@ struct AnswerTests {
         }
         same(Theme.self, ProfileAnswer.SettingsPayload.ThemePayload.self)
         same(ServerStatus.State.self, Operations.Status.Output.Ok.Body.JsonPayload.StatePayload.self)
+        same(AccessLevel.self, Components.Schemas.Account.AccessPayload.self)
         same(Transaction.Status.self, Components.Schemas.Transaction.StatusPayload.self)
         same(SyncRun.Status.self, Components.Schemas.SyncRun.StatusPayload.self)
         same(TransferStatus.self, Components.Schemas.Transfer.StatusPayload.self)

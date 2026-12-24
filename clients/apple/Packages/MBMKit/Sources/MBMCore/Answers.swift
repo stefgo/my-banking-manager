@@ -13,7 +13,8 @@ extension Account {
         self.init(
             id: a.id, connectionId: a.connectionId, name: a.name, icon: a.icon.text, color: a.color.text, groupId: a.groupId, position: a.position, closedOn: a.closedOn,
             iban: a.iban, owner: a.owner, currency: a.currency, balance: a.balance, fetchedAt: a.fetchedAt,
-            infoDates: a.info.dates.map { InfoDate(key: $0.key, date: $0.date, amount: $0.amount, balance: $0.balance == true) }
+            infoDates: a.info.dates.map { InfoDate(key: $0.key, date: $0.date, amount: $0.amount, balance: $0.balance == true) },
+            access: Open(a.access)
         )
     }
 }

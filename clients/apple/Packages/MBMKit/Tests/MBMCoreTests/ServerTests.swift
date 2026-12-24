@@ -67,6 +67,8 @@ struct ServerTests {
         let accounts = try await service.accounts()
         let cash = try #require(accounts.first { $0.name == "Bargeld" })
         #expect(cash.isOffline)
+        #expect(cash.access.known == .manage)
+        #expect(cash.mayEdit)
         #expect(cash.balance == 10_000 - 1_250 - 4_200 + 2_000)
         #expect(!(try await service.groups()).isEmpty)
         let categories = try await service.categories()
